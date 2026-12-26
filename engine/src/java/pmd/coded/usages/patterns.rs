@@ -74,7 +74,9 @@ impl Walk<'_, '_, '_, '_> {
     }
 
     pub fn declare_all(&mut self, variables: &[u32]) {
-        variables.iter().for_each(|variable| self.declare(*variable));
+        for variable in variables {
+            self.declare(*variable);
+        }
     }
 
     /// The statements of a block, a switch group or a resource list: each declaration and each statement's
@@ -316,7 +318,9 @@ impl Walk<'_, '_, '_, '_> {
                 if ctx.is(branch, "SwitchArrowBranch") {
                     walk.scoped(|walk| {
                         walk.declare_all(&bound);
-                        rest.iter().for_each(|kid| walk.node(*kid));
+                        for kid in &rest {
+                            walk.node(*kid);
+                        }
                     });
                 } else {
                     walk.declare_all(&bound);

@@ -45,11 +45,11 @@ fn within_throw_or_annotation(node: Node) -> bool {
     false
 }
 
-fn is_primitive(kind: &Option<Type>) -> bool {
+fn is_primitive(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Primitive(name)) if *name != "void")
 }
 
-fn is_string(kind: &Option<Type>) -> bool {
+fn is_string(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Class(name, _)) if name == "java.lang.String")
 }
 
@@ -178,7 +178,7 @@ fn boxes_argument(context: &Context, call: Node, method: &crate::java::types::mo
     }
     for (index, (argument, formal)) in arguments.iter().zip(&method.parameters).enumerate() {
         let actual = type_of(context, *argument);
-        if is_primitive(&actual) && !matches!(formal, Type::Primitive(_)) {
+        if is_primitive(actual.as_ref()) && !matches!(formal, Type::Primitive(_)) {
             return true;
         }
         if index + 1 == arguments.len() && method.varargs && matches!(formal, Type::Array(_)) {
@@ -274,7 +274,7 @@ fn binary(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
         }
         return;
     }
-    if is_string(&type_of(context, left)) || is_string(&type_of(context, right)) {
+    if is_string(type_of(context, left).as_ref()) || is_string(type_of(context, right).as_ref()) {
         concatenation(context, operator.start_byte(), node);
     }
 }
@@ -290,9 +290,9 @@ fn folded(context: &Context, top: Node, pieces: &[(Node, bool)]) {
     }
     let mut text = merged
         .first()
-        .is_some_and(|(piece, literal)| *literal || is_string(&type_of(context, *piece)));
+        .is_some_and(|(piece, literal)| *literal || is_string(type_of(context, *piece).as_ref()));
     for (piece, literal) in merged.iter().skip(1) {
-        text = text || *literal || is_string(&type_of(context, *piece));
+        text = text || *literal || is_string(type_of(context, *piece).as_ref());
         if text {
             concatenation(context, piece.start_byte(), top);
         }
@@ -316,7 +316,7 @@ fn assignment(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) 
     }
     let target = type_of(context, left);
     if sign == "=" {
-        if target.is_some() && !is_primitive(&target) && is_primitive(&type_of(context, right)) {
+        if target.is_some() && !is_primitive(target.as_ref()) && is_primitive(type_of(context, right).as_ref()) {
             let text = message(
                 "Assigning a primitive value to a non-primitive variable or array element will autobox the value, which",
             );
@@ -324,7 +324,7 @@ fn assignment(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) 
         }
         return;
     }
-    if (sign == "+=" && is_string(&target)) || (target.is_some() && !is_primitive(&target)) {
+    if (sign == "+=" && is_string(target.as_ref())) || (target.is_some() && !is_primitive(target.as_ref())) {
         let text = message("Compound assignment to a String or boxed primitive allocates a new object, which");
         context.report_fixed("NoAllocation", node, operator.start_byte(), &text, &[]);
     }
@@ -367,7 +367,7 @@ fn update(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
         return;
     }
     let kind = type_of(context, operand);
-    if kind.is_some() && !is_primitive(&kind) {
+    if kind.is_some() && !is_primitive(kind.as_ref()) {
         let text = message(
             "Pre- and post- increment/decrement operations on a non-primitive variable or array element will autobox the result, which",
         );
@@ -389,7 +389,7 @@ fn variable(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
     {
         return;
     }
-    if !is_primitive(&type_of(context, value)) || !inside(context, node, memory) {
+    if !is_primitive(type_of(context, value).as_ref()) || !inside(context, node, memory) {
         return;
     }
     let text = message("Initializing a non-primitive variable with a primitive value will autobox the value, which");
@@ -402,7 +402,7 @@ fn cast(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
         return;
     };
     if PRIMITIVE_NODES.contains(&kind.kind())
-        || !is_primitive(&type_of(context, value))
+        || !is_primitive(type_of(context, value).as_ref())
         || !inside(context, node, memory)
     {
         return;
@@ -433,7 +433,7 @@ fn returned(context: &Context, node: Node, memory: &mut HashMap<usize, bool>) {
     {
         return;
     }
-    if is_primitive(&type_of(context, value)) {
+    if is_primitive(type_of(context, value).as_ref()) {
         let text = message(
             "Returning a primitive value from a method with a non-primitive return type will autobox the value, which",
         );

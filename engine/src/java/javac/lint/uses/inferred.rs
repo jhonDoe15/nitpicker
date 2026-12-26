@@ -213,7 +213,9 @@ fn named(kind: &Type, visit: &mut dyn FnMut(&str)) {
     match kind {
         Type::Class(name, arguments) => {
             visit(name);
-            arguments.iter().for_each(|argument| named(argument, visit));
+            for argument in arguments {
+                named(argument, visit);
+            }
         }
         Type::Array(part) | Type::Bounded(_, part) => named(part, visit),
         _ => {}

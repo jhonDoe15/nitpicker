@@ -2,6 +2,7 @@
 use super::annotation_values::{Element, KEPT, KEPT_SIMPLE, Kept, modified_utf8};
 use super::model::{BoundedMember, ClassInfo, Detail, Field, Hidden, Method, MethodParts, OBJECT, Type, flag};
 use super::typemarks::{self, Mark};
+use std::fmt::Write as _;
 
 /// Reads the big-endian numbers of a class file.
 pub(super) struct Reader<'a> {
@@ -877,7 +878,7 @@ fn show_type(text: &[u8], at: &mut usize) -> Option<String> {
                             });
                         }
                         *at += 1;
-                        out.push_str(&format!("<{}>", given.join(",")));
+                        let _ = write!(out, "<{}>", given.join(","));
                     }
                     b'/' | b'$' | b'.' => {
                         *at += 1;

@@ -105,8 +105,8 @@ fn is_set_anew_untyped(module: Module, name: Node) -> bool {
         .path
         .extension()
         .is_some_and(|extension| ["cjs", "js", "jsx", "mjs"].iter().any(|kind| extension == *kind));
-    let Some(symbol) = Some(name)
-        .filter(|_| untyped)
+    let Some(symbol) = untyped
+        .then_some(name)
         .and_then(|name| variable_of(module.scopes, name))
     else {
         return false;

@@ -1,6 +1,6 @@
 //! Names a reference must carry to stand for a project type or a module constant. A name outside these sets
 //! cannot resolve to one, so its symbol is not asked for.
-use super::syntax::*;
+use super::syntax::{T, descendants, has_modifier, name_of, own_text};
 use super::{Cx, Found};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::tables::kind as K;

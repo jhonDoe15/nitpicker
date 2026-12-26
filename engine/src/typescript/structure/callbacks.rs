@@ -1,7 +1,9 @@
 //! What a function written in place takes from where it is written: its parameter list, or a level of nesting.
 use super::shape::{Callable, Shape, is_method_property, is_wrapper};
 use oxc_ast::AstKind;
-use oxc_ast::ast::*;
+use oxc_ast::ast::{
+    BindingPattern, FormalParameters, FunctionType, ImportDeclaration, ImportDeclarationSpecifier, TSType, TSTypeName,
+};
 use oxc_span::GetSpan;
 use std::collections::HashSet;
 

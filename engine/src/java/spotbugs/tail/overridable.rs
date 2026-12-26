@@ -11,6 +11,7 @@
 //! - MC_OVERRIDABLE_METHOD_CALL_IN_READ_OBJECT (priority 2): in a private `readObject(ObjectInputStream)`, a call
 //!   on any object, with any arguments. A call of a private or final method of the class itself on `this` is
 //!   followed (and so on, each method once): its targets are reported on the line of that first call.
+//!
 //! Known gap: SpotBugs also sees the calls of a lambda body in these methods; the engine does not.
 use super::super::dumb::found::{Findings, Found};
 use super::super::idioms::{Compiled, called};
@@ -287,8 +288,8 @@ pub fn check<'a>(context: &Context<'a>, own: &str, methods: &[Compiled<'a>]) {
                 let on_copy = node
                     .child_by_field_name("object")
                     .is_some_and(|object| copies.state(context, object) == Some(true));
-                let Some(call) = Some(node)
-                    .filter(|_| on_copy)
+                let Some(call) = on_copy
+                    .then_some(node)
                     .and_then(|node| context.resolver.resolve_call(node))
                 else {
                     continue;

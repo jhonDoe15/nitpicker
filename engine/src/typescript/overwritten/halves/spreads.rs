@@ -76,7 +76,7 @@ fn nothing(expression: &Expression) -> bool {
 
 impl<'b> Inputs<'_, 'b> {
     /// The object that a spread adds under its conditions.
-    fn optional(&self, expression: &'b Expression<'b>, left: usize) -> Option<Optional<'b>> {
+    fn optional(self, expression: &'b Expression<'b>, left: usize) -> Option<Optional<'b>> {
         match expression.get_inner_expression() {
             Expression::LogicalExpression(logical) if logical.operator == LogicalOperator::And => {
                 self.under((&logical.left, true), &logical.right, left)
@@ -102,7 +102,7 @@ impl<'b> Inputs<'_, 'b> {
     }
 
     fn under(
-        &self,
+        self,
         condition: (&'b Expression<'b>, bool),
         value: &'b Expression<'b>,
         left: usize,
@@ -115,7 +115,7 @@ impl<'b> Inputs<'_, 'b> {
         Some((conditions, object))
     }
 
-    fn half(&self, value: &'b Expression<'b>) -> Half {
+    fn half(self, value: &'b Expression<'b>) -> Half {
         match value.get_inner_expression() {
             Expression::ArrayExpression(_) => Half::List,
             Expression::ObjectExpression(object) if object.properties.len() == 1 => {
@@ -143,7 +143,7 @@ impl<'b> Inputs<'_, 'b> {
         }
     }
 
-    fn setters(&self, at: usize, argument: &'b Expression<'b>) -> Vec<Setter<'b>> {
+    fn setters(self, at: usize, argument: &'b Expression<'b>) -> Vec<Setter<'b>> {
         let Some((conditions, object)) = self.optional(argument, CONSTANTS) else {
             return Vec::new();
         };
@@ -175,7 +175,7 @@ impl<'b> Inputs<'_, 'b> {
         setters
     }
 
-    fn key(&self, key: &PropertyKey<'b>, computed: bool) -> Option<&'b str> {
+    fn key(self, key: &PropertyKey<'b>, computed: bool) -> Option<&'b str> {
         if computed {
             return None;
         }
@@ -183,7 +183,7 @@ impl<'b> Inputs<'_, 'b> {
     }
 }
 
-pub fn entries<'b>(inputs: &Inputs<'_, 'b>, object: &'b ObjectExpression<'b>) -> Vec<Entry<'b>> {
+pub fn entries<'b>(inputs: Inputs<'_, 'b>, object: &'b ObjectExpression<'b>) -> Vec<Entry<'b>> {
     let entries = object
         .properties
         .iter()

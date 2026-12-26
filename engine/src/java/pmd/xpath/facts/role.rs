@@ -70,13 +70,12 @@ impl Machine<'_, '_> {
         if self.flag_of(node, "Abstract") || carries(&self.annotations_on(node), role::CONFIGURATIONS) {
             return true;
         }
-        self.class_name(self.node_type(node))
-            .is_some_and(|name| self.resolver.index.extended_in_sources(&name))
+        Self::class_name(self.node_type(node)).is_some_and(|name| self.resolver.index.extended_in_sources(&name))
     }
 
     /// `nitpicker:comparesIdentity()`: the expression's class has no `equals` of its own, so `==` and `equals` agree.
     pub fn compares_identity(&self, node: u32) -> bool {
-        self.class_name(self.node_type(node)).is_some_and(|name| {
+        Self::class_name(self.node_type(node)).is_some_and(|name| {
             let index = self.resolver.index;
             fully_known(index, &name) && compares_identity(index, &name)
         })
@@ -94,7 +93,7 @@ impl Machine<'_, '_> {
         let Some(receiver) = self.tree.nodes[node as usize].children.first().copied() else {
             return "";
         };
-        let Some(owner) = self.class_name(self.node_type(receiver)) else {
+        let Some(owner) = Self::class_name(self.node_type(receiver)) else {
             return "";
         };
         if self

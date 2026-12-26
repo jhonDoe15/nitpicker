@@ -63,7 +63,7 @@ fn declared_names(statements: &[Node]) -> HashSet<String> {
                     .flat_map(pattern_names),
             ),
             "FunctionDeclaration" | "ClassDeclaration" => {
-                names.extend(statement.node("id").map_or_default(pattern_names))
+                names.extend(statement.node("id").map_or_default(pattern_names));
             }
             _ => {}
         }

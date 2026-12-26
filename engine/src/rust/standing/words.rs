@@ -82,7 +82,9 @@ pub fn spelling<'f>(file: &'f SourceFile, node: Node, parts: &mut Vec<&'f str>) 
     if WHOLE.contains(&node.kind()) || kids.is_empty() {
         parts.extend(file.text_of(node).split_whitespace());
     } else {
-        kids.into_iter().for_each(|kid| spelling(file, kid, parts));
+        for kid in kids {
+            spelling(file, kid, parts);
+        }
     }
 }
 

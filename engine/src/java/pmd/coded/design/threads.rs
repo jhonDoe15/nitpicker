@@ -9,7 +9,7 @@ fn named(ctx: &Ctx, id: u32) -> bool {
     matches!(ctx.name(id), "VariableAccess" | "FieldAccess")
 }
 
-fn field_symbol(ctx: &Ctx, found: &Option<Symbol>) -> bool {
+fn field_symbol(ctx: &Ctx, found: Option<&Symbol>) -> bool {
     match found {
         Some(Symbol::Declared(variable)) => ctx.flag(*variable, "Field"),
         Some(Symbol::Field(..)) => true,
@@ -59,7 +59,7 @@ pub fn non_thread_safe_singleton(ctx: &Ctx, out: &mut Vec<Hit>) {
                     && ctx.enclosing(assignment, &["SynchronizedStatement"]).is_none()
                     && ctx.nth(assignment, 0).is_some_and(|left| {
                         named(ctx, left)
-                            && field_symbol(ctx, &symbol(ctx, left))
+                            && field_symbol(ctx, symbol(ctx, left).as_ref())
                             && fields.contains(&ctx.text(left, "Name"))
                     })
             });
@@ -70,7 +70,7 @@ pub fn non_thread_safe_singleton(ctx: &Ctx, out: &mut Vec<Hit>) {
     }
 }
 
-fn volatile(ctx: &Ctx, found: &Option<Symbol>) -> bool {
+fn volatile(ctx: &Ctx, found: Option<&Symbol>) -> bool {
     match found {
         Some(Symbol::Declared(variable)) => {
             ctx.flag(*variable, "Field")
@@ -90,7 +90,7 @@ fn volatile(ctx: &Ctx, found: &Option<Symbol>) -> bool {
 }
 
 fn volatile_reference(ctx: &Ctx, expression: Option<u32>) -> bool {
-    expression.is_some_and(|at| named(ctx, at) && volatile(ctx, &symbol(ctx, at)))
+    expression.is_some_and(|at| named(ctx, at) && volatile(ctx, symbol(ctx, at).as_ref()))
 }
 
 fn refers_to(ctx: &Ctx, expression: Option<u32>, target: &Symbol) -> bool {
@@ -136,7 +136,7 @@ pub fn double_checked_locking(ctx: &Ctx, out: &mut Vec<Hit>) {
             continue;
         };
         let found = Some(variable.clone());
-        if volatile(ctx, &found) || local_only_from_volatile(ctx, method, &variable) {
+        if volatile(ctx, found.as_ref()) || local_only_from_volatile(ctx, method, &variable) {
             continue;
         }
         let ifs: Vec<u32> = inside.iter().copied().filter(|at| ctx.is(*at, "IfStatement")).collect();

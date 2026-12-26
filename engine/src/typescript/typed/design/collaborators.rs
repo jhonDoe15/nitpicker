@@ -1,6 +1,6 @@
 //! Whether a read only asks a question of an object that its holder keeps for good.
 use super::calls::Scope;
-use super::syntax::*;
+use super::syntax::{T, accessed_name, declared_type_of, expression, has_modifier, is_wrapper, name_of};
 use super::uses::entry_of_node_or_type;
 use super::{At, Cx, Found};
 use crate::typescript::types::server::Type;

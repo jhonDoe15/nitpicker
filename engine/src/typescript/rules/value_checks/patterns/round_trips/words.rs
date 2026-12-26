@@ -81,7 +81,7 @@ fn direction_of(name: &str) -> Option<(String, usize, usize)> {
     let index = DIRECTIONS.iter().position(|verbs| verbs.contains(&first.as_str()))?;
     let verbs = DIRECTIONS[index];
     let joined = rest.join("_");
-    if (verbs[0] == "to" && rest.is_empty()) || (verbs[0] == "to" && joined == "string") {
+    if verbs[0] == "to" && (rest.is_empty() || joined == "string") {
         return None;
     }
     let side = verbs.iter().position(|verb| verb == first)?;

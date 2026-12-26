@@ -41,7 +41,9 @@ fn add_binding(pattern: Node, names: &mut HashSet<String>) {
                 } else {
                     Some(property)
                 };
-                element.into_iter().for_each(|element| add_binding(element, names));
+                if let Some(element) = element {
+                    add_binding(element, names);
+                }
             }
         }
         "ArrayPattern" => pattern

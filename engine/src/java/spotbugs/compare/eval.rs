@@ -154,7 +154,7 @@ impl<'a> Walk<'_, 'a> {
                 if let Some(local) = self.env.locals.iter().rev().find(|local| &*local.name == name) {
                     return (local.value, local.kind.as_deref().cloned());
                 }
-                if let Some(value) = self.component(node, name, &declared) {
+                if let Some(value) = self.component(node, name, declared.as_ref()) {
                     return value;
                 }
                 self.captured(name, declared, node)
@@ -172,7 +172,7 @@ impl<'a> Walk<'_, 'a> {
     }
 
     /// A record component named in a method of its record other than the compact constructor: its field.
-    fn component(&mut self, node: Node<'a>, name: &str, kind: &Option<Type>) -> Option<Value> {
+    fn component(&mut self, node: Node<'a>, name: &str, kind: Option<&Type>) -> Option<Value> {
         if matches!(self.frame, Frame::Lambda(_)) {
             return None;
         }
@@ -196,7 +196,7 @@ impl<'a> Walk<'_, 'a> {
                 })
             });
             let (_, field) = self.context.resolver.index.field(&declaring, name).filter(|_| listed)?;
-            return Some(self.field(Some(0), &declaring, field, kind.clone()));
+            return Some(self.field(Some(0), &declaring, field, kind.cloned()));
         }
         None
     }
@@ -302,7 +302,7 @@ impl<'a> Walk<'_, 'a> {
                 value.1.clone()
             }
         };
-        if let Some(numeric) = super::pairs::numeric_conditional(&first.1, &second.1) {
+        if let Some(numeric) = super::pairs::numeric_conditional(first.1.as_ref(), second.1.as_ref()) {
             return self.plain(Some(numeric));
         }
         let kind = match (&first.1, &second.1) {
@@ -311,7 +311,11 @@ impl<'a> Walk<'_, 'a> {
             {
                 super::pairs::common_superclass(self.context, one, two).map(|name| Type::class(&name))
             }
-            _ => super::merged(self.context, &literal(self, &first), &literal(self, &second)),
+            _ => super::merged(
+                self.context,
+                literal(self, &first).as_ref(),
+                literal(self, &second).as_ref(),
+            ),
         };
         if first.0 == second.0 {
             return (first.0, kind);

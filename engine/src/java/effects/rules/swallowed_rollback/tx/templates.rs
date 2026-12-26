@@ -37,7 +37,7 @@ fn set(flow: &MethodFlow, at: usize) -> Option<Propagation> {
     if let Operand::Ldc(Const::Text(text)) = &flow.insn(source as usize)?.operand {
         return Propagation::parse(text.strip_prefix("PROPAGATION_")?);
     }
-    use Propagation::*;
+    use Propagation::{Mandatory, Nested, Never, NotSupported, Required, RequiresNew, Supports};
     let by_number = [Required, Supports, Mandatory, RequiresNew, NotSupported, Never, Nested];
     by_number
         .get(usize::try_from(int_constant(flow, source as usize)?).ok()?)

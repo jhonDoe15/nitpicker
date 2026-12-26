@@ -59,7 +59,7 @@ pub fn is_primitive(node: Option<Node>) -> bool {
 }
 
 impl<'t> Build<'_, 't> {
-    pub fn is_type(&self, node: Node) -> bool {
+    pub fn is_type(node: Node) -> bool {
         TYPES.contains(&node.kind())
     }
 

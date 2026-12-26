@@ -9,6 +9,7 @@ use super::positions::preferred;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::parent;
 use crate::java::types::model::Type;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 /// `SuggestedFixes.qualifyType` of an erased type.
@@ -55,10 +56,11 @@ pub fn robolectric_shadow_directly_on(context: &Context, call: Node) {
     let mut replacement = format!(", \"{}\"", quote(context.text(name)));
     for (parameter, argument) in called.method.parameters.iter().zip(arguments(outer)) {
         let written = qualified(context, call, parameter, &mut fix);
-        replacement.push_str(&format!(
+        let _ = write!(
+            replacement,
             ", ClassParameter.from({written}.class, {})",
             context.text(argument)
-        ));
+        );
     }
     let Some(last) = arguments(call).last().copied() else {
         return;

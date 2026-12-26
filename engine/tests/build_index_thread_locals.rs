@@ -23,7 +23,7 @@ fn bounded(name: &str, user: &str, published: bool) -> Vec<Value> {
         &root,
         "inbox",
         &requests,
-        json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]),
+        &json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]),
     );
     let found = built.report["boundedThreadLocals"].as_array().expect("answers").clone();
     let _ = std::fs::remove_dir_all(root);
@@ -75,7 +75,7 @@ fn own(name: &str, members: &str) -> usize {
     let source = format!("package lib;\npublic class Own {{\n{members}\n}}\n");
     compile(&root, "lib", &[("lib/Own.java", &source)], &[]);
     let requests = [json!({ "id": "lib", "published": false, "sets": [set(&root, "main", "lib")] })];
-    let built = build(&root, "inbox", &requests, json!([{ "id": "lib" }]));
+    let built = build(&root, "inbox", &requests, &json!([{ "id": "lib" }]));
     let found = built.report["boundedThreadLocals"].as_array().expect("answers").len();
     let _ = std::fs::remove_dir_all(root);
     found
@@ -107,7 +107,7 @@ fn a_class_of_the_same_name_in_an_annotation_type_is_another_class() {
     );
     compile(&root, "lib", &[("lib/Own.java", &source)], &[]);
     let requests = [json!({ "id": "lib", "published": false, "sets": [set(&root, "main", "lib")] })];
-    let built = build(&root, "inbox", &requests, json!([{ "id": "lib" }]));
+    let built = build(&root, "inbox", &requests, &json!([{ "id": "lib" }]));
     let lines: Vec<&Value> = built.report["boundedThreadLocals"]
         .as_array()
         .expect("answers")

@@ -265,7 +265,9 @@ fn falls_through<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, candidate: &Ca
         return None;
     }
     let mut states = run.arrive(candidate.place, start.unwrap_or_default());
-    states.iter_mut().for_each(|state| state.stage = Stage::Answered);
+    for state in &mut states {
+        state.stage = Stage::Answered;
+    }
     let exits = if candidate.place.is("ExpressionStatement") {
         run.climb(candidate.place, states)
     } else {

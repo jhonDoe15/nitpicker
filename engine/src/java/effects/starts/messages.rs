@@ -167,9 +167,9 @@ fn listeners(node: &Arc<Loaded>, found: &mut Vec<Listener>) {
             });
         };
         for (at, method) in node.class.methods.iter().enumerate() {
-            named(method, kind)
-                .into_iter()
-                .for_each(|destination| add(destination, Some(at)));
+            for destination in named(method, kind) {
+                add(destination, Some(at));
+            }
         }
         let handles = |method: &Method| method.annotation(kind.handler).is_some();
         let handlers: Vec<usize> = (0..node.class.methods.len())
@@ -179,9 +179,9 @@ fn listeners(node: &Arc<Loaded>, found: &mut Vec<Listener>) {
             continue;
         }
         let only = (handlers.len() == 1).then(|| handlers[0]);
-        named(&node.class, kind)
-            .into_iter()
-            .for_each(|destination| add(destination, only));
+        for destination in named(&node.class, kind) {
+            add(destination, only);
+        }
     }
 }
 

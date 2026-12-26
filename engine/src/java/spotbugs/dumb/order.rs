@@ -10,16 +10,16 @@ use tree_sitter::Node;
 pub fn in_bytecode_order(methods: &mut [Compiled]) {
     for method in methods {
         let nodes = std::mem::take(&mut method.nodes);
-        method.nodes = reordered(nodes);
+        method.nodes = reordered(&nodes);
     }
 }
 
 /// The same nodes, each subtree walked in emit order. A node whose parent is not listed starts a subtree, which
 /// keeps the initializers javac puts before the body of a constructor in front.
-fn reordered(nodes: Vec<Node>) -> Vec<Node> {
+fn reordered<'t>(nodes: &[Node<'t>]) -> Vec<Node<'t>> {
     let listed: HashSet<usize> = nodes.iter().map(Node::id).collect();
     let mut out = Vec::with_capacity(nodes.len());
-    for node in &nodes {
+    for node in nodes {
         if !crate::engine::source::parent(*node).is_some_and(|parent| listed.contains(&parent.id())) {
             emit(*node, &listed, &mut out);
         }

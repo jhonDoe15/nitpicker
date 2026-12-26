@@ -673,14 +673,14 @@ impl<'t> Collector<'_, 't> {
                     // javac ends the last declarator of a field at its `;`.
                     let end = if at + 1 == count { node } else { declarator };
                     let name = self.file.text_of(declarator.child_by_field_name("name").expect("name"));
-                    self.visit_variable(node, end, name, vec![value], Some(value), owner);
+                    self.visit_variable(node, end, name, &[value], Some(value), owner);
                 }
             }
             // javac holds a constant as `new Kind(arguments) { body }`: the arguments count, the body is a class.
             "enum_constant" => {
                 let name = self.file.text_of(node.child_by_field_name("name").expect("name"));
                 let arguments: Vec<Node> = node.child_by_field_name("arguments").into_iter().collect();
-                self.visit_variable(node, node, name, arguments, None, owner);
+                self.visit_variable(node, node, name, &arguments, None, owner);
                 if let Some(body) = node.child_by_field_name("body") {
                     self.visit_type(body, owner);
                 }
@@ -713,7 +713,7 @@ impl<'t> Collector<'_, 't> {
     }
 
     /// The parameters of a method; a compact constructor takes the components of its record.
-    fn parameters_of(&self, node: Node<'t>) -> Vec<Node<'t>> {
+    fn parameters_of(node: Node<'t>) -> Vec<Node<'t>> {
         let list = if node.kind() == "compact_constructor_declaration" {
             node.up()
                 .and_then(|body| body.up())
@@ -768,7 +768,7 @@ impl<'t> Collector<'_, 't> {
         for (scope_name, bound) in self.scopes.iter().flatten().chain(own.iter()) {
             variables.insert(scope_name.clone(), *bound);
         }
-        let parameters = self.parameters_of(node);
+        let parameters = Self::parameters_of(node);
         let mut printed = Vec::new();
         let mut erased = Vec::new();
         for parameter in &parameters {
@@ -812,7 +812,7 @@ impl<'t> Collector<'_, 't> {
         start: Node<'t>,
         end: Node<'t>,
         name: &str,
-        initializer: Vec<Node<'t>>,
+        initializer: &[Node<'t>],
         value: Option<Node<'t>>,
         owner: &str,
     ) {
@@ -826,7 +826,7 @@ impl<'t> Collector<'_, 't> {
             file: self.file,
             branches: 0,
         };
-        for part in &initializer {
+        for part in initializer {
             counted.walk(*part, 0);
             complexity.walk(*part);
         }
@@ -841,7 +841,7 @@ impl<'t> Collector<'_, 't> {
             };
             self.add(start, end, metrics);
         }
-        for part in &initializer {
+        for part in initializer {
             self.nested(*part, owner, &scope);
         }
     }

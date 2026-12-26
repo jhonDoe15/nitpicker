@@ -21,9 +21,8 @@ fn root() -> PathBuf {
 }
 
 fn java_files(folder: &Path) -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = std::fs::read_dir(folder)
-        .map(|listed| listed.flatten().map(|entry| entry.path()).collect())
-        .unwrap_or_default();
+    let mut found: Vec<PathBuf> =
+        std::fs::read_dir(folder).map_or_default(|listed| listed.flatten().map(|entry| entry.path()).collect());
     found.retain(|file| file.extension().is_some_and(|extension| extension == "java"));
     found.sort();
     found

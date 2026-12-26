@@ -148,17 +148,16 @@ impl<'t> Names<'t> {
         {
             found.push(resolver.type_of(qualifier));
         }
-        match resolver.call_formals(creation) {
-            Some((_, formals)) => found.extend(formals.into_iter().map(Some)),
-            None => {
-                let passed = creation.child_by_field_name("arguments").map_or_default(children);
-                found.extend(
-                    passed
-                        .into_iter()
-                        .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
-                        .map(|argument| resolver.type_of(argument)),
-                );
-            }
+        if let Some((_, formals)) = resolver.call_formals(creation) {
+            found.extend(formals.into_iter().map(Some));
+        } else {
+            let passed = creation.child_by_field_name("arguments").map_or_default(children);
+            found.extend(
+                passed
+                    .into_iter()
+                    .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
+                    .map(|argument| resolver.type_of(argument)),
+            );
         }
         if creation.kind() != "enum_constant" {
             found.extend(constructor_outer(resolver, creation).map(|outer| Some(Type::class(&outer))));

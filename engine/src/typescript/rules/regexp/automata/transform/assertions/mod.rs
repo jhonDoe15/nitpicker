@@ -234,7 +234,6 @@ fn walk(root: &mut [Concat], steps: &mut Vec<(usize, usize)>, alternative: usize
             Verdict::Accept => {
                 ctx.signal();
                 concat.elements.remove(index);
-                continue;
             }
             Verdict::Reject => {
                 ctx.signal();

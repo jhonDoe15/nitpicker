@@ -2,7 +2,12 @@
 //! frames come from the shared class; the name, the external flag and the loops belong to the module view.
 use super::loops::Loop;
 use crate::java::bytecode::class::{ACC_STATIC, Method};
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ARETURN, ARRAYLENGTH, ASTORE, ATHROW, CHECKCAST, DCMPG, DREM, DRETURN, DSTORE, FRETURN, FSTORE, GETFIELD, I2L,
+    IADD, IALOAD, IASTORE, IF_ACMPNE, IF_ICMPEQ, IFEQ, IFLE, IFNONNULL, IFNULL, INEG, INSTANCEOF, INVOKESTATIC,
+    IRETURN, ISHL, ISTORE, L2I, LCMP, LNEG, LOOKUPSWITCH, LRETURN, LSTORE, LXOR, MONITORENTER, MONITOREXIT, PUTFIELD,
+    PUTSTATIC, SALOAD, SASTORE, SWAP, TABLESWITCH,
+};
 use crate::java::bytecode::code::{Insn, InvokeDynamic, NOT_IN_LIST, Node, Operand};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;

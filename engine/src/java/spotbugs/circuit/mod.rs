@@ -263,9 +263,9 @@ pub fn circuits<'a>(context: &Context<'a>, class: Node<'a>) {
         let mut stream = Stream::new(context);
         for part in code(class, method.member, statics) {
             if part.kind() == "block" {
-                named_children(part)
-                    .into_iter()
-                    .for_each(|statement| stream.walk(statement, false));
+                for statement in named_children(part) {
+                    stream.walk(statement, false);
+                }
             } else {
                 stream.walk(part, false);
             }

@@ -72,7 +72,7 @@ pub fn no_boolean_flag_parameter(context: &mut Context) {
             };
             if usage::is_flag(scopes, symbol) {
                 let name = target.name().unwrap_or_default();
-                found.push((target.start(), target.end(), format!("{} is a boolean flag: `{owner}(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{{ urgent: true }}`) or a union of string literals.", format!("`{name}`"))));
+                found.push((target.start(), target.end(), format!("`{name}` is a boolean flag: `{owner}(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{{ urgent: true }}`) or a union of string literals.")));
             }
         }
     }

@@ -96,7 +96,7 @@ impl<'t> Build<'_, 't> {
         self.push(level, kind, at, Some(body));
         self.push(level + 1, "MODIFIERS", None, None);
         if let Some(name) = named {
-            self.push(level + 1, "IDENTIFIER", Some(name.start_byte()), Some(name))
+            self.push(level + 1, "IDENTIFIER", Some(name.start_byte()), Some(name));
         } else {
             let Some(written) = creation.child_by_field_name("type") else {
                 return;

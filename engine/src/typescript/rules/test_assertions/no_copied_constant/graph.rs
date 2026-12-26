@@ -163,7 +163,7 @@ impl<'r> Eval<'r> {
                 .collect();
             for (name, value) in fresh {
                 if let Some(place) = at.get(&name) {
-                    found[*place].1 = value
+                    found[*place].1 = value;
                 } else {
                     at.insert(name.clone(), found.len());
                     found.push((name, value));
@@ -257,6 +257,7 @@ pub fn leaves(root: &Path, loads: &[&Load], key: &Key) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fmt::Write as _;
     use std::fs;
 
     /// A barrel of `modules` constant modules with one renaming re-export, and a load of the barrel.
@@ -273,7 +274,7 @@ mod tests {
                 format!("export const MOD_{number} = 'value-{number}';\n"),
             )
             .unwrap();
-            index.push_str(&format!("export * from './mod-{number}';\n"));
+            let _ = writeln!(index, "export * from './mod-{number}';");
         }
         index.push_str("export { MOD_1 as ALIAS_ONE } from './mod-1';\n");
         fs::write(root.join("index.ts"), index).unwrap();

@@ -2,7 +2,9 @@
 //! `EntityLoadedForExistence`, an entity or a count loaded only to test whether a row exists.
 use super::uses::Uses;
 use super::{Rows, accessor, simple_name, word};
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ALOAD, IFEQ, IFGE, IFGT, IFLE, IFLT, IFNE, IFNONNULL, IFNULL, LCMP, LCONST_0, LCONST_1,
+};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::annotations::Annotated;
@@ -194,7 +196,7 @@ impl Projections<'_> {
                 let count = descriptor::argument_count(&body.def().desc);
                 let slot = body.parameter_slot(count.saturating_sub(1));
                 let element = |at: usize| body.is(at, ALOAD) && body.var(at) == Some(slot);
-                return self.only(body, 0, body.len().saturating_sub(1), &element, false);
+                return Self::only(body, 0, body.len().saturating_sub(1), &element, false);
             }
         }
         None
@@ -206,7 +208,7 @@ impl Projections<'_> {
                 continue;
             }
             if let Some(found) = self.program.loops(flow).iter().find(|found| found.contains(next)) {
-                return self.only(flow, found.start, found.end, &|at| at == next, true);
+                return Self::only(flow, found.start, found.end, &|at| at == next, true);
             }
         }
         None
@@ -214,14 +216,7 @@ impl Projections<'_> {
 
     /// The single getter the nodes `from` to `to` call on the element, when they call nothing else (but
     /// iteration, Kotlin intrinsics and, with `adds`, adding the value read to a collection).
-    fn only(
-        &self,
-        flow: &MethodFlow,
-        from: usize,
-        to: usize,
-        element: &dyn Fn(usize) -> bool,
-        adds: bool,
-    ) -> Option<String> {
+    fn only(flow: &MethodFlow, from: usize, to: usize, element: &dyn Fn(usize) -> bool, adds: bool) -> Option<String> {
         let origins = Origins::new(flow);
         let mut getter: Option<String> = None;
         let mut read: Option<usize> = None;

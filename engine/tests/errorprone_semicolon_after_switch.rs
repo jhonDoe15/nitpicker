@@ -28,7 +28,7 @@ fn semicolon_rows(source: &str) -> Vec<(u64, u64)> {
             )
         })
         .collect();
-    rows.sort();
+    rows.sort_unstable();
     rows
 }
 

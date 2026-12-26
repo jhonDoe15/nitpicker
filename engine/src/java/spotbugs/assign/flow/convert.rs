@@ -20,18 +20,17 @@ const COMPARED: &[&str] = &[
     "contains",
 ];
 
-fn boxed(kind: &Option<Type>) -> bool {
-    matches!(kind, Some(Type::Class(..)))
-        && kind
-            .clone()
-            .is_some_and(|kind| matches!(kind.unboxed_or_same(), Type::Primitive(_)))
+fn boxed(kind: Option<&Type>) -> bool {
+    kind.is_some_and(|kind| {
+        matches!(kind, Type::Class(..)) && matches!(kind.clone().unboxed_or_same(), Type::Primitive(_))
+    })
 }
 
-fn primitive(kind: &Option<Type>) -> bool {
+fn primitive(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Primitive(_)))
 }
 
-pub fn converts(from: &Option<Type>, to: &Option<Type>) -> bool {
+pub fn converts(from: Option<&Type>, to: Option<&Type>) -> bool {
     (boxed(from) && primitive(to)) || (primitive(from) && boxed(to))
 }
 
@@ -47,8 +46,8 @@ impl<'a> Walk<'_, 'a> {
     }
 
     /// A value of `from` stored where `to` is wanted: a call when one is boxed and the other is not.
-    pub fn convert(&mut self, from: Node<'a>, to: &Option<Type>) -> bool {
-        let converted = converts(&self.type_of(from), to);
+    pub fn convert(&mut self, from: Node<'a>, to: Option<&Type>) -> bool {
+        let converted = converts(self.type_of(from).as_ref(), to);
         if converted {
             self.converting();
         }
@@ -76,7 +75,7 @@ impl<'a> Walk<'_, 'a> {
     }
 
     /// `widen` for a value stored where a primitive type is declared.
-    pub fn widened(&self, kept: Val, value: Node<'a>, declared: &Option<Type>) -> Val {
+    pub fn widened(&self, kept: Val, value: Node<'a>, declared: Option<&Type>) -> Val {
         match (self.mode, self.type_of(value), declared) {
             (Mode::Stack | Mode::Numbers, Some(Type::Primitive(from)), Some(Type::Primitive(to))) => {
                 self.widen(kept, from, to)
@@ -115,12 +114,13 @@ impl<'a> Walk<'_, 'a> {
             .filter_map(|name| node.child_by_field_name(name))
             .map(|part| self.type_of(part))
             .collect();
+        let any = |test: fn(Option<&Type>) -> bool| operands.iter().any(|kind| test(kind.as_ref()));
         match operator {
-            Some("==" | "!=") => operands.iter().any(boxed) && operands.iter().any(primitive),
+            Some("==" | "!=") => any(boxed) && any(primitive),
             Some("+") if matches!(self.context.resolver.type_of(node), Some(Type::Class(name, _)) if name == "java.lang.String") => {
                 false
             }
-            _ => operands.iter().any(boxed),
+            _ => any(boxed),
         }
     }
 
@@ -246,13 +246,15 @@ impl<'a> Walk<'_, 'a> {
             self.site(node, receiver, argument.clone(), state);
         }
         self.invoked(vec![node]);
-        let boxes = |part: Node<'a>| boxed(&self.type_of(part));
+        let boxes = |part: Node<'a>| boxed(self.type_of(part).as_ref());
         let kept = match (&receiver, &values[..]) {
             (Some(receiver), []) if name.ends_with("Value") && object.is_some_and(boxes) => Some(receiver.clone()),
             (_, [argument])
                 if name == "valueOf"
                     && boxes(node)
-                    && arguments.first().is_some_and(|part| primitive(&self.type_of(*part))) =>
+                    && arguments
+                        .first()
+                        .is_some_and(|part| primitive(self.type_of(*part).as_ref())) =>
             {
                 Some(argument.clone())
             }

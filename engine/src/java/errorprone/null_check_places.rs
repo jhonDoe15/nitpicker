@@ -54,8 +54,7 @@ fn abrupt(statement: Node) -> bool {
         "return_statement" | "throw_statement" | "break_statement" | "continue_statement" => true,
         "block" => named_children(statement)
             .into_iter()
-            .filter(|part| !part.kind().ends_with("comment"))
-            .next_back()
+            .rfind(|part| !part.kind().ends_with("comment"))
             .is_some_and(abrupt),
         _ => false,
     }

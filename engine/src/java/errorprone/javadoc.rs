@@ -8,6 +8,7 @@ use crate::engine::source::{children, parent};
 use crate::java::helpers::edit_distance;
 use crate::java::helpers::has_modifier;
 use regex::Regex;
+use std::fmt::Write as _;
 use std::sync::LazyLock;
 use tree_sitter::Node;
 
@@ -253,11 +254,12 @@ fn printed_description(documented: &Documented, tree: &Tree, from: usize) -> Str
         out.push_str(&documented.printed(at, part.pos));
         match (part.kind, part.children.first()) {
             (Kind::Inline, Some(body)) if matches!(part.name.as_str(), "code" | "literal") => {
-                out.push_str(&format!(
+                let _ = write!(
+                    out,
                     "{{@{} {}}}",
                     part.name,
                     documented.printed(body.pos, body.end).trim_start_matches([' ', '\t'])
-                ));
+                );
             }
             (Kind::Inline, Some(reference)) if matches!(part.name.as_str(), "link" | "linkplain") => {
                 let label = part.children.get(1).map_or_default(|label| {
@@ -266,11 +268,12 @@ fn printed_description(documented: &Documented, tree: &Tree, from: usize) -> Str
                         documented.printed(label.pos, part.children.last().map_or(label.end, |last| last.end))
                     )
                 });
-                out.push_str(&format!(
+                let _ = write!(
+                    out,
                     "{{@{} {}{label}}}",
                     part.name,
                     documented.printed(reference.pos, reference.end)
-                ));
+                );
             }
             _ => out.push_str(&documented.printed(part.pos, part.end)),
         }

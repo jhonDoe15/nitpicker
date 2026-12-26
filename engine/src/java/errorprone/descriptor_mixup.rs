@@ -14,7 +14,7 @@ fn field_owner(context: &Context, argument: Node) -> Option<String> {
     let (owner, name) = match argument.kind() {
         "identifier" => match context.resolver.binding(argument, context.text(argument))? {
             Binding::Field(_, info, field) => {
-                return Some(info.name.clone()).filter(|_| field.name == context.text(argument));
+                return (field.name == context.text(argument)).then_some(info.name.clone());
             }
             Binding::Local(_) => return None,
         },

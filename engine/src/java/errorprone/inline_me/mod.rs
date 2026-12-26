@@ -2,6 +2,8 @@
 //! that removes the annotation; a replacement or import list that differs from what Error Prone infers from the body
 //! gets the annotation Error Prone would write. Only `@InlineMeValidationDisabled` turns the check off: it does not
 //! read `@SuppressWarnings`.
+use std::fmt::Write as _;
+
 mod data;
 mod inlinability;
 pub(super) use inlinability::matches_arg_n;
@@ -42,24 +44,27 @@ fn mismatch(inferred: &data::Data, written: &data::Data) -> Option<String> {
     let shown = |names: &[String]| format!("[{}]", names.join(", "));
     let mut message = String::new();
     if !tokens::equivalent(&written.replacement, &inferred.replacement) {
-        message.push_str(&format!(
+        let _ = write!(
+            message,
             "\nReplacement text: \n  InferredFromBody: {}\n  FromAnnotation: {}",
             inferred.replacement, written.replacement
-        ));
+        );
     }
     if set(&inferred.imports) != set(&written.imports) {
-        message.push_str(&format!(
+        let _ = write!(
+            message,
             "\nImports: \n  InferredFromBody: {}\n  FromAnnotation: {}",
             shown(&inferred.imports),
             shown(&written.imports)
-        ));
+        );
     }
     if set(&inferred.static_imports) != set(&written.static_imports) {
-        message.push_str(&format!(
+        let _ = write!(
+            message,
             "\nStatic imports: \n  InferredFromBody: {}\n  FromAnnotation: {}",
             shown(&inferred.static_imports),
             shown(&written.static_imports)
-        ));
+        );
     }
     (!message.is_empty()).then(|| format!("There is a mismatch between the implementation of the method and the replacement suggested in the annotation.{message}"))
 }

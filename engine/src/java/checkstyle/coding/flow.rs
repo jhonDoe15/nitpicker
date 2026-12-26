@@ -95,8 +95,7 @@ fn fall_through(file: &SourceFile, node: Node, report: &mut Report) {
         let next = pair[1];
         let closest = comments
             .iter()
-            .filter(|c| c.start_byte() >= last.end_byte() && c.end_byte() <= next.start_byte())
-            .next_back();
+            .rfind(|c| c.start_byte() >= last.end_byte() && c.end_byte() <= next.start_byte());
         if closest.is_some_and(|comment| is_relief(comment_content(file, *comment))) {
             continue;
         }
@@ -113,10 +112,7 @@ fn group_statements(group: Node) -> Vec<Node> {
 }
 
 fn last_statement(block: Node) -> Option<Node> {
-    named_children(block)
-        .into_iter()
-        .filter(|part| !is_comment(part))
-        .next_back()
+    named_children(block).into_iter().rfind(|part| !is_comment(part))
 }
 
 fn terminated(node: Node, breaks: bool, continues: bool) -> bool {

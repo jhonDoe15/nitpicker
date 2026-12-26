@@ -139,7 +139,7 @@ pub enum Source<'t> {
 
 /// `atMostK(iterateLogicalWords(node), k)`: the words, or `Thrown` when there are more than `k` or the node is not
 /// finite and plain.
-pub fn at_most(source: Source, folding: Option<&Folding>, k: usize) -> Result<Vec<Word>, Fail> {
+pub fn at_most(source: &Source, folding: Option<&Folding>, k: usize) -> Result<Vec<Word>, Fail> {
     let cap = k + 1;
     let sets = match source {
         Source::Element(element) => element_sets(element, cap)?,

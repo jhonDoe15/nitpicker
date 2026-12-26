@@ -7,9 +7,9 @@ fn workspace(rest: &str) -> String {
     format!(r#"{{"name":"fixture","private":true,"main":"src/index.ts"{rest}}}"#)
 }
 
-fn reported(name: &str, config: Value) -> Vec<String> {
+fn reported(name: &str, config: &Value) -> Vec<String> {
     let text = workspace(r#","scripts":{"x":"nosuch"},"dependencies":{"left":"1"}"#);
-    issues(name, &config, &[("package.json", &text), INDEX])
+    issues(name, config, &[("package.json", &text), INDEX])
 }
 
 #[test]
@@ -20,16 +20,16 @@ fn rules_that_are_off_and_ignored_files_report_nothing() {
         "src/index.ts unlisted ghost:1:8:7",
         "src/index.ts unresolved ./nope:2:8:23",
     ];
-    assert_eq!(reported("all", none()), all);
+    assert_eq!(reported("all", &none()), all);
     assert_eq!(
-        reported("off", json!({ "rules": { "binaries": "off", "unlisted": "off" } })),
+        reported("off", &json!({ "rules": { "binaries": "off", "unlisted": "off" } })),
         [all[1], all[3]]
     );
     assert_eq!(
-        reported("off-rest", json!({ "rules": { "unresolved": "off" } })),
+        reported("off-rest", &json!({ "rules": { "unresolved": "off" } })),
         all[..3]
     );
-    assert_eq!(reported("ignore", json!({ "ignore": ["src/**"] })), all[..2]);
+    assert_eq!(reported("ignore", &json!({ "ignore": ["src/**"] })), all[..2]);
 }
 
 #[test]

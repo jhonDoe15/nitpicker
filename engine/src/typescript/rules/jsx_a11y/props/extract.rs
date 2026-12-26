@@ -6,6 +6,7 @@ use super::nonnull;
 use super::value::{Got, Unsure, V, binary, joined};
 use crate::typescript::rules::support::static_value::coerce::int32;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::fmt::Write as _;
 
 const MAX_DEPTH: usize = 200;
 
@@ -336,7 +337,9 @@ fn template(node: Node) -> Got {
                     format!("{{{name}}}")
                 });
             }
-            kind if kind.contains("Expression") => text.push_str(&format!("{{{kind}}}")),
+            kind if kind.contains("Expression") => {
+                let _ = write!(text, "{{{kind}}}");
+            }
             _ => {}
         }
     }

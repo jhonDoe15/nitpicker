@@ -4,7 +4,10 @@
 use crate::typescript::ParsedFile;
 use crate::typescript::tree::Tree;
 use oxc_ast::AstKind;
-use oxc_ast::ast::*;
+use oxc_ast::ast::{
+    ArrowFunctionBody, ArrowFunctionExpression, AssignmentOperator, ClassType, Decorator, ExportDefaultDeclarationKind,
+    Expression, Function, FunctionType, ObjectProperty, PropertyKey, PropertyKind, TSMethodSignatureKind,
+};
 use oxc_span::{GetSpan, Span};
 
 pub struct Shape<'t, 'a> {
@@ -224,7 +227,7 @@ impl<'a> Shape<'_, 'a> {
         }
     }
 
-    fn decorated_start(&self, start: u32, decorators: &[Decorator]) -> u32 {
+    fn decorated_start(start: u32, decorators: &[Decorator]) -> u32 {
         decorators
             .iter()
             .map(|decorator| decorator.span.start)
@@ -236,8 +239,8 @@ impl<'a> Shape<'_, 'a> {
         let node = &self.tree.nodes[index as usize];
         let mut start = node.start;
         match node.kind {
-            AstKind::Class(class) => start = self.decorated_start(start, &class.decorators),
-            AstKind::MethodDefinition(method) => start = self.decorated_start(start, &method.decorators),
+            AstKind::Class(class) => start = Self::decorated_start(start, &class.decorators),
+            AstKind::MethodDefinition(method) => start = Self::decorated_start(start, &method.decorators),
             _ => {}
         }
         let declared = match node.kind {

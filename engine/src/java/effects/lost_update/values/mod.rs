@@ -94,7 +94,7 @@ impl Value {
         }
     }
 
-    pub fn item(&self, place: Value) -> Value {
+    pub fn item(&self, place: &Value) -> Value {
         let one = |way: &Value| match way {
             Value::Unknown | Value::Nothing => way.clone(),
             other => Value::Item(Rc::new(other.clone()), Rc::new(place.clone())).unless_too_large(),

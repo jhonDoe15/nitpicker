@@ -18,7 +18,7 @@ impl Ordered {
     /// A `Map`: a later value for a name replaces the earlier, which keeps its place.
     fn put(&mut self, name: String, value: Value) {
         if let Some(at) = self.index.get(&name) {
-            self.items[*at].1 = value
+            self.items[*at].1 = value;
         } else {
             self.index.insert(name.clone(), self.items.len());
             self.items.push((name, value));

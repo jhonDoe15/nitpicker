@@ -287,7 +287,7 @@ fn builtin_member(scopes: &Scopes, node: Node, seen: &mut Vec<String>) -> Option
             if !is_catalog(name) {
                 break;
             }
-            object = name.clone();
+            object.clone_from(name);
         }
     }
     Some(Builtin {

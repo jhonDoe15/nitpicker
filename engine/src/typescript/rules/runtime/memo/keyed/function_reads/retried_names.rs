@@ -29,7 +29,7 @@ impl Retry<'_> {
                 && name_of(each.node("id")).as_ref() == Some(&outcome)
                 && each.node("init").is_some_and(|value| self.is_caught(value))
         };
-        let nodes = self.function.node("body").map(own_nodes).unwrap_or_default();
+        let nodes = self.function.node("body").map_or_default(own_nodes);
         nodes.into_iter().any(holds_outcome)
     }
 

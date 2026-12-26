@@ -15,6 +15,9 @@ static COMPARED: LazyLock<Regex> = LazyLock::new(|| {
 
 /// `db.query('DELETE FROM post WHERE id = $1', [id])`.
 pub fn sent(given: &Given, name: &str, sql: &Expression, call: &CallExpression) -> Option<Write> {
+    static BY_ID: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"(?i)(\w+)["`]?\s*=\s*(?:\$\d+|\?|:\w+|@\w+)"#).expect("pattern"));
+
     let text = match sql {
         Expression::StringLiteral(text) => text.value.as_str().unwrap_or_default().to_string(),
         Expression::TemplateLiteral(text) => text.quasis.iter().map(|part| part.value.raw.as_str()).collect(),
@@ -25,8 +28,6 @@ pub fn sent(given: &Given, name: &str, sql: &Expression, call: &CallExpression) 
         .to_ascii_lowercase()
         .rfind("where")
         .map_or_default(|at| &text[at + 5..]);
-    static BY_ID: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r#"(?i)(\w+)["`]?\s*=\s*(?:\$\d+|\?|:\w+|@\w+)"#).expect("pattern"));
     let names: Vec<String> = BY_ID.captures_iter(filter).map(|found| found[1].to_string()).collect();
     let passed = Span::new(sql.span().end, call.span.end);
     let picked = name != "prepare"

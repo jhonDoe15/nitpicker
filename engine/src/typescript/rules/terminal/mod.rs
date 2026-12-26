@@ -77,7 +77,7 @@ fn is_remote<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
         index += 1;
         let plain = unwrapped(item);
         if let Some(children) = carried_children(plain) {
-            pending.extend(children.into_iter().map(|child| (child, true)))
+            pending.extend(children.into_iter().map(|child| (child, true)));
         } else {
             let taint = taint_of(scopes, plain);
             if taint == Some(Taint::Text) || (taint == Some(Taint::Body) && (stringy || plain.is("MemberExpression"))) {

@@ -79,8 +79,7 @@ fn abrupt(statement: Node) -> bool {
         "return_statement" | "throw_statement" | "break_statement" | "continue_statement" => true,
         "block" => children(statement)
             .into_iter()
-            .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
-            .next_back()
+            .rfind(|part| part.is_named() && !part.kind().ends_with("comment"))
             .is_some_and(abrupt),
         "if_statement" => {
             let branch = |name| statement.child_by_field_name(name).is_some_and(abrupt);

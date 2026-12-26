@@ -56,7 +56,7 @@ fn split(flow: &MethodFlow, held: &Held, by: usize) -> Option<Split> {
 }
 
 impl Queries<'_> {
-    pub fn wrapper_of(&self, flow: &MethodFlow, call: usize) -> usize {
+    pub fn wrapper_of(flow: &MethodFlow, call: usize) -> usize {
         let mut at = call;
         for _ in 0..LONGEST_CHAIN {
             let from = Origins::new(flow).identity(flow.receiver(at)).terminals;

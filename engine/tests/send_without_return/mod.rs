@@ -101,7 +101,7 @@ macro_rules! handler_cases {
             })*
             #[test]
             fn every_case_has_a_test() {
-                crate::send_without_return::all_run(CASES, &[$(stringify!($name)),*]);
+                $crate::send_without_return::all_run(CASES, &[$(stringify!($name)),*]);
             }
         }
     };

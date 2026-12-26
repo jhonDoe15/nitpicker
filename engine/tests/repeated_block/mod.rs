@@ -1,5 +1,6 @@
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test target uses only some of these helpers")]
 
+use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -17,12 +18,12 @@ fn folder() -> PathBuf {
 fn place(files: &Files) -> PathBuf {
     let root = folder();
     let mut listed = String::new();
-    files.iter().for_each(|(file, text)| {
+    for (file, text) in files {
         let path = root.join(file);
         std::fs::create_dir_all(path.parent().expect("a file in a folder")).expect("a new folder");
         std::fs::write(&path, text).expect("a written source");
-        listed += &format!("{file}\n");
-    });
+        let _ = writeln!(listed, "{file}");
+    }
     std::fs::write(root.join("files.txt"), listed).expect("a written list");
     root
 }

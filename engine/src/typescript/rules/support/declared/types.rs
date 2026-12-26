@@ -249,7 +249,7 @@ fn member_type(module: Module, node: Node, step: &Step, visit: &mut dyn FnMut(Mo
     })
 }
 
-fn object_type(module: Module, node: Node, steps: Vec<Step>, left: usize) -> Option<DeclaredType> {
+fn object_type(module: Module, node: Node, steps: &[Step], left: usize) -> Option<DeclaredType> {
     let Some((step, rest)) = steps.split_first() else {
         let mut listed = Vec::new();
         let known = members(module, node, &mut MAX_PARTS.clone(), &mut |_, member| {
@@ -268,7 +268,7 @@ fn reached(module: Module, node: Node, steps: Vec<Step>, left: usize) -> Option<
     let left = left.checked_sub(1)?;
     let node = unparenthesized_type(node);
     if is_object_type(node) {
-        return object_type(module, node, steps, left);
+        return object_type(module, node, &steps, left);
     }
     let mut answer = None;
     let library = next(module, node, steps, &mut |module, node, steps| {

@@ -104,7 +104,7 @@ pub fn build(types: &mut Types) -> Index {
         entry.total += 1;
         entry.guarded += usize::from(each.guarded);
         if entry.alias.is_none() && each.flag.narrowed {
-            entry.alias = each.flag.alias.clone();
+            entry.alias.clone_from(&each.flag.alias);
         }
     }
     Index {

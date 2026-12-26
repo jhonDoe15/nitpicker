@@ -1,4 +1,5 @@
 use serde_json::Value;
+use std::fmt::Write as _;
 use std::process::Command;
 
 const LIBRARY: &str = "\
@@ -141,7 +142,7 @@ fn facts(work: &std::path::Path, files: &[(&str, String)], tests: &str) -> Value
     let mut listed = String::new();
     for (name, text) in files {
         std::fs::write(work.join(name), text).expect("source");
-        listed.push_str(&format!("{name}\n"));
+        let _ = writeln!(listed, "{name}");
     }
     std::fs::write(work.join("files.txt"), listed).expect("list");
     std::fs::write(work.join("tests.txt"), tests).expect("tests");

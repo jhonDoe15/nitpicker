@@ -62,12 +62,12 @@ fn branch(context: &Context, node: Node) -> Option<(&'static str, bool)> {
 /// The type of a conditional whose branches are primitives or boxes: a box only when both branches are that box,
 /// else the primitive (the wider one for two numeric types).
 fn conditional(context: &Context, node: Node) -> Option<(&'static str, bool)> {
+    const WIDER: &[&str] = &["double", "float", "long", "int"];
     let (first, first_boxed) = branch(context, node.child_by_field_name("consequence")?)?;
     let (second, second_boxed) = branch(context, node.child_by_field_name("alternative")?)?;
     if first == second {
         return Some((first, first_boxed && second_boxed));
     }
-    const WIDER: &[&str] = &["double", "float", "long", "int"];
     let numeric = |kind: &str| kind != "boolean";
     if !numeric(first) || !numeric(second) {
         return None;

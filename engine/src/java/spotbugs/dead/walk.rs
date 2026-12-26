@@ -13,7 +13,9 @@ impl<'a> Walker<'_, 'a> {
             .and_then(|value| self.context.resolver.type_of(value))
             .is_some_and(|kind| matches!(kind, Type::Array(_)));
         let hidden = self.hide(if array { 3 } else { 1 });
-        value.into_iter().for_each(|value| self.expression(value));
+        if let Some(value) = value {
+            self.expression(value);
+        }
         for slot in &hidden {
             self.count(*slot, false);
         }
@@ -54,13 +56,17 @@ impl<'a> Walker<'_, 'a> {
                 if let Some(name) = resource.child_by_field_name("name") {
                     let index = self.declare(resource, name, ty, Kind::Resource);
                     self.scope.pop();
-                    value.into_iter().for_each(|value| self.expression(value));
+                    if let Some(value) = value {
+                        self.expression(value);
+                    }
                     self.scope.push((self.layout.vars[index].name.clone(), Some(index)));
                     let slot = self.layout.vars[index].slot;
                     self.count(slot, false);
                 } else {
                     let parts = named_children(resource);
-                    parts.iter().for_each(|part| self.expression(*part));
+                    for part in &parts {
+                        self.expression(*part);
+                    }
                     let copy = self.hide(1);
                     self.count(copy[0], false);
                     if let Some(last) = parts.last() {
@@ -122,7 +128,9 @@ impl<'a> Walker<'_, 'a> {
             if held {
                 self.hide(1);
             }
-            named_children(last).into_iter().for_each(|body| self.scoped(body));
+            for body in named_children(last) {
+                self.scoped(body);
+            }
             self.next = before;
             self.times = times;
         }
@@ -131,7 +139,9 @@ impl<'a> Walker<'_, 'a> {
     pub(super) fn switch(&mut self, node: Node<'a>) {
         let (next, depth) = (self.next, self.scope.len());
         let condition = node.child_by_field_name("condition");
-        condition.into_iter().for_each(|condition| self.expression(condition));
+        if let Some(condition) = condition {
+            self.expression(condition);
+        }
         let selector = condition.and_then(|condition| self.context.resolver.type_of(condition));
         let body = node.child_by_field_name("body");
         let cases: Vec<Node> = body.map_or_default(named_children);
@@ -148,9 +158,11 @@ impl<'a> Walker<'_, 'a> {
         let text = matches!(&selector, Some(Type::Class(name, _)) if name == "java.lang.String");
         let plain = matches!(&selector, Some(Type::Primitive(_)))
             || matches!(&selector, Some(Type::Class(name, _)) if self.context.resolver.index.get(name).is_some_and(|info| info.enum_constants.is_some()));
-        if text || patterns || !plain && selector.is_some() && !boxed(&selector) {
+        if text || patterns || !plain && selector.is_some() && !boxed(selector.as_ref()) {
             let temps = self.hide(2);
-            temps.iter().for_each(|slot| self.count(*slot, false));
+            for slot in &temps {
+                self.count(*slot, false);
+            }
             if let Some(condition) = condition {
                 self.layout.hidden.insert(condition.id(), temps);
             }
@@ -221,8 +233,9 @@ impl<'a> Walker<'_, 'a> {
                             .find(|inner| inner.kind() == "variable_declarator")
                             .and_then(|inner| inner.child_by_field_name("name"))
                     });
-                    name.into_iter()
-                        .for_each(|name| add(name, holder.and_then(crate::engine::source::parent), 0));
+                    if let Some(name) = name {
+                        add(name, holder.and_then(crate::engine::source::parent), 0);
+                    }
                 }
                 "lambda_expression" => {
                     let listed = part.child_by_field_name("parameters");
@@ -234,7 +247,9 @@ impl<'a> Walker<'_, 'a> {
                             .collect(),
                         _ => Vec::new(),
                     };
-                    names.into_iter().for_each(|name| add(name, Some(part), 0));
+                    for name in names {
+                        add(name, Some(part), 0);
+                    }
                 }
                 "catch_formal_parameter" => part
                     .child_by_field_name("name")
@@ -246,19 +261,16 @@ impl<'a> Walker<'_, 'a> {
                 | "type_pattern"
                 | "record_pattern_component" => {
                     let pattern = matches!(part.kind(), "type_pattern" | "record_pattern_component");
-                    let last = || {
-                        children(part)
-                            .into_iter()
-                            .filter(|inner| inner.kind() == "identifier")
-                            .next_back()
-                    };
+                    let last = || children(part).into_iter().rfind(|inner| inner.kind() == "identifier");
                     let name = if pattern {
                         last()
                     } else {
                         part.child_by_field_name("name")
                     };
                     let scope = crate::engine::source::ancestor(part, &["block", "lambda_expression"]);
-                    name.into_iter().for_each(|name| add(name, scope, part.start_byte()));
+                    if let Some(name) = name {
+                        add(name, scope, part.start_byte());
+                    }
                 }
                 _ => {}
             }
@@ -312,7 +324,9 @@ impl<'a> Walker<'_, 'a> {
                 return;
             }
             "assignment_expression" | "update_expression" => {
-                named_children(node).into_iter().for_each(|part| self.expression(part));
+                for part in named_children(node) {
+                    self.expression(part);
+                }
                 let target = super::value::target(node).and_then(|target| self.layout.uses.get(&target.id()).copied());
                 if let Some(var) = target {
                     let slot = self.layout.vars[var].slot;
@@ -330,7 +344,7 @@ impl<'a> Walker<'_, 'a> {
     }
 }
 
-fn boxed(selector: &Option<Type>) -> bool {
+fn boxed(selector: Option<&Type>) -> bool {
     const BOXES: &[&str] = &[
         "java.lang.Integer",
         "java.lang.Character",

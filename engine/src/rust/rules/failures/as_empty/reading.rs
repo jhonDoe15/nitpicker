@@ -91,7 +91,7 @@ fn known_calls(view: &View, function: u32) -> HashMap<u32, Rc<Called>> {
                     .parent(node)
                     .is_some_and(|outer| view.kind(outer) == "await_expression");
                 let blocks = || store_of(view, node).is_some_and(super::calls::Store::may_block);
-                Some(node).filter(|_| !is_awaited && (is_a_closure_answer(view, node) || blocks()))
+                (!is_awaited && (is_a_closure_answer(view, node) || blocks())).then_some(node)
             }
             _ => None,
         };

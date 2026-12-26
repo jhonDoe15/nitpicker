@@ -73,7 +73,7 @@ impl<'a> Source<'a> {
         }
         let object = self.field(node, "object");
         let mock = object.strip_prefix("this.").unwrap_or(object);
-        let fixed = self.arguments(node).into_iter().all(|one| {
+        let fixed = Self::arguments(node).into_iter().all(|one| {
             let created = scope.locals.get(self.of(one));
             created.is_some_and(|value| value.kind() == "object_creation_expression")
                 || one.kind() != "identifier" && self.inert(one)
@@ -103,7 +103,7 @@ impl<'a> Source<'a> {
     }
 
     fn operands(&self, call: Node<'a>) -> Option<Operands<'a>> {
-        let given = self.arguments(call);
+        let given = Self::arguments(call);
         let name = self.field(call, "name");
         let plain = |values| Operands {
             values,
@@ -126,7 +126,7 @@ impl<'a> Source<'a> {
             return None;
         }
         Some(Operands {
-            values: vec![*self.arguments(subject).first()?],
+            values: vec![*Self::arguments(subject).first()?],
             expected: given,
             subject: Some(subject.id()),
         })
@@ -174,7 +174,7 @@ impl<'a> Source<'a> {
     }
 
     fn confirms_itself(&self, verify: Node<'a>, own: &HashMap<(&'a str, &'a str, &'a str), usize>) -> bool {
-        let given = self.arguments(verify);
+        let given = Self::arguments(verify);
         let once = given.get(1).is_none_or(|mode| self.of(*mode).ends_with("times(1)"));
         let method = parent(verify).filter(|outer| outer.kind() == "method_invocation");
         given.first().zip(method).is_some_and(|(mock, method)| {

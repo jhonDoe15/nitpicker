@@ -35,7 +35,7 @@ fn imports(specifiers: &[Value]) -> String {
 fn materialized(root: &Path, project: &Value) -> Vec<String> {
     for (file, text) in project["files"].as_object().expect("files") {
         if file.ends_with('/') {
-            std::fs::create_dir_all(root.join(file)).expect("folder")
+            std::fs::create_dir_all(root.join(file)).expect("folder");
         } else {
             written(&root.join(file), text.as_str().expect("text"));
         }

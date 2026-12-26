@@ -180,8 +180,7 @@ pub fn sun_api(context: &Context, node: Node) {
 fn dot_before(call: Node, name: Node) -> usize {
     children(call)
         .into_iter()
-        .filter(|part| part.kind() == "." && part.end_byte() <= name.start_byte())
-        .next_back()
+        .rfind(|part| part.kind() == "." && part.end_byte() <= name.start_byte())
         .map_or(name.start_byte(), |part| part.start_byte())
 }
 

@@ -32,7 +32,7 @@ fn bases(name: &str, order: [usize; 2]) -> Vec<Value> {
         &root,
         "inbox",
         &requests,
-        json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]),
+        &json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]),
     );
     let found = built.report["sharedTestBases"].as_array().expect("answers").clone();
     let _ = std::fs::remove_dir_all(root);
@@ -58,7 +58,7 @@ fn an_unknown_module_calls_no_class_a_base() {
         &root,
         "inbox",
         &requests,
-        json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]),
+        &json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]),
     );
     assert_eq!(built.report["sharedTestBases"], json!([]));
     let _ = std::fs::remove_dir_all(root);

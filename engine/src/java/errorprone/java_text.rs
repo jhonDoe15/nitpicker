@@ -1,5 +1,7 @@
 //! Text the way Java prints it: `Double.toString`, `Float.toString` and Error Prone's `javaCharEscaper`.
 
+use std::fmt::Write as _;
+
 /// Digits and decimal exponent of a shortest round-trip rendering in scientific form, such as `1.234e-5`.
 fn shortest(scientific: &str) -> (String, i32) {
     let (mantissa, exponent) = scientific.split_once('e').unwrap_or((scientific, "0"));
@@ -154,7 +156,9 @@ pub fn escape_java_chars(text: &str) -> String {
             0x5c => out.push_str("\\\\"),
             0x27 => out.push_str("\\'"),
             0x20..=0x7e => out.push(char::from(unit as u8)),
-            _ => out.push_str(&format!("\\u{unit:04x}")),
+            _ => {
+                let _ = write!(out, "\\u{unit:04x}");
+            }
         }
     }
     out

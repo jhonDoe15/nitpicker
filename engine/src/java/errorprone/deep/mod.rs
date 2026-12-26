@@ -3,6 +3,8 @@
 //! scan keeps the last such tree. The engine builds the slots of javac's tree from the parse (see `tree`), with the
 //! trees javac adds: default constructors, `super()` calls, the inferred types of `var` and lambda parameters.
 pub(super) mod builder;
+use std::fmt::Write as _;
+
 mod exprs;
 mod tree;
 mod types;
@@ -223,25 +225,35 @@ fn dump(context: &Context, root: Node, folder: &str) {
         Ok(found) => {
             for slot in found {
                 match slot.kind {
-                    "?" => out.push_str(&format!(
-                        "{} ? {} {} {}\n",
-                        slot.level,
-                        place(slot.pos),
-                        slot.span.0,
-                        slot.span.1
-                    )),
-                    "NULL" => out.push_str(&format!("{} NULL\n", slot.level)),
-                    kind => out.push_str(&format!(
-                        "{} {}{} {}\n",
-                        slot.level,
-                        kind,
-                        if slot.cut { "!" } else { "" },
-                        place(slot.pos)
-                    )),
+                    "?" => {
+                        let _ = writeln!(
+                            out,
+                            "{} ? {} {} {}",
+                            slot.level,
+                            place(slot.pos),
+                            slot.span.0,
+                            slot.span.1
+                        );
+                    }
+                    "NULL" => {
+                        let _ = writeln!(out, "{} NULL", slot.level);
+                    }
+                    kind => {
+                        let _ = writeln!(
+                            out,
+                            "{} {}{} {}",
+                            slot.level,
+                            kind,
+                            if slot.cut { "!" } else { "" },
+                            place(slot.pos)
+                        );
+                    }
                 }
             }
         }
-        Err(line) => out.push_str(&format!("UNSURE {line}\n")),
+        Err(line) => {
+            let _ = writeln!(out, "UNSURE {line}");
+        }
     }
     let name = format!("{}.txt", context.file.path.replace('/', "_"));
     let _ = std::fs::write(std::path::Path::new(folder).join(name), out);

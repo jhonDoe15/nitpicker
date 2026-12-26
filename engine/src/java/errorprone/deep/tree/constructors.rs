@@ -70,13 +70,13 @@ impl<'t> Build<'_, 't> {
         }
     }
 
-    pub fn components(&self, record: Node<'t>) -> Vec<Node<'t>> {
+    pub fn components(record: Node<'t>) -> Vec<Node<'t>> {
         record.child_by_field_name("parameters").map_or_default(code_children)
     }
 
     /// A record's members start with a field per component; a record without a canonical constructor gets one first.
     pub fn record_members(&mut self, record: Node<'t>, level: usize, at: Option<usize>, items: &[Node<'t>]) {
-        let components = self.components(record);
+        let components = Self::components(record);
         let mut declared = false;
         for item in items {
             match self.is_canonical(*item, &components) {
@@ -170,7 +170,7 @@ impl<'t> Build<'_, 't> {
         let record = crate::engine::source::ancestor(method, &["record_declaration"]);
         self.modifiers(method, level + 1, None, &[]);
         self.null(level + 1);
-        for component in record.map_or_default(|record| self.components(record)) {
+        for component in record.map_or_default(Self::components) {
             self.copied_parameter(
                 component,
                 Some(component.start_byte()),

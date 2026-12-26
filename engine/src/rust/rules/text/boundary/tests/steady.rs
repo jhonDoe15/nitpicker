@@ -2,7 +2,7 @@
 //! Each of these functions can panic on text with `é`.
 use super::reported;
 
-fn silent<'f>(source: &'f str) -> Vec<&'f str> {
+fn silent(source: &str) -> Vec<&str> {
     let found = reported(source);
     let slices = source
         .lines()
@@ -79,7 +79,7 @@ fn a_proof_ends_where_the_value_changes() {
     assert_eq!(silent(CHANGED), [""; 0]);
 }
 
-const LEFT: &str = r#"
+const LEFT: &str = r"
 struct P { text: String }
 fn by_closure(s: &str, k: usize) { let b = s.as_bytes(); let mut at = k; if b[at] != b'/' { return; } let mut f = |z: bool| { if z { at += 1; return; } }; f(true); drop(&s[at + 1..]); }
 fn inner_break(s: &str, k: usize, z: bool) { let b = s.as_bytes(); let mut at = k; if b[at] != b'/' { return; } loop { at += 1; if z { break; } return; } drop(&s[at + 1..]); }
@@ -102,7 +102,7 @@ fn by_ref(s: &str) { let mut a = s.find('/'); if let Some(ref mut x) = a { *x +=
 fn has_dot(s: &str) -> bool { s.ends_with('.') }
 fn grown(mut s: String) { if has_dot(&s) { s.push('é'); drop(&s[..s.len() - 1]); } }
 impl P { fn aborted(&mut self, k: usize) { if self.text.as_bytes()[k] != b'/' { self.abort(); } drop(&self.text[k + 1..]); } }
-"#;
+";
 
 #[test]
 fn a_change_counts_unless_the_code_surely_leaves_after_it() {
@@ -111,7 +111,7 @@ fn a_change_counts_unless_the_code_surely_leaves_after_it() {
 
 #[test]
 fn reading_or_growing_the_text_moves_nothing() {
-    let source = r#"
+    let source = r"
 struct P { text: String }
 impl P {
     fn log(&self) {}
@@ -121,6 +121,6 @@ impl P {
 fn grown(mut s: String) { let i = s.find('/').unwrap(); s.push('x'); drop(&s[i + 1..]); }
 fn exits(s: &str, k: usize) { if s.as_bytes()[k] != b'/' { std::process::exit(1); } drop(&s[k + 1..]); }
 fn chained(s: &str, b: Option<usize>) { let bytes = s.as_bytes(); if let Some(at) = b && bytes[at] == b'/' { drop(&s[at + 1..]); } }
-"#;
+";
     assert_eq!(reported(source), [""; 0]);
 }

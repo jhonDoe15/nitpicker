@@ -1,5 +1,5 @@
 //! Which callable of the project a call, a tag or a name stands for.
-use super::syntax::*;
+use super::syntax::{expression, heritage_clauses, is_class_like, name_of, own_text, unwrap, wrapped_function};
 use super::{At, Cx, Found};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::server::Symbol;

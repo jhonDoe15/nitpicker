@@ -1,6 +1,6 @@
 //! What some nodes of a method change: fields, and objects by the place the method has them from.
 use crate::java::bytecode::class::ACC_STATIC;
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{IASTORE, INVOKESTATIC, PUTFIELD, PUTSTATIC, SASTORE};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::index::ACC_BRIDGE;

@@ -45,7 +45,7 @@ fn build(root: &Path, name: &str, requests: &[Value]) -> Built {
         root,
         name,
         requests,
-        json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]),
+        &json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]),
     )
 }
 

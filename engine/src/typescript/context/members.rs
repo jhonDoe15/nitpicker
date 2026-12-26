@@ -151,7 +151,7 @@ fn supertypes(class: &Class) -> Vec<String> {
     let implemented = class.implements.iter().filter_map(|clause| match &clause.expression {
         TSTypeName::IdentifierReference(name) => Some(name.name.to_string()),
         TSTypeName::QualifiedName(name) => Some(name.right.name.to_string()),
-        _ => None,
+        TSTypeName::ThisExpression(_) => None,
     });
     extended.chain(implemented).collect()
 }

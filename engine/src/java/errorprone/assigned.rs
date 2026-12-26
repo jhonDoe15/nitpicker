@@ -76,16 +76,20 @@ pub fn unnecessary_boxed_assignment(context: &Context, node: Node) {
     }
 }
 
-fn long(kind: Option<Type>) -> bool {
-    kind == Some(Type::Primitive("long"))
+fn long(kind: Option<&Type>) -> bool {
+    kind == Some(&Type::Primitive("long"))
 }
 
 fn wants_long(context: &Context, node: Node) -> bool {
     let resolver = context.resolver;
     match node.kind() {
-        "assignment_expression" => long(node.child_by_field_name("left").and_then(|left| resolver.type_of(left))),
+        "assignment_expression" => long(
+            node.child_by_field_name("left")
+                .and_then(|left| resolver.type_of(left))
+                .as_ref(),
+        ),
         "variable_declarator" => {
-            parent(node).is_some_and(|declaration| long(resolver.declared_type(declaration, Some(node))))
+            parent(node).is_some_and(|declaration| long(resolver.declared_type(declaration, Some(node)).as_ref()))
         }
         _ => {
             let mut at = parent(node);
@@ -94,13 +98,13 @@ fn wants_long(context: &Context, node: Node) -> bool {
                     "method_declaration" => {
                         return holder
                             .child_by_field_name("type")
-                            .is_some_and(|kind| long(resolver.type_node(kind)));
+                            .is_some_and(|kind| long(resolver.type_node(kind).as_ref()));
                     }
                     "lambda_expression" => {
                         let target = resolver.type_of(holder);
                         return target
                             .and_then(|target| resolver.index.functional_method(&target.name()))
-                            .is_some_and(|(_, method)| long(Some(method.returns.clone())));
+                            .is_some_and(|(_, method)| long(Some(&method.returns)));
                     }
                     _ => at = parent(holder),
                 }

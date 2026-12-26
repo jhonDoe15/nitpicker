@@ -98,7 +98,7 @@ fn bind(env: &mut Env, pattern: &BindingPattern, bound: Bound) {
                         fields.retain(|name, _| !taken.iter().any(|taken| taken == name));
                         Bound::Record(fields, other.clone())
                     }
-                    whole => whole.clone(),
+                    whole @ Bound::One(_) => whole.clone(),
                 };
                 bind(env, &rest.argument, left);
             }
@@ -204,7 +204,7 @@ impl Walk {
                         value.short = value.short || few(frame.module, init);
                         Bound::One(value)
                     }
-                    record => record,
+                    record @ Bound::Record(..) => record,
                 }
             }
         };

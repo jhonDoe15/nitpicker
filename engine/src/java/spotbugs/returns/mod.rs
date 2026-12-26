@@ -360,7 +360,7 @@ pub(super) fn call_of(context: &Context, node: Node) -> Option<Call> {
                     .resolver
                     .resolve_constructor(node)
                     .or_else(|| context.resolver.resolve_call(node))?;
-                call.declaring = own.clone();
+                call.declaring.clone_from(&own);
                 call.receiver = Type::class(&own);
                 call.method.parameters = Vec::new();
                 call.method.is_static = false;

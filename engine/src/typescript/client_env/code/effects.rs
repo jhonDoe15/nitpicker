@@ -45,7 +45,9 @@ impl Live<'_, '_> {
             .iter()
             .filter(|statement| acts(statement));
         let spans: Vec<Span> = acting.map(oxc_span::GetSpan::span).collect();
-        spans.into_iter().for_each(|span| self.runs(span));
+        for span in spans {
+            self.runs(span);
+        }
     }
 }
 

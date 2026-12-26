@@ -48,12 +48,13 @@ pub fn throws(context: &Context, step: Node) -> Option<Thrown> {
         }
         "variable_declarator" => {
             let declared = parent(step).and_then(|statement| resolver.declared_type(statement, Some(step)));
-            boxes(&declared, &typed_as(step.child_by_field_name("value"))).then(|| Thrown::Call(Vec::new()))
+            boxes(declared.as_ref(), typed_as(step.child_by_field_name("value")).as_ref())
+                .then(|| Thrown::Call(Vec::new()))
         }
         "assignment_expression"
             if boxes(
-                &typed_as(step.child_by_field_name("left")),
-                &typed_as(step.child_by_field_name("right")),
+                typed_as(step.child_by_field_name("left")).as_ref(),
+                typed_as(step.child_by_field_name("right")).as_ref(),
             ) =>
         {
             Some(Thrown::Call(Vec::new()))

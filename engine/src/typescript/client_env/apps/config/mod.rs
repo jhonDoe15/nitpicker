@@ -136,7 +136,7 @@ impl<'b> Reader<'b> {
             .is_some_and(is_local)
     }
 
-    fn is_required_local(&self, expression: &Expression) -> bool {
+    fn is_required_local(expression: &Expression) -> bool {
         matches!(expression.get_inner_expression(), Expression::CallExpression(call)
             if call.common_js_require().is_some_and(|source| is_local(source.value.as_str().unwrap_or_default())))
     }
@@ -149,11 +149,11 @@ impl<'b> Reader<'b> {
                 while let Expression::CallExpression(inner) = callee {
                     callee = inner.callee.get_inner_expression();
                 }
-                self.is_taken(callee) || self.is_required_local(callee)
+                self.is_taken(callee) || Self::is_required_local(callee)
             }
             _ => false,
         };
-        if wrapped || self.is_taken(expression) || self.is_required_local(expression) {
+        if wrapped || self.is_taken(expression) || Self::is_required_local(expression) {
             self.settings.is_unreadable = true;
         }
     }

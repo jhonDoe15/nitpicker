@@ -5,6 +5,7 @@ use crate::typescript::rules::urls::values::SPACE;
 use crate::typescript::strings::is_space;
 use fancy_regex::Regex as Fancy;
 use regex::Regex;
+use std::fmt::Write as _;
 use std::sync::LazyLock;
 
 pub struct Parsed {
@@ -200,8 +201,12 @@ pub fn parse(value: &str) -> Parsed {
         match tag_line(line) {
             Some((tag, rest)) => tagged.push((tag.to_string(), format!("{rest}\n"))),
             None => match tagged.last_mut() {
-                Some((_, text)) => text.push_str(&format!("{line}\n")),
-                None => leading.push_str(&format!("{line}\n")),
+                Some((_, text)) => {
+                    let _ = writeln!(text, "{line}");
+                }
+                None => {
+                    let _ = writeln!(leading, "{line}");
+                }
             },
         }
     }

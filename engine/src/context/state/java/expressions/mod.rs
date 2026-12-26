@@ -162,9 +162,13 @@ impl Lower<'_> {
 
     fn call(&mut self, node: Node, out: &mut Vec<Step>) {
         let object = node.child_by_field_name("object");
-        object.into_iter().for_each(|object| self.expression(object, out));
+        if let Some(object) = object {
+            self.expression(object, out);
+        }
         let arguments = node.child_by_field_name("arguments");
-        arguments.into_iter().for_each(|list| self.expression(list, out));
+        if let Some(list) = arguments {
+            self.expression(list, out);
+        }
         let name = node.child_by_field_name("name").map_or("", |it| self.text(it));
         let arity = arguments.map_or(0, |list| list.named_child_count());
         let parent_call = object.is_some_and(|object| object.kind() == "super");
@@ -182,7 +186,9 @@ impl Lower<'_> {
 
     fn creation(&mut self, node: Node, out: &mut Vec<Step>) {
         let arguments = node.child_by_field_name("arguments");
-        arguments.into_iter().for_each(|list| self.expression(list, out));
+        if let Some(list) = arguments {
+            self.expression(list, out);
+        }
         let may_throw = arguments.is_some_and(|list| list.named_child_count() > 0);
         out.push(Step::Call { own: None, may_throw });
         for body in named_children(node)
@@ -210,7 +216,9 @@ impl Lower<'_> {
                 Some((field, object)) if self.own_access(node, object) => self.read(node, field, out),
                 _ => {
                     let object = node.child_by_field_name("object");
-                    object.into_iter().for_each(|object| self.expression(object, out));
+                    if let Some(object) = object {
+                        self.expression(object, out);
+                    }
                 }
             },
             "assignment_expression" => {

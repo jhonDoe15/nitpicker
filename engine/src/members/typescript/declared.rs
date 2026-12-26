@@ -18,7 +18,7 @@ fn name_of(name: &TSTypeName) -> Option<String> {
     match name {
         TSTypeName::IdentifierReference(name) => Some(name.name.to_string()),
         TSTypeName::QualifiedName(name) => Some(format!("{}.{}", name_of(&name.left)?, name.right.name)),
-        _ => None,
+        TSTypeName::ThisExpression(_) => None,
     }
 }
 

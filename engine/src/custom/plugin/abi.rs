@@ -378,6 +378,7 @@ fn source(linker: &mut Linker<Host>, source: &str) -> Result<(), Error> {
 }
 
 fn semantics(linker: &mut Linker<Host>, typescript: &str, java: &str) -> Result<(), Error> {
+    type Ask = fn(&dyn super::host::Tree, u32, &str) -> Option<super::host::Answer>;
     linker.func_wrap(
         typescript,
         "imported-as",
@@ -402,7 +403,6 @@ fn semantics(linker: &mut Linker<Host>, typescript: &str, java: &str) -> Result<
             ret_option(&mut caller, out, tree.declaration(at as u32))
         },
     )?;
-    type Ask = fn(&dyn super::host::Tree, u32, &str) -> Option<super::host::Answer>;
     let asks: [(&str, Ask); 3] = [
         ("type-is", |tree, at, name| tree.type_is(at, name, true)),
         ("subtype-of", |tree, at, name| tree.type_is(at, name, false)),

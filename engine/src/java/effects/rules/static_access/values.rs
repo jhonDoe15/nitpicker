@@ -109,10 +109,10 @@ impl Access<'_> {
             && flow
                 .operands(at)
                 .first()
-                .is_some_and(|object| self.is_this(flow, Some(object)))
+                .is_some_and(|object| Self::is_this(flow, Some(object)))
     }
 
-    pub(super) fn is_this(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
+    pub(super) fn is_this(flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
         flow.def().access & ACC_STATIC == 0 && Origins::new(flow).identity(value).parameters.contains(0)
     }
 

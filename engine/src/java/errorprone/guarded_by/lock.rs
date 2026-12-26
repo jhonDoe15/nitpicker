@@ -1,6 +1,7 @@
 //! Lock expressions (Error Prone's `GuardedByExpression`), the locks held at a point, and the message for an access.
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::Type;
+use std::fmt::Write as _;
 use std::rc::Rc;
 
 /// Where a local variable or parameter is declared; parameters of methods in other files by method and position.
@@ -248,30 +249,36 @@ pub fn message(guard: &Lock, held: &Held) -> String {
             return text;
         };
         if guard == &*enclosing {
-            text.push_str(&format!(
+            let _ = write!(
+                text,
                 "Access should be guarded by enclosing instance '{}' of '{}', which is not accessible in this scope",
                 class_display(member.owner()),
                 base.show()
-            ));
+            );
         } else {
             let sym = match guard {
                 Lock::Select(_, member) => member.symbol_text(),
                 other => other.show(),
             };
-            text.push_str(&format!("Access should be guarded by '{sym}' in enclosing instance '{}' of '{}', which is not accessible in this scope", class_display(member.owner()), base.show()));
+            let _ = write!(
+                text,
+                "Access should be guarded by '{sym}' in enclosing instance '{}' of '{}', which is not accessible in this scope",
+                class_display(member.owner()),
+                base.show()
+            );
         }
         if held.len() > 0 {
-            text.push_str(&format!("; instead found: '{}'", held.listed()));
+            let _ = write!(text, "; instead found: '{}'", held.listed());
         }
         return text;
     }
-    text.push_str(&format!("This access should be guarded by '{}'", guard.show()));
+    let _ = write!(text, "This access should be guarded by '{}'", guard.show());
     if matches!(guard, Lock::Error(_)) {
         text.push_str(", which could not be resolved");
     } else if held.len() == 0 {
         text.push_str(", which is not currently held");
     } else {
-        text.push_str(&format!("; instead found: '{}'", held.listed()));
+        let _ = write!(text, "; instead found: '{}'", held.listed());
     }
     text
 }

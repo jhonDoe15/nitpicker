@@ -250,7 +250,7 @@ impl FileRule for XPathRules {
                     });
                     found += 1;
                 }
-                crash_row(file, &rule.name, &suppress_trouble, out);
+                crash_row(file, &rule.name, suppress_trouble.as_deref(), out);
                 local.push((1, started.elapsed().as_nanos(), found, suppress_trouble));
                 continue;
             }
@@ -316,7 +316,7 @@ impl FileRule for XPathRules {
                     }
                 }
             }
-            crash_row(file, &rule.name, &suppress_trouble, out);
+            crash_row(file, &rule.name, suppress_trouble.as_deref(), out);
             if let Some(seen) = machine.seen.borrow_mut().take() {
                 // A reason drops what the rule found on this file, crash rows included, and PMD runs it instead.
                 if let Some(reason) = Some(&self.prepared.written[at])
@@ -437,14 +437,14 @@ fn hand_back(file: &SourceFile, rule: &str, out: &mut Vec<Finding>) {
 }
 
 /// The crash row PMD's processing error becomes: one per rule and file, however many findings it dropped.
-fn crash_row(file: &SourceFile, rule: &str, trouble: &Option<String>, out: &mut Vec<Finding>) {
+fn crash_row(file: &SourceFile, rule: &str, trouble: Option<&str>, out: &mut Vec<Finding>) {
     if let Some(trouble) = trouble {
         out.push(Finding {
             file: file.path.clone(),
             line: 0,
             column: 0,
             rule: format!("!{rule}"),
-            message: trouble.clone(),
+            message: trouble.to_string(),
             symbol: None,
             priority: None,
             arguments: None,

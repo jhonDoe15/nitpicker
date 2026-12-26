@@ -100,7 +100,7 @@ impl Signature<'_> {
         count
     }
 
-    fn field(&self, value: Node) -> bool {
+    fn field(value: Node) -> bool {
         value.kind() == "field_expression" && own(value)
     }
 
@@ -115,7 +115,7 @@ impl Signature<'_> {
             && named.is_some_and(|name| VIEWS.contains(&name))
             && function
                 .child_by_field_name("value")
-                .is_some_and(|object| self.field(object))
+                .is_some_and(|object| Self::field(object))
     }
 
     fn builds(&self, value: Node) -> bool {
@@ -164,7 +164,7 @@ impl Signature<'_> {
         let right = statement.child_by_field_name("right");
         statement.kind() == "assignment_expression"
             && self.parameters.len() == 1
-            && left.is_some_and(|left| self.field(left))
+            && left.is_some_and(|left| Self::field(left))
             && right.is_some_and(|right| self.parameters.contains(&self.file.text_of(right)))
     }
 
@@ -186,7 +186,7 @@ impl Signature<'_> {
             .child_by_field_name("function")
             .filter(|function| function.kind() == "field_expression")
             .and_then(|function| function.child_by_field_name("value"));
-        let Some(object) = object.filter(|object| self.field(*object)) else {
+        let Some(object) = object.filter(|object| Self::field(*object)) else {
             return false;
         };
         let field = object
@@ -200,7 +200,7 @@ impl Signature<'_> {
             [only] if self.stores(*only) => Shape::Accessor,
             [only] => {
                 let value = self.rewrapped(peeled(*only));
-                if self.delegates(value) || self.parameters.is_empty() && (self.field(value) || self.view(value)) {
+                if self.delegates(value) || self.parameters.is_empty() && (Self::field(value) || self.view(value)) {
                     Shape::Accessor
                 } else if self.builds(value) {
                     Shape::Factory

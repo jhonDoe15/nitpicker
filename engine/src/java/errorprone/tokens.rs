@@ -118,8 +118,8 @@ pub fn tokens(text: &str, from: usize, to: usize) -> Vec<Token<'_>> {
             at += end;
             continue;
         }
-        if rest.starts_with("/*") {
-            let end = rest[2..].find("*/").map_or(rest.len(), |close| close + 4);
+        if let Some(body) = rest.strip_prefix("/*") {
+            let end = body.find("*/").map_or(rest.len(), |close| close + 4);
             comments.push((from + at, &rest[..end]));
             at += end;
             continue;

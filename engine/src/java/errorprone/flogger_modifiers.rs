@@ -26,7 +26,7 @@ struct LocalLogger {
     name: String,
 }
 
-fn is_type_logger(kind: &Option<Type>) -> bool {
+fn is_type_logger(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Class(name, _)) if name == LOGGER)
 }
 
@@ -135,7 +135,7 @@ fn variable(context: &Context, declaration: Node) {
         return;
     };
     for declarator in field_declarators(declaration) {
-        if !is_type_logger(&context.resolver.declared_type(declaration, Some(declarator))) {
+        if !is_type_logger(context.resolver.declared_type(declaration, Some(declarator)).as_ref()) {
             continue;
         }
         let matched = match declarator.child_by_field_name("value") {
@@ -168,7 +168,7 @@ fn is_field_logger(context: &Context, owner: Node) -> bool {
     }) else {
         return false;
     };
-    is_type_logger(&context.resolver.declared_type(declaration, Some(owner)))
+    is_type_logger(context.resolver.declared_type(declaration, Some(owner)).as_ref())
 }
 
 struct Walk<'c, 'a> {
@@ -189,7 +189,7 @@ impl<'a> Walk<'_, 'a> {
             method.kind() == "method_declaration"
                 && method
                     .child_by_field_name("type")
-                    .is_some_and(|kind| is_type_logger(&self.context.resolver.type_node(kind)))
+                    .is_some_and(|kind| is_type_logger(self.context.resolver.type_node(kind).as_ref()))
         });
         if returns_logger {
             return;
@@ -241,7 +241,7 @@ impl<'a> Walk<'_, 'a> {
                 continue;
             }
             for declarator in field_declarators(*member) {
-                if is_type_logger(&context.resolver.declared_type(*member, Some(declarator)))
+                if is_type_logger(context.resolver.declared_type(*member, Some(declarator)).as_ref())
                     && ignored.is_none_or(|skip| skip.id() != declarator.id())
                 {
                     if !is_interface(top) {
@@ -254,13 +254,13 @@ impl<'a> Walk<'_, 'a> {
                         });
                     }
                     *fix = std::mem::take(fix).delete(member.start_byte(), member.end_byte());
-                    return Some(self.nested(top, fix));
+                    return Some(Self::nested(top, fix));
                 }
             }
         }
         *fix = std::mem::take(fix).with_imports();
         if is_interface(top) {
-            return Some(self.nested(top, fix));
+            return Some(Self::nested(top, fix));
         }
         let info = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, top)
             .and_then(|name| context.resolver.index.get(&name))?;
@@ -283,7 +283,7 @@ impl<'a> Walk<'_, 'a> {
         })
     }
 
-    fn nested(&self, top: Node, fix: &mut Fix) -> LocalLogger {
+    fn nested(top: Node, fix: &mut Fix) -> LocalLogger {
         let at = top.end_byte() - 1;
         *fix = std::mem::take(fix).insert(at, format!("\n\n{NESTED_DEFINITION}\n"));
         LocalLogger {

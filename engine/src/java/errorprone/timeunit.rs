@@ -213,7 +213,7 @@ pub(super) fn integer_value(context: &Context, node: Node) -> Option<i64> {
                     let field = context.resolver.index.field(&owner, name)?.1;
                     field.number.or_else(|| field.constant.as_deref()?.parse().ok())
                 }
-                _ => None,
+                Receiver::Value(_) => None,
             }
         }
         _ => None,

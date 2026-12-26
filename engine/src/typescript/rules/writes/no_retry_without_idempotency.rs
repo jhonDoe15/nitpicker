@@ -96,7 +96,7 @@ impl Check<'_, '_, '_> {
         ));
     }
 
-    fn check_scope(&mut self, node: Node, scope: RetryScope) {
+    fn check_scope(&mut self, node: Node, scope: &RetryScope) {
         let Some(retried) = scope.retried else { return };
         if is_callback(retried) {
             let Some(body) = retried.node("body") else { return };
@@ -130,7 +130,7 @@ impl Check<'_, '_, '_> {
     fn check(&mut self, node: Node) {
         let scope = retry_scope(&mut self.types.borrow_mut(), self.scopes, node, &self.bindings);
         match scope {
-            Some(scope) => self.check_scope(node, scope),
+            Some(scope) => self.check_scope(node, &scope),
             None => self.check_loop(node),
         }
     }

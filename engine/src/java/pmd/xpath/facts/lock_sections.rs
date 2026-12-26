@@ -150,7 +150,7 @@ impl Machine<'_, '_> {
                 .first()
                 .is_some_and(|inner| self.walk_section(*inner, body, monitor, walk));
         }
-        let kind = self.class_name(self.node_type(first));
+        let kind = Self::class_name(self.node_type(first));
         if self.name(first) == "TypeExpression" {
             return PURE.iter().any(|(owner, names)| {
                 kind.as_deref() == Some(*owner) && (names.is_empty() || names.contains(&&*name))
@@ -172,7 +172,7 @@ impl Machine<'_, '_> {
     pub(super) fn own_helper(&self, call: u32, body: u32) -> Option<u32> {
         let facts = self.call_facts(call)?;
         let owner = self.parent(body);
-        if Some(facts.qualifier.erased().name()) != self.class_name(self.node_type(owner)) {
+        if Some(facts.qualifier.erased().name()) != Self::class_name(self.node_type(owner)) {
             return None;
         }
         let found: Vec<u32> = self
@@ -202,7 +202,7 @@ impl Machine<'_, '_> {
     /// A call on the object itself that resolves to a method another class declares.
     fn elsewhere(&self, call: u32, body: u32) -> bool {
         self.call_facts(call).is_some_and(|facts| {
-            Some(facts.qualifier.erased().name()) != self.class_name(self.node_type(self.parent(body)))
+            Some(facts.qualifier.erased().name()) != Self::class_name(self.node_type(self.parent(body)))
         })
     }
 

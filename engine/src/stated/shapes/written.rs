@@ -112,7 +112,7 @@ impl<'a> Visit<'a> for Checked<'_> {
         let name = match &written.type_name {
             TSTypeName::IdentifierReference(name) => name.name.as_str(),
             TSTypeName::QualifiedName(name) => name.right.name.as_str(),
-            _ => "",
+            TSTypeName::ThisExpression(_) => "",
         };
         let outer = self.1;
         if self.1 {

@@ -60,7 +60,7 @@ impl<'t, 'a, 'v> Tracker<'t, 'a, 'v> {
 
     /// `isString`.
     pub fn is_string(&self, node: Node<'v>) -> bool {
-        has(&self.get(node), "String")
+        has(self.get(node).as_ref(), "String")
     }
 
     /// `getType`, cached per node; a node asked again while its type is being worked out has none.
@@ -152,7 +152,7 @@ impl<'t, 'a, 'v> Tracker<'t, 'a, 'v> {
                 .then(|| property.name().map(Cow::into_owned))
                 .flatten();
         }
-        has(&self.get(property), "Number").then(|| "0".to_string())
+        has(self.get(property).as_ref(), "Number").then(|| "0".to_string())
     }
 
     fn call(&self, node: Node<'v>) -> Option<Ty<'v>> {

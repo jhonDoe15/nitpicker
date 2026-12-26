@@ -114,8 +114,8 @@ pub fn run<'a>(context: &Context<'a>, layout: &Layout<'a>, cfg: &Cfg<'a>) -> Liv
         (now, ahead)
     };
     let mut before = vec![Vec::new(); count];
-    for from in 0..count {
-        let handlers = events[from].iter().flat_map(|step| step.handlers.iter().copied());
+    for (from, steps) in events.iter().enumerate() {
+        let handlers = steps.iter().flat_map(|step| step.handlers.iter().copied());
         successors(cfg, from)
             .into_iter()
             .chain(handlers)

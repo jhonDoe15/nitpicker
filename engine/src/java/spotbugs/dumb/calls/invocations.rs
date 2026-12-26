@@ -13,6 +13,7 @@
 //!   else 2.
 //! - DMI_USELESS_SUBSTRING / DMI_MISLEADING_SUBSTRING: `substring(0)` written against `String`, or
 //!   `StringBuilder` and `StringBuffer`; priority 2.
+//!
 //! Calls are on the line of their `(`, `new` on the line javac gives it.
 use super::super::super::Context;
 use super::super::super::idioms::encoding::written_owner;

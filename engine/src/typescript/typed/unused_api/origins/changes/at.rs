@@ -142,7 +142,7 @@ impl Walk<'_> {
                     .filter(|key| table.kind(*key) == K::STRING_LITERAL)
                     .and_then(|key| literal_key_name(table, key));
                 let is_named = |first: &&String| *first != BELOW && *first != ANY;
-                if key.is_none() && self.names.first().filter(is_named).is_some() {
+                if key.is_none() && self.names.first().as_ref().is_some_and(is_named) {
                     self.others.push((parent, self.names[1..].to_vec()));
                 }
                 self.enter(key.as_deref().unwrap_or(ANY))?;

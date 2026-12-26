@@ -4,6 +4,7 @@
 //! at once.
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
@@ -69,13 +70,14 @@ fn report(name: &str, package: &str, settings: &[(&str, &str)], drivers: &[&str]
         std::fs::write(resources.join(file), text).expect("settings");
     }
     let mut text = format!("main {}\n", classes().join("cases").join(package).display());
-    text += &format!(
-        "classpath {}\nresources {}\n",
+    let _ = writeln!(
+        text,
+        "classpath {}\nresources {}",
         classes().join("stubs").display(),
         resources.display()
     );
     for driver in drivers {
-        text += &format!("classpath {}\n", classes().join("drivers").join(driver).display());
+        let _ = writeln!(text, "classpath {}", classes().join("drivers").join(driver).display());
     }
     let (input, output) = (root.join("input.txt"), root.join("effects.json"));
     std::fs::write(&input, text).expect("input");

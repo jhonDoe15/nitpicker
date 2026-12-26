@@ -74,7 +74,7 @@ impl Files {
         }
         for module in every.iter().filter(|module| !modules.contains(module)) {
             for set in listed(&module.join("src")) {
-                files.add_texts(below(&set.join("resources"), &SETTINGS));
+                files.add_texts(&below(&set.join("resources"), &SETTINGS));
             }
         }
         files
@@ -108,7 +108,9 @@ impl Files {
         if properties {
             found = read_properties(text);
         } else if let Some(documents) = read_yaml(text) {
-            documents.iter().for_each(|document| flatten("", document, &mut found));
+            for document in &documents {
+                flatten("", document, &mut found);
+            }
         } else {
             self.unclear = true;
         }
@@ -129,7 +131,7 @@ impl Files {
                 .filter_map(|name| std::fs::read_to_string(folder.join(name)).ok());
             self.others.extend(texts.map(|text| squashed(&text)));
             for part in BUILD_FOLDERS {
-                self.add_texts(below(&folder.join(part), &BUILD_PARTS));
+                self.add_texts(&below(&folder.join(part), &BUILD_PARTS));
             }
         }
         let known = [module.join("src/main"), PathBuf::from(test_set)];
@@ -137,16 +139,17 @@ impl Files {
             .into_iter()
             .filter(|set| !known.contains(set))
         {
-            self.add_texts(below(&set.join("resources"), &SETTINGS));
+            self.add_texts(&below(&set.join("resources"), &SETTINGS));
         }
         let beside = listed(module)
             .into_iter()
-            .filter(|path| path.is_file() && ends_with(path, &SETTINGS));
-        self.add_texts(beside.collect());
-        self.add_texts(below(&module.join("config"), &SETTINGS));
+            .filter(|path| path.is_file() && ends_with(path, &SETTINGS))
+            .collect::<Vec<_>>();
+        self.add_texts(&beside);
+        self.add_texts(&below(&module.join("config"), &SETTINGS));
     }
 
-    fn add_texts(&mut self, paths: Vec<PathBuf>) {
+    fn add_texts(&mut self, paths: &[PathBuf]) {
         let texts = paths
             .iter()
             .filter_map(|path| Some(keys_of(path, &std::fs::read_to_string(path).ok()?)));

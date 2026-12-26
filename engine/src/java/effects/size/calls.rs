@@ -72,7 +72,7 @@ impl Sizes<'_> {
             ("java/util/Arrays", "asList") => return Some(first()),
             ("java/util/Arrays", "stream") => {
                 let ranged = kinds.len() > 1;
-                let cut = || self.constant(flow, flow.argument(at, 1)) && self.constant(flow, flow.argument(at, 2));
+                let cut = || Self::constant(flow, flow.argument(at, 1)) && Self::constant(flow, flow.argument(at, 2));
                 return Some(match ranged {
                     false => first(),
                     true if cut() => Size::Fixed,
@@ -101,7 +101,7 @@ impl Sizes<'_> {
         }
         let receiver = || self.value(frame, flow.receiver(at), depth + 1);
         let bounded = |count: usize| {
-            let constant = (0..count).all(|at_| self.constant(flow, flow.argument(at, at_)));
+            let constant = (0..count).all(|at_| Self::constant(flow, flow.argument(at, at_)));
             if constant { Size::Fixed } else { Size::Unknown }
         };
         match name {
@@ -112,7 +112,7 @@ impl Sizes<'_> {
             } else {
                 Size::Unknown
             }),
-            "toArray" => Some(if self.sized_by_source(frame, at) {
+            "toArray" => Some(if Self::sized_by_source(frame, at) {
                 receiver()
             } else {
                 Size::Unknown
@@ -122,7 +122,7 @@ impl Sizes<'_> {
         }
     }
 
-    fn sized_by_source(&self, frame: &Frame<'_>, at: usize) -> bool {
+    fn sized_by_source(frame: &Frame<'_>, at: usize) -> bool {
         let flow = &frame.flow;
         let Some(call) = flow.call(at) else { return false };
         let kinds = descriptor::arguments(&call.desc);
@@ -143,7 +143,7 @@ impl Sizes<'_> {
 
     fn collects_each(&self, frame: &Frame<'_>, at: usize) -> bool {
         let flow = &frame.flow;
-        let Some(collector) = self.single_call(flow, flow.argument(at, 0)) else {
+        let Some(collector) = Self::single_call(flow, flow.argument(at, 0)) else {
             return false;
         };
         let Some(made) = flow.call(collector) else { return false };

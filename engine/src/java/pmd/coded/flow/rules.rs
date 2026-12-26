@@ -3,6 +3,7 @@ use super::{Entry, Tri};
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::{hit, hit_saying};
 use regex::Regex;
+use std::fmt::Write as _;
 use std::sync::LazyLock;
 
 static FALLS_THROUGH: LazyLock<Regex> = LazyLock::new(|| {
@@ -69,9 +70,9 @@ fn message(ctx: &Ctx, entry: &Entry, reason: Option<&str>, field: bool, unary: b
         });
         out.push_str(if field { "field" } else { "variable" });
     }
-    out.push_str(&format!(" ''{}'' is never used", ctx.text(entry.node, "Name")));
+    let _ = write!(out, " ''{}'' is never used", ctx.text(entry.node, "Name"));
     if let Some(reason) = reason {
-        out.push_str(&format!(" ({reason})"));
+        let _ = write!(out, " ({reason})");
     }
     let mut chars = out.chars();
     chars
@@ -147,8 +148,8 @@ fn commented(ctx: &Ctx, branch: u32, next: u32) -> bool {
         let rest = &at[open..];
         let close = if rest.starts_with("//") {
             rest.find('\n').unwrap_or(rest.len())
-        } else if rest.starts_with("/*") {
-            rest[2..].find("*/").map_or(rest.len(), |close| close + 4)
+        } else if let Some(body) = rest.strip_prefix("/*") {
+            body.find("*/").map_or(rest.len(), |close| close + 4)
         } else {
             1
         };

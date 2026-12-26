@@ -9,6 +9,7 @@
 use oxc_ast::ast::TemplateElement;
 use oxc_str::JSStr;
 use std::borrow::Cow;
+use std::fmt::Write as _;
 
 const WINDOW: u32 = 0x800;
 const PRIVATE_AREA: u32 = 0xE000;
@@ -110,7 +111,9 @@ impl Halves {
         let mut out = String::with_capacity(serialized.len() + 8);
         for character in serialized.chars() {
             match self.half(character) {
-                Some(unit) => out.push_str(&format!("\\u{unit:04x}")),
+                Some(unit) => {
+                    let _ = write!(out, "\\u{unit:04x}");
+                }
                 None => out.push(character),
             }
         }
@@ -334,7 +337,7 @@ fn decimal(digits: &str, radix: u32) -> String {
     }
     let mut out = chunks.last().map_or_default(u64::to_string);
     for chunk in chunks.iter().rev().skip(1) {
-        out.push_str(&format!("{chunk:09}"));
+        let _ = write!(out, "{chunk:09}");
     }
     out
 }

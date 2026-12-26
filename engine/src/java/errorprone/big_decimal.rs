@@ -4,6 +4,7 @@ use super::consts::{Const, constant};
 use super::fixes::Fix;
 use super::parts::{arguments, class_of};
 use crate::engine::nodes::java_kinds::Tag;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 /// A non-negative integer as base 10^9 limbs, least significant first.
@@ -36,7 +37,7 @@ impl Big {
             if at == 0 {
                 text.push_str(&limb.to_string());
             } else {
-                text.push_str(&format!("{limb:09}"));
+                let _ = write!(text, "{limb:09}");
             }
         }
         if text.is_empty() { "0".to_string() } else { text }

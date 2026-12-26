@@ -160,7 +160,7 @@ pub fn run(unit: &Unit) -> (Vec<Bits>, Vec<Bits>) {
                     }
                 }
             }
-            ends[block] = now.clone();
+            ends[block].clone_from(&now);
             for effects in unit.effects[block].iter().rev() {
                 for effect in effects.iter().rev() {
                     match effect {

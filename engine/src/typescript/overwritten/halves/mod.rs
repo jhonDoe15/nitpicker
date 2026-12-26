@@ -74,10 +74,10 @@ impl<'b> Object<'_, 'b> {
                 let both_later = setters
                     .iter()
                     .any(|later| later.spread > second.spread && later.asks(from) && later.asks(to));
-                if both_later || handled::handled(&self.inputs, self.id, self.object, key, [from, to]) {
+                if both_later || handled::handled(self.inputs, self.id, self.object, key, [from, to]) {
                     continue;
                 }
-                return Some((first.at, message::of(&self.inputs, first, second, [a, b])));
+                return Some((first.at, message::of(self.inputs, first, second, [a, b])));
             }
         }
         None
@@ -94,7 +94,7 @@ fn rows(parsed: &ParsedFile) -> Rows {
             continue;
         };
         let inputs = Inputs { nodes: &nodes };
-        let entries = spreads::entries(&inputs, object);
+        let entries = spreads::entries(inputs, object);
         let mut keys: Vec<&str> = entries
             .iter()
             .flat_map(|entry| entry.setters.iter().map(|each| each.key))

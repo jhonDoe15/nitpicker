@@ -25,10 +25,10 @@ impl<'v> Tracker<'_, '_, 'v> {
             "-" | "*" | "/" | "%" | "^" | "**" | "&" | "|" => {
                 let (left, right) = pair();
                 let mut found = Vec::new();
-                if has(&left, "Number") || has(&right, "Number") {
+                if has(left.as_ref(), "Number") || has(right.as_ref(), "Number") {
                     found.push(Some(Ty::Num));
                 }
-                if has(&left, "BigInt") && has(&right, "BigInt") {
+                if has(left.as_ref(), "BigInt") && has(right.as_ref(), "BigInt") {
                     found.push(Some(Ty::BigInt));
                 }
                 if found.is_empty() {
@@ -39,13 +39,13 @@ impl<'v> Tracker<'_, '_, 'v> {
             "+" => {
                 let (left, right) = pair();
                 let mut found = Vec::new();
-                if has(&left, "String") || has(&right, "String") {
+                if has(left.as_ref(), "String") || has(right.as_ref(), "String") {
                     found.push(Some(Ty::Str));
                 }
-                if has(&left, "Number") && has(&right, "Number") {
+                if has(left.as_ref(), "Number") && has(right.as_ref(), "Number") {
                     found.push(Some(Ty::Num));
                 }
-                if has(&left, "BigInt") && has(&right, "BigInt") {
+                if has(left.as_ref(), "BigInt") && has(right.as_ref(), "BigInt") {
                     found.push(Some(Ty::BigInt));
                 }
                 if found.is_empty() {
@@ -65,10 +65,10 @@ impl<'v> Tracker<'_, '_, 'v> {
             "+" | "-" | "~" => {
                 let argument = node.node("argument").and_then(|argument| self.get(argument));
                 let mut found = Vec::new();
-                if has(&argument, "Number") {
+                if has(argument.as_ref(), "Number") {
                     found.push(Some(Ty::Num));
                 }
-                if has(&argument, "BigInt") {
+                if has(argument.as_ref(), "BigInt") {
                     found.push(Some(Ty::BigInt));
                 }
                 if found.is_empty() {

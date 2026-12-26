@@ -290,22 +290,20 @@ pub(super) fn lenient_position(context: &Context, call: Node, count: usize) -> O
         (1, true)
     } else if name.starts_with("verify") && static_on_class(context, call, "com.google.common.base.Verify", &[name]) {
         (1, true)
-    } else if name == "lenientFormat"
-        && static_on_class(context, call, "com.google.common.base.Strings", &["lenientFormat"])
-    {
-        (0, true)
-    } else if name == "assertWithMessage"
-        && static_on_class(context, call, "com.google.common.truth.Truth", &["assertWithMessage"])
-    {
-        (0, true)
-    } else if (name == "check" && lenient_instance(context, call, "com.google.common.truth.Subject"))
-        || (name == "withMessage" && lenient_instance(context, call, "com.google.common.truth.StandardSubjectBuilder"))
-    {
-        (0, true)
     } else {
-        (0, false)
+        (0, formats_first_argument(context, call, name))
     };
     (matched && position < count).then_some(position)
+}
+
+fn formats_first_argument(context: &Context, call: Node, name: &str) -> bool {
+    match name {
+        "lenientFormat" => static_on_class(context, call, "com.google.common.base.Strings", &[name]),
+        "assertWithMessage" => static_on_class(context, call, "com.google.common.truth.Truth", &[name]),
+        "check" => lenient_instance(context, call, "com.google.common.truth.Subject"),
+        "withMessage" => lenient_instance(context, call, "com.google.common.truth.StandardSubjectBuilder"),
+        _ => false,
+    }
 }
 
 fn lenient_instance(context: &Context, call: Node, owner: &str) -> bool {

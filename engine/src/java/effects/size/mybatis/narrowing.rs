@@ -28,7 +28,7 @@ impl Sizes<'_> {
         })
     }
 
-    pub(super) fn built_here(&self, flow: &MethodFlow, query: usize, value: Option<Sources<'_>>) -> bool {
+    pub(super) fn built_here(flow: &MethodFlow, query: usize, value: Option<Sources<'_>>) -> bool {
         let identity = Origins::new(flow).identity(value);
         let terminals = identity.terminals.items();
         let made = !terminals.is_empty() && terminals.iter().all(|at| flow.is(*at as usize, NEW));

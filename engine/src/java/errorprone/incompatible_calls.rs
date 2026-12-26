@@ -54,7 +54,7 @@ fn erased_subtype(context: &Context, at: Node, from: &Type, to: &Type) -> bool {
     }
 }
 
-fn valid_fill(context: &Context, at: Node, component: &Option<Type>, filling: &Option<Type>) -> bool {
+fn valid_fill(context: &Context, at: Node, component: Option<&Type>, filling: Option<&Type>) -> bool {
     match (component, filling) {
         (Some(component), Some(filling)) => erased_subtype(context, at, &filling.clone().boxed(), component),
         _ => true,
@@ -95,7 +95,7 @@ pub fn array_fill_incompatible_type(context: &Context, call: Node) {
         _ => None,
     };
     let filling = context.resolver.type_of(last);
-    if valid_fill(context, call, &component, &filling) {
+    if valid_fill(context, call, component.as_ref(), filling.as_ref()) {
         return;
     }
     let report = |filling: &Type| {
@@ -120,7 +120,7 @@ pub fn array_fill_incompatible_type(context: &Context, call: Node) {
             let branch = last
                 .child_by_field_name(field)
                 .and_then(|part| context.resolver.type_of(part));
-            if !valid_fill(context, call, &component, &branch)
+            if !valid_fill(context, call, component.as_ref(), branch.as_ref())
                 && let Some(branch) = branch
             {
                 return report(&branch);

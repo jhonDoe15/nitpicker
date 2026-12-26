@@ -127,7 +127,9 @@ impl Walk<'_, '_> {
         for (side, because, names) in sides {
             self.state = start.clone();
             let depth = self.state.depth();
-            names.into_iter().for_each(|(name, value)| self.state.bind(name, value));
+            for (name, value) in names {
+                self.state.bind(name, value);
+            }
             let value = self.side(side, because, is_answer);
             self.state.leave(depth);
             let state = std::mem::take(&mut self.state);
@@ -176,9 +178,9 @@ impl Walk<'_, '_> {
                     }
                     self.drops(pattern, true);
                 }
-                given(view, pattern, value)
-                    .into_iter()
-                    .for_each(|(name, value)| self.state.bind(name, value));
+                for (name, value) in given(view, pattern, value) {
+                    self.state.bind(name, value);
+                }
                 match found {
                     _ if !value.due => OTHER,
                     Fits::Yes => Value::due(What::Full),

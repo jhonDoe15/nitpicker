@@ -31,7 +31,9 @@ impl Lower<'_> {
                     continue;
                 }
             };
-            value.into_iter().for_each(|value| self.expression(value, out));
+            if let Some(value) = value {
+                self.expression(value, out);
+            }
             if let (Some(field), Some(value)) = (field, value) {
                 given.push((self.text(field).to_string(), self.value(value), *item));
             }
@@ -116,11 +118,15 @@ impl Lower<'_> {
                         self.opened.insert(field, Open::Borrowed);
                     }
                 }
-                value.into_iter().for_each(|it| self.expression(it, out));
+                if let Some(it) = value {
+                    self.expression(it, out);
+                }
             }
             "let_declaration" => {
                 let value = node.child_by_field_name("value");
-                value.into_iter().for_each(|it| self.expression(it, out));
+                if let Some(it) = value {
+                    self.expression(it, out);
+                }
                 let kind = node.child_by_field_name("type").map(|it| self.text(it).to_string());
                 let made = value.and_then(|it| match it.kind() {
                     "struct_expression" => it.child_by_field_name("name").map(|name| self.text(name).to_string()),
@@ -140,7 +146,9 @@ impl Lower<'_> {
             }
             "block" => {
                 self.scopes.push(HashMap::new());
-                children(node).into_iter().for_each(|child| self.expression(child, out));
+                for child in children(node) {
+                    self.expression(child, out);
+                }
                 self.scopes.pop();
             }
             "let_condition" => {
@@ -172,7 +180,9 @@ impl Lower<'_> {
             }
             "return_expression" => {
                 let value = node.named_child(0);
-                value.into_iter().for_each(|it| self.expression(it, out));
+                if let Some(it) = value {
+                    self.expression(it, out);
+                }
                 let failed = value.is_some_and(|it| self.text(it).starts_with("Err("));
                 out.push(if failed { Step::Throw } else { Step::Return });
             }

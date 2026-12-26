@@ -52,7 +52,7 @@ impl<'c, 's, 'a, 'v> ProjectFunctions<'c, 's, 'a, 'v> {
         if depth + path.len() > MAX_CALLS || self.state.reaches_method(&mut types, &node, &ACQUIRES) {
             return None;
         }
-        Some((kind, via)).filter(|_| types.refused.is_none())
+        types.refused.is_none().then_some((kind, via))
     }
 
     /// Gives the analysis back for the next file, and whether the compiler refused a question of this one.

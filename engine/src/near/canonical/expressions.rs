@@ -44,7 +44,7 @@ fn chain(node: &Tree, sortable: bool, mode: &KeyMode) -> Tree {
         .into_iter()
         .reduce(|left, right| {
             let mut joined = make("binary", vec![left, right]);
-            joined.value = node.value.clone();
+            joined.value.clone_from(&node.value);
             joined.commutes = node.commutes;
             Arc::new(joined)
         })

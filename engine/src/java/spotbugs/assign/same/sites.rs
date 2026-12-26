@@ -18,7 +18,7 @@ pub enum Op {
 
 const COMPARES: &[&str] = &["==", "!=", "<", "<=", ">", ">="];
 
-fn floating(kind: &Option<Type>) -> bool {
+fn floating(kind: Option<&Type>) -> bool {
     match kind {
         Some(Type::Primitive(name)) => matches!(*name, "float" | "double"),
         Some(Type::Class(name, _)) => matches!(name.as_str(), "java.lang.Float" | "java.lang.Double"),
@@ -26,7 +26,7 @@ fn floating(kind: &Option<Type>) -> bool {
     }
 }
 
-fn primitive(kind: &Option<Type>) -> bool {
+fn primitive(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Primitive(_)))
 }
 
@@ -44,8 +44,8 @@ pub fn op(context: &Context, node: Node) -> Option<Op> {
         "binary_expression" => {
             let (left, right) = (kind("left"), kind("right"));
             let operator = text(context, node, "operator");
-            let numeric = primitive(&left) || primitive(&right) || !COMPARES.contains(&operator);
-            if numeric && (floating(&left) || floating(&right)) {
+            let numeric = primitive(left.as_ref()) || primitive(right.as_ref()) || !COMPARES.contains(&operator);
+            if numeric && (floating(left.as_ref()) || floating(right.as_ref())) {
                 return None;
             }
             match operator {
@@ -55,7 +55,7 @@ pub fn op(context: &Context, node: Node) -> Option<Op> {
                 _ => None,
             }
         }
-        "assignment_expression" if !floating(&kind("left")) => match text(context, node, "operator") {
+        "assignment_expression" if !floating(kind("left").as_ref()) => match text(context, node, "operator") {
             "-=" => Some(Op::Compute(true)),
             "&=" | "|=" | "^=" => Some(Op::Compute(false)),
             _ => None,

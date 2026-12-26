@@ -166,9 +166,9 @@ pub fn activate(rules: Vec<Rule>) -> usize {
             Some(mut found) => {
                 found.sort();
                 found.dedup();
-                found
-                    .into_iter()
-                    .for_each(|kind| by_kind.entry(kind).or_default().push(index));
+                for kind in found {
+                    by_kind.entry(kind).or_default().push(index);
+                }
             }
             None => anywhere.push(index),
         }

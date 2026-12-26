@@ -2,6 +2,7 @@
 //! requested type, with the JDK's messages.
 use super::format::{Field, Parsed, Zone};
 use super::instant::month_length;
+use std::fmt::Write as _;
 
 const MONTHS: [&str; 12] = [
     "JANUARY",
@@ -82,14 +83,14 @@ pub fn shown(parsed: &Parsed, order: &[Field], resolved: Option<String>) -> Stri
 fn time_text(hour: i64, minute: i64, second: i64, nano: i64) -> String {
     let mut text = format!("{hour:02}:{minute:02}");
     if second > 0 || nano > 0 {
-        text += &format!(":{second:02}");
+        let _ = write!(text, ":{second:02}");
         if nano > 0 {
             if nano % 1_000_000 == 0 {
-                text += &format!(".{:03}", nano / 1_000_000);
+                let _ = write!(text, ".{:03}", nano / 1_000_000);
             } else if nano % 1000 == 0 {
-                text += &format!(".{:06}", nano / 1000);
+                let _ = write!(text, ".{:06}", nano / 1000);
             } else {
-                text += &format!(".{nano:09}");
+                let _ = write!(text, ".{nano:09}");
             }
         }
     }

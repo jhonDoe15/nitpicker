@@ -302,7 +302,7 @@ pub fn verdicts<'t>(context: &Context, graph: &Cfg<'t>) -> (Vec<Verdict<'t>>, Ha
             break;
         }
     }
-    verdicts_final(context, graph, entry)
+    verdicts_final(context, graph, &entry)
 }
 
 /// The state after a block's steps, the verdicts of the comparisons it uses as values, and the ids of those whose
@@ -333,7 +333,7 @@ fn run<'t>(context: &Context, graph: &Cfg<'t>, block: usize, start: &State) -> (
 fn verdicts_final<'t>(
     context: &Context,
     graph: &Cfg<'t>,
-    entry: Vec<Option<State>>,
+    entry: &[Option<State>],
 ) -> (Vec<Verdict<'t>>, HashSet<usize>) {
     let mut found: Vec<Verdict<'t>> = Vec::new();
     let mut nonnegative = HashSet::new();

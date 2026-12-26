@@ -37,7 +37,7 @@ impl Sizes<'_> {
                     } else if flow.calls_one_of(source, &["size"]) {
                         bounds.push(self.value(frame, flow.receiver(source), depth + 1));
                     } else if flow.calls_one_of(source, &["hasNext"]) {
-                        let made = self.single_call(flow, flow.receiver(source));
+                        let made = Self::single_call(flow, flow.receiver(source));
                         let of = made.filter(|made| flow.calls_one_of(*made, &["iterator"]));
                         bounds.push(of.map_or(Size::Unknown, |made| self.value(frame, flow.receiver(made), depth + 1)));
                     }
@@ -47,7 +47,7 @@ impl Sizes<'_> {
         (!bounds.is_empty()).then(|| Size::all(bounds))
     }
 
-    pub(super) fn runs_through(&self, flow: &MethodFlow, found: &Loop) -> bool {
+    pub(super) fn runs_through(flow: &MethodFlow, found: &Loop) -> bool {
         let origins = Origins::new(flow);
         let cut = (found.start..=found.end).any(|at| {
             let breaks = flow.is(at, GOTO) && flow.jump(at).is_some_and(|target| target > found.end);

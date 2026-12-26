@@ -230,7 +230,7 @@ impl Walk {
         }
     }
 
-    fn attributes(&mut self, frame: &mut Frame, element: &JSXElement) -> Bound {
+    fn attributes(frame: &mut Frame, element: &JSXElement) -> Bound {
         let mut fields = BTreeMap::new();
         let mut rest = Value::default();
         for attribute in &element.opening_element.attributes {
@@ -277,7 +277,7 @@ impl Walk {
             return;
         }
         if let Some(component) = component {
-            let props = self.attributes(frame, element);
+            let props = Self::attributes(frame, element);
             let (hit, _) = self.function(frame.module, component, &[props], true);
             let at = element.span.start;
             frame.found(hit.map(|hit| Hit {

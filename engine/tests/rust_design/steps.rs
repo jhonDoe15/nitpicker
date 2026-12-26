@@ -1,4 +1,5 @@
 use serde_json::Value;
+use std::fmt::Write as _;
 
 const STATS: &str = "
 pub mod a;
@@ -45,7 +46,9 @@ fn runs(name: &str, body: &str) -> Vec<String> {
             call["run"].as_str().expect("run")
         );
         match found.iter_mut().find(|(known, _)| *known == run) {
-            Some((_, steps)) => steps.push_str(&format!(" {}", named(&call["target"]))),
+            Some((_, steps)) => {
+                let _ = write!(steps, " {}", named(&call["target"]));
+            }
             None => found.push((run, named(&call["target"]))),
         }
     }

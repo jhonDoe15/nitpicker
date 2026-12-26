@@ -172,7 +172,7 @@ impl<'a> Walk<'a> {
             }
             found.sort();
             for (origin, found) in found {
-                self.findings.read(app, project, &origin, found);
+                self.findings.read(app, project, &origin, &found);
             }
             level = next;
         }

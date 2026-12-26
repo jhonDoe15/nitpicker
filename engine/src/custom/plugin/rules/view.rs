@@ -3,6 +3,7 @@
 //! its parent it sits in, its kind, its handle, its span (line:column-line:column, columns in UTF-16 units from 1),
 //! its fields that hold nodes, every attribute the host answers, and the text of a node with no child nodes.
 use crate::custom::plugin::host::{Lines, Offered, Tree};
+use std::fmt::Write as _;
 
 fn line_of(tree: &dyn Tree, lines: &Lines, node: u32, depth: usize) -> Option<(String, Vec<u32>)> {
     let offered = Offered {
@@ -23,16 +24,16 @@ fn line_of(tree: &dyn Tree, lines: &Lines, node: u32, depth: usize) -> Option<(S
     );
     let fields = tree.fields(node)?;
     if !fields.is_empty() {
-        line.push_str(&format!(" fields=[{}]", fields.join(",")));
+        let _ = write!(line, " fields=[{}]", fields.join(","));
     }
     for key in tree.attribute_keys(node)? {
         if let Some(value) = tree.attribute(node, &key)? {
-            line.push_str(&format!(" {key}={value:?}"));
+            let _ = write!(line, " {key}={value:?}");
         }
     }
     let children = tree.children(node)?;
     if children.is_empty() {
-        line.push_str(&format!(" {}", crate::custom::printer::quoted(offered.text(node)?)));
+        let _ = write!(line, " {}", crate::custom::printer::quoted(offered.text(node)?));
     }
     Some((line, children))
 }

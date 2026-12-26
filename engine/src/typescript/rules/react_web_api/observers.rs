@@ -88,7 +88,7 @@ fn run(context: &mut Context, kind: &Observer) {
                 continue;
             }
             if let Some(id) = enclosing_target(node) {
-                observers.push((id, node, phase))
+                observers.push((id, node, phase));
             } else {
                 let message = format!(
                     "{} '{}' instance created in component or custom hook must be assigned to a variable for proper cleanup.",

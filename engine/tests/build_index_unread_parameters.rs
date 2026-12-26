@@ -37,7 +37,7 @@ fn rows(sources: &[&str], published: bool) -> Vec<Value> {
     compile(&root, "library", &LIBRARY, &[]);
     compile(&root, "core", &files, &["library"]);
     let request = json!({ "id": "core", "published": published, "sets": [set(&root, "main", "core")] });
-    let built = build(&root, "inbox", &[request], json!([{ "id": "core" }]));
+    let built = build(&root, "inbox", &[request], &json!([{ "id": "core" }]));
     let _ = std::fs::remove_dir_all(&root);
     let found = built.report["findings"].as_array().expect("rows").iter();
     found

@@ -197,7 +197,7 @@ pub fn visit(file: &SourceFile, target: Target, code: &Code) -> Found {
     };
     let mut bodies = Vec::new();
     for (function, implemented) in code.functions.iter().cloned() {
-        lower.holder = implemented.clone();
+        lower.holder.clone_from(&implemented);
         let text = lower.text(function);
         if !lower.implementing() && !text.contains(owner) && !lower.fields.iter().any(|it| text.contains(it)) {
             continue;
@@ -323,7 +323,7 @@ impl Lower<'_> {
         let block = function.child_by_field_name("body")?;
         let line = self.file.line(function);
         self.scopes = vec![HashMap::new()];
-        self.method = name.clone();
+        self.method.clone_from(&name);
         let mut receiver = false;
         let mut parameters = 0;
         for parameter in function.child_by_field_name("parameters").map_or_default(children) {

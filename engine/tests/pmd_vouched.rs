@@ -143,7 +143,7 @@ fn a_vouched_rule_outside_the_set_is_handed_back_and_the_rest_answers_as_pmd() {
         "RegexBlockName",
         "RegexSubtraction",
     ];
-    wanted.sort();
+    wanted.sort_unstable();
     let mut handed = handed;
     handed.sort();
     assert_eq!(handed, wanted);

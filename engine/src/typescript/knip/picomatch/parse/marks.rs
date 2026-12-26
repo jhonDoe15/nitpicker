@@ -1,6 +1,7 @@
 //! The brackets, braces and stars of picomatch's `parse`.
 use super::super::chars;
 use super::{ONE_CHAR, Parser, Token};
+use std::fmt::Write as _;
 
 const POSIX_CLASSES: [(&str, &str); 14] = [
     ("alnum", "a-zA-Z0-9"),
@@ -92,7 +93,7 @@ impl Parser {
         let escaped = chars::escape_regex(&full);
         chars::cut(&mut self.output, full.encode_utf16().count());
         let both = format!("(?:{escaped}|{full})");
-        self.prev_mut().value = both.clone();
+        self.prev_mut().value.clone_from(&both);
         self.output.push_str(&both);
     }
 
@@ -224,7 +225,7 @@ impl Parser {
             prev.kind = "globstar";
             prev.output = Some(output.clone());
             prev.value.push('*');
-            self.output.push_str(&format!("(?:{prior_output}{output}"));
+            let _ = write!(self.output, "(?:{prior_output}{output}");
             return Some(());
         }
         if prior_kind == "slash" && prior_prev_kind != "bos" && rest.starts_with('/') {
@@ -239,7 +240,7 @@ impl Parser {
             prev.kind = "globstar";
             prev.output = Some(output.clone());
             prev.value.push('*');
-            self.output.push_str(&format!("(?:{prior_output}{output}"));
+            let _ = write!(self.output, "(?:{prior_output}{output}");
             self.advance();
             self.push(Token::new("slash", "/", Some("")));
             return Some(());

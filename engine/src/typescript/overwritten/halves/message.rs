@@ -13,7 +13,7 @@ fn flat(text: &str) -> String {
 }
 
 /// A condition as it is written, or its opposite where the value is added when the test fails.
-fn written(inputs: &Inputs, condition: &Expression, positive: bool) -> String {
+fn written(inputs: Inputs, condition: &Expression, positive: bool) -> String {
     let inner = condition.get_inner_expression();
     let text = |expression: &Expression| flat(inputs.nodes.text(expression.span()));
     if positive {
@@ -47,7 +47,7 @@ fn written(inputs: &Inputs, condition: &Expression, positive: bool) -> String {
     }
 }
 
-fn condition(inputs: &Inputs, setter: &Setter) -> String {
+fn condition(inputs: Inputs, setter: &Setter) -> String {
     let parts = setter
         .conditions
         .iter()
@@ -55,7 +55,7 @@ fn condition(inputs: &Inputs, setter: &Setter) -> String {
     parts.collect::<Vec<_>>().join(" && ")
 }
 
-pub fn of(inputs: &Inputs, first: &Setter, second: &Setter, asked: [&Term; 2]) -> String {
+pub fn of(inputs: Inputs, first: &Setter, second: &Setter, asked: [&Term; 2]) -> String {
     let (key, from, to) = (
         first.written_key.trim_matches(['\'', '"']),
         &asked[0].shown,

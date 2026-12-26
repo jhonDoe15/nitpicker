@@ -195,7 +195,7 @@ fn open(name: &str, role: &str, files: &[(&str, &str)]) -> Value {
         json!({ "id": "remote", "needs": ["lib"], "sets": [set(&root, role, "remote")] }),
     ];
     let plan = json!([{ "id": "lib" }, { "id": "remote", "needs": ["lib"] }]);
-    let built = build(&root, "inbox", &requests, plan);
+    let built = build(&root, "inbox", &requests, &plan);
     let _ = std::fs::remove_dir_all(root);
     built.report["openBodies"].clone()
 }
@@ -228,7 +228,7 @@ fn a_class_declared_twice_opens_itself_and_what_it_extends() {
         module("two", json!(["lib"])),
     ];
     let plan = json!([{ "id": "lib" }, { "id": "one", "needs": ["lib"] }, { "id": "two", "needs": ["lib"] }]);
-    let built = build(&root, "inbox", &requests, plan);
+    let built = build(&root, "inbox", &requests, &plan);
     assert_eq!(built.report["openBodies"], json!(["lib/RateClient", "remote/Http"]));
     let _ = std::fs::remove_dir_all(root);
 }

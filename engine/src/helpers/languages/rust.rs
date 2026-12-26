@@ -25,9 +25,9 @@ fn uses(file: &SourceFile, node: Node, prefix: &str, source: &mut Source) {
                 .child_by_field_name("path")
                 .map_or_else(String::new, |path| joined(file.text_of(path)));
             if let Some(list) = node.child_by_field_name("list") {
-                named_children(list)
-                    .into_iter()
-                    .for_each(|item| uses(file, item, &path, source));
+                for item in named_children(list) {
+                    uses(file, item, &path, source);
+                }
             }
         }
         "use_list" => named_children(node)

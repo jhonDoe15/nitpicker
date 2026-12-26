@@ -181,8 +181,7 @@ fn empty_try_resource(resource: Node<'_>) -> Option<Node<'_>> {
     let spec = parent(resource).filter(|above| above.kind() == "resource_specification")?;
     let last = named_children(spec)
         .into_iter()
-        .filter(|part| part.kind() == "resource")
-        .next_back()?;
+        .rfind(|part| part.kind() == "resource")?;
     if last.id() != resource.id() {
         return None;
     }
@@ -734,14 +733,7 @@ impl<'c, 'a> Unit<'c, 'a> {
 
     /// Notes a call whose callee may dereference what it is handed; what it dereferences is worked out once the
     /// whole body is read, and only for calls handed a value that matters.
-    fn passed(
-        &mut self,
-        call: &Call,
-        step: Node<'a>,
-        at: Node<'a>,
-        found: &[Effect<'a>],
-        waiting: &mut Vec<Handed<'a>>,
-    ) {
+    fn passed(call: &Call, step: Node<'a>, at: Node<'a>, found: &[Effect<'a>], waiting: &mut Vec<Handed<'a>>) {
         waiting.push(Handed {
             block: 0,
             position: 0,
@@ -889,7 +881,7 @@ impl<'c, 'a> Unit<'c, 'a> {
     }
 
     /// The callee as SpotBugs' places name it: the class the call is made on (not the one that declares the method).
-    fn callee_label(&self, shared: &Shared<'c, 'a>, call: &Call) -> String {
+    fn callee_label(shared: &Shared<'c, 'a>, call: &Call) -> String {
         let context = shared.context;
         let index = context.resolver.index;
         let on = match &call.receiver {
@@ -933,7 +925,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 &call.method.parameters,
             );
         }
-        self.callee_label(shared, call)
+        Self::callee_label(shared, call)
     }
 
     /// A method as SpotBugs names it in a message: without the package of the class the body belongs to when the
@@ -995,7 +987,9 @@ impl<'c, 'a> Unit<'c, 'a> {
                             let value = children(part)
                                 .into_iter()
                                 .find(|inner| inner.is_named() && !inner.kind().ends_with("comment"));
-                            value.into_iter().for_each(|value| Self::heads(value, &mut heads));
+                            if let Some(value) = value {
+                                Self::heads(value, &mut heads);
+                            }
                         }
                         _ => pending.push(part),
                     }
@@ -1101,10 +1095,10 @@ impl<'c, 'a> Unit<'c, 'a> {
                                 .map(|path| Effect::Checked(path, Check::Required)),
                         );
                     } else {
-                        self.passed(call, step, name, &found, waiting);
+                        Self::passed(call, step, name, &found, waiting);
                     }
                     if shared.marked(call) {
-                        let label = self.callee_label(shared, call);
+                        let label = Self::callee_label(shared, call);
                         self.nullable_calls.insert(step.id(), label);
                     } else {
                         called.push((step.id(), call.clone()));
@@ -1142,7 +1136,7 @@ impl<'c, 'a> Unit<'c, 'a> {
             }
             "object_creation_expression" => {
                 if let Some((call, _)) = resolver.call_formals(step) {
-                    self.passed(&call, step, step, &found, waiting);
+                    Self::passed(&call, step, step, &found, waiting);
                     if self.mode == Mode::Report {
                         let label = self.producer_label(shared, &call);
                         self.producers.insert(step.id(), label);
@@ -1151,12 +1145,12 @@ impl<'c, 'a> Unit<'c, 'a> {
             }
             "enum_constant" => {
                 if let Some((call, _)) = resolver.call_formals(step) {
-                    self.passed(&call, step, step, &found, waiting);
+                    Self::passed(&call, step, step, &found, waiting);
                 }
             }
             "explicit_constructor_invocation" => {
                 if let Some((call, _)) = resolver.call_formals(step) {
-                    self.passed(&call, step, step, &found, waiting);
+                    Self::passed(&call, step, step, &found, waiting);
                 }
                 found.push(Effect::Invalidate(Forget::Own));
             }
@@ -1260,7 +1254,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                     .into_iter()
                     .find(|part| !part.kind().ends_with("comment"))
                 {
-                    self.implied(condition, &mut implied);
+                    Self::implied(condition, &mut implied);
                 }
                 let mut tested = Vec::new();
                 crate::engine::source::walk(step, |part| {
@@ -1333,7 +1327,7 @@ impl<'c, 'a> Unit<'c, 'a> {
     }
 
     /// The values an `assert` condition holds only when they are not null: `x != null`, also inside `&&`.
-    fn implied(&self, condition: Node<'a>, out: &mut Vec<usize>) {
+    fn implied(condition: Node<'a>, out: &mut Vec<usize>) {
         let condition = strip(condition);
         if condition.kind() != "binary_expression" {
             return;
@@ -1349,8 +1343,8 @@ impl<'c, 'a> Unit<'c, 'a> {
         };
         match operator {
             "&&" => {
-                self.implied(left, out);
-                self.implied(right, out);
+                Self::implied(left, out);
+                Self::implied(right, out);
             }
             "!=" if strip(right).kind() == "null_literal" => out.push(left.id()),
             "!=" if strip(left).kind() == "null_literal" => out.push(right.id()),

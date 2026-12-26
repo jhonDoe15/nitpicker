@@ -88,7 +88,7 @@ impl<'a> Case<'a> {
             &root,
             "inbox",
             &requests,
-            json!([{ "id": "core" }, { "id": "web", "needs": ["core"] }]),
+            &json!([{ "id": "core" }, { "id": "web", "needs": ["core"] }]),
         );
         let _ = std::fs::remove_dir_all(&root);
         let rows = built.report["findings"].as_array().expect("rows");
@@ -341,18 +341,18 @@ fn a_published_or_unseen_module_keeps_the_rule_silent() {
         &["spring"],
     );
     let request = [json!({ "id": "core", "published": false, "sets": [set(&root, "main", "core")] })];
-    let whole = build(&root, "whole", &request, json!([{ "id": "core" }]));
+    let whole = build(&root, "whole", &request, &json!([{ "id": "core" }]));
     let partial = build(
         &root,
         "partial",
         &request,
-        json!([{ "id": "core" }, { "id": "web", "needs": ["core"] }]),
+        &json!([{ "id": "core" }, { "id": "web", "needs": ["core"] }]),
     );
     let unrelated = build(
         &root,
         "unrelated",
         &request,
-        json!([{ "id": "core" }, { "id": "other" }]),
+        &json!([{ "id": "core" }, { "id": "other" }]),
     );
     let _ = std::fs::remove_dir_all(root);
     assert_eq!(whole.report["findings"].as_array().map(Vec::len), Some(1));

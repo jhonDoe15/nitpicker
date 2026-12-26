@@ -239,9 +239,9 @@ mod tests {
         };
         let mut constructors = re_derived(&class, "<init>", "<init>", &[]);
         let mut declared = re_derived(&class, "getNickname", "getNickname", &[]);
-        constructors
-            .iter_mut()
-            .for_each(|constructor| constructor.parameters.clear());
+        for constructor in &mut constructors {
+            constructor.parameters.clear();
+        }
         for method in constructors.iter_mut().chain(declared.iter_mut()) {
             method.detail.generated = false;
             method.flags = 0;

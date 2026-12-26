@@ -48,7 +48,7 @@ fn sorted(findings: &serde_json::Value) -> Vec<String> {
         .as_array()
         .expect("findings")
         .iter()
-        .map(|row| row.to_string())
+        .map(std::string::ToString::to_string)
         .collect();
     rows.sort();
     rows

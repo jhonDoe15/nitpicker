@@ -76,9 +76,9 @@ impl Walk {
 
     fn matched(&mut self, binding: bool) {
         if binding {
-            self.uses.push(Use::Opaque)
+            self.uses.push(Use::Opaque);
         } else {
-            self.check(None)
+            self.check(None);
         }
     }
 

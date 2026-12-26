@@ -1780,15 +1780,19 @@ impl<'a, 't> Builder<'a, 't> {
                 );
                 let (condition, body) = (node.field("condition"), node.field("body"));
                 if node.kind() == "do_statement" {
-                    body.into_iter().for_each(|body| self.stmt(id, body));
-                    condition
-                        .into_iter()
-                        .for_each(|condition| self.condition(id, condition));
+                    if let Some(body) = body {
+                        self.stmt(id, body);
+                    }
+                    if let Some(condition) = condition {
+                        self.condition(id, condition);
+                    }
                 } else {
-                    condition
-                        .into_iter()
-                        .for_each(|condition| self.condition(id, condition));
-                    body.into_iter().for_each(|body| self.stmt(id, body));
+                    if let Some(condition) = condition {
+                        self.condition(id, condition);
+                    }
+                    if let Some(body) = body {
+                        self.stmt(id, body);
+                    }
                 }
             }
             "for_statement" => {
@@ -2056,9 +2060,9 @@ impl<'a, 't> Builder<'a, 't> {
                             if !code_children(constant).is_empty()
                                 && code_children(constant).iter().all(|part| part.kind() == "pattern") =>
                         {
-                            code_children(constant)
-                                .into_iter()
-                                .for_each(|part| self.pattern(written, part));
+                            for part in code_children(constant) {
+                                self.pattern(written, part);
+                            }
                         }
                         _ => {
                             self.expr(written, constant);
@@ -2197,7 +2201,7 @@ impl<'a, 't> Builder<'a, 't> {
         self.nodes[id as usize].children.len()
     }
 
-    fn access(&self, node: Node) -> &'static str {
+    fn access(node: Node) -> &'static str {
         let mut inner = node;
         let mut holder = crate::engine::source::parent(node);
         while let Some(outer) = holder.filter(|outer| outer.kind() == "parenthesized_expression") {
@@ -2449,7 +2453,7 @@ impl<'a, 't> Builder<'a, 't> {
                 let id = self.at(parent, "VariableAccess", node);
                 self.set(id, "Name", text(self.text(node)));
                 self.set(id, "Image", text(self.text(node)));
-                self.set(id, "AccessType", text(self.access(node)));
+                self.set(id, "AccessType", text(Self::access(node)));
                 id
             }
             "this" => self.at(parent, "ThisExpression", node),
@@ -2479,7 +2483,7 @@ impl<'a, 't> Builder<'a, 't> {
                 }
                 self.set(id, "Name", text(self.text(field)));
                 self.set(id, "Image", text(self.text(field)));
-                self.set(id, "AccessType", text(self.access(node)));
+                self.set(id, "AccessType", text(Self::access(node)));
                 id
             }
             "method_invocation" => {
@@ -2607,7 +2611,7 @@ impl<'a, 't> Builder<'a, 't> {
                         self.expr(id, part);
                     }
                 }
-                self.set(id, "AccessType", text(self.access(node)));
+                self.set(id, "AccessType", text(Self::access(node)));
                 id
             }
             "binary_expression" => {

@@ -1,5 +1,7 @@
 //! What `unrounded-cents` reports and leaves alone. `« »` in a case marks the expression it reports; a case without
 //! marks is silent.
+use std::fmt::Write as _;
+
 mod marked_cases;
 
 const COMMAND: &str = "unrounded-cents";
@@ -139,12 +141,11 @@ fn a_value_that_is_cut_and_used_twice_at_every_step_is_followed_in_time() {
     let mut calls = String::from("const f0 = (price: number) => price * 100;\n");
     for step in 1..=30 {
         let last = step - 1;
-        values.push_str(&format!(
-            "  const v{step} = Math.floor(v{last}) + Math.ceil(v{last});\n"
-        ));
-        calls.push_str(&format!(
-            "const f{step} = (p: number) => Math.floor(f{last}(p)) + Math.floor(f{last}(p + 1));\n"
-        ));
+        let _ = writeln!(values, "  const v{step} = Math.floor(v{last}) + Math.ceil(v{last});");
+        let _ = writeln!(
+            calls,
+            "const f{step} = (p: number) => Math.floor(f{last}(p)) + Math.floor(f{last}(p + 1));"
+        );
     }
     values.push_str("  return v30;\n};\n");
     let marked = values.replacen("Math.floor(v0)", "«Math.floor(v0)»", 1);

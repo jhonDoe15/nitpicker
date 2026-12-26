@@ -163,7 +163,7 @@ pub fn carrier_call<'s>(scopes: &Scopes<'_, 's>, site: Node<'s>) -> Option<Node<
         .into_iter()
         .skip(1)
         .any(|other| is_function_value(scopes, other));
-    Some(call).filter(|_| !shares && !reads_pages(scopes, callback))
+    (!shares && !reads_pages(scopes, callback)).then_some(call)
 }
 
 /// `calledName`.
@@ -221,7 +221,7 @@ fn all_call(call: Node) -> Option<Node> {
     let promised = method_of(call, "Promise");
     let parallel = matches!(promised.as_deref(), Some("all" | "allSettled"))
         || method_of(call, "Effect").as_deref() == Some("all");
-    Some(call).filter(|_| parallel)
+    parallel.then_some(call)
 }
 
 /// `parallelPattern`: the name that `const [a, b] = await Promise.all([...])` gives the query.

@@ -326,11 +326,11 @@ pub fn strip_version(specifier: &str) -> String {
 }
 
 pub fn extract_binary(command: &str) -> String {
+    static NPM_BIN: OnceLock<Regex> = OnceLock::new();
     static NODE_MODULES: OnceLock<Regex> = OnceLock::new();
     let node_modules = NODE_MODULES.get_or_init(|| Regex::new(r"(?:\.{0,2}/)*node_modules/").expect("pattern"));
     let stripped = node_modules.replacen(command, 1, "");
     let stripped = stripped.strip_prefix(".bin/").unwrap_or(&stripped);
-    static NPM_BIN: OnceLock<Regex> = OnceLock::new();
     let npm_bin = NPM_BIN.get_or_init(|| Regex::new(r"\$\(npm bin\)/([A-Za-z0-9_]+)").expect("pattern"));
     strip_version(&npm_bin.replacen(stripped, 1, "$1"))
 }

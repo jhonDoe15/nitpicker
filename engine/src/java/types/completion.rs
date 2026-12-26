@@ -116,8 +116,7 @@ impl<F: Facts> Reach<'_, F> {
             ),
             "labeled_statement" => named_children(statement)
                 .into_iter()
-                .filter(|part| part.kind() != "identifier" && !is_comment(*part))
-                .next_back()
+                .rfind(|part| part.kind() != "identifier" && !is_comment(*part))
                 .is_none_or(|body| self.scan(body) || (self.facts.leaves_label() && self.breaks.contains(&body.id()))),
             "expression_statement" => !statement.named_child(0).is_some_and(|call| self.facts.exits(call)),
             "if_statement" => {
@@ -142,8 +141,7 @@ impl<F: Facts> Reach<'_, F> {
             "do_statement" => {
                 let completes = statement.child_by_field_name("body").is_none_or(|body| self.scan(body));
                 let always = self.condition(statement.child_by_field_name("condition")) == Some(true);
-                (completes && !always)
-                    || (self.continues.contains(&statement.id()) && !always)
+                ((completes || self.continues.contains(&statement.id())) && !always)
                     || self.breaks.contains(&statement.id())
             }
             "for_statement" => {
@@ -228,8 +226,7 @@ fn is_comment(node: Node) -> bool {
 pub fn rule_body(case: Node) -> Option<Node> {
     named_children(case)
         .into_iter()
-        .filter(|part| part.kind() != "switch_label" && !is_comment(*part))
-        .next_back()
+        .rfind(|part| part.kind() != "switch_label" && !is_comment(*part))
 }
 
 /// The statement a `break` or `continue` leaves, as javac resolves it: the body of a label, or the innermost loop
@@ -257,8 +254,7 @@ pub fn target<F: Facts>(facts: &F, jump: Node, is_continue: bool) -> Option<usiz
                 {
                     return named_children(node)
                         .into_iter()
-                        .filter(|part| part.kind() != "identifier" && !is_comment(*part))
-                        .next_back()
+                        .rfind(|part| part.kind() != "identifier" && !is_comment(*part))
                         .map(|body| body.id());
                 }
             }

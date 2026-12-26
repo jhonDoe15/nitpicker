@@ -92,8 +92,9 @@ impl StaleRetry<'_> {
                     let fresh = |inside: usize| chain.contains(inside as u32);
                     let mut rows = Vec::new();
                     self.stale(flow, &origins, call, at, &fresh, &|_| false, &mut rows);
-                    rows.into_iter()
-                        .for_each(|(identity, call, at)| self.flag(flow, &identity, &call, at, "Reactor retry"));
+                    for (identity, call, at) in rows {
+                        self.flag(flow, &identity, &call, at, "Reactor retry");
+                    }
                 }
             }
             for lambda in self.program.lambdas(flow).iter() {
@@ -185,7 +186,7 @@ impl StaleRetry<'_> {
                 for at in attempt.0..attempt.1.min(flow.len()) {
                     let Some(call) = flow.call(at) else { continue };
                     let inside = |index: usize| found.contains(index);
-                    let refreshed = |identity: &Identity| self.refreshes(flow, &origins, found, identity);
+                    let refreshed = |identity: &Identity| Self::refreshes(flow, &origins, found, identity);
                     let mut rows = Vec::new();
                     self.stale(flow, &origins, call, at, &inside, &refreshed, &mut rows);
                     for (identity, call, at) in rows {
@@ -228,7 +229,7 @@ impl StaleRetry<'_> {
         }
     }
 
-    fn refreshes(&self, flow: &MethodFlow, origins: &Origins<'_>, found: &Loop, object: &Identity) -> bool {
+    fn refreshes(flow: &MethodFlow, origins: &Origins<'_>, found: &Loop, object: &Identity) -> bool {
         for at in found.start..=found.end.min(flow.len().saturating_sub(1)) {
             let Some(call) = flow.call(at) else { continue };
             if &*call.name != "refresh" || descriptor::argument_count(&call.desc) == 0 {

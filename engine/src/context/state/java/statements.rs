@@ -8,7 +8,9 @@ use tree_sitter::Node;
 impl Lower<'_> {
     fn block(&mut self, node: Option<Node>) -> Vec<Step> {
         let mut steps = Vec::new();
-        node.into_iter().for_each(|node| self.statement(node, &mut steps));
+        if let Some(node) = node {
+            self.statement(node, &mut steps);
+        }
         steps
     }
 
@@ -62,7 +64,9 @@ impl Lower<'_> {
 
     pub(super) fn switch(&mut self, node: Node, out: &mut Vec<Step>) {
         let subject = node.child_by_field_name("condition");
-        subject.into_iter().for_each(|value| self.expression(value, out));
+        if let Some(value) = subject {
+            self.expression(value, out);
+        }
         let Some(body) = node.child_by_field_name("body") else {
             return;
         };
@@ -138,9 +142,9 @@ impl Lower<'_> {
         match node.kind() {
             "block" | "constructor_body" => {
                 self.scopes.push(HashMap::new());
-                named_children(node)
-                    .into_iter()
-                    .for_each(|child| self.statement(child, out));
+                for child in named_children(node) {
+                    self.statement(child, out);
+                }
                 self.scopes.pop();
             }
             "local_variable_declaration" => self.declaration(node, out),
@@ -150,9 +154,9 @@ impl Lower<'_> {
             }
             "switch_expression" => self.switch(node, out),
             "synchronized_statement" => {
-                named_children(node)
-                    .into_iter()
-                    .for_each(|child| self.statement(child, out));
+                for child in named_children(node) {
+                    self.statement(child, out);
+                }
             }
             "labeled_statement" => {
                 let inner = self.block(named_children(node).into_iter().last());
@@ -160,9 +164,9 @@ impl Lower<'_> {
             }
             "try_statement" | "try_with_resources_statement" => self.attempt(node, out),
             "return_statement" | "throw_statement" | "yield_statement" => {
-                named_children(node)
-                    .into_iter()
-                    .for_each(|child| self.expression(child, out));
+                for child in named_children(node) {
+                    self.expression(child, out);
+                }
                 out.push(match node.kind() {
                     "return_statement" => Step::Return,
                     "throw_statement" => Step::Throw,
@@ -172,9 +176,9 @@ impl Lower<'_> {
             "break_statement" => out.push(Step::Break),
             "continue_statement" => out.push(Step::Continue),
             "explicit_constructor_invocation" => {
-                named_children(node)
-                    .into_iter()
-                    .for_each(|child| self.expression(child, out));
+                for child in named_children(node) {
+                    self.expression(child, out);
+                }
                 let own = self.text(node).starts_with("this").then(|| "<init>".to_string());
                 out.push(Step::Call { own, may_throw: true });
             }

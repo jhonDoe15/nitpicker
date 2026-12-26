@@ -120,48 +120,40 @@ impl Pieces<'_> {
         self.extract(&self.asserted(start)?, &class, at)
     }
 
-    fn pretty(&self, kind: &Type) -> String {
+    fn pretty(kind: &Type) -> String {
         match kind {
             Type::Class(name, arguments) if arguments.is_empty() => name.rsplit('.').next().unwrap_or(name).to_string(),
             Type::Class(name, arguments) => {
                 format!(
                     "{}<{}>",
                     name.rsplit('.').next().unwrap_or(name),
-                    arguments
-                        .iter()
-                        .map(|part| self.pretty(part))
-                        .collect::<Vec<_>>()
-                        .join(", ")
+                    arguments.iter().map(Self::pretty).collect::<Vec<_>>().join(", ")
                 )
             }
-            Type::Array(element) => format!("{}[]", self.pretty(element)),
+            Type::Array(element) => format!("{}[]", Self::pretty(element)),
             Type::Wildcard => "?".to_string(),
             Type::Bounded(lower, bound) => format!(
                 "{}{}",
                 if *lower { "? super " } else { "? extends " },
-                self.pretty(bound)
+                Self::pretty(bound)
             ),
             other => other.name(),
         }
     }
 
-    fn qualified(&self, kind: &Type) -> String {
+    fn qualified(kind: &Type) -> String {
         match kind {
             Type::Class(name, arguments) if arguments.is_empty() => name.clone(),
             Type::Class(name, arguments) => format!(
                 "{name}<{}>",
-                arguments
-                    .iter()
-                    .map(|part| self.qualified(part))
-                    .collect::<Vec<_>>()
-                    .join(",")
+                arguments.iter().map(Self::qualified).collect::<Vec<_>>().join(",")
             ),
-            Type::Array(element) => format!("{}[]", self.qualified(element)),
+            Type::Array(element) => format!("{}[]", Self::qualified(element)),
             Type::Wildcard => "?".to_string(),
             Type::Bounded(lower, bound) => format!(
                 "{}{}",
                 if *lower { "? super " } else { "? extends " },
-                self.qualified(bound)
+                Self::qualified(bound)
             ),
             other => other.name(),
         }
@@ -169,9 +161,9 @@ impl Pieces<'_> {
 
     /// The types in the order of the message: source and target as printed, the second pair when the first prints alike.
     fn names(&self, source: &Type, target: &Type) -> (String, String) {
-        let (source_name, target_name) = (self.pretty(source), self.pretty(target));
+        let (source_name, target_name) = (Self::pretty(source), Self::pretty(target));
         if source_name == target_name {
-            (self.qualified(source), self.qualified(target))
+            (Self::qualified(source), Self::qualified(target))
         } else {
             (source_name, target_name)
         }
@@ -208,20 +200,20 @@ impl Pieces<'_> {
     }
 
     /// Whether a varargs method is called with the array itself.
-    fn non_varargs_call(&self, count: usize, varargs: bool, index: usize, argument: &Option<Type>) -> bool {
+    fn non_varargs_call(count: usize, varargs: bool, index: usize, argument: Option<&Type>) -> bool {
         count - 1 == index
             && varargs
             && matches!(argument, Some(Type::Array(element)) if !matches!(**element, Type::Primitive(_)))
     }
 
-    fn scalar_contains(&self, target: &Option<Type>) {
+    fn scalar_contains(&self, target: Option<&Type>) {
         let Some(resolved) = self.context.resolver.resolve_call(self.call) else {
             return;
         };
         let count = resolved.method.parameters.len();
         for (index, argument) in arguments(self.call).into_iter().enumerate() {
             let kind = self.type_of(argument);
-            let source = if self.non_varargs_call(count, resolved.method.varargs, index, &kind) {
+            let source = if Self::non_varargs_call(count, resolved.method.varargs, index, kind.as_ref()) {
                 match kind {
                     Some(Type::Array(element)) => Some(*element),
                     _ => None,
@@ -229,7 +221,7 @@ impl Pieces<'_> {
             } else {
                 kind
             };
-            self.check(argument, target.clone(), source);
+            self.check(argument, target.cloned(), source);
         }
     }
 
@@ -273,7 +265,7 @@ impl Pieces<'_> {
             return;
         };
         let target = self.asserted(start);
-        self.scalar_contains(&target);
+        self.scalar_contains(target.as_ref());
     }
 
     fn is_in(&self) {
@@ -308,8 +300,7 @@ impl Pieces<'_> {
             .context
             .resolver
             .resolve_call(self.call)
-            .map(|resolved| resolved.method.parameters.clone())
-            .unwrap_or_default();
+            .map_or_default(|resolved| resolved.method.parameters.clone());
         let iterable = matches!(parameters.as_slice(), [Type::Class(name, _)] if name == ITERABLE);
         let target = self.asserted(start).and_then(|kind| self.extract(&kind, &class, 0));
         if iterable {
@@ -340,7 +331,7 @@ impl Pieces<'_> {
             return;
         };
         let target = self.target(start, 0);
-        self.scalar_contains(&target);
+        self.scalar_contains(target.as_ref());
     }
 
     fn correspondence(&self) {
@@ -437,7 +428,7 @@ impl Pieces<'_> {
         let count = resolved.method.parameters.len();
         for (index, argument) in arguments(self.call).into_iter().enumerate() {
             let kind = self.type_of(argument);
-            if self.non_varargs_call(count, resolved.method.varargs, index, &kind) {
+            if Self::non_varargs_call(count, resolved.method.varargs, index, kind.as_ref()) {
                 continue;
             }
             self.check(

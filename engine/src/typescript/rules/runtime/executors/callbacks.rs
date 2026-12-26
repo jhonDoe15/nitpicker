@@ -97,7 +97,7 @@ pub fn ignored_errors<'v>(
             let Some((node, message)) = argument_finding(env, resolve, argument) else {
                 continue;
             };
-            let name = node.name().map(|name| name.into_owned()).unwrap_or_default();
+            let name = node.name().map_or_default(std::borrow::Cow::into_owned);
             findings.push(Finding {
                 node,
                 message,

@@ -540,7 +540,7 @@ impl<'a> Gate<'a> {
     }
 
     /// The members a type declaration writes directly.
-    fn members(&self, class: Node<'a>) -> Vec<Node<'a>> {
+    fn members(class: Node<'a>) -> Vec<Node<'a>> {
         let body = class.child_by_field_name("body").map_or_default(children);
         body.into_iter()
             .flat_map(|part| {
@@ -601,7 +601,7 @@ impl<'a> Gate<'a> {
         if let Some(found) = self.record_field(declaration, name) {
             return found;
         }
-        for member in self.members(declaration) {
+        for member in Self::members(declaration) {
             match member.kind() {
                 "field_declaration" => {
                     let named = declarators(member)
@@ -732,8 +732,7 @@ impl<'a> Gate<'a> {
                 .elsewhere(&class.name, |other| other.source_method(class, method))
                 .unwrap_or_else(|| self.guess());
         };
-        let mut declared: Vec<Node> = self
-            .members(declaration)
+        let mut declared: Vec<Node> = Self::members(declaration)
             .into_iter()
             .filter(|member| {
                 member.kind() == "method_declaration"

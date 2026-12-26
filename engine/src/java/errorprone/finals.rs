@@ -218,8 +218,7 @@ fn never_completes(body: Node) -> bool {
     let last = if body.kind() == "block" {
         named_children(body)
             .into_iter()
-            .filter(|part| !part.kind().ends_with("comment"))
-            .next_back()
+            .rfind(|part| !part.kind().ends_with("comment"))
     } else {
         Some(body)
     };

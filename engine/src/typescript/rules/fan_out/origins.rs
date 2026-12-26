@@ -106,7 +106,7 @@ impl<'s, 'a, 'v> Origins<'s, 'a, 'v> {
         (self.spec_of)(source).map(Rc::new)
     }
 
-    fn instance(&self, spec: Rc<ClientSpec>, creation: Option<Node<'v>>) -> Origin<'v> {
+    fn instance(spec: Rc<ClientSpec>, creation: Option<Node<'v>>) -> Origin<'v> {
         Origin::Instance { spec, creation }
     }
 
@@ -120,7 +120,7 @@ impl<'s, 'a, 'v> Origins<'s, 'a, 'v> {
         } else {
             name
         };
-        spec.matches_type(wanted.as_deref()).then(|| self.instance(spec, None))
+        spec.matches_type(wanted.as_deref()).then(|| Self::instance(spec, None))
     }
 
     fn parameter_origin(&self, name: Node<'v>) -> Option<Origin<'v>> {
@@ -160,7 +160,7 @@ impl<'s, 'a, 'v> Origins<'s, 'a, 'v> {
         let spec = self.spec(&reference.source)?;
         let default = reference.imported.as_deref() == Some(DEFAULT) && identifier;
         (spec.matches_maker(name.as_deref()) || (default && spec.makers.contains(&DEFAULT)))
-            .then(|| self.instance(spec, Some(call)))
+            .then(|| Self::instance(spec, Some(call)))
     }
 
     fn injected(&self, call: Node<'v>, target: Node<'v>) -> Option<Origin<'v>> {
@@ -178,7 +178,7 @@ impl<'s, 'a, 'v> Origins<'s, 'a, 'v> {
         let reference = self.type_imports.get(&token.name()?.into_owned())?;
         let spec = self.spec(&reference.source)?;
         (angular == "@angular/core" && spec.matches_type(reference.imported.as_deref()))
-            .then(|| self.instance(spec, Some(call)))
+            .then(|| Self::instance(spec, Some(call)))
     }
 
     fn follow(goals: &mut Vec<Goal<'v>>, at: usize, node: Option<Node<'v>>, combine: Combine<'v>) {

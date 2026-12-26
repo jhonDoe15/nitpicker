@@ -87,7 +87,7 @@ pub fn class_parts(mut lower: Lower, class: Node) -> Parts {
         .node("id")
         .and_then(name_of)
         .unwrap_or_else(|| "<anonymous>".to_string());
-    lower.owner = name.clone();
+    lower.owner.clone_from(&name);
     let properties = properties(class);
     lower.fields = properties.iter().map(|property| property.name.clone()).collect();
     if lower.whole {
@@ -252,7 +252,7 @@ pub fn component(mut lower: Lower, function: Node) -> Option<Declared> {
         return None;
     }
     let name = function_name(function);
-    lower.owner = name.clone();
+    lower.owner.clone_from(&name);
     lower.component = true;
     lower.fields = states.iter().map(|state| state.value.clone()).collect();
     lower.setters = states

@@ -256,7 +256,9 @@ fn call(context: &Context, node: Node, mode: Mode) {
     if !method.is_static && object_only && PRINT_NAMES.contains(&name) {
         let printing = name != "append" && index.is_subtype(&receiver, "java.io.PrintStream");
         if printing || (name == "append" && receiver == "java.lang.StringBuilder") {
-            args.iter().for_each(|arg| handle(context, node, *arg, mode));
+            for arg in &args {
+                handle(context, node, *arg, mode);
+            }
         }
     }
     if method.is_static
@@ -265,7 +267,9 @@ fn call(context: &Context, node: Node, mode: Mode) {
         && resolved.declaring == STRING
         && !matches!(mode, Mode::Symbol | Mode::Type)
     {
-        args.iter().for_each(|arg| handle(context, node, *arg, mode));
+        for arg in &args {
+            handle(context, node, *arg, mode);
+        }
     }
     if !method.is_static
         && method.parameters.is_empty()
@@ -290,7 +294,9 @@ fn call(context: &Context, node: Node, mode: Mode) {
         }
     }
     if !method.is_static && name == "log" && index.is_subtype(&receiver, "com.google.common.flogger.LoggingApi") {
-        args.iter().for_each(|arg| handle(context, node, *arg, mode));
+        for arg in &args {
+            handle(context, node, *arg, mode);
+        }
     }
     if !method.is_static && name == "join" && index.is_subtype(&receiver, "com.google.common.base.Joiner") {
         joined(context, node, &args, method, mode);
