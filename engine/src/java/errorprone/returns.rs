@@ -282,7 +282,7 @@ fn reference(context: &Context, node: Node) {
         }
         return;
     }
-    let candidates = most_specific(index, referenced(context, qualifier, name, function.parameters.len()));
+    let candidates = most_specific(index, &referenced(context, qualifier, name, function.parameters.len()));
     let Some(is_bare) = agreed(index, &candidates, constructor) else {
         return;
     };
@@ -307,8 +307,8 @@ fn reference(context: &Context, node: Node) {
 type Candidate<'c> = (&'c ClassInfo, &'c Method);
 
 /// The methods no subclass overrides, and of those the ones without variable arguments where there are any.
-fn most_specific<'c>(index: &TypeIndex, all: Vec<Candidate<'c>>) -> Vec<Candidate<'c>> {
-    let mut candidates = all.clone();
+fn most_specific<'c>(index: &TypeIndex, all: &[Candidate<'c>]) -> Vec<Candidate<'c>> {
+    let mut candidates = all.to_vec();
     candidates.retain(|(above, other)| {
         !all.iter().any(|(class, method)| {
             class.name != above.name

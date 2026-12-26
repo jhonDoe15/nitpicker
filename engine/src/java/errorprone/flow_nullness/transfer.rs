@@ -373,7 +373,7 @@ impl<'a, 't> Flow<'a, 't> {
             .child_by_field_name("value")
             .and_then(|value| self.context.resolver.type_of(value))
             .is_some_and(|kind| matches!(kind, Type::Array(element) if matches!(*element, Type::Primitive(_))));
-        let is_never_null = is_boxed || node.child_by_field_name("type").is_some_and(is_primitive_type);
+        let is_never_null = is_boxed || node.child_by_field_name("type").is_some_and(places::is_primitive_type);
         let element = if is_never_null { NONNULL } else { NULLABLE };
         self.set(store, paths::local(node.id()), element);
         NONNULL
@@ -384,7 +384,9 @@ impl<'a, 't> Flow<'a, 't> {
             return Value::sure(declared);
         }
         match node.child_by_field_name("value") {
-            Some(value) if !node.child_by_field_name("type").is_some_and(is_primitive_type) => self.value(value),
+            Some(value) if !node.child_by_field_name("type").is_some_and(places::is_primitive_type) => {
+                self.value(value)
+            }
             _ => NONNULL,
         }
     }
@@ -475,8 +477,4 @@ impl<'a, 't> Flow<'a, 't> {
     pub fn unboxed_unsure(&self, node: Node) -> bool {
         places::unboxed_unsure(self.context, node)
     }
-}
-
-fn is_primitive_type(kind: Node) -> bool {
-    matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type")
 }

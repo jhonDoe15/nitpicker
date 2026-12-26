@@ -197,7 +197,7 @@ fn visible(context: &Context, leaf: Node, var: &Var, classes: &[String]) -> bool
             public_or_protected,
             package,
         } => {
-            if !is_static && (in_static_context(leaf) || behind_static(context, leaf, owner)) {
+            if !is_static && (in_static_context(leaf) || is_behind_static(context, leaf, owner)) {
                 false
             } else if classes.contains(owner) {
                 true
@@ -221,8 +221,16 @@ fn is_captured_in(node: Node) -> bool {
 }
 
 /// Whether something static stands between the leaf and the class `owner` around it.
-fn behind_static(context: &Context, leaf: Node, owner: &String) -> bool {
-    let is_owner = |at: &Node| is_class_tree(*at) && context.resolver.scope.names.get(&at.id()) == Some(owner);
+fn is_behind_static(context: &Context, leaf: Node, owner: &str) -> bool {
+    let is_owner = |at: &Node| {
+        is_class_tree(*at)
+            && context
+                .resolver
+                .scope
+                .names
+                .get(&at.id())
+                .is_some_and(|name| name == owner)
+    };
     let edge = std::iter::successors(up(leaf), |at| up(*at)).find(|at| is_owner(at) || static_symbol(context, *at));
     edge.filter(|edge| !is_owner(edge))
         .is_some_and(|edge| std::iter::successors(up(edge), |at| up(*at)).any(|at| is_owner(&at)))

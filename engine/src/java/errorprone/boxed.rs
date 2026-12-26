@@ -419,7 +419,7 @@ impl<'t> Usages<'_, '_, 't> {
     fn scan(&mut self, node: Node<'t>) {
         match node.tag() {
             "assignment_expression" => {
-                if self.assignment(node) {
+                if self.is_scanned_assignment(node) {
                     return;
                 }
             }
@@ -459,7 +459,7 @@ impl<'t> Usages<'_, '_, 't> {
     }
 
     /// Scans the value of an assignment, and says whether nothing is left to scan in it.
-    fn assignment(&mut self, node: Node<'t>) -> bool {
+    fn is_scanned_assignment(&mut self, node: Node<'t>) -> bool {
         let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
             return true;
         };

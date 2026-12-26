@@ -24,10 +24,9 @@ pub fn constant_local(context: &Context, identifier: Node) -> bool {
     let Some(value) = declarator.child_by_field_name("value") else {
         return false;
     };
-    let typed = declaration.child_by_field_name("type").is_some_and(|kind| {
-        matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type")
-            || context.text(kind) == "String"
-    });
+    let typed = declaration
+        .child_by_field_name("type")
+        .is_some_and(|kind| places::is_primitive_type(kind) || context.text(kind) == "String");
     crate::java::helpers::has_modifier(declaration, "final")
         && typed
         && declarator.child_by_field_name("dimensions").is_none()
@@ -101,14 +100,21 @@ impl<'t> Flow<'_, 't> {
             }
         }
         if matches!(call.method.returns, Type::Primitive("boolean")) {
-            let (holds, fails) = self.sides(&call, (local(0), arguments.len()), store);
+            let (mut holds, fails) = self.sides(&call, local(0), store);
+            if let [argument] = arguments[..]
+                && call.method.name == "equals"
+                && local(0).is_some()
+                && is_object_local(context, argument)
+            {
+                self.non_null(&mut holds, argument, false);
+            }
             self.settle(store, holds, fails, tested);
         }
         self.result(node, &call, arguments.len())
     }
 
     /// What is known after a call that is true, and after one that is false.
-    fn sides(&mut self, call: &Call, (first, count): (Option<Node<'t>>, usize), store: &Store) -> (Store, Store) {
+    fn sides(&mut self, call: &Call, first: Option<Node<'t>>, store: &Store) -> (Store, Store) {
         let (mut holds, mut fails) = (store.clone(), store.clone());
         let Some(argument) = first else {
             return (holds, fails);
@@ -120,9 +126,6 @@ impl<'t> Flow<'_, 't> {
                     self.set(side, name.clone(), Value::sure(value));
                 }
             }
-        }
-        if call.method.name == "equals" && count == 1 && is_object_local(self.context, argument) {
-            self.non_null(&mut holds, argument, false);
         }
         (holds, fails)
     }

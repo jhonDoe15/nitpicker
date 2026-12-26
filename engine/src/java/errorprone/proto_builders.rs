@@ -313,7 +313,8 @@ fn setters<'t>(context: &Context, last: Node<'t>, returned: &str) -> Option<Vec<
     Some(setters)
 }
 
-/// The field a call with these arguments sets, and the argument it gives it.
+/// The field a call with these arguments sets, and the argument it gives it: `Some(None)` for a call that sets no
+/// known field, `None` when the key of a map entry cannot be compared.
 fn set_field<'t>(context: &Context, args: &[Node<'t>], name: &str, is_auto: bool) -> Option<Option<(Field, Node<'t>)>> {
     let is_set = name.starts_with("set");
     Some(match args {

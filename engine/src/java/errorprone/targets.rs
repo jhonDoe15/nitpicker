@@ -211,7 +211,7 @@ fn bound_from_argument(context: &Context, node: Node) -> bool {
         && return_allows(context, call, (&method.generic_returns, name))
 }
 
-/// Whether the type of the variable `name` of a call's method is free of what the call's value is used for.
+/// Whether the use of a call's value still allows another type for the type variable `name` of its method.
 fn return_allows(context: &Context, call: Node, (returns, name): (&Type, &str)) -> bool {
     if !mentions(returns, name) {
         return true;

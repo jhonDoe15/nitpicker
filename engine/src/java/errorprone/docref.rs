@@ -296,7 +296,7 @@ impl Reader<'_> {
             return Err(UNEXPECTED);
         }
         while self.qualified(&first)? {}
-        while self.found('[') {
+        while self.take('[') {
             self.skip_space();
             if self.peek() != Some(']') {
                 return Err(self.missing(false));
@@ -306,8 +306,8 @@ impl Reader<'_> {
         Ok(())
     }
 
-    /// Reads the character after any space; nothing is read when another one is there.
-    fn found(&mut self, character: char) -> bool {
+    /// Reads this character and the space before it, and says whether it was there.
+    fn take(&mut self, character: char) -> bool {
         let before = self.at;
         self.skip_space();
         let is_found = self.peek() == Some(character);

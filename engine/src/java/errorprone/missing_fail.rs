@@ -107,7 +107,7 @@ fn matches_try(context: &Context, tree: Node, block: Node) -> bool {
         return false;
     }
     if named_children(tree).iter().any(|part| part.kind() == "finally_clause")
-        || leaves_normally(context, tree)
+        || has_other_exit(context, tree)
         || inapplicable_method(context, tree)
         || catches_inapplicable(context, tree)
     {
@@ -154,8 +154,8 @@ fn matches_try(context: &Context, tree: Node, block: Node) -> bool {
     !body.is_empty()
 }
 
-/// Whether the statement may be left without a thrown exception, or runs more than once.
-fn leaves_normally(context: &Context, tree: Node) -> bool {
+/// Whether the `try` already throws or fails, returns or continues, or stands in a loop.
+fn has_other_exit(context: &Context, tree: Node) -> bool {
     let loops = [
         "for_statement",
         "enhanced_for_statement",

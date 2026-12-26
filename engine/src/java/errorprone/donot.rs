@@ -189,42 +189,54 @@ fn names(call: &Call) -> Vec<String> {
         .collect()
 }
 
-/// Methods that never work on the class: whether they are static, the class, the methods, their parameters where
-/// only some overloads count, and why.
-type Unsupported = (
-    bool,
-    &'static str,
-    &'static [&'static str],
-    Option<&'static [&'static str]>,
-    &'static str,
-);
+/// Methods that never work on a class.
+struct Unsupported {
+    is_static: bool,
+    class: &'static str,
+    methods: &'static [&'static str],
+    /// None for any parameters.
+    parameters: Option<&'static [&'static str]>,
+    message: &'static str,
+}
+
+/// The names of methods checked by more than a row of the table.
+const OTHER_CHECKED: [&str; 8] = [
+    "isEqualTo",
+    "isNotEqualTo",
+    "putFirst",
+    "putLast",
+    "addFirst",
+    "addLast",
+    "getClass",
+    "run",
+];
 
 const UNSUPPORTED: [Unsupported; 9] = [
-    (
-        true,
-        "org.junit.Assert",
-        &["assertEquals"],
-        Some(&["double", "double"]),
-        "This method always throws java.lang.AssertionError. Use assertEquals(expected, actual, delta) to compare floating-point numbers",
-    ),
-    (
-        true,
-        "org.junit.Assert",
-        &["assertEquals"],
-        Some(&["java.lang.String", "double", "double"]),
-        "This method always throws java.lang.AssertionError. Use assertEquals(String, expected, actual, delta) to compare floating-point numbers",
-    ),
-    (
-        false,
-        "java.lang.Thread",
-        &["stop"],
-        Some(&["java.lang.Throwable"]),
-        "Thread.stop(Throwable) always throws an UnsupportedOperationException",
-    ),
-    (
-        false,
-        "java.sql.Date",
-        &[
+    Unsupported {
+        is_static: true,
+        class: "org.junit.Assert",
+        methods: &["assertEquals"],
+        parameters: Some(&["double", "double"]),
+        message: "This method always throws java.lang.AssertionError. Use assertEquals(expected, actual, delta) to compare floating-point numbers",
+    },
+    Unsupported {
+        is_static: true,
+        class: "org.junit.Assert",
+        methods: &["assertEquals"],
+        parameters: Some(&["java.lang.String", "double", "double"]),
+        message: "This method always throws java.lang.AssertionError. Use assertEquals(String, expected, actual, delta) to compare floating-point numbers",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.lang.Thread",
+        methods: &["stop"],
+        parameters: Some(&["java.lang.Throwable"]),
+        message: "Thread.stop(Throwable) always throws an UnsupportedOperationException",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.sql.Date",
+        methods: &[
             "getHours",
             "getMinutes",
             "getSeconds",
@@ -232,95 +244,66 @@ const UNSUPPORTED: [Unsupported; 9] = [
             "setMinutes",
             "setSeconds",
         ],
-        None,
-        "The hour/minute/second getters and setters on java.sql.Date are guaranteed to throw IllegalArgumentException because java.sql.Date does not have a time component.",
-    ),
-    (
-        false,
-        "java.sql.Date",
-        &["toInstant"],
-        None,
-        "sqlDate.toInstant() is not supported. Did you mean to call toLocalDate() instead?",
-    ),
-    (
-        false,
-        "java.sql.Time",
-        &[
+        parameters: None,
+        message: "The hour/minute/second getters and setters on java.sql.Date are guaranteed to throw IllegalArgumentException because java.sql.Date does not have a time component.",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.sql.Date",
+        methods: &["toInstant"],
+        parameters: None,
+        message: "sqlDate.toInstant() is not supported. Did you mean to call toLocalDate() instead?",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.sql.Time",
+        methods: &[
             "getYear", "getMonth", "getDay", "getDate", "setYear", "setMonth", "setDate",
         ],
-        None,
-        "The year/month/day getters and setters on java.sql.Time are guaranteed to throw IllegalArgumentException because java.sql.Time does not have a date component.",
-    ),
-    (
-        false,
-        "java.sql.Time",
-        &["toInstant"],
-        None,
-        "sqlTime.toInstant() is not supported. Did you mean to call toLocalTime() instead?",
-    ),
-    (
-        false,
-        "java.util.concurrent.ThreadLocalRandom",
-        &["setSeed"],
-        None,
-        "ThreadLocalRandom does not support setting a seed.",
-    ),
-    (
-        false,
-        "java.util.concurrent.locks.ReentrantReadWriteLock.ReadLock",
-        &["newCondition"],
-        None,
-        "ReadLocks do not support conditions.",
-    ),
+        parameters: None,
+        message: "The year/month/day getters and setters on java.sql.Time are guaranteed to throw IllegalArgumentException because java.sql.Time does not have a date component.",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.sql.Time",
+        methods: &["toInstant"],
+        parameters: None,
+        message: "sqlTime.toInstant() is not supported. Did you mean to call toLocalTime() instead?",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.util.concurrent.ThreadLocalRandom",
+        methods: &["setSeed"],
+        parameters: None,
+        message: "ThreadLocalRandom does not support setting a seed.",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.util.concurrent.locks.ReentrantReadWriteLock.ReadLock",
+        methods: &["newCondition"],
+        parameters: None,
+        message: "ReadLocks do not support conditions.",
+    },
 ];
 
 /// The explanation Error Prone lists for a method it cannot annotate, in the order of its table.
 fn third_party(context: &Context, node: Node, call: &Call) -> Option<&'static str> {
     let name = call.method.name.as_str();
-    if !matches!(
-        name,
-        "isEqualTo"
-            | "isNotEqualTo"
-            | "assertEquals"
-            | "stop"
-            | "getHours"
-            | "getMinutes"
-            | "getSeconds"
-            | "setHours"
-            | "setMinutes"
-            | "setSeconds"
-            | "toInstant"
-            | "getYear"
-            | "getMonth"
-            | "getDay"
-            | "getDate"
-            | "setYear"
-            | "setMonth"
-            | "setDate"
-            | "putFirst"
-            | "putLast"
-            | "addFirst"
-            | "addLast"
-            | "setSeed"
-            | "newCondition"
-            | "getClass"
-            | "run"
-    ) {
+    let is_checked = OTHER_CHECKED.contains(&name) || UNSUPPORTED.iter().any(|row| row.methods.contains(&name));
+    if !is_checked {
         return None;
     }
     let owner = owner_type(node, call);
     let params = names(call);
     let is_static = call.method.is_static;
-    let unsupported = UNSUPPORTED
-        .iter()
-        .find(|(needs_static, class, methods, parameters, _)| {
-            *needs_static == is_static
-                && *class == owner
-                && methods.contains(&name)
-                && parameters.is_none_or(|parameters| params == parameters)
-        });
-    if let Some((.., message)) = unsupported {
-        return Some(message);
+    let unsupported = UNSUPPORTED.iter().find(|row| {
+        row.is_static == is_static
+            && row.class == owner
+            && row.methods.contains(&name)
+            && row.parameters.is_none_or(|parameters| params == parameters)
+    });
+    if let Some(row) = unsupported {
+        return Some(row.message);
     }
     if is_static {
         return None;
