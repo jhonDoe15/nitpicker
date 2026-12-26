@@ -1,5 +1,5 @@
 //! Naming conventions for type declarations.
-use super::{PASCAL_CASE, check};
+use super::{Convention, PASCAL_CASE};
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 
 const TEST_CLASS: &str = "^Test.*$|^[A-Z][a-zA-Z0-9]*Test(s|Case)?$";
@@ -87,6 +87,11 @@ pub fn class_naming_conventions(ctx: &Ctx, out: &mut Vec<Hit>) {
             _ => ("classPattern", PASCAL_CASE),
         };
         let name = ctx.text(declaration, "SimpleName");
-        check(ctx, declaration, property, default, kind, &name, out);
+        let convention = Convention {
+            property,
+            default,
+            kind,
+        };
+        out.extend(convention.check(ctx, declaration, &name));
     }
 }

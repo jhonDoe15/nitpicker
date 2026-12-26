@@ -1,4 +1,6 @@
 //! What a ported rule sees of a file: the PMD-shaped tree, its types and the rule's properties.
+mod members;
+
 use super::usages::Usages;
 use crate::engine::source::SourceFile;
 use crate::java::pmd::tree::{PmdTree, ROOT, Value};

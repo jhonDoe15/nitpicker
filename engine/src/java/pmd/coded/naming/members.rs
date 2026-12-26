@@ -1,5 +1,5 @@
 //! Naming conventions for methods, local variables and parameters.
-use super::{CAMEL_CASE, check};
+use super::{CAMEL_CASE, Convention};
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 
 pub fn method_naming_conventions(ctx: &Ctx, out: &mut Vec<Hit>) {
@@ -21,7 +21,12 @@ pub fn method_naming_conventions(ctx: &Ctx, out: &mut Vec<Hit>) {
             ("methodPattern", CAMEL_CASE, "instance method")
         };
         let name = ctx.text(method, "Name");
-        check(ctx, method, property, default, kind, &name, out);
+        let convention = Convention {
+            property,
+            default,
+            kind,
+        };
+        out.extend(convention.check(ctx, method, &name));
     }
 }
 
@@ -68,7 +73,12 @@ pub fn local_variable_naming_conventions(ctx: &Ctx, out: &mut Vec<Hit>) {
             continue;
         };
         let name = ctx.text(variable, "Name");
-        check(ctx, variable, property, CAMEL_CASE, kind, &name, out);
+        let convention = Convention {
+            property,
+            default: CAMEL_CASE,
+            kind,
+        };
+        out.extend(convention.check(ctx, variable, &name));
     }
 }
 
@@ -90,7 +100,12 @@ pub fn formal_parameter_naming_conventions(ctx: &Ctx, out: &mut Vec<Hit>) {
             _ => continue,
         };
         let name = ctx.text(variable, "Name");
-        check(ctx, variable, property, CAMEL_CASE, kind, &name, out);
+        let convention = Convention {
+            property,
+            default: CAMEL_CASE,
+            kind,
+        };
+        out.extend(convention.check(ctx, variable, &name));
     }
 }
 

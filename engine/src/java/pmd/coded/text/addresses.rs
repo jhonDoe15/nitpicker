@@ -85,48 +85,49 @@ fn v6(first: u16, text: &str, kinds: &Kinds) -> bool {
     if text.encode_utf16().count() < 3 || !first_fits || text.matches(':').count() < 2 || !v6_shape(text) {
         return false;
     }
-    let mut zero_substitution = false;
-    let mut rest = text;
-    if let Some(stripped) = rest.strip_prefix("::") {
-        rest = stripped;
-        zero_substitution = true;
-    } else if let Some(stripped) = rest.strip_suffix("::") {
-        rest = stripped;
-        zero_substitution = true;
-    }
+    let shortened = text.strip_prefix("::").or_else(|| text.strip_suffix("::"));
+    let rest = shortened.unwrap_or(text);
     if rest.ends_with(':') {
         return false;
     }
-    let mut parts: Vec<&str> = rest.split(':').collect();
-    while parts.last().is_some_and(|part| part.is_empty()) {
-        parts.pop();
+    let Some(groups) = groups_of(rest) else { return false };
+    if shortened.is_some() && groups.empty > 0 || groups.empty > 1 {
+        return false;
     }
-    let mut count = 0;
-    let mut mapped = false;
-    let total = parts.len();
-    for (at, part) in parts.into_iter().enumerate() {
+    let is_shortened = shortened.is_some() || groups.empty > 0;
+    match (is_shortened, groups.mapped) {
+        (true, true) => kinds.mapped && (1..=6).contains(&groups.written),
+        (true, false) => kinds.v6 && (1..=7).contains(&groups.written),
+        (false, true) => kinds.mapped && groups.written == 7,
+        (false, false) => kinds.v6 && groups.written == 8,
+    }
+}
+
+/// The parts of an address between its colons: how many are written and how many empty, and whether the last one is a
+/// version 4 address.
+#[derive(Default)]
+struct Groups {
+    written: usize,
+    empty: usize,
+    mapped: bool,
+}
+
+/// Nothing when a part is no hexadecimal number.
+fn groups_of(address: &str) -> Option<Groups> {
+    let mut groups = Groups::default();
+    let last = address.split(':').count() - 1;
+    for (at, part) in address.split(':').enumerate() {
         if part.is_empty() {
-            if zero_substitution {
-                return false;
-            }
-            zero_substitution = true;
+            groups.empty += 1;
             continue;
         }
-        count += 1;
+        groups.written += 1;
         if !hex_number(part) {
-            let first = part.encode_utf16().next().unwrap_or(0);
-            if at != total - 1 || !v4(first, part) {
-                return false;
-            }
-            mapped = true;
+            groups.mapped = at == last && v4(part.encode_utf16().next()?, part);
+            groups.mapped.then_some(())?;
         }
     }
-    match (zero_substitution, mapped) {
-        (true, true) => kinds.mapped && (1..=6).contains(&count),
-        (true, false) => kinds.v6 && (1..=7).contains(&count),
-        (false, true) => kinds.mapped && count == 7,
-        (false, false) => kinds.v6 && count == 8,
-    }
+    Some(groups)
 }
 
 fn hex_number(part: &str) -> bool {

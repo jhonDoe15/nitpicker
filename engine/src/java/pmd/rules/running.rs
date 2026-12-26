@@ -211,9 +211,7 @@ impl<'a, 't> FileRun<'_, 'a, 't> {
     /// Whether a comment, an annotation or the `violationSuppressXPath` of the rule silences a finding on a node.
     fn is_dropped(&self, rule: &Compiled, node: u32, trouble: &mut Option<String>) -> bool {
         let machine = self.machine;
-        let (tree, file) = (machine.tree, machine.file);
-        let line = self.place(node, "BeginLine");
-        if !self.quiet.idle() && self.quiet.hides(tree, file, machine.resolver, node, line, &rule.name) {
+        if !self.quiet.idle() && self.quiet.hides(machine, node, &rule.name) {
             return true;
         }
         matches!(&rule.suppress, Some(Ok(suppress)) if dropped_by(machine, suppress, &Item::Node(node), trouble))

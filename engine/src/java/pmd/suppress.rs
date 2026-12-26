@@ -1,8 +1,8 @@
 //! PMD's two ways to silence a finding: `@SuppressWarnings` on a declaration around it, and a `// NOPMD` comment on
 //! its line. Each suppressor that silenced a finding is remembered, for UnnecessaryWarningSuppression.
 use super::tree::{PmdTree, ROOT, Value};
+use super::xpath::eval::Machine;
 use crate::engine::source::SourceFile;
-use crate::java::types::scope::Resolver;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
@@ -96,49 +96,40 @@ impl Suppressions {
         self.comments.is_empty() && !self.annotated
     }
 
-    /// Whether a finding of `rule` on node `id`, reported on `line`, is silenced; the suppressor that silences it is
+    /// Whether a finding of `rule` on node `id`, is silenced where it is reported; the suppressor that silences it is
     /// marked as used.
-    pub fn hides(
-        &self,
-        tree: &PmdTree,
-        file: &SourceFile,
-        resolver: &Resolver,
-        id: u32,
-        line: usize,
-        rule: &str,
-    ) -> bool {
-        if self.annotated {
-            if self.suppresses(tree, file, resolver, id, rule) {
-                return true;
-            }
-            let root_kids = if tree.nodes[id as usize].parent == ROOT {
-                tree.nodes[id as usize].children.clone()
-            } else {
-                Vec::new()
-            };
-            if root_kids
-                .into_iter()
-                .any(|kid| self.suppresses(tree, file, resolver, kid, rule))
-            {
-                return true;
-            }
-            let mut current = tree.nodes[id as usize].parent;
-            while current != ROOT {
-                if self.suppresses(tree, file, resolver, current, rule) {
-                    return true;
-                }
-                current = tree.nodes[current as usize].parent;
-            }
-        }
-        if self.comments.contains_key(&line) {
-            self.used_lines.borrow_mut().insert(line);
+    pub fn hides(&self, machine: &Machine, id: u32, rule: &str) -> bool {
+        if self.annotated && self.is_annotated_away(machine, id, rule) {
             return true;
         }
-        false
+        let line = match machine.tree.attribute(machine.file, id, "BeginLine") {
+            Some(Value::Whole(line)) => line as usize,
+            _ => 0,
+        };
+        let is_marked = self.comments.contains_key(&line);
+        if is_marked {
+            self.used_lines.borrow_mut().insert(line);
+        }
+        is_marked
     }
 
-    fn suppresses(&self, tree: &PmdTree, file: &SourceFile, resolver: &Resolver, id: u32, rule: &str) -> bool {
-        for warning in self.warnings(tree, file, resolver, id).iter() {
+    /// Looks at the node and all around it; on the whole file, PMD also takes the annotations of its top-level types.
+    fn is_annotated_away(&self, machine: &Machine, id: u32, rule: &str) -> bool {
+        let nodes = &machine.tree.nodes;
+        let parent = |id: u32| Some(nodes[id as usize].parent).filter(|parent| *parent != ROOT);
+        let top: &[u32] = if parent(id).is_none() {
+            &nodes[id as usize].children
+        } else {
+            &[]
+        };
+        std::iter::once(id)
+            .chain(top.iter().copied())
+            .chain(std::iter::successors(parent(id), |at| parent(*at)))
+            .any(|at| self.suppresses(machine, at, rule))
+    }
+
+    fn suppresses(&self, machine: &Machine, id: u32, rule: &str) -> bool {
+        for warning in self.warnings(machine, id).iter() {
             let applicable: Vec<&(u32, String)> = warning
                 .parts
                 .iter()
@@ -178,76 +169,59 @@ impl Suppressions {
     }
 
     /// The `@SuppressWarnings` annotations a node carries, with the string values each names.
-    pub fn warnings(&self, tree: &PmdTree, file: &SourceFile, resolver: &Resolver, id: u32) -> Rc<Vec<Warning>> {
+    fn warnings(&self, machine: &Machine, id: u32) -> Rc<Vec<Warning>> {
         if let Some(known) = self.named.borrow().get(&id) {
             return known.clone();
         }
-        let kids = |of: u32, name: &'static str| {
-            tree.nodes[of as usize]
-                .children
-                .iter()
-                .copied()
-                .filter(move |kid| tree.nodes[*kid as usize].name == name)
-        };
-        let mut found = Vec::new();
-        for list in kids(id, "ModifierList") {
-            for annotation in kids(list, "Annotation") {
-                found.extend(warning(tree, file, resolver, annotation));
-            }
-        }
-        let found = Rc::new(found);
+        let tree = machine.tree;
+        let annotations = kids(tree, id, "ModifierList").flat_map(|list| kids(tree, list, "Annotation"));
+        let found = Rc::new(annotations.filter_map(|at| warning(machine, at)).collect::<Vec<_>>());
         self.named.borrow_mut().insert(id, found.clone());
         found
     }
 }
 
+fn kids<'n>(tree: &'n PmdTree, of: u32, name: &'static str) -> impl Iterator<Item = u32> + 'n {
+    let kids = tree.nodes[of as usize].children.iter().copied();
+    kids.filter(move |kid| tree.nodes[*kid as usize].name == name)
+}
+
+fn is_text(machine: &Machine, id: u32, key: &str, wanted: &str) -> bool {
+    matches!(machine.tree.attribute(machine.file, id, key), Some(Value::Text(text)) if &*text == wanted)
+}
+
 /// A `@SuppressWarnings` annotation as PMD walks it: each value of its `value` member that is a constant string.
-pub fn warning(tree: &PmdTree, file: &SourceFile, resolver: &Resolver, annotation: u32) -> Option<Warning> {
-    let kids = |of: u32, name: &'static str| {
-        tree.nodes[of as usize]
-            .children
-            .iter()
-            .copied()
-            .filter(move |kid| tree.nodes[*kid as usize].name == name)
-    };
-    if !matches!(tree.attribute(file, annotation, "SimpleName"), Some(Value::Text(name)) if &*name == "SuppressWarnings")
-    {
+pub fn warning(machine: &Machine, annotation: u32) -> Option<Warning> {
+    let tree = machine.tree;
+    if !is_text(machine, annotation, "SimpleName", "SuppressWarnings") {
         return None;
     }
-    let written = kids(annotation, "ClassType")
-        .next()
-        .and_then(|kind| tree.nodes[kind as usize].source);
-    if written
-        .and_then(|kind| resolver.type_node(kind))
-        .is_some_and(|kind| kind.erased().name() != "java.lang.SuppressWarnings")
-    {
+    let written = kids(tree, annotation, "ClassType").next();
+    let kind = written
+        .and_then(|kind| tree.nodes[kind as usize].source)
+        .and_then(|kind| machine.resolver.type_node(kind));
+    if kind.is_some_and(|kind| kind.erased().name() != "java.lang.SuppressWarnings") {
         return None;
     }
-    let mut parts = Vec::new();
-    for list in kids(annotation, "AnnotationMemberList") {
-        for pair in kids(list, "MemberValuePair") {
-            if !matches!(tree.attribute(file, pair, "Name"), Some(Value::Text(name)) if &*name == "value") {
-                continue;
-            }
-            for &value in &tree.nodes[pair as usize].children {
-                let values = if tree.nodes[value as usize].name == "MemberValueArrayInitializer" {
-                    tree.nodes[value as usize].children.clone()
-                } else {
-                    vec![value]
-                };
-                for part in values {
-                    let node = &tree.nodes[part as usize];
-                    let text = match node.name {
-                        "StringLiteral" => match tree.attribute(file, part, "ConstValue") {
-                            Some(Value::Text(value)) => Some(value.to_string()),
-                            _ => None,
-                        },
-                        _ => node.source.and_then(|source| resolver.constant_string(source)),
-                    };
-                    parts.extend(text.map(|text| (part, text)));
-                }
-            }
-        }
+    let values = kids(tree, annotation, "AnnotationMemberList")
+        .flat_map(|list| kids(tree, list, "MemberValuePair"))
+        .filter(|pair| is_text(machine, *pair, "Name", "value"))
+        .flat_map(|pair| &tree.nodes[pair as usize].children);
+    let parts = values.flat_map(|value| match &tree.nodes[*value as usize] {
+        list if list.name == "MemberValueArrayInitializer" => list.children.as_slice(),
+        _ => std::slice::from_ref(value),
+    });
+    let named = parts.filter_map(|part| constant_text(machine, *part).map(|text| (*part, text)));
+    Some(Warning { parts: named.collect() })
+}
+
+fn constant_text(machine: &Machine, id: u32) -> Option<String> {
+    let node = &machine.tree.nodes[id as usize];
+    if node.name != "StringLiteral" {
+        return machine.resolver.constant_string(node.source?);
     }
-    Some(Warning { parts })
+    match machine.tree.attribute(machine.file, id, "ConstValue") {
+        Some(Value::Text(value)) => Some(value.to_string()),
+        _ => None,
+    }
 }

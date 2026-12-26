@@ -130,36 +130,28 @@ fn equals_method(ctx: &Ctx, method: u32) -> bool {
         && !ctx.has_modifier(method, "static")
 }
 
-pub fn override_both_equals_and_hashcode(ctx: &Ctx, out: &mut Vec<Hit>) {
-    let mut types = Vec::new();
-    for name in ["ClassDeclaration", "RecordDeclaration", "AnonymousClassDeclaration"] {
-        types.extend(
-            ctx.all(name)
-                .iter()
-                .copied()
-                .filter(|class| !ctx.flag(*class, "Interface")),
-        );
+/// The `equals` and the `hashCode` a class declares, up to where both are found.
+fn equality_methods(ctx: &Ctx, declaration: u32) -> (Option<u32>, Option<u32>) {
+    let (mut equals, mut hash_code) = (None, None);
+    for method in ctx.declarations(declaration, "MethodDeclaration") {
+        if equals_method(ctx, method) {
+            equals = Some(method);
+        } else if is_instance_method_without_parameters(ctx, method, "hashCode") {
+            hash_code = Some(method);
+        }
+        if equals.is_some() && hash_code.is_some() {
+            break;
+        }
     }
-    types.sort_unstable();
-    for declaration in types {
-        if ctx.type_is(declaration, "java.lang.Comparable") {
+    (equals, hash_code)
+}
+
+pub fn override_both_equals_and_hashcode(ctx: &Ctx, out: &mut Vec<Hit>) {
+    for declaration in ctx.all_of(&["ClassDeclaration", "RecordDeclaration", "AnonymousClassDeclaration"]) {
+        if ctx.flag(declaration, "Interface") || ctx.type_is(declaration, "java.lang.Comparable") {
             continue;
         }
-        let (mut equals, mut hash_code) = (None, None);
-        for method in ctx.declarations(declaration, "MethodDeclaration") {
-            if equals_method(ctx, method) {
-                equals = Some(method);
-                if hash_code.is_some() {
-                    break;
-                }
-            } else if is_instance_method_without_parameters(ctx, method, "hashCode") {
-                hash_code = Some(method);
-                if equals.is_some() {
-                    break;
-                }
-            }
-        }
-        if let (Some(method), None) | (None, Some(method)) = (equals, hash_code) {
+        if let (Some(method), None) | (None, Some(method)) = equality_methods(ctx, declaration) {
             out.push(hit(method));
         }
     }

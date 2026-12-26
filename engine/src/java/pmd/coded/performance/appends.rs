@@ -20,51 +20,52 @@ fn references(ctx: &Ctx, access: u32, variable: u32) -> bool {
     matches!(ctx.name(access), "VariableAccess" | "FieldAccess") && ctx.usages().declaration(access) == Some(variable)
 }
 
-pub fn use_string_buffer_for_string_appends(ctx: &Ctx, out: &mut Vec<Hit>) {
-    for &variable in ctx.all("VariableId") {
-        if !ctx.type_is(variable, "java.lang.String") || foreach_variable(ctx, variable) {
+/// How many appends an assignment around a use makes, and whether it is a plain one that leaves the variable out.
+fn appends_around(ctx: &Ctx, usage: u32, variable: u32) -> (usize, bool) {
+    let assignment = ctx
+        .parent(usage)
+        .filter(|parent| ctx.is(*parent, "AssignmentExpression"));
+    let Some(assignment) = assignment else {
+        return (0, false);
+    };
+    let is_compound = ctx.flag(assignment, "Compound");
+    let mut found = Vec::new();
+    if let Some(right) = ctx.nth(assignment, 1) {
+        operands(ctx, right, &mut found);
+    }
+    found.retain(|operand| references(ctx, *operand, variable));
+    (found.len() + usize::from(is_compound), !is_compound && found.is_empty())
+}
+
+fn check_appends(ctx: &Ctx, variable: u32, out: &mut Vec<Hit>) {
+    let parent = ctx.parent(variable);
+    let outside_only = ctx.flag(variable, "Field") || parent.is_some_and(|parent| ctx.is(parent, "FormalParameter"));
+    let mut counter = 0;
+    let mut possible = Vec::new();
+    for &usage in ctx.usages().of_variable(variable) {
+        let is_in_loop = in_loop(ctx, usage);
+        if outside_only && !is_in_loop {
             continue;
         }
-        let outside_only = ctx.flag(variable, "Field")
-            || ctx
-                .parent(variable)
-                .is_some_and(|parent| ctx.is(parent, "FormalParameter"));
-        let mut counter = 0;
-        let mut possible = Vec::new();
-        for &usage in ctx.usages().of_variable(variable) {
-            if outside_only && !in_loop(ctx, usage) {
-                continue;
-            }
-            let mut simple = false;
-            if let Some(assignment) = ctx
-                .parent(usage)
-                .filter(|parent| ctx.is(*parent, "AssignmentExpression"))
-            {
-                let compound = ctx.flag(assignment, "Compound");
-                if compound {
-                    counter += 1;
-                }
-                let mut found = Vec::new();
-                if let Some(right) = ctx.nth(assignment, 1) {
-                    operands(ctx, right, &mut found);
-                }
-                let on_right = found
-                    .iter()
-                    .filter(|operand| references(ctx, **operand, variable))
-                    .count();
-                counter += on_right;
-                simple = !compound && on_right == 0;
-            }
-            if ctx.text(usage, "AccessType") == "WRITE" && !simple {
-                if in_loop(ctx, usage) {
-                    out.push(hit(usage));
-                } else {
-                    possible.push(usage);
-                }
+        let (appends, is_plain) = appends_around(ctx, usage, variable);
+        counter += appends;
+        if ctx.text(usage, "AccessType") == "WRITE" && !is_plain {
+            if is_in_loop {
+                out.push(hit(usage));
+            } else {
+                possible.push(usage);
             }
         }
-        if counter > 1 {
-            out.extend(possible.into_iter().map(hit));
+    }
+    if counter > 1 {
+        out.extend(possible.into_iter().map(hit));
+    }
+}
+
+pub fn use_string_buffer_for_string_appends(ctx: &Ctx, out: &mut Vec<Hit>) {
+    for &variable in ctx.all("VariableId") {
+        if ctx.type_is(variable, "java.lang.String") && !foreach_variable(ctx, variable) {
+            check_appends(ctx, variable, out);
         }
     }
 }
