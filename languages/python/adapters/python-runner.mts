@@ -216,7 +216,7 @@ export function runPython(
   const headPolicy = readHeadPolicyFile(process.env);
   const { layout, history } = headPolicy;
   const conventions = fieldsOf(headPolicy['conventions']);
-  return reportWithEngineNotices(part, () =>
+  return reportWithEngineNotices(() =>
     analyzePythonSnapshot({
       part,
       projectRoot: realpathSync(projectRoot),

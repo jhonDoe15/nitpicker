@@ -5,11 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { FORCE_KILL_DELAY_MS, executeAnalyzerTask } from './process.mts';
-import {
-  type AnalyzerReport,
-  reportFromAnalyzerOutput,
-  withUnchecked,
-} from './report/analyzer-report.mts';
+import { type AnalyzerReport, reportFromAnalyzerOutput } from './report/analyzer-report.mts';
 import { task, waitForFile } from './test-support/analyzer-task.mts';
 import { fileURLToPath } from 'node:url';
 import { fieldOf } from '../../../shared/values/readers.mts';
@@ -376,73 +372,17 @@ describe('analyzer process execution', () => {
   );
 });
 
-describe('what an analyzer could not check', () => {
-  const note = (message: string) => ({ tool: 'demo', message });
-  const finding = {
-    tool: 'demo',
-    rule: 'demo-rule',
-    path: 'a.ts',
-    identity: 'a.ts:1',
-    message: 'found',
-    classification: 'violation',
-  } as const;
+describe('a failed engine step of a tool the analyzer does not list', () => {
+  it('is kept with the other findings instead of rejecting the report', () => {
+    const failed = {
+      tool: 'structure',
+      rule: 'engine-unavailable',
+      path: '.',
+      identity: 'engine-unavailable:x',
+      message: 'did not run',
+      classification: 'tool-error',
+    };
 
-  it('adds findings and run notes to those of the report', () => {
-    const report = { findings: [finding], runNotes: [note('first')] };
-    expect(withUnchecked(report, { findings: [finding], runNotes: [note('second')] })).toEqual({
-      findings: [finding, finding],
-      runNotes: [note('first'), note('second')],
-    });
-  });
-
-  it('adds only what there is', () => {
-    const report = { findings: [] };
-    expect(withUnchecked(report, { findings: [], runNotes: [] })).toBe(report);
-    expect(withUnchecked(report, { findings: [finding], runNotes: [] })).toEqual({
-      findings: [finding],
-    });
-    expect(withUnchecked(report, { findings: [], runNotes: [note('only')] })).toEqual({
-      findings: [],
-      runNotes: [note('only')],
-    });
-  });
-});
-
-describe('an engine step that fails outside a notice scope in an analyzer', () => {
-  const scope = new URL('../../../shared/engine/notices/notice-scope.mts', import.meta.url).href;
-  const step = { step: 'demo-step', tool: 'structure', label: 'demo', unchecked: 'The checks' };
-  const source = [
-    `const { noteEngineFailure } = await import(${JSON.stringify(scope)});`,
-    'export async function hostedRun(args, output) {',
-    `  noteEngineFailure(${JSON.stringify(step)}, 'the engine failed: x');`,
-    '  output.stdout.write(JSON.stringify({ findings: [] }));',
-    '  return 0;',
-    '}',
-    "if (process.argv[2] === 'own') await hostedRun([], process);",
-    '',
-  ].join('\n');
-
-  it.each(['own', 'hosted'] as const)('is a tool error of its %s process', async (launch) => {
-    const root = mkdtempSync(path.join(tmpdir(), 'analyzer-notice-'));
-    const runner = path.join(root, 'runner.mjs');
-    writeFileSync(runner, source);
-    onTestFinished(() => {
-      rmSync(root, { recursive: true, force: true });
-    });
-
-    const report = await executeAnalyzerTask({
-      ...task('probe'),
-      timeoutMs: 30_000,
-      invocation: {
-        command: process.execPath,
-        args: launch === 'own' ? [runner, 'own'] : [runner],
-        cwd: root,
-        ...(launch === 'hosted' ? { launch } : {}),
-      },
-    });
-
-    expect(
-      report.findings.map((found) => [fieldOf(found, 'tool'), fieldOf(found, 'rule')]),
-    ).toEqual([['structure', 'engine-unavailable']]);
+    expect(wrapperReport([], failed).findings).toEqual([failed]);
   });
 });

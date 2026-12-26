@@ -6,7 +6,6 @@ import { troubleshootingSentence } from '../../../messages/troubleshooting.mts';
 import { findEngine } from '../../engine-binary.mts';
 import { runEngineSync } from '../../engine-run.mts';
 import { engineCrashedOn, openCrashLog, withoutEngineLog } from './crash-log.mts';
-import { noteEngineFailure, noteMissingEngine } from '../notice-scope.mts';
 
 const HELP = String(troubleshootingSentence('a-rule-crashes'));
 const binary = findEngine({});
@@ -33,7 +32,7 @@ describe.skipIf(binary === undefined)('a file the engine panics on', () => {
         cwd: folder,
         environment: { ...process.env, ...log.environment },
       });
-      return { run, findings: log.read('rust', folder).findings };
+      return { run, findings: log.findings('rust', folder) };
     } finally {
       log.remove();
     }
@@ -81,63 +80,6 @@ describe('a file the engine handed back', () => {
 
     expect(known).toEqual([true, true, false, false]);
     expect(engineCrashedOn('src/a.rs')).toBe(false);
-  });
-});
-
-describe('an engine step noted outside a notice scope in an analyzer process', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  const step = (name: string) => ({
-    step: name,
-    tool: 'structure',
-    label: 'the Rust analyzer',
-    unchecked: `The ${name} checks`,
-  });
-
-  it('is a tool error when it failed and a run note when it did not run', () => {
-    const log = openCrashLog();
-    const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
-    vi.stubEnv('NITPICKER_ENGINE_CRASHES', log.environment['NITPICKER_ENGINE_CRASHES']);
-
-    noteMissingEngine(step('size'));
-    noteEngineFailure(step('size'), 'the engine failed: x');
-    noteMissingEngine(step('size'));
-    noteMissingEngine(step('copy'));
-    const { findings, runNotes } = log.read('rust', '/project');
-    log.remove();
-
-    expect(findings.map(({ tool, rule, identity }) => [tool, rule, identity])).toEqual([
-      ['structure', 'engine-unavailable', 'engine-unavailable:size'],
-    ]);
-    expect(runNotes.map(({ tool, message }) => [tool, message.split(' did not run')[0]])).toEqual([
-      ['structure', 'The copy checks'],
-    ]);
-    expect(warn).not.toHaveBeenCalled();
-    warn.mockRestore();
-  });
-});
-
-describe("an engine's log that cannot be written", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('leaves the warning, and says why', () => {
-    const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
-    vi.stubEnv('NITPICKER_ENGINE_CRASHES', '/no-such-folder/log');
-
-    noteEngineFailure(
-      { step: 'unwritable', tool: 'structure', label: 'the engine', unchecked: 'The checks' },
-      'the engine failed: x',
-    );
-
-    expect(warn.mock.calls.map(([warning]) => String(warning).split(':')[0])).toEqual([
-      'nitpicker could not write its engine log',
-      'The checks did not run',
-    ]);
-    warn.mockRestore();
   });
 });
 

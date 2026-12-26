@@ -105,19 +105,22 @@ describe('engine notice scopes', () => {
 });
 
 describe('reportWithEngineNotices', () => {
-  it('adds what did not run as run notes and a failed engine as a tool error of the runner', () => {
-    const report = reportWithEngineNotices('go', () => {
+  it('adds what did not run as run notes and a failed step as a tool error of its own tool', () => {
+    const report = reportWithEngineNotices(() => {
       noteMissingEngine(STANDARDS);
       noteEngineFailure(LINT, 'the engine ended with status 1');
       return { findings: [{ rule: 'own' }] };
     });
 
-    expect(report.runNotes?.map(({ tool }) => tool)).toEqual(['go']);
-    expect(report.findings.map(({ rule }) => rule)).toEqual(['own', ENGINE_UNAVAILABLE_RULE]);
+    expect(report.runNotes?.map(({ tool }) => tool)).toEqual(['standards']);
+    expect(report.findings.map((found) => [found.rule, 'tool' in found && found.tool])).toEqual([
+      ['own', false],
+      [ENGINE_UNAVAILABLE_RULE, 'eslint'],
+    ]);
   });
 
   it('leaves the report of a run without notices as it is', () => {
-    expect(reportWithEngineNotices('go', () => ({ findings: [], section: 1 }))).toEqual({
+    expect(reportWithEngineNotices(() => ({ findings: [], section: 1 }))).toEqual({
       findings: [],
       section: 1,
     });

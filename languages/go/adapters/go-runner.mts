@@ -147,7 +147,7 @@ function runGo(
 ): { findings: readonly FindingRow[] } {
   const { projectRoot, settings, policy, part } = parseGoArguments(runnerArguments);
   const { conventions, layout, testConsole, protocols } = readHeadPolicyFile(environment);
-  return reportWithEngineNotices(part, () =>
+  return reportWithEngineNotices(() =>
     analyzeGoSnapshot({
       projectRoot: realpathSync(projectRoot),
       settings,

@@ -4,18 +4,14 @@ import {
   troubleshootingError,
   withTroubleshooting,
 } from '../../../../shared/messages/troubleshooting.mts';
-import { asError, textOf } from '../../../../shared/values/readers.mts';
+import { ENGINE_UNAVAILABLE_RULE } from '../../../../shared/engine/notices/engine-notices.mts';
+import { asError, fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import type { AnalyzerTask } from '../tasks.mts';
-import type { Unchecked } from '../../../../shared/engine/notices/crashes/crash-log.mts';
-import type { RunNote } from '../../../../shared/values/findings.mts';
 import { parseJsonDescriptor } from '../../../../shared/values/json/pieces/json-lines.mts';
 import { MEMORY_ADVICE, isOutOfMemory } from '../../../../shared/processes/memory/node-heap.mts';
 import { KILL_SENTENCE } from '../../../../shared/processes/memory/memory-kills.mts';
 
-export type AnalyzerReport = {
-  readonly findings: readonly { readonly tool?: unknown }[];
-  readonly runNotes?: readonly RunNote[];
-};
+export type AnalyzerReport = { readonly findings: readonly { readonly tool?: unknown }[] };
 
 type ChildOutput = {
   readonly status: unknown;
@@ -113,7 +109,10 @@ function parseReport(
   }
   const report = parsedReport(rawReport, analyzerName);
   const mismatchedFinding = report.findings.find(
-    (finding) => finding.tool !== analyzerName && !reportedTools.includes(finding.tool),
+    (finding) =>
+      finding.tool !== analyzerName &&
+      !reportedTools.includes(finding.tool) &&
+      fieldOf(finding, 'rule') !== ENGINE_UNAVAILABLE_RULE,
   );
   if (mismatchedFinding !== undefined) {
     throw troubleshootingError(
@@ -122,18 +121,4 @@ function parseReport(
     );
   }
   return report;
-}
-
-export function withUnchecked(
-  report: AnalyzerReport,
-  { findings, runNotes }: Unchecked,
-): AnalyzerReport {
-  if (findings.length === 0 && runNotes.length === 0) {
-    return report;
-  }
-  return {
-    ...report,
-    findings: [...report.findings, ...findings],
-    ...(runNotes.length === 0 ? {} : { runNotes: [...(report.runNotes ?? []), ...runNotes] }),
-  };
 }
