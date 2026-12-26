@@ -512,15 +512,10 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
     }
 
     fn effect(&mut self, effect: &Effect<'a>, step: Node<'a>, store: &mut Store) {
-        let paths = &self.unit.finder.all;
         match effect {
             Effect::Deref { of, path, at, how } => {
                 let value = self.value(*of);
-                let handled = value.tag == NULL
-                    && self
-                        .origins
-                        .get(value.origin as usize)
-                        .is_some_and(|origin| origin.kind == Kind::TestedHandled);
+                let handled = self.is_handled_null(&value);
                 if self.collecting && value.tag >= NULLABLE && !handled {
                     self.sites.push(Site {
                         origin: value.origin,
@@ -542,59 +537,14 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                 self.ended |= value.tag == NULL && !handled;
             }
             Effect::Assign { to, from, sources } => {
-                let mut value = from.map_or(plain(UNKNOWN), |from| self.value(from));
-                let read = from.is_some_and(|from| matches!(strip(from).kind(), "identifier" | "field_access"));
-                let kept = value.tag == NULLABLE
-                    && self.origins[value.origin as usize].kind == Kind::Field
-                    && !paths[*to].field;
-                if let Some(from) = from.filter(|_| kept && read && sources.len() == 1 && paths[sources[0]].field) {
-                    value.origin = self.origin(from.id(), Kind::Kept, Some(&paths[*to].shown));
-                }
-                copies::leave(store, paths, *to);
-                store[*to] = State {
-                    same: copies::NONE,
-                    ..if paths[*to].volatile { plain(ABSENT) } else { value }
-                };
-                let copied =
-                    from.filter(|_| read && sources.len() == 1 && !paths[*to].volatile && !paths[sources[0]].volatile);
-                if copied.is_some() && sources[0] != *to {
-                    if store[sources[0]].tag == ABSENT {
-                        store[sources[0]] = State {
-                            same: store[sources[0]].same,
-                            ..plain(UNKNOWN)
-                        };
-                    }
-                    copies::copy(store, paths, *to, sources[0]);
-                }
-                for dependent in &self.unit.dependents[*to] {
-                    copies::leave(store, paths, *dependent);
-                    store[*dependent] = plain(ABSENT);
-                }
+                let read = from.filter(|from| matches!(strip(*from).kind(), "identifier" | "field_access"));
+                let source = read.and(match sources[..] {
+                    [source] => Some(source),
+                    _ => None,
+                });
+                self.assign(*to, *from, source, store);
             }
-            Effect::Invalidate(forget) => {
-                if self.collecting && matches!(forget, Forget::Own | Forget::Everything | Forget::Stores(_)) {
-                    self.invalidated = true;
-                }
-                let (forgotten, reached) = self.unit.forgotten(forget);
-                for path in &reached {
-                    copies::leave(store, paths, *path);
-                    store[*path] = plain(ABSENT);
-                }
-                for path in &forgotten {
-                    if store[*path].tag == ABSENT {
-                        continue;
-                    }
-                    // A field seen before is taken as read again right here, not at its next use.
-                    copies::leave(store, paths, *path);
-                    store[*path] = if paths[*path].checked {
-                        let origin = self.origin(step.id() ^ (*path << 40), Kind::Field, Some(&paths[*path].shown));
-                        self.origins[origin as usize].reread = true;
-                        State::of(NULLABLE, origin)
-                    } else {
-                        plain(UNKNOWN)
-                    };
-                }
-            }
+            Effect::Invalidate(forget) => self.invalidate(forget, step, store),
             Effect::Checked(path, Check::Required) => self.dereferences(*path, step, store),
             Effect::Checked(path, check) => {
                 if store[*path].tag != NONNULL {
@@ -617,11 +567,76 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             }
             Effect::MayBeNull(path) => {
                 if matches!(store[*path].tag, ABSENT | UNKNOWN | NULLABLE) {
-                    let named = &paths[copies::named(store, *path)];
+                    let named = &self.unit.finder.all[copies::named(store, *path)];
                     let origin = self.origin(step.id(), Kind::Tested, Some(&named.shown));
                     copies::set(store, *path, State::of(SOME_PATH, origin));
                 }
             }
+        }
+    }
+
+    /// Whether a value is a null the code around it already deals with.
+    fn is_handled_null(&self, value: &State) -> bool {
+        value.tag == NULL
+            && self
+                .origins
+                .get(value.origin as usize)
+                .is_some_and(|origin| origin.kind == Kind::TestedHandled)
+    }
+
+    /// Stores the value of `from` in a path; `source` is the one path it reads.
+    fn assign(&mut self, to: usize, from: Option<Node<'a>>, source: Option<usize>, store: &mut Store) {
+        let unit = self.unit;
+        let paths = &unit.finder.all;
+        let mut value = from.map_or(plain(UNKNOWN), |from| self.value(from));
+        let kept = value.tag == NULLABLE && self.origins[value.origin as usize].kind == Kind::Field && !paths[to].field;
+        if let Some(from) = from.filter(|_| kept && source.is_some_and(|source| paths[source].field)) {
+            value.origin = self.origin(from.id(), Kind::Kept, Some(&paths[to].shown));
+        }
+        copies::leave(store, paths, to);
+        store[to] = State {
+            same: copies::NONE,
+            ..if paths[to].volatile { plain(ABSENT) } else { value }
+        };
+        if let Some(source) = source.filter(|source| *source != to && !paths[to].volatile && !paths[*source].volatile) {
+            if store[source].tag == ABSENT {
+                store[source] = State {
+                    same: store[source].same,
+                    ..plain(UNKNOWN)
+                };
+            }
+            copies::copy(store, paths, to, source);
+        }
+        for dependent in &unit.dependents[to] {
+            copies::leave(store, paths, *dependent);
+            store[*dependent] = plain(ABSENT);
+        }
+    }
+
+    fn invalidate(&mut self, forget: &Forget, step: Node<'a>, store: &mut Store) {
+        let unit = self.unit;
+        let paths = &unit.finder.all;
+        if self.collecting && matches!(forget, Forget::Own | Forget::Everything | Forget::Stores(_)) {
+            self.invalidated = true;
+        }
+        let (forgotten, reached) = unit.forgotten(forget);
+        for path in &reached {
+            copies::leave(store, paths, *path);
+            store[*path] = plain(ABSENT);
+        }
+        for path in &forgotten {
+            if store[*path].tag == ABSENT {
+                continue;
+            }
+            // A field seen before is taken as read again right here, not at its next use.
+            copies::leave(store, paths, *path);
+            store[*path] = if paths[*path].checked {
+                let origin = self.origin(step.id() ^ (*path << 40), Kind::Field, Some(&paths[*path].shown));
+                self.origins[origin as usize].reread = true;
+                State::of(NULLABLE, origin)
+            } else {
+                plain(UNKNOWN)
+            };
         }
     }
 

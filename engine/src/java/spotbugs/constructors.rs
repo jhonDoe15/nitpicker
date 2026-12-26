@@ -31,6 +31,47 @@ struct Scan<'c, 'a, 't> {
     delegating: std::cell::Cell<bool>,
 }
 
+/// What surrounds a piece of code.
+#[derive(Clone, Copy)]
+struct Around<'g> {
+    guard: &'g Guard,
+    /// The code belongs to a method, not to a constructor.
+    method: bool,
+}
+
+impl Around<'_> {
+    fn with<'g>(&self, guard: &'g Guard) -> Around<'g> {
+        Around {
+            guard,
+            method: self.method,
+        }
+    }
+}
+
+/// Where the objects made among the arguments of a constructor call start and end. SpotBugs takes the first
+/// constructor call it meets for the `super(...)` call, so a `new` among the arguments ends the early part.
+fn created_in(node: Node) -> Vec<(usize, usize)> {
+    let mut created = Vec::new();
+    crate::engine::source::walk(node, |inner| {
+        let hidden = crate::engine::source::ancestor(inner, &["lambda_expression", "class_body"])
+            .is_some_and(|around| around.start_byte() > node.start_byte());
+        if inner.kind() == "object_creation_expression" && !hidden {
+            created.push((inner.start_byte(), inner.end_byte()));
+        }
+    });
+    created
+}
+
+/// Code outside any `try`.
+const CONSTRUCTING: Around = Around {
+    guard: &Guard::Open,
+    method: false,
+};
+const IN_METHOD: Around = Around {
+    guard: &Guard::Open,
+    method: true,
+};
+
 impl<'t> Scan<'_, '_, 't> {
     /// A `switch` used as a value without a `default`: the compiler adds a throw for the case nothing matches.
     fn may_not_match(&self, switch: Node) -> bool {
@@ -193,11 +234,11 @@ impl<'t> Scan<'_, '_, 't> {
         };
         if target.kind() == "constructor_declaration" && delegation(body).is_none_or(|called| called != "this") {
             for member in &self.shared {
-                self.walk(*member, &Guard::Open, false, &mut sites);
+                self.walk(*member, CONSTRUCTING, &mut sites);
             }
         }
         if target.kind() != "constructor_declaration" {
-            self.walk(body, &Guard::Open, true, &mut sites);
+            self.walk(body, IN_METHOD, &mut sites);
             return sites;
         }
         sites.extend(
@@ -205,7 +246,7 @@ impl<'t> Scan<'_, '_, 't> {
                 .map(|checked| (checked, "java.lang.NullPointerException".to_string(), false)),
         );
         let mut inside = Vec::new();
-        self.walk(body, &Guard::Open, false, &mut inside);
+        self.walk(body, CONSTRUCTING, &mut inside);
         let delegated = named_children(body)
             .into_iter()
             .find(|part| part.kind() == "explicit_constructor_invocation");
@@ -219,126 +260,118 @@ impl<'t> Scan<'_, '_, 't> {
 
     /// Every place under `node`, in source order, where an exception starts that the handler around it does not
     /// take. `method` says the body is one of a method and not of a constructor.
-    fn walk(&self, node: Node<'t>, guard: &Guard, method: bool, sites: &mut Vec<Site<'t>>) {
+    fn walk(&self, node: Node<'t>, around: Around, sites: &mut Vec<Site<'t>>) {
         let kind = node.kind();
-        if kind == "lambda_expression" || kind == "class_body" || TYPE_DECLARATIONS.contains(&kind) {
-            return;
+        match kind {
+            "lambda_expression" | "class_body" => return,
+            "try_statement" | "try_with_resources_statement" => return self.attempt(node, around, sites),
+            "explicit_constructor_invocation" => return self.construct(node, around, sites),
+            _ if TYPE_DECLARATIONS.contains(&kind) => return,
+            _ => {}
         }
-        if kind == "try_statement" || kind == "try_with_resources_statement" {
-            let catches = catch_types(self.context, node);
-            let cleanup = children(node)
-                .into_iter()
-                .filter(|part| part.kind() == "finally_clause")
-                .flat_map(named_children)
-                .flat_map(named_children)
-                .any(|part| !part.kind().ends_with("comment"));
-            let passes = if cleanup { Guard::Passes } else { guard.clone() };
-            let around = if catches.is_empty() {
-                passes.clone()
-            } else {
-                Guard::Takes(catches)
-            };
-            let resources = kind == "try_with_resources_statement";
-            for part in children(node) {
-                match part.kind() {
-                    "catch_clause" => self.walk(part, &passes, method, sites),
-                    "finally_clause" => self.walk(part, guard, method, sites),
-                    "block" if resources => {
-                        self.walk(part, &Guard::Closes, method, sites);
-                        // Without a way out of the body at its end the compiler leaves the closing call out.
-                        let ends = named_children(part)
-                            .into_iter()
-                            .rfind(|last| !last.kind().ends_with("comment"))
-                            .is_some_and(|last| last.kind() == "throw_statement");
-                        let closing = if ends { Vec::new() } else { closing(self.context, node) };
-                        sites.extend(
-                            closing
-                                .into_iter()
-                                .filter(|thrown| !caught(self.context, thrown, &around, method))
-                                .map(|thrown| (part, thrown, false)),
-                        );
-                    }
-                    _ => self.walk(part, &around, method, sites),
-                }
-            }
-            return;
-        }
-        if kind == "synchronized_statement" {
-            for part in children(node) {
-                self.walk(
-                    part,
-                    if part.kind() == "block" { &Guard::Passes } else { guard },
-                    method,
-                    sites,
-                );
-            }
-            return;
-        }
-        if kind == "explicit_constructor_invocation" {
-            let mut early = Vec::new();
-            for part in children(node) {
-                self.walk(part, guard, method, &mut early);
-            }
-            // SpotBugs takes the first constructor call it meets for the `super(...)` call, so a `new` among the
-            // arguments ends the early part.
-            let mut created = Vec::new();
-            crate::engine::source::walk(node, |inner| {
-                let hidden = crate::engine::source::ancestor(inner, &["lambda_expression", "class_body"])
-                    .is_some_and(|around| around.start_byte() > node.start_byte());
-                if inner.kind() == "object_creation_expression" && !hidden {
-                    created.push((inner.start_byte(), inner.end_byte()));
-                }
-            });
-            let late = |at: Node| {
-                created
-                    .iter()
-                    .any(|(start, end)| *end <= at.end_byte() && !(*start <= at.start_byte() && at.end_byte() <= *end))
-            };
-            sites.extend(early.into_iter().map(|(at, thrown, _)| (at, thrown, !late(at))));
-            if node
-                .child_by_field_name("constructor")
-                .is_some_and(|called| called.kind() == "this")
-            {
-                sites.extend(
-                    self.delegated(node)
-                        .into_iter()
-                        .filter(|thrown| !caught(self.context, thrown, guard, false))
-                        .map(|thrown| (node, thrown, false)),
-                );
-            }
-            return;
-        }
+        let locked = around.with(&Guard::Passes);
         for part in children(node) {
-            self.walk(part, guard, method, sites);
+            let held = kind == "synchronized_statement" && part.kind() == "block";
+            self.walk(part, if held { locked } else { around }, sites);
         }
-        let thrown = match kind {
-            "throw_statement" => {
-                // A value typed `Throwable` is one a `catch (Throwable t)` passes on: SpotBugs does not count it.
-                let value = node
-                    .named_child(0)
-                    .and_then(|value| self.context.resolver.type_of(value));
-                let thrown = value.map_or_else(|| UNKNOWN.to_string(), |kind| kind.erased().name());
-                // An exception class missing from the class path is one SpotBugs cannot follow: it does not count.
-                let missing = thrown != UNKNOWN && self.context.resolver.index.get(&thrown).is_none();
-                if thrown == "java.lang.Throwable" || missing {
-                    Vec::new()
-                } else {
-                    vec![thrown]
-                }
-            }
-            "switch_expression" if self.may_not_match(node) => vec!["java.lang.MatchException".to_string()],
-            "assert_statement" => vec!["java.lang.AssertionError".to_string()],
-            "method_invocation" if self.array_clone(node) => Vec::new(),
-            "method_invocation" => self.call(node),
-            _ => Vec::new(),
-        };
-        let every = method && kind == "method_invocation";
+        let every = around.method && kind == "method_invocation";
         sites.extend(
-            thrown
+            self.thrown(node)
                 .into_iter()
-                .filter(|thrown| !caught(self.context, thrown, guard, every))
+                .filter(|thrown| !caught(self.context, thrown, around.guard, every))
                 .map(|thrown| (node, thrown, false)),
         );
+    }
+
+    fn attempt(&self, node: Node<'t>, around: Around, sites: &mut Vec<Site<'t>>) {
+        let catches = catch_types(self.context, node);
+        let cleanup = children(node)
+            .into_iter()
+            .filter(|part| part.kind() == "finally_clause")
+            .flat_map(named_children)
+            .flat_map(named_children)
+            .any(|part| !part.kind().ends_with("comment"));
+        let passes = if cleanup { Guard::Passes } else { around.guard.clone() };
+        let takes = if catches.is_empty() {
+            passes.clone()
+        } else {
+            Guard::Takes(catches)
+        };
+        let resources = node.kind() == "try_with_resources_statement";
+        for part in children(node) {
+            match part.kind() {
+                "catch_clause" => self.walk(part, around.with(&passes), sites),
+                "finally_clause" => self.walk(part, around, sites),
+                "block" if resources => {
+                    self.walk(part, around.with(&Guard::Closes), sites);
+                    sites.extend(
+                        self.closed(node, part)
+                            .into_iter()
+                            .filter(|thrown| !caught(self.context, thrown, &takes, around.method))
+                            .map(|thrown| (part, thrown, false)),
+                    );
+                }
+                _ => self.walk(part, around.with(&takes), sites),
+            }
+        }
+    }
+
+    /// What closing the resources can throw. Without a way out of the body at its end the compiler leaves the
+    /// closing call out.
+    fn closed(&self, node: Node<'t>, body: Node<'t>) -> Vec<String> {
+        let ends = named_children(body)
+            .into_iter()
+            .rfind(|last| !last.kind().ends_with("comment"))
+            .is_some_and(|last| last.kind() == "throw_statement");
+        if ends { Vec::new() } else { closing(self.context, node) }
+    }
+
+    /// A `super(...)` or `this(...)` call.
+    fn construct(&self, node: Node<'t>, around: Around, sites: &mut Vec<Site<'t>>) {
+        let mut early = Vec::new();
+        for part in children(node) {
+            self.walk(part, around, &mut early);
+        }
+        let created = created_in(node);
+        let late = |at: Node| {
+            created
+                .iter()
+                .any(|(start, end)| *end <= at.end_byte() && !(*start <= at.start_byte() && at.end_byte() <= *end))
+        };
+        sites.extend(early.into_iter().map(|(at, thrown, _)| (at, thrown, !late(at))));
+        if node
+            .child_by_field_name("constructor")
+            .is_some_and(|called| called.kind() == "this")
+        {
+            sites.extend(
+                self.delegated(node)
+                    .into_iter()
+                    .filter(|thrown| !caught(self.context, thrown, around.guard, false))
+                    .map(|thrown| (node, thrown, false)),
+            );
+        }
+    }
+
+    /// The exceptions that can start at a node itself.
+    fn thrown(&self, node: Node<'t>) -> Vec<String> {
+        match node.kind() {
+            "throw_statement" => self.thrown_value(node).into_iter().collect(),
+            "switch_expression" if self.may_not_match(node) => vec!["java.lang.MatchException".to_string()],
+            "assert_statement" => vec!["java.lang.AssertionError".to_string()],
+            "method_invocation" if !self.array_clone(node) => self.call(node),
+            _ => Vec::new(),
+        }
+    }
+
+    fn thrown_value(&self, node: Node<'t>) -> Option<String> {
+        let value = node
+            .named_child(0)
+            .and_then(|value| self.context.resolver.type_of(value));
+        let thrown = value.map_or_else(|| UNKNOWN.to_string(), |kind| kind.erased().name());
+        // An exception class missing from the class path is one SpotBugs cannot follow: it does not count. Neither
+        // does a value typed `Throwable`, one a `catch (Throwable t)` passes on.
+        let missing = thrown != UNKNOWN && self.context.resolver.index.get(&thrown).is_none();
+        (thrown != "java.lang.Throwable" && !missing).then_some(thrown)
     }
 }
 
@@ -435,7 +468,7 @@ pub fn constructor_throw(context: &Context, class: Node) {
     if constructors.is_empty() && (anonymous || !lombok::writes_constructors(context, class)) {
         let mut sites = Vec::new();
         for member in &scan.shared {
-            scan.walk(*member, &Guard::Open, false, &mut sites);
+            scan.walk(*member, CONSTRUCTING, &mut sites);
         }
         if let Some((site, _, _)) = sites.iter().find(|site| !site.2) {
             report(class, *site);

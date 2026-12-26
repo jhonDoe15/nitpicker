@@ -345,6 +345,34 @@ fn reused<'t>(context: &Context<'t>, scope: Node<'t>, call: Node<'t>, root: Node
     let statement = ancestor(call, &["expression_statement"])
         .filter(|statement| contains(scope, *statement))
         .unwrap_or(call);
+    let seen = uses(context, scope, root);
+    let around = Around::of(scope, statement);
+    let level = |node: Node| {
+        parent(node)
+            .filter(|block| matches!(block.kind(), "block" | "constructor_body"))
+            .is_some_and(|block| contains(block, call))
+    };
+    for (node, write) in seen
+        .iter()
+        .filter(|(node, _)| node.start_byte() >= statement.end_byte() && node.start_byte() < around.limit)
+    {
+        if *write {
+            let own = ancestor(*node, &["expression_statement"]);
+            if own.is_some_and(level) {
+                return false;
+            }
+        } else if !apart(call, *node) {
+            return true;
+        }
+    }
+    let loop_writes = |holder: Node| seen.iter().any(|(node, write)| *write && contains(holder, *node));
+    around
+        .round
+        .is_some_and(|holder| !around.leaves && root.start_byte() < holder.start_byte() && !loop_writes(holder))
+}
+
+/// The names of the variable `root` declares and of the variables that copy it.
+fn copies(context: &Context, scope: Node, root: Node) -> HashSet<String> {
     let mut group: HashSet<String> = HashSet::from([name_of(context, root)]);
     for _ in 0..3 {
         walk(scope, |node| {
@@ -358,99 +386,110 @@ fn reused<'t>(context: &Context<'t>, scope: Node<'t>, call: Node<'t>, root: Node
             }
         });
     }
+    group
+}
+
+/// The uses of a variable and its copies in source order, each with whether it is written there.
+fn uses<'t>(context: &Context<'t>, scope: Node<'t>, root: Node<'t>) -> Vec<(Node<'t>, bool)> {
+    let group = copies(context, scope, root);
     let mut seen: Vec<(Node, bool)> = Vec::new();
     walk(scope, |node| {
-        if node.kind() != "identifier" || !group.contains(context.text(node)) {
-            return;
-        }
-        let up = parent(node);
-        let field_of = |holder: Node, key: &str| {
-            holder
-                .child_by_field_name(key)
-                .is_some_and(|part| part.id() == node.id())
-        };
-        let skipped = up.is_some_and(|up| {
-            (up.kind() == "method_invocation" && field_of(up, "name"))
-                || (up.kind() == "field_access" && field_of(up, "field"))
-                || (matches!(
-                    up.kind(),
-                    "variable_declarator"
-                        | "formal_parameter"
-                        | "catch_formal_parameter"
-                        | "enhanced_for_statement"
-                        | "labeled_statement"
-                        | "method_reference"
-                        | "scoped_identifier"
-                ) && field_of(up, "name"))
-                || up.kind() == "scoped_identifier"
-        });
-        if skipped
-            || declaration(context, scope, node, context.text(node))
-                .is_none_or(|found| root_of(context, scope, found).id() != root.id())
+        if node.kind() == "identifier"
+            && group.contains(context.text(node))
+            && !only_named(node)
+            && declaration(context, scope, node, context.text(node))
+                .is_some_and(|found| root_of(context, scope, found).id() == root.id())
         {
-            return;
+            seen.push((node, is_replaced(context, node)));
         }
-        let write = up.is_some_and(|up| {
-            up.kind() == "assignment_expression"
-                && field_of(up, "left")
-                && up
-                    .child_by_field_name("operator")
-                    .is_some_and(|operator| context.text(operator) == "=")
-        });
-        seen.push((node, write));
     });
     seen.sort_by_key(|(node, _)| node.start_byte());
-    let mut limit = usize::MAX;
-    let mut leaves = false;
-    let mut round: Option<Node> = None;
-    let (mut inner, mut at) = (statement, parent(statement));
-    while let Some(holder) = at.filter(|holder| holder.id() != scope.id()) {
-        if round.is_none()
-            && matches!(
+    seen
+}
+
+fn is_field_of(holder: Node, key: &str, node: Node) -> bool {
+    holder
+        .child_by_field_name(key)
+        .is_some_and(|part| part.id() == node.id())
+}
+
+/// Whether an identifier only names something: a method, a field, a declaration or a label.
+fn only_named(node: Node) -> bool {
+    parent(node).is_some_and(|up| match up.kind() {
+        "scoped_identifier" => true,
+        "field_access" => is_field_of(up, "field", node),
+        "method_invocation"
+        | "variable_declarator"
+        | "formal_parameter"
+        | "catch_formal_parameter"
+        | "enhanced_for_statement"
+        | "labeled_statement"
+        | "method_reference" => is_field_of(up, "name", node),
+        _ => false,
+    })
+}
+
+/// Whether a plain `=` gives the variable another value.
+fn is_replaced(context: &Context, node: Node) -> bool {
+    parent(node).is_some_and(|up| {
+        up.kind() == "assignment_expression"
+            && is_field_of(up, "left", node)
+            && up
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "=")
+    })
+}
+
+/// The code around a statement, up to the first loop.
+struct Around<'t> {
+    /// Where the code that can run after the statement ends.
+    limit: usize,
+    /// A `return`, `throw` or `break` follows, so that the loop does not go round.
+    leaves: bool,
+    round: Option<Node<'t>>,
+}
+
+impl<'t> Around<'t> {
+    fn of(scope: Node<'t>, statement: Node<'t>) -> Self {
+        let mut around = Around {
+            limit: usize::MAX,
+            leaves: false,
+            round: None,
+        };
+        let (mut inner, mut at) = (statement, parent(statement));
+        while let Some(holder) = at.filter(|holder| holder.id() != scope.id()) {
+            if matches!(
                 holder.kind(),
                 "block" | "constructor_body" | "switch_block_statement_group"
-            )
+            ) {
+                around.follow(holder, inner.end_byte());
+            }
+            if LOOPS.contains(&holder.kind()) {
+                around.round = Some(holder);
+                break;
+            }
+            inner = holder;
+            at = parent(holder);
+        }
+        around
+    }
+
+    /// Notes the ways out that follow in a block.
+    fn follow(&mut self, block: Node, from: usize) {
+        for later in code_children(block)
+            .into_iter()
+            .filter(|later| later.start_byte() >= from)
         {
-            for later in code_children(holder)
-                .into_iter()
-                .filter(|later| later.start_byte() >= inner.end_byte())
-            {
-                match later.kind() {
-                    "return_statement" | "throw_statement" => {
-                        limit = limit.min(later.end_byte());
-                        leaves = true;
-                    }
-                    "break_statement" => leaves = true,
-                    _ => {}
+            match later.kind() {
+                "return_statement" | "throw_statement" => {
+                    self.limit = self.limit.min(later.end_byte());
+                    self.leaves = true;
                 }
+                "break_statement" => self.leaves = true,
+                _ => {}
             }
         }
-        if round.is_none() && LOOPS.contains(&holder.kind()) {
-            round = Some(holder);
-        }
-        inner = holder;
-        at = parent(holder);
     }
-    let level = |node: Node| {
-        parent(node)
-            .filter(|block| matches!(block.kind(), "block" | "constructor_body"))
-            .is_some_and(|block| contains(block, call))
-    };
-    for (node, write) in seen
-        .iter()
-        .filter(|(node, _)| node.start_byte() >= statement.end_byte() && node.start_byte() < limit)
-    {
-        if *write {
-            let own = ancestor(*node, &["expression_statement"]);
-            if own.is_some_and(level) {
-                return false;
-            }
-        } else if !apart(call, *node) {
-            return true;
-        }
-    }
-    let loop_writes = |holder: Node| seen.iter().any(|(node, write)| *write && contains(holder, *node));
-    round.is_some_and(|holder| !leaves && root.start_byte() < holder.start_byte() && !loop_writes(holder))
 }
 
 pub fn puts(context: &Context) {

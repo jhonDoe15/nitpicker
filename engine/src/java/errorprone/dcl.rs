@@ -88,7 +88,7 @@ const IMMUTABLE: &[&str] = &[
 /// The declaration of the field in a class around the use, when this file has it, and the field's facts.
 fn field_declaration<'t>(context: &Context, from: Node<'t>, class: &str, name: &str) -> Option<Node<'t>> {
     let is_owner = |above: &Node| {
-        CLASSES.contains(&above.kind())
+        CLASS_BODIES.contains(&above.kind())
             && context
                 .resolver
                 .scope
@@ -109,7 +109,7 @@ fn field_declaration<'t>(context: &Context, from: Node<'t>, class: &str, name: &
     members.find(|member| member.kind() == "field_declaration" && children(*member).into_iter().any(is_named))
 }
 
-const CLASSES: [&str; 6] = [
+const CLASS_BODIES: [&str; 6] = [
     "class_declaration",
     "interface_declaration",
     "enum_declaration",

@@ -2,7 +2,7 @@
 //! makes visible, one finding for each superclass that declares one. SpotBugs gives up on the rest of the class at
 //! a native method that hides one.
 use super::super::classes::lines;
-use super::super::{Context, names, place};
+use super::super::{Context, lombok, names, place};
 use crate::engine::source::children;
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::classfile::descriptor_method;
@@ -75,28 +75,20 @@ pub fn check(context: &Context, class: Node) {
     else {
         return;
     };
-    let written = super::super::lombok::compiled(context, own);
-    let utility = written.is_some() && super::super::lombok::annotated(context, class, "UtilityClass");
-    let statics: Vec<Node> = place::members(body)
-        .into_iter()
-        .filter(|member| {
-            member.kind() == "method_declaration"
-                && (utility || has_modifier(*member, "static"))
-                && !has_modifier(*member, "private")
-        })
-        .collect();
-    let index = context.resolver.index;
-    let made: Vec<&CompiledMethod> = super::super::lombok::written(context, own)
+    let written = lombok::compiled(context, own);
+    let utility = written.is_some() && lombok::annotated(context, class, "UtilityClass");
+    let statics = static_methods(body, utility);
+    let made: Vec<&CompiledMethod> = lombok::written(context, own)
         .filter(|method| visible_static(method))
         .collect();
     let count = written.map_or_else(|| compiled_methods(body), |class| class.methods.len());
-    let Some(info) = (!statics.is_empty() || !made.is_empty())
-        .then(|| index.get(own))
-        .flatten()
-        .filter(|_| count <= MOST_METHODS)
-    else {
+    if (statics.is_empty() && made.is_empty()) || count > MOST_METHODS {
+        return;
+    }
+    let Some(info) = context.resolver.index.get(own) else {
         return;
     };
+    let index = context.resolver.index;
     let chain = index.superclasses_seen(own);
     if chain
         .last()
@@ -104,84 +96,121 @@ pub fn check(context: &Context, class: Node) {
     {
         return;
     }
-    let mut visible: HashMap<String, Vec<(&String, Vec<Type>, Type)>> = HashMap::new();
+    let hiding = Hiding {
+        context,
+        own,
+        visible: visible_above(context, &chain),
+        binary: names::binary(context, own),
+    };
+    let known = info.methods.iter().filter(|known| known.is_static || utility);
+    if hiding.check_declared(&statics, known) {
+        hiding.check_generated(class, &made);
+    }
+}
+
+/// The static methods written in a class that are not private; every method of a utility class is static.
+fn static_methods(body: Node, utility: bool) -> Vec<Node> {
+    place::members(body)
+        .into_iter()
+        .filter(|member| {
+            member.kind() == "method_declaration"
+                && (utility || has_modifier(*member, "static"))
+                && !has_modifier(*member, "private")
+        })
+        .collect()
+}
+
+/// A static method of a superclass: the class that declares it, its parameters and what it returns.
+type Inherited<'h> = (&'h String, Vec<Type>, Type);
+
+/// The static methods of the superclasses by name; `chain` starts with the class itself.
+fn visible_above<'h>(context: &Context, chain: &'h [String]) -> HashMap<String, Vec<Inherited<'h>>> {
+    let index = context.resolver.index;
+    let mut visible: HashMap<String, Vec<Inherited>> = HashMap::new();
     for holder in chain.iter().skip(1) {
-        for other in index
+        let declared = index
             .get_seen(holder)
-            .map_or_default(|holder| holder.methods.as_slice())
-        {
-            if other.is_static {
-                visible.entry(other.name.clone()).or_default().push((
-                    holder,
-                    other.parameters.clone(),
-                    other.returns.erased(),
-                ));
-            }
+            .map_or_default(|holder| holder.methods.as_slice());
+        for other in declared.iter().filter(|other| other.is_static) {
+            let inherited = (holder, other.parameters.clone(), other.returns.erased());
+            visible.entry(other.name.clone()).or_default().push(inherited);
         }
-        for other in super::super::lombok::written(context, holder).filter(|method| is_static(method)) {
+        for other in lombok::written(context, holder).filter(|method| is_static(method)) {
             if let Some((parameters, returns)) = descriptor_method(&other.descriptor) {
-                visible
-                    .entry(other.name.clone())
-                    .or_default()
-                    .push((holder, parameters, returns.erased()));
+                let inherited = (holder, parameters, returns.erased());
+                visible.entry(other.name.clone()).or_default().push(inherited);
             }
         }
     }
-    let mut mine: HashMap<&str, Vec<&Method>> = HashMap::new();
-    for known in info
-        .methods
-        .iter()
-        .filter(|known| (known.is_static || utility) && visible.contains_key(known.name.as_str()))
-    {
-        mine.entry(known.name.as_str()).or_default().push(known);
+    visible
+}
+
+/// One class and the static methods it can hide.
+struct Hiding<'c, 'a> {
+    context: &'c Context<'a>,
+    own: &'c str,
+    visible: HashMap<String, Vec<Inherited<'c>>>,
+    binary: String,
+}
+
+impl Hiding<'_, '_> {
+    /// Checks the methods written in the class; says whether SpotBugs goes on after them.
+    fn check_declared<'m>(&self, statics: &[Node], known: impl Iterator<Item = &'m Method>) -> bool {
+        let mut mine: HashMap<&str, Vec<&Method>> = HashMap::new();
+        for known in known.filter(|known| self.visible.contains_key(known.name.as_str())) {
+            mine.entry(known.name.as_str()).or_default().push(known);
+        }
+        for method in statics {
+            let hidden = self.hidden_by(*method, &mine);
+            if hidden.is_empty() {
+                continue;
+            }
+            if has_modifier(*method, "native") {
+                return false;
+            }
+            if let Some(line) = lines::method_start(self.context, *method) {
+                let label = names::method(self.context, self.own, *method, None);
+                report(self.context, (*method, line), &label, &self.binary, &hidden);
+            }
+        }
+        true
     }
-    let binary = names::binary(context, own);
-    for method in statics {
+
+    /// The superclasses with a static method that this declared one hides.
+    fn hidden_by(&self, method: Node, mine: &HashMap<&str, Vec<&Method>>) -> Vec<&String> {
         let name = method
             .child_by_field_name("name")
-            .map_or_default(|name| context.text(name));
-        let (Some(candidates), Some(declared)) = (visible.get(name), mine.get(name)) else {
-            continue;
+            .map_or_default(|name| self.context.text(name));
+        let (Some(candidates), Some(declared)) = (self.visible.get(name), mine.get(name)) else {
+            return Vec::new();
         };
-        let (erased, _, _) = context.resolver.parameters(method.child_by_field_name("parameters"));
-        let Some(declared) = declared.iter().find(|known| known.parameters == erased) else {
-            continue;
-        };
-        if is_main(name, &erased) {
-            continue;
-        }
-        let hidden = hidden_in(candidates, &declared.parameters, &declared.returns.erased());
-        if hidden.is_empty() {
-            continue;
-        }
-        if has_modifier(method, "native") {
-            return;
-        }
-        let Some(line) = lines::method_start(context, method) else {
-            continue;
-        };
-        let label = names::method(context, own, method, None);
-        report(context, (method, line), &label, &binary, &hidden);
+        let (erased, _, _) = self
+            .context
+            .resolver
+            .parameters(method.child_by_field_name("parameters"));
+        declared
+            .iter()
+            .find(|known| known.parameters == erased)
+            .filter(|_| !is_main(name, &erased))
+            .map_or_default(|known| hidden_in(candidates, &known.parameters, &known.returns.erased()))
     }
-    for method in made {
-        let (Some(candidates), Some((parameters, returns)), Some(line)) = (
-            visible.get(&method.name),
-            descriptor_method(&method.descriptor),
-            method.entry_line,
-        ) else {
-            continue;
-        };
-        if is_main(&method.name, &parameters) {
-            continue;
+
+    /// Checks the methods Lombok adds to the class.
+    fn check_generated(&self, class: Node, made: &[&CompiledMethod]) {
+        for method in made {
+            let (Some(candidates), Some((parameters, returns)), Some(line)) = (
+                self.visible.get(&method.name),
+                descriptor_method(&method.descriptor),
+                method.entry_line,
+            ) else {
+                continue;
+            };
+            if !is_main(&method.name, &parameters) {
+                let label = lombok::label(self.context, self.own, method);
+                let hidden = hidden_in(candidates, &parameters, &returns.erased());
+                report(self.context, (class, line), &label, &self.binary, &hidden);
+            }
         }
-        let label = super::super::lombok::label(context, own, method);
-        report(
-            context,
-            (class, line),
-            &label,
-            &binary,
-            &hidden_in(candidates, &parameters, &returns.erased()),
-        );
     }
 }
 

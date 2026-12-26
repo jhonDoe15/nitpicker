@@ -27,54 +27,74 @@ fn slot(index: &TypeIndex, class: &str) -> u32 {
 
 /// Groups of classes that call each other in a circle: every class gets the number of its group.
 fn circles(calls: &HashMap<String, HashSet<String>>) -> HashMap<&str, usize> {
-    let mut found: HashMap<&str, usize> = HashMap::new();
-    let mut entered: HashMap<&str, (usize, usize)> = HashMap::new();
-    let mut open: Vec<&str> = Vec::new();
-    let mut counter = 0;
+    let mut circles = Circles {
+        calls,
+        found: HashMap::new(),
+        entered: HashMap::new(),
+        open: Vec::new(),
+    };
     for start in calls.keys() {
-        if entered.contains_key(start.as_str()) {
-            continue;
+        if !circles.entered.contains_key(start.as_str()) {
+            circles.follow(start);
         }
-        let mut path: Vec<(&str, Vec<&str>)> = vec![(start.as_str(), callees(calls, start))];
-        entered.insert(start.as_str(), (counter, counter));
-        open.push(start.as_str());
-        counter += 1;
+    }
+    circles.found
+}
+
+/// Tarjan's search for the classes that reach each other.
+struct Circles<'c> {
+    calls: &'c HashMap<String, HashSet<String>>,
+    found: HashMap<&'c str, usize>,
+    /// The number each class was entered with, and the lowest number it reaches.
+    entered: HashMap<&'c str, (usize, usize)>,
+    open: Vec<&'c str>,
+}
+
+impl<'c> Circles<'c> {
+    fn enter(&mut self, class: &'c str) -> (&'c str, Vec<&'c str>) {
+        let number = self.entered.len();
+        self.entered.insert(class, (number, number));
+        self.open.push(class);
+        (class, callees(self.calls, class))
+    }
+
+    fn follow(&mut self, start: &'c str) {
+        let mut path = vec![self.enter(start)];
         while let Some((class, rest)) = path.last_mut() {
             let class = *class;
             match rest.pop() {
-                Some(next) if !entered.contains_key(next) => {
-                    entered.insert(next, (counter, counter));
-                    open.push(next);
-                    counter += 1;
-                    path.push((next, callees(calls, next)));
-                }
-                Some(next) => {
-                    if !found.contains_key(next) {
-                        let reached = entered[next].0;
-                        let own = entered.get_mut(class).expect("entered");
-                        own.1 = own.1.min(reached);
-                    }
-                }
+                Some(next) if !self.entered.contains_key(next) => path.push(self.enter(next)),
+                Some(next) if self.found.contains_key(next) => {}
+                Some(next) => self.lower(class, self.entered[next].0),
                 None => {
                     path.pop();
-                    let (first, lowest) = entered[class];
-                    if let Some((above, _)) = path.last() {
-                        let own = entered.get_mut(*above).expect("entered");
-                        own.1 = own.1.min(lowest);
-                    }
-                    if first == lowest {
-                        while let Some(member) = open.pop() {
-                            found.insert(member, first);
-                            if member == class {
-                                break;
-                            }
-                        }
-                    }
+                    self.leave(class, path.last().map(|(above, _)| *above));
                 }
             }
         }
     }
-    found
+
+    fn lower(&mut self, class: &'c str, reached: usize) {
+        let own = self.entered.get_mut(class).expect("entered");
+        own.1 = own.1.min(reached);
+    }
+
+    /// Every class `class` calls has been followed.
+    fn leave(&mut self, class: &'c str, above: Option<&'c str>) {
+        let (first, lowest) = self.entered[class];
+        if let Some(above) = above {
+            self.lower(above, lowest);
+        }
+        if first != lowest {
+            return;
+        }
+        while let Some(member) = self.open.pop() {
+            self.found.insert(member, first);
+            if member == class {
+                break;
+            }
+        }
+    }
 }
 
 fn callees<'c>(calls: &'c HashMap<String, HashSet<String>>, class: &str) -> Vec<&'c str> {

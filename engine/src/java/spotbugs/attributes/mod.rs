@@ -18,7 +18,7 @@ use super::Context;
 use super::fields::field_key;
 use crate::engine::source::{parent, walk};
 use crate::java::helpers::has_modifier;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 use writes::Order;
 pub(super) use writes::Phase;
@@ -140,116 +140,138 @@ fn used_name(usage: Node) -> bool {
 
 /// The loads, stores and field declarations of the file. `names` names the fields whose loads count.
 pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
-    let mut notes = Notes::default();
-    if !context.wants(PATTERNS) {
-        return notes;
+    let mut gatherer = Gatherer {
+        context,
+        names,
+        known: writes::Constructors::new(),
+        dropped: HashMap::new(),
+        notes: Notes::default(),
+    };
+    if context.wants(PATTERNS) {
+        walk(context.file.tree.root_node(), |node| gatherer.visit(node));
+        written_accesses(context, names, &mut gatherer.notes);
     }
-    let path = context.file.path.clone();
-    let known = std::cell::RefCell::new(writes::Constructors::new());
-    let seen = std::cell::RefCell::new(std::collections::HashMap::new());
-    let access = |key: (String, String), node: Node, value: Option<Node>, store: bool| {
-        let (Some(by), Some(mut order)) = (
-            writes::writer(context, node),
-            writes::order(node, &mut known.borrow_mut()),
-        ) else {
-            return None;
+    gatherer.notes
+}
+
+struct Gatherer<'c, 'a> {
+    context: &'c Context<'a>,
+    names: &'c HashSet<String>,
+    known: writes::Constructors,
+    /// The nodes looked at so far, with whether the compiler leaves them out.
+    dropped: HashMap<usize, bool>,
+    notes: Notes,
+}
+
+impl<'a> Gatherer<'_, 'a> {
+    fn visit(&mut self, node: Node<'a>) {
+        match node.kind() {
+            "variable_declarator" => self.declared(node),
+            "assignment_expression" => {
+                if let Some(left) = node.child_by_field_name("left") {
+                    self.stored(node, left, node.child_by_field_name("right"));
+                }
+            }
+            "update_expression" => {
+                let operand = crate::engine::source::named_children(node)
+                    .into_iter()
+                    .find(|part| !part.kind().ends_with("comment"));
+                if let Some(operand) = operand.map(crate::java::types::expr::unwrap) {
+                    self.stored(node, operand, None);
+                }
+            }
+            "identifier" => self.used(node, Some(node)),
+            "field_access" => self.used(node, node.child_by_field_name("field")),
+            _ => {}
+        }
+    }
+
+    fn declared(&mut self, node: Node<'a>) {
+        let context = self.context;
+        let Some(declaration) =
+            parent(node).filter(|holder| matches!(holder.kind(), "field_declaration" | "constant_declaration"))
+        else {
+            return;
         };
+        let (Some(class), Some(name)) = (writes::writer(context, node), node.child_by_field_name("name")) else {
+            return;
+        };
+        let key = (class, context.text(name).to_string());
+        let mut off = quiet(context, declaration);
+        if !has_modifier(declaration, "static") && super::lombok::reads_field(context, declaration) {
+            off.extend([unread::UNREAD, unread::UNREAD_OPEN]);
+        }
+        self.notes.quiet.push((key.clone(), (context.file.path.clone(), off)));
+        let constant = has_modifier(declaration, "final")
+            && context
+                .resolver
+                .index
+                .constant_field(&key.0, &key.1, &|_| false, true, 0);
+        if let Some(value) = node.child_by_field_name("value").filter(|_| !constant) {
+            let write = self.store(key, node, Some(value));
+            self.notes.writes.extend(write);
+        }
+    }
+
+    /// `node` stores `value` into `target`.
+    fn stored(&mut self, node: Node<'a>, target: Node<'a>, value: Option<Node<'a>>) {
+        if let Some(key) = field_key(self.context, target) {
+            let write = self.store(key, node, value);
+            self.notes.writes.extend(write);
+        } else if let Some(key) = elements::target(self.context, target) {
+            let write = self.store(key, node, None);
+            self.notes.elements.extend(write);
+        }
+    }
+
+    fn used(&mut self, node: Node<'a>, name: Option<Node<'a>>) {
+        let context = self.context;
+        if name.is_some_and(|name| self.names.contains(context.text(name)))
+            && used_name(node)
+            && reads(node)
+            && !dropped::dropped(context, node, &mut self.dropped)
+            && let Some(key) = field_key(context, node)
+        {
+            let load = self.access(key, node, false).map(|load| Write {
+                copy: writes::copies_itself(context, node),
+                ..load
+            });
+            self.notes.writes.extend(load);
+        }
+    }
+
+    fn store(&mut self, key: (String, String), node: Node<'a>, value: Option<Node<'a>>) -> Option<Write> {
+        let context = self.context;
+        self.access(key, node, true).map(|store| Write {
+            copy: writes::self_assigns(context, node),
+            empty: value.is_some_and(|value| writes::empty_array(context, value)),
+            collection: value.is_some_and(|value| writes::mutable_collection(context, value)),
+            ..store
+        })
+    }
+
+    fn access(&mut self, key: (String, String), node: Node<'a>, store: bool) -> Option<Write> {
+        let context = self.context;
+        let by = writes::writer(context, node)?;
+        let mut order = writes::order(node, &mut self.known)?;
         if node.kind() == "variable_declarator" && order.0 == Phase::Construct && made_static(context, &key) {
             order = (Phase::StaticInit, 0, 0, order.3);
         }
-        let empty = value.is_some_and(|value| writes::empty_array(context, value));
-        let collection = value.is_some_and(|value| writes::mutable_collection(context, value));
-        let setup = writes::setup(context, node);
-        let line = writes::line(context, node, store);
-        let code = writes::code(node, &mut known.borrow_mut());
-        let copy = if store {
-            writes::self_assigns(context, node)
-        } else {
-            writes::copies_itself(context, node)
-        };
         Some(Write {
             store,
             package: context.resolver.scope.package.clone(),
             key,
             by,
             order,
-            code,
-            copy,
-            file: path.clone(),
-            line,
-            empty,
-            collection,
-            setup,
+            code: writes::code(node, &mut self.known),
+            copy: false,
+            file: context.file.path.clone(),
+            line: writes::line(context, node, store),
+            empty: false,
+            collection: false,
+            setup: writes::setup(context, node),
         })
-    };
-    walk(context.file.tree.root_node(), |node| match node.kind() {
-        "variable_declarator" => {
-            let Some(declaration) =
-                parent(node).filter(|holder| matches!(holder.kind(), "field_declaration" | "constant_declaration"))
-            else {
-                return;
-            };
-            let (Some(class), Some(name)) = (writes::writer(context, node), node.child_by_field_name("name")) else {
-                return;
-            };
-            let key = (class, context.text(name).to_string());
-            let mut off = quiet(context, declaration);
-            if !has_modifier(declaration, "static") && super::lombok::reads_field(context, declaration) {
-                off.extend([unread::UNREAD, unread::UNREAD_OPEN]);
-            }
-            notes.quiet.push((key.clone(), (path.clone(), off)));
-            let constant = has_modifier(declaration, "final")
-                && context
-                    .resolver
-                    .index
-                    .constant_field(&key.0, &key.1, &|_| false, true, 0);
-            if let Some(value) = node.child_by_field_name("value").filter(|_| !constant) {
-                notes.writes.extend(access(key, node, Some(value), true));
-            }
-        }
-        "assignment_expression" => {
-            let Some(left) = node.child_by_field_name("left") else {
-                return;
-            };
-            if let Some(key) = field_key(context, left) {
-                notes
-                    .writes
-                    .extend(access(key, node, node.child_by_field_name("right"), true));
-            } else if let Some(key) = elements::target(context, left) {
-                notes.elements.extend(access(key, node, None, true));
-            }
-        }
-        "update_expression" => {
-            let operand = crate::engine::source::named_children(node)
-                .into_iter()
-                .find(|part| !part.kind().ends_with("comment"));
-            let operand = operand.map(crate::java::types::expr::unwrap);
-            if let Some(key) = operand.and_then(|operand| field_key(context, operand)) {
-                notes.writes.extend(access(key, node, None, true));
-            } else if let Some(key) = operand.and_then(|operand| elements::target(context, operand)) {
-                notes.elements.extend(access(key, node, None, true));
-            }
-        }
-        "identifier" | "field_access" => {
-            let name = if node.kind() == "identifier" {
-                Some(node)
-            } else {
-                node.child_by_field_name("field")
-            };
-            let wanted = name.is_some_and(|name| names.contains(context.text(name)));
-            if wanted
-                && used_name(node)
-                && reads(node)
-                && !dropped::dropped(context, node, &mut seen.borrow_mut())
-                && let Some(key) = field_key(context, node)
-            {
-                notes.writes.extend(access(key, node, None, false));
-            }
-        }
-        _ => {}
-    });
-    written_accesses(context, names, &mut notes);
-    notes
+    }
 }
 
 /// A field the source declares without `static` that the class file has static: `@UtilityClass` makes it so.

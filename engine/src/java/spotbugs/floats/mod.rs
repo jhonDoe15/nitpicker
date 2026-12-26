@@ -148,90 +148,14 @@ pub fn floats<'a>(context: &Context<'a>, declared: &[Node<'a>], floats: &Floats)
             continue;
         };
         for method in compiled(context, &own, *class) {
-            let mut candidates = Vec::new();
-            let mut doomed = false;
-            for compare in method
-                .nodes
-                .iter()
-                .copied()
-                .filter(|node| node.kind() == "binary_expression")
-            {
-                let Some(((left, left_kept), (right, right_kept))) = sides(context, compare) else {
-                    continue;
-                };
-                let relational = !matches!(
-                    compare
-                        .child_by_field_name("operator")
-                        .map(|operator| context.text(operator)),
-                    Some("==" | "!=")
-                );
-                let line = lines::after(context, compare);
-                let place = place::function(&method.label);
-                let folded = (values::constant(context, left), values::constant(context, right));
-                if matches!(folded, (Some(Folded::NotANumber), _) | (_, Some(Folded::NotANumber))) {
-                    if !doomed {
-                        doomed = true;
-                        let message = format!("Doomed test for equality to NaN in {}", method.label);
-                        context.report_listed(
-                            NOT_A_NUMBER,
-                            compare,
-                            line,
-                            message,
-                            place,
-                            1,
-                            vec![method.label.clone()],
-                        );
-                    }
-                    continue;
-                }
-                if relational {
-                    continue;
-                }
-                let integral = matches!(folded, (Some(Folded::Integral), _) | (_, Some(Folded::Integral)));
-                if integral || values::same_constant(context, left, right) || values::same(context, left, right) {
-                    continue;
-                }
-                let math = |side, kept| if kept { values::math(context, side, 0) } else { Math::No };
-                let (priority, fields) = match math(left, left_kept).or_math(math(right, right_kept)) {
-                    Math::Yes => (1, Vec::new()),
-                    other => {
-                        let fields = if let Math::Fields(fields) = other {
-                            fields
-                        } else {
-                            Vec::new()
-                        };
-                        let priority = match folded {
-                            (Some(Folded::Other), _) => {
-                                if right_kept && stores.parameter_like(context, right, 0) {
-                                    3
-                                } else {
-                                    2
-                                }
-                            }
-                            (_, Some(Folded::Other)) => {
-                                if left_kept && stores.parameter_like(context, left, 0) {
-                                    3
-                                } else {
-                                    2
-                                }
-                            }
-                            _ => 3,
-                        };
-                        (priority, fields)
-                    }
-                };
-                let message = format!("Test for floating point equality in {}", method.label);
-                let Some(finding) =
-                    context.finding_listed(EQUALITY, compare, line, message, place, vec![method.label.clone()])
-                else {
-                    continue;
-                };
-                candidates.push(Candidate {
-                    finding,
-                    priority,
-                    fields,
-                });
-            }
+            let mut comparisons = Comparisons {
+                context,
+                stores: &stores,
+                label: &method.label,
+                doomed: false,
+            };
+            let compares = method.nodes.iter().filter(|node| node.kind() == "binary_expression");
+            let candidates: Vec<Candidate> = compares.filter_map(|node| comparisons.candidate(*node)).collect();
             if !candidates.is_empty() {
                 waiting.push(candidates);
             }
@@ -242,4 +166,89 @@ pub fn floats<'a>(context: &Context<'a>, declared: &[Node<'a>], floats: &Floats)
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .extend(waiting);
+}
+
+/// The comparisons of one method.
+struct Comparisons<'c, 'a> {
+    context: &'c Context<'a>,
+    stores: &'c Stores<'a>,
+    label: &'c str,
+    /// A comparison with NaN was reported.
+    doomed: bool,
+}
+
+impl<'a> Comparisons<'_, 'a> {
+    fn candidate(&mut self, compare: Node<'a>) -> Option<Candidate> {
+        let context = self.context;
+        let (left, right) = sides(context, compare)?;
+        let folded = (values::constant(context, left.0), values::constant(context, right.0));
+        if matches!(folded, (Some(Folded::NotANumber), _) | (_, Some(Folded::NotANumber))) {
+            self.report_doomed(compare);
+            return None;
+        }
+        let equality = compare
+            .child_by_field_name("operator")
+            .is_some_and(|operator| matches!(context.text(operator), "==" | "!="));
+        let integral = matches!(folded, (Some(Folded::Integral), _) | (_, Some(Folded::Integral)));
+        if !equality
+            || integral
+            || values::same_constant(context, left.0, right.0)
+            || values::same(context, left.0, right.0)
+        {
+            return None;
+        }
+        let math = |(side, kept)| if kept { values::math(context, side, 0) } else { Math::No };
+        let (priority, fields) = match math(left).or_math(math(right)) {
+            Math::Yes => (1, Vec::new()),
+            Math::No => (self.priority(&folded, left, right), Vec::new()),
+            Math::Fields(fields) => (self.priority(&folded, left, right), fields),
+        };
+        let finding = context.finding_listed(
+            EQUALITY,
+            compare,
+            lines::after(context, compare),
+            format!("Test for floating point equality in {}", self.label),
+            place::function(self.label),
+            vec![self.label.to_string()],
+        )?;
+        Some(Candidate {
+            finding,
+            priority,
+            fields,
+        })
+    }
+
+    fn report_doomed(&mut self, compare: Node) {
+        if std::mem::replace(&mut self.doomed, true) {
+            return;
+        }
+        self.context.report_listed(
+            NOT_A_NUMBER,
+            compare,
+            lines::after(self.context, compare),
+            format!("Doomed test for equality to NaN in {}", self.label),
+            place::function(self.label),
+            1,
+            vec![self.label.to_string()],
+        );
+    }
+
+    /// The priority of a comparison without arithmetic.
+    fn priority(
+        &self,
+        folded: &(Option<Folded>, Option<Folded>),
+        left: (Node<'a>, bool),
+        right: (Node<'a>, bool),
+    ) -> u8 {
+        let (other, kept) = match folded {
+            (Some(Folded::Other), _) => right,
+            (_, Some(Folded::Other)) => left,
+            _ => return 3,
+        };
+        if kept && self.stores.parameter_like(self.context, other, 0) {
+            3
+        } else {
+            2
+        }
+    }
 }

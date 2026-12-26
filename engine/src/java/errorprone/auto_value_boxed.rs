@@ -202,20 +202,22 @@ fn factory_methods(context: &Context, class: Node, getters: &mut [Getter]) {
     }
 }
 
+/// Whether a class carries an annotation.
+fn is_marked(context: &Context, class: Node, wanted: &str) -> bool {
+    CLASS_KINDS.contains(&class.kind())
+        && context
+            .resolver
+            .annotation_names(class)
+            .iter()
+            .any(|name| name == wanted)
+}
+
 pub fn auto_value_boxed_values(context: &Context, class: Node) {
-    let is_marked = |class: Node, wanted: &str| {
-        CLASS_KINDS.contains(&class.kind())
-            && context
-                .resolver
-                .annotation_names(class)
-                .iter()
-                .any(|name| name == wanted)
-    };
-    if !CLASS_KINDS.contains(&class.tag()) || !is_marked(class, AUTO_VALUE) {
+    if !CLASS_KINDS.contains(&class.tag()) || !is_marked(context, class, AUTO_VALUE) {
         return;
     }
     let mut inner = class.child_by_field_name("body").map_or_default(members).into_iter();
-    let builder = inner.find(|member| is_marked(*member, BUILDER));
+    let builder = inner.find(|member| is_marked(context, *member, BUILDER));
     let builder_shape = builder.and_then(|builder| class_shape(context, builder));
     let mut getters: Vec<Getter> = Vec::new();
     for method in methods(class) {

@@ -26,6 +26,7 @@ use super::{Notes, Write, initializes};
 use crate::engine::finding::Finding;
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{ClassInfo, Field, Type, flag};
+use std::cell::LazyCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
@@ -68,33 +69,84 @@ fn field<'i>(index: &'i TypeIndex, key: &Key) -> Option<(&'i ClassInfo, &'i Fiel
     Some((info, info.fields.iter().find(|field| field.name == key.1)?))
 }
 
-/// A finding on a load or store, else on no line of the file that declares the field. A load or store in a file of
-/// another package adds that package to the place after a `|`.
-fn finding(
-    rule: &str,
-    message: String,
-    at: Result<&Write, &String>,
-    place: String,
-    priority: u8,
-    argument: String,
-    package: &str,
-) -> Finding {
-    let (file, line, place) = match at {
-        Ok(write) if write.package != package => (write.file.clone(), write.line, format!("{place}|{}", write.package)),
-        Ok(write) => (write.file.clone(), write.line, place),
-        Err(declared) => (declared.clone(), 0, place),
-    };
-    Finding {
-        file,
-        line,
-        column: 1,
-        rule: rule.to_string(),
-        message,
-        symbol: Some(place),
-        priority: Some(priority),
-        arguments: Some(vec![argument]),
-        end: None,
+/// One field, with its loads and stores.
+struct Judged<'j> {
+    info: &'j ClassInfo,
+    declared: &'j Field,
+    /// The file that declares it.
+    declared_in: &'j str,
+    stores: &'j [Write],
+    /// What SpotBugs prints for it.
+    name: String,
+}
+
+impl Judged<'_> {
+    /// A finding on a load or store, else on no line of the file that declares the field. A load or store in a
+    /// file of another package adds that package to the place after a `|`.
+    fn finding(&self, (rule, priority): (&str, u8), message: String, at: Option<&Write>) -> Finding {
+        let mut place = format!("member:{}", self.name);
+        if let Some(write) = at.filter(|write| write.package != self.info.package) {
+            place = format!("{place}|{}", write.package);
+        }
+        Finding {
+            file: at.map_or(self.declared_in, |write| write.file.as_str()).to_string(),
+            line: at.map_or(0, |write| write.line),
+            column: 1,
+            rule: rule.to_string(),
+            message,
+            symbol: Some(place),
+            priority: Some(priority),
+            arguments: Some(vec![self.name.clone()]),
+            end: None,
+        }
     }
+
+    fn exposed(&self, elements: &[Write]) -> Option<&'static str> {
+        let is = |bit: u32| self.declared.flags & bit != 0;
+        let primitive = plain_class(self.info) && is(flag::PUBLIC) && !is(flag::FINAL);
+        super::elements::decide(self.info, self.declared, self.stores, elements, primitive)
+    }
+
+    fn report_exposed(&self, rule: &str, visits: &Visits) -> Finding {
+        let name = &self.name;
+        let what = if rule == super::elements::ARRAY {
+            format!("Array-type field {name} is public")
+        } else {
+            format!("Primitive field {name} is public and set from inside the class")
+        };
+        let message =
+            format!("{what}, which makes it too exposed. Consider making it private to limit external accessibility.");
+        self.finding((rule, 2), message, first_met(self.stores.iter(), visits))
+    }
+
+    fn report_mutable(&self, rule: &str, priority: u8, visits: &Visits) -> Finding {
+        let problem = match rule {
+            "MS_SHOULD_BE_FINAL" => "isn't final but should be",
+            "MS_SHOULD_BE_REFACTORED_TO_BE_FINAL" => "isn't final but should be refactored to be so",
+            "MS_FINAL_PKGPROTECT" => "should be both final and package protected",
+            "MS_OOI_PKGPROTECT" => "should be moved out of an interface and made package protected",
+            "MS_MUTABLE_ARRAY" => "is a mutable array",
+            "MS_MUTABLE_HASHTABLE" => "is a mutable Hashtable",
+            "MS_MUTABLE_COLLECTION" => "is a mutable collection",
+            "MS_MUTABLE_COLLECTION_PKGPROTECT" => "is a mutable collection which should be package protected",
+            "MS_CANNOT_BE_FINAL" => "isn't final and cannot be protected from malicious code",
+            _ => "should be package protected",
+        };
+        let initializers = self.stores.iter().filter(|write| write.order.0 == Phase::StaticInit);
+        let message = format!("{} {problem}", self.name);
+        self.finding((rule, priority), message, first_met(initializers, visits))
+    }
+}
+
+/// The load or store SpotBugs meets first in the whole run.
+fn first_met<'w>(accesses: impl Iterator<Item = &'w Write>, visits: &Visits) -> Option<&'w Write> {
+    accesses.min_by_key(|write| {
+        (
+            visits.rank(&write.by).unwrap_or((true, u32::MAX)),
+            write.order,
+            write.file.clone(),
+        )
+    })
 }
 
 impl Attributes {
@@ -148,8 +200,7 @@ impl Attributes {
         }
         let writes = self.writes.lock().expect("writes");
         let elements = self.elements.lock().expect("elements");
-        let mut visits = Some(visits);
-        let mut ranked: Option<Visits> = None;
+        let visits = LazyCell::new(visits);
         let mut keys: Vec<&Key> = quiet.keys().collect();
         keys.sort();
         for key in keys {
@@ -157,98 +208,27 @@ impl Attributes {
                 continue;
             };
             let (declared_in, off) = &quiet[key];
-            let stores: &[Write] = writes.get(key).map_or(&[], Vec::as_slice);
-            let name = format!("{}.{}", binary(index, &info.name), key.1);
-            let place = format!("member:{name}");
-            let is = |bit: u32| declared.flags & bit != 0;
-            let mut first_of = |accesses: &mut dyn Iterator<Item = &Write>| {
-                let visits = ranked.get_or_insert_with(|| (visits.take().expect("visits once"))());
-                let rank = |write: &Write| {
-                    (
-                        visits.rank(&write.by).unwrap_or((true, u32::MAX)),
-                        write.order,
-                        write.file.clone(),
-                    )
-                };
-                accesses.min_by_key(|write| rank(write)).cloned()
+            let judged = Judged {
+                info,
+                declared,
+                declared_in,
+                stores: writes.get(key).map_or(&[], Vec::as_slice),
+                name: format!("{}.{}", binary(index, &info.name), key.1),
             };
-            let primitive = plain_class(info) && is(flag::PUBLIC) && !is(flag::FINAL);
-            let element_stores: &[Write] = elements.get(key).map_or(&[], Vec::as_slice);
-            if let Some(rule) = super::elements::decide(info, declared, stores, element_stores, primitive)
-                .filter(|rule| !off.contains(rule))
-            {
-                let first = first_of(&mut stores.iter());
-                let first = first.as_ref().ok_or(declared_in);
-                let message = if rule == super::elements::ARRAY {
-                    format!(
-                        "Array-type field {name} is public, which makes it too exposed. Consider making it private to limit external accessibility."
-                    )
-                } else {
-                    format!(
-                        "Primitive field {name} is public and set from inside the class, which makes it too exposed. Consider making it private to limit external accessibility."
-                    )
-                };
-                out.push(finding(
-                    rule,
-                    message,
-                    first,
-                    place.clone(),
-                    2,
-                    name.clone(),
-                    &info.package,
-                ));
+            let on = |rule: &&'static str| !off.contains(rule);
+            let elements: &[Write] = elements.get(key).map_or(&[], Vec::as_slice);
+            if let Some(rule) = judged.exposed(elements).filter(on) {
+                out.push(judged.report_exposed(rule, &visits));
             }
             if let Some((rule, priority)) =
-                mutable_static(index, info, declared, stores).filter(|(rule, _)| !off.contains(rule))
+                mutable_static(index, info, declared, judged.stores).filter(|(rule, _)| on(rule))
             {
-                let first = first_of(&mut stores.iter().filter(|write| write.order.0 == Phase::StaticInit));
-                let first = first.as_ref().ok_or(declared_in);
-                let message = match rule {
-                    "MS_SHOULD_BE_FINAL" => format!("{name} isn't final but should be"),
-                    "MS_SHOULD_BE_REFACTORED_TO_BE_FINAL" => {
-                        format!("{name} isn't final but should be refactored to be so")
-                    }
-                    "MS_FINAL_PKGPROTECT" => format!("{name} should be both final and package protected"),
-                    "MS_OOI_PKGPROTECT" => {
-                        format!("{name} should be moved out of an interface and made package protected")
-                    }
-                    "MS_MUTABLE_ARRAY" => format!("{name} is a mutable array"),
-                    "MS_MUTABLE_HASHTABLE" => format!("{name} is a mutable Hashtable"),
-                    "MS_MUTABLE_COLLECTION" => format!("{name} is a mutable collection"),
-                    "MS_MUTABLE_COLLECTION_PKGPROTECT" => {
-                        format!("{name} is a mutable collection which should be package protected")
-                    }
-                    "MS_CANNOT_BE_FINAL" => format!("{name} isn't final and cannot be protected from malicious code"),
-                    _ => format!("{name} should be package protected"),
-                };
-                out.push(finding(
-                    rule,
-                    message,
-                    first,
-                    place.clone(),
-                    priority,
-                    name.clone(),
-                    &info.package,
-                ));
+                out.push(judged.report_mutable(rule, priority, &visits));
             }
-            if let Some(rule) =
-                super::unread::unread(index, literals, info, declared, stores).filter(|rule| !off.contains(rule))
-            {
-                let first = super::unread::first_store(
-                    stores,
-                    ranked.get_or_insert_with(|| (visits.take().expect("visits once"))()),
-                );
-                let first = first.as_ref().ok_or(declared_in);
-                let message = super::unread::message(rule, &name);
-                out.push(finding(
-                    rule,
-                    message,
-                    first,
-                    place.clone(),
-                    2,
-                    name.clone(),
-                    &info.package,
-                ));
+            if let Some(rule) = super::unread::unread(index, literals, info, declared, judged.stores).filter(on) {
+                let first = super::unread::first_store(judged.stores, &visits);
+                let message = super::unread::message(rule, &judged.name);
+                out.push(judged.finding((rule, 2), message, first.as_ref()));
             }
         }
     }
@@ -267,83 +247,116 @@ fn mutable_static(
 ) -> Option<(&'static str, u8)> {
     let is = |bit: u32| declared.flags & bit != 0;
     let read = accesses.iter().any(|access| !access.store);
-    let abroad = accesses.iter().any(|access| access.package != info.package);
-    let stores: Vec<&Write> = accesses.iter().filter(|access| access.store).collect();
     if !read || !is(flag::STATIC) || !is(flag::PUBLIC | flag::PROTECTED) || !compiled_public(index, info) {
         return None;
     }
-    let initial: Vec<&&Write> = stores.iter().filter(|write| initializes(write)).collect();
-    let array = matches!(declared.kind, Type::Array(_));
-    let table = declared.kind.name() == "java.util.Hashtable";
-    let empty = array && initial.len() == 1 && initial[0].empty;
-    let mut element = &declared.kind;
-    while let Type::Array(inner) = element {
-        element = inner;
-    }
-    let primitive = matches!(element, Type::Primitive(_));
-    // Code of another package can reach the field; for a constant of an interface the same package gets it
-    // moved out instead of made package protected.
-    let protect = if info.is_interface {
-        "MS_OOI_PKGPROTECT"
-    } else {
-        "MS_PKGPROTECT"
+    let initial: Vec<&Write> = accesses
+        .iter()
+        .filter(|access| access.store && initializes(access))
+        .collect();
+    let shared = Shared {
+        index,
+        info,
+        declared,
+        abroad: accesses.iter().any(|access| access.package != info.package),
+        filled: matches!(declared.kind, Type::Array(_)) && !(initial.len() == 1 && initial[0].empty),
+        initial,
     };
     if is(flag::FINAL) {
-        if array && !empty {
-            return Some(if abroad {
-                ("MS_MUTABLE_ARRAY", if primitive { 2 } else { 1 })
-            } else {
-                (protect, 2)
-            });
+        return shared.constant();
+    }
+    let changed = accesses.iter().any(|access| access.store && !initializes(access));
+    Some(shared.variable(changed))
+}
+
+/// A static field other classes can reach.
+struct Shared<'s> {
+    index: &'s TypeIndex,
+    info: &'s ClassInfo,
+    declared: &'s Field,
+    /// Code of another package uses it.
+    abroad: bool,
+    /// An array that is not known to be empty.
+    filled: bool,
+    /// The stores that initialize it.
+    initial: Vec<&'s Write>,
+}
+
+impl Shared<'_> {
+    fn is_array(&self) -> bool {
+        matches!(self.declared.kind, Type::Array(_))
+    }
+
+    fn is_table(&self) -> bool {
+        self.declared.kind.name() == "java.util.Hashtable"
+    }
+
+    fn holds_primitives(&self) -> bool {
+        let mut element = &self.declared.kind;
+        while let Type::Array(inner) = element {
+            element = inner;
         }
-        if table {
-            return Some(if abroad {
-                ("MS_MUTABLE_HASHTABLE", 2)
-            } else if info.is_interface {
-                (protect, 2)
-            } else {
-                ("MS_MUTABLE_COLLECTION_PKGPROTECT", 2)
-            });
-        }
-        let collection = matches!(declared.kind, Type::Class(..))
+        matches!(element, Type::Primitive(_))
+    }
+
+    fn holds_collection(&self) -> bool {
+        matches!(self.declared.kind, Type::Class(..))
             && ["java.util.Collection", "java.util.Map"]
                 .iter()
-                .any(|of| index.is_subtype(&declared.kind.name(), of))
-            && initial.iter().any(|write| write.collection);
-        return collection.then_some(if abroad {
+                .any(|of| self.index.is_subtype(&self.declared.kind.name(), of))
+            && self.initial.iter().any(|write| write.collection)
+    }
+
+    /// What is wrong with a final field. Code of another package can reach the field; for a constant of an
+    /// interface the same package gets it moved out instead of made package protected.
+    fn constant(&self) -> Option<(&'static str, u8)> {
+        let interface = self.info.is_interface;
+        if self.filled {
+            return Some(match (self.abroad, interface) {
+                (true, _) => ("MS_MUTABLE_ARRAY", if self.holds_primitives() { 2 } else { 1 }),
+                (false, true) => ("MS_OOI_PKGPROTECT", 2),
+                (false, false) => ("MS_PKGPROTECT", 2),
+            });
+        }
+        let known_abroad = if self.is_table() {
+            ("MS_MUTABLE_HASHTABLE", 2)
+        } else if self.holds_collection() {
             ("MS_MUTABLE_COLLECTION", 1)
-        } else if info.is_interface {
-            (protect, 2)
         } else {
-            ("MS_MUTABLE_COLLECTION_PKGPROTECT", 2)
-        });
+            return None;
+        };
+        Some(match (self.abroad, interface) {
+            (true, _) => known_abroad,
+            (false, true) => ("MS_OOI_PKGPROTECT", 2),
+            (false, false) => ("MS_MUTABLE_COLLECTION_PKGPROTECT", 2),
+        })
     }
-    let exposed = (array && !empty) || table;
-    // Non-final, so the exposed kinds are priority 1 once another package reaches them.
-    let abroad_kind = if array {
-        "MS_MUTABLE_ARRAY"
-    } else {
-        "MS_MUTABLE_HASHTABLE"
-    };
-    if stores.iter().any(|write| !initializes(write)) {
-        return Some(if !abroad {
-            ("MS_PKGPROTECT", 2)
-        } else if array || table {
-            (abroad_kind, 1)
+
+    /// What is wrong with a field that is not final, so the exposed kinds are priority 1 once another package
+    /// reaches them. `changed` says code outside the initializers stores into it.
+    fn variable(&self, changed: bool) -> (&'static str, u8) {
+        let exposed = if self.is_array() {
+            "MS_MUTABLE_ARRAY"
         } else {
-            ("MS_CANNOT_BE_FINAL", 2)
-        });
-    }
-    if exposed {
-        return Some(if abroad {
-            (abroad_kind, 1)
+            "MS_MUTABLE_HASHTABLE"
+        };
+        let object = if matches!(self.declared.kind, Type::Class(..)) {
+            1
         } else {
-            ("MS_FINAL_PKGPROTECT", 2)
-        });
+            2
+        };
+        if changed {
+            return match (self.abroad, self.is_array() || self.is_table()) {
+                (false, _) => ("MS_PKGPROTECT", 2),
+                (true, true) => (exposed, 1),
+                (true, false) => ("MS_CANNOT_BE_FINAL", 2),
+            };
+        }
+        match (self.filled || self.is_table(), self.abroad) {
+            (true, true) => (exposed, 1),
+            (true, false) => ("MS_FINAL_PKGPROTECT", 2),
+            (false, _) if self.initial.len() > 1 => ("MS_SHOULD_BE_REFACTORED_TO_BE_FINAL", object),
+            (false, _) => ("MS_SHOULD_BE_FINAL", object),
+        }
     }
-    let object = matches!(declared.kind, Type::Class(..));
-    if initial.len() > 1 {
-        return Some(("MS_SHOULD_BE_REFACTORED_TO_BE_FINAL", if object { 1 } else { 2 }));
-    }
-    Some(("MS_SHOULD_BE_FINAL", if object { 1 } else { 2 }))
 }

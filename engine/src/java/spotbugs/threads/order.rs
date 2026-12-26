@@ -254,31 +254,7 @@ impl<'a> Code<'_, 'a> {
                     self.statement(otherwise);
                 }
             }
-            "while_statement" | "do_statement" | "for_statement" | "enhanced_for_statement" => {
-                let mut cursor = node.walk();
-                let init: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
-                for part in init {
-                    if part.kind() == "local_variable_declaration" {
-                        self.statement(part);
-                    } else {
-                        self.effect(part);
-                    }
-                }
-                self.value_of(field("value"));
-                self.push(Op::Forget);
-                if node.kind() != "do_statement" {
-                    self.value_of(field("condition"));
-                    self.push(Op::Forget);
-                }
-                self.statement_of(field("body"));
-                let mut cursor = node.walk();
-                let update: Vec<Node> = node.children_by_field_name("update", &mut cursor).collect();
-                update.into_iter().for_each(|part| self.effect(part));
-                if node.kind() == "do_statement" {
-                    self.value_of(field("condition"));
-                }
-                self.push(Op::Forget);
-            }
+            "while_statement" | "do_statement" | "for_statement" | "enhanced_for_statement" => self.looped(node),
             "return_statement" | "throw_statement" | "yield_statement" => {
                 self.value_of(node.named_child(0).filter(|part| !part.kind().ends_with("comment")));
                 self.push(Op::Forget);
@@ -295,22 +271,51 @@ impl<'a> Code<'_, 'a> {
             }
             ";" | "empty_statement" | "line_comment" | "block_comment" => {}
             kind if TYPE_DECLARATIONS.contains(&kind) => {}
-            _ => {
-                self.push(Op::Forget);
-                for part in named_children(node) {
-                    if part.kind().ends_with("statement") || part.kind() == "block" {
-                        self.statement(part);
-                    } else if matches!(
-                        part.kind(),
-                        "catch_clause" | "finally_clause" | "resource_specification" | "switch_block"
-                    ) {
-                        self.nested(part);
-                    } else if !part.kind().ends_with("comment") && part.kind() != "identifier" {
-                        self.value(part);
-                    }
-                    self.push(Op::Forget);
-                }
+            _ => self.other_statement(node),
+        }
+    }
+
+    fn looped(&mut self, node: Node<'a>) {
+        let field = |name: &str| node.child_by_field_name(name);
+        let mut cursor = node.walk();
+        let init: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
+        for part in init {
+            if part.kind() == "local_variable_declaration" {
+                self.statement(part);
+            } else {
+                self.effect(part);
             }
+        }
+        self.value_of(field("value"));
+        self.push(Op::Forget);
+        if node.kind() != "do_statement" {
+            self.value_of(field("condition"));
+            self.push(Op::Forget);
+        }
+        self.statement_of(field("body"));
+        let mut cursor = node.walk();
+        let update: Vec<Node> = node.children_by_field_name("update", &mut cursor).collect();
+        update.into_iter().for_each(|part| self.effect(part));
+        if node.kind() == "do_statement" {
+            self.value_of(field("condition"));
+        }
+        self.push(Op::Forget);
+    }
+
+    fn other_statement(&mut self, node: Node<'a>) {
+        self.push(Op::Forget);
+        for part in named_children(node) {
+            if part.kind().ends_with("statement") || part.kind() == "block" {
+                self.statement(part);
+            } else if matches!(
+                part.kind(),
+                "catch_clause" | "finally_clause" | "resource_specification" | "switch_block"
+            ) {
+                self.nested(part);
+            } else if !part.kind().ends_with("comment") && part.kind() != "identifier" {
+                self.value(part);
+            }
+            self.push(Op::Forget);
         }
     }
 

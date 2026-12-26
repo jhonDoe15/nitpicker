@@ -101,42 +101,9 @@ impl<'c, 'a> Code<'c, 'a> {
                 let update: Vec<Node> = node.children_by_field_name("update", &mut cursor).collect();
                 self.looped(node, field("condition"), &init, &update);
             }
-            "do_statement" => {
-                let (end, next) = (self.label(), self.label());
-                self.frames.push(Frame::Jumps(None, end, Some(next)));
-                self.statement_of(field("body"));
-                self.frames.pop();
-                self.place(next);
-                if let Some(true) = folds::fixed(self.context, field("condition")) {
-                    self.push(Op::Goto(AWAY));
-                } else {
-                    self.value_of(field("condition"));
-                    self.push(Op::Other);
-                }
-                self.place(end);
-            }
-            "enhanced_for_statement" => {
-                let (end, next) = (self.label(), self.label());
-                self.push(Op::Kill);
-                self.frames.push(Frame::Jumps(None, end, Some(next)));
-                self.statement_of(field("body"));
-                self.frames.pop();
-                self.place(next);
-                self.push(Op::Other);
-                self.push(Op::Goto(AWAY));
-                self.place(end);
-            }
-            "labeled_statement" => {
-                let name = node.named_child(0).map(|name| self.context.text(name).to_string());
-                let end = self.label();
-                self.frames.push(Frame::Jumps(name, end, None));
-                named_children(node)
-                    .into_iter()
-                    .skip(1)
-                    .for_each(|part| self.statement(part));
-                self.frames.pop();
-                self.place(end);
-            }
+            "do_statement" => self.repeat(node),
+            "enhanced_for_statement" => self.each(field("body")),
+            "labeled_statement" => self.labeled(node),
             "synchronized_statement" => self.guarded(node.named_child(0), field("body")),
             "try_statement" => self.attempt(node),
             "try_with_resources_statement" => {
@@ -144,16 +111,7 @@ impl<'c, 'a> Code<'c, 'a> {
                 self.statement_of(field("body"));
                 self.push(Op::Kill);
             }
-            "return_statement" => {
-                if let Some(value) = node.named_child(0) {
-                    self.value(value);
-                    self.unwind(0);
-                    self.push(Op::Other);
-                } else {
-                    self.unwind(0);
-                    self.push(Op::Return);
-                }
-            }
+            "return_statement" => self.returned(node.named_child(0)),
             "break_statement" | "continue_statement" => self.jump(node),
             "throw_statement" => {
                 self.value_of(node.named_child(0));
@@ -168,6 +126,57 @@ impl<'c, 'a> Code<'c, 'a> {
             ";" | "empty_statement" | "line_comment" | "block_comment" => {}
             kind if TYPE_DECLARATIONS.contains(&kind) => {}
             _ => self.push(Op::Kill),
+        }
+    }
+
+    fn repeat(&mut self, node: Node<'a>) {
+        let condition = node.child_by_field_name("condition");
+        let (end, next) = (self.label(), self.label());
+        self.frames.push(Frame::Jumps(None, end, Some(next)));
+        self.statement_of(node.child_by_field_name("body"));
+        self.frames.pop();
+        self.place(next);
+        if let Some(true) = folds::fixed(self.context, condition) {
+            self.push(Op::Goto(AWAY));
+        } else {
+            self.value_of(condition);
+            self.push(Op::Other);
+        }
+        self.place(end);
+    }
+
+    fn each(&mut self, body: Option<Node<'a>>) {
+        let (end, next) = (self.label(), self.label());
+        self.push(Op::Kill);
+        self.frames.push(Frame::Jumps(None, end, Some(next)));
+        self.statement_of(body);
+        self.frames.pop();
+        self.place(next);
+        self.push(Op::Other);
+        self.push(Op::Goto(AWAY));
+        self.place(end);
+    }
+
+    fn labeled(&mut self, node: Node<'a>) {
+        let name = node.named_child(0).map(|name| self.context.text(name).to_string());
+        let end = self.label();
+        self.frames.push(Frame::Jumps(name, end, None));
+        named_children(node)
+            .into_iter()
+            .skip(1)
+            .for_each(|part| self.statement(part));
+        self.frames.pop();
+        self.place(end);
+    }
+
+    fn returned(&mut self, value: Option<Node<'a>>) {
+        if let Some(value) = value {
+            self.value(value);
+            self.unwind(0);
+            self.push(Op::Other);
+        } else {
+            self.unwind(0);
+            self.push(Op::Return);
         }
     }
 

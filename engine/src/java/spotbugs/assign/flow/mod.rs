@@ -133,53 +133,20 @@ impl<'c, 'a> Walk<'c, 'a> {
                 self.statements(&named_children(node), Some(state))
             }
             "field_declaration" => {
-                for declarator in crate::java::helpers::declarators(node) {
-                    let Some(value) = declarator.child_by_field_name("value") else {
-                        continue;
-                    };
-                    let kept = self.expression(value, &mut state);
-                    let declared = node
-                        .child_by_field_name("type")
-                        .and_then(|kind| self.context.resolver.type_node(kind));
-                    self.convert(value, declared.as_ref());
-                    let name = declarator
-                        .child_by_field_name("name")
-                        .map_or_default(|name| self.context.text(name).to_string());
-                    self.initialized(declarator, name, kept);
-                }
+                self.fields(node, &mut state);
                 Some(state)
             }
             "expression_statement" | "local_variable_declaration" | "explicit_constructor_invocation" => {
                 self.expression(node, &mut state);
                 Some(state)
             }
-            "if_statement" => {
-                match self.constant(field("condition")) {
-                    Some(true) => return field("consequence").and_then(|part| self.statement(part, Some(state))),
-                    Some(false) => {
-                        return field("alternative")
-                            .map_or(Some(state.clone()), |part| self.statement(part, Some(state)));
-                    }
-                    None => {}
-                }
-                self.condition(field("condition"), &mut state);
-                let then = field("consequence").and_then(|part| self.statement(part, Some(state.clone())));
-                let otherwise = match field("alternative") {
-                    Some(part) => self.statement(part, Some(state)),
-                    None => Some(state),
-                };
-                merge(then, otherwise, &self.numbers)
-            }
+            "if_statement" => self.branch(node, state),
             "while_statement" | "for_statement" | "enhanced_for_statement" | "do_statement" => self.looped(node, state),
             "labeled_statement" => {
-                let label = named_children(node)
-                    .into_iter()
-                    .find(|part| part.kind() == "identifier")
-                    .map(|part| self.context.text(part).to_string());
                 let body = named_children(node)
                     .into_iter()
                     .rfind(|part| part.kind() != "identifier");
-                self.targeted(label, false, |walk| {
+                self.targeted(self.label(node), false, |walk| {
                     body.and_then(|body| walk.statement(body, Some(state)))
                 })
             }
@@ -207,30 +174,11 @@ impl<'c, 'a> Walk<'c, 'a> {
                 None
             }
             "break_statement" => {
-                let label = named_children(node)
-                    .into_iter()
-                    .find(|part| part.kind() == "identifier")
-                    .map(|part| self.context.text(part).to_string());
-                self.leave(label.as_deref(), false, state);
+                self.leave(self.label(node).as_deref(), false, state);
                 None
             }
             "continue_statement" => {
-                let label = named_children(node)
-                    .into_iter()
-                    .find(|part| part.kind() == "identifier")
-                    .map(|part| self.context.text(part).to_string());
-                let target = self
-                    .targets
-                    .iter_mut()
-                    .rev()
-                    .find(|target| match (&target.looping, &label) {
-                        (Some(_), None) => true,
-                        (Some(own), Some(label)) => own.as_deref() == Some(label),
-                        _ => false,
-                    });
-                if let Some(target) = target {
-                    target.continues.push(Some(state));
-                }
+                self.continued(self.label(node).as_deref(), state);
                 None
             }
             "assert_statement" => {
@@ -247,6 +195,65 @@ impl<'c, 'a> Walk<'c, 'a> {
                 self.expression(node, &mut state);
                 Some(state)
             }
+        }
+    }
+
+    fn fields(&mut self, node: Node<'a>, state: &mut State) {
+        for declarator in crate::java::helpers::declarators(node) {
+            let Some(value) = declarator.child_by_field_name("value") else {
+                continue;
+            };
+            let kept = self.expression(value, state);
+            let declared = node
+                .child_by_field_name("type")
+                .and_then(|kind| self.context.resolver.type_node(kind));
+            self.convert(value, declared.as_ref());
+            let name = declarator
+                .child_by_field_name("name")
+                .map_or_default(|name| self.context.text(name).to_string());
+            self.initialized(declarator, name, kept);
+        }
+    }
+
+    fn branch(&mut self, node: Node<'a>, mut state: State) -> Option<State> {
+        let field = |name: &str| node.child_by_field_name(name);
+        match self.constant(field("condition")) {
+            Some(true) => return field("consequence").and_then(|part| self.statement(part, Some(state))),
+            Some(false) => {
+                return field("alternative").map_or(Some(state.clone()), |part| self.statement(part, Some(state)));
+            }
+            None => {}
+        }
+        self.condition(field("condition"), &mut state);
+        let then = field("consequence").and_then(|part| self.statement(part, Some(state.clone())));
+        let otherwise = match field("alternative") {
+            Some(part) => self.statement(part, Some(state)),
+            None => Some(state),
+        };
+        merge(then, otherwise, &self.numbers)
+    }
+
+    /// The label a statement carries or names.
+    fn label(&self, node: Node) -> Option<String> {
+        named_children(node)
+            .into_iter()
+            .find(|part| part.kind() == "identifier")
+            .map(|part| self.context.text(part).to_string())
+    }
+
+    /// A `continue`, of the loop with this label if there is one.
+    fn continued(&mut self, label: Option<&str>, state: State) {
+        let target = self
+            .targets
+            .iter_mut()
+            .rev()
+            .find(|target| match (&target.looping, label) {
+                (Some(_), None) => true,
+                (Some(own), Some(label)) => own.as_deref() == Some(label),
+                _ => false,
+            });
+        if let Some(target) = target {
+            target.continues.push(Some(state));
         }
     }
 

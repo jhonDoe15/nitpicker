@@ -102,88 +102,132 @@ pub fn run<'a>(context: &Context<'a>, layout: &Layout<'a>, cfg: &Cfg<'a>) -> Liv
                 .collect()
         })
         .collect();
+    let leaves = leaving(context, cfg, &events);
     let count = cfg.blocks.len();
-    let mut live = vec![Bits::of(size); count];
-    let mut reach = vec![Bits::of(size); count];
-    let out = |block: usize, live: &[Bits], reach: &[Bits]| {
-        let (mut now, mut ahead) = (Bits::of(size), Bits::of(size));
-        for next in successors(cfg, block) {
-            now.add(&live[next]);
-            ahead.add(&reach[next]);
-        }
-        (now, ahead)
+    let mut slots = Slots {
+        cfg,
+        events,
+        leaves,
+        live: vec![Bits::of(size); count],
+        reach: vec![Bits::of(size); count],
+        size,
     };
+    slots.settle();
+    Live {
+        fates: slots.fates(),
+        entry: slots.live.first().cloned().unwrap_or_default(),
+    }
+}
+
+/// The blocks from which the method can end: by returning or, where a step throws, from there.
+fn leaving(context: &Context, cfg: &Cfg, events: &[Vec<Event>]) -> Vec<bool> {
+    let count = cfg.blocks.len();
     let mut before = vec![Vec::new(); count];
     for (from, steps) in events.iter().enumerate() {
-        let handlers = steps.iter().flat_map(|step| step.handlers.iter().copied());
-        successors(cfg, from)
-            .into_iter()
-            .chain(handlers)
-            .for_each(|to| before[to].push(from));
+        for to in after(cfg, from, steps) {
+            before[to].push(from);
+        }
     }
     let mut ends: Vec<usize> = (0..count)
         .filter(|block| matches!(cfg.blocks[*block].exit, Exit::End))
         .collect();
-    let mut leaves = reaching(&before, &ends);
-    let throwing = (0..count).filter(|block| {
+    let leaves = reaching(&before, &ends);
+    let returning = ends.len();
+    ends.extend((0..count).filter(|block| {
         !leaves[*block]
             && cfg.blocks[*block]
                 .steps
                 .iter()
                 .any(|step| throws(context, *step).is_some())
-    });
-    let before_count = ends.len();
-    ends.extend(throwing);
-    if ends.len() > before_count {
-        leaves = reaching(&before, &ends);
+    }));
+    if ends.len() > returning {
+        reaching(&before, &ends)
+    } else {
+        leaves
     }
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for block in (0..count).rev().filter(|block| leaves[*block]) {
-            let (mut now, mut ahead) = out(block, &live, &reach);
-            events[block]
-                .iter()
-                .rev()
-                .for_each(|step| backward(step, &mut now, &mut ahead, &live, &reach));
-            if now != live[block] || ahead != reach[block] {
-                (live[block], reach[block], changed) = (now, ahead, true);
+}
+
+/// The blocks that can run right after a block, the handlers of its steps among them.
+fn after(cfg: &Cfg, block: usize, steps: &[Event]) -> Vec<usize> {
+    let handlers = steps.iter().flat_map(|step| step.handlers.iter().copied());
+    successors(cfg, block).into_iter().chain(handlers).collect()
+}
+
+/// What each block knows of the slots at its start.
+struct Slots<'c, 'a> {
+    cfg: &'c Cfg<'a>,
+    events: Vec<Vec<Event>>,
+    leaves: Vec<bool>,
+    /// The slots whose value may be read.
+    live: Vec<Bits>,
+    /// The slots something later may write.
+    reach: Vec<Bits>,
+    size: usize,
+}
+
+impl<'a> Slots<'_, 'a> {
+    /// What is known at the end of a block.
+    fn out(&self, block: usize) -> (Bits, Bits) {
+        let (mut now, mut ahead) = (Bits::of(self.size), Bits::of(self.size));
+        for next in successors(self.cfg, block) {
+            now.add(&self.live[next]);
+            ahead.add(&self.reach[next]);
+        }
+        (now, ahead)
+    }
+
+    fn settle(&mut self) {
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for block in (0..self.events.len()).rev() {
+                if !self.leaves[block] {
+                    continue;
+                }
+                let (mut now, mut ahead) = self.out(block);
+                for step in self.events[block].iter().rev() {
+                    backward(step, &mut now, &mut ahead, &self.live, &self.reach);
+                }
+                if now != self.live[block] || ahead != self.reach[block] {
+                    (self.live[block], self.reach[block], changed) = (now, ahead, true);
+                }
             }
         }
     }
-    let mut fates: HashMap<usize, Fate<'a>> = HashMap::new();
-    let (mut reached, mut pending) = (vec![false; count], vec![0]);
-    while let Some(block) = pending.pop() {
-        if !std::mem::replace(&mut reached[block], true) {
-            pending.extend(
-                successors(cfg, block)
-                    .into_iter()
-                    .chain(events[block].iter().flat_map(|step| step.handlers.iter().copied())),
-            );
-        }
-    }
-    for block in (0..count).filter(|block| reached[*block]) {
-        let (mut now, mut ahead) = out(block, &live, &reach);
-        for (position, step) in events[block].iter().enumerate().rev() {
-            for (slot, store) in &step.writes {
-                let Some(var) = store else { continue };
-                let read = leaves[block] && (now.has(*slot) || step.after.contains(slot));
-                let node = cfg.blocks[block].steps[position];
-                let fate = fates.entry(node.id()).or_insert(Fate {
-                    node,
-                    var: *var,
-                    dead: false,
-                    killed: false,
-                });
-                fate.dead |= !read;
-                fate.killed |= leaves[block] && ahead.has(*slot);
+
+    fn reached(&self) -> Vec<bool> {
+        let (mut reached, mut pending) = (vec![false; self.events.len()], vec![0]);
+        while let Some(block) = pending.pop() {
+            if !std::mem::replace(&mut reached[block], true) {
+                pending.extend(after(self.cfg, block, &self.events[block]));
             }
-            backward(step, &mut now, &mut ahead, &live, &reach);
         }
+        reached
     }
-    Live {
-        fates,
-        entry: live.first().cloned().unwrap_or_default(),
+
+    fn fates(&self) -> HashMap<usize, Fate<'a>> {
+        let mut fates: HashMap<usize, Fate<'a>> = HashMap::new();
+        let reached = self.reached();
+        for block in (0..reached.len()).filter(|block| reached[*block]) {
+            let (mut now, mut ahead) = self.out(block);
+            for (position, step) in self.events[block].iter().enumerate().rev() {
+                let node = self.cfg.blocks[block].steps[position];
+                for (slot, store) in &step.writes {
+                    let Some(var) = store else { continue };
+                    let read = self.leaves[block] && (now.has(*slot) || step.after.contains(slot));
+                    let fate = fates.entry(node.id()).or_insert(Fate {
+                        node,
+                        var: *var,
+                        dead: false,
+                        killed: false,
+                    });
+                    fate.dead |= !read;
+                    fate.killed |= self.leaves[block] && ahead.has(*slot);
+                }
+                backward(step, &mut now, &mut ahead, &self.live, &self.reach);
+            }
+        }
+        fates
     }
 }
 

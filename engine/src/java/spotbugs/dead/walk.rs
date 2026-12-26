@@ -1,9 +1,76 @@
 //! The walk over the statements and expressions javac gives slots of their own: loops over arrays and
 //! collections, `try` with its resources and handlers, `switch`, and the classes and lambdas inside a method.
+use super::super::Context;
 use super::slots::{Kind, Walker};
-use crate::engine::source::{children, named_children};
+use crate::engine::source::{children, named_children, parent};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
+
+/// A name declared inside a class or lambda and the bytes where it can be used.
+struct Shown<'a> {
+    name: &'a str,
+    range: std::ops::Range<usize>,
+}
+
+/// The parameters of a lambda written without types.
+fn untyped_parameters(lambda: Node) -> Vec<Node> {
+    match lambda.child_by_field_name("parameters") {
+        Some(single) if single.kind() == "identifier" => vec![single],
+        Some(list) if list.kind() == "inferred_parameters" => named_children(list)
+            .into_iter()
+            .filter(|inner| inner.kind() == "identifier")
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The names a node declares and where they can be used.
+fn introduced<'c>(context: &'c Context, part: Node) -> Vec<Shown<'c>> {
+    let holder = parent(part);
+    let mut start = 0;
+    let (names, scope) = match part.kind() {
+        "variable_declarator" => {
+            let local = holder.is_some_and(|holder| holder.kind() == "local_variable_declaration");
+            if local {
+                start = part.start_byte();
+            }
+            let names: Vec<Node> = part.child_by_field_name("name").into_iter().collect();
+            (names, holder.and_then(parent))
+        }
+        "formal_parameter" | "spread_parameter" => {
+            let name = part.child_by_field_name("name").or_else(|| {
+                children(part)
+                    .into_iter()
+                    .find(|inner| inner.kind() == "variable_declarator")
+                    .and_then(|inner| inner.child_by_field_name("name"))
+            });
+            (name.into_iter().collect(), holder.and_then(parent))
+        }
+        "lambda_expression" => (untyped_parameters(part), Some(part)),
+        "catch_formal_parameter" => (part.child_by_field_name("name").into_iter().collect(), holder),
+        kind @ ("enhanced_for_statement"
+        | "resource"
+        | "instanceof_expression"
+        | "type_pattern"
+        | "record_pattern_component") => {
+            start = part.start_byte();
+            let name = if matches!(kind, "type_pattern" | "record_pattern_component") {
+                children(part).into_iter().rfind(|inner| inner.kind() == "identifier")
+            } else {
+                part.child_by_field_name("name")
+            };
+            let scope = crate::engine::source::ancestor(part, &["block", "lambda_expression"]);
+            (name.into_iter().collect(), scope)
+        }
+        _ => return Vec::new(),
+    };
+    let Some(scope) = scope else { return Vec::new() };
+    let shown = |name| Shown {
+        name: context.text(name),
+        range: start.max(scope.start_byte())..scope.end_byte(),
+    };
+    names.into_iter().map(shown).collect()
+}
 
 impl<'a> Walker<'_, 'a> {
     pub(super) fn each(&mut self, node: Node<'a>) {
@@ -49,91 +116,94 @@ impl<'a> Walker<'_, 'a> {
                 .into_iter()
                 .filter(|part| part.kind() == "resource")
             {
-                let value = resource.child_by_field_name("value");
-                let ty = resource
-                    .child_by_field_name("type")
-                    .and_then(|written| self.context.resolver.type_node(written));
-                if let Some(name) = resource.child_by_field_name("name") {
-                    let index = self.declare(resource, name, ty, Kind::Resource);
-                    self.scope.pop();
-                    if let Some(value) = value {
-                        self.expression(value);
-                    }
-                    self.scope.push((self.layout.vars[index].name.clone(), Some(index)));
-                    let slot = self.layout.vars[index].slot;
-                    self.count(slot, false);
-                } else {
-                    let parts = named_children(resource);
-                    for part in &parts {
-                        self.expression(*part);
-                    }
-                    let copy = self.hide(1);
-                    self.count(copy[0], false);
-                    if let Some(last) = parts.last() {
-                        self.layout.hidden.insert(last.id(), copy);
-                    }
-                }
+                self.resource(resource);
             }
         }
-        node.child_by_field_name("body")
-            .into_iter()
-            .for_each(|body| self.scoped(body));
+        let body = node.child_by_field_name("body");
+        body.into_iter().for_each(|body| self.scoped(body));
         self.next = next;
         self.scope.truncate(depth);
         for clause in &clauses {
-            let parameter = children(*clause)
-                .into_iter()
-                .find(|part| part.kind() == "catch_formal_parameter");
-            let name = parameter.and_then(|parameter| parameter.child_by_field_name("name"));
-            if let (Some(parameter), Some(name)) = (parameter, name) {
-                let ty = children(parameter)
-                    .into_iter()
-                    .find(|part| part.kind() == "catch_type")
-                    .and_then(|written| {
-                        let first = named_children(written).into_iter().next()?;
-                        self.context.resolver.type_node(first)
-                    });
-                let index = self.declare(parameter, name, ty, Kind::Catch);
-                let slot = self.layout.vars[index].slot;
-                self.count(slot, false);
-            }
-            clause
-                .child_by_field_name("body")
-                .into_iter()
-                .for_each(|body| self.scoped(body));
+            self.caught(*clause);
             self.next = next;
             self.scope.truncate(depth);
         }
         if let Some(last) = children(node).into_iter().find(|part| part.kind() == "finally_clause") {
-            let times = self.times;
-            let body = node.child_by_field_name("body");
-            let ends = body
-                .into_iter()
-                .chain(clauses.iter().filter_map(|clause| clause.child_by_field_name("body")));
-            let copies: u32 = ends
-                .map(|end| u32::from(super::slots::completes(end)) + exits(end))
-                .sum();
-            self.times *= 1 + copies;
-            // A `return` with a value, when nothing else enters the `finally` body, is stored in a temporary first:
-            // the only copy of the body javac then lays out (besides the handler's) starts one slot later.
-            let held = body
-                .into_iter()
-                .chain(clauses.iter().filter_map(|clause| clause.child_by_field_name("body")))
-                .any(valued_return)
-                && !body
-                    .into_iter()
-                    .chain(clauses.iter().filter_map(|clause| clause.child_by_field_name("body")))
-                    .any(super::slots::completes);
-            let before = self.next;
-            if held {
-                self.hide(1);
-            }
-            for body in named_children(last) {
-                self.scoped(body);
-            }
-            self.next = before;
-            self.times = times;
+            let handled = clauses.iter().filter_map(|clause| clause.child_by_field_name("body"));
+            let ends: Vec<Node> = body.into_iter().chain(handled).collect();
+            self.finally(last, &ends);
         }
+    }
+
+    fn resource(&mut self, resource: Node<'a>) {
+        let Some(name) = resource.child_by_field_name("name") else {
+            let parts = named_children(resource);
+            for part in &parts {
+                self.expression(*part);
+            }
+            let copy = self.hide(1);
+            self.count(copy[0], false);
+            if let Some(last) = parts.last() {
+                self.layout.hidden.insert(last.id(), copy);
+            }
+            return;
+        };
+        let ty = resource
+            .child_by_field_name("type")
+            .and_then(|written| self.context.resolver.type_node(written));
+        let index = self.declare(resource, name, ty, Kind::Resource);
+        self.scope.pop();
+        if let Some(value) = resource.child_by_field_name("value") {
+            self.expression(value);
+        }
+        self.scope.push((self.layout.vars[index].name.clone(), Some(index)));
+        let slot = self.layout.vars[index].slot;
+        self.count(slot, false);
+    }
+
+    fn caught(&mut self, clause: Node<'a>) {
+        let parameter = children(clause)
+            .into_iter()
+            .find(|part| part.kind() == "catch_formal_parameter");
+        let name = parameter.and_then(|parameter| parameter.child_by_field_name("name"));
+        if let (Some(parameter), Some(name)) = (parameter, name) {
+            let ty = children(parameter)
+                .into_iter()
+                .find(|part| part.kind() == "catch_type")
+                .and_then(|written| {
+                    let first = named_children(written).into_iter().next()?;
+                    self.context.resolver.type_node(first)
+                });
+            let index = self.declare(parameter, name, ty, Kind::Catch);
+            let slot = self.layout.vars[index].slot;
+            self.count(slot, false);
+        }
+        clause
+            .child_by_field_name("body")
+            .into_iter()
+            .for_each(|body| self.scoped(body));
+    }
+
+    /// A `finally` clause after a `try` and handlers with these bodies: javac lays it out once per way out.
+    fn finally(&mut self, clause: Node<'a>, ends: &[Node<'a>]) {
+        let times = self.times;
+        let copies: u32 = ends
+            .iter()
+            .map(|end| u32::from(super::slots::completes(*end)) + exits(*end))
+            .sum();
+        self.times *= 1 + copies;
+        // A `return` with a value, when nothing else enters the `finally` body, is stored in a temporary first:
+        // the only copy of the body javac then lays out (besides the handler's) starts one slot later.
+        let held = ends.iter().copied().any(valued_return) && !ends.iter().copied().any(super::slots::completes);
+        let before = self.next;
+        if held {
+            self.hide(1);
+        }
+        for body in named_children(clause) {
+            self.scoped(body);
+        }
+        self.next = before;
+        self.times = times;
     }
 
     pub(super) fn switch(&mut self, node: Node<'a>) {
@@ -205,92 +275,21 @@ impl<'a> Walker<'_, 'a> {
     /// A class body inside the method: its names shadow the method's, and what it reads of the method's
     /// variables are reads where the class is made.
     pub(super) fn foreign(&mut self, node: Node<'a>) {
-        let mut declared: Vec<(String, usize, usize, usize)> = Vec::new();
         let context = self.context;
+        let mut declared: Vec<Shown> = Vec::new();
+        let mut used = Vec::new();
         crate::engine::source::walk(node, |part| {
-            let holder = crate::engine::source::parent(part);
-            let mut add = |name: Node, scope: Option<Node>, start: usize| {
-                if let Some(scope) = scope {
-                    declared.push((
-                        context.text(name).to_string(),
-                        scope.start_byte(),
-                        scope.end_byte(),
-                        start,
-                    ));
-                }
-            };
-            match part.kind() {
-                "variable_declarator" => {
-                    let statement = holder.filter(|holder| holder.kind() == "local_variable_declaration");
-                    let scope = statement
-                        .and_then(crate::engine::source::parent)
-                        .or_else(|| holder.and_then(crate::engine::source::parent));
-                    let start = if statement.is_some() { part.start_byte() } else { 0 };
-                    part.child_by_field_name("name")
-                        .into_iter()
-                        .for_each(|name| add(name, scope, start));
-                }
-                "formal_parameter" | "spread_parameter" => {
-                    let name = part.child_by_field_name("name").or_else(|| {
-                        children(part)
-                            .into_iter()
-                            .find(|inner| inner.kind() == "variable_declarator")
-                            .and_then(|inner| inner.child_by_field_name("name"))
-                    });
-                    if let Some(name) = name {
-                        add(name, holder.and_then(crate::engine::source::parent), 0);
-                    }
-                }
-                "lambda_expression" => {
-                    let listed = part.child_by_field_name("parameters");
-                    let names: Vec<Node> = match listed {
-                        Some(single) if single.kind() == "identifier" => vec![single],
-                        Some(list) if list.kind() == "inferred_parameters" => named_children(list)
-                            .into_iter()
-                            .filter(|inner| inner.kind() == "identifier")
-                            .collect(),
-                        _ => Vec::new(),
-                    };
-                    for name in names {
-                        add(name, Some(part), 0);
-                    }
-                }
-                "catch_formal_parameter" => part
-                    .child_by_field_name("name")
-                    .into_iter()
-                    .for_each(|name| add(name, holder, 0)),
-                "enhanced_for_statement"
-                | "resource"
-                | "instanceof_expression"
-                | "type_pattern"
-                | "record_pattern_component" => {
-                    let pattern = matches!(part.kind(), "type_pattern" | "record_pattern_component");
-                    let last = || children(part).into_iter().rfind(|inner| inner.kind() == "identifier");
-                    let name = if pattern {
-                        last()
-                    } else {
-                        part.child_by_field_name("name")
-                    };
-                    let scope = crate::engine::source::ancestor(part, &["block", "lambda_expression"]);
-                    if let Some(name) = name {
-                        add(name, scope, part.start_byte());
-                    }
-                }
-                _ => {}
-            }
-        });
-        let mut found = Vec::new();
-        crate::engine::source::walk(node, |part| {
+            declared.extend(introduced(context, part));
             if part.kind() == "identifier" && crate::java::javac::locals::is_use(part) {
-                found.push(part);
+                used.push(part);
             }
         });
-        for part in found {
+        for part in used {
             let name = self.context.text(part);
             let at = part.start_byte();
             if declared
                 .iter()
-                .any(|(known, from, to, start)| known == name && *from <= at && at < *to && *start <= at)
+                .any(|shown| shown.name == name && shown.range.contains(&at))
             {
                 continue;
             }

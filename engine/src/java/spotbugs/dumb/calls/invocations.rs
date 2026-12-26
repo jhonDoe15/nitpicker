@@ -185,176 +185,164 @@ pub fn check<'a>(context: &Context<'a>, own: &str, node: Node<'a>, label: &str, 
     if !context.wants(PATTERNS) {
         return;
     }
-    let listed = arguments(node);
-    let mut add = |pattern, priority, line, message: String, place: Option<String>, arguments: Vec<String>| {
-        found.add(Found {
+    let invocation = Invocation {
+        context,
+        own,
+        node,
+        label,
+    };
+    let problem = match node.kind() {
+        "object_creation_expression" => invocation.created(),
+        "method_invocation" => invocation.called(),
+        _ => None,
+    };
+    if let Some(problem) = problem {
+        found.add(problem);
+    }
+}
+
+/// One call in the method or initializer with this label.
+struct Invocation<'c, 'a> {
+    context: &'c Context<'a>,
+    own: &'c str,
+    node: Node<'a>,
+    label: &'c str,
+}
+
+impl<'a> Invocation<'_, 'a> {
+    fn found(&self, pattern: &'static str, priority: u8, message: String) -> Found<'a> {
+        let line = if self.node.kind() == "object_creation_expression" {
+            invoke_line(self.context, self.node)
+        } else {
+            call_line(self.context, self.node)
+        };
+        Found {
             pattern,
-            node,
+            node: self.node,
             line,
             priority,
             message,
-            place,
-            arguments,
-        });
-    };
-    if node.kind() == "object_creation_expression" {
-        let Some(call) = context.resolver.resolve_constructor(node) else {
-            return;
-        };
+            place: None,
+            arguments: vec![self.label.to_string()],
+        }
+    }
+
+    fn created(&self) -> Option<Found<'a>> {
+        let call = self.context.resolver.resolve_constructor(self.node)?;
+        let listed = arguments(self.node);
         match (call.declaring.as_str(), &call.method.parameters[..]) {
-            ("java.math.BigDecimal", [Type::Primitive("double")]) => {
-                let [argument] = listed[..] else { return };
-                let Some(Constant::Double(value)) =
-                    folded(context, argument).or_else(|| initializer_constant(context, argument))
-                else {
-                    return;
-                };
-                let Some(text) = java_text(value).filter(|text| text.len() <= 8 && !exact(text)) else {
-                    return;
-                };
-                let place = Some(called_place(context, node, "java.math.BigDecimal.valueOf(double)"));
-                add(
-                    BIG_DECIMAL,
-                    2,
-                    invoke_line(context, node),
-                    format!("BigDecimal constructed from {text} in {label}"),
-                    place,
-                    vec![text, label.to_string()],
-                );
-            }
+            ("java.math.BigDecimal", [Type::Primitive("double")]) => self.inexact_decimal(&listed),
             (class, [Type::Class(parameter, _), ..]) if parameter == "java.lang.String" && FILES.contains(&class) => {
-                let first = listed.first().copied();
-                let Some(priority) = first
-                    .and_then(|first| text_constant(context, first))
-                    .as_deref()
-                    .and_then(absolute)
-                else {
-                    return;
-                };
-                add(
-                    ABSOLUTE_FILE,
-                    priority,
-                    invoke_line(context, node),
-                    format!("Hard coded reference to an absolute pathname in {label}"),
-                    None,
-                    vec![label.to_string()],
-                );
+                self.absolute_file(*listed.first()?)
             }
-            _ => {}
+            _ => None,
         }
-        return;
     }
-    if node.kind() != "method_invocation" {
-        return;
+
+    fn inexact_decimal(&self, listed: &[Node]) -> Option<Found<'a>> {
+        let [argument] = *listed else { return None };
+        let Constant::Double(value) =
+            folded(self.context, argument).or_else(|| initializer_constant(self.context, argument))?
+        else {
+            return None;
+        };
+        let text = java_text(value).filter(|text| text.len() <= 8 && !exact(text))?;
+        let message = format!("BigDecimal constructed from {text} in {}", self.label);
+        let place = called_place(self.context, self.node, "java.math.BigDecimal.valueOf(double)");
+        Some(Found {
+            place: Some(place),
+            arguments: vec![text, self.label.to_string()],
+            ..self.found(BIG_DECIMAL, 2, message)
+        })
     }
-    let line = call_line(context, node);
-    let name = node
-        .child_by_field_name("name")
-        .map_or_default(|name| context.text(name));
-    match (name, &listed[..]) {
-        ("get" | "of", [first, ..])
-            if matches!(
-                static_of(context, node).as_deref(),
-                Some("java.nio.file.Paths" | "java.nio.file.Path")
-            ) =>
-        {
-            let Some(priority) = text_constant(context, *first).as_deref().and_then(absolute) else {
-                return;
-            };
-            add(
-                ABSOLUTE_FILE,
-                priority,
-                line,
-                format!("Hard coded reference to an absolute pathname in {label}"),
-                None,
-                vec![label.to_string()],
-            );
-        }
-        ("longBitsToDouble", [argument]) if static_of(context, node).as_deref() == Some("java.lang.Double") => {
-            let mut value = unwrap(*argument);
-            // javac keeps only the arm of a ternary with a constant condition.
-            while value.kind() == "ternary_expression" {
-                let Some(holds) = constant_condition(context, value.child_by_field_name("condition").unwrap_or(value))
-                else {
-                    break;
-                };
-                let Some(arm) = value.child_by_field_name(if holds { "consequence" } else { "alternative" }) else {
-                    break;
-                };
-                value = unwrap(arm);
+
+    fn absolute_file(&self, path: Node) -> Option<Found<'a>> {
+        let priority = text_constant(self.context, path).as_deref().and_then(absolute)?;
+        let message = format!("Hard coded reference to an absolute pathname in {}", self.label);
+        Some(self.found(ABSOLUTE_FILE, priority, message))
+    }
+
+    fn called(&self) -> Option<Found<'a>> {
+        let name = self
+            .node
+            .child_by_field_name("name")
+            .map_or_default(|name| self.context.text(name));
+        let owner = || static_of(self.context, self.node);
+        match (name, &arguments(self.node)[..]) {
+            ("get" | "of", [first, ..])
+                if matches!(owner().as_deref(), Some("java.nio.file.Paths" | "java.nio.file.Path")) =>
+            {
+                self.absolute_file(*first)
             }
-            if value.kind() == "cast_expression" {
-                value = value.child_by_field_name("value").map_or(value, unwrap);
+            ("longBitsToDouble", [argument]) if owner().as_deref() == Some("java.lang.Double") => {
+                self.widened_bits(*argument)
             }
-            let widened = primitive(context, value).is_some_and(|kind| !matches!(kind, "long" | "float" | "double"));
-            if widened && folded(context, value).is_none() {
-                let place = Some(called_place(context, node, "Double.longBitsToDouble(long)"));
-                add(
-                    LONG_BITS,
-                    1,
-                    line,
-                    format!("Double.longBitsToDouble invoked on an int in {label}"),
-                    place,
-                    vec![label.to_string()],
-                );
-            }
-        }
-        ("min" | "max", _) => {
-            if let Some(text) = always(context, node) {
-                add(
-                    MIN_MAX,
-                    1,
-                    line,
-                    format!("Incorrect combination of Math.max and Math.min: this code always returns {text}"),
-                    None,
-                    vec![text],
-                );
-            }
-        }
-        ("getConnection", [_, _, password])
-            if static_of(context, node).as_deref() == Some("java.sql.DriverManager") =>
-        {
-            match text_on_all_paths(context, *password).as_deref() {
-                Some("") => add(
-                    EMPTY_PASSWORD,
-                    2,
-                    line,
-                    format!("Empty database password in {label}"),
-                    None,
-                    vec![label.to_string()],
-                ),
-                Some(_) => add(
-                    CONSTANT_PASSWORD,
-                    2,
-                    line,
-                    format!("Hardcoded constant database password in {label}"),
-                    None,
-                    vec![label.to_string()],
-                ),
-                None => {}
-            }
-        }
-        ("substring", [start]) if whole(context, *start) == Some(0) => {
-            match written_owner(context, own, node).as_deref() {
-                Some("java.lang.String") => {
-                    add(
-                        USELESS_SUBSTRING,
-                        2,
-                        line,
-                        format!("{label} invokes substring(0), which returns the original value"),
-                        None,
-                        vec![label.to_string()],
-                    );
+            ("min" | "max", _) => always(self.context, self.node).map(|text| {
+                let message =
+                    format!("Incorrect combination of Math.max and Math.min: this code always returns {text}");
+                Found {
+                    arguments: vec![text],
+                    ..self.found(MIN_MAX, 1, message)
                 }
-                Some("java.lang.StringBuilder" | "java.lang.StringBuffer") => {
-                    let message = format!(
-                        "{label} invokes substring(0), which might be misleading because it returns the entire String"
-                    );
-                    add(MISLEADING_SUBSTRING, 2, line, message, None, vec![label.to_string()]);
-                }
-                _ => {}
+            }),
+            ("getConnection", [_, _, password]) if owner().as_deref() == Some("java.sql.DriverManager") => {
+                self.constant_password(*password)
             }
+            ("substring", [start]) if whole(self.context, *start) == Some(0) => self.whole_substring(),
+            _ => None,
         }
-        _ => {}
     }
+
+    fn widened_bits(&self, argument: Node) -> Option<Found<'a>> {
+        let mut value = kept_arm(self.context, unwrap(argument));
+        if value.kind() == "cast_expression" {
+            value = value.child_by_field_name("value").map_or(value, unwrap);
+        }
+        let kind = primitive(self.context, value)?;
+        if matches!(kind, "long" | "float" | "double") || folded(self.context, value).is_some() {
+            return None;
+        }
+        let message = format!("Double.longBitsToDouble invoked on an int in {}", self.label);
+        Some(Found {
+            place: Some(called_place(self.context, self.node, "Double.longBitsToDouble(long)")),
+            ..self.found(LONG_BITS, 1, message)
+        })
+    }
+
+    fn constant_password(&self, password: Node) -> Option<Found<'a>> {
+        let (pattern, what) = if text_on_all_paths(self.context, password)?.is_empty() {
+            (EMPTY_PASSWORD, "Empty")
+        } else {
+            (CONSTANT_PASSWORD, "Hardcoded constant")
+        };
+        Some(self.found(pattern, 2, format!("{what} database password in {}", self.label)))
+    }
+
+    /// `substring(0)`.
+    fn whole_substring(&self) -> Option<Found<'a>> {
+        let (pattern, effect) = match written_owner(self.context, self.own, self.node)?.as_str() {
+            "java.lang.String" => (USELESS_SUBSTRING, "returns the original value"),
+            "java.lang.StringBuilder" | "java.lang.StringBuffer" => (
+                MISLEADING_SUBSTRING,
+                "might be misleading because it returns the entire String",
+            ),
+            _ => return None,
+        };
+        let message = format!("{} invokes substring(0), which {effect}", self.label);
+        Some(self.found(pattern, 2, message))
+    }
+}
+
+/// The arm javac keeps of a ternary with a constant condition.
+fn kept_arm<'t>(context: &Context, mut value: Node<'t>) -> Node<'t> {
+    while value.kind() == "ternary_expression" {
+        let condition = value.child_by_field_name("condition").unwrap_or(value);
+        let Some(arm) = constant_condition(context, condition)
+            .and_then(|holds| value.child_by_field_name(if holds { "consequence" } else { "alternative" }))
+        else {
+            break;
+        };
+        value = unwrap(arm);
+    }
+    value
 }

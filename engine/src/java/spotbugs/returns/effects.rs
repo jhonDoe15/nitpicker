@@ -235,160 +235,179 @@ fn summaries_with(context: &Context, lenient: bool, selfish: bool) -> Vec<Summar
             continue;
         };
         let members = super::super::place::members(body);
-        let initializers: Vec<Node> = members
-            .iter()
-            .copied()
-            .filter(|member| {
-                (member.kind() == "field_declaration" && !crate::java::helpers::has_modifier(*member, "static"))
-                    || member.kind() == "block"
-            })
-            .collect();
-        let record = class.kind() == "record_declaration";
-        let plain = record || class.kind() == "class_declaration";
-        let mut constructors = 0;
-        for member in &members {
-            let (name, constructor) = match member.kind() {
-                "method_declaration" => (
-                    member
-                        .child_by_field_name("name")
-                        .map_or_default(|name| context.text(name).to_string()),
-                    false,
-                ),
-                "constructor_declaration" | "compact_constructor_declaration" => ("<init>".to_string(), true),
-                _ => continue,
-            };
-            constructors += usize::from(constructor);
-            let parameters = if member.kind() == "compact_constructor_declaration" {
-                components(context, own)
-            } else {
-                parameter_key(context, *member)
-            };
-            let key = (own.clone(), name, parameters);
-            let mut scan = Scan {
-                context,
-                lenient,
-                selfish,
-                constructor,
-                owner: Some(own.clone()),
-                initializing: None,
-                summary: Summary {
-                    key,
-                    clean: plain || !constructor,
-                    virtual_calls: Vec::new(),
-                    direct_calls: Vec::new(),
-                    open_default: false,
-                    empty_void: false,
-                },
-            };
-            if let Some(code) = member.child_by_field_name("body") {
-                scan.visit(code);
-                let delegates = code
-                    .named_child(0)
-                    .is_some_and(|first| first.kind() == "explicit_constructor_invocation");
-                if constructor && !delegates {
-                    super_call(&mut scan, *class);
-                }
-                let this = code
-                    .named_child(0)
-                    .and_then(|first| first.child_by_field_name("constructor"))
-                    .is_some_and(|called| called.kind() == "this");
-                if constructor && !this {
-                    for initializer in &initializers {
-                        scan.visit(*initializer);
-                    }
-                }
-            } else {
-                scan.summary.clean = false;
-            }
-            scan.summary.open_default = stub(context, *class, *member, &scan.summary.key);
-            scan.summary.empty_void = jdk::empty_void(context, *member);
-            found.push(scan.summary);
-        }
-        if class.kind() == "object_creation_expression" {
-            let creation = *class;
-            let mut scan = Scan {
-                context,
-                lenient,
-                selfish,
-                constructor: true,
-                owner: Some(own.clone()),
-                initializing: None,
-                summary: Summary {
-                    key: (own.clone(), "<init>".to_string(), String::new()),
-                    clean: true,
-                    virtual_calls: Vec::new(),
-                    direct_calls: Vec::new(),
-                    open_default: false,
-                    empty_void: false,
-                },
-            };
-            anonymous_super(&mut scan, creation);
-            for initializer in &initializers {
-                scan.visit(*initializer);
-            }
-            found.push(scan.summary);
-        }
-        if constructors == 0 && plain {
-            let parameters = if record {
-                components(context, own)
-            } else {
-                String::new()
-            };
-            let mut scan = Scan {
-                context,
-                lenient,
-                selfish,
-                constructor: true,
-                owner: Some(own.clone()),
-                initializing: None,
-                summary: Summary {
-                    key: (own.clone(), "<init>".to_string(), parameters),
-                    clean: true,
-                    virtual_calls: Vec::new(),
-                    direct_calls: Vec::new(),
-                    open_default: false,
-                    empty_void: false,
-                },
-            };
-            super_call(&mut scan, *class);
-            for initializer in &initializers {
-                scan.visit(*initializer);
-            }
-            found.push(scan.summary);
-        }
-        let key = (own.clone(), CLINIT.to_string(), String::new());
-        let mut scan = Scan {
+        let initializers = members.iter().copied().filter(|member| initializes(*member)).collect();
+        let bodies = Bodies {
             context,
             lenient,
             selfish,
-            constructor: false,
-            owner: None,
-            initializing: Some(own.clone()),
+            own,
+            class: *class,
+            members,
+            initializers,
+        };
+        found.extend(bodies.declared());
+        found.extend(bodies.unwritten_constructor());
+        found.push(bodies.static_initializer(body));
+    }
+    found
+}
+
+/// A field or block whose code runs for each new object.
+fn initializes(member: Node) -> bool {
+    (member.kind() == "field_declaration" && !crate::java::helpers::has_modifier(member, "static"))
+        || member.kind() == "block"
+}
+
+/// The bodies of one class.
+struct Bodies<'c, 'a> {
+    context: &'c Context<'a>,
+    lenient: bool,
+    selfish: bool,
+    own: &'c str,
+    class: Node<'c>,
+    members: Vec<Node<'c>>,
+    /// The members that run for each new object.
+    initializers: Vec<Node<'c>>,
+}
+
+impl<'c, 'a> Bodies<'c, 'a> {
+    fn is_record(&self) -> bool {
+        self.class.kind() == "record_declaration"
+    }
+
+    /// A class or record, whose constructors run code only when someone makes an object.
+    fn is_plain(&self) -> bool {
+        self.is_record() || self.class.kind() == "class_declaration"
+    }
+
+    /// A scan of the body with this name and these parameters.
+    fn scan(&self, name: &str, parameters: String) -> Scan<'c, 'a> {
+        Scan {
+            context: self.context,
+            lenient: self.lenient,
+            selfish: self.selfish,
+            constructor: name == "<init>",
+            owner: Some(self.own.to_string()),
+            initializing: None,
             summary: Summary {
-                key,
+                key: (self.own.to_string(), name.to_string(), parameters),
                 clean: true,
                 virtual_calls: Vec::new(),
                 direct_calls: Vec::new(),
                 open_default: false,
                 empty_void: false,
             },
+        }
+    }
+
+    fn initialize(&self, scan: &mut Scan) {
+        for initializer in &self.initializers {
+            scan.visit(*initializer);
+        }
+    }
+
+    /// The methods and constructors written in the class.
+    fn declared(&self) -> Vec<Summary> {
+        self.members
+            .iter()
+            .filter_map(|member| {
+                let name = match member.kind() {
+                    "method_declaration" => member
+                        .child_by_field_name("name")
+                        .map_or_default(|name| self.context.text(name)),
+                    "constructor_declaration" | "compact_constructor_declaration" => "<init>",
+                    _ => return None,
+                };
+                Some(self.member(*member, name))
+            })
+            .collect()
+    }
+
+    fn member(&self, member: Node<'c>, name: &str) -> Summary {
+        let parameters = if member.kind() == "compact_constructor_declaration" {
+            components(self.context, self.own)
+        } else {
+            parameter_key(self.context, member)
         };
-        let statics = members.iter().filter(|member| {
-            matches!(member.kind(), "static_initializer" | "constant_declaration")
-                || (member.kind() == "field_declaration"
-                    && (crate::java::helpers::has_modifier(**member, "static")
-                        || class.kind() == "interface_declaration"))
-        });
-        statics.for_each(|member| scan.visit(*member));
+        let mut scan = self.scan(name, parameters);
+        scan.summary.clean = self.is_plain() || !scan.constructor;
+        if let Some(code) = member.child_by_field_name("body") {
+            scan.visit(code);
+            if scan.constructor {
+                self.construct(&mut scan, code);
+            }
+        } else {
+            scan.summary.clean = false;
+        }
+        scan.summary.open_default = stub(self.context, self.class, member, &scan.summary.key);
+        scan.summary.empty_void = jdk::empty_void(self.context, member);
+        scan.summary
+    }
+
+    /// What a constructor runs besides its own code.
+    fn construct(&self, scan: &mut Scan, code: Node) {
+        let first = code.named_child(0);
+        if first.is_none_or(|first| first.kind() != "explicit_constructor_invocation") {
+            super_call(scan, self.class);
+        }
+        let delegates = first
+            .and_then(|first| first.child_by_field_name("constructor"))
+            .is_some_and(|called| called.kind() == "this");
+        if !delegates {
+            self.initialize(scan);
+        }
+    }
+
+    /// The constructor javac adds to an anonymous class, or to a class or record that declares none.
+    fn unwritten_constructor(&self) -> Option<Summary> {
+        if self.class.kind() == "object_creation_expression" {
+            let mut scan = self.scan("<init>", String::new());
+            anonymous_super(&mut scan, self.class);
+            self.initialize(&mut scan);
+            return Some(scan.summary);
+        }
+        let constructs = |member: &Node| {
+            matches!(
+                member.kind(),
+                "constructor_declaration" | "compact_constructor_declaration"
+            )
+        };
+        if !self.is_plain() || self.members.iter().any(constructs) {
+            return None;
+        }
+        let parameters = if self.is_record() {
+            components(self.context, self.own)
+        } else {
+            String::new()
+        };
+        let mut scan = self.scan("<init>", parameters);
+        super_call(&mut scan, self.class);
+        self.initialize(&mut scan);
+        Some(scan.summary)
+    }
+
+    fn static_initializer(&self, body: Node) -> Summary {
+        let mut scan = self.scan(CLINIT, String::new());
+        scan.initializing = scan.owner.take();
+        for member in self.members.iter().filter(|member| self.runs_once(**member)) {
+            scan.visit(*member);
+        }
         let mut asserts = false;
         walk(body, |node| asserts |= node.kind() == "assert_statement");
         scan.summary.clean &= !asserts;
-        for constant in members.iter().filter(|member| member.kind() == "enum_constant") {
-            enum_constant(&mut scan, own, &members, *constant);
+        for constant in self.members.iter().filter(|member| member.kind() == "enum_constant") {
+            enum_constant(&mut scan, self.own, &self.members, *constant);
         }
-        found.push(scan.summary);
+        scan.summary
     }
-    found
+
+    /// A member whose code runs when the class is loaded.
+    fn runs_once(&self, member: Node) -> bool {
+        matches!(member.kind(), "static_initializer" | "constant_declaration")
+            || (member.kind() == "field_declaration"
+                && (crate::java::helpers::has_modifier(member, "static")
+                    || self.class.kind() == "interface_declaration"))
+    }
 }
 
 /// The parameters of a record's canonical constructor: its components.
