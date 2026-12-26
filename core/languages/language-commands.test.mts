@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GO_ANALYZER_COMMAND } from '../../languages/go/catalog/go-config.mts';
-import { RUST_ANALYZER_COMMAND } from '../../languages/rust/catalog/rust-config.mts';
+import { RUST_ANALYZER_COMMAND, RUST_PRESET } from '../../languages/rust/catalog/rust-config.mts';
 import { entry as goEntry } from '../../languages/go/entry.mts';
 import { entryCommand, entryDescriber, languageCommand } from './language-commands.mts';
 
@@ -22,7 +22,7 @@ function cliWith(commandArguments: readonly string[]) {
 describe('languageCommand', () => {
   it.each([
     ['go', GO_ANALYZER_COMMAND, 'Go'],
-    ['rust', RUST_ANALYZER_COMMAND, 'Rust'],
+    [RUST_PRESET, RUST_ANALYZER_COMMAND, 'Rust'],
   ])('loads the %s language and runs its %s command', async (preset, name, language) => {
     const run = cliWith([]);
     const command = languageCommand(preset, name);
@@ -43,8 +43,8 @@ describe('languageCommand', () => {
 
 describe('entryCommand', () => {
   it('names the command that no loaded entry runs', () => {
-    expect(() => entryCommand(undefined, 'go-analyzer')).toThrow(
-      'no loaded language entry runs the go-analyzer command',
+    expect(() => entryCommand(undefined, GO_ANALYZER_COMMAND)).toThrow(
+      `no loaded language entry runs the ${GO_ANALYZER_COMMAND} command`,
     );
   });
 });

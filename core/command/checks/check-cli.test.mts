@@ -16,7 +16,9 @@ function hygieneArguments(root: string): string[] {
 describe('check commands', () => {
   it('knows the hygiene, history and language commands and nothing else', () => {
     expect(
-      ['hygiene', 'history', 'go-analyzer', 'rust-analysis', 'snapshot', ''].map(checkCommandOf),
+      ['hygiene', 'history', GO_ANALYZER_COMMAND, RUST_ANALYZER_COMMAND, 'snapshot', ''].map(
+        checkCommandOf,
+      ),
     ).toEqual([
       expect.any(Function),
       expect.any(Function),
