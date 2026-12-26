@@ -68,4 +68,23 @@ describe('the build folder of a project', () => {
     expect(first?.shared).not.toBe(first?.targetDirectory);
     expect(first?.targetDirectory.startsWith(liveRoot)).toBe(true);
   });
+
+  it.each(['.cargo/config.toml', 'crates/.cargo/config'])(
+    'is another one for a snapshot with other settings in %s',
+    (file) => {
+      const liveRoot = temporaryRoot();
+      const workspaceRoot = temporaryRoot();
+      writeFiles(liveRoot, { 'crates/a/Cargo.toml': '', [file]: '[env]\nLIMIT = "1"\n' });
+      writeFiles(workspaceRoot, { 'crates/a/Cargo.toml': '', [file]: '[env]\nLIMIT = "2"\n' });
+      const context = createRustContext({
+        projectRoot: path.join(workspaceRoot, 'crates/a'),
+        policy: { liveRoot: path.join(liveRoot, 'crates/a'), snapshot: 'base' },
+        environment: { CARGO_TARGET_DIR: path.join(liveRoot, 'out') },
+      });
+
+      const shared = inWorkspaceBuild(context, { workspaceRoot, packages: [] }, 'tests');
+
+      expect(path.basename(shared.targetDirectory)).toBe('tests-base');
+    },
+  );
 });

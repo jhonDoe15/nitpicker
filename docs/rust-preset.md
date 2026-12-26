@@ -59,7 +59,7 @@ Apache-2.0); a missing one is a tool error of its own analyzer that names its in
 
 | Tool           | Install                                                                               | Needed by            |
 | -------------- | ------------------------------------------------------------------------------------- | -------------------- |
-| cargo-llvm-cov | `cargo install cargo-llvm-cov --locked` and `rustup component add llvm-tools-preview` | `rust-tests`, always |
+| cargo-llvm-cov | `cargo install cargo-llvm-cov --locked` and `rustup component add llvm-tools-preview` | `rust-tests`         |
 | cargo-nextest  | `cargo install cargo-nextest --locked`                                                | optional: test times |
 | cargo-mutants  | `cargo install cargo-mutants --locked`                                                | `mutation`           |
 | cargo-deny     | `cargo install cargo-deny --locked`                                                   | `rust-dependencies`  |
@@ -141,11 +141,14 @@ the test build, and so do the merge base and head, so what they have in common b
 - The workspace members build again in each comparison run. Cargo decides freshness by file times,
   and could otherwise replay the diagnostics or the coverage of an earlier checkout.
 - The test runs of a workspace take turns in the test build folder: one at a time for every four
-  cores. A member that waits longer than five minutes builds in a folder of its own.
+  cores. A member that waits longer than a tenth of its time limit (2.5 minutes when none is set)
+  builds in a folder of its own.
 - A project that builds on a package by path that is not a member of its workspace builds everything
   again in each comparison run, in a folder of its own, for the same reason.
-- While two runs of one project overlap, the second one builds in a numbered folder beside the first
-  (`head-2`).
+- Two overlapping runs of one project wait for each other in these folders. Their other files go to a
+  numbered folder (`head-2`).
+- A side of a comparison whose `.cargo/config.toml` differs from the one in your working tree builds
+  in folders of its own, because Cargo does not build everything again that such a setting changes.
 - A run removes the build folders beside its own that no run used for two weeks, or for a day when
   the project or checkout they belong to is gone.
 

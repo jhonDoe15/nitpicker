@@ -63,7 +63,7 @@ export function createRustContext({
     environment,
     spawn,
     timeoutMs: analyzerDeadlineMs(environment) ?? TOOL_TIMEOUT_MS,
-    targetDirectory: targetDirectoryOf(environment, { liveRoot, snapshot }),
+    targetDirectory: targetDirectoryOf(environment, { liveRoot, name: snapshot }),
     liveRoot,
     snapshot,
     ...(policy.nestedProjects === undefined ? {} : { nestedProjects: policy.nestedProjects }),

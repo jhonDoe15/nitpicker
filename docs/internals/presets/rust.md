@@ -8,7 +8,8 @@ Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project)
   the time of the last run that used it, and `source-folder` in it holds the path.
 - `<hash>/checks`, `<hash>/tests`: the Cargo target folders of a workspace, or of a crate without one, for Clippy and
   for the tests under coverage. All crates and both snapshots use them. `tests-2` and so on are for machines with
-  eight or more cores.
+  eight or more cores. `checks-base` and `tests-base` (or `-head`) are for a snapshot whose `.cargo/config` files differ
+  from the live ones: Cargo misses a changed `[env]` value that a build script reads without declaring it.
 - `<hash>/head`, `<hash>/base`: the other files of the parts of a snapshot, such as the mutation reports. `head-2`
   and so on are for runs that overlap.
 - `<hash>/<folder>.<part>.lock`: held while an analyzer part of one run is in that folder. The clippy build of a
@@ -17,8 +18,11 @@ Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project)
   so `--cfg nitpicker_checkout` with the SHA-256 of the checkout's workspace folder builds the members again and keeps the dependencies.
 - `<hash>/tests.rust-test-build.lock`: held by one crate of one snapshot from `cargo llvm-cov clean --workspace`,
   which removes what the last one built of the workspace, to the coverage report, which reads every object file and
-  every count in the folder (`languages/rust/adapters/tests/shared/`). After five minutes of waiting the crate builds
-  in its own `<hash>/head` or `<hash>/base`.
+  every count in the folder (`languages/rust/adapters/tests/shared/`). After a tenth of its time limit, or on a disk
+  without locks, the crate builds in its own `<hash>/head` or `<hash>/base`.
+- `<hash>/tests/workspace-members.json`: the packages the last test build knew. The clean-up of `cargo llvm-cov` knows
+  the current ones only, so when one is gone the whole `llvm-cov-target` is removed. Its `tmp`
+  (`CARGO_TARGET_TMPDIR`) is removed before each build.
 - `folders.lock`: held while a folder is marked as used and unused ones are renamed to `<hash>.unused`. They are
   deleted after it is released.
 

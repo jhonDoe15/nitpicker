@@ -81,21 +81,20 @@ function pathScore(file: string, hints: readonly string[]): number {
   return hints.filter((hint) => parts.has(hint)).length;
 }
 
-type Place = { readonly path: string; readonly line: number };
+type Place = { readonly name: string; readonly path: string; readonly line: number };
+
+function firstDeclarations({ path: file, text }: RustSource): Place[] {
+  const declared = text.split(/\r?\n/u).flatMap((line, index) => {
+    const name = DECLARATION.exec(line)?.groups?.['name'];
+    return name === undefined ? [] : [{ name, path: file, line: index + 1 }];
+  });
+  return [...Map.groupBy(declared, ({ name }) => name).values()].flatMap((same) =>
+    same.slice(0, 1),
+  );
+}
 
 function declaredFunctions(sources: readonly RustSource[]): ReadonlyMap<string, readonly Place[]> {
-  const places = sources.flatMap(({ path: file, text }) => {
-    const first = new Map<string, Place>();
-    for (const [index, line] of text.split(/\r?\n/u).entries()) {
-      const name = DECLARATION.exec(line)?.groups?.['name'];
-      if (name !== undefined && !first.has(name)) {
-        first.set(name, { path: file, line: index + 1 });
-      }
-    }
-    return [...first].map(([name, place]) => ({ name, place }));
-  });
-  const byName = Map.groupBy(places, ({ name }) => name);
-  return new Map([...byName].map(([name, found]) => [name, found.map(({ place }) => place)]));
+  return Map.groupBy(sources.flatMap(firstDeclarations), ({ name }) => name);
 }
 
 function testFunction(

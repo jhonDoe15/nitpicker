@@ -23,8 +23,10 @@ project, so it takes as long as a full run; finish with the plain run below.
 
 ## Finish with the gate
 
-`--analyzer <name>` runs one analyzer only, which is faster still. A run narrowed with `--quick` or
-`--analyzer` is never a pass: finish with the full run below, without them. To focus on one kind of
+While you iterate, run `npx nitpicker --quick`: it skips the tests and the checks built on them;
+read the printed skipped list for what it left out. `--analyzer <name>` runs one analyzer only,
+which is faster still. A run narrowed with `--quick` or `--analyzer` is never a pass: finish with
+the full run below, without them. To focus on one kind of
 finding, add `--label <label>` (repeatable; `performance`, `bug`, `simplification`,
 `maintainability` and more, `npx nitpicker --help` lists them): it runs only the checks that can
 report it and lists only those findings. A focused run is never a pass either: the summary says

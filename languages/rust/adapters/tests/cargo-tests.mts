@@ -2,6 +2,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { execute, failure, run } from '../execution/cargo-process.mts';
 import { workspaceArguments } from '../execution/cargo-scope.mts';
+import { forgetLastBuild } from './shared/last-build.mts';
 import { parseLibtestOutput, parseNextestJunit, type TestResult } from './test-results.mts';
 import type { CargoWorkspace, ProcessResult, RustContext } from '../rust-types.mts';
 
@@ -124,6 +125,7 @@ export function runTests(given: RustContext, workspace: CargoWorkspace): TestRun
   const nextest = hasNextest(context);
   const branch = hasBranchCoverage(context);
   rmSync(junitFile(context), { force: true });
+  forgetLastBuild(context.targetDirectory, workspace);
   run(context, CLEAN_COMMAND, { rule: TEST_RULE });
   const command = testCommand(context, { workspace, nextest, branch });
   const result = execute(context, command);

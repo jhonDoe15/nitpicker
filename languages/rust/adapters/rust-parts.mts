@@ -45,7 +45,7 @@ function productionCode(sources: readonly RustSource[]) {
 }
 
 function tests(context: RustContext, workspace: CargoWorkspace, policy: RustPolicy): FindingRow[] {
-  const testRun = inSharedBuild(context, workspace, (build) => runTests(build, workspace));
+  const testRun = inSharedBuild({ context, workspace }, (build) => runTests(build, workspace));
   const sources = readRustSources(context.projectRoot, context.environment);
   const { lineOf, functionText } = lineReader(sources);
   const functions =

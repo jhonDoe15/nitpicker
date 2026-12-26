@@ -166,10 +166,29 @@ describe.skipIf(!rustE2eEnabled)('the Rust builds of two checkouts of one projec
     expect(built.size).toBe(1);
     expect(errorsOf(broken, 'head')).toEqual(['build/compile-error src/lookup.rs']);
     expect(errorsOf(works, 'base')).toEqual([]);
-    expect(analyze(own, works, { part: 'rust-tests', snapshot: 'base' })).toEqual(
-      analyze(project(), works, { part: 'rust-tests', snapshot: 'base' }),
-    );
-    expect([...builtDependencies(own)]).toEqual(expect.arrayContaining([...built]));
+    expect(builtDependencies(own)).toEqual(built);
+  });
+
+  it('share the test build of the base and the head, but no file that the tests wrote', () => {
+    const own = project();
+    const root = checkout(TESTED_LOOKUP);
+    writeFiles(root, {
+      'tests/report.rs': [
+        '#[test]',
+        'fn writes_the_report() {',
+        '    std::fs::create_dir(concat!(env!("CARGO_TARGET_TMPDIR"), "/report")).unwrap();',
+        '}',
+        '',
+      ].join('\n'),
+    });
+
+    const base = analyze(own, root, { part: 'rust-tests', snapshot: 'base' });
+    const built = builtDependencies(own);
+    const head = analyze(own, root, { part: 'rust-tests', snapshot: 'head' });
+
+    expect([base, head]).toEqual([[], []]);
+    expect(built.size).toBe(1);
+    expect(builtDependencies(own)).toEqual(built);
   });
 
   it('stay apart when the project builds on a package outside its workspace', () => {
