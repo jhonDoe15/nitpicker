@@ -1,5 +1,6 @@
-//! PMD's `ReachingDefsVisitor` for type declarations, initializers, constructors and the expressions that assign,
-//! read or let `this` escape.
+//! PMD's `ReachingDefsVisitor` for type declarations, initializers and constructors.
+mod expressions;
+
 use super::span::{Pass, SpanId};
 use super::{Special, Sym};
 use crate::java::pmd::coded::ctx::TYPE_DECLARATIONS;
@@ -40,10 +41,7 @@ impl Pass<'_, '_, '_, '_> {
         }
         for member in self.body_declarations(class) {
             match ctx.name(member) {
-                "FieldDeclaration" => fields.extend(
-                    ctx.kids_named(member, "VariableDeclarator")
-                        .filter_map(|at| ctx.kid(at, "VariableId")),
-                ),
+                "FieldDeclaration" => fields.extend(ctx.declared_variables(member)),
                 "EnumConstant" => fields.extend(ctx.kid(member, "VariableId")),
                 _ => {}
             }
@@ -152,7 +150,7 @@ impl Pass<'_, '_, '_, '_> {
         self.assign(state, var, escaping, Some(kind));
     }
 
-    fn record_this_leak(&mut self, state: SpanId, escaping: u32) {
+    pub fn record_this_leak(&mut self, state: SpanId, escaping: u32) {
         for &(field, fixed) in self.declared_fields(self.class).iter() {
             let sym = super::plain(field);
             if !fixed {
@@ -173,171 +171,5 @@ impl Pass<'_, '_, '_, '_> {
             "EnumConstant" | "ExplicitConstructorInvocation" => true,
             _ => false,
         })
-    }
-
-    pub fn expression(&mut self, node: u32, data: SpanId) -> SpanId {
-        let ctx = self.ctx;
-        match ctx.name(node) {
-            "FormalParameter" | "CatchParameter" => {
-                if let Some(variable) = ctx.kid(node, "VariableId") {
-                    self.declare_blank(data, variable);
-                }
-                data
-            }
-            "VariableDeclarator" => {
-                let Some(variable) = ctx.kid(node, "VariableId") else {
-                    return data;
-                };
-                if let Some(rhs) = super::initializer(ctx, variable) {
-                    self.visit(rhs, data);
-                    self.assign(data, super::plain(variable), rhs, None);
-                } else if !super::is_local_variable(ctx, variable) || super::is_foreach_variable(ctx, variable) {
-                    self.declare_blank(data, variable);
-                }
-                data
-            }
-            "CompactConstructorDeclaration" => {
-                let record = ctx.enclosing(node, &["RecordDeclaration"]);
-                let components: Vec<u32> = record
-                    .and_then(|record| ctx.kid(record, "RecordComponentList"))
-                    .map_or_default(|list| {
-                        ctx.kids_named(list, "RecordComponent")
-                            .filter_map(|at| ctx.kid(at, "VariableId"))
-                            .collect()
-                    });
-                for component in &components {
-                    self.assign(data, super::formal(*component), *component, None);
-                }
-                let data = self.children(node, data);
-                for component in components {
-                    self.use_var(data, super::formal(component), None);
-                }
-                data
-            }
-            "UnaryExpression" => {
-                let operand = ctx.nth(node, 0);
-                let data = self.visit_opt(operand, data);
-                if super::pure(ctx, node) {
-                    return data;
-                }
-                self.assignment(operand, node, true, data)
-            }
-            "AssignmentExpression" => {
-                let (lhs, rhs) = (ctx.nth(node, 0), ctx.nth(node, 1));
-                let data = self.visit_opt(rhs, data);
-                let data = self.visit_opt(lhs, data);
-                let compound = ctx.text(node, "Operator") != "=";
-                match rhs {
-                    Some(rhs) => self.assignment(lhs, rhs, compound, data),
-                    None => data,
-                }
-            }
-            "VariableAccess" => {
-                self.read(node, data);
-                data
-            }
-            "FieldAccess" => {
-                let data = self.visit_opt(ctx.nth(node, 0), data);
-                self.read(node, data);
-                data
-            }
-            "ThisExpression" => {
-                let allowed = ctx
-                    .parent(node)
-                    .is_some_and(|parent| matches!(ctx.name(parent), "FieldAccess" | "SynchronizedStatement"));
-                if !self.in_static && !allowed {
-                    self.record_this_leak(data, node);
-                }
-                data
-            }
-            "MethodCall" => {
-                if !self.in_static && self.call_on_this(node) {
-                    self.record_this_leak(data, node);
-                }
-                self.invocation(node, data)
-            }
-            "ConstructorCall" => {
-                let data = self.invocation(node, data);
-                self.visit_opt(ctx.kid(node, "AnonymousClassDeclaration"), data);
-                data
-            }
-            "ArrayAllocation" => {
-                let data = self.visit_opt(ctx.kid(node, "ArrayInitializer"), data);
-                let dimensions = ctx
-                    .kid(node, "ArrayType")
-                    .and_then(|kind| ctx.kid(kind, "ArrayDimensions"));
-                let data = self.visit_opt(dimensions, data);
-                self.abrupt_by_throw(data, true);
-                data
-            }
-            _ => self.children(node, data),
-        }
-    }
-
-    fn read(&mut self, access: u32, data: SpanId) {
-        if self.ctx.text(access, "AccessType") != "READ" {
-            return;
-        }
-        if let Some(sym) = super::sym_of(self.ctx, access) {
-            self.use_var(data, sym, Some(access));
-        }
-    }
-
-    fn invocation(&mut self, call: u32, data: SpanId) -> SpanId {
-        let ctx = self.ctx;
-        let qualifier = ctx.nth(call, 0).filter(|first| ctx.is_expression(*first));
-        let data = self.visit_opt(qualifier, data);
-        let data = self.visit_opt(ctx.kid(call, "ArgumentList"), data);
-        self.abrupt_by_throw(data, true);
-        data
-    }
-
-    /// PMD's `isCallOnThisInstance` is not NO.
-    fn call_on_this(&self, call: u32) -> bool {
-        let ctx = self.ctx;
-        if let Some(qualifier) = ctx.qualifier(call) {
-            return matches!(ctx.name(qualifier), "ThisExpression" | "SuperExpression")
-                && ctx.kids(qualifier).is_empty();
-        }
-        let Some((resolved, _)) = ctx.resolved(call) else {
-            return true;
-        };
-        let own = ctx
-            .enclosing_type(call)
-            .and_then(|owner| ctx.class_name(owner))
-            .unwrap_or_default();
-        !resolved.method.is_static && resolved.declaring.replace('$', ".") == own.replace('$', ".")
-    }
-
-    fn assignment(&mut self, lhs: Option<u32>, rhs: u32, use_before: bool, result: SpanId) -> SpanId {
-        let ctx = self.ctx;
-        let Some(lhs) = lhs.filter(|lhs| matches!(ctx.name(*lhs), "VariableAccess" | "FieldAccess")) else {
-            return result;
-        };
-        let Some(var) = super::sym_of(ctx, lhs) else {
-            return result;
-        };
-        if super::is_field(ctx, var) && !self.relevant_field(lhs, var) {
-            return result;
-        }
-        if use_before {
-            self.use_var(result, var, Some(lhs));
-        }
-        let old = self.assign(result, var, rhs, None);
-        self.update_reaching(lhs, var, old.as_ref());
-        result
-    }
-
-    fn relevant_field(&self, lhs: u32, var: Sym) -> bool {
-        let ctx = self.ctx;
-        let declaring = ctx.enclosing_type(var.node());
-        let fixed = super::field_static(ctx, var);
-        let this_access = !fixed
-            && declaring == ctx.enclosing_type(lhs)
-            && (ctx.is(lhs, "VariableAccess")
-                || ctx
-                    .nth(lhs, 0)
-                    .is_some_and(|on| ctx.is(on, "ThisExpression") && ctx.kids(on).is_empty()));
-        (!self.in_static && this_access) || (fixed && declaring == Some(self.class))
     }
 }

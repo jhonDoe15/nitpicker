@@ -26,12 +26,20 @@ pub fn port(class: &str) -> Option<Port> {
 const CAMEL_CASE: &str = "[a-z][a-zA-Z0-9]*";
 const PASCAL_CASE: &str = "[A-Z][a-zA-Z0-9]*";
 
-/// PMD's `checkMatches`: the whole name must match the property's pattern, else the rule reports the kind, the name
-/// and the pattern as written.
-fn check(ctx: &Ctx, node: u32, property: &str, default: &str, kind: &str, name: &str, out: &mut Vec<Hit>) {
-    let written = ctx.property(property).unwrap_or(default);
-    if whole(written).is_some_and(|pattern| !pattern.is_match(name).unwrap_or(true)) {
-        out.push(hit_with(node, &[kind, name, written]));
+/// The pattern that the names of one kind of declaration match: a property of the rule and its default.
+struct Convention {
+    property: &'static str,
+    default: &'static str,
+    kind: &'static str,
+}
+
+impl Convention {
+    /// PMD's `checkMatches`: the whole name must match the property's pattern, else the rule reports the kind, the
+    /// name and the pattern as written.
+    fn check(&self, ctx: &Ctx, node: u32, name: &str) -> Option<Hit> {
+        let written = ctx.property(self.property).unwrap_or(self.default);
+        let is_broken = whole(written).is_some_and(|pattern| !pattern.is_match(name).unwrap_or(true));
+        is_broken.then(|| hit_with(node, &[self.kind, name, written]))
     }
 }
 

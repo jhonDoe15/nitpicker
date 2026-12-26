@@ -55,28 +55,7 @@ impl Sizes<'_> {
                     }
                 }
                 for at in 0..flow.len() {
-                    if let Some(call) = flow.call(at) {
-                        places.sites.entry(key(call)).or_default().push((flow.clone(), at));
-                    }
-                    if let Some(field) = flow.field(at) {
-                        let of = match flow.opcode(at) {
-                            opcode if opcode == i32::from(PUTFIELD) => Some(&mut places.stores),
-                            opcode if opcode == i32::from(GETFIELD) => Some(&mut places.loads),
-                            _ => None,
-                        };
-                        if let Some(of) = of {
-                            of.entry(key(field)).or_default().push((flow.clone(), at));
-                        }
-                    }
-                    if let Some(made) = flow.dynamic(at) {
-                        let kind = descriptor::returns(&made.desc);
-                        let kind = kind.strip_prefix('L').and_then(|kind| kind.strip_suffix(';'));
-                        places.implemented.extend(kind.map(String::from));
-                    }
-                    let arguments = flow.dynamic(at).map(|made| &made.arguments);
-                    if let Some(Const::Handle(handle)) = arguments.and_then(|arguments| arguments.get(1)) {
-                        places.referred.insert(key(&handle.member));
-                    }
+                    places.add(flow, at);
                 }
             }
             places
@@ -205,5 +184,30 @@ impl Sizes<'_> {
         }
         let returns = (0..callee.flow.len()).filter(|at| callee.flow.is(*at, ARETURN));
         Size::all(returns.map(|at| self.value(&callee, callee.flow.top(at), depth + 1)))
+    }
+}
+
+impl Places {
+    fn add(&mut self, flow: &Rc<MethodFlow>, at: usize) {
+        if let Some(call) = flow.call(at) {
+            self.sites.entry(key(call)).or_default().push((flow.clone(), at));
+        }
+        if let Some(field) = flow.field(at) {
+            let of = if flow.is(at, PUTFIELD) {
+                Some(&mut self.stores)
+            } else {
+                flow.is(at, GETFIELD).then_some(&mut self.loads)
+            };
+            if let Some(of) = of {
+                of.entry(key(field)).or_default().push((flow.clone(), at));
+            }
+        }
+        if let Some(made) = flow.dynamic(at) {
+            let kind = descriptor::object_name(descriptor::returns(&made.desc));
+            self.implemented.extend(kind.map(String::from));
+            if let Some(Const::Handle(handle)) = made.arguments.get(1) {
+                self.referred.insert(key(&handle.member));
+            }
+        }
     }
 }

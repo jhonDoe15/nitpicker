@@ -2,57 +2,68 @@
 use super::span::{Pass, SpanId};
 use std::rc::Rc;
 
+/// The parts of a loop.
+#[derive(Default)]
+pub struct Loop {
+    pub init: Option<u32>,
+    pub condition: Option<u32>,
+    pub update: Option<u32>,
+    pub body: Option<u32>,
+    /// Whether the condition is checked before the first round too.
+    pub check_first: bool,
+    /// The variable of a `for (x : xs)`.
+    pub variable: Option<u32>,
+}
+
 impl Pass<'_, '_, '_, '_> {
-    #[allow(clippy::too_many_arguments)]
-    pub fn looped(
-        &mut self,
-        node: u32,
-        before: SpanId,
-        init: Option<u32>,
-        condition: Option<u32>,
-        update: Option<u32>,
-        body: Option<u32>,
-        check_first: bool,
-        variable: Option<u32>,
-    ) -> SpanId {
+    pub fn looped(&mut self, node: u32, before: SpanId, ring: &Loop) -> SpanId {
         let break_target = self.fork_empty(before);
         let continue_target = self.fork_empty(before);
         self.labels(node, break_target, Some(continue_target));
         self.breaks.unnamed.push(break_target);
         self.continues.unnamed.push(continue_target);
-        let mut before = self.visit_opt(init, before);
-        if check_first && condition.is_some() {
-            let condition_true = self.fork_empty(before);
-            self.link(before, condition, condition_true, break_target, true);
-            before = condition_true;
-        }
-        let sym = variable.map(super::plain);
-        if let (Some(sym), Some(variable)) = (sym, variable) {
-            self.assign(before, sym, variable, None);
-        }
-        let fork = self.fork(before);
-        let mut iteration = self.visit_opt(body, fork);
-        self.absorb(iteration, Some(continue_target));
-        match (sym, variable) {
-            (Some(sym), Some(variable)) if self.spans[iteration].table.contains_key(&sym) => {
-                self.assign(iteration, sym, variable, None);
-            }
-            _ => iteration = self.visit_opt(update, iteration),
-        }
-        self.link(iteration, condition, iteration, break_target, true);
-        iteration = self.visit_opt(body, iteration);
+        let before = self.enter_loop(ring, before, break_target);
+        let iteration = self.iterate_twice(ring, before, (break_target, continue_target));
         let result = self.pop_targets(node, break_target, continue_target);
         self.absorb(result, Some(iteration));
-        if check_first {
+        if ring.check_first {
             self.absorb(result, Some(before));
         }
-        if let Some(sym) = sym {
-            self.delete_var(result, sym);
+        if let Some(variable) = ring.variable {
+            self.delete_var(result, super::plain(variable));
         }
         self.spans[result]
             .targets
             .retain(|target| *target != break_target && *target != continue_target);
         result
+    }
+
+    fn enter_loop(&mut self, ring: &Loop, before: SpanId, break_target: SpanId) -> SpanId {
+        let mut before = self.visit_opt(ring.init, before);
+        if ring.check_first && ring.condition.is_some() {
+            let condition_true = self.fork_empty(before);
+            self.link(before, ring.condition, condition_true, break_target, true);
+            before = condition_true;
+        }
+        if let Some(variable) = ring.variable {
+            self.assign(before, super::plain(variable), variable, None);
+        }
+        before
+    }
+
+    fn iterate_twice(&mut self, ring: &Loop, before: SpanId, targets: (SpanId, SpanId)) -> SpanId {
+        let (break_target, continue_target) = targets;
+        let fork = self.fork(before);
+        let mut iteration = self.visit_opt(ring.body, fork);
+        self.absorb(iteration, Some(continue_target));
+        match ring.variable.map(|variable| (super::plain(variable), variable)) {
+            Some((sym, variable)) if self.spans[iteration].table.contains_key(&sym) => {
+                self.assign(iteration, sym, variable, None);
+            }
+            _ => iteration = self.visit_opt(ring.update, iteration),
+        }
+        self.link(iteration, ring.condition, iteration, break_target, true);
+        self.visit_opt(ring.body, iteration)
     }
 
     fn pop_targets(&mut self, node: u32, break_target: SpanId, continue_target: SpanId) -> SpanId {
@@ -73,43 +84,52 @@ impl Pass<'_, '_, '_, '_> {
     }
 
     pub fn try_statement(&mut self, node: u32, before: SpanId) -> SpanId {
-        let ctx = self.ctx;
-        let finally = ctx.kid(node, "FinallyClause");
-        let mut final_state = self.breakable(node, before, |pass| {
+        let finally = self.ctx.kid(node, "FinallyClause");
+        let after = self.breakable(node, before, |pass| {
             if finally.is_some() {
                 let fork = pass.fork_empty(before);
                 pass.spans[before].my_finally = Some(fork);
             }
-            let catches: Vec<u32> = ctx.kids_named(node, "CatchClause").collect();
-            let catch_spans: Vec<SpanId> = catches.iter().map(|_| pass.fork_empty(before)).collect();
-            let mut body = pass.fork(before);
-            pass.spans[body].catches = Rc::new(catch_spans.clone());
-            body = pass.visit_opt(ctx.kid(node, "ResourceList"), body);
-            body = pass.visit_opt(ctx.kid(node, "Block"), body);
-            pass.spans[body].catches = Rc::new(Vec::new());
-            let mut exceptional = None;
-            for (catch, span) in catches.into_iter().zip(catch_spans) {
-                pass.absorb(span, Some(body));
-                let current = pass.visit(catch, span);
-                exceptional = Some(pass.absorb(current, exceptional));
-            }
-            pass.absorb(body, exceptional)
+            pass.try_and_catches(node, before)
         });
-        if let Some(finally) = finally {
-            let ret = self.spans[final_state].ret;
-            if self.spans[final_state].targets.contains(&ret)
-                && let Some(abrupt) = self.spans[before].my_finally
-            {
-                let abrupt_finally = self.absorb(abrupt, Some(before));
-                self.visit(finally, abrupt_finally);
-                self.spans[before].my_finally = None;
-                self.abrupt_by_throw(abrupt_finally, false);
-            }
-            final_state = self.visit(finally, final_state);
-            for target in self.spans[final_state].targets.clone() {
-                self.absorb(target, Some(final_state));
-            }
+        match finally {
+            Some(finally) => self.finally(finally, before, after),
+            None => after,
         }
-        final_state
+    }
+
+    fn try_and_catches(&mut self, node: u32, before: SpanId) -> SpanId {
+        let ctx = self.ctx;
+        let catches: Vec<u32> = ctx.kids_named(node, "CatchClause").collect();
+        let catch_spans: Vec<SpanId> = catches.iter().map(|_| self.fork_empty(before)).collect();
+        let mut body = self.fork(before);
+        self.spans[body].catches = Rc::new(catch_spans.clone());
+        body = self.visit_opt(ctx.kid(node, "ResourceList"), body);
+        body = self.visit_opt(ctx.kid(node, "Block"), body);
+        self.spans[body].catches = Rc::new(Vec::new());
+        let mut exceptional = None;
+        for (catch, span) in catches.into_iter().zip(catch_spans) {
+            self.absorb(span, Some(body));
+            let current = self.visit(catch, span);
+            exceptional = Some(self.absorb(current, exceptional));
+        }
+        self.absorb(body, exceptional)
+    }
+
+    fn finally(&mut self, finally: u32, before: SpanId, after: SpanId) -> SpanId {
+        let ret = self.spans[after].ret;
+        if self.spans[after].targets.contains(&ret)
+            && let Some(abrupt) = self.spans[before].my_finally
+        {
+            let abrupt_finally = self.absorb(abrupt, Some(before));
+            self.visit(finally, abrupt_finally);
+            self.spans[before].my_finally = None;
+            self.abrupt_by_throw(abrupt_finally, false);
+        }
+        let after = self.visit(finally, after);
+        for target in self.spans[after].targets.clone() {
+            self.absorb(target, Some(after));
+        }
+        after
     }
 }

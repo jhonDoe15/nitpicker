@@ -32,10 +32,8 @@ pub fn run(active: Option<&Active>, machine: &Machine, out: &mut Vec<Finding>) {
         let started = active.stats.as_ref().map(|_| std::time::Instant::now());
         let before = out.len();
         out.extend(checked.findings(rule).unwrap_or_else(|trouble| {
-            vec![Finding {
-                message: trouble,
-                ..blank(machine.file, format!("!{}", rule.id))
-            }]
+            let path = &machine.file.path;
+            vec![Finding::of_file(path, format!("!{}", rule.id), trouble)]
         }));
         if let (Some(stats), Some(started)) = (&active.stats, started) {
             stats[index]
@@ -43,21 +41,6 @@ pub fn run(active: Option<&Active>, machine: &Machine, out: &mut Vec<Finding>) {
                 .fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
             stats[index].1.fetch_add((out.len() - before) as u64, Ordering::Relaxed);
         }
-    }
-}
-
-/// A finding of a rule on a file, not placed yet.
-fn blank(file: &SourceFile, rule: String) -> Finding {
-    Finding {
-        file: file.path.clone(),
-        line: 0,
-        column: 0,
-        rule,
-        message: String::new(),
-        symbol: None,
-        priority: None,
-        arguments: None,
-        end: None,
     }
 }
 
@@ -119,9 +102,8 @@ impl Checked<'_, '_, '_> {
         Finding {
             line: place("BeginLine"),
             column: place("BeginColumn"),
-            message,
             end: Some(node_end(tree, file, at)),
-            ..blank(file, rule.id.clone())
+            ..Finding::of_file(&file.path, rule.id.clone(), message)
         }
     }
 }

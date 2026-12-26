@@ -6,38 +6,31 @@ use crate::java::types::model::Type;
 
 pub fn array_is_stored_directly(ctx: &Ctx, out: &mut Vec<Hit>) {
     let allow_private = ctx.property_flag("allowPrivate", true);
-    let mut methods = ctx.all("MethodDeclaration").to_vec();
-    methods.extend_from_slice(ctx.all("ConstructorDeclaration"));
-    methods.sort_unstable();
-    for method in methods {
+    for method in ctx.all_of(&["MethodDeclaration", "ConstructorDeclaration"]) {
         let private = ctx.text(method, "Visibility") == "private";
         if (private && allow_private) || ctx.kid(method, "Block").is_none() {
             continue;
         }
-        let Some(list) = ctx.kid(method, "FormalParameters") else {
-            continue;
-        };
-        for formal in ctx.kids_named(list, "FormalParameter") {
-            if !matches!(ctx.type_of(formal), Some(Type::Array(_))) {
-                continue;
-            }
-            let Some(variable) = ctx.kid(formal, "VariableId") else {
-                continue;
-            };
-            for &usage in ctx.usages().of_variable(variable) {
-                if ctx.text(usage, "AccessType") == "WRITE" {
-                    break;
-                }
-                let Some(assignment) = ctx
-                    .parent(usage)
-                    .filter(|parent| ctx.is(*parent, "AssignmentExpression"))
-                else {
-                    continue;
-                };
-                if ctx.nth(assignment, 1) == Some(usage) && field_of_this_instance(ctx, ctx.nth(assignment, 0)) {
-                    out.push(hit_with(assignment, &[&ctx.text(usage, "Name")]));
-                }
-            }
+        let arrays = ctx
+            .formal_parameters(method)
+            .filter(|formal| matches!(ctx.type_of(*formal), Some(Type::Array(_))));
+        for variable in arrays.filter_map(|formal| ctx.kid(formal, "VariableId")) {
+            check_stores(ctx, variable, out);
+        }
+    }
+}
+
+/// Reports each assignment of a parameter to a field, up to where the parameter is written.
+fn check_stores(ctx: &Ctx, variable: u32, out: &mut Vec<Hit>) {
+    let usages = ctx.usages().of_variable(variable).iter().copied();
+    for usage in usages.take_while(|usage| ctx.text(*usage, "AccessType") != "WRITE") {
+        let assignment = ctx.parent(usage).filter(|parent| {
+            ctx.is(*parent, "AssignmentExpression")
+                && ctx.nth(*parent, 1) == Some(usage)
+                && field_of_this_instance(ctx, ctx.nth(*parent, 0))
+        });
+        if let Some(assignment) = assignment {
+            out.push(hit_with(assignment, &[&ctx.text(usage, "Name")]));
         }
     }
 }

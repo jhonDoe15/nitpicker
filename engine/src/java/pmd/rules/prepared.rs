@@ -3,6 +3,7 @@
 use super::compiled::Compiled;
 use super::scope::Scopes;
 use super::{Written, refuse, shared_concept};
+use crate::java::pmd::coded;
 use crate::java::pmd::xpath::parse::Parser;
 use crate::java::pmd::xpath::vouched::{self, Facts};
 use std::sync::PoisonError;
@@ -98,8 +99,8 @@ pub fn of(listed: &Arc<Vec<Written>>, only: Option<Vec<String>>) -> Arc<Prepared
 }
 
 fn prepare(written: Vec<Written>) -> Prepared {
-    for rule in written.iter().filter(|rule| !rule.port.is_empty()) {
-        if super::super::coded::port(&rule.port).is_none() {
+    for rule in &written {
+        if !rule.port.is_empty() && coded::port(&rule.port).is_none() {
             refuse(&format!("rule {} names {}, which has no port", rule.name, rule.port));
         }
     }
@@ -107,69 +108,88 @@ fn prepare(written: Vec<Written>) -> Prepared {
         shared_concept(rule);
     }
     let mut held = Vec::new();
-    let mut recorded = Facts::default();
+    let mut used = Facts::default();
     let mut scopes = Scopes::default();
     let mut compiled = Vec::new();
     for rule in &written {
-        let mut reason = None;
-        let mut facts = Facts::default();
+        let mut reading = Reading {
+            rule,
+            reason: None,
+            facts: Facts::default(),
+        };
         let mut values = rule
             .properties
             .iter()
             .map(|(name, property)| (name.as_str(), property.value.as_str()));
-        match super::super::coded::property_problem(&rule.port, &mut values) {
-            Some(problem) if rule.vouch => reason = Some(problem),
-            Some(problem) => refuse(&format!("rule {}: {problem}", rule.name)),
-            None => {}
+        if let Some(problem) = coded::property_problem(&rule.port, &mut values) {
+            reading.reject(&format!("rule {}: {problem}", rule.name), problem);
         }
-        let query = if rule.port.is_empty() {
-            Parser::parse(&rule.xpath, rule.properties.keys().cloned().collect()).map(|(query, _)| query)
+        compiled.push(reading.queries());
+        if let Err(problem) = scopes.add(rule) {
+            let refusal = format!("rule {} has a path pattern that cannot be read: {problem}", rule.name);
+            reading.reject(&refusal, format!("path pattern cannot be read: {problem}"));
+            scopes.add_everywhere();
+        }
+        let reason = reading.reason;
+        held.push(if rule.vouch {
+            reason.or_else(|| vouched::outside(&reading.facts))
         } else {
-            Err(String::new())
-        };
-        let suppress = (!rule.suppress.trim().is_empty())
-            .then(|| Parser::parse(&rule.suppress, Vec::new()).map(|(query, _)| query));
-        if rule.port.is_empty() {
-            match &query {
-                Ok(query) => vouched::used(query, &mut facts),
-                Err(problem) if rule.vouch => reason = Some(format!("query cannot be read: {problem}")),
-                Err(problem) => refuse(&format!(
-                    "rule {} has a query that cannot be read: {problem}",
-                    rule.name
-                )),
-            }
-            match &suppress {
-                Some(Ok(query)) => vouched::used(query, &mut facts),
-                Some(Err(problem)) => reason = reason.or(Some(format!("suppress query cannot be read: {problem}"))),
-                None => {}
-            }
-        }
-        match scopes.add(rule) {
-            Ok(()) => {}
-            Err(problem) if rule.vouch => {
-                reason = reason.or(Some(format!("path pattern cannot be read: {problem}")));
-                scopes.add_everywhere();
-            }
-            Err(problem) => refuse(&format!(
-                "rule {} has a path pattern that cannot be read: {problem}",
-                rule.name
-            )),
-        }
-        if rule.vouch && reason.is_none() {
-            reason = vouched::outside(&facts);
-        }
-        recorded.merge(facts);
-        held.push(reason.filter(|_| rule.vouch));
-        compiled.push(Compiled::new(rule, query, suppress));
+            None
+        });
+        used.merge(reading.facts);
     }
     Prepared {
         written,
         compiled,
         scopes,
         held,
-        used: recorded,
+        used,
         id: crate::engine::request::cache::next_number(),
         idle: Default::default(),
+    }
+}
+
+/// A rule while it is read: the first reason to hand it back, and what its queries use.
+struct Reading<'r> {
+    rule: &'r Written,
+    reason: Option<String>,
+    facts: Facts,
+}
+
+impl Reading<'_> {
+    /// A vouched rule with a problem is handed back to PMD; any other ends the run.
+    fn reject(&mut self, refusal: &str, reason: String) {
+        if !self.rule.vouch {
+            refuse(refusal);
+        }
+        self.reason.get_or_insert(reason);
+    }
+
+    fn queries(&mut self) -> Compiled {
+        let rule = self.rule;
+        let suppress = (!rule.suppress.trim().is_empty())
+            .then(|| Parser::parse(&rule.suppress, Vec::new()).map(|(query, _)| query));
+        if !rule.port.is_empty() {
+            return Compiled::new(rule, Err(String::new()), suppress);
+        }
+        let names = rule.properties.keys().cloned().collect();
+        let query = Parser::parse(&rule.xpath, names).map(|(query, _)| query);
+        match &query {
+            Ok(query) => vouched::used(query, &mut self.facts),
+            Err(problem) => {
+                let refusal = format!("rule {} has a query that cannot be read: {problem}", rule.name);
+                self.reject(&refusal, format!("query cannot be read: {problem}"));
+            }
+        }
+        match &suppress {
+            Some(Ok(query)) => vouched::used(query, &mut self.facts),
+            Some(Err(problem)) => {
+                let reason = format!("suppress query cannot be read: {problem}");
+                self.reason.get_or_insert(reason);
+            }
+            None => {}
+        }
+        Compiled::new(rule, query, suppress)
     }
 }
 

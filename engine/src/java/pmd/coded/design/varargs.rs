@@ -2,7 +2,7 @@
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::hit;
 use crate::java::pmd::coded::message::{TypePrinter, receiver};
-use crate::java::pmd::coded::written::write_varargs_component;
+use crate::java::pmd::coded::written::{Declared, varargs_component_text};
 use crate::java::types::expr::Call;
 use crate::java::types::model::Type;
 
@@ -75,19 +75,16 @@ fn written_component(ctx: &Ctx, call: u32, resolved: &Call) -> Option<String> {
         }
     }
     let member = declaration(ctx, resolved)?;
-    let list = ctx.kid(member, "FormalParameters")?;
     let formal = ctx
-        .kids_named(list, "FormalParameter")
+        .formal_parameters(member)
         .filter(|formal| !receiver(ctx, *formal))
         .last()?;
-    let kind = ctx
-        .kids(formal)
-        .iter()
-        .copied()
-        .find(|kid| !matches!(ctx.name(*kid), "ModifierList" | "VariableId"))?;
-    let mut printer = TypePrinter::new(ctx.machine.resolver.index, false);
-    let mut out = String::new();
-    write_varargs_component(ctx, &mut printer, formal, kind, ctx.kid(formal, "VariableId"), &mut out).then_some(out)
+    let declared = Declared {
+        holder: formal,
+        kind: ctx.declared_type(formal)?,
+        variable: ctx.kid(formal, "VariableId"),
+    };
+    varargs_component_text(ctx, &mut TypePrinter::new(ctx.machine.resolver.index, false), &declared)
 }
 
 fn subtype(ctx: &Ctx, passed: &Type, of: &Type) -> bool {
@@ -115,16 +112,11 @@ fn simple(kind: &Type, out: &mut String) {
         Type::Primitive(name) => out.push_str(name),
         Type::Class(name, arguments) => {
             out.push_str(name.rsplit(['.', '$']).next().unwrap_or(name));
-            if !arguments.is_empty() {
-                out.push('<');
-                for (at, argument) in arguments.iter().enumerate() {
-                    if at > 0 {
-                        out.push_str(", ");
-                    }
-                    simple(argument, out);
-                }
-                out.push('>');
+            for (at, argument) in arguments.iter().enumerate() {
+                out.push_str(if at > 0 { ", " } else { "<" });
+                simple(argument, out);
             }
+            out.push_str(if arguments.is_empty() { "" } else { ">" });
         }
         Type::Array(component) => {
             simple(component, out);

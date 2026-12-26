@@ -9,16 +9,18 @@ pub struct SwitchFacts {
     pub exhaustive: bool,
 }
 
-/// `labels` is the number of constants and patterns over all case labels; `patterns` are the written types of the type
-/// patterns that stand directly in a label.
-pub fn facts(
-    resolver: &Resolver,
-    tested: Option<Node>,
-    default_case: bool,
-    any_pattern: bool,
-    labels: usize,
-    patterns: &[Node],
-) -> SwitchFacts {
+/// What all case labels of a switch hold together.
+#[derive(Default)]
+pub struct Labelled<'t> {
+    pub has_default: bool,
+    pub has_pattern: bool,
+    /// The number of constants and patterns.
+    pub count: usize,
+    /// The written types of the type patterns that stand directly in a label.
+    pub types: Vec<Node<'t>>,
+}
+
+pub fn facts(resolver: &Resolver, tested: Option<Node>, labelled: &Labelled) -> SwitchFacts {
     let tested = tested.and_then(|tested| resolver.type_of(tested));
     let class = match &tested {
         Some(Type::Class(name, _)) => resolver.index.get(name),
@@ -26,13 +28,15 @@ pub fn facts(
     };
     let exhaustive_enum = class
         .and_then(|class| class.enum_constants)
-        .is_some_and(|constants| constants as usize == labels);
+        .is_some_and(|constants| constants as usize == labelled.count);
     // Without a default case, the compiler has already checked a switch over patterns or over a sealed type.
-    let compiler_checked = !default_case && (any_pattern || class.is_some_and(|class| class.permitted.is_some()));
+    let compiler_checked =
+        !labelled.has_default && (labelled.has_pattern || class.is_some_and(|class| class.permitted.is_some()));
     let exhaustive = compiler_checked
         || match class.and_then(|class| class.permitted.as_ref()) {
             Some(permitted) => {
-                let checked: Vec<String> = patterns
+                let checked: Vec<String> = labelled
+                    .types
                     .iter()
                     .filter_map(|written| resolver.written(*written, true))
                     .map(|kind| kind.erased().name())
@@ -49,7 +53,7 @@ pub fn facts(
             None => exhaustive_enum,
         };
     SwitchFacts {
-        default_case,
+        default_case: labelled.has_default,
         exhaustive_enum,
         exhaustive,
     }

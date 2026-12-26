@@ -3,7 +3,7 @@ use crate::java::pmd::coded::constants::{Const, const_value};
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::hit_with;
 use crate::java::pmd::coded::message::TypePrinter;
-use crate::java::pmd::coded::written::write_declared;
+use crate::java::pmd::coded::written::{Declared, declared_text};
 use crate::java::types::model::{Type, flag};
 use std::collections::{HashMap, HashSet};
 
@@ -25,19 +25,13 @@ fn fields(ctx: &Ctx, declaration: u32) -> Vec<u32> {
         .collect()
 }
 
-fn variables(ctx: &Ctx, field: u32) -> Vec<u32> {
-    ctx.kids_named(field, "VariableDeclarator")
-        .filter_map(|declarator| ctx.kid(declarator, "VariableId"))
-        .collect()
-}
-
 fn private_static_final(ctx: &Ctx, field: u32) -> bool {
     ctx.text(field, "Visibility") == "private" && ctx.has_modifier(field, "static") && ctx.has_modifier(field, "final")
 }
 
 fn check_persistent_fields(ctx: &Ctx, declaration: u32, out: &mut Vec<Hit>) {
     for field in fields(ctx, declaration) {
-        for variable in variables(ctx, field) {
+        for variable in ctx.declared_variables(field) {
             let name = ctx.text(variable, "Name");
             if name == PERSISTENT_NAME && (!ctx.type_is(variable, PERSISTENT_TYPE) || !private_static_final(ctx, field))
             {
@@ -93,7 +87,7 @@ fn persistent_fields(ctx: &Ctx, declaration: u32) -> Option<HashSet<String>> {
         if !private_static_final(ctx, field) {
             continue;
         }
-        for variable in variables(ctx, field) {
+        for variable in ctx.declared_variables(field) {
             if ctx.type_is(variable, PERSISTENT_TYPE) && ctx.text(variable, "Name") == PERSISTENT_NAME {
                 found = ctx.parent(variable);
             }
@@ -114,12 +108,8 @@ fn persistent_fields(ctx: &Ctx, declaration: u32) -> Option<HashSet<String>> {
 }
 
 fn not_serializable(ctx: &Ctx, field: u32, variable: u32, check_abstract: bool) -> bool {
-    let written = ctx
-        .kids(field)
-        .iter()
-        .copied()
-        .find(|kid| !matches!(ctx.name(*kid), "ModifierList" | "VariableDeclarator"));
-    if written
+    if ctx
+        .declared_type(field)
         .and_then(|written| ctx.symbolic_type(written))
         .is_some_and(|kind| matches!(kind, Type::Variable(_)))
     {
@@ -143,70 +133,81 @@ fn not_serializable(ctx: &Ctx, field: u32, variable: u32, check_abstract: bool) 
     }
 }
 
+/// The class and the field declaration of a variable that the default serialization of the class writes.
+fn serialized_field(ctx: &Ctx, variable: u32) -> Option<(u32, u32)> {
+    let declaration = ctx.enclosing(variable, TYPE_DECLARATIONS)?;
+    let field = ctx
+        .ancestors(variable)
+        .nth(1)
+        .filter(|at| ctx.is(*at, "FieldDeclaration"))?;
+    let is_serialized = ctx.type_is(declaration, "java.io.Serializable")
+        && !ctx.type_is(declaration, "java.io.Externalizable")
+        && !manual_serialization(ctx, declaration);
+    is_serialized.then_some((declaration, field))
+}
+
+/// A printer for a field type that cannot be printed as declared: the outer class of an inner class comes from the
+/// qualifier, or from the classes around the field when none is written.
+fn printer_inside<'a>(ctx: &Ctx<'_, 'a, '_>, declaration: u32, written: Option<u32>) -> TypePrinter<'a> {
+    let mut printer = TypePrinter::new(ctx.machine.resolver.index, true);
+    let qualifier = written
+        .filter(|written| ctx.is(*written, "ClassType"))
+        .and_then(|written| ctx.kid(written, "ClassType"));
+    if let Some(qualifier) = qualifier {
+        if let Some(Type::Class(_, given)) = ctx.symbolic_type(qualifier) {
+            printer.outer = given;
+        }
+        return printer;
+    }
+    let mut around = Some(declaration);
+    while let Some(owner) = around {
+        printer.implicit.extend(ctx.class_name(owner));
+        around = ctx.enclosing(owner, TYPE_DECLARATIONS).filter(|outer| *outer != owner);
+    }
+    printer
+}
+
+fn shown_type(ctx: &Ctx, declaration: u32, field: u32, variable: u32) -> String {
+    let written = ctx.declared_type(field);
+    let mut printer = TypePrinter::new(ctx.machine.resolver.index, true);
+    let declared = written.and_then(|kind| {
+        let declared = Declared {
+            holder: field,
+            kind,
+            variable: Some(variable),
+        };
+        declared_text(ctx, &mut printer, &declared)
+    });
+    declared.unwrap_or_else(|| {
+        let mut shown = String::new();
+        let symbolic = written.and_then(|written| ctx.symbolic_type(written));
+        if let Some(kind) = symbolic.or_else(|| ctx.type_of(variable)) {
+            printer_inside(ctx, declaration, written).kind(&kind, false, &mut shown);
+        }
+        shown
+    })
+}
+
 pub fn non_serializable_class(ctx: &Ctx, out: &mut Vec<Hit>) {
     let check_abstract = ctx.property_flag("checkAbstractTypes", false);
-    let mut owners: Vec<u32> = OWNERS.iter().flat_map(|name| ctx.all(name).iter().copied()).collect();
-    owners.sort_unstable();
-    for &owner in &owners {
+    for owner in ctx.all_of(OWNERS) {
         check_persistent_fields(ctx, owner, out);
     }
     let mut persistent: HashMap<u32, Option<HashSet<String>>> = HashMap::new();
     for &variable in ctx.all("VariableId") {
-        let Some(declaration) = ctx.enclosing(variable, TYPE_DECLARATIONS) else {
+        let Some((declaration, field)) = serialized_field(ctx, variable) else {
             continue;
         };
-        let field = ctx
-            .parent(variable)
-            .and_then(|parent| ctx.parent(parent))
-            .filter(|at| ctx.is(*at, "FieldDeclaration"));
-        let Some(field) = field else { continue };
-        if !ctx.type_is(declaration, "java.io.Serializable")
-            || ctx.type_is(declaration, "java.io.Externalizable")
-            || manual_serialization(ctx, declaration)
-        {
-            continue;
-        }
         let names = persistent
             .entry(declaration)
             .or_insert_with(|| persistent_fields(ctx, declaration));
         let name = ctx.text(variable, "Name");
-        if names.as_ref().is_some_and(|names| !names.contains(&name)) {
-            continue;
-        }
-        if ctx.has_modifier(field, "static") || ctx.has_modifier(field, "transient") {
-            continue;
-        }
-        if not_serializable(ctx, field, variable, check_abstract) {
-            let mut shown = String::new();
-            let written = ctx
-                .kids(field)
-                .iter()
-                .copied()
-                .find(|kid| !matches!(ctx.name(*kid), "ModifierList" | "VariableDeclarator"));
-            let mut printer = TypePrinter::new(ctx.machine.resolver.index, true);
-            let printed = written
-                .is_some_and(|written| write_declared(ctx, &mut printer, field, written, Some(variable), &mut shown));
-            if !printed
-                && let Some(kind) = written
-                    .and_then(|written| ctx.symbolic_type(written))
-                    .or_else(|| ctx.type_of(variable))
-            {
-                let mut printer = TypePrinter::new(ctx.machine.resolver.index, true);
-                let qualifier = written
-                    .filter(|written| ctx.is(*written, "ClassType"))
-                    .and_then(|written| ctx.kid(written, "ClassType"));
-                if let Some(Type::Class(_, given)) = qualifier.and_then(|qualifier| ctx.symbolic_type(qualifier)) {
-                    printer.outer = given;
-                } else if qualifier.is_none() {
-                    let mut around = Some(declaration);
-                    while let Some(owner) = around {
-                        printer.implicit.extend(ctx.class_name(owner));
-                        around = ctx.enclosing(owner, TYPE_DECLARATIONS).filter(|outer| *outer != owner);
-                    }
-                }
-                printer.kind(&kind, false, &mut shown);
-            }
+        let is_left_out = names.as_ref().is_some_and(|names| !names.contains(&name))
+            || ctx.has_modifier(field, "static")
+            || ctx.has_modifier(field, "transient");
+        if !is_left_out && not_serializable(ctx, field, variable, check_abstract) {
             let owner = ctx.binary_name(declaration).unwrap_or_default();
+            let shown = shown_type(ctx, declaration, field, variable);
             out.push(hit_with(variable, &[&name, &owner, &shown]));
         }
     }

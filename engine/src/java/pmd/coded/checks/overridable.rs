@@ -1,7 +1,7 @@
 //! Calls from a constructor that reach a method a subclass can override.
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
-use crate::java::pmd::coded::message::{TypePrinter, shown_parameters};
-use crate::java::pmd::coded::written::{class_bounds, on_type, write_declared, written_parameters};
+use crate::java::pmd::coded::message::{TypePrinter, receiver, shown_parameters};
+use crate::java::pmd::coded::written::{Declared, class_bounds, declared_text, on_type, written_parameters};
 use crate::java::types::expr::Call;
 use crate::java::types::model::{Method, Type, flag};
 use std::collections::HashMap;
@@ -106,17 +106,10 @@ impl Walk<'_, '_, '_, '_> {
 /// The simple names of the annotations on each formal parameter of a method declaration, which PMD prints on the
 /// parameter types.
 fn parameter_annotations(ctx: &Ctx, method: u32) -> Vec<Vec<String>> {
-    let Some(list) = ctx.kid(method, "FormalParameters") else {
-        return Vec::new();
-    };
-    ctx.kids_named(list, "FormalParameter")
-        .filter(|formal| !crate::java::pmd::coded::message::receiver(ctx, *formal))
+    ctx.formal_parameters(method)
+        .filter(|formal| !receiver(ctx, *formal))
         .map(|formal| {
-            let written = ctx
-                .kids(formal)
-                .iter()
-                .copied()
-                .find(|kid| !matches!(ctx.name(*kid), "ModifierList" | "VariableId"));
+            let written = ctx.declared_type(formal);
             let qualified =
                 written.is_some_and(|written| ctx.is(written, "ClassType") && ctx.kid(written, "ClassType").is_some());
             let modifiers = ctx.kid(formal, "ModifierList").filter(|_| !qualified);
@@ -138,37 +131,32 @@ fn parameter_annotations(ctx: &Ctx, method: u32) -> Vec<Vec<String>> {
         .collect()
 }
 
-/// The formal parameters of a declaration as PMD prints their types; `None` when one of them is not known.
-fn written_formals(ctx: &Ctx, printer: &mut TypePrinter, method: u32, count: usize) -> Option<String> {
-    let list = ctx.kid(method, "FormalParameters")?;
-    let formals: Vec<u32> = ctx
-        .kids_named(list, "FormalParameter")
-        .filter(|formal| !crate::java::pmd::coded::message::receiver(ctx, *formal))
-        .collect();
-    if formals.len() != count {
-        return None;
-    }
+fn overload(ctx: &Ctx, step: &Step) -> String {
+    let mut printer = printer_in(ctx, &step.declaring);
     let mut out = String::new();
-    for (at, formal) in formals.into_iter().enumerate() {
-        out.push_str(if at > 0 { ", " } else { "" });
-        let kind = ctx
-            .kids(formal)
-            .iter()
-            .copied()
-            .find(|kid| !matches!(ctx.name(*kid), "ModifierList" | "VariableId"))?;
-        write_declared(ctx, printer, formal, kind, ctx.kid(formal, "VariableId"), &mut out).then_some(())?;
-    }
-    Some(out)
+    printer.declared(&step.declaring, &mut out);
+    out.push('.');
+    let mut overload = Overload {
+        ctx,
+        method: &step.method,
+        declared: declaration(ctx, step),
+        printer,
+    };
+    out.push_str(&overload.type_parameters());
+    out.push_str(&step.method.name);
+    out.push('(');
+    out.push_str(&overload.parameters());
+    out.push(')');
+    out
 }
 
-fn overload(ctx: &Ctx, step: &Step) -> String {
-    let index = ctx.machine.resolver.index;
-    let mut printer = TypePrinter::new(index, false);
-    let mut chain = vec![step.declaring.clone()];
+/// A printer that knows the type variables of a class and of the classes around it.
+fn printer_in<'a>(ctx: &Ctx<'_, 'a, '_>, declaring: &str) -> TypePrinter<'a> {
+    let mut printer = TypePrinter::new(ctx.machine.resolver.index, false);
+    let mut chain = vec![declaring.to_string()];
     while let Some(outer) = chain.last().and_then(|inner| printer.inner(inner)) {
         chain.push(outer);
     }
-    let mut out = String::new();
     for class in chain.iter().rev() {
         let known = class_bounds(ctx, &mut printer, class);
         printer.known.extend(known);
@@ -176,59 +164,88 @@ fn overload(ctx: &Ctx, step: &Step) -> String {
     if !printer.known.is_empty() {
         printer.bounds = Some(true);
     }
-    printer.implicit.clone_from(&chain);
-    printer.declared(&step.declaring, &mut out);
-    out.push('.');
-    let method = &step.method;
-    let declared = declaration(ctx, step);
-    let written = declared
-        .map(|declaration| written_parameters(ctx, declaration))
-        .filter(|own| own.len() == method.type_parameters.len());
-    let own: Vec<(String, Option<String>)> = written.unwrap_or_else(|| {
-        method
-            .type_parameters
-            .iter()
-            .zip(&method.type_bounds)
-            .map(|(name, bound)| (name.clone(), printer.bound(bound)))
-            .collect()
-    });
-    printer.known.extend(own.iter().cloned());
-    if !own.is_empty() {
-        let saved = printer.bounds;
-        printer.bounds = Some(true);
+    printer.implicit = chain;
+    printer
+}
+
+struct Overload<'c, 'm, 'a, 't> {
+    ctx: &'c Ctx<'m, 'a, 't>,
+    method: &'c Method,
+    /// The declaration of the method in this file.
+    declared: Option<u32>,
+    printer: TypePrinter<'a>,
+}
+
+impl Overload<'_, '_, '_, '_> {
+    /// The method's own type parameters, which the printer knows from here on.
+    fn type_parameters(&mut self) -> String {
+        let method = self.method;
+        let written = self
+            .declared
+            .map(|declaration| written_parameters(self.ctx, declaration))
+            .filter(|own| own.len() == method.type_parameters.len());
+        let own: Vec<(String, Option<String>)> = written.unwrap_or_else(|| {
+            let bounded = method.type_parameters.iter().zip(&method.type_bounds);
+            bounded
+                .map(|(name, bound)| (name.clone(), self.printer.bound(bound)))
+                .collect()
+        });
         let names: Vec<Type> = own.iter().map(|(name, _)| Type::Variable(name.clone())).collect();
-        printer.list(&names, "<", "> ", false, &mut out);
-        printer.bounds = saved;
+        self.printer.known.extend(own);
+        let mut out = String::new();
+        let saved = self.printer.bounds.replace(true);
+        self.printer.list(&names, "<", "> ", false, &mut out);
+        self.printer.bounds = saved;
+        out
     }
-    out.push_str(&method.name);
-    out.push('(');
-    let variables: Vec<String> = printer.known.iter().map(|(name, _)| name.clone()).collect();
-    let shown =
-        shown_parameters(&method.shown, &variables).filter(|shown| shown.len() == method.generic_parameters.len());
-    let parameters = shown.as_deref().unwrap_or(&method.generic_parameters);
-    if let Some(written) =
-        declared.and_then(|declaration| written_formals(ctx, &mut printer, declaration, parameters.len()))
-    {
-        out.push_str(&written);
-        out.push(')');
-        return out;
-    }
-    let marks = declared
-        .map(|declaration| parameter_annotations(ctx, declaration))
-        .filter(|marks| marks.len() == parameters.len());
-    for (at, parameter) in parameters.iter().enumerate() {
-        if at > 0 {
-            out.push_str(", ");
+
+    fn parameters(&mut self) -> String {
+        let method = self.method;
+        let variables: Vec<String> = self.printer.known.iter().map(|(name, _)| name.clone()).collect();
+        let shown =
+            shown_parameters(&method.shown, &variables).filter(|shown| shown.len() == method.generic_parameters.len());
+        let parameters = shown.as_deref().unwrap_or(&method.generic_parameters);
+        if let Some(written) = self.written_formals(parameters.len()) {
+            return written.join(", ");
         }
-        for mark in marks.as_ref().map_or_default(|marks| marks[at].as_slice()) {
-            out.push('@');
-            out.push_str(mark);
-            out.push(' ');
+        let marks = self
+            .declared
+            .map(|declaration| parameter_annotations(self.ctx, declaration))
+            .filter(|marks| marks.len() == parameters.len());
+        let mut all = Vec::new();
+        for (at, parameter) in parameters.iter().enumerate() {
+            let own = marks.as_ref().map_or_default(|marks| marks[at].as_slice());
+            let mut out: String = own.iter().map(|mark| format!("@{mark} ")).collect();
+            self.printer
+                .kind(parameter, method.varargs && at + 1 == parameters.len(), &mut out);
+            all.push(out);
         }
-        printer.kind(parameter, method.varargs && at + 1 == parameters.len(), &mut out);
+        all.join(", ")
     }
-    out.push(')');
-    out
+
+    /// The formal parameters of the declaration as PMD prints their types; `None` when one of them is not known.
+    fn written_formals(&mut self, count: usize) -> Option<Vec<String>> {
+        let ctx = self.ctx;
+        let declared = self.declared?;
+        ctx.kid(declared, "FormalParameters")?;
+        let formals: Vec<u32> = ctx
+            .formal_parameters(declared)
+            .filter(|formal| !receiver(ctx, *formal))
+            .collect();
+        if formals.len() != count {
+            return None;
+        }
+        let mut written = Vec::new();
+        for formal in formals {
+            let declared = Declared {
+                holder: formal,
+                kind: ctx.declared_type(formal)?,
+                variable: ctx.kid(formal, "VariableId"),
+            };
+            written.push(declared_text(ctx, &mut self.printer, &declared)?);
+        }
+        Some(written)
+    }
 }
 
 fn direct(ctx: &Ctx, call: u32, stack: &[Step]) -> bool {

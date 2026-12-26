@@ -92,53 +92,30 @@ pub fn assignment_in_operand(ctx: &Ctx, out: &mut Vec<Hit>) {
     }
 }
 
-fn octal(c: u8) -> bool {
-    (b'0'..=b'7').contains(&c)
+/// How many characters behind a backslash form an octal escape that a digit follows, which reads like a longer one.
+fn escape_before_a_digit(after: &[char]) -> Option<usize> {
+    let digits = after.iter().take(3).take_while(|c| matches!(c, '0'..='7')).count();
+    let length = if digits == 3 && !matches!(after[0], '0'..='3') {
+        2
+    } else {
+        digits
+    };
+    let next = after.get(length)?;
+    (length > 0 && next.is_ascii_digit()).then_some(length)
 }
 
 pub fn suspicious_octal_escape(ctx: &Ctx, out: &mut Vec<Hit>) {
     for &literal in ctx.all("StringLiteral") {
-        let image = ctx.text(literal, "Image");
-        let chars: Vec<char> = image.chars().collect();
-        if chars.len() < 2 {
-            continue;
-        }
-        let inner = &chars[1..chars.len() - 1];
-        let at = |index: usize| inner.get(index).copied();
-        let mut offset = 0;
-        while let Some(slash) = inner[offset.min(inner.len())..]
-            .iter()
-            .position(|c| *c == '\\')
-            .map(|at| at + offset)
-        {
-            if slash >= inner.len() - 1 {
-                break;
-            }
-            let first = inner[slash + 1];
-            offset = slash + 1;
-            let is_octal = |c: Option<char>| c.is_some_and(|c| c.is_ascii() && octal(c as u8));
-            let is_decimal = |c: Option<char>| c.is_some_and(|c| c.is_ascii_digit());
-            if is_octal(Some(first)) {
-                let (second, third, fourth) = (at(slash + 2), at(slash + 3), at(slash + 4));
-                let shown = |parts: &[Option<char>], tail: Option<char>| {
-                    let head: String = parts.iter().flatten().collect();
-                    format!("\\{head} + {}", tail.unwrap_or_default())
-                };
-                if is_octal(second) {
-                    if is_octal(third) {
-                        if !matches!(first, '0'..='3') {
-                            out.push(hit_with(literal, &[&shown(&[Some(first), second], third)]));
-                        } else if is_decimal(fourth) {
-                            out.push(hit_with(literal, &[&shown(&[Some(first), second, third], fourth)]));
-                        }
-                    } else if is_decimal(third) {
-                        out.push(hit_with(literal, &[&shown(&[Some(first), second], third)]));
-                    }
-                } else if is_decimal(second) {
-                    out.push(hit_with(literal, &[&shown(&[Some(first)], second)]));
-                }
-            } else if first == '\\' {
-                offset += 1;
+        let chars: Vec<char> = ctx.text(literal, "Image").chars().collect();
+        let [_, inner @ .., _] = chars.as_slice() else { continue };
+        let mut rest = inner;
+        while let Some(slash) = rest.iter().position(|c| *c == '\\') {
+            rest = &rest[slash + 1..];
+            if let Some(length) = escape_before_a_digit(rest) {
+                let escape: String = rest[..length].iter().collect();
+                out.push(hit_with(literal, &[&format!("\\{escape} + {}", rest[length])]));
+            } else if rest.first() == Some(&'\\') {
+                rest = &rest[1..];
             }
         }
     }

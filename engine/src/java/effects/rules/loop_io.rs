@@ -208,44 +208,26 @@ impl LoopIo<'_> {
             return;
         }
         let direct = runs::direct(self.program, owner, name, desc);
-        let call = || Call {
+        let call = Call {
             flow: flow.clone(),
             index,
             target: target.clone(),
         };
-        let helper = if direct.is_none() {
-            self.summaries.reached(self.program, &call())
-        } else {
-            Default::default()
-        };
-        let reached = [DATABASE, REMOTE].into_iter().find(|kind| helper.contains(kind));
         let form = if ctx.concurrent { "concurrent" } else { "loop" };
-        let Some(kind) = direct.or(reached) else {
-            let key = program::key(owner, name, desc);
-            let known = self
-                .quiet
-                .entry(key)
-                .or_insert_with(|| plain::plain_body(self.program, target));
-            if let Some(open) = known {
-                self.report.cover_quiet(RULE, flow, index, form, open);
-            }
+        let mut path = vec![summaries::label(owner, name, desc)];
+        let kind = direct.or_else(|| {
+            let helper = self.summaries.reached(self.program, &call);
+            let kind = [DATABASE, REMOTE].into_iter().find(|kind| helper.contains(kind))?;
+            path.extend(helper.get(kind).into_iter().flat_map(|rest| rest.iter().cloned()));
+            Some(kind)
+        });
+        let Some(kind) = kind else {
+            self.cover_plain(&call, form);
             return;
         };
-        let mut path = vec![summaries::label(owner, name, desc)];
-        if direct.is_none() {
-            path.extend(helper.get(kind).into_iter().flat_map(|rest| rest.iter().cloned()));
-        }
         let last = path.last().cloned().unwrap_or_default();
-        let last_name = last
-            .get(last.find('.').map_or(0, |dot| dot + 1)..last.find('(').unwrap_or(0))
-            .unwrap_or("");
-        let batch = BATCH.contains(&name) || BATCH.contains(&last_name);
-        let stepped = direct.is_some()
-            && flow
-                .call(index)
-                .is_some_and(|at| self.batching.flushed_in_steps(flow, index, at));
-        let write_behind = WRITE_BEHIND.contains(&last.as_str());
-        let exempt = kind == MESSAGE || batch || stepped || write_behind || (ctx.concurrent && kind != DATABASE);
+        let is_batched = batched(name, &last) || (direct.is_some() && self.is_stepped(flow, index));
+        let exempt = kind == MESSAGE || is_batched || (ctx.concurrent && kind != DATABASE);
         if direct.is_some() {
             self.report.cover(RULE, flow, index, kind, form, !exempt);
         }
@@ -258,6 +240,24 @@ impl LoopIo<'_> {
             extra.push(("store", "redis".into()));
         }
         self.report.add(RULE, flow, index, detail, extra);
+    }
+
+    /// Notes a call in a loop that reaches nothing outside, when its body was read.
+    fn cover_plain(&mut self, call: &Call, form: &str) {
+        let target = &call.target;
+        let key = program::key(&target.owner, &target.name, &target.desc);
+        let known = self
+            .quiet
+            .entry(key)
+            .or_insert_with(|| plain::plain_body(self.program, target));
+        if let Some(open) = known {
+            self.report.cover_quiet(RULE, &call.flow, call.index, form, open);
+        }
+    }
+
+    fn is_stepped(&self, flow: &MethodFlow, index: usize) -> bool {
+        let call = flow.call(index);
+        call.is_some_and(|at| self.batching.flushed_in_steps(flow, index, at))
     }
 
     /// Whether the call gets a part of a list in a map or parameter object, or a collection that is the element of the
@@ -354,4 +354,11 @@ impl LoopIo<'_> {
         let class = kind.strip_prefix('L').and_then(|name| name.strip_suffix(';'));
         kind.starts_with('[') || class.is_some_and(|name| self.program.index.is_subtype_of_any(name, COLLECTIONS))
     }
+}
+
+/// Whether a call named `name`, or the last call of its path, sends many elements at once or later.
+fn batched(name: &str, last: &str) -> bool {
+    let start = last.find('.').map_or(0, |dot| dot + 1);
+    let last_name = last.get(start..last.find('(').unwrap_or(0)).unwrap_or("");
+    BATCH.contains(&name) || BATCH.contains(&last_name) || WRITE_BEHIND.contains(&last)
 }

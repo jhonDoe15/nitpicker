@@ -11,7 +11,7 @@ use super::report::Report;
 use judge::Finding;
 use roots::{Kind, Root};
 use std::collections::{HashMap, HashSet};
-use walk::{Until, Walk};
+use walk::{Until, Walk, World};
 
 pub const RULE: &str = "LostUpdate";
 const LIBRARIES: &[&str] = &[
@@ -49,16 +49,28 @@ pub fn run(program: &Program, report: &mut Report, settings: &[String]) {
         return;
     }
     let world = roots::world(program, settings);
+    let (found, writers) = walk_roots(&world, &roots::find(&world));
+    let mut places = HashSet::new();
+    for (finding, alone) in &found {
+        let is_shared = alone.is_none_or(|alone| writers.share(finding, alone));
+        if is_shared && places.insert((finding.flow.id, finding.index)) {
+            add(report, finding);
+        }
+    }
+}
+
+/// What the methods with a sum find, with the number of each that runs alone, and which method writes what. The other
+/// methods are only read while a finding still waits for a second writer.
+fn walk_roots(world: &World, roots: &[Root]) -> (Vec<(Finding, Option<usize>)>, Writers) {
     let mut writers = Writers::default();
     let mut found: Vec<(Finding, Option<usize>)> = Vec::new();
     let mut unread: Vec<(usize, &Root)> = Vec::new();
-    let roots = roots::find(&world);
     for (number, root) in roots.iter().enumerate().filter(|(_, root)| root.reached.data) {
         if !root.reached.sum {
             unread.push((number, root));
             continue;
         }
-        let walk = Walk::of(&world, &root.flow, Until::NothingToFind);
+        let walk = Walk::of(world, &root.flow, Until::NothingToFind);
         if walk.has_nothing_to_find() {
             unread.push((number, root));
         }
@@ -68,28 +80,23 @@ pub fn run(program: &Program, report: &mut Report, settings: &[String]) {
         found.extend(findings.map(|finding| (finding, alone)));
     }
     for (number, root) in unread {
-        if found
-            .iter()
-            .all(|(finding, alone)| alone.is_none_or(|alone| writers.share(finding, alone)))
-        {
+        let mut waiting = found.iter();
+        if waiting.all(|(finding, alone)| alone.is_none_or(|alone| writers.share(finding, alone))) {
             break;
         }
-        writers.add(number, Walk::of(&world, &root.flow, Until::TheEnd).written);
+        writers.add(number, Walk::of(world, &root.flow, Until::TheEnd).written);
     }
-    let mut places = HashSet::new();
-    for (finding, alone) in &found {
-        if alone.is_some_and(|alone| !writers.share(finding, alone)) || !places.insert((finding.flow.id, finding.index))
-        {
-            continue;
-        }
-        let value = finding.values.join(", ");
-        let detail = format!("{}|{value}", finding.flow.name());
-        let mut facts = vec![("value", value.into()), ("library", finding.library.text().into())];
-        facts.extend(finding.reason.facts());
-        let store = finding.stored.as_ref();
-        if store.is_some_and(|(flow, index)| report.reported(check_then_write::RULE, flow, *index)) {
-            facts.push(("alsoReportedBy", check_then_write::RULE.into()));
-        }
-        report.add(RULE, &finding.flow, finding.index, detail, facts);
+    (found, writers)
+}
+
+fn add(report: &mut Report, finding: &Finding) {
+    let value = finding.values.join(", ");
+    let detail = format!("{}|{value}", finding.flow.name());
+    let mut facts = vec![("value", value.into()), ("library", finding.library.text().into())];
+    facts.extend(finding.reason.facts());
+    let store = finding.stored.as_ref();
+    if store.is_some_and(|(flow, index)| report.reported(check_then_write::RULE, flow, *index)) {
+        facts.push(("alsoReportedBy", check_then_write::RULE.into()));
     }
+    report.add(RULE, &finding.flow, finding.index, detail, facts);
 }

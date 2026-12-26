@@ -24,12 +24,8 @@ pub fn redundant_field_initializer(ctx: &Ctx, out: &mut Vec<Hit>) {
         {
             continue;
         }
-        let written = ctx
-            .kids(field)
-            .iter()
-            .copied()
-            .find(|kid| !matches!(ctx.name(*kid), "ModifierList" | "VariableDeclarator"));
-        let primitive = written
+        let primitive = ctx
+            .declared_type(field)
             .filter(|kind| ctx.is(*kind, "PrimitiveType"))
             .map(|kind| ctx.text(kind, "Kind"));
         for declarator in ctx.kids_named(field, "VariableDeclarator") {

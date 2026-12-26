@@ -1,6 +1,6 @@
 use super::super::values::{Value, names};
 use super::super::walk::{Site, Walk};
-use super::{Keys, Library, Lock, Source, bound, entities};
+use super::{Bind, Keys, Library, Lock, Source, bound, entities};
 use crate::java::bytecode::annotations::Element;
 use crate::java::bytecode::class::Method;
 use crate::java::bytecode::descriptor::{object_name, returns};
@@ -160,8 +160,9 @@ impl Walk<'_> {
         let library = self.repository_library(&member.owner, &entity)?;
         let found = self.declared_query(member);
         let method = found.as_ref().map(|(owner, method)| owner.method(*method));
+        let annotation = |name: &str| method.and_then(|method| method.annotation(name));
         let arguments = arguments.get(1..).unwrap_or_default();
-        if SAVES.contains(&&*member.name) && method.is_none_or(|method| method.annotation(QUERY).is_none()) {
+        if SAVES.contains(&&*member.name) && annotation(QUERY).is_none() {
             let saved = arguments.first()?.clone();
             self.save(&saved, library, at);
             return Some(saved);
@@ -169,46 +170,47 @@ impl Walk<'_> {
         if &*member.name == "delete" {
             self.delete(arguments.first()?, at);
         }
-        let annotation = method.and_then(|method| method.annotation(LOCK));
-        let mode = annotation.map(|lock| annotations::enum_value(Some(lock), "value").unwrap_or("?"));
-        let lock = lock_mode(mode);
-        let native = method.and_then(|method| method.annotation(NATIVE_QUERY));
-        let query = native.or_else(|| method.and_then(|method| method.annotation(QUERY)));
+        let mode = annotation(LOCK).map(|lock| annotations::enum_value(Some(lock), "value").unwrap_or("?"));
+        let native = annotation(NATIVE_QUERY);
+        let query = native.or_else(|| annotation(QUERY));
+        let is_rows = matches!(result(member, method, &entity), Result::Rows);
+        let is_native = native.is_some() || annotations::value(query, "nativeQuery") == Some(&Element::Boolean(true));
+        let source = Source {
+            library,
+            entity: Some(&entity),
+            table: &entity,
+            parts: is_rows,
+            lock: lock_mode(mode),
+            native: is_native,
+        };
         if let (Some(method), Some(query)) = (method, query.filter(|_| library == Library::Jpa)) {
-            let native =
-                native.is_some() || annotations::value(Some(query), "nativeQuery") == Some(&Element::Boolean(true));
-            let text = annotations::strings(Some(query), "value")
-                .into_iter()
-                .next()
-                .unwrap_or_default();
+            let text = annotations::strings(Some(query), "value");
+            let text = text.first().map_or("", String::as_str);
             let bind = |name: &str| bound(method, arguments, name);
-            let kind = result(member, Some(method), &entity);
-            let source = Source {
-                library,
-                entity: Some(&entity),
-                table: &entity,
-                parts: matches!(kind, Result::Rows),
-                lock,
-                native,
-            };
-            if !text.trim_start().to_ascii_lowercase().starts_with("select") && !text.trim_start().starts_with("from") {
-                self.update(&text, &source, &bind, at);
-                return Some(self.make(None));
-            }
-            return Some(self.select(&text, &source, &bind));
+            return Some(self.written_query(text, &source, &bind, at));
         }
         if query.is_some() {
             return Some(self.make(None));
         }
-        let rows = matches!(result(member, method, &entity), Result::Rows);
-        let keys = self
-            .derived_keys(member, method.is_some(), arguments, &entity)
-            .filter(|_| rows);
-        let Some(keys) = keys else { return Some(self.make(None)) };
+        let keys = self.derived_keys(member, method.is_some(), arguments, &entity);
+        let Some(keys) = keys.filter(|_| is_rows) else {
+            return Some(self.make(None));
+        };
         let read = self.read(library, Some(&entity), &entity, keys);
-        Some(self.add_read(read, lock))
+        Some(self.add_read(read, source.lock))
     }
 
+    /// The rows a query written in an annotation reads, or what it changes.
+    fn written_query(&mut self, text: &str, source: &Source, bind: Bind, at: Site) -> Value {
+        let written = text.trim_start();
+        if written.to_ascii_lowercase().starts_with("select") || written.starts_with("from") {
+            return self.select(text, source, bind);
+        }
+        self.update(text, source, bind, at);
+        self.make(None)
+    }
+
+    /// The columns the name of a method selects rows by. A declared method whose name says nothing may take a lock.
     fn derived_keys(&mut self, member: &Member, declared: bool, arguments: &[Value], entity: &str) -> Option<Keys> {
         let by_id = BY_ID.contains(&&*member.name) && arguments.len() == 1;
         let keys = if by_id {

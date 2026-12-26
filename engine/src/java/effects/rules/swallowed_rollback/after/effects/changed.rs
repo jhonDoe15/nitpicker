@@ -175,45 +175,43 @@ pub fn changes(program: &Program, flow: &MethodFlow, nodes: &[bool]) -> Changed 
     let instance = flow.def().access & ACC_STATIC == 0;
     let this = |key: &Key| instance && *key == Key::Parameter(0);
     for at in (0..flow.len()).filter(|at| nodes[*at]) {
-        if let Some(field) = flow
-            .field(at)
-            .filter(|_| flow.is(at, PUTFIELD) || flow.is(at, PUTSTATIC))
-        {
+        let is_field = flow.is(at, PUTFIELD) || flow.is(at, PUTSTATIC);
+        if let Some(field) = flow.field(at).filter(|_| is_field) {
             found.keys.insert(self::field(program, field));
         }
-        let operands = flow.operands(at);
         if flow.is(at, PUTFIELD) || (i32::from(IASTORE)..=i32::from(SASTORE)).contains(&flow.opcode(at)) {
-            let target = keys(program, flow, operands.first().copied());
+            let target = keys(program, flow, flow.operands(at).first().copied());
             found.keys.extend(target.into_iter().filter(|key| !this(key)));
         }
-        let Some(call) = flow.call(at) else { continue };
-        if reads(&call.name) || logs(&call.owner) {
-            continue;
+        for key in handed_over(program, flow, at) {
+            if this(&key) {
+                found.keys.extend(own_stores(program, flow, at));
+            } else if matches!(key, Key::Field(_)) {
+                found.fields.insert(key);
+            } else {
+                found.keys.insert(key);
+            }
         }
-        let receiver = usize::from(!flow.is(at, INVOKESTATIC));
-        let kinds = descriptor::arguments(&call.desc);
-        for (position, operand) in operands.iter().enumerate() {
-            let kind = position
-                .checked_sub(receiver)
-                .and_then(|argument| kinds.get(argument).copied());
-            let class = kind.map_or(Some(&*call.owner), descriptor::object_name);
-            let fixed = |class: &str| !class.contains("StringBu") && FIXED.iter().any(|one| class.starts_with(one));
-            if class.is_none_or(fixed) {
-                continue;
-            }
-            for key in keys(program, flow, Some(operand)) {
-                match key {
-                    key if this(&key) => {
-                        found.keys.extend(own_stores(program, flow, at));
-                    }
-                    Key::Field(_) => {
-                        found.fields.insert(key);
-                    }
-                    key => {
-                        found.keys.insert(key);
-                    }
-                }
-            }
+    }
+    found
+}
+
+/// The objects a call gets that it could change.
+fn handed_over(program: &Program, flow: &MethodFlow, at: usize) -> Vec<Key> {
+    let Some(call) = flow.call(at).filter(|call| !reads(&call.name) && !logs(&call.owner)) else {
+        return Vec::new();
+    };
+    let receiver = usize::from(!flow.is(at, INVOKESTATIC));
+    let kinds = descriptor::arguments(&call.desc);
+    let fixed = |class: &str| !class.contains("StringBu") && FIXED.iter().any(|one| class.starts_with(one));
+    let mut found = Vec::new();
+    for (position, operand) in flow.operands(at).iter().enumerate() {
+        let kind = position
+            .checked_sub(receiver)
+            .and_then(|argument| kinds.get(argument).copied());
+        let class = kind.map_or(Some(&*call.owner), descriptor::object_name);
+        if !class.is_none_or(fixed) {
+            found.extend(keys(program, flow, Some(operand)));
         }
     }
     found

@@ -3,6 +3,7 @@ use crate::java::bytecode::class::{ACC_STATIC, Method};
 use crate::java::bytecode::code::opcodes::{
     AASTORE, GETFIELD, IFNONNULL, IFNULL, INVOKESPECIAL, INVOKESTATIC, POP, POP2, PUTFIELD, PUTSTATIC,
 };
+use crate::java::bytecode::pool::{Const, Member};
 use crate::java::effects::classes::index::{ACC_FINAL, ACC_PRIVATE};
 use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
@@ -138,19 +139,8 @@ impl<'p> Walk<'p> {
     fn method(&self, flow: &MethodFlow, seen: &mut Seen, queue: &mut VecDeque<Rc<MethodFlow>>) {
         let mut changed_only = HashSet::new();
         let mut loads = Vec::new();
-        for at in 0..flow.len() {
-            if !flow.reached(at) {
-                continue;
-            }
-            if let Some(field) = flow.field(at).filter(|field| self.declares(&field.owner, &field.name)) {
-                let target = flow.operands(at).first().is_some_and(|target| is_this(flow, target));
-                if flow.is(at, PUTFIELD) && target {
-                    seen.written.insert(field.name.clone());
-                    seen.written_directly.insert(field.name.clone());
-                } else if flow.is(at, GETFIELD) && target {
-                    loads.push((at as u32, field.name.clone()));
-                }
-            }
+        for at in (0..flow.len()).filter(|at| flow.reached(*at)) {
+            self.field_use(flow, at, seen, &mut loads);
             let stored = [PUTFIELD, PUTSTATIC, AASTORE].iter().any(|opcode| flow.is(at, *opcode));
             if stored && flow.operands(at).last().is_some_and(|value| is_this(flow, value)) {
                 seen.escapes = true;
@@ -158,20 +148,14 @@ impl<'p> Walk<'p> {
             if flow.call(at).is_some() {
                 self.call(flow, at, seen, queue, &mut changed_only);
             }
-            if let Some(call) = flow.dynamic(at) {
-                for argument in &call.arguments {
-                    if let crate::java::bytecode::pool::Const::Handle(handle) = argument {
-                        let member = &handle.member;
-                        self.follow(&member.owner, &member.name, &member.desc, handle.tag == 7, queue, seen);
-                    }
+            let arguments = flow.dynamic(at).map_or(&[][..], |call| &call.arguments);
+            for argument in arguments {
+                if let Const::Handle(handle) = argument {
+                    queue.extend(self.follow(&handle.member, handle.tag == 7, seen));
                 }
             }
         }
-        let asks = |at: usize| {
-            let call = flow.call(at);
-            call.is_some_and(|call| &*call.owner == "java/util/Objects" && matches!(&*call.name, "isNull" | "nonNull"))
-        };
-        for at in (0..flow.len()).filter(|at| flow.is(*at, IFNULL) || flow.is(*at, IFNONNULL) || asks(*at)) {
+        for at in (0..flow.len()).filter(|at| tests_null(flow, *at)) {
             let compared = flow
                 .operands(at)
                 .first()
@@ -183,6 +167,22 @@ impl<'p> Walk<'p> {
         }
         let read = loads.into_iter().filter(|(at, _)| !changed_only.contains(at));
         seen.read.extend(read.map(|(_, name)| name));
+    }
+
+    /// A read or write of a field of the object itself.
+    fn field_use(&self, flow: &MethodFlow, at: usize, seen: &mut Seen, loads: &mut Vec<(u32, Arc<str>)>) {
+        let Some(field) = flow.field(at).filter(|field| self.declares(&field.owner, &field.name)) else {
+            return;
+        };
+        if !flow.operands(at).first().is_some_and(|target| is_this(flow, target)) {
+            return;
+        }
+        if flow.is(at, PUTFIELD) {
+            seen.written.insert(field.name.clone());
+            seen.written_directly.insert(field.name.clone());
+        } else if flow.is(at, GETFIELD) {
+            loads.push((at as u32, field.name.clone()));
+        }
     }
 
     fn declares(&self, owner: &str, name: &str) -> bool {
@@ -214,14 +214,7 @@ impl<'p> Walk<'p> {
             return;
         };
         if is_this(flow, receiver) {
-            self.follow(
-                &call.owner,
-                &call.name,
-                &call.desc,
-                flow.is(at, INVOKESPECIAL),
-                queue,
-                seen,
-            );
+            queue.extend(self.follow(call, flow.is(at, INVOKESPECIAL), seen));
             return;
         }
         let contained = CONTAINERS.iter().any(|prefix| call.owner.starts_with(prefix));
@@ -265,33 +258,32 @@ impl<'p> Walk<'p> {
         self.program.declaration(from, name, desc)
     }
 
-    /// A call on `this`: `exact` names the body to run, otherwise the receiver's class picks it.
-    fn follow(
-        &self,
-        owner: &str,
-        name: &str,
-        desc: &str,
-        exact: bool,
-        queue: &mut VecDeque<Rc<MethodFlow>>,
-        seen: &mut Seen,
-    ) {
+    /// The body a call on `this` runs: the named one when `exact`, otherwise the one the receiver's class picks. Notes
+    /// the method in `seen`; nothing when it is unknown or has no body.
+    fn follow(&self, called: &Member, exact: bool, seen: &mut Seen) -> Option<Rc<MethodFlow>> {
         let index = &self.program.index;
         let from = match &self.receiver {
             Some(class) if !exact => class.class.name.clone(),
-            _ => Arc::from(owner),
+            _ => Arc::from(&*called.owner),
         };
-        let Some((declaring, method)) = self.resolve(&from, name, desc) else {
-            return;
-        };
+        let (declaring, method) = self.resolve(&from, &called.name, &called.desc)?;
         let def = &declaring.class.methods[method];
         let closed = def.access & (ACC_PRIVATE | ACC_FINAL) != 0 || declaring.class.access & ACC_FINAL != 0;
         if self.receiver.is_none() && (!closed || declaring.class.name != self.owner) {
-            return;
+            return None;
         }
         seen.methods
             .insert((declaring.class.name.clone(), Key(def.name.clone(), def.desc.clone())));
-        if !is_abstract(def) && index.node(&declaring.class.name).is_some() {
-            queue.push_back(self.program.flow(&declaring, method));
-        }
+        let has_body = !is_abstract(def) && index.node(&declaring.class.name).is_some();
+        has_body.then(|| self.program.flow(&declaring, method))
     }
+}
+
+/// Whether an instruction asks whether a value is null.
+fn tests_null(flow: &MethodFlow, at: usize) -> bool {
+    flow.is(at, IFNULL)
+        || flow.is(at, IFNONNULL)
+        || flow
+            .call(at)
+            .is_some_and(|call| &*call.owner == "java/util/Objects" && matches!(&*call.name, "isNull" | "nonNull"))
 }

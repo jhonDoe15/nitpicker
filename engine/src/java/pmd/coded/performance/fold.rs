@@ -43,16 +43,11 @@ pub fn fold(ctx: &Ctx, id: u32) -> Folded {
             (Some(left), Some(right)) => infix(&ctx.text(id, "Operator"), left, right)?,
             _ => None,
         },
-        "ConditionalExpression" => match operand(0)? {
-            Some(condition) => {
-                let (then, otherwise) = (operand(1)?, operand(2)?);
-                match (then, otherwise) {
-                    (Some(then), Some(otherwise)) => Some(if condition == Bool(true) { then } else { otherwise }),
-                    _ => None,
-                }
-            }
-            None => None,
-        },
+        "ConditionalExpression" => {
+            let Some(condition) = operand(0)? else { return Ok(None) };
+            let branches = operand(1)?.zip(operand(2)?);
+            branches.map(|(then, otherwise)| if condition == Bool(true) { then } else { otherwise })
+        }
         _ => None,
     })
 }

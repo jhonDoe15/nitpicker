@@ -19,34 +19,23 @@ fn annotated(ctx: &Ctx, owner: u32, report_for: &[String]) -> bool {
 pub fn unused_private_field(ctx: &Ctx, out: &mut Vec<Hit>) {
     let ignored = ctx.property_list("ignoredFieldNames", &["serialVersionUID", "serialPersistentFields"]);
     let report_for = ctx.property_list("reportForAnnotations", &[]);
-    let mut types: Vec<u32> = TYPE_DECLARATIONS
-        .iter()
-        .flat_map(|name| ctx.all(name).iter().copied())
-        .collect();
-    types.sort_unstable();
-    for declaration in types {
+    for declaration in ctx.all_of(TYPE_DECLARATIONS) {
         if annotated(ctx, declaration, &report_for) {
             continue;
         }
         for field in ctx.declarations(declaration, "FieldDeclaration") {
-            let variables: Vec<u32> = ctx
-                .kids_named(field, "VariableDeclarator")
-                .filter_map(|declarator| ctx.kid(declarator, "VariableId"))
-                .collect();
-            let private = variables
-                .first()
-                .is_some_and(|first| ctx.text(*first, "Visibility") == "private");
-            let ok = variables
-                .iter()
-                .any(|variable| ignored.contains(&ctx.text(*variable, "Name")));
-            if !private || ok || annotated(ctx, field, &report_for) {
-                continue;
-            }
-            for variable in variables {
-                if never_used(ctx, variable) && !read_elsewhere(ctx, declaration, variable) {
-                    out.push(hit_with(variable, &[&ctx.text(variable, "Name")]));
-                }
-            }
+            let mut variables: Vec<u32> = ctx.declared_variables(field).collect();
+            let first = variables.first();
+            let is_checked = first.is_some_and(|first| ctx.text(*first, "Visibility") == "private")
+                && !variables
+                    .iter()
+                    .any(|variable| ignored.contains(&ctx.text(*variable, "Name")))
+                && !annotated(ctx, field, &report_for);
+            variables.retain(|variable| {
+                is_checked && never_used(ctx, *variable) && !read_elsewhere(ctx, declaration, *variable)
+            });
+            let unused = variables.into_iter();
+            out.extend(unused.map(|variable| hit_with(variable, &[&ctx.text(variable, "Name")])));
         }
     }
 }
@@ -88,35 +77,28 @@ fn read_object(ctx: &Ctx, method: u32) -> bool {
         )
 }
 
+/// Whether a method's parameters are not checked: it is not private (unless all are checked), has no body, or its
+/// signature is set elsewhere.
+fn has_fixed_parameters(ctx: &Ctx, method: u32, check_all: bool) -> bool {
+    (ctx.text(method, "Visibility") != "private" && !check_all)
+        || ctx.kid(method, "Block").is_none()
+        || ctx.has_modifier(method, "default")
+        || read_object(ctx, method)
+        || ctx.flag(method, "Overridden")
+}
+
 pub fn unused_formal_parameter(ctx: &Ctx, out: &mut Vec<Hit>) {
     let check_all = ctx.property_flag("checkAll", false);
-    let mut executables = ctx.all("MethodDeclaration").to_vec();
-    executables.extend_from_slice(ctx.all("ConstructorDeclaration"));
-    executables.sort_unstable();
-    for executable in executables {
-        let method = ctx.is(executable, "MethodDeclaration");
-        if method {
-            if ctx.text(executable, "Visibility") != "private" && !check_all {
-                continue;
-            }
-            let skipped = ctx.kid(executable, "Block").is_none()
-                || ctx.has_modifier(executable, "default")
-                || read_object(ctx, executable)
-                || ctx.flag(executable, "Overridden");
-            if skipped {
-                continue;
-            }
-        }
-        let Some(list) = ctx.kid(executable, "FormalParameters") else {
+    for executable in ctx.all_of(&["MethodDeclaration", "ConstructorDeclaration"]) {
+        let is_method = ctx.is(executable, "MethodDeclaration");
+        if is_method && has_fixed_parameters(ctx, executable, check_all) {
             continue;
-        };
-        for formal in ctx.kids_named(list, "FormalParameter") {
-            let Some(variable) = ctx.kid(formal, "VariableId") else {
-                continue;
-            };
+        }
+        let kind = if is_method { "method" } else { "constructor" };
+        let formals = ctx.formal_parameters(executable);
+        for variable in formals.filter_map(|formal| ctx.kid(formal, "VariableId")) {
             let name = ctx.text(variable, "Name");
             if never_used(ctx, variable) && !explicitly_unused(&name) {
-                let kind = if method { "method" } else { "constructor" };
                 out.push(hit_with(variable, &[kind, &name]));
             }
         }

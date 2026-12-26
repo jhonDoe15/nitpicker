@@ -251,27 +251,27 @@ pub fn before(program: &Program, flow: &MethodFlow) -> Vec<Option<Locals>> {
             .filter(|block| (block.start..block.end).contains(&(at as u32)));
         let handlers = covers.map(|block| (block.handler as usize, &entry));
         for (next, values) in onward(flow, at).into_iter().map(|next| (next, &locals)).chain(handlers) {
-            let Some(place) = found.get_mut(next) else { continue };
-            let changed = match place {
-                None => {
-                    *place = Some(values.clone());
-                    true
-                }
-                Some(known) => {
-                    let mut changed = false;
-                    for (old, _) in known.iter_mut().zip(values).filter(|(old, new)| old != new) {
-                        changed |= *old != Value::Unknown;
-                        *old = Value::Unknown;
-                    }
-                    changed
-                }
-            };
-            if changed {
+            if found.get_mut(next).is_some_and(|place| join(place, values)) {
                 queue.push_back(next);
             }
         }
     }
     found
+}
+
+/// Adds the values of one more way to a place: a local with different values is unknown there. Tells whether that
+/// changed what was known.
+fn join(place: &mut Option<Locals>, values: &Locals) -> bool {
+    let Some(known) = place else {
+        *place = Some(values.clone());
+        return true;
+    };
+    let mut changed = false;
+    for (old, _) in known.iter_mut().zip(values).filter(|(old, new)| old != new) {
+        changed |= *old != Value::Unknown;
+        *old = Value::Unknown;
+    }
+    changed
 }
 
 /// The value a node made, from the locals before it.

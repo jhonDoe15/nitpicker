@@ -54,48 +54,43 @@ pub fn parts(name: &str, open_between: bool) -> Vec<Vec<Part<'_>>> {
     };
     let conditions = split(&name[at + 2..], "OrderBy")[0];
     let mut position = 0;
-    let mut groups = Vec::new();
-    for group in split(conditions, "Or") {
-        let mut found = Vec::new();
-        for part in split(group, "And") {
-            if without(part, NO_VALUE).is_some() {
-                continue;
-            }
-            let mut add = |property, bound, position| {
-                found.push(Part {
-                    property,
-                    bound,
-                    position,
-                });
-            };
-            if let Some((property, _)) = without(part, &["Between"]) {
-                if !property.ends_with("Not") {
-                    add(property, Bound::First, position);
-                    add(
-                        property,
-                        Bound::Last {
-                            included: !open_between,
-                        },
-                        position + 1,
-                    );
-                }
-                position += 1;
-            } else if let Some((property, _)) = without(part, FIRST) {
-                add(property, Bound::First, position);
-            } else if let Some((property, end)) = without(part, LAST) {
-                add(
-                    property,
-                    Bound::Last {
-                        included: end == "LessThanEqual",
-                    },
-                    position,
-                );
-            }
-            position += 1;
+    split(conditions, "Or")
+        .into_iter()
+        .map(|group| group_parts(group, &mut position, open_between))
+        .collect()
+}
+
+/// The range conditions of a group joined by `And`; `position` counts the parameters of all groups.
+fn group_parts<'n>(group: &'n str, position: &mut usize, open_between: bool) -> Vec<Part<'n>> {
+    let mut found = Vec::new();
+    for part in split(group, "And") {
+        if without(part, NO_VALUE).is_some() {
+            continue;
         }
-        groups.push(found);
+        let start = *position;
+        *position += 1;
+        let mut add = |property, bound, position| {
+            found.push(Part {
+                property,
+                bound,
+                position,
+            });
+        };
+        if let Some((property, _)) = without(part, &["Between"]) {
+            *position += 1;
+            if !property.ends_with("Not") {
+                let included = !open_between;
+                add(property, Bound::First, start);
+                add(property, Bound::Last { included }, start + 1);
+            }
+        } else if let Some((property, _)) = without(part, FIRST) {
+            add(property, Bound::First, start);
+        } else if let Some((property, end)) = without(part, LAST) {
+            let included = end == "LessThanEqual";
+            add(property, Bound::Last { included }, start);
+        }
     }
-    groups
+    found
 }
 
 #[cfg(test)]

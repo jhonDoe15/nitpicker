@@ -89,7 +89,7 @@ impl Machine<'_, '_> {
     }
 
     /// The methods of those classes the node calls on itself or on an enclosing instance, and those they call.
-    fn called_from(&self, node: u32, classes: &[u32]) -> Vec<u32> {
+    fn called_from(&self, node: u32, classes: &[u32]) -> HashSet<u32> {
         let methods: Vec<u32> = classes
             .iter()
             .flat_map(|class| self.kids_named(*class, "MethodDeclaration"))
@@ -97,23 +97,27 @@ impl Machine<'_, '_> {
         let mut seen: HashSet<u32> = HashSet::new();
         let mut pending = vec![node];
         while let Some(scope) = pending.pop() {
-            for call in self.below(scope).filter(|call| self.name(*call) == "MethodCall") {
-                let first = self.tree.nodes[call as usize].children.first().copied();
-                let own = first.is_some_and(|first| {
-                    matches!(self.name(first), "ArgumentList" | "TypeArguments" | "ThisExpression")
-                });
-                let name = self.text_of(call, "MethodName").filter(|_| own);
-                for method in methods
+            let names = self.own_calls(scope);
+            let called = |method: &u32| self.text_of(*method, "Name").is_some_and(|name| names.contains(&name));
+            pending.extend(
+                methods
                     .iter()
-                    .filter(|method| name.is_some() && self.text_of(**method, "Name") == name)
-                {
-                    if seen.insert(*method) {
-                        pending.push(*method);
-                    }
-                }
-            }
+                    .copied()
+                    .filter(called)
+                    .filter(|method| seen.insert(*method)),
+            );
         }
-        seen.into_iter().collect()
+        seen
+    }
+
+    /// The names of the methods the code calls on its own object or an enclosing one.
+    fn own_calls(&self, scope: u32) -> HashSet<Arc<str>> {
+        let calls = self.below(scope).filter(|node| {
+            let first = self.tree.nodes[*node as usize].children.first();
+            let own = ["ArgumentList", "TypeArguments", "ThisExpression"];
+            self.name(*node) == "MethodCall" && first.is_some_and(|first| own.contains(&self.name(*first)))
+        });
+        calls.filter_map(|call| self.text_of(call, "MethodName")).collect()
     }
 
     /// Whether the node assigns the name, steps it, or calls a setter of an atomic on it.

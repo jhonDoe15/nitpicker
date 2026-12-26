@@ -152,7 +152,7 @@ impl<'a> Paths<'a> {
                 locals = values::unknown(flow);
                 made.clear();
             }
-            let Some(insn) = flow.insn(at) else {
+            if flow.insn(at).is_none() {
                 if flow.stack_empty(at) {
                     made.clear();
                 }
@@ -160,42 +160,11 @@ impl<'a> Paths<'a> {
                     stack.push((at + 1, locals, made));
                 }
                 continue;
-            };
-            match self.throws(flow, at, effects, &made) {
-                Outcome::RollsBack => continue,
-                Outcome::Throws => {
-                    add(&mut found.throws, at);
-                    continue;
-                }
-                _ => {}
             }
-            let known = |source: u32| read(&made, source);
-            let next = match &insn.operand {
-                _ if insn.opcode == ATHROW => {
-                    add(&mut found.throws, at);
-                    continue;
-                }
-                _ if (IRETURN..=RETURN).contains(&insn.opcode) => {
-                    let value = match flow.operands(at).first() {
-                        Some([source]) => known(*source),
-                        _ => Value::Unknown,
-                    };
-                    add(&mut found.returns, value);
-                    continue;
-                }
-                Operand::Jump(target) if insn.opcode != GOTO && insn.opcode != JSR => {
-                    match values::jumps(flow, at, &known) {
-                        Some(true) => vec![*target as usize],
-                        Some(false) => vec![at + 1],
-                        None => self.undecided(flow, at, effects),
-                    }
-                }
-                Operand::Switch(switch) => match values::chosen(flow, at, switch, &known) {
-                    Some(case) => vec![case],
-                    None => self.undecided(flow, at, effects),
-                },
-                _ => values::onward(flow, at),
+            let Some(next) = self.next(flow, at, effects, &made, &mut found) else {
+                continue;
             };
+            let known = |source: u32| read(&made, source);
             let value = if flow.calls_one_of(at, &["isRollbackOnly"]) {
                 Value::Int(1)
             } else {
@@ -211,5 +180,42 @@ impl<'a> Paths<'a> {
             }
         }
         found
+    }
+
+    /// Where the path goes on after an instruction; nothing when it ends there, which `found` then notes.
+    fn next(
+        &self,
+        flow: &MethodFlow,
+        at: usize,
+        effects: &Effects,
+        made: &[(u32, Value)],
+        found: &mut Ends,
+    ) -> Option<Vec<usize>> {
+        let insn = flow.insn(at)?;
+        let outcome = self.throws(flow, at, effects, made);
+        if matches!(outcome, Outcome::RollsBack) {
+            return None;
+        }
+        if matches!(outcome, Outcome::Throws) || insn.opcode == ATHROW {
+            add(&mut found.throws, at);
+            return None;
+        }
+        let known = |source: u32| read(made, source);
+        if (IRETURN..=RETURN).contains(&insn.opcode) {
+            let value = match flow.operands(at).first() {
+                Some([source]) => known(*source),
+                _ => Value::Unknown,
+            };
+            add(&mut found.returns, value);
+            return None;
+        }
+        let chosen = match &insn.operand {
+            Operand::Jump(target) if insn.opcode != GOTO && insn.opcode != JSR => {
+                values::jumps(flow, at, &known).map(|is_taken| if is_taken { *target as usize } else { at + 1 })
+            }
+            Operand::Switch(switch) => values::chosen(flow, at, switch, &known),
+            _ => return Some(values::onward(flow, at)),
+        };
+        Some(chosen.map_or_else(|| self.undecided(flow, at, effects), |place| vec![place]))
     }
 }

@@ -163,22 +163,17 @@ fn index_of(store: &Arc<Store>, module: &Module, view: &View<'_>, report: &mut R
         .collect();
     let behind: Vec<&str> = view.build.behind(view.at).iter().map(|entry| &**entry).collect();
     let mut index = ClassIndex::new(ClassPath::new(store.clone(), &lookup, &behind));
-    for (source, external) in module.loads() {
-        for (origin, loaded) in load(store, source) {
-            match loaded {
-                Some(loaded) if external => index.add_external(loaded, view.home(source, &origin).as_ref()),
-                Some(loaded) => {
-                    index.add_project(loaded);
-                    report.classes += 1;
-                }
-                None => {
-                    if !external {
-                        report.skipped += 1;
-                        report.unread.push(origin.clone());
-                    }
-                    eprintln!("Effects skipped {origin}: {}", report::UNREAD);
-                }
+    let loads = module.loads();
+    let classes =
+        loads.flat_map(|(source, external)| load(store, source).into_iter().map(move |one| (source, external, one)));
+    for (source, external, (origin, loaded)) in classes {
+        match loaded {
+            Some(loaded) if external => index.add_external(loaded, view.home(source, &origin).as_ref()),
+            Some(loaded) => {
+                index.add_project(loaded);
+                report.classes += 1;
             }
+            None => report.skip(origin, external),
         }
     }
     index

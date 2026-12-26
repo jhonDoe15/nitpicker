@@ -288,12 +288,8 @@ impl<'a> Raised<'a> {
                 handed,
             } => {
                 let bound = self.inside(flow, at, body, handed, bound);
-                let inside = if proxy.attribute().is_some() {
-                    self.facts.manager(proxy)
-                } else {
-                    manager.clone()
-                };
-                let mut inner = self.leaving(body, &bound, &inside).to_vec();
+                let own = proxy.attribute().map(|_| self.facts.manager(proxy));
+                let mut inner = self.leaving(body, &bound, own.as_ref().unwrap_or(manager)).to_vec();
                 for exc in found {
                     add(&mut inner, exc);
                 }
