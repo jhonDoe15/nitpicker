@@ -3,7 +3,7 @@ import { EXECUTION_INPUTS } from '../../../shared/input-sets/inputs.mts';
 import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import {
   configurationHash,
-  PACKAGE_CLI,
+  PACKAGE_ENTRY,
   probeVersion,
 } from '../../../core/tooling/runner-language/analyzers/language-files.mts';
 import {
@@ -62,7 +62,7 @@ function rustAnalyzer(
     createInvocation: ({ projectRoot, liveProjectRoot, toolRoot }) => ({
       command: process.execPath,
       args: [
-        PACKAGE_CLI,
+        PACKAGE_ENTRY,
         RUST_ANALYZER_COMMAND,
         '--project-root',
         projectRoot,

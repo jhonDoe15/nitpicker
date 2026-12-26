@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkCommandOf, runCheckCli } from './check-cli.mts';
+import { GO_ANALYZER_COMMAND } from '../../../languages/go/catalog/go-config.mts';
+import { RUST_ANALYZER_COMMAND } from '../../../languages/rust/catalog/rust-config.mts';
 import { runCli } from '../../cli.mts';
 import { commit, fixtureGit } from '../../diff/git/test-support/git-repository.mts';
 import { captureOutput } from '../../diff/reporting/test-support/output-capture.mts';
@@ -12,11 +14,16 @@ function hygieneArguments(root: string): string[] {
 }
 
 describe('check commands', () => {
-  it('knows the hygiene and history commands and nothing else', () => {
-    expect(['hygiene', 'history', 'go-analyzer', 'snapshot', ''].map(checkCommandOf)).toEqual([
+  it('knows the hygiene, history and language commands and nothing else', () => {
+    expect(
+      ['hygiene', 'history', GO_ANALYZER_COMMAND, RUST_ANALYZER_COMMAND, 'snapshot', ''].map(
+        checkCommandOf,
+      ),
+    ).toEqual([
       expect.any(Function),
       expect.any(Function),
-      undefined,
+      expect.any(Function),
+      expect.any(Function),
       undefined,
       undefined,
     ]);
@@ -53,6 +60,22 @@ describe('check commands', () => {
     });
     expect(lightExit).toBe(0);
     expect(light.stdoutText).not.toBe('');
+  });
+
+  it.each([
+    [GO_ANALYZER_COMMAND, 'Go'],
+    [RUST_ANALYZER_COMMAND, 'Rust'],
+  ])('runs the %s command of a language', async (name, language) => {
+    const output = captureOutput();
+
+    const exitCode = await runCheckCli({
+      argv: ['node', 'bin.mjs', name],
+      env: {},
+      ...output,
+    });
+
+    expect([exitCode, output.stdoutText]).toEqual([2, '']);
+    expect(output.stderrText.startsWith(`${language} analyzer failed`)).toBe(true);
   });
 
   it('rejects an unknown command', async () => {

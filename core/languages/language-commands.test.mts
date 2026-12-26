@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { GO_ANALYZER_COMMAND } from '../../languages/go/catalog/go-config.mts';
+import { RUST_ANALYZER_COMMAND, RUST_PRESET } from '../../languages/rust/catalog/rust-config.mts';
 import { entry as goEntry } from '../../languages/go/entry.mts';
 import { entryCommand, entryDescriber, languageCommand } from './language-commands.mts';
 
@@ -18,20 +20,19 @@ function cliWith(commandArguments: readonly string[]) {
 }
 
 describe('languageCommand', () => {
-  it('has no command for a name that no language runs', () => {
-    expect(languageCommand('snapshot')).toBeUndefined();
-  });
-
-  it('loads the Go language and runs its analyzer command', async () => {
+  it.each([
+    ['go', GO_ANALYZER_COMMAND, 'Go'],
+    [RUST_PRESET, RUST_ANALYZER_COMMAND, 'Rust'],
+  ])('loads the %s language and runs its %s command', async (preset, name, language) => {
     const run = cliWith([]);
-    const command = languageCommand('go-analyzer');
+    const command = languageCommand(preset, name);
 
-    const exitCode = await command?.(run.cli);
+    const exitCode = await command(run.cli);
 
     expect({
       exitCode,
       stdout: run.stdout,
-      failed: run.stderr.join('').startsWith('Go analyzer failed'),
+      failed: run.stderr.join('').startsWith(`${language} analyzer failed`),
     }).toEqual({
       exitCode: 2,
       stdout: [],
@@ -42,8 +43,8 @@ describe('languageCommand', () => {
 
 describe('entryCommand', () => {
   it('names the command that no loaded entry runs', () => {
-    expect(() => entryCommand(undefined, 'go-analyzer')).toThrow(
-      'no loaded language entry runs the go-analyzer command',
+    expect(() => entryCommand(undefined, GO_ANALYZER_COMMAND)).toThrow(
+      `no loaded language entry runs the ${GO_ANALYZER_COMMAND} command`,
     );
   });
 });
