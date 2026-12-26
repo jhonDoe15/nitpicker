@@ -25,6 +25,7 @@ pub fn worth_it(view: &View, around: u32, call: u32) -> bool {
 
 pub fn movable(view: &View, around: u32, call: u32, found: Statement) -> bool {
     !branch::one_of_several_actions(view, around, call, Some(found))
+        && !(found != Statement::Lookup && branch::after_a_failure_that_skips(view, around, call))
         && !changes_twice(view, around, call)
         && !adds_to_what_it_reads(view, around, call)
         && !(found == Statement::Insert && (keeps_new_id(view, around, call) || binds_new_id(view, around, call)))

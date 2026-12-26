@@ -289,3 +289,17 @@ fn write_text(out: &mut impl Write, text: &str) -> std::io::Result<()> {
 pub fn save(path: &str, text: &str) -> std::io::Result<()> {
     write_text(&mut File::create(path)?, text)
 }
+== a file handed to a method that writes once
+use std::fs::File;
+use std::io::Write;
+struct Table { text: String }
+impl Table {
+    fn write_to(&self, out: &mut impl Write) -> std::io::Result<()> {
+        out.write_all(self.text.as_bytes())
+    }
+}
+pub fn save(path: &str, table: &Table) -> std::io::Result<()> {
+    table.write_to(&mut File::create(path)?)
+}
+@@ src/lib.rs
+mod a;

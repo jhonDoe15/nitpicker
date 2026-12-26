@@ -7,6 +7,8 @@ pub enum Library {
     Sqlx,
     Diesel,
     Postgres,
+    SeaOrm,
+    Redis,
 }
 
 const SQLX: &[&str] = &[
@@ -27,6 +29,22 @@ const POSTGRES: &[&str] = &[
     "execute",
     "batch_execute",
 ];
+const SEA_ORM: &[&str] = &["one", "all", "exec", "insert", "update", "save", "delete"];
+const ENTITY: &[&str] = &[
+    "find",
+    "find_by_id",
+    "find_related",
+    "find_linked",
+    "insert",
+    "insert_many",
+    "update",
+    "update_many",
+    "delete",
+    "delete_by_id",
+    "delete_many",
+];
+const REDIS: &[(&str, usize)] = &[("get", 1), ("set", 2), ("del", 1)];
+const REDIS_CRATES: &[&str] = &["redis", "deadpool_redis", "bb8_redis"];
 const CONNECTIONS: &[&str] = &["conn", "con", "connection", "db", "tx", "trx"];
 
 const CHANNELS: &[&str] = &["std::", "tokio::sync::", "flume::", "crossbeam"];
@@ -120,7 +138,39 @@ pub fn queried(view: &View, link: u32) -> bool {
         })
 }
 
-pub fn library(view: &View, call: u32) -> Option<Library> {
+fn sea_orm(view: &View, name: &str, on: u32, given: &[u32]) -> bool {
+    let [only] = given else { return false };
+    let own = || {
+        let base = view.text(*only).trim_start_matches(['&', '*']);
+        base.ends_with("txn") || declared_type(view, *only).is_some_and(|held| held.starts_with("sea_orm::"))
+    };
+    let model = matches!(name, "insert" | "update" | "save" | "delete");
+    let built = || {
+        let links = behind_locals(view, on);
+        links
+            .into_iter()
+            .filter_map(|link| callee(view, link))
+            .any(|link| ENTITY.contains(&link))
+    };
+    SEA_ORM.contains(&name)
+        && dependency(view, "sea-orm").is_some()
+        && (connection(view, *only) || own())
+        && (model || built())
+}
+
+fn redis(view: &View, name: &str, on: u32, given: &[u32]) -> bool {
+    if !REDIS.contains(&(name, given.len())) || !REDIS_CRATES.iter().any(|one| view.file.text.contains(one)) {
+        return false;
+    }
+    let held = behind_locals(view, on)
+        .into_iter()
+        .find_map(|link| declared_type(view, link))
+        .unwrap_or_default();
+    let named = REDIS_CRATES.iter().any(|one| held.starts_with(&format!("{one}::")));
+    named && held.contains("Connection") && !held.contains("Cluster")
+}
+
+pub fn database(view: &View, call: u32) -> Option<Library> {
     let name = callee(view, call)?;
     let on = receiver(view, call)?;
     let given = arguments(view, call);
@@ -140,4 +190,15 @@ pub fn library(view: &View, call: u32) -> Option<Library> {
         .find_map(|link| declared_type(view, link))
         .unwrap_or_default();
     (held.starts_with("tokio_postgres::") || held.starts_with("postgres::")).then_some(Library::Postgres)
+}
+
+pub fn library(view: &View, call: u32) -> Option<Library> {
+    if let Some(found) = database(view, call) {
+        return Some(found);
+    }
+    let (name, on, given) = (callee(view, call)?, receiver(view, call)?, arguments(view, call));
+    if sea_orm(view, name, on, &given) {
+        return Some(Library::SeaOrm);
+    }
+    redis(view, name, on, &given).then_some(Library::Redis)
 }

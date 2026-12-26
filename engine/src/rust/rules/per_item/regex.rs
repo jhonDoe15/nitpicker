@@ -1,6 +1,7 @@
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::crates::resolved;
+use crate::rust::rules::crates::{model_of, resolved};
+use crate::rust::rules::methods;
 use crate::rust::rules::per_item::graph::{Facts, Graph, Holders, Site, called, called_from_loops};
 use crate::rust::rules::per_item::io::finding;
 use crate::rust::rules::per_item::shape::deferred::{Memo, deferred, once, skipped_file};
@@ -16,6 +17,7 @@ const COMPILES: &[&str] = &[
     "scraper::Selector::parse",
     "scraper::selector::Selector::parse",
 ];
+const COMPILERS: &[&str] = &["regex", "scraper"];
 const SETUP: &[&str] = &["main", "new", "default", "build", "init", "setup", "from_config"];
 
 const ONCE: &str = "compile it once in a `static` `LazyLock`.";
@@ -63,13 +65,22 @@ impl crate::engine::FileRule for RegexPerCall {
             return;
         }
         facts.declare(&view);
+        facts.methods = methods::Facts::of(file);
+        let compiles = COMPILERS.iter().any(|name| model_of(file).dependency(name).is_some());
+        let called = |call: u32| {
+            if compiles {
+                methods::called(&view, call)
+            } else {
+                called(&view, call)
+            }
+        };
         let (mut holders, mut memo) = (Holders::default(), Memo::default());
         for call in view.all().filter(|node| view.kind(*node) == "call_expression") {
             if in_test(&view, call) {
                 continue;
             }
             passed_by_name(&view, call, &mut facts);
-            let Some(target) = called(&view, call) else { continue };
+            let Some(target) = called(call) else { continue };
             if COMPILES.contains(&target.as_str()) {
                 let constant = arguments(&view, call)
                     .first()
@@ -103,7 +114,7 @@ impl crate::engine::FileRule for RegexPerCall {
                 facts.calls.push((function, target.clone()));
             }
             if repeated(&view, call).is_some() {
-                facts.in_loops.push((target, Site::of(&view, call)));
+                facts.in_loops.push((target, Site::called(&view, call)));
             }
         }
         self.0.add(&file.path, facts);

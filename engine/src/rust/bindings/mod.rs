@@ -12,7 +12,7 @@ mod tests;
 
 pub use context::{Body, LoopContext, is_async};
 pub use hints::{Hint, Typer};
-pub use paths::{base, head};
+pub use paths::{base, head, written_path};
 
 use crate::rust::rules::support::View;
 use crate::rust::tree::RustTree;

@@ -25,9 +25,10 @@ export const CODE_RULES: readonly RuleText[] = [
   {
     rule: 'no-repeated-keyed-scan',
     summary:
-      'Inside a loop over one collection, a scan of another (`find`, `position`, `any`, `filter`) for the entry whose key equals a key of the element.',
+      'Inside a loop over one collection, a scan of another (`find`, `position`, `any`, `filter`) for the entry whose key equals a key of the element, also in a function or method the loop calls.',
     why: 'The scan runs once per element, so the loop is quadratic where one map lookup would do.',
-    allowed: 'Build a `HashMap` from the key once before the loop and look it up.',
+    allowed:
+      'Build a `HashMap` from the key once before the loop, or keep one beside the list, and look it up.',
   },
   {
     rule: 'no-filtered-positional-pairing',

@@ -16,6 +16,8 @@ from typing import TypeVar
 from walking.kept import kept_walks
 
 DEFAULT_WORKERS = 2
+WORKERS_ON_MANY_CORES = 3
+MANY_CORES = 4
 PARENT_DEATH_SIGNAL = 1
 FRAMES_ABOVE_A_CHECK = 3
 WHOLE_NUMBER = re.compile(r"\s*\d+(\.0*)?\s*")
@@ -26,9 +28,9 @@ Checked = tuple[list[object], list[object]]
 TASK: ContextVar[Callable[[int], Checked]] = ContextVar("task")
 
 
-def wanted_workers(limit: str | None) -> int:
+def wanted_workers(limit: str | None, cores: int) -> int:
     if limit is None or WHOLE_NUMBER.fullmatch(limit) is None:
-        return DEFAULT_WORKERS
+        return WORKERS_ON_MANY_CORES if cores >= MANY_CORES else DEFAULT_WORKERS
     return int(float(limit))
 
 
@@ -36,7 +38,7 @@ def worker_count(items: int, limit: str | None) -> int:
     if sys.platform != "linux":
         return 1
     cores = len(os.sched_getaffinity(0))
-    return max(1, min(wanted_workers(limit), cores, items))
+    return max(1, min(wanted_workers(limit, cores), cores, items))
 
 
 @contextmanager

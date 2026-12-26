@@ -1,5 +1,5 @@
 use crate::rust::rules::crates::dependency;
-use crate::rust::rules::per_item::queries::{Library, behind_locals, connection, library};
+use crate::rust::rules::per_item::queries::{Library, behind_locals, connection, database};
 use crate::rust::rules::per_item::shape::chain;
 use crate::rust::rules::support::{View, arguments, callee, declaration, receiver};
 use crate::wording::things::things;
@@ -76,11 +76,11 @@ fn is_sea_orm(view: &View, call: u32, name: &str) -> bool {
 
 pub fn store_of(view: &View, call: u32) -> Option<Store> {
     let name = callee(view, call)?;
-    match library(view, call) {
+    match database(view, call) {
         Some(Library::Sqlx) => return Some(Store::Sqlx),
         Some(Library::Diesel) => return Some(Store::Diesel),
         Some(Library::Postgres) => return Some(Store::Postgres),
-        None => {}
+        _ => {}
     }
     if is_rusqlite(view, call, name) {
         return Some(Store::Rusqlite);

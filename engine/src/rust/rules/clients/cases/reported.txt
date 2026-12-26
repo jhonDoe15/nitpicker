@@ -185,3 +185,18 @@ pub async fn all(urls: &[String]) -> anyhow::Result<()> {
     }
     Ok(())
 }
+== a method of another type that builds the client it returns
+struct Maker { url: String }
+impl Maker {
+    fn client(&self) -> reqwest::Client {
+        reqwest::Client::new() //~
+    }
+}
+async fn all(maker: &Maker, urls: &[String]) -> reqwest::Result<()> {
+    for url in urls {
+        maker.client().get(url).send().await?;
+    }
+    Ok(())
+}
+@@ src/lib.rs
+mod a;

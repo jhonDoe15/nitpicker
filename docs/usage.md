@@ -5307,12 +5307,12 @@ npx nitpicker aggregate --input-root shards --shard-count 3
   and takes the policy from the head commit recorded in the shards (or from `--policy-root`).
   Analyzer versions include the runtime for Java and Kotlin (the JDK), Python and Go, so run the
   aggregate job with the same toolchain as the shards.
-- On Linux the Python rule script checks files in `NITPICKER_MAX_PARALLEL` worker processes, and in
-  2 when the variable is unset, never more than the CPUs it is pinned to (a CPU quota of a container
-  is not read). Each worker adds memory.
-- The Python steps after linting, formatting and the tests, such as the type check, run beside the rule
-  script, one at a time, unless
-  `NITPICKER_MAX_PARALLEL` is 1, or is unset on a machine with one CPU.
+- On Linux the Python rule script checks files in `NITPICKER_MAX_PARALLEL` worker processes. When
+  the variable is unset it uses 3 on four or more CPUs and 2 on fewer. It never uses more than the
+  CPUs it is pinned to (a CPU quota of a container is not read). Each worker adds memory.
+- The Python steps after linting, formatting and the tests, such as the type check, run beside the
+  rule script, one at a time, unless `NITPICKER_MAX_PARALLEL` is 1, or is unset on a machine with
+  one CPU.
 - Set `NITPICKER_MAX_PARALLEL` to a positive integer to cap how many analyzers run at once within
   one job. It also sizes the heap of every built-in Node analyzer (and of the Node tools it starts,
   ESLint among them): three quarters of the memory less 1.5 GB for each other analyzer that can run at

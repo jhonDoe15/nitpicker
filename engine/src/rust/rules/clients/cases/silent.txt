@@ -269,3 +269,19 @@ mod tests {
         }
     }
 }
+== a request that is used up when it is sent, called from a method
+struct Request { url: String }
+impl Request {
+    async fn send(self) -> reqwest::Result<u16> {
+        Ok(reqwest::Client::new().get(&self.url).send().await?.status().as_u16())
+    }
+}
+struct Api { base: String }
+impl Api {
+    async fn report(&self) -> reqwest::Result<u16> {
+        let request = Request { url: self.base.clone() };
+        request.send().await
+    }
+}
+@@ src/lib.rs
+mod a;

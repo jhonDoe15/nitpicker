@@ -1,5 +1,12 @@
 //! `no-repeated-keyed-scan` (#2210): inside a loop over one collection, a scan of another collection that looks for
 //! the entry whose key equals a key of the element: one map lookup after an index is built once.
+mod changes;
+mod during;
+mod few;
+mod searched;
+#[cfg(test)]
+mod tests;
+
 use super::passes::optional::holds_one;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
@@ -7,6 +14,8 @@ use crate::rust::rules::support::{
     LOOPS, PER_ELEMENT, View, arguments, bound, bound_within, callee, calls, collection, in_test, reads, receiver,
     report,
 };
+use std::collections::BTreeMap;
+use std::sync::Mutex;
 
 pub const ID: &str = "no-repeated-keyed-scan";
 const SCANS: &[&str] = &[
@@ -36,7 +45,8 @@ const ADAPTERS: &[&str] = &[
     "keys",
 ];
 
-pub struct RepeatedKeyedScan;
+#[derive(Default)]
+pub struct RepeatedKeyedScan(Mutex<BTreeMap<String, searched::Found>>);
 
 /// A loop or per-element callback: its body, the names it binds per element, and the collection it walks.
 struct Pass {
@@ -165,14 +175,21 @@ fn check_pass(view: &View, pass: &Pass, out: &mut Vec<Finding>) {
             continue;
         };
         let scanned = bound(view, parameters);
-        if !view
-            .field(test, "body")
-            .is_some_and(|body| keyed(view, body, &scanned, &pass.element))
-        {
+        let finds = |body: u32| {
+            if callee(view, scan) != Some("all") {
+                return keyed(view, body, &scanned, &pass.element);
+            }
+            let mut denied = view
+                .below(body)
+                .filter(|node| view.kind(*node) == "unary_expression" && view.text(*node).starts_with('!'));
+            denied.any(|node| keyed(view, node, &scanned, &pass.element))
+        };
+        if !view.field(test, "body").is_some_and(finds) {
             continue;
         }
         let message = format!(
-            "`{scanned_name}` is scanned for every element of `{}` by a key of the element: build a `HashMap` from that key once before the loop and look it up.",
+            "`{scanned_name}` is scanned for every element of `{}` by a key of the element: build a `HashMap` from \
+                that key once before the loop and look it up.",
             pass.walked
         );
         report(view, scan, ID, message, out);
@@ -190,6 +207,10 @@ impl crate::engine::FileRule for RepeatedKeyedScan {
         };
         let passes: Vec<Pass> = view.all().filter(opens).filter_map(|node| pass(&view, node)).collect();
         let mut seen = std::collections::HashSet::new();
+        let searched = searched::read(&view, file, &passes);
+        if let Ok(mut files) = self.0.lock() {
+            files.insert(file.path.clone(), searched);
+        }
         for found in passes {
             let mut each = Vec::new();
             check_pass(&view, &found, &mut each);
@@ -198,5 +219,14 @@ impl crate::engine::FileRule for RepeatedKeyedScan {
                     .filter(|finding| seen.insert((finding.line, finding.column))),
             );
         }
+    }
+
+    fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
+        let files = self
+            .0
+            .lock()
+            .map(|mut files| std::mem::take(&mut *files))
+            .unwrap_or_default();
+        searched::finish(&files, ID, out);
     }
 }
