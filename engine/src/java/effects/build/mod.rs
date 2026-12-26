@@ -53,7 +53,7 @@ fn compiled(store: &Store, modules: &[&Module]) -> Compiled {
         for folder in unique(module.main.iter().map(|folder| real(folder))) {
             let names = store.files_in(&folder);
             for name in names.iter().filter(|name| class_file(name)) {
-                add_compiled(&mut found, at, (&folder, name));
+                add_compiled(&mut found, at, &folder, name);
             }
         }
     }
@@ -61,7 +61,7 @@ fn compiled(store: &Store, modules: &[&Module]) -> Compiled {
 }
 
 /// Keeps a class file that one module alone has, and that can be read.
-fn add_compiled(found: &mut Compiled, at: usize, (folder, name): (&Path, &str)) {
+fn add_compiled(found: &mut Compiled, at: usize, folder: &Path, name: &str) {
     let file = folder.join(name);
     let size = std::fs::metadata(&file).map(|file| file.len()).ok();
     let owner = found

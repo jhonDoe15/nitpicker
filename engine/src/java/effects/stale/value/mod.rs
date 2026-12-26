@@ -127,9 +127,11 @@ impl<'a> Follower<'a> {
                 match self.used(flow, *user, *position, depth, &mut seen) {
                     Given::Nothing => {}
                     Given::Same => open.push(*user as u32),
-                    Given::Copy(fields) => made_at(flow, *user)
-                        .into_iter()
-                        .for_each(|site| copies.entry(site).or_default().extend(fields.iter().cloned())),
+                    Given::Copy(fields) => {
+                        for site in made_at(flow, *user) {
+                            copies.entry(site).or_default().extend(fields.iter().cloned());
+                        }
+                    }
                 }
             }
         }

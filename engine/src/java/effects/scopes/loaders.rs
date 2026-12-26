@@ -78,7 +78,7 @@ fn handed_to_memo(
     Some((handed, referenced))
 }
 
-/// Whether another method of the class can hold the lock of the loader.
+/// Whether a method of the loader's class is `synchronized` like the loader, or has a `synchronized` block.
 fn locks_too(flow: &MethodFlow, loader: &MethodFlow) -> bool {
     if flow.owner_name() != loader.owner_name() {
         return false;

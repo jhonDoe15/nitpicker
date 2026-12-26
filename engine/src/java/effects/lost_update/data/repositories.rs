@@ -189,10 +189,11 @@ impl Walk<'_> {
             let bind = |name: &str| bound(method, arguments, name);
             return Some(self.written_query(text, &source, &bind, at));
         }
-        if query.is_some() || !is_rows {
+        if query.is_some() {
             return Some(self.make(None));
         }
-        let Some(keys) = self.derived_keys(member, method.is_some(), arguments, &entity) else {
+        let keys = self.derived_keys(member, method.is_some(), arguments, &entity);
+        let Some(keys) = keys.filter(|_| is_rows) else {
             return Some(self.make(None));
         };
         let read = self.read(library, Some(&entity), &entity, keys);
@@ -209,6 +210,7 @@ impl Walk<'_> {
         self.make(None)
     }
 
+    /// The columns the name of a method selects rows by. A declared method whose name says nothing may take a lock.
     fn derived_keys(&mut self, member: &Member, declared: bool, arguments: &[Value], entity: &str) -> Option<Keys> {
         let by_id = BY_ID.contains(&&*member.name) && arguments.len() == 1;
         let keys = if by_id {

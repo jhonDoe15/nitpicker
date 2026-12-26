@@ -224,7 +224,7 @@ impl Summaries {
             self.held.set(false);
             self.depth.set(Some(round + 1));
             self.forget();
-            changed = self.round(program, &sites, (&mut seen, round > 0));
+            changed = self.round(program, &sites, &mut seen, round > 0);
         }
         self.depth.set(None);
         self.forget();
@@ -241,7 +241,8 @@ impl Summaries {
         &self,
         program: &Program,
         sites: &super::sites::CallSites,
-        (seen, again): (&mut [Vec<Vec<Read>>], bool),
+        seen: &mut [Vec<Vec<Read>>],
+        again: bool,
     ) -> bool {
         let mut changed = false;
         for ((key, calls, spared), seen) in sites.iter().zip(seen) {

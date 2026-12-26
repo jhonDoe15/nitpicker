@@ -89,17 +89,15 @@ impl StaleRetry<'_> {
             let chain = self.chain(flow, &origins, index);
             for at in chain.items() {
                 let at = *at as usize;
-                if let Some(call) = flow.call(at) {
-                    for identity in self.written_rows(flow, &origins, at) {
-                        if !identity
-                            .terminals
-                            .items()
-                            .iter()
-                            .any(|terminal| chain.contains(*terminal))
-                        {
-                            self.flag(flow, &identity, call, at, "Reactor retry");
-                        }
-                    }
+                let Some(call) = flow.call(at) else { continue };
+                let is_made_in_chain =
+                    |row: &Identity| row.terminals.items().iter().any(|terminal| chain.contains(*terminal));
+                for row in self
+                    .written_rows(flow, &origins, at)
+                    .iter()
+                    .filter(|row| !is_made_in_chain(row))
+                {
+                    self.flag(flow, row, call, at, "Reactor retry");
                 }
             }
             for lambda in self.program.lambdas(flow).iter() {
@@ -257,8 +255,7 @@ impl StaleRetry<'_> {
         for at in 0..flow.len() {
             let Some(call) = flow.call(at) else { continue };
             for identity in self.written_rows(flow, &origins, at) {
-                let passed = slots.iter().filter(|slot| identity.parameters.contains(**slot));
-                for _ in passed.filter(|_| identity.terminals.is_empty()) {
+                if identity.terminals.is_empty() && slots.iter().any(|slot| identity.parameters.contains(*slot)) {
                     self.flag(flow, &identity, call, at, "@Retryable");
                 }
             }

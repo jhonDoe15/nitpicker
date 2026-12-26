@@ -161,7 +161,7 @@ impl<'a> Paths<'a> {
                 }
                 continue;
             }
-            let Some(next) = self.next(flow, at, (effects, &made), &mut found) else {
+            let Some(next) = self.next(flow, at, effects, &made, &mut found) else {
                 continue;
             };
             let known = |source: u32| read(&made, source);
@@ -187,7 +187,8 @@ impl<'a> Paths<'a> {
         &self,
         flow: &MethodFlow,
         at: usize,
-        (effects, made): (&Effects, &[(u32, Value)]),
+        effects: &Effects,
+        made: &[(u32, Value)],
         found: &mut Ends,
     ) -> Option<Vec<usize>> {
         let insn = flow.insn(at)?;

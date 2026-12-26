@@ -258,8 +258,8 @@ impl<'p> Walk<'p> {
         self.program.declaration(from, name, desc)
     }
 
-    /// A call on `this`: `exact` names the body to run, otherwise the receiver's class picks it.
-    /// The body of a method the object calls on itself; `exact` when no override can run instead.
+    /// The body a call on `this` runs: the named one when `exact`, otherwise the one the receiver's class picks. Notes
+    /// the method in `seen`; nothing when it is unknown or has no body.
     fn follow(&self, called: &Member, exact: bool, seen: &mut Seen) -> Option<Rc<MethodFlow>> {
         let index = &self.program.index;
         let from = match &self.receiver {

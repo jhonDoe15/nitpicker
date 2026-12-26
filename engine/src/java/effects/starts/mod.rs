@@ -269,7 +269,8 @@ pub fn report(program: &Program, summaries: &Summaries, report: &mut Report) {
             let Some(start) = Start::decode(&kind) else {
                 continue;
             };
-            let (detail, extra) = facts(&call.flow, &start, (enabled, &path));
+            let (detail, mut extra) = facts(&call.flow, &start);
+            extra.extend([("asyncEnabled", enabled.into()), ("path", path.to_vec().into())]);
             if matches!(start.pool.size, Size::Threads(_)) {
                 report.add(BOUNDED, &call.flow, call.index, detail.clone(), extra.clone());
             }
@@ -280,7 +281,7 @@ pub fn report(program: &Program, summaries: &Summaries, report: &mut Report) {
     }
 }
 
-fn facts(flow: &MethodFlow, start: &Start, (enabled, path): (bool, &[String])) -> (String, Row) {
+fn facts(flow: &MethodFlow, start: &Start) -> (String, Row) {
     let size = start.pool.size.text();
     let detail = format!("{}|{}|{}|{}|{size}", flow.name(), start.via, start.task, start.executor);
     let extra = vec![
@@ -291,8 +292,6 @@ fn facts(flow: &MethodFlow, start: &Start, (enabled, path): (bool, &[String])) -
         ("returned", start.returned.into()),
         ("waited", start.waited.into()),
         ("task", start.task.clone().into()),
-        ("asyncEnabled", enabled.into()),
-        ("path", path.to_vec().into()),
     ];
     (detail, extra)
 }

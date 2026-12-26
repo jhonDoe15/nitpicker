@@ -218,7 +218,7 @@ impl Sizes<'_> {
             let receiver = usize::from(body.def().access & ACC_STATIC == 0);
             let held = captured.iter().skip(receiver).enumerate();
             for (position, _) in held.filter(|(_, value)| holds(flow, Some(value), made)) {
-                for _ in 0..self.adds_each_time(frame, body, position, depth)? {
+                if self.adds_each_time(frame, body, position, depth)? {
                     let over = self.value(frame, flow.receiver(consumer), depth + 1);
                     grown = grown.or(Some(over).filter(Size::is_data));
                 }
@@ -227,9 +227,9 @@ impl Sizes<'_> {
         self.always(frame, consumer, depth).then_some(grown)
     }
 
-    /// How many places of a lambda add to the collection it captures at `position`, each on every run. Nothing when it
-    /// does anything else with it than read it.
-    fn adds_each_time(&self, frame: &Frame<'_>, body: &Rc<MethodFlow>, position: usize, depth: usize) -> Option<usize> {
+    /// Whether a lambda adds to the collection it captures at `position`, on every run. Nothing when it does anything
+    /// else with it than read it.
+    fn adds_each_time(&self, frame: &Frame<'_>, body: &Rc<MethodFlow>, position: usize, depth: usize) -> Option<bool> {
         if !body.analyzed() {
             return None;
         }
@@ -241,14 +241,14 @@ impl Sizes<'_> {
         let is_return = |at: usize| (i32::from(IRETURN)..=i32::from(RETURN)).contains(&body.opcode(at));
         let slot = body.parameter_slot(position);
         let mine = |value: Option<Sources<'_>>| Origins::new(body).identity(value).parameters.contains(slot);
-        let mut count = 0;
+        let mut adds = false;
         for found in self.uses(body, &mine) {
             match found {
                 Use::Read(_) => {}
-                Use::Added(add) if !(0..add).any(is_return) && self.always(&body_frame, add, depth) => count += 1,
+                Use::Added(add) if !(0..add).any(is_return) && self.always(&body_frame, add, depth) => adds = true,
                 _ => return None,
             }
         }
-        Some(count)
+        Some(adds)
     }
 }

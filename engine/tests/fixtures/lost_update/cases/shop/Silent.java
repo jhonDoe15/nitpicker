@@ -39,6 +39,13 @@ public class Silent {
     }
 
     @Transactional
+    public void lockedByAMethodWithoutAQuery(Long id, int bonus) {
+        accounts.lockAccount(id);
+        Account account = accounts.findById(id).orElseThrow();
+        account.setCredits(account.getCredits() + bonus);
+    }
+
+    @Transactional
     public void columnThatIsNotStored(Long id) {
         Account account = accounts.findById(id).orElseThrow();
         account.setShown(account.getShown() + 1);
