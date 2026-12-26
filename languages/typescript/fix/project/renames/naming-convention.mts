@@ -11,7 +11,7 @@ import {
 import {
   namingConvention,
   usesRouteHandlerFramework,
-} from '../../../preset/eslint-config/policy/production-policy.mts';
+} from '../../../preset/eslint-config/policy/naming/naming-convention.mts';
 import type { FixContext, Planned } from '../typed/project-types.mts';
 
 const MESSAGE = /name `([^`]+)` must match one of the following formats: ([^\n]+)$/u;

@@ -3,7 +3,7 @@ import path from 'node:path';
 import * as parser from '@typescript-eslint/parser';
 import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { askedRule } from '../../../test-support/engine-cases/asked-rule.mts';
+import { askedRule } from '../../../test-support/engine-cases/asked/asked-rule.mts';
 
 const noSilentCatch = askedRule('no-silent-catch');
 

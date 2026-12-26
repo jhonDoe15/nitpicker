@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { normalizeEslintResults } from '../normalize.mts';
-import { ruleMessages } from '../../../preset/eslint-plugin/test-support/engine-cases/asked-rule.mts';
+import { ruleMessages } from '../../../preset/eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-report-only-')));
 const file = path.join(root, 'src/a.ts');

@@ -9,7 +9,7 @@ import {
   createProject,
   lintProject,
 } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
-import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
+import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 import { applyJavascriptDialect } from '../../../../javascript/preset/eslint-dialect.mts';
 import { resolveLayout } from '../../layout.mts';
 import { linterConfigs } from '../typed/config-types.mts';

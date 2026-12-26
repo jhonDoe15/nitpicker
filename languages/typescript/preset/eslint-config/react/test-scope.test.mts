@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { defaultResolvedLayout } from '../../layout.mts';
 import { reactSyntaxConfigFor } from './react-scope.mts';
-import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
+import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-react-test-scope-'));
 const files = {

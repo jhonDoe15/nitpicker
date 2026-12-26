@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import architectureConfig from '../../preset/defaults/dependency-cruiser.config.mts';
 import { strictSyntaxConfigFor } from '../../preset/eslint-config/strict.mts';
-import { lintTextOnEngine } from '../../preset/eslint-plugin/test-support/engine-cases/asked-lint.mts';
+import { lintTextOnEngine } from '../../preset/eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 import { resolveLayout } from '../../preset/layout.mts';
 import { staticChecks } from '../../preset/quality-checks.mts';
 import { REACH_THROUGH_SHARED_RULE } from '../../preset/architecture/strict-boundary-rules.mts';

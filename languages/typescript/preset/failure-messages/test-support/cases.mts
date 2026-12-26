@@ -13,7 +13,7 @@ import { reactFailureMessageCases } from './react-cases.mts';
 import { testFailureMessageCases } from './test-cases.mts';
 import { signatureFailureMessageCases } from './signatures/signature-cases.mts';
 import { testHonestyFailureMessageCases } from './honesty/test-honesty-cases.mts';
-import { FIXTURE_ROOT } from './fixture-root.mts';
+import { FIXTURE_ROOT } from './project/fixture-root.mts';
 
 const UNDEFINED_HINT = '`undefined`';
 const FIX_TYPE_HINT = 'fix the type error';

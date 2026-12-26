@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { compareFindings } from './test-support/finding-comparison.mts';
 import { nitpickerRules } from '../../preset/eslint-plugin/index.mts';
-import { verifyOnEngine } from '../../preset/eslint-plugin/test-support/engine-cases/asked-lint.mts';
+import { verifyOnEngine } from '../../preset/eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 import { normalizeEslintResults } from './normalize.mts';
 
 const RULE = 'nitpicker/no-unused-dom-environment';

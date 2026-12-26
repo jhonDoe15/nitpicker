@@ -11,7 +11,7 @@ import { strictPresetConfig } from '../../../eslint-config/strict.mts';
 import { resolveLayout } from '../../../layout.mts';
 import { linterConfigs } from '../../../eslint-config/typed/config-types.mts';
 import { nitpickerRules } from '../../index.mts';
-import { verifyOnEngine } from '../../test-support/engine-cases/asked-lint.mts';
+import { verifyOnEngine } from '../../test-support/engine-cases/asked/asked-lint.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-forwarding-method-')));

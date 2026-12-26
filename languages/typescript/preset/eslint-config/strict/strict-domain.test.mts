@@ -13,7 +13,7 @@ import { domainTypeAwareFunctionalRules } from './strict-domain.mts';
 import {
   lintTextOnEngine,
   verifyOnEngine,
-} from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
+} from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 function messagesFor(filename: string, code: string) {
   return lintFixture({ config: strictDomainConfig, filename, code })

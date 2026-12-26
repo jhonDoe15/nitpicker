@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
 import { listAsMap, nestedLookup, reported, silent } from './test-support/marked-cases.mts';
-import { ruleMessages } from '../../../../test-support/engine-cases/asked-rule.mts';
+import { ruleMessages } from '../../../../test-support/engine-cases/asked/asked-rule.mts';
 
 const tester = typescriptRuleTester();
 

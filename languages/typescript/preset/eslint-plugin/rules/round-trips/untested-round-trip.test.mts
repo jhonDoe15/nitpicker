@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterEach, describe, expect, it } from 'vitest';
-import { askedRule } from '../../test-support/engine-cases/asked-rule.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
 
 const rule = askedRule('untested-round-trip');
 

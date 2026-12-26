@@ -2,7 +2,7 @@ import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.m
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { ruleMessages } from '../../../preset/eslint-plugin/test-support/engine-cases/asked-rule.mts';
+import { ruleMessages } from '../../../preset/eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
 import { createProject, lintProject } from '../test-support/oxlint-project.mts';
 
 const POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};

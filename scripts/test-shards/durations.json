@@ -1284,7 +1284,7 @@
   "languages/typescript/preset/eslint-plugin/rules/writes/no-dual-write.test.mts": 6,
   "languages/typescript/preset/eslint-plugin/rules/writes/no-retry-without-idempotency.test.mts": 4,
   "languages/typescript/preset/eslint-plugin/rules/writes/stale-retries/no-stale-retry-after-conflict.test.mts": 2,
-  "languages/typescript/preset/eslint-plugin/strict-domain.test.mts": 5,
+  "languages/typescript/preset/eslint-plugin/rules/domain/strict-domain.test.mts": 5,
   "languages/typescript/preset/eslint-plugin/test-assertions/copied-constants/no-copied-constant.test.mts": 3,
   "languages/typescript/preset/eslint-plugin/test-assertions/dropped-callback/no-dropped-test-callback.test.mts": 3,
   "languages/typescript/preset/eslint-plugin/test-assertions/loop-assertions/helpers-and-tables.test.mts": 2,

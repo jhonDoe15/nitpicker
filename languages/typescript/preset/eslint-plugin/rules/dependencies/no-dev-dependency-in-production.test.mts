@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { exceptionHint } from '../../../../../../shared/hygiene/rules.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { isTestSupportFile } from './support-files.mts';
-import { ruleMessages } from '../../test-support/engine-cases/asked-rule.mts';
+import { ruleMessages } from '../../test-support/engine-cases/asked/asked-rule.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-dev-dependency-'));
 afterAll(() => {

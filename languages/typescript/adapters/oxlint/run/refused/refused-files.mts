@@ -39,8 +39,9 @@ function parserRefuses(parse: Parse, filename: string, read: ReadSource): boolea
 }
 
 /**
- * The files the engine refused that the typescript-eslint parser refuses too, with the engine's reason. The parser is imported only when the
- * engine refused a file: the ESLint runner imports this module and must load no ESLint package up front.
+ * The files the engine refused that the typescript-eslint parser refuses too, with the engine's reason. The parser
+ * is imported only when the engine refused a file: the ESLint runner imports this module and must load no ESLint
+ * package up front.
  */
 export async function refusedByEveryParser(
   projectRoot: string,

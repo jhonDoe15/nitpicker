@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { typescriptRuleTester } from '../test-support/rule-tester.mts';
-import { ruleMessages } from '../test-support/engine-cases/asked-rule.mts';
+import { ruleMessages } from '../test-support/engine-cases/asked/asked-rule.mts';
 
 const tester = typescriptRuleTester();
 

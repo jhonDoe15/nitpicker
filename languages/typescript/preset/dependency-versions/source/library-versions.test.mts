@@ -5,7 +5,7 @@ import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { useProjects } from '../../../../../core/init/test-support/projects.mts';
 import CASES from '../../../../../shared/library-behaviours/fixtures/rule-cases.json' with { type: 'json' };
-import { askedRule } from '../../eslint-plugin/test-support/engine-cases/asked-rule.mts';
+import { askedRule } from '../../eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
 
 const sharedMock = askedRule('no-uncleared-shared-mock');
 const clientTimeout = askedRule('require-client-timeout');

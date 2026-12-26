@@ -1,6 +1,6 @@
 import { RuleTester, type Rule } from 'eslint';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from 'vitest';
-import { askedRule } from '../../eslint-plugin/test-support/engine-cases/asked-rule.mts';
+import { askedRule } from '../../eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
 
 export function productionRuntimeRule(): Rule.RuleModule {
   Object.assign(RuleTester, {

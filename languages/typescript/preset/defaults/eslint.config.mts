@@ -30,10 +30,8 @@ import {
   type Entry,
   type ParserOptions,
 } from './eslint-inputs.mts';
-import {
-  UNUSED_PARAMETERS,
-  usesRouteHandlerFramework,
-} from '../eslint-config/policy/production-policy.mts';
+import { UNUSED_PARAMETERS } from '../eslint-config/policy/production-policy.mts';
+import { usesRouteHandlerFramework } from '../eslint-config/policy/naming/naming-convention.mts';
 import { analyzedProjectRoot, isReactProject } from '../eslint-config/react/react-scope.mts';
 import { assertionFunctionNames } from '../../conventions/measures/assertion-functions.mts';
 import { detachedWorkRunnerNames } from '../../conventions/measures/detached-work-runners.mts';

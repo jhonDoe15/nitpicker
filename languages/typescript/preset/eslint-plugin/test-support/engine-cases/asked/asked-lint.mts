@@ -2,15 +2,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { ESLint, Linter, Rule } from 'eslint';
-import { replayEngineFindingsFrom } from '../../../../../../shared/engine/engine-findings-file.mts';
-import { fieldOf, fieldsOf, listOf } from '../../../../../../shared/values/readers.mts';
+import { replayEngineFindingsFrom } from '../../../../../../../shared/engine/engine-findings-file.mts';
+import { fieldOf, fieldsOf, listOf } from '../../../../../../../shared/values/readers.mts';
 import {
   isParseFailure,
   type EngineFinding,
-} from '../../../../../../shared/engine/engine-rows.mts';
-import { writeReplay } from '../../replay/replay-file.mts';
-import { engineAnswers, findingsOf } from './answers/engine-answers.mts';
-import { engineCases } from './answers/engine-case.mts';
+} from '../../../../../../../shared/engine/engine-rows.mts';
+import { writeReplay } from '../../../replay/replay-file.mts';
+import { engineAnswers, findingsOf } from '../answers/engine-answers.mts';
+import { engineCases } from '../answers/engine-case.mts';
 
 type Config = Linter.Config | Linter.Config[];
 type Source = { readonly code: string; readonly config: Config; readonly filename: string };

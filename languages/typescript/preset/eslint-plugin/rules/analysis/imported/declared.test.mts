@@ -7,7 +7,7 @@ import {
   temporaryRootMaker,
   writeFiles,
 } from '../../../../../../../core/test-support/temporary-roots.mts';
-import { askedRule } from '../../../test-support/engine-cases/asked-rule.mts';
+import { askedRule } from '../../../test-support/engine-cases/asked/asked-rule.mts';
 
 const errorCheck = askedRule('require-tree-sitter-error-check');
 const partialOutput = askedRule('no-partial-output-assertion');

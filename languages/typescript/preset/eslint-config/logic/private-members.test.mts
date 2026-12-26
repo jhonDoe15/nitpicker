@@ -10,7 +10,7 @@ import {
 } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
 import { linterConfigs } from '../typed/config-types.mts';
 import { logicConfigFor } from './logic-rules.mts';
-import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
+import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const PATTERNS = ['src/**/*.ts'];
 const FILE = 'src/shop.ts';
