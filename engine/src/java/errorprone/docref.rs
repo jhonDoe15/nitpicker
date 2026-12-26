@@ -295,46 +295,48 @@ impl Reader<'_> {
         if RESERVED.contains(&first.as_str()) {
             return Err(UNEXPECTED);
         }
-        {
-            loop {
-                let named = self.at;
-                self.skip_space();
-                match self.peek() {
-                    Some('<') if !PRIMITIVES.contains(&first.as_str()) => self.arguments()?,
-                    Some('.') if self.text.get(self.at + 1) != Some(&'.') => {
-                        self.at += 1;
-                        match self.word() {
-                            Some(word) if matches!(word.as_str(), "this" | "super" | "class" | "new") => {
-                                return Err(SYNTAX);
-                            }
-                            Some(word) if RESERVED.contains(&word.as_str()) || PRIMITIVES.contains(&word.as_str()) => {
-                                return Err(UNEXPECTED);
-                            }
-                            Some(_) => {}
-                            None => return Err(self.missing(false)),
-                        }
-                    }
-                    _ => {
-                        self.at = named;
-                        break;
-                    }
-                }
-            }
-        }
-        loop {
-            let named = self.at;
-            self.skip_space();
-            if self.peek() != Some('[') {
-                self.at = named;
-                return Ok(());
-            }
-            self.at += 1;
+        while self.qualified(&first)? {}
+        while self.found('[') {
             self.skip_space();
             if self.peek() != Some(']') {
                 return Err(self.missing(false));
             }
             self.at += 1;
         }
+        Ok(())
+    }
+
+    /// Reads the character after any space; nothing is read when another one is there.
+    fn found(&mut self, character: char) -> bool {
+        let before = self.at;
+        self.skip_space();
+        let is_found = self.peek() == Some(character);
+        self.at = if is_found { self.at + 1 } else { before };
+        is_found
+    }
+
+    /// Reads the type arguments or the next name of a type that starts with `first`, when one follows.
+    fn qualified(&mut self, first: &str) -> Result<bool, &'static str> {
+        let before = self.at;
+        self.skip_space();
+        match self.peek() {
+            Some('<') if !PRIMITIVES.contains(&first) => self.arguments()?,
+            Some('.') if self.text.get(self.at + 1) != Some(&'.') => {
+                self.at += 1;
+                let word = self.word().ok_or_else(|| self.missing(false))?;
+                if matches!(word.as_str(), "this" | "super" | "class" | "new") {
+                    return Err(SYNTAX);
+                }
+                if RESERVED.contains(&word.as_str()) || PRIMITIVES.contains(&word.as_str()) {
+                    return Err(UNEXPECTED);
+                }
+            }
+            _ => {
+                self.at = before;
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// `<A, ? extends B>`.

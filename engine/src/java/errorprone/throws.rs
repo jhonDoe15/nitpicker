@@ -117,28 +117,7 @@ impl Thrown<'_, '_> {
             .filter(|part| part.kind() == "catch_clause")
             .collect();
         for clause in &clauses {
-            let mut caught = Vec::new();
-            let mut held = Vec::new();
-            for member in self.catch_types(*clause) {
-                let Some(Type::Class(member, _)) = member else {
-                    self.unknown = true;
-                    continue;
-                };
-                for thrown in self.frames.last().expect("a frame") {
-                    if self.subtype(thrown, &member) {
-                        caught.push(thrown.clone());
-                        held.push(thrown.clone());
-                    }
-                    if self.subtype(&member, thrown) {
-                        held.push(member.clone());
-                    }
-                }
-            }
-            self.frames
-                .last_mut()
-                .expect("a frame")
-                .retain(|thrown| !caught.contains(thrown));
-            self.held.insert(clause.id(), held);
+            self.catch(*clause);
         }
         for clause in clauses {
             if let Some(body) = clause.child_by_field_name("body") {
@@ -153,28 +132,52 @@ impl Thrown<'_, '_> {
             self.add(name);
         }
     }
+
+    /// Takes what the clause catches out of the innermost frame.
+    fn catch(&mut self, clause: Node) {
+        let mut caught = Vec::new();
+        let mut held = Vec::new();
+        for member in self.catch_types(clause) {
+            let Some(Type::Class(member, _)) = member else {
+                self.unknown = true;
+                continue;
+            };
+            for thrown in self.frames.last().expect("a frame") {
+                if self.subtype(thrown, &member) {
+                    caught.push(thrown.clone());
+                    held.push(thrown.clone());
+                }
+                if self.subtype(&member, thrown) {
+                    held.push(member.clone());
+                }
+            }
+        }
+        let frame = self.frames.last_mut().expect("a frame");
+        frame.retain(|thrown| !caught.contains(thrown));
+        self.held.insert(clause.id(), held);
+    }
     fn throw(&mut self, node: Node) {
         let Some(thrown) = node.named_child(0) else { return };
-        if thrown.kind() == "identifier" {
-            let name = self.context.text(thrown);
-            let mut current = parent(node);
-            while let Some(at) = current {
-                if at.kind() == "catch_clause" && self.catch_name(at) == Some(name) {
-                    let held = self.held.get(&at.id()).cloned().unwrap_or_default();
-                    if held.is_empty() {
-                        self.catch_types(at).into_iter().for_each(|kind| self.add_type(kind));
-                    } else {
-                        for name in held {
-                            self.add(name);
-                        }
-                    }
-                    return;
-                }
-                current = parent(at);
+        if let Some(clause) = self.catch_of(thrown) {
+            let held = self.held.get(&clause.id()).cloned().unwrap_or_default();
+            if held.is_empty() {
+                self.catch_types(clause)
+                    .into_iter()
+                    .for_each(|kind| self.add_type(kind));
+            } else {
+                held.into_iter().for_each(|name| self.add(name));
             }
+            return;
         }
         let kind = self.context.resolver.type_of(thrown).map(|kind| kind.erased());
         self.add_type(kind);
+    }
+
+    /// The `catch` clause that declares the variable thrown again.
+    fn catch_of<'t>(&self, thrown: Node<'t>) -> Option<Node<'t>> {
+        let name = Some(self.context.text(thrown)).filter(|_| thrown.kind() == "identifier")?;
+        std::iter::successors(parent(thrown), |at| parent(*at))
+            .find(|at| at.kind() == "catch_clause" && self.catch_name(*at) == Some(name))
     }
     /// The constructor javac makes for an anonymous class throws what the fields and blocks of its body throw.
     fn initializers(&mut self, creation: Node) {

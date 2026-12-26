@@ -413,47 +413,17 @@ pub fn redundant_throws(context: &Context, node: Node) {
     let Some(clause) = children(node).into_iter().find(|part| part.kind() == "throws") else {
         return;
     };
-    let index = context.resolver.index;
-    let thrown: Vec<(Node, Option<String>, Vec<String>)> = named_children(clause)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .map(|written| {
-            let variable = Some(written)
-                .filter(|written| written.kind() == "type_identifier")
-                .and_then(|written| {
-                    crate::java::types::scope::type_parameter(context.file, written, context.text(written))
-                });
-            if let Some(parameter) = variable {
-                let bound = children(parameter)
-                    .into_iter()
-                    .find(|part| part.kind() == "type_bound")
-                    .and_then(|bound| {
-                        named_children(bound)
-                            .into_iter()
-                            .find_map(|first| context.resolver.type_node(first))
-                    })
-                    .map(|bound| bound.erased().name());
-                return (written, None, bound.map_or_default(|bound| index.superclasses(&bound)));
-            }
-            match context.resolver.type_node(written) {
-                Some(kind) => {
-                    let name = kind.erased().name();
-                    let above = index.superclasses(&name).split_off(1);
-                    (written, Some(name), above)
-                }
-                None => (written, None, Vec::new()),
-            }
-        })
-        .collect();
+    let mut written = named_children(clause);
+    written.retain(|part| !part.kind().ends_with("comment"));
+    let thrown: Vec<Thrown> = written.iter().map(|written| thrown_type(context, *written)).collect();
     let mut messages = Vec::new();
-    let mut first: Option<Node> = None;
     let mut removed: Vec<usize> = Vec::new();
-    for (_, name, _) in &thrown {
+    for Thrown { name, .. } in &thrown {
         let Some(name) = name else { continue };
         let below: Vec<usize> = thrown
             .iter()
             .enumerate()
-            .filter(|(_, (_, _, above))| above.contains(name))
+            .filter(|(_, other)| other.above.contains(name))
             .map(|(place, _)| place)
             .collect();
         if below.is_empty() {
@@ -461,7 +431,7 @@ pub fn redundant_throws(context: &Context, node: Node) {
         }
         let texts: Vec<String> = below
             .iter()
-            .map(|place| context.text(thrown[*place].0).to_string())
+            .map(|place| context.text(written[*place]).to_string())
             .collect();
         let verb = if texts.len() == 1 {
             "is a subtype"
@@ -476,10 +446,9 @@ pub fn redundant_throws(context: &Context, node: Node) {
         ));
         removed.extend(below);
     }
-    if let Some(place) = removed.iter().min() {
-        first = Some(thrown[*place].0);
-    }
-    let Some(first) = first else { return };
+    let Some(first) = removed.iter().min().map(|place| written[*place]) else {
+        return;
+    };
     let at = match first.kind() {
         "scoped_type_identifier" => children(first)
             .into_iter()
@@ -487,12 +456,7 @@ pub fn redundant_throws(context: &Context, node: Node) {
             .map_or(first.start_byte(), |dot| dot.start_byte()),
         _ => first.start_byte(),
     };
-    let fix = delete_exceptions(
-        context,
-        clause,
-        &thrown.iter().map(|(written, _, _)| *written).collect::<Vec<_>>(),
-        &removed,
-    );
+    let fix = delete_exceptions(context, clause, &written, &removed);
     context.report_fixed(
         "RedundantThrows",
         node,
@@ -500,6 +464,34 @@ pub fn redundant_throws(context: &Context, node: Node) {
         &format!("Redundant throws clause: {}", join("; ", &messages)),
         &[fix],
     );
+}
+
+/// An exception of a `throws` clause and the names of the classes above it.
+struct Thrown {
+    /// None for a type parameter or an unknown type.
+    name: Option<String>,
+    above: Vec<String>,
+}
+
+fn thrown_type(context: &Context, written: Node) -> Thrown {
+    let index = context.resolver.index;
+    let parameter = Some(written)
+        .filter(|written| written.kind() == "type_identifier")
+        .and_then(|written| crate::java::types::scope::type_parameter(context.file, written, context.text(written)));
+    if let Some(parameter) = parameter {
+        let bound = children(parameter).into_iter().find(|part| part.kind() == "type_bound");
+        let mut bounds = bound.map_or_default(named_children).into_iter();
+        let bound = bounds.find_map(|first| context.resolver.type_node(first));
+        return Thrown {
+            name: None,
+            above: bound.map_or_default(|bound| index.superclasses(&bound.erased().name())),
+        };
+    }
+    let name = context.resolver.type_node(written).map(|kind| kind.erased().name());
+    let above = name
+        .as_ref()
+        .map_or_default(|name| index.superclasses(name).split_off(1));
+    Thrown { name, above }
 }
 
 /// Error Prone's `deleteExceptions`: the whole clause when every exception goes, else the clause rewritten without them.

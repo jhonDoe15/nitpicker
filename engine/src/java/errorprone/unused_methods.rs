@@ -209,7 +209,6 @@ fn class_of(context: &Context, declaration: Node) -> Option<String> {
 }
 
 fn candidates<'t>(context: &Context, root: Node<'t>) -> Option<Vec<Candidate<'t>>> {
-    let index = context.resolver.index;
     let mut native = false;
     let mut visible = Vec::new();
     let mut methods = Vec::new();
@@ -233,51 +232,54 @@ fn candidates<'t>(context: &Context, root: Node<'t>) -> Option<Vec<Candidate<'t>
         if marked && !suppressed(context, node) {
             sourced |= names_a_source(context, node);
         }
-        let written = node
-            .child_by_field_name("name")
-            .map_or_default(|name| context.text(name));
-        let constructor = node.kind().ends_with("constructor_declaration");
-        if !effectively_private(node) || (!constructor && written.to_ascii_lowercase().starts_with("unused")) {
-            continue;
+        if let Some(candidate) = candidate(context, node, (marked, &visible)) {
+            found.push(candidate);
         }
-        if suppressed(context, node) || (marked && should_keep(context, node, METHODS)) {
-            continue;
-        }
-        if marked && !constructor && named_to_jackson(context, node) {
-            continue;
-        }
-        if constructor && formals(node).is_empty() {
-            continue;
-        }
-        if framework_called(context, node, written, constructor) {
-            continue;
-        }
-        let Some((origin, declared)) = declared_method(context, node) else {
-            continue;
-        };
-        if overrides(context, node) || serialization(context, &origin.name, declared) {
-            continue;
-        }
-        if declared.parameters.last().is_some_and(|last| {
-            index.has("com.google.gwt.core.client.JavaScriptObject")
-                && index.is_subtype(&last.name(), "com.google.gwt.core.client.JavaScriptObject")
-        }) {
-            continue;
-        }
-        if !super::boxed::is_private(node) && visible.iter().any(|class| index.is_subtype(class, &origin.name)) {
-            continue;
-        }
-        found.push(Candidate {
-            node,
-            class: origin.name.clone(),
-            name: declared.name.clone(),
-            parameters: declared.parameters.clone(),
-            varargs: declared.varargs,
-            used: false,
-        });
     }
     (!sourced).then_some(found)
 }
+
+/// The method as one to report when nothing uses it; none when something outside the file may call it.
+fn candidate<'t>(context: &Context, node: Node<'t>, (marked, visible): (bool, &[String])) -> Option<Candidate<'t>> {
+    let written = node
+        .child_by_field_name("name")
+        .map_or_default(|name| context.text(name));
+    let is_constructor = node.kind().ends_with("constructor_declaration");
+    let is_exempt = if is_constructor {
+        formals(node).is_empty()
+    } else {
+        written.to_ascii_lowercase().starts_with("unused") || marked && named_to_jackson(context, node)
+    };
+    if is_exempt
+        || !effectively_private(node)
+        || suppressed(context, node)
+        || marked && should_keep(context, node, METHODS)
+        || framework_called(context, node, written, is_constructor)
+    {
+        return None;
+    }
+    let (origin, declared) = declared_method(context, node)?;
+    if overrides(context, node) || serialization(context, &origin.name, declared) {
+        return None;
+    }
+    let index = context.resolver.index;
+    let is_script = |last: &Type| index.has(SCRIPT_OBJECT) && index.is_subtype(&last.name(), SCRIPT_OBJECT);
+    if declared.parameters.last().is_some_and(is_script)
+        || !super::boxed::is_private(node) && visible.iter().any(|class| index.is_subtype(class, &origin.name))
+    {
+        return None;
+    }
+    Some(Candidate {
+        node,
+        class: origin.name.clone(),
+        name: declared.name.clone(),
+        parameters: declared.parameters.clone(),
+        varargs: declared.varargs,
+        used: false,
+    })
+}
+
+const SCRIPT_OBJECT: &str = "com.google.gwt.core.client.JavaScriptObject";
 
 fn mark(found: &mut [Candidate], class: &str, name: &str, parameters: &[Type]) {
     for candidate in found
@@ -402,113 +404,107 @@ fn only_fit(
 fn usages(context: &Context, root: Node, found: &mut [Candidate]) {
     walk(root, |node| match node.kind() {
         "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" | "enum_constant" => {
-            let name = match node.kind() {
-                "method_invocation" => node
-                    .child_by_field_name("name")
-                    .map_or_default(|name| context.text(name)),
-                _ => "<init>",
-            };
-            let created = node
-                .child_by_field_name("type")
-                .map(|written| context.text(written).split('<').next().unwrap_or_default().trim());
-            let created = created.map(|written| written.rsplit('.').next().unwrap_or(written));
-            let open = |candidate: &Candidate| {
-                candidate.name == name
-                    && !candidate.used
-                    && created.is_none_or(|created| super::hierarchy::simple_name(&candidate.class) == created)
-            };
-            if !found.iter().any(open) {
-                return;
-            }
-            let given = node
-                .child_by_field_name("arguments")
-                .map_or_default(named_children)
-                .iter()
-                .filter(|part| !part.kind().ends_with("comment"))
-                .count();
-            if let Some((class, parameters)) = only_fit(context, node, name, given, found) {
-                return mark(found, &class, name, &parameters);
-            }
-            let resolved = match node.kind() {
-                "method_invocation" => context.resolver.resolve_call(node),
-                _ => context.resolver.call_formals(node).map(|(resolved, _)| resolved),
-            };
-            if let Some(resolved) = resolved {
-                mark(found, &resolved.declaring, name, &resolved.method.parameters);
-            } else {
-                let given = node.child_by_field_name("arguments").map_or_default(named_children);
-                mark_named(
-                    found,
-                    name,
-                    Some(given.iter().filter(|part| !part.kind().ends_with("comment")).count()),
-                );
-            }
+            mark_called(context, node, found);
         }
-        "method_reference" => {
-            let parts = children(node);
-            let (Some(qualifier), Some(last)) = (parts.first().copied(), parts.last().copied()) else {
-                return;
-            };
-            let name = if last.kind() == "new" {
-                "<init>"
-            } else {
-                context.text(last)
-            };
-            if !found.iter().any(|candidate| candidate.name == name && !candidate.used) {
-                return;
-            }
-            let index = context.resolver.index;
-            let arity = context.resolver.type_of(node).and_then(|target| {
-                index
-                    .functional_method(&target.name())
-                    .map(|(_, function)| function.parameters.len())
-            });
-            let named = arity.map_or_default(|arity| referenced(context, qualifier, name, arity));
-            if named.is_empty() {
-                return mark_named(found, name, None);
-            }
-            for (class, method) in named {
-                mark(found, &class.name, name, &method.parameters);
-            }
-        }
+        "method_reference" => method_referenced(context, node, found),
         "element_value_pair" => {
             if let Some(key) = node.child_by_field_name("key") {
                 let name = context.text(key);
-                for candidate in found.iter_mut().filter(|candidate| {
+                use_all(found, |candidate| {
                     candidate.name == name && candidate.node.kind() == "annotation_type_element_declaration"
-                }) {
-                    candidate.used = true;
-                }
+                });
             }
         }
         "record_pattern" => {
-            let written = named_children(node)
-                .into_iter()
-                .find(|part| part.kind().ends_with("identifier") || part.kind() == "generic_type");
-            let class = written
-                .and_then(|written| context.resolver.type_node(written))
-                .map(|kind| kind.name());
-            for candidate in found
-                .iter_mut()
-                .filter(|candidate| candidate.parameters.is_empty() && Some(&candidate.class) == class.as_ref())
-            {
-                candidate.used = true;
+            let is_type = |part: &Node| part.kind().ends_with("identifier") || part.kind() == "generic_type";
+            let written = named_children(node).into_iter().find(is_type);
+            let class = written.and_then(|written| context.resolver.type_node(written));
+            if let Some(class) = class.map(|kind| kind.name()) {
+                use_all(found, |candidate| {
+                    candidate.parameters.is_empty() && candidate.class == class
+                });
             }
         }
         "string_literal" => {
-            if let Some(name) = annotation_string(context, node) {
-                let owner = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node);
-                for candidate in found
-                    .iter_mut()
-                    .filter(|candidate| candidate.name == name && Some(&candidate.class) == owner.as_ref())
-                {
-                    candidate.used = true;
-                }
+            if let Some(name) = annotation_string(context, node)
+                && let Some(owner) =
+                    crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node)
+            {
+                use_all(found, |candidate| candidate.name == name && candidate.class == owner);
             }
         }
         kind if METHODS_KINDS.contains(&kind) => method_sources(context, node, found),
         _ => {}
     });
+}
+
+fn use_all(found: &mut [Candidate], is_used: impl Fn(&Candidate) -> bool) {
+    for candidate in found.iter_mut().filter(|candidate| is_used(candidate)) {
+        candidate.used = true;
+    }
+}
+
+/// Marks what a call of a method or constructor uses.
+fn mark_called(context: &Context, node: Node, found: &mut [Candidate]) {
+    let is_method = node.kind() == "method_invocation";
+    let name = if is_method {
+        let written = node.child_by_field_name("name");
+        written.map_or_default(|name| context.text(name))
+    } else {
+        "<init>"
+    };
+    let created = node.child_by_field_name("type").map(|written| {
+        let written = context.text(written).split('<').next().unwrap_or_default().trim();
+        written.rsplit('.').next().unwrap_or(written)
+    });
+    let is_open = |candidate: &Candidate| {
+        candidate.name == name
+            && !candidate.used
+            && created.is_none_or(|created| super::hierarchy::simple_name(&candidate.class) == created)
+    };
+    if !found.iter().any(is_open) {
+        return;
+    }
+    let mut given = node.child_by_field_name("arguments").map_or_default(named_children);
+    given.retain(|part| !part.kind().ends_with("comment"));
+    if let Some((class, parameters)) = only_fit(context, node, name, given.len(), found) {
+        return mark(found, &class, name, &parameters);
+    }
+    let resolved = if is_method {
+        context.resolver.resolve_call(node)
+    } else {
+        context.resolver.call_formals(node).map(|(resolved, _)| resolved)
+    };
+    match resolved {
+        Some(resolved) => mark(found, &resolved.declaring, name, &resolved.method.parameters),
+        None => mark_named(found, name, Some(given.len())),
+    }
+}
+
+fn method_referenced(context: &Context, node: Node, found: &mut [Candidate]) {
+    let parts = children(node);
+    let (Some(qualifier), Some(last)) = (parts.first().copied(), parts.last().copied()) else {
+        return;
+    };
+    let name = if last.kind() == "new" {
+        "<init>"
+    } else {
+        context.text(last)
+    };
+    if !found.iter().any(|candidate| candidate.name == name && !candidate.used) {
+        return;
+    }
+    let index = context.resolver.index;
+    let target = context.resolver.type_of(node).map(|target| target.name());
+    let function = target.and_then(|target| index.functional_method(&target));
+    let named =
+        function.map_or_default(|(_, function)| referenced(context, qualifier, name, function.parameters.len()));
+    if named.is_empty() {
+        return mark_named(found, name, None);
+    }
+    for (class, method) in named {
+        mark(found, &class.name, name, &method.parameters);
+    }
 }
 
 /// The class a constructor belongs to.

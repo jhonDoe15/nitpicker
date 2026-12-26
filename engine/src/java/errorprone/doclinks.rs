@@ -3,7 +3,8 @@ use super::doc::{Kind, Tree};
 use super::fixes::Fix;
 use super::javadoc::{Documented, Element};
 use crate::engine::source::{children, named_children};
-use crate::java::types::model::Type;
+use crate::java::types::index::TypeIndex;
+use crate::java::types::model::{ClassInfo, OBJECT, Type, flag};
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
 
@@ -101,7 +102,7 @@ impl Links<'_, '_, '_, '_> {
         let mut found = if let Some(primitive) = PRIMITIVES.iter().find(|name| **name == base) {
             Type::Primitive(primitive)
         } else if type_parameter(self.documented.context.file, self.scope, base).is_some() {
-            Type::class(crate::java::types::model::OBJECT)
+            Type::class(OBJECT)
         } else {
             Type::class(&self.class_named(base)?)
         };
@@ -126,73 +127,41 @@ impl Links<'_, '_, '_, '_> {
             }
             None => (member.trim(), None),
         };
-        let mut lineage: Vec<String> = index.lineage(class).iter().cloned().collect();
-        if index.get(class).is_some_and(|info| info.is_interface) {
-            lineage.retain(|owner| owner != crate::java::types::model::OBJECT);
-        } else if !lineage.iter().any(|owner| owner == crate::java::types::model::OBJECT) {
-            lineage.push(crate::java::types::model::OBJECT.to_string());
-        }
+        let wanted: Option<Vec<Option<Type>>> = arguments.map(|text| {
+            if text.trim().is_empty() {
+                return Vec::new();
+            }
+            let parts = split_arguments(text).into_iter();
+            parts.map(|part| self.type_named(part)).collect()
+        });
         let simple = class.rsplit('.').next().unwrap_or(class);
-        let wanted: Option<Vec<Option<Type>>> = match arguments {
-            None => None,
-            Some(text) if text.trim().is_empty() => Some(Vec::new()),
-            Some(text) => {
-                let mut types = Vec::new();
-                for part in split_arguments(text) {
-                    types.push(self.type_named(part));
-                }
-                Some(types)
-            }
+        let method = if name == simple { "<init>" } else { name };
+        let mut owners = lineage_with_object(index, class).into_iter();
+        owners.any(|owner| {
+            index.get(&owner).is_some_and(|info| {
+                has_plain_member(info, name, wanted.as_deref()) || Self::has_method(info, method, wanted.as_deref())
+            })
+        })
+    }
+
+    fn has_method(info: &ClassInfo, name: &str, wanted: Option<&[Option<Type>]>) -> bool {
+        let is_wanted = |parameters: &[Type]| {
+            wanted.is_none_or(|types| {
+                let mut pairs = types.iter().zip(parameters);
+                parameters.len() == types.len()
+                    && pairs
+                        .all(|(given, parameter)| given.as_ref().is_none_or(|given| Self::accepts(given, parameter)))
+            })
         };
-        let named = if name == simple { "<init>" } else { name };
-        for owner in &lineage {
-            let Some(info) = index.get(owner) else { continue };
-            let hidden_field = info
-                .hidden
-                .iter()
-                .any(|hidden| !hidden.is_method && hidden.name == name);
-            if wanted.is_none()
-                && (hidden_field
-                    || info.fields.iter().any(|field| field.name == name)
-                    || info.enum_constants.is_some() && matches!(name, "values" | "valueOf"))
-            {
-                return true;
-            }
-            if info.flags & crate::java::types::model::flag::RECORD != 0
-                && wanted.as_ref().is_none_or(Vec::is_empty)
-                && info.fields.iter().any(|field| field.name == name)
-            {
-                return true;
-            }
-            let private = info
-                .hidden
-                .iter()
-                .filter(|hidden| hidden.is_method && hidden.name == named);
-            let private = private
+        let mut declared = info.methods.iter().filter(|method| method.name == name);
+        let private = info
+            .hidden
+            .iter()
+            .filter(|hidden| hidden.is_method && hidden.name == name);
+        declared.any(|method| is_wanted(&method.parameters))
+            || private
                 .filter_map(|hidden| crate::java::types::classfile::descriptor_method(&hidden.descriptor))
-                .map(|(parameters, _)| parameters);
-            let declared = info
-                .methods
-                .iter()
-                .filter(|method| method.name == named)
-                .map(|method| method.parameters.clone());
-            for parameters in declared.chain(private) {
-                match &wanted {
-                    None => return true,
-                    Some(types) => {
-                        let fits = |at: usize, given: &Option<Type>| {
-                            given.as_ref().is_none_or(|given| Self::accepts(given, &parameters[at]))
-                        };
-                        if parameters.len() == types.len()
-                            && types.iter().enumerate().all(|(at, given)| fits(at, given))
-                        {
-                            return true;
-                        }
-                    }
-                }
-            }
-        }
-        false
+                .any(|(parameters, _)| is_wanted(&parameters))
     }
 
     /// Whether javac finds an element for the reference; a class part that does not exist gives none.
@@ -342,5 +311,31 @@ pub(super) fn invalid_link(documented: &Documented, declaration: Node) {
         if tree.kind == Kind::Erroneous {
             links.http(at, tree, documented.doc.body.get(at + 1));
         }
+    }
+}
+
+/// The class and what it inherits from; `Object` belongs to every class and to no interface.
+fn lineage_with_object(index: &TypeIndex, class: &str) -> Vec<String> {
+    let mut lineage: Vec<String> = index.lineage(class).iter().cloned().collect();
+    if index.get(class).is_some_and(|info| info.is_interface) {
+        lineage.retain(|owner| owner != OBJECT);
+    } else if !lineage.iter().any(|owner| owner == OBJECT) {
+        lineage.push(OBJECT.to_string());
+    }
+    lineage
+}
+
+/// Whether the class has a field, or a method the compiler writes for an enum or a record, of this name.
+fn has_plain_member(info: &ClassInfo, name: &str, wanted: Option<&[Option<Type>]>) -> bool {
+    let has_field = info.fields.iter().any(|field| field.name == name);
+    let is_accessor = has_field && info.flags & flag::RECORD != 0;
+    match wanted {
+        None => {
+            let mut hidden = info.hidden.iter();
+            has_field
+                || hidden.any(|hidden| !hidden.is_method && hidden.name == name)
+                || info.enum_constants.is_some() && matches!(name, "values" | "valueOf")
+        }
+        Some(types) => is_accessor && types.is_empty(),
     }
 }

@@ -89,36 +89,8 @@ pub fn explicit_array_for_varargs(context: &Context, node: Node) {
     if matches!(context.resolver.type_of(last), Some(Type::Array(element)) if matches!(*element, Type::Array(_))) {
         return;
     }
-    let initializer = last.child_by_field_name("value");
-    let Some(initializer) = initializer else {
-        let dimensions: Vec<Node> = named_children(last)
-            .into_iter()
-            .filter(|part| part.kind() == "dimensions_expr")
-            .collect();
-        let [only] = dimensions.as_slice() else { return };
-        let Some(expression) = only.named_child(0).filter(|inner| !inner.kind().ends_with("comment")) else {
-            return;
-        };
-        let Some(Const::Int(count)) = constant(context, expression) else {
-            return;
-        };
-        let primitive = matches!(
-            context.resolver.type_of(last),
-            Some(Type::Array(element)) if matches!(*element, Type::Primitive(_))
-        );
-        if count > 0 && primitive || count == 1 {
-            return;
-        }
-        let replacement = vec!["null"; count.max(0) as usize].join(", ");
-        let fix = Fix::replace(last.start_byte(), last.end_byte(), replacement);
-        context.report_fixed(
-            "ExplicitArrayForVarargs",
-            last,
-            super::parts::new_keyword(last),
-            "Avoid explicit array creation for varargs",
-            &[fix],
-        );
-        return;
+    let Some(initializer) = last.child_by_field_name("value") else {
+        return sized_array(context, last);
     };
     let elements: Vec<Node> = named_children(initializer)
         .into_iter()
@@ -142,11 +114,36 @@ pub fn explicit_array_for_varargs(context: &Context, node: Node) {
     } else {
         new_keyword(node)
     };
+    context.report_fixed("ExplicitArrayForVarargs", node, at, EXPLICIT_ARRAY, &[fix]);
+}
+
+const EXPLICIT_ARRAY: &str = "Avoid explicit array creation for varargs";
+
+/// An array of a constant length and no written elements, which are all null.
+fn sized_array(context: &Context, array: Node) {
+    let mut dimensions = named_children(array);
+    dimensions.retain(|part| part.kind() == "dimensions_expr");
+    let [only] = dimensions[..] else { return };
+    let Some(expression) = only.named_child(0).filter(|inner| !inner.kind().ends_with("comment")) else {
+        return;
+    };
+    let Some(Const::Int(count)) = constant(context, expression) else {
+        return;
+    };
+    let is_primitive = matches!(
+        context.resolver.type_of(array),
+        Some(Type::Array(element)) if matches!(*element, Type::Primitive(_))
+    );
+    if count > 0 && is_primitive || count == 1 {
+        return;
+    }
+    let replacement = vec!["null"; count.max(0) as usize].join(", ");
+    let fix = Fix::replace(array.start_byte(), array.end_byte(), replacement);
     context.report_fixed(
         "ExplicitArrayForVarargs",
-        node,
-        at,
-        "Avoid explicit array creation for varargs",
+        array,
+        new_keyword(array),
+        EXPLICIT_ARRAY,
         &[fix],
     );
 }

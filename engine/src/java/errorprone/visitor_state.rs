@@ -101,17 +101,8 @@ fn return_type_name(context: &Context, call: Node) -> Option<(String, String)> {
 fn fix_class(context: &Context, class: Node, lookups: &[CallSite]) {
     let mut groups: Vec<(&str, Vec<(&str, Vec<&CallSite>)>)> = Vec::new();
     for site in lookups {
-        let group = if let Some(at) = groups.iter().position(|(value, _)| *value == site.value) {
-            at
-        } else {
-            groups.push((&site.value, Vec::new()));
-            groups.len() - 1
-        };
-        let methods = &mut groups[group].1;
-        match methods.iter().position(|(method, _)| *method == site.method) {
-            Some(at) => methods[at].1.push(site),
-            None => methods.push((&site.method, vec![site])),
-        }
+        let methods = entry(&mut groups, &site.value);
+        entry(methods, &site.method).push(site);
     }
     let mut fix = Fix::new();
     let mut members: BTreeSet<String> = BTreeSet::new();
@@ -132,23 +123,7 @@ fn fix_class(context: &Context, class: Node, lookups: &[CallSite]) {
             } else {
                 prefix
             };
-            let argument_text = context.text(prototype.argument);
-            let right = if *method == "getTypeFromString" {
-                format!(
-                    "{}({argument_text})",
-                    qualify_static_import(
-                        context,
-                        class,
-                        "com.google.errorprone.suppliers.Suppliers.typeFromString",
-                        &mut fix
-                    )
-                )
-            } else {
-                format!(
-                    "{}.memoize(state -> state.{method}({argument_text}))",
-                    qualify_type(context, class, VISITOR_STATE, &mut fix)
-                )
-            };
+            let right = lookup_text(context, class, (method, prototype.argument), &mut fix);
             let supplier = qualify_type(context, class, SUPPLIER, &mut fix);
             let held = qualify_type(context, class, &qualified, &mut fix);
             members.insert(format!("private static final {supplier}<{held}> {name} = {right};"));
@@ -164,11 +139,7 @@ fn fix_class(context: &Context, class: Node, lookups: &[CallSite]) {
             }
         }
     }
-    let mut inserted = String::new();
-    for member in &members {
-        inserted.push_str("\n\n");
-        inserted.push_str(member);
-    }
+    let mut inserted: String = members.iter().flat_map(|member| ["\n\n", member]).collect();
     inserted.push('\n');
     fix = fix.insert(class.end_byte() - 1, inserted);
     let Some(first) = lookups.iter().min_by_key(|site| site.call.start_byte()) else {
@@ -180,6 +151,27 @@ fn fix_class(context: &Context, class: Node, lookups: &[CallSite]) {
         "Anytime you need to look up a constant value from VisitorState, improve performance by creating a cache for it with VisitorState.memoize",
         &[fix],
     );
+}
+
+/// The list kept for the key, added at the end when it is new.
+fn entry<'l, 'k, T>(groups: &'l mut Vec<(&'k str, Vec<T>)>, key: &'k str) -> &'l mut Vec<T> {
+    let found = groups.iter().position(|(known, _)| *known == key);
+    let at = found.unwrap_or_else(|| {
+        groups.push((key, Vec::new()));
+        groups.len() - 1
+    });
+    &mut groups[at].1
+}
+
+/// The expression that looks the value up once and keeps it.
+fn lookup_text(context: &Context, class: Node, (method, argument): (&str, Node), fix: &mut Fix) -> String {
+    let argument = context.text(argument);
+    if method == "getTypeFromString" {
+        let supplier = "com.google.errorprone.suppliers.Suppliers.typeFromString";
+        return format!("{}({argument})", qualify_static_import(context, class, supplier, fix));
+    }
+    let state = qualify_type(context, class, VISITOR_STATE, fix);
+    format!("{state}.memoize(state -> state.{method}({argument}))")
 }
 
 pub fn memoize_constant_visitor_state_lookups(context: &Context, root: Node) {

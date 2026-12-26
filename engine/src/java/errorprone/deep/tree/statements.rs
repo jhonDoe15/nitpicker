@@ -41,11 +41,10 @@ impl<'t> Build<'_, 't> {
 
     pub fn statement(&mut self, node: Node<'t>, level: usize) {
         let at = Some(node.start_byte());
-        let field = |name: &str| node.child_by_field_name(name);
         match node.kind() {
             "block" => self.block_of(node, level),
             "local_variable_declaration" => self.fields(node, level),
-            kind if is_class(node) && !kind.is_empty() => self.class(node, level, None),
+            _ if is_class(node) => self.class(node, level, None),
             "explicit_constructor_invocation" => {
                 self.push(level, "EXPRESSION_STATEMENT", at, Some(node));
                 self.expr(node, level + 1);
@@ -56,74 +55,86 @@ impl<'t> Build<'_, 't> {
                     self.expr(expression, level + 1);
                 }
             }
-            "if_statement" => {
-                self.push(level, "IF", at, Some(node));
-                self.optional_expr(field("condition"), level + 1);
-                self.optional(field("consequence"), level + 1);
-                self.optional(field("alternative"), level + 1);
-            }
-            "while_statement" => {
-                self.push(level, "WHILE_LOOP", at, Some(node));
-                self.optional_expr(field("condition"), level + 1);
-                self.optional(field("body"), level + 1);
-            }
-            "do_statement" => {
-                self.push(level, "DO_WHILE_LOOP", at, Some(node));
-                self.optional(field("body"), level + 1);
-                self.optional_expr(field("condition"), level + 1);
-            }
             "for_statement" => self.for_loop(node, level),
-            "enhanced_for_statement" => {
-                self.push(level, "ENHANCED_FOR_LOOP", at, Some(node));
-                let name = field("name").map(|name| name.start_byte());
-                let typed = match field("type") {
-                    Some(written) if self.text(written) == "var" => self.loop_type(node),
-                    Some(written) => Typed::Written(written, field("dimensions").into_iter().collect(), None),
-                    None => Typed::Made(None, (1, 1)),
-                };
-                self.variable(node, name, level + 1, typed, None);
-                self.optional_expr(field("value"), level + 1);
-                self.optional(field("body"), level + 1);
-            }
+            "enhanced_for_statement" => self.enhanced_for(node, level),
             "labeled_statement" => {
                 self.push(level, "LABELED_STATEMENT", at, Some(node));
                 let body = statements(node).into_iter().find(|part| part.kind() != "identifier");
                 self.optional(body, level + 1);
             }
             "switch_expression" => self.switch(node, level, "SWITCH"),
-            "return_statement" | "throw_statement" | "yield_statement" => {
-                let kind = match node.kind() {
-                    "return_statement" => "RETURN",
-                    "throw_statement" => "THROW",
-                    _ => "YIELD",
-                };
-                self.push(level, kind, at, Some(node));
-                let value = code_children(node).into_iter().next();
-                match value {
-                    Some(value) => self.expr(value, level + 1),
-                    None if kind == "RETURN" => self.null(level + 1),
-                    None => {}
-                }
-            }
+            "return_statement" => self.leave(node, level, "RETURN"),
+            "throw_statement" => self.leave(node, level, "THROW"),
+            "yield_statement" => self.leave(node, level, "YIELD"),
             "break_statement" => self.push(level, "BREAK", at, Some(node)),
             "continue_statement" => self.push(level, "CONTINUE", at, Some(node)),
             ";" => self.push(level, "EMPTY_STATEMENT", at, Some(node)),
-            "assert_statement" => {
-                self.push(level, "ASSERT", at, Some(node));
+            "try_statement" | "try_with_resources_statement" => self.try_statement(node, level),
+            _ => self.conditional(node, level),
+        }
+    }
+
+    /// A statement that holds conditions and bodies in fixed places.
+    fn conditional(&mut self, node: Node<'t>, level: usize) {
+        let kind = match node.kind() {
+            "if_statement" => "IF",
+            "while_statement" => "WHILE_LOOP",
+            "do_statement" => "DO_WHILE_LOOP",
+            "assert_statement" => "ASSERT",
+            "synchronized_statement" => "SYNCHRONIZED",
+            _ => return self.give_up(line!()),
+        };
+        self.push(level, kind, Some(node.start_byte()), Some(node));
+        let field = |name: &str| node.child_by_field_name(name);
+        match kind {
+            "IF" => {
+                self.optional_expr(field("condition"), level + 1);
+                self.optional(field("consequence"), level + 1);
+                self.optional(field("alternative"), level + 1);
+            }
+            "WHILE_LOOP" => {
+                self.optional_expr(field("condition"), level + 1);
+                self.optional(field("body"), level + 1);
+            }
+            "DO_WHILE_LOOP" => {
+                self.optional(field("body"), level + 1);
+                self.optional_expr(field("condition"), level + 1);
+            }
+            "ASSERT" => {
                 let mut values = code_children(node).into_iter();
                 self.optional_expr(values.next(), level + 1);
                 self.optional_expr(values.next(), level + 1);
             }
-            "synchronized_statement" => {
-                self.push(level, "SYNCHRONIZED", at, Some(node));
-                let lock = code_children(node)
-                    .into_iter()
-                    .find(|part| part.kind() == "parenthesized_expression");
+            _ => {
+                let mut parts = code_children(node).into_iter();
+                let lock = parts.find(|part| part.kind() == "parenthesized_expression");
                 self.optional_expr(lock, level + 1);
                 self.optional(field("body"), level + 1);
             }
-            "try_statement" | "try_with_resources_statement" => self.try_statement(node, level),
-            _ => self.give_up(line!()),
+        }
+    }
+
+    fn enhanced_for(&mut self, node: Node<'t>, level: usize) {
+        self.push(level, "ENHANCED_FOR_LOOP", Some(node.start_byte()), Some(node));
+        let field = |name: &str| node.child_by_field_name(name);
+        let name = field("name").map(|name| name.start_byte());
+        let typed = match field("type") {
+            Some(written) if self.text(written) == "var" => self.loop_type(node),
+            Some(written) => Typed::Written(written, field("dimensions").into_iter().collect(), None),
+            None => Typed::Made(None, (1, 1)),
+        };
+        self.variable(node, name, level + 1, typed, None);
+        self.optional_expr(field("value"), level + 1);
+        self.optional(field("body"), level + 1);
+    }
+
+    /// A statement that leaves the code around it, with or without a value.
+    fn leave(&mut self, node: Node<'t>, level: usize, kind: &'static str) {
+        self.push(level, kind, Some(node.start_byte()), Some(node));
+        match code_children(node).first() {
+            Some(value) => self.expr(*value, level + 1),
+            None if kind == "RETURN" => self.null(level + 1),
+            None => {}
         }
     }
 

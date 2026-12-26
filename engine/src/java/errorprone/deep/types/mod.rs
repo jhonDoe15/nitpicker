@@ -207,30 +207,7 @@ impl<'t> Build<'_, 't> {
                 self.push(level, "PRIMITIVE_TYPE", at, me);
             }
             "array_type" => self.typed(written, &[], None, level),
-            "scoped_type_identifier" | "scoped_identifier" | "field_access" => {
-                let found = code_children(written);
-                let annotations: Vec<Node<'t>> = found
-                    .iter()
-                    .copied()
-                    .filter(|part| part.kind().ends_with("annotation"))
-                    .collect();
-                let dot = children(written)
-                    .into_iter()
-                    .find(|part| part.kind() == ".")
-                    .map(|part| part.start_byte());
-                let mut level = level;
-                if let Some(first) = annotations.first() {
-                    self.push(level, "ANNOTATED_TYPE", Some(first.start_byte()), None);
-                    for annotation in &annotations {
-                        self.annotation(*annotation, level + 1, "TYPE_ANNOTATION");
-                    }
-                    level += 1;
-                }
-                self.push(level, "MEMBER_SELECT", dot, me);
-                if let Some(left) = found.first() {
-                    self.ty(*left, level + 1);
-                }
-            }
+            "scoped_type_identifier" | "scoped_identifier" | "field_access" => self.scoped(written, level),
             "generic_type" => {
                 let found = code_children(written);
                 let arguments = found.iter().find(|part| part.kind() == "type_arguments").copied();
@@ -242,38 +219,46 @@ impl<'t> Build<'_, 't> {
                     self.ty(argument, level + 1);
                 }
             }
-            "annotated_type" => {
-                let found = code_children(written);
-                if let Some(array) = found.iter().find(|part| part.kind() == "array_type") {
-                    let element = array.child_by_field_name("element");
-                    let layers = brackets(
-                        &array.child_by_field_name("dimensions").into_iter().collect::<Vec<_>>(),
-                        is_primitive(element),
-                    );
-                    let level = self.layers(layers, level, true);
-                    self.push(level, "ANNOTATED_TYPE", at, me);
-                    for part in &found {
-                        if part.kind().ends_with("annotation") {
-                            self.annotation(*part, level + 1, "TYPE_ANNOTATION");
-                        }
-                    }
-                    match element {
-                        Some(element) => self.ty(element, level + 1),
-                        None => self.give_up(line!()),
-                    }
-                    return;
-                }
-                let annotations: Vec<Node<'t>> = found
-                    .iter()
-                    .copied()
-                    .filter(|part| part.kind().ends_with("annotation"))
-                    .collect();
-                let base = found.iter().copied().find(|part| !part.kind().ends_with("annotation"));
-                self.annotated(&annotations, base, me, level);
-            }
+            "annotated_type" => self.annotated_type(written, level),
             "wildcard" => self.wildcard(written, level),
             "this" | "super" => self.push(level, "IDENTIFIER", at, me),
             _ => self.give_up(line!()),
+        }
+    }
+
+    fn scoped(&mut self, written: Node<'t>, mut level: usize) {
+        let found = code_children(written);
+        let annotations: Vec<&Node<'t>> = found.iter().filter(|part| is_annotation(**part)).collect();
+        if let Some(first) = annotations.first() {
+            self.push(level, "ANNOTATED_TYPE", Some(first.start_byte()), None);
+            for annotation in &annotations {
+                self.annotation(**annotation, level + 1, "TYPE_ANNOTATION");
+            }
+            level += 1;
+        }
+        let dot = children(written).into_iter().find(|part| part.kind() == ".");
+        self.push(level, "MEMBER_SELECT", dot.map(|dot| dot.start_byte()), Some(written));
+        if let Some(left) = found.first() {
+            self.ty(*left, level + 1);
+        }
+    }
+
+    fn annotated_type(&mut self, written: Node<'t>, level: usize) {
+        let found = code_children(written);
+        let (annotations, others): (Vec<_>, Vec<_>) = found.into_iter().partition(|part| is_annotation(*part));
+        let Some(array) = others.iter().find(|part| part.kind() == "array_type") else {
+            return self.annotated(&annotations, others.first().copied(), Some(written), level);
+        };
+        let element = array.child_by_field_name("element");
+        let dimensions: Vec<_> = array.child_by_field_name("dimensions").into_iter().collect();
+        let level = self.layers(brackets(&dimensions, is_primitive(element)), level, true);
+        self.push(level, "ANNOTATED_TYPE", Some(written.start_byte()), Some(written));
+        for annotation in annotations {
+            self.annotation(annotation, level + 1, "TYPE_ANNOTATION");
+        }
+        match element {
+            Some(element) => self.ty(element, level + 1),
+            None => self.give_up(line!()),
         }
     }
 
@@ -357,4 +342,8 @@ impl<'t> Build<'_, 't> {
             self.annotation(annotation, level + 1, "TYPE_ANNOTATION");
         }
     }
+}
+
+fn is_annotation(part: Node) -> bool {
+    part.kind().ends_with("annotation")
 }

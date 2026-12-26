@@ -135,74 +135,92 @@ fn time_primitive(context: &Context, node: Node, declarator: Node) -> Option<Str
 }
 
 pub(super) fn strongly_type(context: &Context, root: Node, strong: &Strong) {
-    let mut fields: Vec<(Node, Node, String, String)> = Vec::new();
+    let mut fields = Vec::new();
     walk(root, |node| {
-        if node.tag() != "field_declaration" || !has_modifier(node, "final") {
-            return;
-        }
-        if !super::members::hidden(node) || context.suppressed(strong.check, node) {
-            return;
-        }
-        for declarator in declarators(node) {
-            if declarator.child_by_field_name("name").is_none() || declarator.child_by_field_name("value").is_none() {
-                continue;
-            }
-            let Some(primitive) = (strong.replaces)(context, node, declarator) else {
-                continue;
-            };
-            let Some(owner) = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node)
-            else {
-                continue;
-            };
-            fields.push((node, declarator, owner, primitive));
+        if node.tag() == "field_declaration" {
+            fields.extend(replaceable_fields(context, node, strong));
         }
     });
     if fields.is_empty() {
         return;
     }
-    let mut usages: Vec<Option<Vec<(Node, String, String)>>> = fields.iter().map(|_| Some(Vec::new())).collect();
     walk(root, |node| {
-        if !matches!(node.kind(), "identifier" | "field_access") || !super::values::value_name(node) {
-            return;
-        }
-        let name = if node.kind() == "identifier" {
-            context.text(node)
-        } else {
-            node.child_by_field_name("field")
-                .map_or_default(|part| context.text(part))
-        };
-        let candidates: Vec<usize> = (0..fields.len())
-            .filter(|at| {
-                fields[*at]
-                    .1
-                    .child_by_field_name("name")
-                    .is_some_and(|part| context.text(part) == name)
-            })
-            .collect();
-        if candidates.is_empty() {
-            return;
-        }
-        let Some((declaring, field)) = field_of(context, node) else {
-            return;
-        };
-        for at in candidates {
-            if fields[at].2 != declaring.name || field.name != name {
-                continue;
-            }
-            let found = (strong.factory)(context, node);
-            match (found, usages[at].as_mut()) {
-                (Some(found), Some(list)) => list.push(found),
-                _ => usages[at] = None,
-            }
+        if matches!(node.kind(), "identifier" | "field_access") && super::values::value_name(node) {
+            add_usage(context, node, strong, &mut fields);
         }
     });
-    for (at, (declaration, declarator, _, primitive)) in fields.iter().enumerate() {
-        let Some(list) = &usages[at] else { continue };
-        let Some(first) = list.first() else { continue };
-        if list.iter().any(|other| other.1 != first.1) {
+    for field in &fields {
+        let Some([first, rest @ ..]) = field.usages.as_deref() else {
+            continue;
+        };
+        if rest.iter().all(|other| other.1 == first.1) {
+            let list = field.usages.as_ref().expect("the usages");
+            report(
+                context,
+                strong,
+                field.declaration,
+                field.declarator,
+                &field.primitive,
+                list,
+            );
+        }
+    }
+}
+
+/// A constant that may be replaced by one of a time type.
+struct Replaceable<'t> {
+    declaration: Node<'t>,
+    declarator: Node<'t>,
+    name: &'t str,
+    owner: String,
+    primitive: String,
+    /// The calls that turn it into the time type; none once it is used in another way.
+    usages: Option<Vec<(Node<'t>, String, String)>>,
+}
+
+fn replaceable_fields<'t>(context: &'t Context, declaration: Node<'t>, strong: &Strong) -> Vec<Replaceable<'t>> {
+    if !has_modifier(declaration, "final")
+        || !super::members::hidden(declaration)
+        || context.suppressed(strong.check, declaration)
+    {
+        return Vec::new();
+    }
+    let field = |declarator: Node<'t>| {
+        let name = declarator.child_by_field_name("name")?;
+        declarator.child_by_field_name("value")?;
+        Some(Replaceable {
+            declaration,
+            declarator,
+            name: context.text(name),
+            primitive: (strong.replaces)(context, declaration, declarator)?,
+            owner: crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, declaration)?,
+            usages: Some(Vec::new()),
+        })
+    };
+    declarators(declaration).into_iter().filter_map(field).collect()
+}
+
+fn add_usage<'t>(context: &Context, node: Node<'t>, strong: &Strong, fields: &mut [Replaceable<'t>]) {
+    let name = if node.kind() == "identifier" {
+        context.text(node)
+    } else {
+        let field = node.child_by_field_name("field");
+        field.map_or_default(|part| context.text(part))
+    };
+    if !fields.iter().any(|field| field.name == name) {
+        return;
+    }
+    let Some((declaring, _)) = field_of(context, node).filter(|(_, used)| used.name == name) else {
+        return;
+    };
+    for field in fields.iter_mut() {
+        if field.name != name || field.owner != declaring.name {
             continue;
         }
-        report(context, strong, *declaration, *declarator, primitive, list);
+        match ((strong.factory)(context, node), field.usages.as_mut()) {
+            (Some(found), Some(list)) => list.push(found),
+            _ => field.usages = None,
+        }
     }
 }
 

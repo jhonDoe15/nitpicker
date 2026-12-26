@@ -233,102 +233,69 @@ fn method_form(context: &Context, call: Node) {
     let name = call
         .child_by_field_name("name")
         .map_or_default(|name| context.text(name));
-    let given = arguments(call);
-    match name {
-        "join"
-            if context
-                .resolver
-                .matches_sig(call, "com.google.common.base.Joiner#join(_*)") =>
-        {
-            let Some(strings) = literal_arguments(context, &given).filter(|strings| !strings.is_empty()) else {
-                return;
-            };
-            let Some(receiver) = call
-                .child_by_field_name("object")
-                .filter(|object| object.kind() == "method_invocation")
-            else {
-                return;
-            };
-            let on = arguments(receiver);
-            if context
-                .resolver
-                .matches_sig(receiver, "com.google.common.base.Joiner#on(_*)")
-                && on.len() == 1
-                && newline(context, on[0])
-            {
-                report_call(context, call, &strings);
-            }
+    let is_call_of = |signature: &str| context.resolver.matches_sig(call, signature);
+    let strings = match name {
+        "join" if is_call_of("com.google.common.base.Joiner#join(_*)") => joiner_strings(context, call),
+        "join" if is_call_of("java.lang.String#join(_*)") => {
+            let given = arguments(call);
+            given
+                .split_first()
+                .filter(|(separator, _)| newline(context, **separator))
+                .and_then(|(_, rest)| literal_arguments(context, rest))
         }
-        "join" if context.resolver.matches_sig(call, "java.lang.String#join(_*)") => {
-            let Some(first) = given.first() else { return };
-            let Some(strings) = literal_arguments(context, &given[1..]) else {
-                return;
-            };
-            if newline(context, *first) {
-                report_call(context, call, &strings);
-            }
+        "toString" if is_call_of("java.util.StringJoiner#toString(_*)") => added_strings(context, call),
+        "forSourceLines" if is_call_of("com.google.testing.compile.JavaFileObjects#forSourceLines(_*)") => {
+            return source_lines(context, &arguments(call));
         }
-        "toString"
-            if context
-                .resolver
-                .matches_sig(call, "java.util.StringJoiner#toString(_*)") =>
-        {
-            let mut strings = Vec::new();
-            let mut current = call;
-            while let Some(receiver) = current
-                .child_by_field_name("object")
-                .filter(|object| object.kind() == "method_invocation")
-            {
-                if !context.resolver.matches_sig(receiver, "java.util.StringJoiner#add(_*)") {
-                    break;
-                }
-                let added = arguments(receiver);
-                let [only] = added.as_slice() else { return };
-                let Some(text) = (only.kind() == "string_literal")
-                    .then(|| literal_text(context.file, *only))
-                    .flatten()
-                else {
-                    return;
-                };
-                strings.push(text);
-                current = receiver;
-            }
-            strings.reverse();
-            let Some(creation) = current
-                .child_by_field_name("object")
-                .filter(|object| object.kind() == "object_creation_expression")
-            else {
-                return;
-            };
-            let made = arguments(creation);
-            let known = context
-                .resolver
-                .type_of(creation)
-                .is_some_and(|kind| kind.name() == "java.util.StringJoiner");
-            if known && made.len() == 1 && newline(context, made[0]) {
-                report_call(context, call, &strings);
-            }
-        }
-        "forSourceLines"
-            if context
-                .resolver
-                .matches_sig(call, "com.google.testing.compile.JavaFileObjects#forSourceLines(_*)") =>
-        {
-            let Some(strings) = given.get(1..).and_then(|rest| literal_arguments(context, rest)) else {
-                return;
-            };
-            let (first, last) = (given[1], given[given.len() - 1]);
-            if let Some(text) = replacement(context, first.start_byte(), last.end_byte(), &strings) {
-                context.report_fixed(
-                    "StringConcatToTextBlock",
-                    first,
-                    first.start_byte(),
-                    MESSAGE,
-                    &[Fix::replace(first.start_byte(), last.end_byte(), text)],
-                );
-            }
-        }
-        _ => {}
+        _ => None,
+    };
+    if let Some(strings) = strings {
+        report_call(context, call, &strings);
+    }
+}
+
+/// The strings of `Joiner.on("\\n").join(…)`.
+fn joiner_strings(context: &Context, call: Node) -> Option<Vec<String>> {
+    let strings = literal_arguments(context, &arguments(call)).filter(|strings| !strings.is_empty())?;
+    let receiver = call.child_by_field_name("object")?;
+    let is_lines = receiver.kind() == "method_invocation"
+        && context
+            .resolver
+            .matches_sig(receiver, "com.google.common.base.Joiner#on(_*)")
+        && matches!(arguments(receiver)[..], [separator] if newline(context, separator));
+    is_lines.then_some(strings)
+}
+
+/// The strings added to a new `StringJoiner("\\n")` before its `toString()`.
+fn added_strings(context: &Context, call: Node) -> Option<Vec<String>> {
+    let mut strings = Vec::new();
+    let mut receiver = call.child_by_field_name("object");
+    while let Some(add) = receiver.filter(|object| {
+        object.kind() == "method_invocation" && context.resolver.matches_sig(*object, "java.util.StringJoiner#add(_*)")
+    }) {
+        let [only] = arguments(add)[..] else { return None };
+        let text = Some(only).filter(|only| only.kind() == "string_literal");
+        strings.push(literal_text(context.file, text?)?);
+        receiver = add.child_by_field_name("object");
+    }
+    strings.reverse();
+    let creation = receiver.filter(|object| object.kind() == "object_creation_expression")?;
+    let is_lines = context.resolver.type_of(creation)?.name() == "java.util.StringJoiner"
+        && matches!(arguments(creation)[..], [separator] if newline(context, separator));
+    is_lines.then_some(strings)
+}
+
+fn source_lines(context: &Context, given: &[Node]) {
+    let Some([first, rest @ ..]) = given.get(1..) else {
+        return;
+    };
+    let Some(strings) = literal_arguments(context, &given[1..]) else {
+        return;
+    };
+    let (start, end) = (first.start_byte(), rest.last().unwrap_or(first).end_byte());
+    if let Some(text) = replacement(context, start, end, &strings) {
+        let fix = Fix::replace(start, end, text);
+        context.report_fixed("StringConcatToTextBlock", *first, start, MESSAGE, &[fix]);
     }
 }
 
