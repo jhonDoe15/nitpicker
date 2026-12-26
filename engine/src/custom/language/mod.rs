@@ -19,6 +19,11 @@ impl Language {
         matches!(self, Language::TypeScript | Language::JavaScript)
     }
 
+    /// The language whose pass runs the rules of this one.
+    pub fn family(self) -> Language {
+        if self.is_script() { Language::TypeScript } else { self }
+    }
+
     pub fn named(name: &str) -> Option<Language> {
         match name {
             "typescript" => Some(Language::TypeScript),

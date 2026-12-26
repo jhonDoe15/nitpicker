@@ -10,6 +10,14 @@ pub struct Eval<'r, 't> {
     pub text: &'t str,
 }
 
+/// A node, what a node related to it must match, and where the search for that one ends.
+struct Asked<'r> {
+    inner: Option<&'r M>,
+    stop: &'r Stop,
+    field: Option<&'r str>,
+    node: u32,
+}
+
 const LONGEST: usize = 80;
 
 impl<'r> Eval<'r, '_> {
@@ -101,7 +109,13 @@ impl<'r> Eval<'r, '_> {
             }
             M::Ref(index) => self.matches(&self.rule.define[*index], node, env),
             M::Relation(relation, inner, stop, field) => {
-                self.related(*relation, inner.as_deref(), stop, field.as_deref(), node, env)
+                let asked = Asked {
+                    inner: inner.as_deref(),
+                    stop,
+                    field: field.as_deref(),
+                    node,
+                };
+                self.related(*relation, &asked, env)
             }
         };
         if !found {
@@ -127,94 +141,101 @@ impl<'r> Eval<'r, '_> {
             .filter(move |kid| self.tree.nodes[*kid as usize].field == Some(field.as_str()))
     }
 
-    fn related(
-        &self,
-        relation: Relation,
-        inner: Option<&'r M>,
-        stop: &'r Stop,
-        field: Option<&str>,
-        node: u32,
-        env: &mut Env<'r>,
-    ) -> bool {
-        let tree = self.tree;
-        let test = |candidate: u32, env: &mut Env<'r>| inner.is_none_or(|inner| self.matches(inner, candidate, env));
-        match (relation, field) {
-            (Relation::Has, Some(field)) => self.in_field(node, field).any(|kid| test(kid, env)),
-            (Relation::Has, None) => match stop {
-                Stop::Neighbor => tree.nodes[node as usize].children.iter().any(|kid| test(*kid, env)),
-                Stop::End => (node + 1..=tree.last[node as usize]).any(|below| test(below, env)),
-                Stop::At(_) => {
-                    let mut stack: Vec<u32> = tree.nodes[node as usize].children.iter().rev().copied().collect();
-                    while let Some(kid) = stack.pop() {
-                        if test(kid, env) {
-                            return true;
-                        }
-                        if !self.stops(stop, kid) {
-                            stack.extend(tree.nodes[kid as usize].children.iter().rev());
-                        }
-                    }
-                    false
-                }
-            },
-            (Relation::Inside, _) => {
-                let (mut child, mut ancestor) = (node, tree.nodes[node as usize].parent);
-                while ancestor != ROOT {
-                    let within = field.is_none_or(|field| tree.nodes[child as usize].field == Some(field));
-                    if within && test(ancestor, env) {
-                        return true;
-                    }
-                    if self.stops(stop, ancestor) {
-                        return false;
-                    }
-                    child = ancestor;
-                    ancestor = tree.nodes[ancestor as usize].parent;
-                }
-                false
-            }
-            (Relation::Precedes | Relation::Follows, _) => self.sibling(relation, &test, stop, node, env),
+    fn related(&self, relation: Relation, asked: &Asked<'r>, env: &mut Env<'r>) -> bool {
+        match relation {
+            Relation::Has => self.has(asked, env),
+            Relation::Inside => self.is_inside(asked, env),
+            Relation::Precedes | Relation::Follows => self.is_beside(relation, asked, env),
         }
     }
 
-    /// `precedes` and `follows`: a later or earlier sibling, an expression standing for the statement it is.
-    fn sibling(
-        &self,
-        relation: Relation,
-        test: &dyn Fn(u32, &mut Env<'r>) -> bool,
-        stop: &'r Stop,
-        node: u32,
-        env: &mut Env<'r>,
-    ) -> bool {
+    fn fits(&self, asked: &Asked<'r>, candidate: u32, env: &mut Env<'r>) -> bool {
+        asked.inner.is_none_or(|inner| self.matches(inner, candidate, env))
+    }
+
+    fn has(&self, asked: &Asked<'r>, env: &mut Env<'r>) -> bool {
         let tree = self.tree;
-        let statement = |id: u32| {
-            tree.nodes[id as usize].kind == "expression_statement" && tree.nodes[id as usize].children.len() == 1
-        };
-        let parent = tree.nodes[node as usize].parent;
-        let anchor = if parent != ROOT && statement(parent) {
-            parent
-        } else {
-            node
-        };
-        let holder = tree.nodes[anchor as usize].parent;
-        if holder == ROOT {
-            return false;
+        let children = &tree.nodes[asked.node as usize].children;
+        if let Some(field) = asked.field {
+            return self.in_field(asked.node, field).any(|kid| self.fits(asked, kid, env));
         }
-        let siblings = &tree.nodes[holder as usize].children;
-        let Some(at) = siblings.iter().position(|sibling| *sibling == anchor) else {
-            return false;
-        };
-        let order: Box<dyn Iterator<Item = &u32>> = match relation {
-            Relation::Precedes => Box::new(siblings[at + 1..].iter()),
-            _ => Box::new(siblings[..at].iter().rev()),
-        };
-        for sibling in order {
-            let inner = statement(*sibling).then(|| tree.nodes[*sibling as usize].children[0]);
-            if test(*sibling, env) || inner.is_some_and(|inner| test(inner, env)) {
+        match asked.stop {
+            Stop::Neighbor => children.iter().any(|kid| self.fits(asked, *kid, env)),
+            Stop::End => (asked.node + 1..=tree.last[asked.node as usize]).any(|below| self.fits(asked, below, env)),
+            Stop::At(_) => {
+                let mut stack: Vec<u32> = children.iter().rev().copied().collect();
+                while let Some(kid) = stack.pop() {
+                    if self.fits(asked, kid, env) {
+                        return true;
+                    }
+                    if !self.stops(asked.stop, kid) {
+                        stack.extend(tree.nodes[kid as usize].children.iter().rev());
+                    }
+                }
+                false
+            }
+        }
+    }
+
+    fn is_inside(&self, asked: &Asked<'r>, env: &mut Env<'r>) -> bool {
+        let tree = self.tree;
+        let (mut child, mut ancestor) = (asked.node, tree.nodes[asked.node as usize].parent);
+        while ancestor != ROOT {
+            let within = asked
+                .field
+                .is_none_or(|field| tree.nodes[child as usize].field == Some(field));
+            if within && self.fits(asked, ancestor, env) {
                 return true;
             }
-            if self.stops(stop, *sibling) {
+            if self.stops(asked.stop, ancestor) {
+                return false;
+            }
+            child = ancestor;
+            ancestor = tree.nodes[ancestor as usize].parent;
+        }
+        false
+    }
+
+    /// `precedes` and `follows`: a later or earlier sibling, an expression standing for the statement it is.
+    fn is_beside(&self, relation: Relation, asked: &Asked<'r>, env: &mut Env<'r>) -> bool {
+        for sibling in self.siblings(relation, asked.node) {
+            let expression = self.only_expression(sibling);
+            if self.fits(asked, sibling, env) || expression.is_some_and(|found| self.fits(asked, found, env)) {
+                return true;
+            }
+            if self.stops(asked.stop, sibling) {
                 return false;
             }
         }
         false
+    }
+
+    /// The expression an expression statement consists of.
+    fn only_expression(&self, id: u32) -> Option<u32> {
+        let node = &self.tree.nodes[id as usize];
+        match node.children.as_slice() {
+            [only] if node.kind == "expression_statement" => Some(*only),
+            _ => None,
+        }
+    }
+
+    /// The siblings on one side of a node, or of the statement it is, nearest first.
+    fn siblings(&self, relation: Relation, node: u32) -> Vec<u32> {
+        let nodes = &self.tree.nodes;
+        let around = nodes[node as usize].parent;
+        let is_statement = around != ROOT && self.only_expression(around).is_some();
+        let anchor = if is_statement { around } else { node };
+        let parent = nodes[anchor as usize].parent;
+        if parent == ROOT {
+            return Vec::new();
+        }
+        let siblings = &nodes[parent as usize].children;
+        let Some(at) = siblings.iter().position(|sibling| *sibling == anchor) else {
+            return Vec::new();
+        };
+        match relation {
+            Relation::Precedes => siblings[at + 1..].to_vec(),
+            _ => siblings[..at].iter().rev().copied().collect(),
+        }
     }
 }
