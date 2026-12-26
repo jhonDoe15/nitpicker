@@ -308,17 +308,6 @@ fn record_members(context: &Context, class: Node, own: &str, nest: &[String]) {
     });
     // Lombok writes the canonical constructor of a record with `@NonNull` components, and SpotBugs skips what it writes.
     let lombok_canonical = super::lombok::written(context, own).any(|method| method.name == "<init>");
-    let field_of = |component: Node| {
-        let name = context.text(parameter_name(component)?);
-        let (declaring, field) = index.field(own, name)?;
-        Some(FieldRef {
-            declaring: declaring.name.clone(),
-            name: name.to_string(),
-            via: own.to_string(),
-            kind: field.kind.clone(),
-            flags: field.flags,
-        })
-    };
     let name_line = class
         .child_by_field_name("name")
         .map_or(context.line(class), |name| context.line(name));
@@ -329,7 +318,9 @@ fn record_members(context: &Context, class: Node, own: &str, nest: &[String]) {
     let kept = compact.and_then(|member| trace(context, &components, member.child_by_field_name("body")?).end);
     let open = has_modifier(class, "public") || parent(class).is_some_and(|holder| holder.kind() == "interface_body");
     for (place, component) in components.iter().enumerate() {
-        let Some(field) = field_of(*component) else { continue };
+        let Some(field) = component_field(context, own, *component) else {
+            continue;
+        };
         let explicit = listed.iter().any(|member| {
             member.kind() == "method_declaration"
                 && member
@@ -398,67 +389,34 @@ pub fn exposed_representation(context: &Context, class: Node) {
     let nest = enclosing_types(context.resolver.scope, class);
     let held = super::held::parameter_fields(context, class, &own, &members(class));
     for member in members(class) {
-        let kind = member.kind();
-        if !matches!(
-            kind,
-            "method_declaration" | "constructor_declaration" | "compact_constructor_declaration"
-        ) || !has_modifier(member, "public")
-        {
+        let compact = member.kind() == "compact_constructor_declaration";
+        let constructor = member.kind() == "constructor_declaration";
+        if !(compact || constructor || member.kind() == "method_declaration") || !has_modifier(member, "public") {
             continue;
         }
         let Some(body) = member.child_by_field_name("body") else {
             continue;
         };
-        let formals = if kind == "compact_constructor_declaration" {
-            parameters(class)
-        } else {
-            parameters(member)
-        };
-        let found = trace(context, &formals, body);
-        let label = if kind == "compact_constructor_declaration" {
-            names::method(context, &own, class, None)
-        } else {
-            names::method(context, &own, member, None)
-        };
-        let outer = nest
-            .get(1)
-            .filter(|_| kind == "constructor_declaration" && inner(class))
-            .map(String::as_str);
-        let label = if outer.is_some() {
-            names::method(context, &own, member, outer)
-        } else {
-            label
-        };
+        let declared = if compact { class } else { member };
+        let outer = nest.get(1).filter(|_| constructor && inner(class)).map(String::as_str);
         let site = Site {
             context,
             class: &own,
             nest: nest.clone(),
             method: member,
-            label,
+            label: names::method(context, &own, declared, outer),
             is_static: has_modifier(member, "static"),
             held: held.clone(),
         };
+        let found = trace(context, &parameters(declared), body);
         site.check(&found);
-        if let (true, Some(end)) = (
-            kind == "compact_constructor_declaration" && !super::hardened(),
-            &found.end,
-        ) {
-            for component in parameters(class) {
-                let Some(name) = component.child_by_field_name("name").map(|name| context.text(name)) else {
-                    continue;
-                };
-                let Some((declaring, field)) = context.resolver.index.field(&own, name) else {
-                    continue;
-                };
-                if matches!(end.get(name), Some(Item::Param(..))) {
-                    let field = FieldRef {
-                        declaring: declaring.name.clone(),
-                        name: name.to_string(),
-                        via: own.clone(),
-                        kind: field.kind.clone(),
-                        flags: field.flags,
-                    };
-                    site.stored(member, context.line(member), &field, name);
+        if let Some(end) = found.end.filter(|_| compact && !super::hardened()) {
+            let named = |component: &Node| component.kind() != "spread_parameter";
+            for component in parameters(class).into_iter().filter(named) {
+                if let Some(field) = component_field(context, &own, component)
+                    && matches!(end.get(&field.name), Some(Item::Param(..)))
+                {
+                    site.stored(member, context.line(member), &field, &field.name);
                 }
             }
         }
@@ -467,4 +425,17 @@ pub fn exposed_representation(context: &Context, class: Node) {
         record_members(context, class, &own, &nest);
     }
     inner_constructors(context, class, &own, &nest);
+}
+
+/// The field javac makes for a component of a record.
+fn component_field(context: &Context, own: &str, component: Node) -> Option<FieldRef> {
+    let name = context.text(parameter_name(component)?);
+    let (declaring, field) = context.resolver.index.field(own, name)?;
+    Some(FieldRef {
+        declaring: declaring.name.clone(),
+        name: name.to_string(),
+        via: own.to_string(),
+        kind: field.kind.clone(),
+        flags: field.flags,
+    })
 }

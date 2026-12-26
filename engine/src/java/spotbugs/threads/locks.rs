@@ -3,7 +3,7 @@
 //! `tryLock()` takes nothing. The object is told apart by how the code names it.
 use super::super::Context;
 use crate::engine::source::parent;
-use crate::java::flow::cfg::{self, Exit};
+use crate::java::flow::cfg::{self, Block, Cfg, Exit};
 use std::collections::{BTreeMap, HashMap};
 use tree_sitter::Node;
 
@@ -52,8 +52,7 @@ pub struct Held {
 impl Held {
     pub fn of(context: &Context, body: Node) -> Held {
         let mut at = HashMap::new();
-        let text = context.text(body);
-        if !text.contains("lock") {
+        if !context.text(body).contains("lock") {
             return Held { at };
         }
         let graph = cfg::build(context.file, body, &|_| Vec::new());
@@ -65,49 +64,10 @@ impl Held {
         {
             return Held { at };
         }
-        let count = graph.blocks.len();
-        let mut entry: Vec<Option<Counts>> = vec![None; count];
-        entry[0] = Some(Counts::new());
-        let mut changed = true;
-        while changed {
-            changed = false;
-            for block in 0..count {
-                let Some(start) = entry[block].clone() else { continue };
-                let mut held = start;
-                let mut lowest = held.clone();
-                for step in &graph.blocks[block].steps {
-                    apply(&mut held, change(context, *step));
-                    lowest = meet(&lowest, &held);
-                }
-                let mut next = Vec::new();
-                match &graph.blocks[block].exit {
-                    Exit::End => {}
-                    Exit::Jump(to) => next.push((*to, held.clone())),
-                    Exit::Branch(_, holds, fails) => next.extend([(*holds, held.clone()), (*fails, held.clone())]),
-                    Exit::Any(all) => next.extend(all.iter().map(|to| (*to, held.clone()))),
-                }
-                next.extend(
-                    graph.blocks[block]
-                        .catches
-                        .iter()
-                        .flatten()
-                        .map(|catch| (catch.block, lowest.clone())),
-                );
-                for (to, value) in next {
-                    let merged = entry[to]
-                        .as_ref()
-                        .map_or_else(|| value.clone(), |old| meet(old, &value));
-                    if entry[to].as_ref() != Some(&merged) {
-                        entry[to] = Some(merged);
-                        changed = true;
-                    }
-                }
-            }
-        }
-        for (block, start) in entry.iter().enumerate() {
-            let Some(mut held) = start.clone() else { continue };
+        for (block, start) in settle(context, &graph).into_iter().enumerate() {
+            let Some(mut held) = start else { continue };
             for step in &graph.blocks[block].steps {
-                let slot = at.entry(step.id()).or_insert(!held.is_empty());
+                let slot = at.entry(step.id()).or_insert(true);
                 *slot = *slot && !held.is_empty();
                 apply(&mut held, change(context, *step));
             }
@@ -126,4 +86,48 @@ impl Held {
         }
         false
     }
+}
+
+/// The locks held at the start of each block that can run.
+fn settle(context: &Context, graph: &Cfg) -> Vec<Option<Counts>> {
+    let mut entry: Vec<Option<Counts>> = vec![None; graph.blocks.len()];
+    entry[0] = Some(Counts::new());
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for block in 0..entry.len() {
+            let Some(held) = entry[block].clone() else { continue };
+            for (to, value) in after(context, &graph.blocks[block], held) {
+                let merged = entry[to]
+                    .as_ref()
+                    .map_or_else(|| value.clone(), |old| meet(old, &value));
+                if entry[to].as_ref() != Some(&merged) {
+                    entry[to] = Some(merged);
+                    changed = true;
+                }
+            }
+        }
+    }
+    entry
+}
+
+/// The blocks that can run after a block, with the locks held there: a handler gets those held all through it.
+fn after(context: &Context, block: &Block, mut held: Counts) -> Vec<(usize, Counts)> {
+    let mut lowest = held.clone();
+    for step in &block.steps {
+        apply(&mut held, change(context, *step));
+        lowest = meet(&lowest, &held);
+    }
+    let next = match &block.exit {
+        Exit::End => Vec::new(),
+        Exit::Jump(to) => vec![*to],
+        Exit::Branch(_, holds, fails) => vec![*holds, *fails],
+        Exit::Any(all) => all.clone(),
+    };
+    let handlers = block
+        .catches
+        .iter()
+        .flatten()
+        .map(|catch| (catch.block, lowest.clone()));
+    next.into_iter().map(|to| (to, held.clone())).chain(handlers).collect()
 }

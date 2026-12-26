@@ -80,27 +80,14 @@ pub fn check<'a>(
     narrowed: &HashSet<usize>,
     found: &mut Findings<'a>,
 ) {
-    let written = operator(context, node);
-    if node.kind() != "binary_expression"
-        || !matches!(written, "==" | "!=" | "<" | "<=" | ">" | ">=")
-        || !context.wants(PATTERNS)
-    {
+    if node.kind() != "binary_expression" || !context.wants(PATTERNS) {
         return;
     }
-    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+    let Some(comparison) = Comparison::of(context, node) else {
         return;
     };
-    let (value, constant, second, op) = match (whole(context, left), whole(context, right)) {
-        (None, Some(constant)) => (left, constant, right, written),
-        (Some(constant), None) => (right, constant, left, mirrored_comparison(written)),
-        _ => return,
-    };
-    let long = primitive(context, second) == Some("long");
-    let narrow = |node: Node| matches!(primitive(context, node), Some("int" | "short" | "char" | "byte"));
-    let widened =
-        unwrap(value).kind() == "cast_expression" && unwrap(value).child_by_field_name("value").is_some_and(narrow);
-    let mut add = |pattern, priority, message: String, arguments: Vec<String>| {
-        let source = match compared_source(context, value) {
+    let mut add = |pattern, priority, problem: String, text: Option<String>| {
+        let source = match compared_source(context, comparison.value) {
             Source::Call(_) | Source::Field(..) if pattern == INT_VALUE => Source::Other,
             other => other,
         };
@@ -110,62 +97,107 @@ pub fn check<'a>(
             node,
             line: after(context, node),
             priority,
-            message,
+            message: format!("{problem} {label}"),
             place,
-            arguments,
+            arguments: text.into_iter().chain([label.to_string()]).collect(),
         });
     };
-    if long {
-        let int = matches!(primitive(context, value), Some("int" | "short" | "char"));
-        if (int || widened) && (constant > i64::from(i32::MAX) || constant < i64::from(i32::MIN)) {
-            let priority = if constant == 1 << 31 || constant == -(1 << 31) - 1 {
-                2
-            } else {
-                1
-            };
-            let text = long_text(constant);
+    if primitive(context, comparison.second) == Some("long") {
+        if let Some(priority) = comparison.outside_int(context) {
+            let text = long_text(comparison.constant);
             add(
                 INT_VALUE,
                 priority,
-                format!("Bad comparison of int with {text} in {label}"),
-                vec![text, label.to_string()],
+                format!("Bad comparison of int with {text} in"),
+                Some(text),
             );
         }
         return;
     }
-    let max = constant == i64::from(i32::MAX) && matches!(op, "<=" | ">");
-    let min = constant == i64::from(i32::MIN) && matches!(op, ">=" | "<");
-    if narrow(value) && (max || min) {
-        add(
-            VACUOUS,
-            2,
-            format!("Vacuous comparison of integer value {label}"),
-            vec![label.to_string()],
-        );
+    if comparison.is_vacuous(context) {
+        add(VACUOUS, 2, "Vacuous comparison of integer value".to_string(), None);
     }
+    let Comparison { value, constant, .. } = comparison;
     if signed_byte(context, value, 0)
-        && let Some(priority) = byte_priority(op, constant)
+        && let Some(priority) = byte_priority(comparison.operator, constant)
     {
         let text = int_text(constant);
-        add(
-            SIGNED_BYTE,
-            priority,
-            format!("Bad comparison of signed byte with {text} in {label}"),
-            vec![text, label.to_string()],
-        );
-        return;
-    }
-    if nonnegative(context, value, 0) || narrowed.contains(&node.id()) {
-        let zero = constant == 0 && second.id() == right.id() && matches!(op, "<" | ">=");
+        let problem = format!("Bad comparison of signed byte with {text} in");
+        add(SIGNED_BYTE, priority, problem, Some(text));
+    } else if nonnegative(context, value, 0) || narrowed.contains(&node.id()) {
+        let zero = constant == 0 && comparison.constant_last && matches!(comparison.operator, "<" | ">=");
         if constant < 0 || zero {
-            let priority = if zero { 2 } else { 1 };
-            let message = format!("Bad comparison of nonnegative value with {constant} in {label}");
+            let problem = format!("Bad comparison of nonnegative value with {constant} in");
             add(
                 NONNEGATIVE,
-                priority,
-                message,
-                vec![constant.to_string(), label.to_string()],
+                if zero { 2 } else { 1 },
+                problem,
+                Some(constant.to_string()),
             );
         }
     }
+}
+
+/// A comparison of a value with a constant.
+struct Comparison<'a> {
+    value: Node<'a>,
+    constant: i64,
+    /// The side that holds the constant.
+    second: Node<'a>,
+    constant_last: bool,
+    /// As if the constant stood on the right.
+    operator: &'a str,
+}
+
+impl<'a> Comparison<'a> {
+    fn of(context: &Context<'a>, node: Node<'a>) -> Option<Self> {
+        let written = operator(context, node);
+        if !matches!(written, "==" | "!=" | "<" | "<=" | ">" | ">=") {
+            return None;
+        }
+        let (left, right) = (node.child_by_field_name("left")?, node.child_by_field_name("right")?);
+        match (whole(context, left), whole(context, right)) {
+            (None, Some(constant)) => Some(Comparison {
+                value: left,
+                constant,
+                second: right,
+                constant_last: true,
+                operator: written,
+            }),
+            (Some(constant), None) => Some(Comparison {
+                value: right,
+                constant,
+                second: left,
+                constant_last: false,
+                operator: mirrored_comparison(written),
+            }),
+            _ => None,
+        }
+    }
+
+    /// The priority of comparing an `int` with a `long` no `int` holds.
+    fn outside_int(&self, context: &Context) -> Option<u8> {
+        let value = unwrap(self.value);
+        let widened = value.kind() == "cast_expression"
+            && value
+                .child_by_field_name("value")
+                .is_some_and(|inner| is_narrow(context, inner));
+        let int = matches!(primitive(context, self.value), Some("int" | "short" | "char"));
+        if !(int || widened) || i32::try_from(self.constant).is_ok() {
+            return None;
+        }
+        let nearest = self.constant == 1 << 31 || self.constant == -(1 << 31) - 1;
+        Some(if nearest { 2 } else { 1 })
+    }
+
+    /// Whether every or no `int` passes.
+    fn is_vacuous(&self, context: &Context) -> bool {
+        let max = self.constant == i64::from(i32::MAX) && matches!(self.operator, "<=" | ">");
+        let min = self.constant == i64::from(i32::MIN) && matches!(self.operator, ">=" | "<");
+        (max || min) && is_narrow(context, self.value)
+    }
+}
+
+fn is_narrow(context: &Context, node: Node) -> bool {
+    matches!(primitive(context, node), Some("int" | "short" | "char" | "byte"))
 }

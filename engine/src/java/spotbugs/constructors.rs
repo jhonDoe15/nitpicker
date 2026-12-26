@@ -422,15 +422,8 @@ pub fn constructor_throw(context: &Context, class: Node) {
         .copied()
         .collect();
     let constructors = of_kind("constructor_declaration");
-    if super::hardened()
-        && !anonymous
-        && !constructors.is_empty()
-        && constructors
-            .iter()
-            .all(|constructor| has_modifier(*constructor, "private"))
-        && !super::lombok::writes_constructors(context, class)
-        && !extended_in_file(context, &own)
-    {
+    let generated = !anonymous && lombok::writes_constructors(context, class);
+    if super::hardened() && !anonymous && !generated && is_closed(context, &own, &constructors) {
         return;
     }
     let scan = Scan {
@@ -443,46 +436,54 @@ pub fn constructor_throw(context: &Context, class: Node) {
         leaves: RefCell::new(HashMap::new()),
         delegating: std::cell::Cell::new(false),
     };
-    let outer = if anonymous {
-        None
-    } else {
-        crate::java::javac::instance_around(context.resolver, class)
-    };
-    let report = |declaration: Node, site: Node| {
-        let label = if anonymous {
-            names::anonymous(context, &own, class)
-        } else {
-            names::method(context, &own, declaration, outer.as_deref())
-        };
-        let class = names::binary(context, &own);
-        let message = format!("Exception thrown in class {class} at {label} {TAIL}");
-        context.report_listed(
-            "CT_CONSTRUCTOR_THROW",
-            declaration,
-            site_line(context, site),
-            message,
-            place::function(&label),
-            2,
-            vec![class, label],
-        );
-    };
-    if constructors.is_empty() && (anonymous || !lombok::writes_constructors(context, class)) {
+    if constructors.is_empty() && !generated {
         let mut sites = Vec::new();
         for member in &scan.shared {
             scan.walk(*member, CONSTRUCTING, &mut sites);
         }
-        if let Some((site, _, _)) = sites.iter().find(|site| !site.2) {
-            report(class, *site);
-        }
+        report_thrown(context, class, class, &sites);
     }
     for constructor in constructors {
-        if let Some((site, _, _)) = scan.sites(constructor).iter().find(|site| !site.2) {
-            report(constructor, *site);
-        }
+        report_thrown(context, class, constructor, &scan.sites(constructor));
     }
     if !anonymous {
         report_written(context, class, &own);
     }
+}
+
+/// Whether no other class can extend a class, since each of its constructors is private.
+fn is_closed(context: &Context, own: &str, constructors: &[Node]) -> bool {
+    !constructors.is_empty()
+        && constructors
+            .iter()
+            .all(|constructor| has_modifier(*constructor, "private"))
+        && !extended_in_file(context, own)
+}
+
+/// Reports the first exception that leaves a constructor after its `super(...)` call.
+fn report_thrown(context: &Context, class: Node, declaration: Node, sites: &[Site]) {
+    let Some((site, _, _)) = sites.iter().find(|site| !site.2) else {
+        return;
+    };
+    let Some(own) = context.resolver.scope.names.get(&class.id()) else {
+        return;
+    };
+    let label = if class.kind() == "object_creation_expression" {
+        names::anonymous(context, own, class)
+    } else {
+        let outer = crate::java::javac::instance_around(context.resolver, class);
+        names::method(context, own, declaration, outer.as_deref())
+    };
+    let class = names::binary(context, own);
+    context.report_listed(
+        "CT_CONSTRUCTOR_THROW",
+        declaration,
+        site_line(context, *site),
+        format!("Exception thrown in class {class} at {label} {TAIL}"),
+        place::function(&label),
+        2,
+        vec![class, label],
+    );
 }
 
 /// Whether a class or anonymous class of the file extends the class: with only private constructors, and none that

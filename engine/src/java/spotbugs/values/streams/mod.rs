@@ -153,6 +153,39 @@ impl<'t> Walk<'_, '_, 't> {
         state.insert(name.clone(), kept(value, &name));
     }
 
+    /// What is known at the start of each block that can run, or nothing when that takes too long.
+    fn settle(&mut self, graph: &cfg::Cfg<'t>) -> Option<Vec<Option<State>>> {
+        let mut entries: Vec<Option<State>> = vec![None; graph.blocks.len()];
+        entries[0] = Some(State::new());
+        let mut open = vec![0];
+        let mut budget = graph.blocks.len() * 40 + 100;
+        while let Some(at) = open.pop() {
+            budget = budget.saturating_sub(1);
+            if budget == 0 {
+                return None;
+            }
+            let block = &graph.blocks[at];
+            let start = entries[at].clone().unwrap_or_default();
+            let mut state = start.clone();
+            for step in &block.steps {
+                self.step(*step, &mut state);
+            }
+            for to in successors(block) {
+                let handler = block.catches.iter().flatten().any(|catch| catch.block == to);
+                let given = if handler { meet(&start, &state) } else { state.clone() };
+                let merged = match &entries[to] {
+                    None => given,
+                    Some(old) => meet(old, &given),
+                };
+                if entries[to].as_ref() != Some(&merged) {
+                    entries[to] = Some(merged);
+                    open.push(to);
+                }
+            }
+        }
+        Some(entries)
+    }
+
     fn step(&mut self, node: Node<'t>, state: &mut State) {
         let context = self.context;
         let value = match node.kind() {
@@ -286,57 +319,19 @@ struct Hit<'a> {
 }
 
 fn check<'a>(context: &Context<'a>, declaration: Node<'a>, body: Node<'a>) -> Option<Hit<'a>> {
-    let mut locals = HashSet::new();
-    walk(declaration, |node| {
-        if matches!(
-            node.kind(),
-            "variable_declarator" | "formal_parameter" | "catch_formal_parameter" | "spread_parameter"
-        ) {
-            locals.extend(
-                node.child_by_field_name("name")
-                    .map(|name| context.text(name).to_string()),
-            );
-        }
-    });
     let graph = cfg::build(context.file, body, &|_| Vec::new());
     let mut run = Walk {
         context,
-        locals,
+        locals: declared_in(context, declaration),
         values: HashMap::new(),
         events: Vec::new(),
         loops: HashMap::new(),
     };
-    let mut entries: Vec<Option<State>> = vec![None; graph.blocks.len()];
-    entries[0] = Some(State::new());
-    let mut open = vec![0];
-    let mut budget = graph.blocks.len() * 40 + 100;
-    while let Some(at) = open.pop() {
-        budget = budget.saturating_sub(1);
-        if budget == 0 {
-            return None;
-        }
-        let mut state = entries[at].clone().unwrap_or_default();
-        let start = state.clone();
-        for step in &graph.blocks[at].steps {
-            run.step(*step, &mut state);
-        }
-        for to in successors(&graph.blocks[at]) {
-            let handler = graph.blocks[at].catches.iter().flatten().any(|catch| catch.block == to);
-            let given = if handler { meet(&start, &state) } else { state.clone() };
-            let merged = match &entries[to] {
-                None => given,
-                Some(old) => meet(old, &given),
-            };
-            if entries[to].as_ref() != Some(&merged) {
-                entries[to] = Some(merged);
-                open.push(to);
-            }
-        }
-    }
+    let entries = run.settle(&graph)?;
     run.events.clear();
     run.values.clear();
-    for (at, entry) in entries.iter().enumerate() {
-        let Some(mut state) = entry.clone() else { continue };
+    for (at, entry) in entries.into_iter().enumerate() {
+        let Some(mut state) = entry else { continue };
         for step in &graph.blocks[at].steps {
             run.step(*step, &mut state);
         }
@@ -351,6 +346,23 @@ fn check<'a>(context: &Context<'a>, declaration: Node<'a>, body: Node<'a>) -> Op
             constant,
         })
     })
+}
+
+/// The names of the locals and parameters of a method.
+fn declared_in(context: &Context, declaration: Node) -> HashSet<String> {
+    let mut locals = HashSet::new();
+    walk(declaration, |node| {
+        if matches!(
+            node.kind(),
+            "variable_declarator" | "formal_parameter" | "catch_formal_parameter" | "spread_parameter"
+        ) {
+            locals.extend(
+                node.child_by_field_name("name")
+                    .map(|name| context.text(name).to_string()),
+            );
+        }
+    });
+    locals
 }
 
 /// One finding for the compiled method `label`, at the first hit of its pieces of code.
