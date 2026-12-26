@@ -15,7 +15,7 @@ fn shown(value: &Value) -> String {
         Value::Text(text) => text.replace('\\', "\\\\").replace('\n', "\\n").replace('\r', "\\r"),
         Value::Flag(flag) => flag.to_string(),
         Value::Whole(whole) => whole.to_string(),
-        Value::Real(real) => super::tree::java_double(*real),
+        Value::Real(real) => super::tree::text::java_double(*real),
         Value::List(items) => format!("[{}]", items.join(", ")),
     }
 }

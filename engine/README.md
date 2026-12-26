@@ -451,7 +451,7 @@ same code (spacing, quotes and parentheses aside). `$X: string` takes a name wit
 ### Java
 
 The Java run (`nitpicker-engine <folders or --files> --custom-rules <file or folder>`, repeatable) runs the `java`
-rules on PMD 7's tree (`src/java/pmd/tree.rs`), the tree the XPath rules read, so `kind` takes PMD 7 node names. The
+rules on PMD 7's tree (`src/java/pmd/tree/`), the tree the XPath rules read, so `kind` takes PMD 7 node names. The
 custom rules run in the same file pass as the XPath rules (`--rules _XPath`) and share each file's tree with them;
 without `--xpath-rules` the tree is built for the custom rules alone. Each rule visits only the nodes of the kinds
 its outer matcher can match (`tree.named`), or the nodes its `xpath` selects; each query runs once per file. `--rules`
