@@ -1,7 +1,7 @@
 //! `java-module <request.json>`: every rule family of one Java source set (or of the sets of one module) in one
 //! process. The request names each family with the arguments its own command takes and writes the files that
-//! command writes. The `java` families and `java-structure` share one visit: each file is outlined once and parsed
-//! once (`shared`). The other families run after it, each as its own command would. A family that stops (a usage
+//! command writes. The `java` families and `java-structure` share one visit, which outlines each file once for all of
+//! them (`shared`). The other families run after it, each as its own command would. A family that stops (a usage
 //! error, a hand-back to the tool it replaces) or panics is listed in the hand-back file with the exit status its
 //! own command would have given; the others' files stand. `--debug module-view=separate` runs every family as its
 //! own command would, one after another. `--session <inbox>` hands the request to the build session serving that
@@ -42,10 +42,21 @@ pub fn run(rest: &[String]) {
     eprintln!("{}", serve(&path).line);
 }
 
+/// The module request in the file `path`; its families share what one of them finds out about a class path entry.
+fn requested(path: &str) -> request::ModuleRequest {
+    let mut module = request::read(&args::read(path))
+        .unwrap_or_else(|problem| args::fail(&format!("java-module: {path}: {problem}")));
+    let looked = std::sync::Arc::<crate::java::types::index::entries::Looked>::default();
+    module
+        .families
+        .iter_mut()
+        .for_each(|family| family.request.looked = looked.clone());
+    module
+}
+
 /// Serves the module request in the file `path`: every family writes its files and the hand-back file is written.
 pub fn serve(path: &str) -> Served {
-    let module = request::read(&args::read(path))
-        .unwrap_or_else(|problem| args::fail(&format!("java-module: {path}: {problem}")));
+    let module = requested(path);
     let started = Instant::now();
     crate::java::types::index::entries::keep();
     let mut served = Served::default();

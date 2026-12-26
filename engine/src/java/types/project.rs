@@ -167,7 +167,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     let java = crate::java::settings::Settings::of(options);
     let (classpath, release) = (&java.classpath, java.release);
     let started = std::time::Instant::now();
-    let mut index = TypeIndex::default();
+    let mut index = TypeIndex::sharing(options.request.looked.clone());
     index.lombok = java.lombok;
     index.lombok_shares_annotations = java.lombok
         && java

@@ -82,8 +82,7 @@ pub fn run(rest: &[String], kinds: Kinds) {
     let mut checks = callers::Checks::new();
     let suffixes: Vec<&str> = kinds.iter().map(|units| units.suffix()).collect();
     loop {
-        let finishing = open.finishing();
-        for (kind, id, request) in open.take(&suffixes) {
+        for (kind, id, request) in open.arrived(&suffixes) {
             let estimate = stop::family(|| kinds[kind].estimate(&request)).unwrap_or_default();
             if let Some(key) = &estimate.provides {
                 settled.remove(key);
@@ -179,7 +178,7 @@ pub fn run(rest: &[String], kinds: Kinds) {
                 wanted,
             });
         }
-        if !folder.is_dir() {
+        if open.is_gone() {
             break;
         }
         if busy(&running) {
@@ -190,7 +189,7 @@ pub fn run(rest: &[String], kinds: Kinds) {
             } else {
                 idle.saturating_mul(WAITING_PATIENCE)
             };
-            let over = finishing || quiet_since.elapsed() > Duration::from_secs(patience);
+            let over = open.finished() || quiet_since.elapsed() > Duration::from_secs(patience);
             if over && waiting.is_empty() {
                 break;
             }

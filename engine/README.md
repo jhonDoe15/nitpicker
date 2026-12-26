@@ -195,7 +195,8 @@ project and parsed once for every lens's rules, and the first `java-structure` f
 file is parsed again. Each lens keeps its own rules, settings, class path
 and project, built from the outlines of its own files in its own order, so its findings are those of its own call. Each
 class path entry is listed and read once for all the lenses that name it (`types::index::entries`): its look-up by name
-and what the class scan learned from its bytes stay with the listing. Each lens looks a name up in the
+and what the class scan learned from its bytes stay with the listing. The families of one request ask the file system
+about an entry once (`types::index::entries::Looked`); the next request asks again. Each lens looks a name up in the
 order of its own class path, and lenses that name the same entries in the same order share that look-up
 (`types::index::layer`). Lenses share a visit only when they read files in the same character set; `java-structure`
 reads UTF-8, so it joins the lenses without `--encoding`. Thread caches keep as many requests as a visit has lenses (at
@@ -242,7 +243,7 @@ The inbox is plain files, the same on every platform and from Gradle workers, th
 | `<id>.answer.json`            | session    | `{"status": "done"}`, or `{"status": "failed", "exit", "reason"}` with the exit status `java-module` would have stopped with; renamed from `.part` once whole; the caller removes it                                                                                                                                                                                                                       |
 | `finish`                      | the build  | empty, or the plan of the build index. The session serves every request already in the inbox, runs the build phase, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0                                                                                                                                                                               |
 
-The session also ends when nothing arrives for
+The session lists the folder when its time changed, and every 100 ms in any case. It ends when nothing arrives for
 `--idle-seconds` (600) or the folder is removed, also with a unit running, so a build that dies leaves no process
 behind. A request whose caller ended is dropped while it waits. Once it runs, its unit stops before the next file it
 checks or writes (`src/engine/cancel.rs`), its result is not answered, and it holds up neither other units, whatever the

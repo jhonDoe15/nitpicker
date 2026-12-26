@@ -18,7 +18,7 @@ pub mod entries;
 mod layer;
 mod noted;
 use class_names::{ClassNames, Known};
-use entries::{Archived, Kind, Stored};
+use entries::{Archived, Kind, Looked, Stored};
 
 /// Where the bytes of a class not read yet are.
 enum Origin {
@@ -35,6 +35,7 @@ type Archive = zip::ZipArchive<std::io::BufReader<std::fs::File>>;
 #[derive(Default)]
 pub struct TypeIndex {
     classes: ClassNames,
+    looked: Arc<Looked>,
     /// Ancestors per class, kept once the index no longer changes.
     lineages: std::sync::RwLock<FxHashMap<String, std::sync::Arc<Vec<String>>>>,
     /// The same for the SpotBugs view (`lineage_seen`): a hidden ancestor is listed and not expanded.
@@ -368,16 +369,19 @@ fn anonymous(name: &str) -> bool {
         .is_some_and(|last| last.chars().next().is_some_and(|c| c.is_ascii_digit()))
 }
 
-fn listings(entries: &[PathBuf], jdk: bool) -> Vec<Arc<Archived>> {
-    let listed = |entry: &PathBuf| match () {
-        () if entry.is_dir() => entries::listed(entry, Kind::Folder, jdk, || Archived::of(folder_classes(entry))),
-        () if jdk && entry.file_name().is_some_and(|name| name == "modules") => {
-            entries::listed(entry, Kind::Image, jdk, || image_classes(entry))
+fn listings(entries: &[PathBuf], jdk: bool, looked: &Looked) -> Vec<Arc<Archived>> {
+    let list = |entry: &PathBuf| {
+        let path = looked.canonical(entry);
+        match () {
+            () if entry.is_dir() => entries::listed(path, Kind::Folder, jdk, || Archived::of(folder_classes(entry))),
+            () if jdk && entry.file_name().is_some_and(|name| name == "modules") => {
+                entries::listed(path, Kind::Image, jdk, || image_classes(entry))
+            }
+            () => entries::listed(path, Kind::Archive, jdk, || archive_classes(entry)),
         }
-        () => entries::listed(entry, Kind::Archive, jdk, || archive_classes(entry)),
     };
     let named = |entry: &PathBuf| {
-        let listed = listed(entry);
+        let listed = looked.listed(entry, jdk, || list(entry));
         listed.names();
         listed
     };
@@ -388,7 +392,7 @@ impl TypeIndex {
     /// Entries are jars, jmods or class folders. Earlier entries win, like a class path. SpotBugs loads a name from the
     /// first entry it can see, so the entries outside its view come after the others and after the JDK.
     pub fn load_binaries(&mut self, entries: &[PathBuf]) {
-        let loaded = listings(entries, false);
+        let loaded = listings(entries, false, &self.looked);
         self.manifest_paths |= loaded.iter().any(|archived| archived.manifest_path);
         let (seen, hidden): (Vec<_>, Vec<_>) = loaded
             .into_iter()
@@ -401,7 +405,7 @@ impl TypeIndex {
 
     /// The JDK's own modules: a name of the class path wins, unless it is hidden.
     pub fn load_jdk(&mut self, entries: &[PathBuf]) {
-        self.classes.entries().jdk = listings(entries, true);
+        self.classes.entries().jdk = listings(entries, true, &self.looked);
     }
 
     /// The class files of the class path and of the JDK, a name of several entries once per entry.
@@ -412,13 +416,13 @@ impl TypeIndex {
     /// Sets the entries SpotBugs can load; call before `load_binaries`. Entries given to `load_binaries` that are not
     /// among them hide the classes they win. Matching is by canonical path, with the literal path as fallback.
     pub fn set_view(&mut self, entries: &[PathBuf]) {
-        self.view = Some(entries.iter().map(|entry| canonical_or_literal(entry)).collect());
+        self.view = Some(entries.iter().map(|entry| self.looked.canonical(entry)).collect());
     }
 
     fn in_view(&self, entry: &Path) -> bool {
         self.view
             .as_ref()
-            .is_none_or(|view| view.contains(&canonical_or_literal(entry)) || view.contains(entry))
+            .is_none_or(|view| view.contains(&self.looked.canonical(entry)) || view.contains(entry))
     }
 
     /// Notes the packages of each module on the module path whose declaration carries an annotation named
@@ -442,7 +446,7 @@ impl TypeIndex {
 
     /// Loads the JDK library as one older release had it. False when the file does not hold that release.
     pub fn load_release(&mut self, signatures: &Path, release: u32) -> bool {
-        let listed = entries::listed(signatures, Kind::Release(release), true, || {
+        let listed = entries::listed(self.looked.canonical(signatures), Kind::Release(release), true, || {
             Archived::of(release_classes(signatures, release))
         });
         if listed.classes.is_empty() {
@@ -1204,8 +1208,4 @@ impl TypeIndex {
             .iter()
             .all(|ancestor| ancestor.contains('&') || self.seen(ancestor))
     }
-}
-
-fn canonical_or_literal(entry: &Path) -> PathBuf {
-    entry.canonicalize().unwrap_or_else(|_| entry.to_path_buf())
 }

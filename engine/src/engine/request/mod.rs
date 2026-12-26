@@ -33,6 +33,8 @@ pub struct Request {
     pub named: BTreeMap<&'static str, Vec<String>>,
     /// The custom Java rules of the request.
     pub custom_java: Option<Arc<crate::custom::java::Active>>,
+    /// What the requests that share this know about their class path entries.
+    pub looked: Arc<crate::java::types::index::entries::Looked>,
 }
 
 fn flag_of(flag: &str) -> &'static str {
