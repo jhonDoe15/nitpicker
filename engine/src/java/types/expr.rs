@@ -139,28 +139,30 @@ fn lambda_results(lambda: Node) -> (bool, bool) {
         );
         return (statement, true);
     }
-    let (mut bare, mut valued) = (false, false);
-    let mut stack = vec![body];
-    while let Some(node) = stack.pop() {
-        for kid in children(node) {
-            match kid.kind() {
-                "lambda_expression" | "class_body" => {}
-                "return_statement" => {
-                    if kid.named_child_count() > 0 {
-                        valued = true;
-                    } else {
-                        bare = true;
-                    }
-                }
-                _ => stack.push(kid),
-            }
-        }
-    }
+    let returns = returns_of(body);
+    let valued = returns.iter().any(|found| found.named_child_count() > 0);
+    let bare = returns.iter().any(|found| found.named_child_count() == 0);
     let last = crate::engine::source::named_children(body)
         .into_iter()
         .rfind(|kid| !kid.kind().ends_with("comment"));
     let ends = last.is_some_and(|last| last.kind() == "throw_statement" || endless(last));
     (!valued, !bare && (valued || ends))
+}
+
+/// The `return` statements of a body, without those of a lambda or class inside it.
+fn returns_of(body: Node) -> Vec<Node> {
+    let mut found = Vec::new();
+    let mut stack = vec![body];
+    while let Some(node) = stack.pop() {
+        for kid in children(node) {
+            match kid.kind() {
+                "lambda_expression" | "class_body" => {}
+                "return_statement" => found.push(kid),
+                _ => stack.push(kid),
+            }
+        }
+    }
+    found
 }
 
 /// Whether a loop cannot complete normally: its condition is missing or `true` and no `break` leaves it.

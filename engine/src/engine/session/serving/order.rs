@@ -1,4 +1,4 @@
-use super::Waiting;
+use super::super::Waiting;
 use std::collections::HashSet;
 
 pub(super) fn ready(unit: &Waiting, settled: &HashSet<String>) -> bool {
@@ -44,7 +44,7 @@ pub(super) fn unblock(waiting: &mut [Waiting], settled: &mut HashSet<String>) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::Estimate;
+    use super::super::super::Estimate;
     use super::*;
 
     fn unit(name: &str, after: &[&str]) -> Waiting {

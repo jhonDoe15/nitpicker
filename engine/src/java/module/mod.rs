@@ -7,6 +7,7 @@
 //! own command would, one after another. `--session <inbox>` hands the request to the build session serving that
 //! inbox (`engine::session`) and serves it in this process when there is none, it ended or it could not serve it.
 use crate::cli::args;
+use crate::engine::encoding::Charset;
 use crate::engine::report;
 use crate::engine::session::Served;
 use crate::engine::stop::{self, Stop};
@@ -133,48 +134,15 @@ fn together(module: &ModuleRequest, served: &mut Served) -> Vec<Option<Stop>> {
             _ => alone.push(at),
         }
     }
-    let mut encodings = Vec::new();
-    for (_, call) in &java {
-        if !encodings.contains(&call.call.options.encoding) {
-            encodings.push(call.call.options.encoding);
+    for encoding in encodings(&java, structure.is_some()) {
+        let lenses = java.iter().filter(|(_, lens)| lens.call.options.encoding == encoding);
+        let structure = if encoding.is_none() { structure.take() } else { None };
+        let started = Instant::now();
+        for (at, stopped) in shared_visit(&lenses.collect::<Vec<_>>(), structure, served) {
+            stops[at] = stopped;
         }
-    }
-    if structure.is_some() && !encodings.contains(&None) {
-        encodings.push(None);
-    }
-    for encoding in encodings {
-        let lenses: Vec<&(usize, shared::JavaLens)> = java
-            .iter()
-            .filter(|(_, lens)| lens.call.options.encoding == encoding)
-            .collect();
-        let joined = if encoding.is_none() { structure.take() } else { None };
-        let calls: Vec<&shared::JavaLens> = lenses.iter().map(|(_, lens)| lens).collect();
-        served.files = served
-            .files
-            .max(calls.iter().map(|lens| lens.files.len()).max().unwrap_or(0));
-        let visit_started = Instant::now();
-        let answers = shared::visit(&calls, joined.as_ref().map(|(_, call)| call), encoding);
-        for ((at, lens), result) in lenses.into_iter().zip(answers.java) {
-            let written = |result: crate::engine::runner::RunResult| {
-                stop::family(|| {
-                    crate::cli::java::write_report(
-                        &lens.call,
-                        &result,
-                        report::Format::given(),
-                        (lens.started, lens.listed),
-                    )
-                })
-            };
-            stops[*at] = result.and_then(written).err();
-        }
-        if let (Some((at, call)), Some(described)) = (joined, answers.structure) {
-            stops[at] = described
-                .and_then(|described| stop::family(|| call.write(described)))
-                .err();
-        }
-        served
-            .parts
-            .push(("shared visit".to_string(), visit_started.elapsed().as_millis() as u64));
+        let took = started.elapsed().as_millis() as u64;
+        served.parts.push(("shared visit".to_string(), took));
     }
     for at in alone {
         let family: &Family = &families[at];
@@ -182,6 +150,45 @@ fn together(module: &ModuleRequest, served: &mut Served) -> Vec<Option<Stop>> {
             stop::family(|| family.command.run_alone(&family.arguments, family.request.clone()))
         })
         .err();
+    }
+    stops
+}
+
+/// The character sets the visits read the files in, each once; the structure reads them in the default one.
+fn encodings(java: &[(usize, shared::JavaLens)], with_structure: bool) -> Vec<Option<Charset>> {
+    let mut found = Vec::new();
+    let lenses = java.iter().map(|(_, lens)| lens.call.options.encoding);
+    for encoding in lenses.chain(with_structure.then_some(None)) {
+        if !found.contains(&encoding) {
+            found.push(encoding);
+        }
+    }
+    found
+}
+
+/// One visit for the lenses of one character set, and what stopped each family of it.
+fn shared_visit(
+    lenses: &[&(usize, shared::JavaLens)],
+    structure: Option<(usize, structure::Call)>,
+    served: &mut Served,
+) -> Vec<(usize, Option<Stop>)> {
+    let calls: Vec<&shared::JavaLens> = lenses.iter().map(|(_, lens)| lens).collect();
+    let most = calls.iter().map(|lens| lens.files.len()).max();
+    served.files = served.files.max(most.unwrap_or(0));
+    let encoding = calls.first().and_then(|lens| lens.call.options.encoding);
+    let answers = shared::visit(&calls, structure.as_ref().map(|(_, call)| call), encoding);
+    let mut stops = Vec::new();
+    for ((at, lens), result) in lenses.iter().zip(answers.java) {
+        let since = (lens.started, lens.listed);
+        let written = result.and_then(|result| {
+            let write = || crate::cli::java::write_report(&lens.call, &result, report::Format::given(), since);
+            stop::family(write)
+        });
+        stops.push((*at, written.err()));
+    }
+    if let (Some((at, call)), Some(described)) = (structure, answers.structure) {
+        let written = described.and_then(|described| stop::family(|| call.write(described)));
+        stops.push((at, written.err()));
     }
     stops
 }
