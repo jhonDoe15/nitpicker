@@ -2,9 +2,10 @@
 use super::super::effects::is_optional;
 use super::super::guards::fallbacks::has_browser_choice;
 use super::super::guards::is_server_only;
-use super::super::module::{Module, literal};
+use super::super::module::Module;
 use super::super::reads::{clients, dynamic, member_read, pattern_reads, template_read, usage};
 use super::{Live, Want};
+use crate::typescript::client_env::apps::config::literal;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{ArrowFunctionBody, CallExpression, Expression};
 use oxc_semantic::{NodeId, SymbolId};

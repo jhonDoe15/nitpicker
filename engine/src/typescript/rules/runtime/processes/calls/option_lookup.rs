@@ -105,3 +105,21 @@ pub fn literal_option<'v>(env: Env<'_, '_, 'v>, options: Option<Node<'v>>, key: 
     };
     env.resolve_constant(value).filter(|value| value.is("Literal"))
 }
+
+/// `staticText`: the string a literal or a plain template stands for, through constants.
+pub fn static_text<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> Option<String> {
+    let value = env.resolve_constant(node)?;
+    if value.is("Literal") {
+        return matches!(value.get("value"), Value::Text(..))
+            .then(|| value.text("value").map(Cow::into_owned))
+            .flatten();
+    }
+    if !value.is("TemplateLiteral") {
+        return None;
+    }
+    let cooked = |quasi: Node| match quasi.get("value") {
+        Value::Node(index) => value.view.at(index).text("cooked").map_or_default(Cow::into_owned),
+        _ => String::new(),
+    };
+    Some(value.nodes("quasis").into_iter().map(cooked).collect())
+}

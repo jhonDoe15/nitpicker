@@ -2,7 +2,7 @@ mod database;
 mod facts;
 mod flow;
 mod follow;
-mod join;
+pub mod join;
 mod read;
 mod scope;
 #[cfg(test)]

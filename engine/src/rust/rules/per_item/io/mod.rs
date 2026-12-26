@@ -7,6 +7,7 @@ pub use judge::finding;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::methods::{Facts, called};
+use crate::rust::rules::per_item::batch::Statement;
 use crate::rust::rules::per_item::batch::around::branch::{after_a_failure_that_skips, one_of_several_actions};
 use crate::rust::rules::per_item::batch::around::order::{
     feeds_the_next_pass, inserted_tables, read_table, read_tables, takes_locks, written_table, written_tables,
@@ -16,13 +17,12 @@ use crate::rust::rules::per_item::batch::around::worth_it;
 use crate::rust::rules::per_item::batch::callers::{Given, Parameter, given, walked_parameter};
 use crate::rust::rules::per_item::batch::helper::{Helper, batchable, helper, varying_arguments};
 use crate::rust::rules::per_item::batch::miss::{binds_new_id, keeps_new_id, new_id_given_to};
-use crate::rust::rules::per_item::batch::{Statement, within};
 use crate::rust::rules::per_item::graph::{Holders, Site, declared};
 use crate::rust::rules::per_item::queries::{Library, library};
 use crate::rust::rules::per_item::shape::deferred::{Memo, deferred, skipped_file};
 use crate::rust::rules::per_item::shape::exits::runs_once;
 use crate::rust::rules::per_item::shape::recorded::{own_transaction, records_a_send};
-use crate::rust::rules::per_item::shape::{chain, loop_bound, per_item};
+use crate::rust::rules::per_item::shape::{chain, loop_bound, per_item, within};
 use crate::rust::rules::support::{Origin, View, arguments, callee, calls, in_test, origin, outer_function, receiver};
 use std::collections::{BTreeMap, HashSet};
 use std::sync::{Arc, Mutex};

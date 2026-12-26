@@ -1,9 +1,10 @@
 //! `require-go-collector-setting`: a long-running Go-built server or checker started without `GOGC` or
 //! `GOMEMLIMIT`. Ported from `require-go-collector-setting.mts`.
-use super::child_calls::{Patterns, argument_texts, child_call, child_start_calls, is_command, static_text};
+use super::child_calls::{Patterns, argument_texts, child_call, child_start_calls, is_command};
 use super::env::{EnvKeys, env_keys};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
+use crate::typescript::rules::runtime::processes::calls::option_lookup::static_text;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;

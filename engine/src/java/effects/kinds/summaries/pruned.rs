@@ -2,12 +2,12 @@
 //! without the branch the test skips, in the pruning view only. The pruning rests on the body being the one that
 //! runs, so it applies only to a method no class can override (`Program::sealed`); a parameter set again before the
 //! test is no longer the literal (`literals::decide`). A handler stays reachable from its `try` (`flow::reach`).
-use super::{Call, LONGEST, Seen, Sum, Summaries, Trace};
+use super::{LONGEST, Seen, Sum, Summaries, Trace};
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::flow::reach::reach;
 use crate::java::effects::kinds::literals::{self, Fixed, Literal};
-use crate::java::effects::kinds::targets::Target;
+use crate::java::effects::kinds::targets::{Call, Target};
 use std::rc::Rc;
 
 /// How many calls deep a literal is followed.

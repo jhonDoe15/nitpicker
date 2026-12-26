@@ -1,6 +1,6 @@
 //! Index and iterator loops that a for-each loop states more plainly.
-use crate::java::pmd::coded::bestpractices::calls::literal_int;
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
+use crate::java::pmd::coded::design::arrays::literal_int;
 use crate::java::pmd::coded::design::style::same_variable;
 use crate::java::pmd::coded::hit;
 use crate::java::types::model::Type;

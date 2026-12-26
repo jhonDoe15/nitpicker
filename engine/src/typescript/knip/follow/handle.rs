@@ -2,7 +2,7 @@
 //! read it. A package name that the workspace lists, or that names no local file, ends there; whatever needs the
 //! dependency bookkeeping or a resolution this port cannot repeat is `Pending`.
 use super::ignored::may_be_ignored;
-use crate::typescript::knip::configs::truthy;
+use crate::typescript::knip::configs::{dirname, truthy};
 use crate::typescript::knip::scripts::text_join;
 use oxc_resolver::{ResolveOptions, Resolver, TsconfigDiscovery};
 use serde_json::Value;
@@ -121,14 +121,6 @@ fn may_have_host(cwd: &str, manifest: &Value, name: &str) -> bool {
             }
         })
     })
-}
-
-pub fn dirname(path: &str) -> String {
-    match path.rfind('/') {
-        Some(0) => "/".to_string(),
-        Some(slash) => path[..slash].to_string(),
-        None => ".".to_string(),
-    }
 }
 
 /// `getPackageNameFromModuleSpecifier` of knip.

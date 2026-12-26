@@ -4,11 +4,12 @@ mod compare;
 pub(super) mod lists;
 
 use super::super::super::apps::{App, Bundler};
-use super::super::module::{Env, Module, literal};
+use super::super::module::{Env, Module};
 use super::super::reads::key_text;
 use super::memo::{Memo, Question};
 use super::steady::Kept;
 use super::values::{Cause, Evaluated, State, Thrown, Val};
+use crate::typescript::client_env::apps::config::literal;
 use crate::typescript::resolve::{Modules, with_side_parsed};
 use oxc_ast::ast::{Expression, ObjectExpression, ObjectPropertyKind};
 use oxc_semantic::SymbolId;

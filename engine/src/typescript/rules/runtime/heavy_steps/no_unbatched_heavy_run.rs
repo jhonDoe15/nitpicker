@@ -2,11 +2,10 @@
 //! `no-unbatched-heavy-run.mts`.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
-use crate::typescript::rules::runtime::child_heaps::child_calls::{
-    argument_texts, child_call, child_start_calls, static_text,
-};
+use crate::typescript::rules::runtime::child_heaps::child_calls::{argument_texts, child_call, child_start_calls};
 use crate::typescript::rules::runtime::child_heaps::repeated_starts::starts_repeatedly;
 use crate::typescript::rules::runtime::processes::arguments::list_sources::is_listing;
+use crate::typescript::rules::runtime::processes::calls::option_lookup::static_text;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::whole_lists::is_list_word;

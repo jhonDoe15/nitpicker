@@ -63,7 +63,7 @@ pub fn port(class: &str) -> Option<Port> {
         "bestpractices" => bestpractices::port(name),
         "errorprone" => errorprone::port(name),
         "performance" | "security" => performance::port(name),
-        "design" | "codestyle" | "multithreading" => design::port(name),
+        "design" | "codestyle" | "multithreading" => design::port(name).or_else(|| performance::port(name)),
         _ => None,
     }
 }

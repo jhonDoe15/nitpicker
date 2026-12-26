@@ -1,6 +1,5 @@
 //! Rules about arrays kept in fields.
 use super::paths::{Symbol, field_flags, field_of_this_instance, symbol};
-use crate::java::pmd::coded::bestpractices::calls::literal_int;
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::hit_with;
 use crate::java::types::model::Type;
@@ -96,4 +95,10 @@ pub fn method_returns_internal_array(ctx: &Ctx, out: &mut Vec<Hit>) {
             }
         }
     }
+}
+
+pub fn literal_int(ctx: &Ctx, id: u32, value: i64) -> bool {
+    ctx.is(id, "NumericLiteral")
+        && (ctx.flag(id, "IntLiteral") || ctx.flag(id, "LongLiteral"))
+        && ctx.whole(id, "ValueAsInt") == Some(value)
 }

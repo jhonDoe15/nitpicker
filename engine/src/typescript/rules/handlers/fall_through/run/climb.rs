@@ -3,20 +3,9 @@
 use super::super::answers::tries_to_answer;
 use super::state::{Stage, State, settled};
 use super::{Exit, Flow, Run};
+use crate::typescript::rules::handlers::fall_through::answers::continuation::LOOPS;
 use crate::typescript::rules::handlers::walk::is_function;
 use crate::typescript::rules::support::view::Node;
-
-const LOOPS: [&str; 5] = [
-    "WhileStatement",
-    "DoWhileStatement",
-    "ForStatement",
-    "ForInStatement",
-    "ForOfStatement",
-];
-
-pub fn is_loop(node: Node) -> bool {
-    LOOPS.contains(&node.kind())
-}
 
 impl<'s> Run<'_, '_, 's> {
     /// The ways into a `catch`: what the `try` was to set is missing.

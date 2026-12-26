@@ -1,6 +1,6 @@
 use super::names::{self, Kind};
 use super::{Value, Values};
-use crate::typescript::unrounded_cents::flow::callee;
+use crate::typescript::unrounded_cents::known::client::callee;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Expression, IdentifierReference, StaticMemberExpression, TSType};
 use oxc_span::GetSpan;

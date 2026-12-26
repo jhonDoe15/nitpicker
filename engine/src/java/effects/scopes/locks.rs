@@ -11,7 +11,7 @@ use crate::java::effects::classes::index::ACC_SYNCHRONIZED;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
-use crate::java::effects::kinds::summaries::Call;
+use crate::java::effects::kinds::targets::Call;
 use std::collections::HashSet;
 use std::rc::Rc;
 

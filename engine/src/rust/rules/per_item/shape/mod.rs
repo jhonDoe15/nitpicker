@@ -292,3 +292,8 @@ pub fn repeated(view: &View, node: u32) -> Option<Repeat> {
 pub fn loop_bound(view: &View, around: u32, name: &str) -> bool {
     pattern(view, around).is_some_and(|pattern| bound(view, pattern).iter().any(|found| found == name))
 }
+
+pub fn within(view: &View, outer: u32, inner: u32) -> bool {
+    let (outer, inner) = (&view.nodes[outer as usize], &view.nodes[inner as usize]);
+    outer.start <= inner.start && inner.end <= outer.end
+}

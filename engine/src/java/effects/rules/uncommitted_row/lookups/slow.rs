@@ -4,8 +4,9 @@
 use super::super::values::Tracer;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::flow::method::MethodFlow;
-use crate::java::effects::kinds::summaries::{Call, Summaries};
+use crate::java::effects::kinds::summaries::Summaries;
 use crate::java::effects::kinds::table::REMOTE;
+use crate::java::effects::kinds::targets::Call;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;

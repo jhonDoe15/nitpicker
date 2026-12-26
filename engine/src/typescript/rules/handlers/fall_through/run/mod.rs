@@ -6,14 +6,12 @@ mod loops;
 pub mod stages;
 pub mod state;
 
-use super::File;
 use super::answers::{Answer, is_any_answer, response};
 use super::branches::{Branch, Kind};
 use super::conditions::{Conditions, bare, plain_text};
-use super::flags;
-use super::work;
+use super::{File, flags, work};
 use crate::typescript::rules::support::view::Node;
-pub use climb::is_loop;
+
 pub use flow::{Exit, Flow, Jump, Met};
 use state::{Stage, State, settled};
 use std::borrow::Cow;

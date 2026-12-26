@@ -490,7 +490,7 @@ with a visibility modifier is read in every file, a private one in the files und
 Not seen: writes made by code that a macro generates. A struct of another crate with the same name as a listed one is
 taken for it, which can add writes but not hide one.
 
-### Skipped construction checks (`engine/src/context/calls/skipped_check.rs`)
+### Skipped construction checks (`engine/src/context/state/skipped_check.rs`)
 
 A type has a condition on a field only when every constructor that stores the field does so on every path that
 completes, and holds each stored value to a condition. So a branch that merely picks a value, or a second constructor

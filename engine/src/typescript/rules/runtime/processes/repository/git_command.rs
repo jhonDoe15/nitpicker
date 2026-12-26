@@ -1,7 +1,7 @@
 //! The git command a child process call is given as an argument list.
 use crate::git_commands::{GitCommand, Verdict, classify};
 use crate::typescript::rules::fan_out::resolve::Env;
-use crate::typescript::rules::runtime::child_heaps::child_calls::static_text;
+use crate::typescript::rules::runtime::processes::calls::option_lookup::static_text;
 use crate::typescript::rules::support::view::Node;
 
 /// The git command of an argument list, when the list is written out or stands for a constant one.

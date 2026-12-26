@@ -10,6 +10,7 @@ use super::signature::{self, JType};
 use super::web::outbound::{Outbound, Sends};
 use super::world::{self, ACC_STATIC};
 use super::{CONFIGURATION, Classes, Found, add, is_generated, layout, package_of};
+use crate::java::spring_arch::web::types::simple_name;
 use crate::java::types::compiled::{ACC_PUBLIC, CompiledClass, CompiledMethod};
 use infrastructure::TRANSPORT;
 use std::collections::HashSet;
@@ -220,25 +221,4 @@ fn directly_in_feature(package: &str, root: &str) -> bool {
         .strip_prefix(root)
         .and_then(|rest| rest.strip_prefix('.'))
         .is_some_and(|rest| !rest.contains('.') && layout::is_feature(rest))
-}
-
-/// ArchUnit's simple name. A nested class has the name its `InnerClasses` entry gives: what follows its outer class
-/// and `$`, without a local class's number (an anonymous class has none). Any other class has the part after the last
-/// `.` and `$`, from its first identifier start on.
-pub(super) fn simple_name<'a>(classes: &Classes, name: &'a str) -> &'a str {
-    let outer = classes
-        .main
-        .get(name)
-        .filter(|class| class.nested.is_some())
-        .and_then(|class| class.outer.as_deref());
-    if let Some(rest) = outer
-        .and_then(|outer| name.strip_prefix(outer))
-        .and_then(|rest| rest.strip_prefix('$'))
-    {
-        return rest.trim_start_matches(|letter: char| letter.is_ascii_digit());
-    }
-    let last = name.rsplit('.').next().unwrap_or(name);
-    let last = last.rsplit('$').next().unwrap_or(last);
-    last.find(|letter: char| letter.is_alphabetic() || letter == '_' || letter == '$')
-        .map_or("", |at| &last[at..])
 }

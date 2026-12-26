@@ -1,4 +1,4 @@
-use crate::rust::rules::per_item::batch::within;
+use crate::rust::rules::per_item::shape::within;
 use crate::rust::rules::support::{View, bound, reads};
 
 const EXITS: &[&str] = &["return_expression", "break_expression"];

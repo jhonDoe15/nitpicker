@@ -1,6 +1,7 @@
 //! How code uses a name: which members it takes out of it, and how it calls it.
-use super::super::module::{Module, literal};
+use super::super::module::Module;
 use super::key_text;
+use crate::typescript::client_env::apps::config::literal;
 use oxc_ast::AstKind;
 use oxc_ast::ast::BindingPattern;
 use oxc_semantic::{NodeId, SymbolId};

@@ -1,5 +1,6 @@
-use crate::rust::rules::per_item::batch::{Statement, within};
+use crate::rust::rules::per_item::batch::Statement;
 use crate::rust::rules::per_item::queries::queried;
+use crate::rust::rules::per_item::shape::within;
 use crate::rust::rules::support::{View, arguments, declaration};
 
 const ELSEWHERE: &[&str] = &[

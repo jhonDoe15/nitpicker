@@ -5,7 +5,7 @@ mod bodies;
 mod bytecode;
 mod code;
 pub(super) mod outbound;
-mod types;
+pub(super) mod types;
 mod unmapped;
 mod untyped;
 

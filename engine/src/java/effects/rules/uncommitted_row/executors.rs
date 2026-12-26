@@ -10,7 +10,7 @@ use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
-use crate::java::effects::kinds::summaries::Call;
+use crate::java::effects::kinds::targets::Call;
 use crate::java::effects::starts::Start;
 use std::sync::Arc;
 

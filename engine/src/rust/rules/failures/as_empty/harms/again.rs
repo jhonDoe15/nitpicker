@@ -1,6 +1,7 @@
 use super::Judge;
 use crate::rust::rules::failures::as_empty::calls::fate::{Fate, knows_duplicates};
 use crate::rust::rules::failures::as_empty::calls::{Called, Relation};
+use crate::rust::rules::failures::as_empty::facts::declared::is_harmless;
 use crate::rust::rules::failures::as_empty::facts::unique::parts;
 use crate::rust::rules::failures::as_empty::walk::state::{Event, Ran};
 use crate::wording::things::things;
@@ -109,42 +110,6 @@ const LIMITS: &[&str] = &[
     "recently",
 ];
 const LIMITED: &[&str] = &["too_many", "toomany", "rate limit", "rate_limit", "ratelimit", "429"];
-const HARMLESS: &[&str] = &[
-    "on conflict",
-    "on_conflict",
-    "do_nothing",
-    "insert ignore",
-    "insert or ignore",
-    "insert or replace",
-    "insert_or_ignore",
-    "replace into",
-    "on duplicate key",
-    "where not exists",
-    "if not exists",
-    "merge into",
-    "upsert",
-    "if_not_exists",
-    "or_create",
-    "or_insert",
-    "idempoten",
-    "or_ignore",
-    "or_merge",
-    "or_update",
-    "or_replace",
-    "or_get",
-    "if_absent",
-    "if_missing",
-];
-
-pub fn is_harmless(text: &str) -> bool {
-    let text = text
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_ascii_lowercase();
-    HARMLESS.iter().any(|sign| text.contains(sign))
-}
-
 fn sends(called: &Called) -> bool {
     !called.is_query() && SENDING.contains(&called.first_word().as_str()) && called.name != "post"
 }

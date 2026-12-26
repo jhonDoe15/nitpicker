@@ -1,7 +1,7 @@
 //! `resolveConfig` of knip's `github-actions` (workflow `run` steps, read with `knownBinsOnly`) and `github-action`
 //! (the Node scripts of a JavaScript action manifest). Every shape where knip's code would throw is refused.
 use super::{Options, truthy};
-use crate::typescript::knip::follow::handle::dirname;
+use crate::typescript::knip::configs::dirname;
 use crate::typescript::knip::scripts::{ScriptsOrigin, inputs_from_known_bins, text_join};
 use regex::Regex;
 use serde_json::{Value, json};

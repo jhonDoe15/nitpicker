@@ -1,5 +1,5 @@
 mod helpers;
-mod message;
+pub mod message;
 
 use super::facts::{Act, Facts, Fate, Place, Reach, Statement, Transaction};
 use crate::engine::finding::Finding;

@@ -5,8 +5,7 @@ mod needed;
 
 use super::Lint;
 use super::shown::type_shown;
-use super::unchecked::casts::var_local;
-use crate::engine::source::{children, parent};
+use crate::engine::source::{SourceFile, children, parent};
 use crate::java::fields::Fields;
 use crate::java::helpers::declares_anonymous_class;
 use crate::java::types::expr::unwrap;
@@ -215,4 +214,33 @@ fn anonymous_var(resolver: &Resolver, value: Node) -> bool {
         current = holder;
     }
     false
+}
+
+pub fn var_local(file: &SourceFile, name: Node) -> bool {
+    let Some(body) = crate::engine::source::ancestor(
+        name,
+        &[
+            "method_declaration",
+            "constructor_declaration",
+            "lambda_expression",
+            "class_body",
+        ],
+    ) else {
+        return false;
+    };
+    let mut found = false;
+    crate::engine::source::walk(body, |node| {
+        if node.kind() == "local_variable_declaration"
+            && node
+                .child_by_field_name("type")
+                .is_some_and(|written| file.text_of(written) == "var")
+        {
+            let declared = node
+                .children_by_field_name("declarator", &mut node.walk())
+                .filter_map(|part| part.child_by_field_name("name"))
+                .any(|declared| file.text_of(declared) == file.text_of(name));
+            found |= declared;
+        }
+    });
+    found
 }

@@ -1,9 +1,9 @@
 mod under;
 
+use crate::rust::rules::per_item::shape::within;
 pub use under::{Under, may_limit};
 
 use crate::rust::bindings::Bindings;
-use crate::rust::rules::per_item::batch::within;
 use crate::rust::rules::support::{View, arguments, callee, calls, in_test, receiver};
 use crate::rust::rules::timeouts::flow::{BODIES, Flow, Values, holds};
 use crate::rust::rules::timeouts::site::Sites;

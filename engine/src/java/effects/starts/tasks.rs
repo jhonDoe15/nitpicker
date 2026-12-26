@@ -9,7 +9,7 @@ use crate::java::bytecode::pool::Member;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::{self, Program};
-use crate::java::effects::kinds::summaries::Call;
+use crate::java::effects::kinds::targets::Call;
 use std::rc::Rc;
 
 const STAGE: &str = "java/util/concurrent/CompletionStage";

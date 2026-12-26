@@ -6,8 +6,10 @@ use crate::java::bytecode::class::{ACC_STATIC, Method};
 use crate::java::bytecode::code::{Node, Operand};
 use crate::java::effects::classes::index::{ACC_FINAL, ACC_PRIVATE};
 use crate::java::effects::flow::program::Program;
-use crate::java::effects::kinds::summaries::{self, Call, Classifier, Sum, Summaries};
+use crate::java::effects::kinds::summaries;
+use crate::java::effects::kinds::summaries::{Classifier, Sum, Summaries};
 use crate::java::effects::kinds::table::DATABASE;
+use crate::java::effects::kinds::targets::Call;
 use std::rc::Rc;
 
 const DSL: &str = "org/jooq/DSLContext";
