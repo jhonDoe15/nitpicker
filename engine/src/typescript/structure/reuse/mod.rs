@@ -74,8 +74,9 @@ pub fn file_facts(file: &ParsedFile, display: &str) -> FileFacts {
     }
 }
 
-/// Writes one JSON line per file, in the order listed: its facts, or a hand-back when the engine cannot read it. `files` pairs the path to read with the path to report.
-/// Files are read in batches so the text of all facts is never held at once.
+/// Writes one JSON line per file, in the order listed: its facts, or a hand-back when the engine cannot read it.
+/// `files` pairs the path to read with the path to report. Files are read in batches so the text of all facts is never
+/// held at once.
 pub fn write_facts(files: &[(String, String)], out: &mut dyn std::io::Write) -> std::io::Result<()> {
     for batch in files.chunks(256) {
         let lines: Vec<String> = batch

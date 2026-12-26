@@ -218,9 +218,13 @@ fn separately(out: &Path, debug: &[&str]) -> Vec<(i32, Vec<Option<String>>)> {
 /// The families in one `java-module` call: the hand-back file and the files each family wrote.
 fn together(out: &Path, debug: &[&str]) -> (Value, Vec<Vec<Option<String>>>, String) {
     let listed = families(out);
+    let families: Vec<Value> = listed
+        .iter()
+        .map(|(name, command, arguments, _)| json!({ "name": name, "command": command, "arguments": arguments }))
+        .collect();
     let request = json!({
         "handBack": text(&out.join("hand-back.json")),
-        "families": listed.iter().map(|(name, command, arguments, _)| json!({ "name": name, "command": command, "arguments": arguments })).collect::<Vec<_>>(),
+        "families": families,
     });
     let request_file = out.join("request.json");
     std::fs::write(&request_file, request.to_string()).expect("request");

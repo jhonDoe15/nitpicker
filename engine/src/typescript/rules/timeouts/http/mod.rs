@@ -8,7 +8,7 @@ mod server_code;
 
 use self::clients::{AXIOS, Checks, ClientScope, Found, axios_position, created_instance};
 use self::server_code::is_server_code;
-use super::config::{Config, config_state, constant_of, is_absent};
+use super::config::{config_state, constant_of, is_absent};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::module_values::imported_function;
 use crate::typescript::rules::security_values::{member_name, static_key, unwrapped, variable_of};
@@ -68,10 +68,7 @@ fn timed_instance_call<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> boo
         return false;
     };
     let options = call.list("arguments").get(position).copied().flatten();
-    matches!(
-        config_state(scopes, options, &["timeout", "signal"]),
-        Config::Set | Config::Unknown
-    )
+    config_state(scopes, options, &["timeout", "signal"]).may_be_set()
 }
 
 fn every_instance_call_timed<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> bool {

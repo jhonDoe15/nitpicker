@@ -2,9 +2,9 @@ pub mod facts;
 mod java;
 mod paths;
 mod rust;
+mod skipped_check;
 mod typescript;
 
-use crate::context::calls::skipped_check;
 use crate::engine::finding::Finding;
 use crate::engine::report::{self, Reason};
 use crate::engine::source::SourceFile;

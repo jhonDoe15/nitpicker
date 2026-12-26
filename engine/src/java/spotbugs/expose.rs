@@ -187,7 +187,10 @@ fn keeps_outer(context: &Context, class: Node, own: &str, outer: &str) -> bool {
             {
                 false
             } else {
-                matches!(context.resolver.binding(node, name), Some(Binding::Field(owner, _, field)) if owner.name() == outer && field.flags & flag::STATIC == 0)
+                matches!(
+                    context.resolver.binding(node, name),
+                    Some(Binding::Field(owner, _, field)) if owner.name() == outer && field.flags & flag::STATIC == 0
+                )
             }
         }
         "field_access" => node

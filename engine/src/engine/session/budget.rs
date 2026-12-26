@@ -73,7 +73,8 @@ impl Budget {
         dropped
     }
 
-    /// Corrects the scale of its kind from a unit that ran alone: what it added to the resident memory against its raw estimate.
+    /// Corrects the scale of its kind from a unit that ran alone: what it added to the resident memory against its raw
+    /// estimate.
     pub fn learn(&mut self, unit: &Running) {
         let (Some(start), Some(peak)) = (unit.start_rss, unit.peak_rss) else {
             return;

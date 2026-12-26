@@ -112,7 +112,8 @@ fn inside_method(statement: Node) -> bool {
         .is_some_and(|scope| scope.kind() == "method_declaration")
 }
 
-/// A member used on the value: a call through a raw class type is judged where the call is. A field read is fine; a field write through a raw type is checked where the access is.
+/// A member used on the value: a call through a raw class type is judged where the call is. A field read is fine; a
+/// field write through a raw type is checked where the access is.
 fn receiver_use<'t>(unchecked: &Unchecked, holder: Node<'t>, kind: &Type) -> Use<'t> {
     if holder.kind() != "method_invocation" {
         return if holder.kind() == "field_access" {

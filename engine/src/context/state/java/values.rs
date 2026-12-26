@@ -103,10 +103,10 @@ impl Lower<'_> {
             return Value::Opaque;
         };
         let operator = self.text(operator);
-        let against = match self.value(right) {
-            Value::Null | Value::Literal { .. } | Value::Constant { .. } => self.text(right),
-            _ => return Value::Opaque,
-        };
+        if !self.value(right).is_known() {
+            return Value::Opaque;
+        }
+        let against = self.text(right);
         let compared = COMPARISONS
             .contains(&operator)
             .then(|| How::Compare(format!("{operator} {against}")));

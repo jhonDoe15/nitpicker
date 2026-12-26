@@ -264,7 +264,13 @@ impl<'c, 'a: 't, 't> Constants<'c, 'a, 't> {
         let name = context.text(declared_name(declaration).unwrap_or(declaration));
         let writes = sites
             .iter()
-            .filter(|site| context.text(**site) == name && matches!(named(context, **site), Some(Named::Variable(found) | Named::Other(found)) if found.id() == declaration.id()))
+            .filter(|site| {
+                context.text(**site) == name
+                    && matches!(
+                        named(context, **site),
+                        Some(Named::Variable(found) | Named::Other(found)) if found.id() == declaration.id()
+                    )
+            })
             .count();
         writes == 0 || (unvalued && writes == 1)
     }

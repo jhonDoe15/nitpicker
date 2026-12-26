@@ -27,6 +27,12 @@ pub enum Origin {
     Other,
 }
 
+impl Origin {
+    pub fn is_ignored(self) -> bool {
+        matches!(self, Origin::Element | Origin::Hidden)
+    }
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub struct Fact {
     /// The erased class or array type; `Type::Null` for a value known to be null.

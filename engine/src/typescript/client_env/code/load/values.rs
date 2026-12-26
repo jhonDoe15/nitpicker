@@ -36,6 +36,12 @@ pub enum State {
     Unknown,
 }
 
+impl State {
+    pub fn is_nothing(&self) -> bool {
+        matches!(self, State::Undefined | State::Null)
+    }
+}
+
 /// A value as far as it is certain in a browser without the variables that the bundler leaves out.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Val {
@@ -89,7 +95,7 @@ impl Val {
     }
 
     pub fn is_nothing(&self) -> bool {
-        matches!(self.state, State::Undefined | State::Null)
+        self.state.is_nothing()
     }
 }
 

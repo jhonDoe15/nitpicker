@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 const RECEIVER_NAMES: [&str; 5] = ["em", "db", "tx", "trx", "query"];
 static RECEIVER_WORDS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)repo|manager|model|prisma|orm|entit").expect("pattern"));
+static PRISMA_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)^prisma(?:service|client)?$").expect("pattern"));
 
 fn next(node: Node) -> Option<Node> {
     if node.is("CallExpression") {
@@ -46,4 +47,8 @@ pub fn is_repository_like(names: &[String]) -> bool {
         || names
             .iter()
             .any(|name| RECEIVER_NAMES.contains(&name.as_str()) || RECEIVER_WORDS.is_match(name))
+}
+
+pub fn names_prisma(names: &[String]) -> bool {
+    names.iter().any(|name| PRISMA_NAME.is_match(name))
 }

@@ -185,7 +185,17 @@ pub fn run(rest: &[String]) {
                 ..function.clone()
             })
             .collect();
-        let duplicates: Vec<serde_json::Value> = result.duplicates.iter().map(|duplicate| serde_json::json!({ "tokens": duplicate.tokens, "first": [shown(&duplicate.first.0), duplicate.first.1], "second": [shown(&duplicate.second.0), duplicate.second.1] })).collect();
+        let duplicates: Vec<serde_json::Value> = result
+            .duplicates
+            .iter()
+            .map(|duplicate| {
+                serde_json::json!({
+                    "tokens": duplicate.tokens,
+                    "first": [shown(&duplicate.first.0), duplicate.first.1],
+                    "second": [shown(&duplicate.second.0), duplicate.second.1],
+                })
+            })
+            .collect();
         let mut extra = serde_json::Map::new();
         extra.insert("language".into(), "rust".into());
         extra.insert("files".into(), result.files.into());

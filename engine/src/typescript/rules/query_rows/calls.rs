@@ -1,12 +1,11 @@
 //! `queryScope`, `callChain`, `isOrmCall` and `isQueryResult`: the ORM families a file imports, and whether an
 //! awaited call reads a whole list of rows through one of them.
+
 use crate::typescript::rules::held_scopes::estree_calls::is_function;
 use crate::typescript::rules::stale_retries::module_scope::module_bindings;
-use crate::typescript::rules::stale_retries::receivers::{is_repository_like, receiver_names};
+use crate::typescript::rules::stale_retries::receivers::{is_repository_like, names_prisma, receiver_names};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::syntax::{member_name, static_key, string_value, unwrapped};
-use regex::Regex;
-use std::sync::LazyLock;
 
 pub const TYPEORM: &str = "typeorm";
 pub const SEQUELIZE: &str = "sequelize";
@@ -22,8 +21,6 @@ const SEQUELIZE_MODULES: [&str; 4] = [
 const LIST_QUERIES: [&str; 6] = ["find", "findBy", "findByIds", "findMany", "findAll", "getMany"];
 const DRIZZLE_SELECTS: [&str; 2] = ["select", "selectDistinct"];
 const PAGES: [&str; 5] = ["take", "skip", "limit", "offset", "cursor"];
-static PRISMA_NAME: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^prisma(?:service|client)?$").expect("pattern"));
 
 pub struct QueryScope {
     pub families: Vec<&'static str>,
@@ -156,7 +153,7 @@ pub fn is_orm_call(scope: &QueryScope, call: Node, methods: &[&str]) -> bool {
         return false;
     };
     let names = callee.node("object").map_or_default(receiver_names);
-    let prisma = names.iter().any(|name| PRISMA_NAME.is_match(name));
+    let prisma = names_prisma(&names);
     let textual = string_value(call.nodes("arguments").into_iter().next().map(unwrapped)).is_some();
     let method = member_name(callee).is_some_and(|name| methods.contains(&name.as_str()));
     method && !textual && (scope.orm || prisma) && is_repository_like(&names)

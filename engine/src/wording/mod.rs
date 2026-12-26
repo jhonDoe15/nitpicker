@@ -1,6 +1,11 @@
 pub mod things;
 pub mod verbs;
 
+use regex::Regex;
+use std::sync::LazyLock;
+
+pub static CASE_CHANGE: LazyLock<Regex> = LazyLock::new(|| Regex::new("([a-z0-9])([A-Z])").expect("pattern"));
+
 pub fn words(name: &str) -> Vec<String> {
     let mut words = vec![String::new()];
     for character in name.chars() {

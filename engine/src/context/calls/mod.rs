@@ -2,7 +2,6 @@ pub mod callers;
 pub mod command;
 mod constant;
 pub mod needless;
-pub mod skipped_check;
 pub mod unused;
 
 pub use constant::Constant;

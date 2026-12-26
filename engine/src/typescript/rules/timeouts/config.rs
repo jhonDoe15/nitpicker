@@ -19,6 +19,12 @@ pub enum Config {
     Url,
 }
 
+impl Config {
+    pub fn may_be_set(self) -> bool {
+        matches!(self, Config::Set | Config::Unknown)
+    }
+}
+
 static CALLBACK_NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:resolve|reject|cb|callback|done|next|listener|on[A-Z][0-9A-Za-z_]*|handle[0-9A-Za-z_]*)$")
         .expect("callback")
@@ -247,12 +253,9 @@ pub fn lacks_timeout_but<'a, 's>(
     keys: &[&str],
     is_none: IsNone<'_, 'a, 's>,
 ) -> bool {
-    !nodes.iter().any(|node| {
-        matches!(
-            config_state_but(scopes, *node, keys, is_none),
-            Config::Set | Config::Unknown
-        )
-    })
+    !nodes
+        .iter()
+        .any(|node| config_state_but(scopes, *node, keys, is_none).may_be_set())
 }
 
 /// `configNodes`: the first of the first two arguments that is an object, else the second argument.

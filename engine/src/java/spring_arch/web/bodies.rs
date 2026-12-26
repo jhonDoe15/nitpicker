@@ -140,7 +140,7 @@ impl Bodies<'_> {
     fn controller(&mut self, controller: &str) {
         let mut declaring: Vec<(String, Rc<Scope>)> = Vec::new();
         self.declare(controller, &Rc::default(), &mut declaring, 0);
-        let simple = super::super::contracts::simple_name(self.classes, controller).to_string();
+        let simple = super::types::simple_name(self.classes, controller).to_string();
         for (owner, scope) in declaring {
             let Some(class) = self.classes.class(&owner) else {
                 continue;

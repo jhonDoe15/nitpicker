@@ -1,5 +1,6 @@
 //! `replace-chains.mts` of the pattern rules: chains of `replace` calls, and the calls and names that escape.
 
+use crate::typescript::rules::naming::forms::ESCAPE_NAME;
 use crate::typescript::rules::security_values::unwrapped;
 use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::view::Node;
@@ -8,7 +9,6 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 const REPLACE_METHODS: [&str; 2] = ["replace", "replaceAll"];
-static ESCAPE_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)escape|quote").expect("pattern"));
 static ESCAPING_REPLACEMENT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\$[&0-9]|^[\\!^]{1,2}[%_]$").expect("pattern"));
 

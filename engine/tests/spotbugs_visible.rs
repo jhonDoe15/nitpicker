@@ -16,7 +16,8 @@ type Row = (String, String, u64, String);
 /// One case of the expected file: the patterns it checks (a pattern SpotBugs is silent on in every mode still
 /// belongs here, so the engine must be silent on it too) and SpotBugs' rows per mode. Exactly one of `none` (SpotBugs'
 /// rows) and `none_engine` (the engine's own no-flag rows) is given: `none_engine` is the explicit choice for a case where
-/// the engine without the flag legitimately differs from SpotBugs, because a class path copy of a JDK class wins over the JDK's.
+/// the engine without the flag legitimately differs from SpotBugs, because a class path copy of a JDK class wins over
+/// the JDK's.
 #[derive(serde::Deserialize)]
 struct Expected {
     patterns: Vec<String>,

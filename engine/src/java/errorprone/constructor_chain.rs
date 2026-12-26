@@ -34,7 +34,8 @@ fn parameter_type(context: &Context, parameter: Node) -> Option<Type> {
     context.resolver.declared_type(parameter, None)
 }
 
-/// Whether the tree has a plain identifier of that name: not the member of a field access or the name of a qualified call.
+/// Whether the tree has a plain identifier of that name: not the member of a field access or the name of a qualified
+/// call.
 fn references_identifier(context: &Context, name: &str, tree: Node) -> bool {
     let mut found = false;
     walk(tree, |part| {
@@ -287,8 +288,10 @@ fn considered_final(context: &Context, name: &str, variable: &Variable) -> bool 
                 else {
                     return;
                 };
-                if matches!(declaration_of(context, target, name), Some(Variable::Local { declaration: found, .. }) if found.id() == declaration.id())
-                {
+                if matches!(
+                    declaration_of(context, target, name),
+                    Some(Variable::Local { declaration: found, .. }) if found.id() == declaration.id()
+                ) {
                     assignments += 1;
                 }
             });

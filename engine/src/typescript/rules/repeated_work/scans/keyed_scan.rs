@@ -51,9 +51,10 @@ pub fn check(context: &mut Context) {
         {
             let scan = call.node("callee").map_or("", |callee| text_of(text, callee));
             let message = format!(
-                "`{scan}` scans the collection of `{}` with a test that reads nothing of the current element, so every element with \
-                 the same key repeats the same scan. Work the answer out once per key (before the loop, or kept in a `Map` by key) and \
-                 read it here.",
+                "`{scan}` scans the collection of `{}` with a test that reads nothing of the current element, so every \
+                 element with \
+                 the same key repeats the same scan. Work the answer out once per key (before the loop, or kept in a \
+                 `Map` by key) and read it here.",
                 text_of(text, read.key)
             );
             found.push((call, message));

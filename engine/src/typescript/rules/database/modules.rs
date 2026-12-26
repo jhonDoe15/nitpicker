@@ -4,7 +4,11 @@ use crate::typescript::rules::security_values::{defs, member_name, static_key, s
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::writes::imports::loaded_module;
+use regex::Regex;
 use std::borrow::Cow;
+use std::sync::LazyLock;
+
+pub static SEQUELIZE_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)sequelize").expect("pattern"));
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Family {

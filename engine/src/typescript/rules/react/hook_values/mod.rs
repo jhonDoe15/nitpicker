@@ -55,7 +55,7 @@ fn at_module_level(scopes: &Scopes, identifier: Node) -> bool {
         .unwrap_or_default()
         .iter()
         .all(|definition| {
-            let declared = matches!(definition.kind, DefKind::Variable | DefKind::FunctionName) && top(definition.node);
+            let declared = definition.kind.is_declaration() && top(definition.node);
             definition.kind == DefKind::ImportBinding || declared
         })
 }

@@ -1,5 +1,6 @@
 //! `shared/rules/doc-comments`: the description lines of a doc comment, whether its tags say more than the name, and
 //! whether the description only restates the name or runs longer than its line budget.
+use crate::typescript::rules::naming::forms::split_capital_runs;
 use crate::typescript::strings::is_space;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -70,7 +71,6 @@ pub const MAX_DESCRIPTION_LINES: usize = 10;
 pub const MAX_TYPE_DESCRIPTION_LINES: usize = 20;
 
 static CAMEL: LazyLock<Regex> = LazyLock::new(|| Regex::new("([a-z])([A-Z])").expect("pattern"));
-static CAPITALS: LazyLock<Regex> = LazyLock::new(|| Regex::new("([A-Z]+)([A-Z][a-z])").expect("pattern"));
 static LETTER_DIGIT: LazyLock<Regex> = LazyLock::new(|| Regex::new("([A-Za-z])([0-9])").expect("pattern"));
 static DIGIT_LETTER: LazyLock<Regex> = LazyLock::new(|| Regex::new("([0-9])([A-Za-z])").expect("pattern"));
 static INLINE_TAG: LazyLock<Regex> = LazyLock::new(|| {
@@ -272,7 +272,7 @@ pub fn tags_have_content(text: &str) -> bool {
 
 fn words_of(text: &str) -> Vec<String> {
     let spaced = CAMEL.replace_all(text, "$1 $2");
-    let spaced = CAPITALS.replace_all(&spaced, "$1 $2");
+    let spaced = split_capital_runs(&spaced);
     let spaced = LETTER_DIGIT.replace_all(&spaced, "$1 $2");
     let spaced = DIGIT_LETTER.replace_all(&spaced, "$1 $2");
     spaced

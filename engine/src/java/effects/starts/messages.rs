@@ -11,7 +11,9 @@ use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::{self, Program};
-use crate::java::effects::kinds::summaries::{self, Call, Sum};
+use crate::java::effects::kinds::summaries;
+use crate::java::effects::kinds::summaries::Sum;
+use crate::java::effects::kinds::targets::Call;
 use std::rc::Rc;
 use std::sync::Arc;
 

@@ -79,7 +79,10 @@ impl<'a> Names<'a> {
             TSTypeName::IdentifierReference(name) => self.next_functions.contains(name.name.as_str()),
             TSTypeName::QualifiedName(name) => {
                 name.right.name == "NextFunction"
-                    && matches!(&name.left, TSTypeName::IdentifierReference(left) if self.express_namespaces.contains(left.name.as_str()))
+                    && matches!(
+                        &name.left,
+                        TSTypeName::IdentifierReference(left) if self.express_namespaces.contains(left.name.as_str())
+                    )
             }
             TSTypeName::ThisExpression(_) => false,
         }

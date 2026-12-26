@@ -114,7 +114,10 @@ fn segments_match(pattern: &[&str], path: &[&str]) -> bool {
                 || matches!(path.split_first(), Some((first, later)) if plain(first) && segments_match(pattern, later))
         }
         Some((segment, rest)) => {
-            matches!(path.split_first(), Some((first, later)) if segment_matches(segment, first) && segments_match(rest, later))
+            matches!(
+                path.split_first(),
+                Some((first, later)) if segment_matches(segment, first) && segments_match(rest, later)
+            )
         }
     }
 }

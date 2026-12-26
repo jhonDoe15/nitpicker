@@ -148,11 +148,12 @@ fn blank_quoted_nul(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
     }
 }
 
+static PATTERN_START: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:case|instanceof)\b").expect("pattern"));
+
 fn join_record_pattern_names(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
-    static CASE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:case|instanceof)\b").expect("pattern"));
     static DOTTED: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+").expect("pattern"));
-    for case in CASE.find_iter(text) {
+    for case in PATTERN_START.find_iter(text) {
         let code = code.bytes();
         if !code[case.start()] {
             continue;

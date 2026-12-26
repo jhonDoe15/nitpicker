@@ -1,7 +1,7 @@
 //! What the path-join rule asks of a variable's references, counted the way the ESLint scope manager makes them:
 //! an initialized declaration and each default value write the name, `init` writes at a definition.
 use crate::typescript::rules::security_values::leaves::{assigned_writes, declared_writes};
-use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
+use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
 use std::borrow::Cow;
@@ -12,7 +12,7 @@ pub fn write_count(scopes: &Scopes, variable: SymbolId) -> usize {
     let names: Vec<Node> = definitions.iter().map(|definition| definition.name).collect();
     let declared: usize = definitions
         .iter()
-        .filter(|definition| matches!(definition.kind, DefKind::Variable | DefKind::Parameter))
+        .filter(|definition| definition.kind.is_variable())
         .map(|definition| declared_writes(definition.name).len())
         .sum();
     let assigned: usize = scopes

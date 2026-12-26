@@ -22,26 +22,17 @@ use super::imports::{Table, Which};
 use super::literals::{Fixed, Literal};
 use super::sites::sites;
 use super::targets::{Target, Targets};
-use crate::java::bytecode::pool::Member;
-use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
+use crate::java::effects::kinds::targets::Call;
 use replaced::Replaced;
 use resolve::Known;
 use rustc_hash::FxHashMap;
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
-use std::sync::Arc;
 
 const ROUNDS: usize = 40;
 const LONGEST: usize = 6;
-
-/// `kinds/Call.java`: a call site, or the node that makes a method reference, and the method it names.
-pub struct Call {
-    pub flow: Rc<MethodFlow>,
-    pub index: usize,
-    pub target: Arc<Member>,
-}
 
 /// A `LinkedHashMap` from kind to call path.
 #[derive(Debug, Default, Clone)]

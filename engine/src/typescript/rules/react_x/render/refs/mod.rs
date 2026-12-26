@@ -33,7 +33,8 @@ const SYNC_ARRAY_CALLBACKS: [&str; 13] = [
     "some",
     "sort",
 ];
-const DUPLICATE: &str = "Ref is initialized more than once during render. Only a single 'if (ref.current == null)' initialization is allowed; move \
+const DUPLICATE: &str = "Ref is initialized more than once during render. Only a single 'if (ref.current == null)' \
+                         initialization is allowed; move \
                          any additional initialization into an effect or event handler.";
 const READ: &str = "Cannot access refs during render.";
 const PASS: &str = "Passing a ref to a function may read its value during render.";

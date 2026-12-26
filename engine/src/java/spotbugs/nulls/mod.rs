@@ -262,7 +262,8 @@ fn report<'a>(shared: &Shared<'_, 'a>, unit: &Unit<'_, 'a>, flow: &Flow, label: 
                 continue;
             }
             // SpotBugs names the local or field the result was stored in, a nameless local for the copy javac makes of
-            // an iterated array, a switched-on string or a locked value, else the called method as the reading class sees it.
+            // an iterated array, a switched-on string or a locked value, else the called method as the reading class
+            // sees it.
             let place = match first.named.filter(|_| !first.phi).map(|path| &unit.finder.all[path]) {
                 Some(path) if path.field => format!("member:{}", path.full),
                 Some(path) => super::place::variable(label, &path.shown),
@@ -376,7 +377,8 @@ fn report<'a>(shared: &Shared<'_, 'a>, unit: &Unit<'_, 'a>, flow: &Flow, label: 
     }
 }
 
-/// Whether the value is iterated as an array, switched on as a string or locked on: javac keeps it in a local without a name.
+/// Whether the value is iterated as an array, switched on as a string or locked on: javac keeps it in a local without a
+/// name.
 fn copied(unit: &Unit, node: Node) -> bool {
     let mut value = node;
     while let Some(above) = parent(value).filter(|above| above.kind() == "parenthesized_expression") {

@@ -1,9 +1,8 @@
 //! What the forwarding rules read from the compiler's tree of a file: modifiers, parameters, heritage clauses
 //! and documentation tags of a declaration, named by the compiler's handle.
 use crate::typescript::rules::typed::types::Types;
-use crate::typescript::types::nodes::{NodeTable, parse_handle};
+use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind;
-use std::rc::Rc;
 
 pub struct ParameterFacts {
     pub handle: String,
@@ -53,15 +52,8 @@ fn is_required(table: &NodeTable, parameter: u32) -> bool {
 }
 
 impl Types {
-    fn tree_of(&mut self, handle: &str) -> Option<(Rc<NodeTable>, u32, String)> {
-        let (index, _, path) = parse_handle(handle)?;
-        let table = self.session.table(path);
-        let table = self.answered(table.map(Some))?;
-        Some((table, index, path.to_string()))
-    }
-
     pub fn method_facts(&mut self, handle: &str) -> Option<MethodFacts> {
-        let (table, index, path) = self.tree_of(handle)?;
+        let (table, index, path) = self.entity_tree(handle)?;
         let private_name = table
             .child(index, "name")
             .is_some_and(|name| table.kind(name) == kind::PRIVATE_IDENTIFIER);
@@ -91,7 +83,7 @@ impl Types {
     }
 
     pub fn class_facts(&mut self, handle: &str) -> Option<ClassFacts> {
-        let (table, index, path) = self.tree_of(handle)?;
+        let (table, index, path) = self.entity_tree(handle)?;
         let clauses = table.listed(index, "heritageClauses");
         let implementing = |clause: &u32| table.node_text(*clause).starts_with("implements");
         let types = |clause: u32| {
@@ -116,13 +108,13 @@ impl Types {
 
     /// The handle of the declaration's parent, for telling whether two declarations have the same owner.
     pub fn parent_of(&mut self, handle: &str) -> Option<String> {
-        let (table, index, path) = self.tree_of(handle)?;
+        let (table, index, path) = self.entity_tree(handle)?;
         table.parent(index).map(|parent| table.handle(parent, &path))
     }
 
     /// Whether the declaration is an async function, or a variable that starts as one.
     pub fn is_async_declaration(&mut self, handle: &str) -> bool {
-        let Some((table, index, _)) = self.tree_of(handle) else {
+        let Some((table, index, _)) = self.entity_tree(handle) else {
             return false;
         };
         let function = if table.kind(index) == kind::VARIABLE_DECLARATION {
@@ -136,7 +128,7 @@ impl Types {
     /// The `optional` and `rest` of a parameter declaration as `isOptionalParameter` and its rest token say;
     /// `None` for a declaration that is not a parameter.
     pub fn parameter_shape(&mut self, handle: &str) -> Option<(bool, bool)> {
-        let (table, index, _) = self.tree_of(handle)?;
+        let (table, index, _) = self.entity_tree(handle)?;
         if table.kind(index) != kind::PARAMETER {
             return None;
         }

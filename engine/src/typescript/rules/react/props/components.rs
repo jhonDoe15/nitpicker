@@ -1,11 +1,8 @@
 //! `react-components.mts`: the component functions of a file with the `if` statements they hold.
+use crate::typescript::rules::naming::forms::COMPONENT_NAME;
 use crate::typescript::rules::react::{is_function, name_of};
 use crate::typescript::rules::support::view::Node;
-use regex::Regex;
 use std::collections::HashMap;
-use std::sync::LazyLock;
-
-static COMPONENT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z][A-Za-z0-9]*$").expect("pattern"));
 
 /// A function that returns JSX and holds `if` statements, in source order.
 pub struct Component<'s> {

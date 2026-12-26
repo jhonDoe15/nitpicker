@@ -1,5 +1,5 @@
 use super::TestModules;
-use crate::rust::context::Listed;
+use crate::rust::crates::listed::Listed;
 
 const MANIFEST: &str = "[package]\nname = \"k\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
 const TESTS: &str = "#[cfg(test)]\nmod tests;\n";

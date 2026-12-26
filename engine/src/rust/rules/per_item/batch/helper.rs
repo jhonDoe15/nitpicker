@@ -2,9 +2,10 @@ use crate::rust::rules::per_item::batch::around::order::{feeds_the_next_pass, re
 use crate::rust::rules::per_item::batch::around::place::{one_off, other_work, passed_on, returned};
 use crate::rust::rules::per_item::batch::around::{movable, worth_it};
 use crate::rust::rules::per_item::batch::miss::asks_elsewhere;
-use crate::rust::rules::per_item::batch::{Statement, depends_on_item, statement, text_differs_in, varies, within};
+use crate::rust::rules::per_item::batch::{Statement, depends_on_item, statement, text_differs_in, varies};
 use crate::rust::rules::per_item::graph::Site;
 use crate::rust::rules::per_item::queries::{Library, library};
+use crate::rust::rules::per_item::shape::within;
 use crate::rust::rules::support::{View, arguments, bound, calls, outer_function};
 
 #[derive(Clone)]

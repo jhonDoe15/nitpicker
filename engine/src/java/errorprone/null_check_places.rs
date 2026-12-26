@@ -8,6 +8,7 @@
 //! - A declaration of another source file of the run: that file is read again and asked the same question.
 use super::null_check_annotations::element_bit;
 use super::null_check_gate::Gate;
+use crate::engine::request::cache::Kept;
 use crate::engine::request::cache::for_request;
 use crate::engine::source::{SourceFile, children, named_children, parent, walk};
 use crate::java::types::model::{Method, target};
@@ -20,7 +21,7 @@ use tree_sitter::Node;
 const KEPT: usize = 16;
 
 thread_local! {
-    static PARSED: RefCell<crate::engine::request::cache::Kept<Vec<(String, Rc<(SourceFile, FileScope)>)>>> = const { RefCell::new(crate::engine::request::cache::Kept::new()) };
+    static PARSED: RefCell<Kept<Vec<(String, Rc<(SourceFile, FileScope)>)>>> = const { RefCell::new(Kept::new()) };
 }
 
 /// Another source file of the run numbered `run`, read once per thread and run.

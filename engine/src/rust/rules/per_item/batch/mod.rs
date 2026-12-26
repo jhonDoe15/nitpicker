@@ -9,6 +9,7 @@ mod tests;
 pub use statements::{sql, table};
 
 use crate::rust::rules::per_item::queries::{Library, behind_locals};
+use crate::rust::rules::per_item::shape::within;
 use crate::rust::rules::support::{View, arguments, declaration, receiver};
 use statements::{keys, orm};
 
@@ -94,11 +95,6 @@ pub fn inputs(view: &View, call: u32, library: Library) -> Vec<u32> {
     }
     let read = nodes.into_iter().flat_map(|node| view.below(node));
     read.filter(|inner| view.kind(*inner) == "identifier").collect()
-}
-
-pub fn within(view: &View, outer: u32, inner: u32) -> bool {
-    let (outer, inner) = (&view.nodes[outer as usize], &view.nodes[inner as usize]);
-    outer.start <= inner.start && inner.end <= outer.end
 }
 
 pub fn varies(view: &View, around: u32, node: u32) -> bool {

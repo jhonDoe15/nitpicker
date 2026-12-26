@@ -113,9 +113,10 @@ pub fn check(context: &mut Context) {
         let Some(pass) = single_pass(*only) else { continue };
         if !reads_name(pass, &name) && !writes_files(scopes, pass) && !repeated_again(*only, declarator) {
             found.push((declarator, format!(
-                "Every input is read into `{name}` before the one pass over it, so all of them sit in memory at once and peak memory \
-                 grows with the number of inputs. Read and handle one input at a time (read, handle and drop each in one loop), use a \
-                 bounded pool for parallel reads, or keep only what the pass needs from each input."
+                "Every input is read into `{name}` before the one pass over it, so all of them sit in memory at once \
+                 and peak memory \
+                 grows with the number of inputs. Read and handle one input at a time (read, handle and drop each in \
+                 one loop), use a bounded pool for parallel reads, or keep only what the pass needs from each input."
             )));
         }
     }

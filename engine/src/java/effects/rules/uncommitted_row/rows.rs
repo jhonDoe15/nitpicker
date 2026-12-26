@@ -8,7 +8,7 @@ use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::annotations::{self, Annotated};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
-use crate::java::effects::kinds::summaries::Call;
+use crate::java::effects::kinds::targets::Call;
 use crate::java::effects::races::repositories::Repositories;
 use crate::java::effects::scopes::{TRANSACTIONAL, annotated};
 use crate::java::effects::stale::bulk::{ENTITY, ID};

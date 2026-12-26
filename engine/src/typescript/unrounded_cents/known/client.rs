@@ -1,6 +1,5 @@
 use super::Known;
 use crate::typescript::support::nodes::Nodes;
-use crate::typescript::unrounded_cents::flow::callee;
 use crate::typescript::unrounded_cents::known::schema::key_name;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, AssignmentTarget, Expression, IdentifierReference, Statement, TSType, TSTypeAnnotation};
@@ -222,4 +221,18 @@ pub fn amount_field(service: &str, name: &str, parent: Option<&str>) -> bool {
 
 fn is_money(object: &str) -> bool {
     object.ends_with("Money") || object.ends_with("_money")
+}
+
+pub fn callee<'b>(expression: &'b Expression<'b>) -> Option<(Option<&'b str>, &'b str)> {
+    match expression.without_parentheses() {
+        Expression::Identifier(name) => Some((None, name.name.as_str())),
+        Expression::StaticMemberExpression(member) => {
+            let object = match member.object.without_parentheses() {
+                Expression::Identifier(object) => Some(object.name.as_str()),
+                _ => Some(""),
+            };
+            Some((object, member.property.name.as_str()))
+        }
+        _ => None,
+    }
 }

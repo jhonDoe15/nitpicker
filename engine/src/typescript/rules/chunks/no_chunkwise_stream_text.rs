@@ -11,7 +11,8 @@ const RULE: &str = "no-chunkwise-stream-text";
 
 fn collected(target: &str) -> String {
     format!(
-        "`{target}` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep \
+        "`{target}` collects stream chunks as text one at a time, so a multibyte character split across two chunks is \
+         corrupted. Keep \
          the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call \
          `setEncoding(\"utf8\")` on the stream first."
     )
@@ -22,8 +23,8 @@ const DECODED: &str = "This `decode` call decodes one chunk on its own, so a mul
 fn matched(method: &str) -> String {
     format!(
         "`{method}` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk \
-         together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to \
-         join them once."
+         together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a \
+         list to join them once."
     )
 }
 

@@ -1,10 +1,10 @@
 use crate::rust::rules::crates::model_of;
 use crate::rust::rules::methods;
-use crate::rust::rules::per_item::batch::{varies, within};
+use crate::rust::rules::per_item::batch::varies;
 use crate::rust::rules::per_item::graph::called;
 use crate::rust::rules::per_item::queries::library;
 use crate::rust::rules::per_item::shape::deferred::in_package;
-use crate::rust::rules::per_item::shape::walked;
+use crate::rust::rules::per_item::shape::{walked, within};
 use crate::rust::rules::support::{View, arguments, callee, calls, outer_function, receiver};
 
 const ONE_OFF: &[&str] = &[

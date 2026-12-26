@@ -69,7 +69,8 @@ const INPUTS: &[&str] = &[
 /// from the request.
 const PLAY_CONTROLLER: &str = "play.mvc.Controller";
 
-/// Whether one of the annotations, by full name, is listed; a name the run cannot resolve is matched by its simple name.
+/// Whether one of the annotations, by full name, is listed; a name the run cannot resolve is matched by its simple
+/// name.
 fn listed(annotations: &[String], names: &[&str]) -> bool {
     annotations.iter().any(|written| {
         if written.contains('.') {

@@ -115,7 +115,10 @@ pub fn flogger_log_with_cause(context: &Context, clause: Node) {
     let mut used = false;
     crate::engine::source::walk(block, |part| {
         if part.kind() == "identifier" && !used && context.text(part) == context.text(name) && is_use(part) {
-            used = matches!(declaration(context.resolver, scopes, part, context.text(name)), Some(Found::Local(found)) if found.id() == parameter.id());
+            used = matches!(
+                declaration(context.resolver, scopes, part, context.text(name)),
+                Some(Found::Local(found)) if found.id() == parameter.id()
+            );
         }
     });
     if used {

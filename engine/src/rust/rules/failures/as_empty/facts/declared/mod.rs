@@ -3,7 +3,6 @@ mod saving;
 use super::unique::made_tables;
 use super::{Declared, Key};
 use crate::rust::rules::failures::as_empty::calls::store_of;
-use crate::rust::rules::failures::as_empty::harms::is_harmless;
 use crate::rust::rules::per_item::graph::declared;
 use crate::rust::rules::support::{View, callee};
 use saving::only_inserts;
@@ -68,3 +67,39 @@ pub fn declaration_of(view: &View, function: u32) -> Option<Declared> {
         allows_duplicates: is_harmless(text) || REFUSED.iter().any(|sign| lower.contains(sign)),
     })
 }
+
+pub fn is_harmless(text: &str) -> bool {
+    let text = text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    HARMLESS.iter().any(|sign| text.contains(sign))
+}
+
+const HARMLESS: &[&str] = &[
+    "on conflict",
+    "on_conflict",
+    "do_nothing",
+    "insert ignore",
+    "insert or ignore",
+    "insert or replace",
+    "insert_or_ignore",
+    "replace into",
+    "on duplicate key",
+    "where not exists",
+    "if not exists",
+    "merge into",
+    "upsert",
+    "if_not_exists",
+    "or_create",
+    "or_insert",
+    "idempoten",
+    "or_ignore",
+    "or_merge",
+    "or_update",
+    "or_replace",
+    "or_get",
+    "if_absent",
+    "if_missing",
+];

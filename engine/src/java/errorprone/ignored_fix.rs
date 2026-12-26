@@ -184,7 +184,8 @@ fn assignable_past(context: &Context, at: Node, from: &Type, to: &Type, replaced
             return to.name() == "java.lang.Object";
         }
         replaced.push(name.clone());
-        // A variable that no declaration around the call names is the callee's own: javac infers it, usually to its bound.
+        // A variable that no declaration around the call names is the callee's own: javac infers it, usually to its
+        // bound.
         let Some(declared) = crate::java::types::scope::type_parameter(context.file, at, name) else {
             return false;
         };
@@ -467,7 +468,14 @@ fn call_site_fixes(context: &Context, call: Node) -> Vec<Fix> {
         };
         let from = kept.as_ref().unwrap_or(result);
         // A result typed by the callee's own type parameter is inferred by javac, never the receiver's variable of that name.
-        let own = matches!(from, Type::Variable(name) if context.resolver.resolve_call(call).is_some_and(|resolved| resolved.method.type_parameters.contains(name)));
+        let own = matches!(
+            from,
+            Type::Variable(name)
+                if context
+                    .resolver
+                    .resolve_call(call)
+                    .is_some_and(|resolved| resolved.method.type_parameters.contains(name))
+        );
         if !own && assignable(context, call, from, &held) {
             fixes.push(Fix::new().insert(call.start_byte(), format!("{root_text} = ")));
         }

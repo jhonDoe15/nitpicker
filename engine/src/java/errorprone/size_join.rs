@@ -62,7 +62,10 @@ pub fn string_join(context: &Context, node: Node) {
     let replacement = match args.as_slice() {
         [_] => "\"\"".to_string(),
         [_, second] => {
-            let is_text = matches!(context.resolver.type_of(*second), Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, "java.lang.CharSequence"));
+            let is_text = matches!(
+                context.resolver.type_of(*second),
+                Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, "java.lang.CharSequence")
+            );
             if !is_text {
                 return;
             }

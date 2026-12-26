@@ -60,7 +60,11 @@ fn is_process_import(context: &Context, step: &Expression) -> bool {
     ) {
         return false;
     }
-    matches!(nodes.parent_kind(declared), AstKind::ImportDeclaration(import) if !import.import_kind.is_type() && import.source.value.as_str().is_some_and(is_process_module))
+    matches!(
+        nodes.parent_kind(declared),
+        AstKind::ImportDeclaration(import)
+            if !import.import_kind.is_type() && import.source.value.as_str().is_some_and(is_process_module)
+    )
 }
 
 fn is_module_load(step: &Expression) -> bool {

@@ -174,7 +174,8 @@ fn redundant_alt(run: &mut Run, tag: &Tag) -> Checked {
         && visible
         && has_redundant_word(&text)
     {
-        let message = "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use \
+        let message = "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need \
+                       to use \
                        the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.";
         run.report("jsx-a11y/img-redundant-alt", tag.node, message.into());
     }
@@ -186,8 +187,8 @@ fn ambiguous_text(run: &mut Run, tag: &Tag) -> Checked {
         return Ok(());
     }
     let message = format!(
-        "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"{}\" are ambiguous and do \
-         not provide enough context.",
+        "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"{}\" are \
+         ambiguous and do not provide enough context.",
         AMBIGUOUS.join("\", \"")
     );
     run.report("jsx-a11y/anchor-ambiguous-text", tag.node, message);
@@ -242,9 +243,10 @@ fn anchor_valid(run: &mut Run, tag: &Tag) -> Checked {
                 prefer_button
             } else {
                 format!(
-                    "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href \
-                     value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with \
-                     appropriate styles. {DOCS}"
+                    "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, \
+                     navigable address as the href \
+                     value. If you cannot provide an href, but still need the element to resemble a link, use a button \
+                     and change it with appropriate styles. {DOCS}"
                 )
             };
             run.report("jsx-a11y/anchor-is-valid", tag.node, message);
@@ -258,9 +260,10 @@ fn anchor_valid(run: &mut Run, tag: &Tag) -> Checked {
         prefer_button
     } else {
         format!(
-            "The href attribute requires a valid value to be accessible. Provide a valid, navigable address as the href value. If you \
-             cannot provide a valid href, but still need the element to resemble a link, use a button and change it with appropriate \
-             styles. {DOCS}"
+            "The href attribute requires a valid value to be accessible. Provide a valid, navigable address as the \
+             href value. If you \
+             cannot provide a valid href, but still need the element to resemble a link, use a button and change it \
+             with appropriate styles. {DOCS}"
         )
     };
     run.report("jsx-a11y/anchor-is-valid", tag.node, message);

@@ -5,7 +5,8 @@ use crate::engine::nodes::java_kinds::Tag;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
-/// Where the checked types sit: the class that declares the method, the type argument of it that the argument must fit, the name and the parameters.
+/// Where the checked types sit: the class that declares the method, the type argument of it that the argument must fit,
+/// the name and the parameters.
 const DIRECT: &[(&str, usize, &str, &[&str])] = &[
     ("java.util.Collection", 0, "contains", &["java.lang.Object"]),
     ("java.util.Collection", 0, "remove", &["java.lang.Object"]),

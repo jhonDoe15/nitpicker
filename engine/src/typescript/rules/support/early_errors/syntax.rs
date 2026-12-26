@@ -366,7 +366,10 @@ impl<'a> Visit<'a> for Check<'_> {
     }
 
     fn visit_ts_type_predicate(&mut self, it: &TSTypePredicate<'a>) {
-        self.refused |= matches!(&it.parameter_name, TSTypePredicateName::Identifier(name) if RESERVED.contains(&name.name.as_str()));
+        self.refused |= matches!(
+            &it.parameter_name,
+            TSTypePredicateName::Identifier(name) if RESERVED.contains(&name.name.as_str())
+        );
         walk::walk_ts_type_predicate(self, it);
     }
 
@@ -403,8 +406,15 @@ impl<'a> Visit<'a> for Check<'_> {
     }
 
     fn visit_for_in_statement(&mut self, it: &ForInStatement<'a>) {
-        self.refused |= matches!(&it.left, ForStatementLeft::VariableDeclaration(declaration) if declaration.declarations.iter().any(|declarator| declarator.init.is_some()));
-        self.refused |= matches!(&it.left, ForStatementLeft::AssignmentTargetIdentifier(name) if name.name == "let" || name.name == "await");
+        self.refused |= matches!(
+            &it.left,
+            ForStatementLeft::VariableDeclaration(declaration)
+                if declaration.declarations.iter().any(|declarator| declarator.init.is_some())
+        );
+        self.refused |= matches!(
+            &it.left,
+            ForStatementLeft::AssignmentTargetIdentifier(name) if name.name == "let" || name.name == "await"
+        );
         walk::walk_for_in_statement(self, it);
     }
 

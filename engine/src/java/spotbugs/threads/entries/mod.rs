@@ -253,7 +253,8 @@ struct Scan {
 
 thread_local! {
     /// The scans of the file being checked, by top-level class node.
-    static SCANS: RefCell<((u64, String, usize), HashMap<usize, Rc<Scan>>)> = RefCell::new(((u64::MAX, String::new(), 0), HashMap::new()));
+    static SCANS: RefCell<((u64, String, usize), HashMap<usize, Rc<Scan>>)> =
+        RefCell::new(((u64::MAX, String::new(), 0), HashMap::new()));
 }
 
 impl Scan {

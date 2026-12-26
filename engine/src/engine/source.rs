@@ -76,7 +76,8 @@ pub struct Token {
 }
 
 /// A source file's text as PMD and Checkstyle read it (both decode with the JDK, `super::encoding::decode_utf8`): no
-/// byte order mark, bytes that are not UTF-8 become U+FFFD and every line break becomes `\n`. PMD 7.16.0 then counts lines as if the mark were still there (#2164); the engine reports the true place.
+/// byte order mark, bytes that are not UTF-8 become U+FFFD and every line break becomes `\n`. PMD 7.16.0 then counts
+/// lines as if the mark were still there (#2164); the engine reports the true place.
 pub fn read_text(path: &std::path::Path) -> Option<String> {
     read_source(path, None).map(|(text, _)| text)
 }

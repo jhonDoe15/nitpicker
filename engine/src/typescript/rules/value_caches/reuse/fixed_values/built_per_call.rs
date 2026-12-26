@@ -8,7 +8,7 @@ use crate::typescript::rules::react::is_function;
 use crate::typescript::rules::runtime::sync_apis::contexts::is_startup_function;
 use crate::typescript::rules::security_values::member_name;
 use crate::typescript::rules::support::nodes::is_called;
-use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use std::collections::{HashMap, HashSet};
 
@@ -93,7 +93,7 @@ fn owned_by(scopes: &Scopes, callee: Option<Node>, names: &HashSet<String>) -> b
     scopes
         .declared_named(callee)
         .and_then(|symbol| scopes.scope_of(symbol))
-        .is_none_or(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global))
+        .is_none_or(|(kind, _)| kind.is_top_level())
 }
 
 fn namespaced(scopes: &Scopes, callee: Option<Node>, bindings: &Bindings) -> bool {

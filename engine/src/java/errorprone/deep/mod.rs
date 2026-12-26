@@ -42,7 +42,8 @@ enum Hit {
     None,
     /// At a position, with the index of the slot.
     At(usize, usize),
-    /// At a made-up tree without a position: Error Prone reports the file without a line, which the engine leaves to it.
+    /// At a made-up tree without a position: Error Prone reports the file without a line, which the engine leaves to
+    /// it.
     Nowhere,
     /// The engine cannot tell whether a made-up tree reaches that deep.
     Unsure,

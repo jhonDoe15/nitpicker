@@ -56,7 +56,8 @@ fn selects_objects(context: &Context, node: Node) -> bool {
             .is_some_and(|info| info.enum_constants.is_none())
 }
 
-/// Whether javac lays the switch out as a table with holes: the holes jump to the default, so SpotBugs counts it as a case.
+/// Whether javac lays the switch out as a table with holes: the holes jump to the default, so SpotBugs counts it as a
+/// case.
 fn table_gaps(context: &Context, node: Node, groups: &[Node]) -> bool {
     let numeric = match node
         .child_by_field_name("condition")

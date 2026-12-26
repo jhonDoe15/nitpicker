@@ -3,12 +3,12 @@
 pub mod json_text;
 pub mod single_pass;
 
+use crate::typescript::rules::naming::forms::CONSTANT_NAME;
 use crate::typescript::rules::patterns::syntax::unwrapped;
 use crate::typescript::rules::security_values::{resolve_constant, variable_of};
 use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::urls::values::CONSTANT_NAME;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;

@@ -117,7 +117,8 @@ impl<'t> Check<'_, 't> {
     }
 
     /// The parameter types of the function type a method reference stands for. When it is the argument of a generic
-    /// method, the type parameters of that method that nothing else decides stand for their bounds, as javac infers them.
+    /// method, the type parameters of that method that nothing else decides stand for their bounds, as javac infers
+    /// them.
     fn descriptor(&self) -> Option<Vec<Type>> {
         let expected = self.printing.expected(self.node)?;
         let (parameters, _) = self.printing.function_type(&expected)?;

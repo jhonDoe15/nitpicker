@@ -58,7 +58,10 @@ fn names_subclass(context: &Context, object: Node, owner: &str) -> bool {
         && !context.resolver.is_variable(object, context.text(object));
     !variable
         && matches!(object.kind(), "identifier" | "field_access" | "scoped_identifier")
-        && matches!(context.resolver.receiver(object), Some(Receiver::Static(class)) if context.resolver.index.is_subtype(&class, owner))
+        && matches!(
+            context.resolver.receiver(object),
+            Some(Receiver::Static(class)) if context.resolver.index.is_subtype(&class, owner)
+        )
 }
 
 fn declares_variable(context: &Context, scope: Node, name: &str) -> bool {

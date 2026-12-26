@@ -69,7 +69,8 @@ fn is_reading(view: &View, value: u32) -> bool {
     }
 }
 
-/// A reading kept as a start is timed wherever it goes. An `.elapsed()` on anything counts: the reading it measures from may be kept anywhere.
+/// A reading kept as a start is timed wherever it goes. An `.elapsed()` on anything counts: the reading it measures
+/// from may be kept anywhere.
 pub fn measures(view: &View, impls: &[u32]) -> bool {
     let mut names = HashSet::new();
     for block in impls {

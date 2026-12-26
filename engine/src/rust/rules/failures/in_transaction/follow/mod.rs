@@ -20,6 +20,12 @@ pub enum Value {
     Handed,
 }
 
+impl Value {
+    pub fn is_plain(self) -> bool {
+        matches!(self, Value::Default | Value::Flag | Value::Handed)
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Choice {
     pub failed: Vec<Option<u32>>,

@@ -157,7 +157,11 @@ impl<'a> Walker<'_, 'a> {
         });
         let text = matches!(&selector, Some(Type::Class(name, _)) if name == "java.lang.String");
         let plain = matches!(&selector, Some(Type::Primitive(_)))
-            || matches!(&selector, Some(Type::Class(name, _)) if self.context.resolver.index.get(name).is_some_and(|info| info.enum_constants.is_some()));
+            || matches!(
+                &selector,
+                Some(Type::Class(name, _))
+                    if self.context.resolver.index.get(name).is_some_and(|info| info.enum_constants.is_some())
+            );
         if text || patterns || !plain && selector.is_some() && !boxed(selector.as_ref()) {
             let temps = self.hide(2);
             for slot in &temps {

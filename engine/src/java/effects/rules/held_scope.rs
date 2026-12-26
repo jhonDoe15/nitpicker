@@ -1,8 +1,9 @@
 //! `rules/HeldScope.java`: `RemoteCallInTransaction` and `RemoteCallUnderLock`, a remote call made while a
 //! transaction that touches the database, or a lock, is held.
 use crate::java::effects::flow::program::Program;
-use crate::java::effects::kinds::summaries::{Call, Summaries};
+use crate::java::effects::kinds::summaries::Summaries;
 use crate::java::effects::kinds::table::{DATABASE, REMOTE};
+use crate::java::effects::kinds::targets::Call;
 use crate::java::effects::report::Report;
 use crate::java::effects::scopes::{Scope, Scopes};
 use std::rc::Rc;

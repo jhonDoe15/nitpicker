@@ -76,7 +76,8 @@ pub fn reported(text: &str, matched: bool) -> bool {
     vulnerable(text) && !(hardened() && linear)
 }
 
-/// The text as FindSecBugs prints it in the message and lists it with the finding: backslashes doubled and line feeds written as `\n`.
+/// The text as FindSecBugs prints it in the message and lists it with the finding: backslashes doubled and line feeds
+/// written as `\n`.
 fn shown(text: &str) -> String {
     text.replace('\\', "\\\\").replace('\n', "\\n")
 }

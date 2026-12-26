@@ -1,6 +1,6 @@
 //! `date-uses.mts`: how the value of a node is used as a calendar date a person sees or enters.
+use crate::typescript::rules::react::effects::callee_name;
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
-use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::nodes::plain_callee_name;
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -21,18 +21,6 @@ const PASS_THROUGH: [&str; 6] = [
     "TSSatisfiesExpression",
     "TSNonNullExpression",
 ];
-
-/// `calleeNameOf` of `syntax-views.mts`.
-fn callee_name_of(callee: Node) -> Option<String> {
-    if callee.is("Identifier") {
-        return name_of(Some(callee));
-    }
-    if callee.is("MemberExpression") && !callee.flag("computed") {
-        name_of(callee.node("property"))
-    } else {
-        None
-    }
-}
 
 /// `/(?:^d|D)ate$/u`
 fn is_date_name(name: &str) -> bool {
@@ -74,7 +62,7 @@ fn state_use(node: Node, parent: Node) -> Option<Use> {
         && parent.nodes("arguments").contains(&node)
         && parent
             .node("callee")
-            .and_then(callee_name_of)
+            .and_then(callee_name)
             .is_some_and(|name| STATE_HOOKS.contains(&name.as_str()));
     hook.then_some(Use::State)
 }
@@ -109,7 +97,7 @@ fn is_lazy_initializer(node: Node, parent: Node) -> bool {
         && parent.node("body") == Some(node)
         && parent.list("params").is_empty()
         && call.list("arguments").first().copied().flatten() == Some(parent)
-        && call.node("callee").and_then(callee_name_of).as_deref() == Some("useState")
+        && call.node("callee").and_then(callee_name).as_deref() == Some("useState")
 }
 
 fn passes(node: Node, parent: Node) -> bool {

@@ -1,5 +1,6 @@
-use crate::rust::rules::per_item::batch::{self, sql, within};
+use crate::rust::rules::per_item::batch::{self, sql};
 use crate::rust::rules::per_item::queries::library;
+use crate::rust::rules::per_item::shape::within;
 use crate::rust::rules::support::{View, calls, declaration};
 
 const LOCKS: &[&str] = &[

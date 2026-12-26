@@ -332,7 +332,8 @@ enum Variable {
     Parameter,
 }
 
-/// A parameter that keeps the name the method it overrides gave it, or whose overridden method has no names to compare with.
+/// A parameter that keeps the name the method it overrides gave it, or whose overridden method has no names to compare
+/// with.
 fn named_by_super(context: &Context, parameter: Node, name: &str) -> bool {
     let Some(method) = parent(parameter)
         .and_then(parent)

@@ -146,7 +146,13 @@ fn rsa(context: &Context, node: Node) -> bool {
     };
     let named = matches!(&parameters[..], [one] if one == "java.lang.String")
         || matches!(&parameters[..], [one, two] if one == "java.lang.String" && two == "java.lang.String");
-    named && arguments(node).first().is_some_and(|first| matches!(held(context, *first), Held::Text(text) if text.get(..3).is_some_and(|start| start.eq_ignore_ascii_case("RSA"))))
+    named
+        && arguments(node).first().is_some_and(|first| {
+            matches!(
+                held(context, *first),
+                Held::Text(text) if text.get(..3).is_some_and(|start| start.eq_ignore_ascii_case("RSA"))
+            )
+        })
 }
 
 fn blowfish(context: &Context, node: Node) -> bool {

@@ -4,7 +4,7 @@ use super::close::closers_of;
 use crate::typescript::rules::runtime::catch_names::defs_of;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in};
 use crate::typescript::rules::support::nodes::unwrap_expression;
-use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 pub struct CloseScope<'v> {
@@ -74,7 +74,7 @@ fn container_of<'v>(scopes: &Scopes<'_, 'v>, expression: Node<'v>) -> Option<Nod
     let declared = defs_of(scopes, variable)
         .iter()
         .all(|definition| definition.kind == DefKind::Variable);
-    (declared && matches!(kind, ScopeKind::Function | ScopeKind::Module | ScopeKind::Global)).then_some(block)
+    (declared && kind.is_lasting()).then_some(block)
 }
 
 pub fn close_scope<'v>(scopes: &Scopes<'_, 'v>, expression: Node<'v>) -> Option<CloseScope<'v>> {

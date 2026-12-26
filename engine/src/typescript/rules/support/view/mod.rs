@@ -28,6 +28,12 @@ pub enum Value {
     List(u32, u32),
 }
 
+impl Value {
+    pub fn is_text_or_number(self) -> bool {
+        matches!(self, Value::Text(..) | Value::Number(_))
+    }
+}
+
 pub struct View {
     table: Table,
     /// Where the file keeps a lone surrogate half that a string holds.

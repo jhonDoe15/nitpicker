@@ -1,7 +1,6 @@
 //! `generic-names`: whether a file, folder or type name ends in a word that says nothing (utils, helpers, common,
 //! misc, a manager that is not one of the accepted roles), after a trailing wrapper word such as `functions`.
-use regex::Regex;
-use std::sync::LazyLock;
+use super::forms::spaced_words;
 
 const GENERIC_WORDS: &[&str] = &[
     "util",
@@ -40,13 +39,8 @@ const CONTAINER_WORDS: &[&str] = &[
 ];
 const MANAGER_WORDS: &[&str] = &["manager", "managers"];
 
-static LOWER_UPPER: LazyLock<Regex> = LazyLock::new(|| Regex::new("([a-z0-9])([A-Z])").expect("pattern"));
-static CAPITALS: LazyLock<Regex> = LazyLock::new(|| Regex::new("([A-Z]+)([A-Z][a-z])").expect("pattern"));
-
 fn name_words(name: &str) -> Vec<String> {
-    let spaced = LOWER_UPPER.replace_all(name, "$1 $2");
-    let spaced = CAPITALS.replace_all(&spaced, "$1 $2");
-    spaced
+    spaced_words(name)
         .split(|character: char| !character.is_ascii_alphanumeric())
         .map(|word| {
             word.to_ascii_lowercase()

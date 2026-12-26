@@ -125,7 +125,10 @@ pub(super) fn is_variable_use(identifier: Node) -> bool {
 }
 
 fn enum_type(context: &Context, kind: &Type) -> bool {
-    matches!(kind, Type::Class(class, _) if context.resolver.index.get(class).is_some_and(|info| info.enum_constants.is_some()))
+    matches!(
+        kind,
+        Type::Class(class, _) if context.resolver.index.get(class).is_some_and(|info| info.enum_constants.is_some())
+    )
 }
 
 /// `SwitchUtils.noReadsOfVariable`: no use of the name inside the switch except as the whole target of a plain `=`.

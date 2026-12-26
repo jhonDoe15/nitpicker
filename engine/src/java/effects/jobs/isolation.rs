@@ -3,8 +3,9 @@ use crate::java::bytecode::code::opcodes::{ATHROW, GOTO, IRETURN, RETURN};
 use crate::java::effects::flow::loops::Loop;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
-use crate::java::effects::kinds::summaries::{Call, Summaries};
+use crate::java::effects::kinds::summaries::Summaries;
 use crate::java::effects::kinds::table::{DATABASE, REMOTE};
+use crate::java::effects::kinds::targets::Call;
 use std::rc::Rc;
 
 pub struct Isolation<'a> {

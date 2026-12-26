@@ -116,8 +116,8 @@ fn scope(run: &mut Run, node: Node, tag: &Tag) -> Checked {
 fn access_key(run: &mut Run, tag: &Tag) -> Checked {
     let prop = get_prop(&tag.attributes, "accesskey")?;
     if prop.is_some() && prop_value(prop)?.truthy() {
-        let message = "No access key attribute allowed. Inconsistencies between keyboard shortcuts and keyboard commands used \
-                       by screen readers and keyboard-only users create a11y complications.";
+        let message = "No access key attribute allowed. Inconsistencies between keyboard shortcuts and keyboard \
+                       commands used by screen readers and keyboard-only users create a11y complications.";
         run.report("jsx-a11y/no-access-key", tag.node, message.into());
     }
     Ok(())

@@ -83,7 +83,10 @@ fn only_filled(context: &Context, class: &str, field: &Field) -> bool {
         let assigned = holder.is_some_and(|holder| {
             holder.kind() == "assignment_expression" && holder.child_by_field_name("left") == Some(used)
         });
-        let same = matches!(context.resolver.binding(node, &field.name), Some(Binding::Field(_, owner, _)) if owner.name == class);
+        let same = matches!(
+            context.resolver.binding(node, &field.name),
+            Some(Binding::Field(_, owner, _)) if owner.name == class
+        );
         let read = holder.is_some_and(|holder| {
             holder.kind() == "method_invocation"
                 && holder.child_by_field_name("object") == Some(used)

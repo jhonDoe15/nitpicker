@@ -9,11 +9,14 @@ use super::rule::Rule;
 use crate::custom::plugin::host::{Lines, Tree};
 use crate::custom::plugin::rules::Session;
 use crate::engine::finding::Finding;
+use crate::engine::request::cache::Kept;
 use crate::engine::source::SourceFile;
 use crate::java::pmd::tree::{PmdTree, ROOT, Value};
 use crate::java::pmd::xpath::eval::Machine;
 use crate::java::pmd::xpath::parse::{Expr, Parser};
 use pattern::Pat;
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -76,7 +79,7 @@ pub struct Rules {
 }
 
 thread_local! {
-    static COMPILED: std::cell::RefCell<crate::engine::request::cache::Kept<Option<std::rc::Rc<Rules>>>> = const { std::cell::RefCell::new(crate::engine::request::cache::Kept::new()) };
+    static COMPILED: RefCell<Kept<Option<Rc<Rules>>>> = const { RefCell::new(Kept::new()) };
 }
 
 fn convert(matcher: &Matcher, names: &[String], queries: &mut Vec<Expr>) -> M {
@@ -224,13 +227,13 @@ fn roots_of(root: Option<std::path::PathBuf>) -> Vec<std::path::PathBuf> {
     roots
 }
 
-fn compiled(active: &Active) -> std::rc::Rc<Rules> {
+fn compiled(active: &Active) -> Rc<Rules> {
     COMPILED.with(|slot| {
         crate::engine::request::cache::for_request(slot, active.id)
             .get_or_insert_with(|| {
                 let mut queries = Vec::new();
                 let rules = active.rules.iter().map(|rule| compile(rule, &mut queries)).collect();
-                std::rc::Rc::new(Rules { rules, queries })
+                Rc::new(Rules { rules, queries })
             })
             .clone()
     })

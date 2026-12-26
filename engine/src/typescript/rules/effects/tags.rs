@@ -3,6 +3,7 @@
 //! would repeat).
 use super::packages::{IoKind, deduplication_key, is_cache_package};
 use super::views::{Argument, CallView, Literal};
+use crate::typescript::rules::naming::forms::spaced_words;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -76,8 +77,6 @@ pub const STRING_STEPS: [&str; 12] = [
     "normalize",
 ];
 
-static LOWER_UPPER: LazyLock<Regex> = LazyLock::new(|| Regex::new("([a-z0-9])([A-Z])").unwrap());
-static UPPER_RUN: LazyLock<Regex> = LazyLock::new(|| Regex::new("([A-Z]+)([A-Z][a-z])").unwrap());
 static NOT_WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new("[^A-Za-z0-9]+").unwrap());
 static WRITE_COMMAND: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:Put|Update|Delete|BatchWrite|TransactWrite)(?:Item|Items)?Command$").unwrap());
@@ -122,8 +121,7 @@ fn statement(body: &str) -> Regex {
 
 /// `wordsOf`: the lower-case words of a camelCase, PascalCase or snake_case name.
 pub fn words_of(name: &str) -> Vec<String> {
-    let spaced = LOWER_UPPER.replace_all(name, "$1 $2");
-    let spaced = UPPER_RUN.replace_all(&spaced, "$1 $2");
+    let spaced = spaced_words(name);
     NOT_WORD
         .split(&spaced)
         .filter(|word| !word.is_empty())

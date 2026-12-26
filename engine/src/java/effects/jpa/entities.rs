@@ -120,7 +120,8 @@ impl<'a> Entities<'a> {
         if descriptor::argument_count(desc) > 0 {
             return None;
         }
-        self.lineage(owner)
+        self.index
+            .lineage(owner)
             .iter()
             .find_map(|kind| self.relations.get(kind).and_then(|known| known.get(getter)))
     }
@@ -131,7 +132,7 @@ impl<'a> Entities<'a> {
                 .get(kind)
                 .is_some_and(|known| known.iter().any(|it| it == getter))
         };
-        self.lineage(owner).iter().any(has)
+        self.index.lineage(owner).iter().any(has)
     }
 
     pub fn graph(&self, name: &str) -> &[String] {
@@ -140,13 +141,6 @@ impl<'a> Entities<'a> {
 
     pub fn named_query(&self, name: &str) -> Option<&str> {
         self.named_queries.get(name).map(String::as_str)
-    }
-
-    fn lineage(&self, owner: &str) -> Vec<String> {
-        let ancestors = self.index.ancestors(owner);
-        std::iter::once(owner.to_string())
-            .chain(ancestors.order.iter().map(ToString::to_string))
-            .collect()
     }
 
     fn read(&mut self, class: &crate::java::bytecode::class::ClassFile) {

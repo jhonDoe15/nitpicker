@@ -187,7 +187,8 @@ fn field_can_be_final_leaves_fields_tests_set_reflectively_alone() {
 }
 
 /// A real clock read that only fills a fixture or is read back unchanged does not make a test depend on when it runs
-/// (#4277). Still reported: a read an assertion compares with what the subject computed, directly or through a variable.
+/// (#4277). Still reported: a read an assertion compares with what the subject computed, directly or through a
+/// variable.
 #[test]
 fn real_clock_in_test_reports_only_compared_reads() {
     assert_eq!(
@@ -202,8 +203,8 @@ fn real_clock_in_test_reports_only_compared_reads() {
 }
 
 /// A `volatile` bean field every write of which is a plain store is a visible concurrency choice and is not reported
-/// (#4132). Still reported: a `volatile` field updated with `++`, from its own value or check-then-set outside a lock, and a non-final
-/// atomic, which can be `final`.
+/// (#4132). Still reported: a `volatile` field updated with `++`, from its own value or check-then-set outside a lock,
+/// and a non-final atomic, which can be `final`.
 #[test]
 fn spring_immutable_beans_leaves_plain_volatile_stores_alone() {
     assert_eq!(
@@ -212,9 +213,9 @@ fn spring_immutable_beans_leaves_plain_volatile_stores_alone() {
     );
 }
 
-/// A bean made anew for each use, request, session, step or job is not shared between callers, so its fields may change.
-/// `SpringBeanCollectionState` leaves the same classes alone. A scope the project defines itself is left alone too.
-/// Still reported: every way to say singleton, and a `static` field of a bean of any scope.
+/// A bean made anew for each use, request, session, step or job is not shared between callers, so its fields may
+/// change. `SpringBeanCollectionState` leaves the same classes alone. A scope the project defines itself is left alone
+/// too. Still reported: every way to say singleton, and a `static` field of a bean of any scope.
 #[test]
 fn spring_immutable_beans_leaves_beans_that_are_not_shared_alone() {
     let shared = [12, 20, 28, 36, 44, 52].map(|line| format!("Shared.java:{line}"));
@@ -320,8 +321,9 @@ fn spring_bean_collection_state_places_helpers_and_stream_steps() {
 }
 
 /// A get-then-set on an atomic in a hook that runs once, on one thread, when the application has started (a runner, a
-/// Play plugin's start hooks, a private helper only they call) is not reported (#4059). Still reported: the same check in
-/// a per-request method, in `@PostConstruct` (a scoped bean runs it once per instance) and in a lambda a thread runs.
+/// Play plugin's start hooks, a private helper only they call) is not reported (#4059). Still reported: the same check
+/// in a per-request method, in `@PostConstruct` (a scoped bean runs it once per instance) and in a lambda a thread
+/// runs.
 #[test]
 fn atomic_get_then_set_leaves_start_up_hooks_alone() {
     assert_eq!(
@@ -448,8 +450,8 @@ fn call_kind_answers_for_jdk_and_library_callees() {
     assert_eq!(query("none"), ["Calls.java:15"]);
 }
 
-/// A factory or builder call on a type the kind table covers is not a database or HTTP call in a loop, whatever the type
-/// is named; a type the table does not know keeps the answer of its name.
+/// A factory or builder call on a type the kind table covers is not a database or HTTP call in a loop, whatever the
+/// type is named; a type the table does not know keeps the answer of its name.
 #[test]
 fn io_call_in_loop_asks_the_kind_table_about_library_callees() {
     let found = lines_with_classpath("call-kinds", "IoCallInLoop", rule("IoCallInLoop"));

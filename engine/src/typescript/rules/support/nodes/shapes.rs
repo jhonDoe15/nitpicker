@@ -105,3 +105,9 @@ pub fn walk_through<'v>(root: Node<'v>, enters: impl Fn(Node<'v>) -> bool) -> Ve
     }
     found
 }
+
+pub fn logical_operands<'v>(root: Node<'v>, operator: &str) -> Vec<Node<'v>> {
+    joined_parts(root, |part| {
+        part.is("LogicalExpression") && part.text("operator").as_deref() == Some(operator)
+    })
+}

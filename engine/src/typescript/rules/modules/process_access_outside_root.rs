@@ -101,7 +101,8 @@ impl<'a> State<'_, 'a, '_> {
         }
         let target = wrapper_top(self.context, above.id());
         matches!(parent(self.context, target).kind(), AstKind::AssignmentExpression(write)
-            if write.operator == oxc_syntax::operator::AssignmentOperator::Assign && write.left.span() == self.context.semantic.nodes().kind(target).span())
+            if write.operator == oxc_syntax::operator::AssignmentOperator::Assign
+                && write.left.span() == self.context.semantic.nodes().kind(target).span())
     }
 
     /// `isEnvAccess`.

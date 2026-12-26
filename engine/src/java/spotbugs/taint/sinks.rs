@@ -13,7 +13,6 @@ use crate::engine::finding::Finding;
 use crate::engine::source::{children, named_children};
 use crate::java::spotbugs::{Context, place};
 use crate::java::types::expr::Call;
-use crate::java::types::model::Type;
 use std::collections::HashSet;
 use tree_sitter::Node;
 
@@ -126,7 +125,7 @@ fn handed(flow: &Flow, node: Node, call: Option<Call>) -> Vec<Value> {
         && count > 0
         && (values.len() != count || {
             let last = given.last().and_then(|last| flow.context().resolver.type_of(*last));
-            !last.is_some_and(|kind| matches!(kind, Type::Array(_) | Type::Null))
+            !last.is_some_and(|kind| kind.fills_varargs())
         });
     if packed {
         let rest = values.split_off((count - 1).min(values.len()));
@@ -270,7 +269,8 @@ fn check<'a>(
             deciding = Some(receiver(&flow, node)).filter(open);
         }
         let Some(value) = deciding else { continue };
-        // A tainted value handed straight to a header makes no finding; one that reaches the method through a parameter does.
+        // A tainted value handed straight to a header makes no finding; one that reaches the method through a parameter
+        // does.
         if sink.header && value.level == Level::Tainted && value.params & !THIS == 0 {
             continue;
         }

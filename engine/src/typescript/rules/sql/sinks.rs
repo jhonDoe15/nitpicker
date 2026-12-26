@@ -1,7 +1,7 @@
 //! `sql-sinks.mts`: the call a text goes to, a raw-SQL method, a query builder clause or a query call, read from
 //! where the text is written or from the reads of the variable that holds it.
 
-use crate::typescript::rules::queries::sql_sinks::{callee_name, owner_name};
+use crate::typescript::rules::queries::sql_sinks::{callee_name, is_raw_fragment, owner_name};
 use crate::typescript::rules::security_values::{member_name, resolve_constant, unwrapped, variable_of};
 use crate::typescript::rules::support::nodes::assignment_target;
 use crate::typescript::rules::support::scope::Scopes;
@@ -55,8 +55,6 @@ static SQL_CALL_NAME: LazyLock<Regex> = LazyLock::new(|| {
     ))
     .expect("call name")
 });
-static RAW_OWNER: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)^(?:sql|knex)$").expect("raw owner"));
-static LITERAL_OWNER: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)sequelize").expect("literal owner"));
 static BUILDER_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(&format!("^(?:qb|{WORD}*(?:QueryBuilder|queryBuilder|Qb))$")).expect("builder name"));
 
@@ -107,9 +105,7 @@ fn builder_sink<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>, name: Option<&str
         return Some(Sink::Raw);
     }
     let owner = folded(&owner_name(callee).unwrap_or_default());
-    let raw = (name == Some("raw") && RAW_OWNER.is_match(&owner))
-        || (name == Some("literal") && LITERAL_OWNER.is_match(&owner));
-    if raw {
+    if is_raw_fragment(name, &owner) {
         return Some(Sink::Raw);
     }
     let clause = has(&CLAUSE_METHODS, name);

@@ -136,7 +136,8 @@ const STRIPPED_LOG_METHODS: [&str; 10] = [
     "i",
 ];
 
-/// Whether the matched tree or one of its ancestors is a call chain that goes through a log method the optimizer strips.
+/// Whether the matched tree or one of its ancestors is a call chain that goes through a log method the optimizer
+/// strips.
 fn stripped_log_message(context: &Context, matched: Node) -> bool {
     let mut current = Some(matched);
     while let Some(at) = current {

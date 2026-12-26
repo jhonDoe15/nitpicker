@@ -159,7 +159,8 @@ impl Pieces<'_> {
         }
     }
 
-    /// The types in the order of the message: source and target as printed, the second pair when the first prints alike.
+    /// The types in the order of the message: source and target as printed, the second pair when the first prints
+    /// alike.
     fn names(&self, source: &Type, target: &Type) -> (String, String) {
         let (source_name, target_name) = (Self::pretty(source), Self::pretty(target));
         if source_name == target_name {

@@ -21,6 +21,20 @@ pub enum DefKind {
     Other,
 }
 
+impl DefKind {
+    pub fn is_binding(self) -> bool {
+        matches!(self, DefKind::Variable | DefKind::Parameter | DefKind::CatchClause)
+    }
+
+    pub fn is_declaration(self) -> bool {
+        matches!(self, DefKind::Variable | DefKind::FunctionName)
+    }
+
+    pub fn is_variable(self) -> bool {
+        matches!(self, DefKind::Variable | DefKind::Parameter)
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum ScopeKind {
     Global,
@@ -28,6 +42,16 @@ pub enum ScopeKind {
     Function,
     Class,
     Block,
+}
+
+impl ScopeKind {
+    pub fn is_top_level(self) -> bool {
+        matches!(self, ScopeKind::Module | ScopeKind::Global)
+    }
+
+    pub fn is_lasting(self) -> bool {
+        matches!(self, ScopeKind::Function | ScopeKind::Module | ScopeKind::Global)
+    }
 }
 
 pub struct Def<'v> {
@@ -483,6 +507,14 @@ impl<'a, 's> Scopes<'a, 's> {
         found
     }
 
+    pub fn refers_within(&self, symbols: &[SymbolId], node: Node) -> bool {
+        symbols.iter().any(|symbol| {
+            self.references(*symbol)
+                .iter()
+                .any(|reference| node.contains(reference.identifier))
+        })
+    }
+
     /// `variable.references` as the ESLint scope manager lists them: also the names oxc leaves without a reference,
     /// the entity of `import x = name` and the parameter name of a type predicate, as reads in a type.
     pub fn references_with_types(&self, symbol: SymbolId) -> Vec<Reference<'s>> {
@@ -677,8 +709,8 @@ mod tests {
         );
     }
 
-    /// typescript-eslint defines no variable for the first name of a dotted namespace, so the outer or global name stays
-    /// visible to rules; a plain namespace still declares its name.
+    /// typescript-eslint defines no variable for the first name of a dotted namespace, so the outer or global name
+    /// stays visible to rules; a plain namespace still declares its name.
     #[test]
     fn the_first_name_of_a_dotted_namespace_is_not_declared() {
         for head in ["namespace", "declare namespace", "module"] {

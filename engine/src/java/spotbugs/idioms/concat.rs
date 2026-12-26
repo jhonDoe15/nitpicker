@@ -108,7 +108,10 @@ fn appends<'a>(context: &Context<'a>, node: Node<'a>, indy: bool) -> bool {
         _ => return false,
     };
     if left.kind() != "identifier"
-        || !matches!(context.resolver.binding(left, context.text(left)), Some(Binding::Local(Some(kind))) if is_string(Some(kind.clone())))
+        || !matches!(
+            context.resolver.binding(left, context.text(left)),
+            Some(Binding::Local(Some(kind))) if is_string(Some(kind.clone()))
+        )
     {
         return false;
     }
@@ -163,7 +166,10 @@ fn written_out(context: &Context, right: Node, name: &str) -> bool {
     let Some(creation) = at.filter(|creation| creation.kind() == "object_creation_expression") else {
         return false;
     };
-    let builder = matches!(context.resolver.type_of(creation).map(|kind| kind.erased()), Some(Type::Class(class, _)) if class == "java.lang.StringBuilder" || class == "java.lang.StringBuffer");
+    let builder = matches!(
+        context.resolver.type_of(creation).map(|kind| kind.erased()),
+        Some(Type::Class(class, _)) if class == "java.lang.StringBuilder" || class == "java.lang.StringBuffer"
+    );
     appended.reverse();
     let seed = arguments(creation);
     let local = |node: Node| node.kind() == "identifier" && context.text(node) == name;

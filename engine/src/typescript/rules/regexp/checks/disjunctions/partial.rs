@@ -12,7 +12,7 @@ use std::collections::HashSet;
 pub fn nested_alternatives(pattern: &Pattern, alternative: Id, out: &mut Vec<Id>) {
     for element in pattern.children(alternative) {
         let node = pattern.node(*element);
-        if matches!(node.kind, Kind::Group | Kind::CapturingGroup) {
+        if node.kind.is_group() {
             for inner in &node.children {
                 if node.children.len() > 1 {
                     out.push(*inner);
@@ -152,7 +152,7 @@ impl<'a, 'p, 'r> PartialParser<'a, 'p, 'r> {
             Kind::Quantifier => {
                 let (min, max, lazy) = (node.min, node.max, !node.greedy);
                 let inner = self.pattern.element(id);
-                let alternatives = if matches!(self.pattern.node(inner).kind, Kind::Group | Kind::CapturingGroup) {
+                let alternatives = if self.pattern.node(inner).kind.is_group() {
                     self.alternatives(self.pattern.children(inner))?
                 } else {
                     vec![Concat {

@@ -67,12 +67,7 @@ fn handed(flow: &Flow, call: &Call, given: &[Node], copy: usize) -> Vec<Value> {
         && count > 0
         && (values.len() != count || {
             let last = given.last().and_then(|last| flow.context().resolver.type_of(*last));
-            !last.is_some_and(|kind| {
-                matches!(
-                    kind,
-                    crate::java::types::model::Type::Array(_) | crate::java::types::model::Type::Null
-                )
-            })
+            !last.is_some_and(|kind| kind.fills_varargs())
         });
     if packed {
         let rest = values.split_off((count - 1).min(values.len()));

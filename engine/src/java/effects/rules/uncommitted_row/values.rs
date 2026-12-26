@@ -13,7 +13,7 @@ use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::inheritance::state::is_this;
-use crate::java::effects::kinds::summaries::Call;
+use crate::java::effects::kinds::targets::Call;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;

@@ -6,6 +6,7 @@ use super::plural_inputs::schema_entries::Schemas;
 use super::plural_inputs::type_members::{Declarations, member_input_sets, typed_input};
 use super::plural_inputs::{InputSet, plural_pairs, set_input};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::naming::forms::COMPONENT_NAME;
 use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
@@ -20,7 +21,6 @@ static INPUT_TYPE_NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?:Props|Options|Opts|Params|Parameters|Args|Arguments|Input|Request|Config|Settings)$")
         .expect("pattern")
 });
-static COMPONENT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z][A-Za-z0-9]*$").expect("pattern"));
 
 fn is_jsx_value(expression: Option<Node>) -> bool {
     let mut pending: Vec<Node> = expression.into_iter().collect();

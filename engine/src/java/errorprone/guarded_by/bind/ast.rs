@@ -164,7 +164,8 @@ fn skip_space(chars: &[char], mut at: usize) -> Option<usize> {
     }
 }
 
-/// The tokens, or nothing when a character is none javac's expressions use here or when anything follows the last token.
+/// The tokens, or nothing when a character is none javac's expressions use here or when anything follows the last
+/// token.
 fn tokens(text: &str) -> Option<Vec<Token>> {
     let chars: Vec<char> = text.chars().collect();
     let mut found = Vec::new();

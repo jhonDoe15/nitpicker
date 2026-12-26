@@ -1,7 +1,8 @@
 //! Members: what they hold, and what throws on a value that is surely missing.
-use super::super::super::module::{literal, member};
+use super::super::super::module::member;
 use super::super::values::{Evaluated, State, Thrown, Val};
 use super::Eval;
+use crate::typescript::client_env::apps::config::literal;
 use oxc_ast::ast::{
     Argument, ChainElement, ChainExpression, ComputedMemberExpression, Expression, NewExpression,
     StaticMemberExpression,

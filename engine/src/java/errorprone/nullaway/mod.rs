@@ -332,7 +332,11 @@ impl<'a, 't> Flow<'a, 't> {
                 let given: Vec<Node> = plain.child_by_field_name("arguments").map_or_default(named_children);
                 match (boxing, given.as_slice()) {
                     (Some(_), [only]) => self.key(*only),
-                    _ if matches!(self.context.resolver.resolve_call(plain), Some(call) if call.declaring.starts_with("java.lang.") && call.method.is_static) => {
+                    _ if matches!(
+                        self.context.resolver.resolve_call(plain),
+                        Some(call) if call.declaring.starts_with("java.lang.") && call.method.is_static
+                    ) =>
+                    {
                         None
                     }
                     _ => self.name_of(node),
@@ -350,7 +354,11 @@ impl<'a, 't> Flow<'a, 't> {
                 .then(|| self.text(plain).to_string())
             }
             // NullAway follows a boxed key only through `Integer.valueOf` and `Long.valueOf`.
-            _ if matches!(self.context.resolver.type_of(plain), Some(Type::Primitive(kind)) if !matches!(kind, "int" | "long")) => {
+            _ if matches!(
+                self.context.resolver.type_of(plain),
+                Some(Type::Primitive(kind)) if !matches!(kind, "int" | "long")
+            ) =>
+            {
                 None
             }
             // NullAway keys a map read only by a literal, a boxed literal or an access path.

@@ -22,7 +22,7 @@ const CATCHING: &[&str] = &["NullPointerException", "RuntimeException", "Excepti
 pub fn of(unit: &Unit, flow: &Flow, site: &Site) -> u8 {
     let origin = &flow.origins[site.origin as usize];
     let high = if site.tag == SOME_PATH {
-        origin.checked_nullable && matches!(origin.kind, Kind::Tested | Kind::TestedByCall) || !site.complex
+        origin.checked_nullable && origin.kind.is_tested() || !site.complex
     } else {
         let handed = site.how == How::Parameter;
         origin.kind != Kind::Field || handed || origin.node != strip(site.of).id() || !right_away(unit, site.of)

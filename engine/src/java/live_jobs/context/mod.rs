@@ -85,7 +85,8 @@ impl ContextTest {
         }
     }
 
-    /// Reads a class, and notes its bases and own annotations for later; a base that a library declares may do anything.
+    /// Reads a class, and notes its bases and own annotations for later; a base that a library declares may do
+    /// anything.
     fn read_class(&mut self, project: &JavaProject, file: &SourceFile, class: Node) {
         let scope = FileScope::of(file);
         let resolver = Resolver::new(&project.index, file, &scope);

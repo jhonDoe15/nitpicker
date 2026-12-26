@@ -1,7 +1,7 @@
 use crate::rust::rules::per_item::batch::around::order::plain;
-use crate::rust::rules::per_item::batch::{Statement, sql, statement, within};
+use crate::rust::rules::per_item::batch::{Statement, sql, statement};
 use crate::rust::rules::per_item::queries::library;
-use crate::rust::rules::per_item::shape::pattern;
+use crate::rust::rules::per_item::shape::{pattern, within};
 use crate::rust::rules::support::{View, bound, callee, calls, declaration, reads};
 
 const LOOKS_UP: &[&str] = &["get", "get_mut", "contains_key", "contains", "remove", "insert", "find"];

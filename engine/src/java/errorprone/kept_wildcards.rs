@@ -16,7 +16,7 @@ use tree_sitter::Node;
 pub(super) const CAPTURED: &str = "?";
 
 pub(super) fn is_captured(kind: &Type) -> bool {
-    matches!(kind, Type::Wildcard | Type::Bounded(..)) || matches!(kind, Type::Variable(name) if name == CAPTURED)
+    kind.is_wildcard() || matches!(kind, Type::Variable(name) if name == CAPTURED)
 }
 
 pub(super) fn has_wildcard(kind: &Type) -> bool {

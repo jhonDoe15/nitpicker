@@ -3,8 +3,9 @@ use super::super::apps::Bundler;
 use super::super::apps::names::Source;
 use super::guards::fallbacks::has_stand_in;
 use super::live::{Asked, Handed, Live, Want};
-use super::module::{Module, literal};
+use super::module::Module;
 use super::reads::{Kind, is_written};
+use crate::typescript::client_env::apps::config::literal;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{BindingPattern, CallExpression, Expression, ForStatementLeft, FormalParameters};
 use oxc_semantic::{NodeId, SymbolId};
@@ -185,7 +186,7 @@ impl<'b> Live<'_, 'b> {
             let Some(name) = name.filter(is_missing) else {
                 continue;
             };
-            let place = self.module.place(self.module.span(id));
+            let place = self.module.parsed.place(self.module.span(id));
             let file = self.module.parsed.path.to_string();
             self.ask(
                 call,

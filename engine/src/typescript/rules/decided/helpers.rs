@@ -4,7 +4,7 @@ use super::built::{Built, Helper, Range, any, rebuilt, to_built};
 use super::scan::{Scan, inside};
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
 use crate::typescript::rules::support::nodes::sole_result;
-use crate::typescript::rules::support::scope::{DefKind, ScopeKind};
+use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -71,7 +71,7 @@ impl<'s> Scan<'s, '_> {
         let defs = self.scopes.defs(symbol);
         let [definition] = defs.as_slice() else { return None };
         let (scope, _) = self.scopes.scope_of(symbol)?;
-        if !matches!(scope, ScopeKind::Module | ScopeKind::Global) {
+        if !scope.is_top_level() {
             return None;
         }
         match definition.kind {

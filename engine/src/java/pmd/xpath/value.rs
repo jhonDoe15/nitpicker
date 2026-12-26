@@ -52,6 +52,10 @@ pub enum Item {
 }
 
 impl Item {
+    pub fn is_number(&self) -> bool {
+        matches!(self, Item::Whole(_) | Item::Real(_))
+    }
+
     pub fn text(value: &str) -> Item {
         Item::Text(Arc::from(value))
     }

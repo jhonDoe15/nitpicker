@@ -1,8 +1,9 @@
 //! `bases/base-paths.mts` and the containment tests built on it: `full.startsWith(base + sep)`, negated or not, alone or
 //! next to a comparison that also lets the base itself through (`full === base || full.startsWith(base + sep)`).
-use super::{Check, Containment, last_quasi_cooked, logical_operands, operator_of, wrapped};
+use super::{Check, Containment, last_quasi_cooked, operator_of, wrapped};
 use crate::typescript::rules::path_joins::quasi_cooked;
 use crate::typescript::rules::security_values::{resolve_constant, string_value, variable_of};
+use crate::typescript::rules::support::nodes::logical_operands;
 use crate::typescript::rules::support::view::Node;
 
 const SEPARATORS: [&str; 2] = ["/", "\\"];

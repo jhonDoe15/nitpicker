@@ -238,8 +238,10 @@ pub fn dead_exception(context: &Context, creation: Node) {
     if parent(statement).is_some_and(|up| up.kind() == "switch_rule") {
         return;
     }
-    if !matches!(context.resolver.type_of(creation), Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, "java.lang.Throwable"))
-    {
+    if !matches!(
+        context.resolver.type_of(creation),
+        Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, "java.lang.Throwable")
+    ) {
         return;
     }
     if let Some(class) = enclosing_class(creation)

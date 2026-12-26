@@ -283,8 +283,8 @@ fn static_handlers(run: &mut Run, tag: &Tag) -> Checked {
     {
         return Ok(());
     }
-    let message = "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and \
-                   support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.";
+    let message = "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate \
+                   role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.";
     run.report("jsx-a11y/no-static-element-interactions", tag.node, message.into());
     Ok(())
 }

@@ -1,5 +1,6 @@
 //! `react-no-eager-initial-value`: state, ref and store initial values built on every render.
 use crate::typescript::rules::Context;
+use crate::typescript::rules::naming::forms::HOOK_NAME;
 use crate::typescript::rules::react::names::{function_label, is_server_file, unwrapped};
 use crate::typescript::rules::react::{hook_name, is_function, name_of};
 use crate::typescript::rules::support::view::Node;
@@ -66,7 +67,6 @@ const STATEFUL_FACTORIES: [&str; 5] = [
 ];
 const CONDITIONALS: [&str; 3] = ["IfStatement", "ConditionalExpression", "LogicalExpression"];
 
-static HOOK_CALL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^use[A-Z0-9]").expect("pattern"));
 static COMPONENT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:[A-Z]|use[A-Z0-9])").expect("pattern"));
 
 fn is_state_hook(hook: Option<&str>) -> bool {
@@ -104,7 +104,7 @@ fn is_expensive(call: Node) -> bool {
         return !CHEAP_CONSTRUCTORS.contains(&name.as_str());
     }
     let owner = owner.unwrap_or_default();
-    if CHEAP_CALLS.contains(&name.as_str()) || HOOK_CALL.is_match(&name) || CHEAP_NAMESPACES.contains(&owner.as_str()) {
+    if CHEAP_CALLS.contains(&name.as_str()) || HOOK_NAME.is_match(&name) || CHEAP_NAMESPACES.contains(&owner.as_str()) {
         return false;
     }
     is_expensive_name(&name) || STORAGE_OWNERS.contains(&owner.as_str())

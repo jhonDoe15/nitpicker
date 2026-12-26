@@ -2,6 +2,7 @@ use super::super::apps::names::Source;
 use super::super::apps::writes::Writes;
 use super::super::apps::{App, Bundler};
 use crate::typescript::ParsedFile;
+use crate::typescript::client_env::apps::config::literal;
 use crate::typescript::resolve::{Modules, is_builtin};
 use crate::typescript::row_fetches::find::export_name;
 use crate::typescript::support::nodes::Nodes;
@@ -43,16 +44,6 @@ impl<'b> Deref for Module<'b> {
 
     fn deref(&self) -> &Nodes<'b> {
         &self.nodes
-    }
-}
-
-pub fn literal(expression: &Expression) -> Option<String> {
-    match expression.get_inner_expression() {
-        Expression::StringLiteral(literal) => literal.value.as_str().map(String::from),
-        Expression::TemplateLiteral(template) if template.expressions.is_empty() => {
-            template.quasis.first().map(|quasi| quasi.value.raw.to_string())
-        }
-        _ => None,
     }
 }
 
@@ -252,14 +243,6 @@ impl<'b> Module<'b> {
 
     pub fn written(&self, expression: &Expression) -> Option<Source> {
         self.written_env(expression)
-    }
-
-    pub fn place(&self, span: Span) -> (usize, usize) {
-        let lines = &self.parsed.lines;
-        (
-            lines.line(span.start) as usize,
-            lines.column_utf16(self.parsed.text, span.start) as usize + 1,
-        )
     }
 
     pub fn span(&self, id: oxc_semantic::NodeId) -> Span {

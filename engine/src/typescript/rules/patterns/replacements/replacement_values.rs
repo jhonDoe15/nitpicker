@@ -1,16 +1,13 @@
 //! `replacement-values.mts`: whether a replacement string can hold a `$` that `replace` would expand.
 use super::authored_values::is_authored_text;
+use crate::typescript::rules::naming::forms::ESCAPE_NAME;
 use crate::typescript::rules::patterns::syntax::{operands_of, resolve_constant, string_value, unwrapped};
 use crate::typescript::rules::signatures::Scope;
 use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::view::{Node, Value};
-use regex::Regex;
-use std::sync::LazyLock;
 
 const MAX_DEPTH: usize = 4;
 const TEXT_METHODS: [&str; 4] = ["toString", "toFixed", "toPrecision", "toLocaleString"];
-
-static ESCAPE_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)escape|quote").expect("pattern"));
 
 struct Plan<'v> {
     settled: bool,

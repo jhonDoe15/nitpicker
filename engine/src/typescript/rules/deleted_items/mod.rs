@@ -30,9 +30,10 @@ fn allowed_forms(followed: &Followed) -> String {
 
 fn message(iteration: &Iteration, type_text: &str, followed: &Followed) -> String {
     format!(
-        "This `{}` over `{type_text}` does not skip the items that `{}` marks, which {}% of the iterations over that type in this project do, \
-         so deleted items can reach the result. Skip them with {}. An exception fits undo, trash, restore and sync code that reads flagged \
-         items on purpose.",
+        "This `{}` over `{type_text}` does not skip the items that `{}` marks, which {}% of the iterations over that \
+         type in this project do, \
+         so deleted items can reach the result. Skip them with {}. An exception fits undo, trash, restore and sync \
+         code that reads flagged items on purpose.",
         iteration.kind,
         followed.name,
         followed.share,

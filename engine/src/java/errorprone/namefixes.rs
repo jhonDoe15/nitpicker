@@ -97,7 +97,8 @@ fn type_annotations<'t>(context: &Context, holder: Node<'t>) -> Vec<Node<'t>> {
         .collect()
 }
 
-/// DifferentNameButSame's fix for one site: the preferred name written in its place, type annotations moved in front of it.
+/// DifferentNameButSame's fix for one site: the preferred name written in its place, type annotations moved in front of
+/// it.
 pub fn rename_site(context: &Context, fix: Fix, site: Node, preferred: &str) -> Fix {
     let mut components: Vec<&str> = preferred.split('.').collect();
     let last = components.pop().unwrap_or_default();

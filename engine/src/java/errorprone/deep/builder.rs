@@ -171,7 +171,12 @@ fn inferred(context: &Context, first: Node) -> bool {
 /// declared wildcard (the engine reads `? extends T` as `T`). The first link is `new X<A>()` or a static generic method
 /// returning `Builder<T, ..>` of its own variables; every later call returns the builder of the class's variables.
 fn written_arguments(context: &Context, links: &[Node]) -> bool {
-    let variables = |kind: &Type| matches!(kind, Type::Class(_, arguments) if arguments.iter().all(|argument| matches!(argument, Type::Variable(_))));
+    let variables = |kind: &Type| {
+        matches!(
+            kind,
+            Type::Class(_, arguments) if arguments.iter().all(|argument| matches!(argument, Type::Variable(_)))
+        )
+    };
     let first = links[0];
     let origin = match first.kind() {
         "object_creation_expression" => true,

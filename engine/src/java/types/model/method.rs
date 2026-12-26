@@ -95,7 +95,8 @@ impl Method {
 /// an override with the method it overrides.
 #[derive(Clone, Debug, Default)]
 pub struct Detail {
-    /// Access bits as in a class file: public, private, protected, static, final, synchronized, native, abstract, strictfp.
+    /// Access bits as in a class file: public, private, protected, static, final, synchronized, native, abstract,
+    /// strictfp.
     pub access: u16,
     /// Full names of the annotations on the method, and on each parameter, with `.` before a member class.
     pub annotations: Vec<String>,

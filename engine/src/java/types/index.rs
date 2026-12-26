@@ -658,7 +658,8 @@ impl TypeIndex {
         name == of || of == "java.lang.Object" || self.lineage_seen(name).iter().any(|ancestor| ancestor == of)
     }
 
-    /// The type a declaration stands for: a generic class with a wildcard for each parameter, so it does not read as raw.
+    /// The type a declaration stands for: a generic class with a wildcard for each parameter, so it does not read as
+    /// raw.
     pub fn declared(&self, name: &str) -> Type {
         Type::Class(
             name.to_string(),
@@ -706,7 +707,8 @@ impl TypeIndex {
         self.get(class)?.record_components.clone()
     }
 
-    /// A field the class declares or inherits. A field without a visibility modifier is only inherited inside its package.
+    /// A field the class declares or inherits. A field without a visibility modifier is only inherited inside its
+    /// package.
     pub fn field(&self, class: &str, name: &str) -> Option<(&ClassInfo, &Field)> {
         let package = self.get(class).map(|own| own.package.as_str());
         let inherited = |info: &ClassInfo, field: &Field| {
@@ -1125,8 +1127,8 @@ impl TypeIndex {
     }
 
     /// Whether Error Prone's `UnsafeWildcard` can report in any file of the run: a source site or a class file's can
-    /// break a bound, or the class path names more entries the index does not read. The class files' part comes from the
-    /// class scan, which reads it only when the sources, the manifests and the selected checks leave it open.
+    /// break a bound, or the class path names more entries the index does not read. The class files' part comes from
+    /// the class scan, which reads it only when the sources, the manifests and the selected checks leave it open.
     pub fn super_wildcards_may_report(&self) -> bool {
         self.manifest_paths
             || self.source_super_wildcards

@@ -2,7 +2,6 @@ mod plugins;
 
 use super::Bundler;
 use super::names::Source;
-use crate::typescript::client_env::code::module::literal;
 use crate::typescript::resolve::{Modules, with_side_parsed};
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
@@ -283,4 +282,14 @@ pub fn read(file: &Path, text: &str, bundler: Bundler) -> Settings {
     });
     settings.is_unreadable |= bundler == Bundler::Vite && is_set_by_own_plugin(file);
     settings
+}
+
+pub fn literal(expression: &Expression) -> Option<String> {
+    match expression.get_inner_expression() {
+        Expression::StringLiteral(literal) => literal.value.as_str().map(String::from),
+        Expression::TemplateLiteral(template) if template.expressions.is_empty() => {
+            template.quasis.first().map(|quasi| quasi.value.raw.to_string())
+        }
+        _ => None,
+    }
 }

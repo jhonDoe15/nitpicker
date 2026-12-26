@@ -17,7 +17,6 @@ const GLOBAL_OBJECTS: [&str; 3] = ["window", "self", "globalThis"];
 
 /// Whether the two are strictly equal, when that is certain.
 fn strictly(left: &State, right: &State) -> Option<bool> {
-    let is_nothing = |state: &State| matches!(state, State::Undefined | State::Null);
     match (left, right) {
         (State::Unknown, _) | (_, State::Unknown) => None,
         (State::Undefined, State::Undefined) | (State::Null, State::Null) => Some(true),
@@ -25,7 +24,7 @@ fn strictly(left: &State, right: &State) -> Option<bool> {
         (State::Bool(one), State::Bool(other)) => Some(one == other),
         (State::Number(one), State::Number(other)) => Some(one == other),
         (State::Positive, State::Number(0)) | (State::Number(0), State::Positive) => Some(false),
-        _ if is_nothing(left) || is_nothing(right) => Some(false),
+        _ if left.is_nothing() || right.is_nothing() => Some(false),
         _ => None,
     }
 }

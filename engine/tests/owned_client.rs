@@ -105,9 +105,10 @@ fn a_wrapper_counts_when_it_always_builds_its_client() {
     );
 }
 
-/// Silent: the factory or helper that is called is handed the client, the wrapper's own client is replaced from outside,
-/// the client is passed in afterwards, the wrapper is accepted by a library type, or `HandBuiltBean` reports the copy.
-/// Reported: a setter nobody calls, a client set in an initializer block and a wrapper built through its own builder.
+/// Silent: the factory or helper that is called is handed the client, the wrapper's own client is replaced from
+/// outside, the client is passed in afterwards, the wrapper is accepted by a library type, or `HandBuiltBean` reports
+/// the copy. Reported: a setter nobody calls, a client set in an initializer block and a wrapper built through its own
+/// builder.
 #[test]
 fn a_wrapper_that_takes_its_client_from_outside_is_left_alone() {
     let own = [

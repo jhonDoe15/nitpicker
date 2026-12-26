@@ -273,7 +273,8 @@ impl<'i> TypePrinter<'i> {
         })
     }
 
-    /// A generic class as its declaration writes it: its type variables, and those of the outer classes of an inner class.
+    /// A generic class as its declaration writes it: its type variables, and those of the outer classes of an inner
+    /// class.
     pub fn declared(&mut self, name: &str, out: &mut String) {
         match self.inner(name) {
             Some(outer) => {

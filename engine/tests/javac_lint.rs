@@ -90,8 +90,8 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("unchecked/u/Handed.java", "unchecked"),
 ];
 
-/// The rows of the casts the engine names as needed, which it does not report, so that nitpicker can drop the ones javac
-/// gives for a file handed back to it.
+/// The rows of the casts the engine names as needed, which it does not report, so that nitpicker can drop the ones
+/// javac gives for a file handed back to it.
 const NEEDED_CASTS: &[(&str, u64, &str)] = &[
     ("names/n/NeededCasts.java", 23, "redundant cast to List"),
     ("names/n/NeededCasts.java", 24, "redundant cast to List"),
@@ -188,8 +188,9 @@ fn jdk_of(major: u32) -> Option<PathBuf> {
 const LOMBOK: &str = "lombok";
 
 /// What the engine answers otherwise than the lint compile with Lombok (`lint.sh --lombok`): a file and category it
-/// hands back, and in the files it answers, a row it does not have and a row only it has. javac names a raw type with the type annotations on it.
-/// Rows are compared as a set: javac gives the row of a raw field once more for the members Lombok wrote from it.
+/// hands back, and in the files it answers, a row it does not have and a row only it has. javac names a raw type with
+/// the type annotations on it. Rows are compared as a set: javac gives the row of a raw field once more for the members
+/// Lombok wrote from it.
 const LOMBOK_DIFFERENCES: &[&str] = &[
     "handed back: lombok/f/Lazy.java cast",
     "handed back: lombok/f/Lazy.java dep-ann",

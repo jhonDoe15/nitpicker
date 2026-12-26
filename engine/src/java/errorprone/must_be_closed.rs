@@ -93,9 +93,19 @@ fn closeable(context: &Context, class: &str) -> bool {
 fn returns_closeable(context: &Context, written: Node) -> bool {
     match context.resolver.type_node(written) {
         Some(Type::Class(name, _)) => closeable(context, &name),
-        Some(Type::Variable(name)) => crate::java::types::scope::type_parameter(context.file, written, &name).is_some_and(|parameter| {
-            children(parameter).into_iter().filter(|part| part.kind() == "type_bound").flat_map(named_children).any(|bound| matches!(context.resolver.type_node(bound), Some(Type::Class(found, _)) if closeable(context, &found)))
-        }),
+        Some(Type::Variable(name)) => crate::java::types::scope::type_parameter(context.file, written, &name)
+            .is_some_and(|parameter| {
+                children(parameter)
+                    .into_iter()
+                    .filter(|part| part.kind() == "type_bound")
+                    .flat_map(named_children)
+                    .any(|bound| {
+                        matches!(
+                            context.resolver.type_node(bound),
+                            Some(Type::Class(found, _)) if closeable(context, &found)
+                        )
+                    })
+            }),
         _ => false,
     }
 }

@@ -1,8 +1,9 @@
 //! The visitors of `no-index-bound-off-by-one`.
 use super::super::guard::{fill, leaves, text_of};
-use super::forms::{Bound, Kind, bound_of, chain, is_checked, is_paired, reads};
+use super::forms::{Bound, Kind, bound_of, is_checked, is_paired, reads};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::redirects::statements_after;
+use crate::typescript::rules::support::nodes::logical_operands;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
@@ -31,7 +32,7 @@ impl Env<'_> {
 }
 
 fn disjunction<'v>(env: &mut Env, test: Node<'v>, after: &[Node<'v>]) {
-    let parts = chain(test, "||");
+    let parts = logical_operands(test, "||");
     for (at, part) in parts.iter().enumerate() {
         let Some(found) = bound_of(env.source, *part, Kind::Rejecting) else {
             continue;
@@ -44,7 +45,7 @@ fn disjunction<'v>(env: &mut Env, test: Node<'v>, after: &[Node<'v>]) {
 }
 
 fn conjunction<'v>(env: &mut Env, test: Node<'v>, body: &[Node<'v>]) {
-    let parts = chain(test, "&&");
+    let parts = logical_operands(test, "&&");
     let in_loop = test
         .parent()
         .is_some_and(|parent| matches!(parent.kind(), "WhileStatement" | "ForStatement"));

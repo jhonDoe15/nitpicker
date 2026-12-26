@@ -9,7 +9,7 @@ use super::tx::templates::{Template, Templates};
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::Program;
-use crate::java::effects::kinds::summaries::Call;
+use crate::java::effects::kinds::targets::Call;
 use crate::java::effects::starts;
 use std::cell::RefCell;
 use std::collections::HashMap;

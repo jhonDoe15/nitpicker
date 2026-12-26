@@ -55,7 +55,8 @@ pub fn multi_variable_declaration(context: &Context, node: Node) {
     );
 }
 
-/// One variable of a declaration printed on its own, as javac prints a variable tree: annotations on lines of their own.
+/// One variable of a declaration printed on its own, as javac prints a variable tree: annotations on lines of their
+/// own.
 fn pretty_variable(context: &Context, declaration: Node, declarator: Node) -> String {
     let mut text = String::new();
     let mut flags = Vec::new();

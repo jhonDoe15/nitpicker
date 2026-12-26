@@ -140,7 +140,8 @@ impl<'a, 't> Flow<'a, 't> {
     pub fn non_null(&mut self, store: &mut Store, node: Node, unsure: bool) {
         self.assume(store, node, NONNULL.tainted(unsure), "transfer:1");
     }
-    /// The engine cannot tell what the step does to the variable it reads: what the variable holds afterwards is unsure.
+    /// The engine cannot tell what the step does to the variable it reads: what the variable holds afterwards is
+    /// unsure.
     pub fn doubt(&mut self, store: &mut Store, node: Node, value: Value) {
         self.assume(store, node, value.tainted(true), "transfer:2");
     }

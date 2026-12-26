@@ -169,8 +169,10 @@ fn fix_for(context: &Context, class: Node, own: &str, simple: &str, name: Node, 
         if node.kind() != "identifier" || context.text(node) != field || !is_reference(node) {
             return;
         }
-        if matches!(context.resolver.binding(node, field), Some(Binding::Field(_, info, found)) if info.name == own && found.name == field)
-        {
+        if matches!(
+            context.resolver.binding(node, field),
+            Some(Binding::Field(_, info, found)) if info.name == own && found.name == field
+        ) {
             fix = std::mem::take(&mut fix).and(node.start_byte(), node.end_byte(), &qualified);
         }
     });

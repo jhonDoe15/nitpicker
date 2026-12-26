@@ -11,6 +11,7 @@ use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
 
 const RULE: &str = "no-production-console";
+const EXCEPTION: &str = "An exception fits only when this module is a script that prints the program output.";
 const CONSOLE: &str = "console";
 const ALL_STREAMS: &str = "stdout and process.stderr";
 
@@ -35,7 +36,10 @@ fn console_reference(context: &Context, used: NodeId) -> Found {
         None => format!("[{}]", context.text(access.property)),
     };
     let callee = wrapper_top(context, access.id);
-    let called = matches!(parent(context, callee).kind(), AstKind::CallExpression(call) if expression_id(&call.callee) == callee);
+    let called = matches!(
+        parent(context, callee).kind(),
+        AstKind::CallExpression(call) if expression_id(&call.callee) == callee
+    );
     Found::Console(
         access.span,
         format!("console{property}{}", if called { "()" } else { "" }),
@@ -215,8 +219,22 @@ pub fn check(context: &mut Context) {
     };
     for entry in found {
         match entry {
-            Found::Console(span, reference) => context.report_range(RULE, span.start, Some(span.end), format!("Use the application logger instead of {reference}. Program output goes through a `{{ write(text: string): void }}` parameter that the composition root fills with process.stdout or process.stderr. An exception fits only when this module is a script that prints the program output.")),
-            Found::Stream(span, stream) if !streams_allowed => context.report_range(RULE, span.start, Some(span.end), format!("Reach process.{stream} only in the composition root or an entry point: take a `{{ write(text: string): void }}` parameter and write through it, and let the entry pass process.stdout or process.stderr (and any isTTY or columns value) as an argument. An exception fits only when this module is a script that prints the program output.")),
+            Found::Console(span, reference) => {
+                let message = format!(
+                    "Use the application logger instead of {reference}. Program output goes through a \
+                     `{{ write(text: string): void }}` parameter that the composition root fills with process.stdout or \
+                     process.stderr. {EXCEPTION}"
+                );
+                context.report_range(RULE, span.start, Some(span.end), message);
+            }
+            Found::Stream(span, stream) if !streams_allowed => {
+                let message = format!(
+                    "Reach process.{stream} only in the composition root or an entry point: take a \
+                     `{{ write(text: string): void }}` parameter and write through it, and let the entry pass \
+                     process.stdout or process.stderr (and any isTTY or columns value) as an argument. {EXCEPTION}"
+                );
+                context.report_range(RULE, span.start, Some(span.end), message);
+            }
             Found::Stream(..) => {}
         }
     }

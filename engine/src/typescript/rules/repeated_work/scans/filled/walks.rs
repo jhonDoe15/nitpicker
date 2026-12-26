@@ -2,6 +2,7 @@
 use super::super::positional::counted_loop;
 use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name, some_node};
 use crate::typescript::rules::repeated_work::plain;
+use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::value_collections::costly_forms::lookup::read_only::is_assignment_target;
 
@@ -36,22 +37,18 @@ fn starts_at_zero(walk: Node) -> bool {
     from.is_some_and(|from| matches!(from.get("value"), Value::Number(number) if number == 0.0))
 }
 
-fn is_index(node: Option<Node>, index: &str) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && node.name().as_deref() == Some(index))
-}
-
 fn steps_by_one(walk: Node, index: &str) -> bool {
     let Some(update) = walk.node("update") else {
         return false;
     };
     let operator = update.text("operator");
     match (update.kind(), operator.as_deref()) {
-        ("UpdateExpression", Some("++")) => is_index(update.node("argument"), index),
+        ("UpdateExpression", Some("++")) => is_identifier(update.node("argument"), index),
         ("AssignmentExpression", Some("+=")) => {
             let one = update.node("right").is_some_and(|right| {
                 right.is("Literal") && matches!(right.get("value"), Value::Number(number) if number == 1.0)
             });
-            one && is_index(update.node("left"), index)
+            one && is_identifier(update.node("left"), index)
         }
         _ => false,
     }
@@ -60,7 +57,7 @@ fn steps_by_one(walk: Node, index: &str) -> bool {
 fn walks_every_item(walk: Node, index: &str) -> bool {
     let sets_index = |body: Node| {
         some_node(body, &mut |node| {
-            is_index(Some(node), index) && is_assignment_target(node)
+            is_identifier(Some(node), index) && is_assignment_target(node)
         })
     };
     starts_at_zero(walk) && steps_by_one(walk, index) && !walk.node("body").is_some_and(sets_index)

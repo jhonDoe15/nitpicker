@@ -1325,7 +1325,8 @@ pub struct Listed {
 }
 
 /// `lint_untyped`, with a panic leaving the file to ESLint. A panic in the typed rules leaves
-/// those rules to ESLint for that file and the files after it, whose compiler session may be half way through a request.
+/// those rules to ESLint for that file and the files after it, whose compiler session may be half way through a
+/// request.
 fn guarded(file: &Listed, rules: (&[&'static str], &[Rule], bool), has_compiler: bool) -> Vec<Reported> {
     let linted = || lint_untyped(file, rules, has_compiler);
     crate::engine::guard::file("typescript-lint", &file.display, linted)

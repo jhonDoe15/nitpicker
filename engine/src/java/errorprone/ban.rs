@@ -71,7 +71,10 @@ pub fn ban_class_loader(context: &Context, node: Node) {
         "method_invocation" => scan_calls(context, node, CLASS_LOADER_CALLS).then(|| pointed_at(node)),
         "object_creation_expression" => {
             let created = context.resolver.type_of(node);
-            let descendant = matches!(&created, Some(Type::Class(name, _)) if context.resolver.index.is_subtype(name, "java.net.URLClassLoader"));
+            let descendant = matches!(
+                &created,
+                Some(Type::Class(name, _)) if context.resolver.index.is_subtype(name, "java.net.URLClassLoader")
+            );
             descendant.then(|| node.start_byte())
         }
         "class_declaration" => {

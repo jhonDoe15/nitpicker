@@ -1,12 +1,12 @@
 //! `findSwaps`: arguments named like another parameter of the called function, in the order the plugin rule
 //! finds them.
+use crate::typescript::rules::naming::forms::LONG_CONSTANT_NAME;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
 static SUFFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:_[a-z]|[0-9]+)$").expect("pattern"));
 const PAIRS: &[(&str, &str)] = &[("left", "right"), ("lhs", "rhs")];
-static CONSTANT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z][A-Z0-9_]+$").expect("pattern"));
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Swap {
@@ -62,7 +62,7 @@ fn swap_at(call: &SwapCall, index: usize) -> Option<Swap> {
     let moved = other < index
         && !call.names.contains(&slot)
         && !call.recursive
-        && !CONSTANT_NAME.is_match(name)
+        && !LONG_CONSTANT_NAME.is_match(name)
         && annotation(index) != annotation(other);
     let swapped = call.names.get(other) != Some(&slot)
         && (exchange || moved)

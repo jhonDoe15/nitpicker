@@ -2,9 +2,10 @@
 use super::super::effects::is_optional;
 use super::super::guards::fallbacks::has_browser_choice;
 use super::super::guards::is_server_only;
-use super::super::module::{Module, literal};
+use super::super::module::Module;
 use super::super::reads::{clients, dynamic, member_read, pattern_reads, template_read, usage};
 use super::{Live, Want};
+use crate::typescript::client_env::apps::config::literal;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{ArrowFunctionBody, CallExpression, Expression};
 use oxc_semantic::{NodeId, SymbolId};
@@ -84,7 +85,7 @@ impl Live<'_, '_> {
                     let listed = evaluated && self.is_listed(id, region);
                     let taken = usage::of(module, id);
                     let reader = (!has_browser_choice(module, id))
-                        .then(|| (module.parsed.path.to_string(), module.place(module.span(id))));
+                        .then(|| (module.parsed.path.to_string(), module.parsed.place(module.span(id))));
                     for members in taken.paths.into_iter().filter(|_| !listed) {
                         let members = if members.is_empty() && builds_itself(module, id, symbol) {
                             vec!["constructor".to_string()]

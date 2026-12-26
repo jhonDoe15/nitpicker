@@ -69,6 +69,12 @@ pub enum Shape<'a> {
     Schema(Rc<Schema<'a>>),
 }
 
+impl Shape<'_> {
+    pub fn is_plain(&self) -> bool {
+        matches!(self, Shape::Plain | Shape::Caller)
+    }
+}
+
 #[derive(Clone, Default)]
 pub struct Schema<'a> {
     pub restricted: Vec<String>,

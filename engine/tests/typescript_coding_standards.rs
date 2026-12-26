@@ -62,8 +62,8 @@ fn coding_standards_findings_match_the_plugin() {
     );
 }
 
-/// One catch with thousands of statements must cost time linear in its size: the rules once rescanned every reference of
-/// the caught variables for each call, and a generated catch body stalled the run (the engine call has no deadline).
+/// One catch with thousands of statements must cost time linear in its size: the rules once rescanned every reference
+/// of the caught variables for each call, and a generated catch body stalled the run (the engine call has no deadline).
 #[test]
 fn one_very_large_catch_block_stays_linear() {
     const STATEMENTS: usize = 8000;

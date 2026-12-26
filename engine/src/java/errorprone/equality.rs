@@ -162,7 +162,10 @@ fn boolean_constant(context: &Context, operand: Node) -> bool {
         }
         "identifier" => {
             named(operand)
-                && matches!(context.resolver.binding(operand, context.text(operand)), Some(Binding::Field(_, info, _)) if info.name == "java.lang.Boolean")
+                && matches!(
+                    context.resolver.binding(operand, context.text(operand)),
+                    Some(Binding::Field(_, info, _)) if info.name == "java.lang.Boolean"
+                )
         }
         _ => false,
     }
@@ -393,7 +396,10 @@ pub fn optional_equality(context: &Context, node: Node) {
         let Some(operand) = node.child_by_field_name(side) else {
             return;
         };
-        let optional = matches!(context.resolver.type_of(operand), Some(Type::Class(name, _)) if OPTIONAL_CLASSES.contains(&name.as_str()));
+        let optional = matches!(
+            context.resolver.type_of(operand),
+            Some(Type::Class(name, _)) if OPTIONAL_CLASSES.contains(&name.as_str())
+        );
         if operand.kind() == "null_literal" || !optional {
             return;
         }

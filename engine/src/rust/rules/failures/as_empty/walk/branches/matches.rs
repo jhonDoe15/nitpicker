@@ -30,10 +30,7 @@ impl Walk<'_, '_> {
     fn of_tuple(&mut self, node: u32, tuple: u32, is_answer: bool) -> Value {
         let view = self.view;
         let parts = self.each(tuple);
-        if parts
-            .iter()
-            .any(|part| matches!(part.what, What::Failed | What::Reason | What::Raised) && part.due)
-        {
+        if parts.iter().any(Value::is_due_failure) {
             self.keeps();
         }
         if self.state.is_over {

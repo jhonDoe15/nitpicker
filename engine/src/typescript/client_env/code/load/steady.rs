@@ -1,7 +1,8 @@
 //! Whether an object or a list still holds what it was made with: only when all code that uses it just reads it.
-use super::super::module::{literal, member};
+use super::super::module::member;
 use super::eval::{Eval, MAX_DEPTH};
 use super::values::{State, Val};
+use crate::typescript::client_env::apps::config::literal;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
     Argument, BindingPattern, CallExpression, Expression, ForStatementLeft, FormalParameters, IdentifierReference,

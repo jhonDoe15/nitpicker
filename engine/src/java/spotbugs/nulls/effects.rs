@@ -916,7 +916,15 @@ impl<'c, 'a> Unit<'c, 'a> {
     /// object has (`toString`) called on an interface is named on `Object`.
     fn producer_label(&self, shared: &Shared<'c, 'a>, call: &Call) -> String {
         let context = shared.context;
-        let interface = matches!(&call.receiver, Type::Class(name, _) if context.resolver.index.get(name.split('&').next().unwrap_or(name)).is_some_and(|info| info.is_interface));
+        let interface = matches!(
+            &call.receiver,
+            Type::Class(name, _)
+                if context
+                    .resolver
+                    .index
+                    .get(name.split('&').next().unwrap_or(name))
+                    .is_some_and(|info| info.is_interface)
+        );
         if interface && call.declaring == "java.lang.Object" {
             return crate::java::spotbugs::idioms::called(
                 context,
@@ -1354,7 +1362,10 @@ impl<'c, 'a> Unit<'c, 'a> {
 
     fn boxed(&self, node: Node<'a>) -> bool {
         matches!(strip(node).kind(), "identifier" | "field_access" | "method_invocation")
-            && matches!(self.finder.context.resolver.type_of(node), Some(Type::Class(name, _)) if BOXES.contains(&name.as_str()))
+            && matches!(
+                self.finder.context.resolver.type_of(node),
+                Some(Type::Class(name, _)) if BOXES.contains(&name.as_str())
+            )
     }
 
     fn primitive(&self, node: Node<'a>) -> bool {
@@ -1390,7 +1401,10 @@ impl<'c, 'a> Unit<'c, 'a> {
                     }
                     "+" => {
                         self.boxed(node)
-                            && !matches!(self.finder.context.resolver.type_of(above), Some(Type::Class(name, _)) if name == "java.lang.String")
+                            && !matches!(
+                                self.finder.context.resolver.type_of(above),
+                                Some(Type::Class(name, _)) if name == "java.lang.String"
+                            )
                     }
                     _ => self.boxed(node),
                 }

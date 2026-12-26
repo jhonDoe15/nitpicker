@@ -6,16 +6,9 @@ use super::super::super::Context;
 use super::falsy::always_false;
 use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::named_children;
+use crate::java::types::completion::literal_truth;
 use crate::java::types::expr::unwrap;
 use tree_sitter::Node;
-
-fn written(node: Node) -> Option<bool> {
-    match unwrap(node).kind() {
-        "true" => Some(true),
-        "false" => Some(false),
-        _ => None,
-    }
-}
 
 fn operand<'t>(context: &Context, node: Node<'t>) -> Node<'t> {
     let node = unwrap(node);
@@ -55,7 +48,7 @@ fn two_literals(first: Option<Node>, second: Option<Node>) -> bool {
     let (Some(first), Some(second)) = (first, second) else {
         return false;
     };
-    written(first).is_some() && written(second).is_some()
+    literal_truth(first).is_some() && literal_truth(second).is_some()
 }
 
 fn returned(statement: Node) -> Option<Node> {

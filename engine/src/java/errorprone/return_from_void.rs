@@ -1,6 +1,6 @@
 //! ReturnFromVoid: a `@return` tag on a method that returns nothing.
 use super::Context;
-use super::doc::{Kind, Tree};
+use super::doc::Tree;
 use super::fixes::Fix;
 use super::javadoc::doc_of;
 use crate::engine::nodes::java_kinds::Tag;
@@ -20,7 +20,7 @@ pub fn return_from_void(context: &Context, method: Node) {
         return;
     };
     doc.visit(&mut |tree: &Tree, _| {
-        if tree.name != "return" || !matches!(tree.kind, Kind::Block | Kind::Inline) {
+        if tree.name != "return" || !tree.kind.is_tag() {
             return;
         }
         let Some(at) = comment.source_pos(tree.pos) else { return };

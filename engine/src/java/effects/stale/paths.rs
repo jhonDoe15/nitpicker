@@ -53,8 +53,9 @@ pub fn nothing_found(program: &Program, flow: &MethodFlow, load: usize) -> HashS
     steps
 }
 
-/// Whether `to` can run after `from` with none of the nodes `barred` in between and none of the steps `closed`. A failed statement ends the
-/// transaction, so the way into a `catch` is no path. A method with old subroutines (`jsr`) has none.
+/// Whether `to` can run after `from` with none of the nodes `barred` in between and none of the steps `closed`. A
+/// failed statement ends the transaction, so the way into a `catch` is no path. A method with old subroutines (`jsr`)
+/// has none.
 pub fn leads(
     flow: &MethodFlow,
     from: usize,

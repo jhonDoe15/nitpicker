@@ -361,7 +361,10 @@ fn annotated_field(context: &Context, expression: Node) -> bool {
     let wanted = flag::COMPILE_TIME_CONSTANT | flag::FINAL;
     match expression.kind() {
         "identifier" => {
-            matches!(context.resolver.binding(expression, context.text(expression)), Some(Binding::Field(_, _, field)) if field.flags & wanted == wanted)
+            matches!(
+                context.resolver.binding(expression, context.text(expression)),
+                Some(Binding::Field(_, _, field)) if field.flags & wanted == wanted
+            )
         }
         "field_access" => {
             let (Some(object), Some(name)) = (

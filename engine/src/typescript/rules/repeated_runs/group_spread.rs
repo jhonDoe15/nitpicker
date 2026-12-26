@@ -16,10 +16,12 @@ struct Group<'v> {
 
 fn message(target: &str, key: &str) -> String {
     format!(
-        "`{target}` gets a new copy of the whole group of `{key}` on every pass of this loop or callback, so a group of n items costs \
-         n²/2 element copies. Get the group once and push onto it, and create it with `[value]` when it is missing (`const group = \
-         groups.get(key); if (group) group.push(value); else groups.set(key, [value]);`). An exception fits only when every group stays a \
-         handful of items."
+        "`{target}` gets a new copy of the whole group of `{key}` on every pass of this loop or callback, so a group \
+         of n items costs \
+         n²/2 element copies. Get the group once and push onto it, and create it with `[value]` when it is missing \
+         (`const group = \
+         groups.get(key); if (group) group.push(value); else groups.set(key, [value]);`). An exception fits only when \
+         every group stays a handful of items."
     )
 }
 

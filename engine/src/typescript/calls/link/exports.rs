@@ -23,7 +23,8 @@ pub struct Project<'p> {
     pub(super) installed: Installed,
     exports: Vec<BTreeMap<String, (usize, String)>>,
     spaces: Vec<BTreeMap<String, Vec<usize>>>,
-    /// The names the project's own manifests give, with their folders. A registry package of the same name is another one.
+    /// The names the project's own manifests give, with their folders. A registry package of the same name is another
+    /// one.
     pub own: HashMap<String, String>,
 }
 

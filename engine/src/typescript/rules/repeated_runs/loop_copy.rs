@@ -30,8 +30,8 @@ const COPIES: &[&str] = &["ArrayExpression", "ObjectExpression", "NewExpression"
 fn message(copy: &str, source: &str) -> String {
     format!(
         "`{copy}` stores a new full copy of `{source}` on every pass of this loop or callback, although `{source}` does not change in it, \
-         so memory grows with the number of passes times its size. Share one read-only value (a `readonly` array, one copy made before \
-         the loop) instead. The cost only matters when both the loop and `{source}` can be large."
+         so memory grows with the number of passes times its size. Share one read-only value (a `readonly` array, one \
+         copy made before the loop) instead. The cost only matters when both the loop and `{source}` can be large."
     )
 }
 

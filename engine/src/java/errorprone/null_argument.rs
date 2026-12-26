@@ -168,7 +168,8 @@ fn call(context: &Context, node: Node) {
             verdict = verdict.and(expected_to_throw(context, node).not());
         }
         if verdict == Know::Yes && anonymous {
-            // The anonymous class's own constructor is what Error Prone reads: its parameters and scope are not modelled.
+            // The anonymous class's own constructor is what Error Prone reads: its parameters and scope are not
+            // modelled.
             verdict = Know::Unsure;
         }
         match verdict {

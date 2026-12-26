@@ -1,5 +1,5 @@
-use super::call::callee;
 use super::{Flow, Walk, Way};
+use crate::typescript::unrounded_cents::known::client::callee;
 use crate::typescript::unrounded_cents::known::schema::key_name;
 use crate::typescript::unrounded_cents::value::names;
 use oxc_ast::AstKind;

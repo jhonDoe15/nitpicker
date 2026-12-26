@@ -41,7 +41,7 @@ pub struct ClientWithoutTimeout(Mutex<Found>);
 
 fn unlimited(view: &View, limits: &Limits, kind: Kind, call: u32) -> bool {
     let Some(scope) = outer_function(view, call) else {
-        return matches!(kind, Kind::Client | Kind::Builder) && built_here(view, kind, call) && !limits.somewhere(call);
+        return kind.makes_client() && built_here(view, kind, call) && !limits.somewhere(call);
     };
     if limits.covered.contains(&call) {
         return false;
@@ -102,7 +102,7 @@ fn built_here(view: &View, kind: Kind, call: u32) -> bool {
 }
 
 fn only_runs_in(view: &View, limits: &Limits, kind: Kind, call: u32) -> Option<u32> {
-    let made = matches!(kind, Kind::Client | Kind::Builder);
+    let made = kind.makes_client();
     outer_function(view, call).filter(|scope| !made || !Flow::of(view, limits.values, (*scope, call), &[]).leaves())
 }
 
@@ -124,7 +124,7 @@ fn check(view: &View, under: &LazyCell<Under, impl FnOnce() -> Under>, out: &mut
     }
     if !may_limit(view) {
         found.retain(|(call, (kind, path))| {
-            let whole = matches!(kind, Kind::Client | Kind::Builder) && built_here(view, *kind, *call);
+            let whole = kind.makes_client() && built_here(view, *kind, *call);
             if whole {
                 report(view, *call, ID, message(*kind, path), out);
             }

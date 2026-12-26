@@ -373,7 +373,8 @@ pub fn parameter_difference(
         return None;
     }
     for (at, parameter) in parameters.into_iter().enumerate() {
-        // An attribute may list fewer parameters than the method has (javac leaves out the synthetic ones): it counts from the end.
+        // An attribute may list fewer parameters than the method has (javac leaves out the synthetic ones): it counts
+        // from the end.
         let mut found: Vec<&Annotation> = Vec::new();
         for attribute in &method.parameter_attributes {
             if let Some(held) = (at + attribute.len())

@@ -47,7 +47,7 @@ impl<'b> Live<'_, 'b> {
         if self.app.bundler != Bundler::Next || self.is_effect {
             return;
         }
-        let place = self.module.place(self.module.span(id));
+        let place = self.module.parsed.place(self.module.span(id));
         let start = self.module.span(id).start;
         let (above, kind) = self.module.above(id);
         match kind {
@@ -180,7 +180,7 @@ impl<'b> Live<'_, 'b> {
                 .and_then(|id| id.symbol_id.get());
             if let (Some(_), Some(symbol)) = (self.module.written(initial), symbol) {
                 let names = names_read(self.module, symbol);
-                let place = self.module.place(initial.span());
+                let place = self.module.parsed.place(initial.span());
                 self.report_environment(names, &[], self.module.parsed.path, place);
             }
         }

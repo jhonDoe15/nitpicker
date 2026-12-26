@@ -45,9 +45,8 @@ impl Walk<'_, '_> {
     }
 
     fn plain(&mut self, node: u32) -> Value {
-        let is_reason = |value: &Value| matches!(value.what, What::Failed | What::Reason | What::Raised) && value.due;
         let values = self.each(node);
-        if values.iter().any(is_reason) {
+        if values.iter().any(Value::is_due_failure) {
             self.keeps();
         }
         if values.iter().any(|value| value.is(What::Built)) {

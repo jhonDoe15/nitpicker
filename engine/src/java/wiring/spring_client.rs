@@ -223,8 +223,8 @@ impl FileRule for HttpClientWithoutBootBuilder {
             };
             if set_up(file, node) {
                 let message = format!(
-                    "`{written}` builds a client that Spring Boot does not instrument or customize, so its calls are missing from \
-                     metrics and traces. Build it from an injected `{}` and set the timeouts there.",
+                    "`{written}` builds a client that Spring Boot does not instrument or customize, so its calls are \
+                     missing from metrics and traces. Build it from an injected `{}` and set the timeouts there.",
                     client.builder
                 );
                 report(out, file, node, ID, message);

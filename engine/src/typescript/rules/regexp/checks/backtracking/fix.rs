@@ -19,13 +19,6 @@ pub struct Trade<'a, 'p> {
     pub end: Id,
 }
 
-fn is_character(kind: Kind) -> bool {
-    matches!(
-        kind,
-        Kind::Character | Kind::CharacterClass | Kind::CharacterSet(_) | Kind::ExpressionCharacterClass
-    )
-}
-
 /// `charToLiteral(set, flags)` throws where the `i` flag is asked for and the class is not closed under case.
 fn literal_throws(set: &CharSet, flags: Flags) -> bool {
     flags.ignore_case && ignore_case_choice(set, flags.reads_code_points()) == Choice::Forbidden
@@ -46,7 +39,7 @@ impl Trade<'_, '_> {
     }
 
     fn character_quantifier(&self, id: Id) -> bool {
-        self.node(id).kind == Kind::Quantifier && is_character(self.node(self.element(id)).kind)
+        self.node(id).kind == Kind::Quantifier && self.node(self.element(id)).kind.is_one_character()
     }
 
     /// `equalElements`.
@@ -82,7 +75,7 @@ impl Trade<'_, '_> {
         match elements.get(low + 1..high).unwrap_or_default() {
             [] => self.neighbors(),
             [single] if self.node(*single).kind == Kind::Quantifier => self.quantifier_between(*single, backward),
-            [single] if is_character(self.node(*single).kind) => self.character_between(*single),
+            [single] if self.node(*single).kind.is_one_character() => self.character_between(*single),
             _ => false,
         }
     }

@@ -12,12 +12,14 @@ fn message(hook: StoreHook, what: &str) -> String {
     match hook {
         StoreHook::Redux => format!(
             "This `useSelector` selector returns {what}, made anew on each call that reaches it (a fallback is reached \
-             whenever the value is missing), so the component then renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move \
+             whenever the value is missing), so the component then renders again after every dispatched action, \
+             whatever it changed. Select each stored value with its own `useSelector` call, move \
              the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception \
              fits only when the component must render on every action."
         ),
         _ => format!(
-            "This store selector returns {what}, made anew on each call that reaches it (a fallback is reached whenever the value is missing): Zustand 5 then throws \"Maximum update depth exceeded\" and \
+            "This store selector returns {what}, made anew on each call that reaches it (a fallback is reached \
+             whenever the value is missing): Zustand 5 then throws \"Maximum update depth exceeded\" and \
              Zustand 4 renders the component on every store change. Select each stored value with its own call or \
              wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every \
              store change."
@@ -28,7 +30,8 @@ fn message(hook: StoreHook, what: &str) -> String {
 fn connect_message(prop: &str, what: &str) -> String {
     format!(
         "`{prop}` is {what}, made anew on each call of this function for `connect` that reaches it (a fallback is \
-         reached whenever the value is missing), so the component then renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with \
+         reached whenever the value is missing), so the component then renders again after every dispatched action, \
+         whatever it changed. Pick the stored value and work the rest out in the component with \
          `useMemo`, or move the work into a `createSelector` selector made once for each component."
     )
 }

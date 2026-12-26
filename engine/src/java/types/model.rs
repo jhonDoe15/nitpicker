@@ -19,6 +19,22 @@ pub enum Type {
 }
 
 impl Type {
+    pub fn fills_varargs(&self) -> bool {
+        matches!(self, Type::Array(_) | Type::Null)
+    }
+
+    pub fn is_wildcard(&self) -> bool {
+        matches!(self, Type::Wildcard | Type::Bounded(..))
+    }
+
+    pub fn is_class_or_array(&self) -> bool {
+        matches!(self, Type::Class(..) | Type::Array(_))
+    }
+
+    pub fn is_class_or_variable(&self) -> bool {
+        matches!(self, Type::Class(..) | Type::Variable(_))
+    }
+
     /// Whether `test` holds for the type or for a part of it: a type argument, an array element or a wildcard bound.
     pub fn contains(&self, test: &dyn Fn(&Type) -> bool) -> bool {
         test(self)
@@ -30,7 +46,7 @@ impl Type {
     }
     /// Whether a wildcard, bounded or not, stands anywhere in the type.
     pub fn has_wildcard(&self) -> bool {
-        self.contains(&|part| matches!(part, Type::Wildcard | Type::Bounded(..)))
+        self.contains(&|part| part.is_wildcard())
     }
     pub fn class(name: &str) -> Type {
         Type::Class(name.to_string(), Vec::new())

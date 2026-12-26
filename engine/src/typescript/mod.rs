@@ -40,7 +40,7 @@ use oxc_allocator::Allocator;
 use oxc_ast::ast::Program;
 use oxc_parser::config::TokensParserConfig;
 use oxc_parser::{ParseOptions, Parser, Token};
-use oxc_span::SourceType;
+use oxc_span::{SourceType, Span};
 
 pub const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 
@@ -62,6 +62,13 @@ pub struct ParsedFile<'a> {
 }
 
 impl<'a> ParsedFile<'a> {
+    pub fn place(&self, span: Span) -> (usize, usize) {
+        (
+            self.lines.line(span.start) as usize,
+            self.lines.column_utf16(self.text, span.start) as usize + 1,
+        )
+    }
+
     pub fn slice(&self, start: u32, end: u32) -> &'a str {
         &self.text[start as usize..end as usize]
     }

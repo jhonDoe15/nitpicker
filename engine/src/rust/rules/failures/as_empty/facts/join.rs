@@ -1,9 +1,9 @@
 use super::unique::UniqueKeys;
 use super::{Declared, Drop, Facts, Harm, Key, Use, Wrong};
 use crate::engine::finding::Finding;
+use crate::rust::rules::failures::in_transaction::join::message::shown;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 
 const MOST_HELPERS: usize = 2;
 const ADVICE: &str =
@@ -134,16 +134,6 @@ impl<'a> Known<'a> {
             .filter(|one| helper.path.is_none() || one.key.path == helper.path)
             .collect()
     }
-}
-
-pub fn shown(file: &str) -> String {
-    let path = Path::new(file);
-    let root = path
-        .ancestors()
-        .skip(1)
-        .find(|folder| folder.join("Cargo.toml").is_file());
-    let short = root.and_then(|root| path.strip_prefix(root).ok()).unwrap_or(path);
-    short.to_string_lossy().replace('\\', "/")
 }
 
 fn message(drop: &Drop, wrong: &Wrong, elsewhere: Option<&str>) -> String {

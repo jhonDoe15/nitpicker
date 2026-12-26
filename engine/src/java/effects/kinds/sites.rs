@@ -2,7 +2,6 @@
 //! itself. They do not depend on the classifier, so every summary of a view walks the methods once. Each site says
 //! whether the loop rule spares it (`flow::spared`): only a `catch` reaches it, or it is in a function object kept
 //! for later.
-use super::summaries::Call;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::index::ACC_PUBLIC;
 use crate::java::effects::flow::lambdas::Use;
@@ -11,6 +10,7 @@ use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::flow::reach::handled_only;
 use crate::java::effects::flow::spared::{deferred, handler_made};
 use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
+use crate::java::effects::kinds::targets::Call;
 use crate::java::effects::memo::Memo;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;

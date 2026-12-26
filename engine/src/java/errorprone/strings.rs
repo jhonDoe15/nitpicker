@@ -78,7 +78,7 @@ pub fn string_charset(context: &Context, node: Node) {
             {
                 return;
             }
-            if !node.child_by_field_name("object").is_some_and(|object| matches!(context.resolver.type_of(object), Some(Type::Class(name, _)) if name == "java.lang.String")) {
+            if !is_class(context, node.child_by_field_name("object"), "java.lang.String") {
                 return;
             }
             args[0]
@@ -186,7 +186,12 @@ fn is_class(context: &Context, node: Option<Node>, wanted: &str) -> bool {
 }
 
 fn subtype_of(context: &Context, node: Option<Node>, wanted: &str) -> bool {
-    node.is_some_and(|node| matches!(context.resolver.type_of(node), Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, wanted)))
+    node.is_some_and(|node| {
+        matches!(
+            context.resolver.type_of(node),
+            Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, wanted)
+        )
+    })
 }
 
 /// The two sides compared by a call that checks equality: the receiver, then the argument.

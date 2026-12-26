@@ -152,7 +152,7 @@ fn gathered(context: &Context, call: Node) -> usize {
     let fixed = method.parameters.len().saturating_sub(1);
     if given.len() == method.parameters.len() {
         let last = given.last().and_then(|argument| context.resolver.type_of(*argument));
-        if matches!(last, Some(Type::Array(_) | Type::Null)) {
+        if last.is_some_and(|kind| kind.fills_varargs()) {
             return 0;
         }
     }

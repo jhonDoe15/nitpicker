@@ -2,7 +2,7 @@
 //! sources and the receivers of callbacks.
 use super::syntax::string_value;
 use crate::typescript::rules::support::nodes::callback_receiver;
-use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -116,9 +116,7 @@ fn next_value<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Next<'v> {
             },
         };
     }
-    let module_level = scopes
-        .scope_of(symbol)
-        .is_some_and(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global));
+    let module_level = scopes.scope_of(symbol).is_some_and(|(kind, _)| kind.is_top_level());
     if definition.kind != DefKind::Variable || module_level {
         return Next::default();
     }

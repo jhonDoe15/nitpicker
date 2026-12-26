@@ -142,7 +142,8 @@ nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--la
         [--release <n>] [--source <n>] [--lombok]
   rust: [--published <list>] [--other <list>]"),
     internal("context", "the code model: packages, types and members, with surface and body sizes, and module depth", "\
-nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages <file>]"),
+nitpicker-engine context --language java|rust|typescript --out <file> --project <folder> --files <list> [--packages \
+<file>]"),
     internal("mirrored-expectations", "tests whose expected value repeats the code under test", "\
 nitpicker-engine mirrored-expectations --root <folder> --files <list> [--out <file>]"),
     internal("mock-assertions", "tests that assert what a mock returns", "\
@@ -192,11 +193,14 @@ nitpicker-engine skipped-request-validation --out <file> --project <folder> --fi
     internal("work-outlives-timeout", "work that goes on after its timeout and does harm", "\
 nitpicker-engine work-outlives-timeout --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
-nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,repeated-block,conflicting-default,unread-setting,library-copy]"),
+nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules \
+repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,repeated-block,\
+conflicting-default,unread-setting,library-copy]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\
-nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] [--release <n>]"),
+nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] \
+[--release <n>]"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
     internal("typescript-gather-sources", "walk folders for nitpicker's TypeScript file list", "\
@@ -214,7 +218,8 @@ nitpicker-engine near-duplicate-search --in <file> --out <file>"),
     internal("logic-decide", "answer shared/logic questions with the engine solver, one JSON line each", "\
 nitpicker-engine logic-decide --in <jsonl> --out <jsonl>"),
     internal("bytecode-dump", "class files as ASM's tree API shows them", "\
-nitpicker-engine bytecode-dump <class, jar or folder>... [--digest] [--stats] [--skip-frames] [--interpreter source|basic|none] [--only <text>]"),
+nitpicker-engine bytecode-dump <class, jar or folder>... [--digest] [--stats] [--skip-frames] [--interpreter \
+source|basic|none] [--only <text>]"),
 ];
 
 const EXIT_STATUSES: &str = "\

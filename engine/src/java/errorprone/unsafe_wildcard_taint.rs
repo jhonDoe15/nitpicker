@@ -93,7 +93,8 @@ impl<'c> Taint<'c> {
         taint
     }
 
-    /// Adds the file's variables declared with such a type, or inferred from a unit that meets one, until none is added.
+    /// Adds the file's variables declared with such a type, or inferred from a unit that meets one, until none is
+    /// added.
     fn spread(&mut self) {
         let file = self.context.file;
         let mut declared: Vec<(Node, Vec<String>)> = Vec::new();

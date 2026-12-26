@@ -55,8 +55,9 @@ pub(super) fn arguments_of(call: Node) -> Vec<Node> {
     })
 }
 
-/// The method a call runs when its one argument is `null`, for the names of the setters' candidates only. A call in a lambda or an anonymous or local class is left out: it may run
-/// later, on another thread, and clear nothing on the thread that set the value.
+/// The method a call runs when its one argument is `null`, for the names of the setters' candidates only. A call in a
+/// lambda or an anonymous or local class is left out: it may run later, on another thread, and clear nothing on the
+/// thread that set the value.
 pub(super) fn reset_call(
     file: &SourceFile,
     resolver: &Resolver,

@@ -20,6 +20,14 @@ pub fn unwrapped(node: Node) -> Node {
     unwrap(node, TYPE_WRAPPERS)
 }
 
+pub fn root_identifier(node: Node) -> Option<Node> {
+    let mut value = unwrapped(node);
+    while value.is("MemberExpression") {
+        value = unwrapped(value.node("object")?);
+    }
+    value.is("Identifier").then_some(value)
+}
+
 /// `stringValue`: a string literal or a template without placeholders.
 pub fn string_value(node: Option<Node>) -> Option<String> {
     let node = node?;

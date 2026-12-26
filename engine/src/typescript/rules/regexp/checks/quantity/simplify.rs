@@ -205,7 +205,7 @@ fn tails(analysis: &Analysis, id: Id, backward: bool, depth: usize) -> Option<Ve
                 return (pattern.node(element).kind == Kind::Quantifier).then(|| vec![element]);
             }
             let parent = pattern.parent(id)?;
-            if matches!(pattern.node(parent).kind, Kind::Pattern | Kind::Assertion(_)) {
+            if pattern.node(parent).kind.is_boundary() {
                 return None;
             }
             preceding(analysis, parent, backward, depth + 1)

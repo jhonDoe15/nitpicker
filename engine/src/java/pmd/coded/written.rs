@@ -2,6 +2,7 @@
 //! where PMD attaches them, raw types, and the enclosing types of inner classes, written or implicit.
 use super::ctx::{Ctx, TYPE_DECLARATIONS};
 use super::message::{TypePrinter, written_type};
+use crate::java::effects::jdk::string_hash;
 use crate::java::types::model::Type;
 
 #[derive(Clone)]
@@ -27,11 +28,6 @@ struct Mark {
     hash: i32,
     binary: String,
     simple: String,
-}
-
-fn java_hash(text: &str) -> i32 {
-    text.encode_utf16()
-        .fold(0i32, |hash, unit| hash.wrapping_mul(31).wrapping_add(i32::from(unit)))
 }
 
 fn binary_name(ctx: &Ctx, name: &str) -> String {
@@ -63,7 +59,7 @@ fn mark(ctx: &Ctx, annotation: u32) -> Mark {
         .unwrap_or_default();
     let binary = binary_name(ctx, &name);
     Mark {
-        hash: java_hash(&binary),
+        hash: string_hash(&binary),
         binary,
         simple: ctx.text(annotation, "SimpleName"),
     }
@@ -242,7 +238,10 @@ impl Build<'_, '_, '_, '_> {
     fn package_like(&self, qualifier: u32) -> bool {
         let ctx = self.ctx;
         if ctx.kid(qualifier, "ClassType").is_some()
-            || matches!(ctx.symbolic_type(qualifier), Some(Type::Class(name, _)) if ctx.machine.resolver.index.get(&name).is_some())
+            || matches!(
+                ctx.symbolic_type(qualifier),
+                Some(Type::Class(name, _)) if ctx.machine.resolver.index.get(&name).is_some()
+            )
         {
             return false;
         }

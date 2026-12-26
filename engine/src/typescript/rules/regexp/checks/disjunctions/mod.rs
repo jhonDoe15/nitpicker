@@ -59,7 +59,7 @@ fn nothing_after(run: &Run, node: Id) -> bool {
     let mut at = node;
     loop {
         let kind = pattern.node(at).kind;
-        if matches!(kind, Kind::Assertion(_) | Kind::Pattern) {
+        if kind.is_boundary() {
             return true;
         }
         let Some(parent) = pattern.parent(at) else { return true };

@@ -2,7 +2,7 @@
 //! first one fills: the `setState` call sites, the state variables and the `useEffectEvent` functions.
 use super::variables::{Var, VarKey, Variables};
 use crate::typescript::rules::react_hooks::scopes::{Kind, Scope};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 use std::collections::{HashMap, HashSet};
 
 /// What the rule remembers across the hooks of a file.
@@ -41,7 +41,7 @@ fn unwrap_as(mut node: Node) -> Node {
 /// A `const` initialized to a string, number or `null` literal.
 fn constant_literal(declaration: Node, init: Node) -> bool {
     let constant = declaration.text("kind").as_deref() == Some("const");
-    let value = matches!(init.get("value"), Value::Text(..) | Value::Number(_)) || init.is_null_value();
+    let value = init.get("value").is_text_or_number() || init.is_null_value();
     constant && init.is("Literal") && value && !init.has("bigint")
 }
 

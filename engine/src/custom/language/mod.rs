@@ -15,6 +15,10 @@ pub enum Language {
 pub const NAMES: &str = "typescript, javascript, java or rust";
 
 impl Language {
+    pub fn is_script(self) -> bool {
+        matches!(self, Language::TypeScript | Language::JavaScript)
+    }
+
     pub fn named(name: &str) -> Option<Language> {
         match name {
             "typescript" => Some(Language::TypeScript),

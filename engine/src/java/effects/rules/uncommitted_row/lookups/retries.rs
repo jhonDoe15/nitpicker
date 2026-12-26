@@ -6,7 +6,7 @@ use crate::java::bytecode::pool::Member;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::Program;
 use crate::java::effects::flow::reach;
-use crate::java::effects::kinds::summaries::Call;
+use crate::java::effects::kinds::targets::Call;
 use crate::java::effects::scopes::{self, RETRYABLE, annotated};
 use std::rc::Rc;
 
