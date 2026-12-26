@@ -28,7 +28,7 @@ impl Pass<'_, '_, '_, '_> {
                 }
                 data
             }
-            "AssignmentExpression" => self.assignment_expression(node, data),
+            "AssignmentExpression" => self.assignment_type(node, data),
             "VariableAccess" => {
                 self.read(node, data);
                 data
@@ -107,7 +107,7 @@ impl Pass<'_, '_, '_, '_> {
         data
     }
 
-    fn assignment_expression(&mut self, node: u32, data: SpanId) -> SpanId {
+    fn assignment_type(&mut self, node: u32, data: SpanId) -> SpanId {
         let ctx = self.ctx;
         let (target, value) = (ctx.nth(node, 0), ctx.nth(node, 1));
         let data = self.visit_opt(value, data);
