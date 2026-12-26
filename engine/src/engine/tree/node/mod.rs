@@ -1,6 +1,8 @@
 use super::{BROKEN, Children, ERROR, EXTRA, Entry, FIELDS, Language, MISSING, NAMED, Nodes};
 use std::num::NonZeroU16;
 
+mod span;
+
 /// A row and a column in bytes, both from 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Point {
@@ -251,34 +253,6 @@ impl<'t> Node<'t> {
 
     pub fn field_name_for_child(&self, index: u32) -> Option<&'static str> {
         self.child(index)?.field_name()
-    }
-
-    /// The lowest node that spans the bytes, this one when no child does.
-    pub fn descendant_for_byte_range(&self, start: usize, end: usize) -> Option<Node<'t>> {
-        self.spanning(start, end, |_| true)
-    }
-
-    pub fn named_descendant_for_byte_range(&self, start: usize, end: usize) -> Option<Node<'t>> {
-        self.spanning(start, end, Node::is_named)
-    }
-
-    fn spanning(&self, start: usize, end: usize, counts: impl Fn(&Node<'t>) -> bool) -> Option<Node<'t>> {
-        if start > end {
-            return None;
-        }
-        let holds = |child: &Node| {
-            let (from, to) = (child.start_byte(), child.end_byte());
-            to >= end && (to > start || (from == to && to == start))
-        };
-        let mut lowest = *self;
-        let mut current = *self;
-        while let Some(child) = current.each().find(holds).filter(|child| child.start_byte() <= start) {
-            current = child;
-            if counts(&child) {
-                lowest = child;
-            }
-        }
-        Some(lowest)
     }
 
     /// The named nodes as nested lists, for debug output.

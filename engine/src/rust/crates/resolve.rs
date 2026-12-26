@@ -5,11 +5,11 @@
 //!
 //! Three answers: a place, "not here" (a module that is fully known lacks the name), and unknown (a glob whose
 //! members cannot be read, a cycle, a module outside the tree). Only a place reaches a rule; the other two are `None`.
+use super::DEPTH;
 use super::manifest::{self, Dependency, Package};
 use super::scope::{self, EXTERN, Scope};
-use super::{DEPTH, normal};
 use crate::engine::source::{SourceFile, parent};
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
@@ -19,12 +19,14 @@ use tree_sitter::Node;
 mod graph;
 mod items;
 mod locals;
+mod located;
 mod memo;
 mod written;
 
 pub use graph::Import;
 pub(in crate::rust) use items::{Site, folded};
 pub(in crate::rust) use locals::bindings;
+use located::{Home, Located};
 
 /// Crates every crate can name without a manifest entry.
 const BUILT_IN_CRATES: &[&str] = &["std", "core", "alloc", "proc_macro"];
@@ -34,19 +36,6 @@ const SUPER: &str = "super";
 /// The edition assumed for a file no manifest covers.
 const LATEST_EDITION: u16 = 2021;
 const FIRST_EDITION: u16 = 2015;
-
-/// A crate of the workspace: a package and the index of one of its crates.
-#[derive(Clone)]
-struct Home {
-    package: Arc<Package>,
-    root: usize,
-}
-
-impl Home {
-    fn same(&self, other: &Home) -> bool {
-        self.root == other.root && Arc::ptr_eq(&self.package, &other.package)
-    }
-}
 
 /// What a name stands for: a path inside a crate of the workspace, or a path of a crate outside it.
 #[derive(Clone)]
@@ -100,6 +89,7 @@ enum Position<'f> {
 /// check a file share one through `rules::crates`.
 #[derive(Default)]
 pub(in crate::rust) struct Cache {
+    located: OnceCell<Rc<Located>>,
     scopes: RefCell<HashMap<(usize, usize, u16), Arc<Scope>>>,
     /// The module each (scope, glob path) names, `None` when unknown: a glob is resolved once per file, however
     /// many names are looked up through it.
@@ -110,9 +100,7 @@ pub(in crate::rust) struct Cache {
 /// The crate model as one file sees it. Make one per file and ask it about any node of that file.
 pub struct Model<'f> {
     file: &'f SourceFile,
-    package: Option<Arc<Package>>,
-    /// The crate whose module tree reaches the file, and the file's module path in it.
-    home: Option<(Home, Vec<String>)>,
+    located: Rc<Located>,
     cache: Rc<Cache>,
     /// The (scope, name) lookups under way, so a cycle of globs or re-exports ends as unknown.
     trail: RefCell<memo::Trail>,
@@ -125,28 +113,11 @@ impl<'f> Model<'f> {
 
     /// A model that keeps its lookups in `cache`, which must come from a parse of the same text under the same path.
     pub(in crate::rust) fn with_cache(file: &'f SourceFile, cache: Rc<Cache>) -> Model<'f> {
-        let path = normal(Path::new(&file.path));
-        let package = manifest::of(&path);
-        Model::in_package(file, package, cache)
-    }
-
-    fn in_package(file: &'f SourceFile, package: Option<Arc<Package>>, cache: Rc<Cache>) -> Model<'f> {
-        let path = normal(Path::new(&file.path));
-        let home = package.as_ref().and_then(|found| {
-            found.home_of(&path).map(|(root, module)| {
-                (
-                    Home {
-                        package: found.clone(),
-                        root,
-                    },
-                    module,
-                )
-            })
-        });
+        let placed = || Rc::new(Located::of(Path::new(&file.path), manifest::of));
+        let located = cache.located.get_or_init(placed).clone();
         Model {
             file,
-            package,
-            home,
+            located,
             cache,
             trail: RefCell::default(),
         }
@@ -166,7 +137,7 @@ impl<'f> Model<'f> {
 
     /// A dependency of the file's package, by the name its code uses (`-` or `_`) or by its package name.
     pub fn dependency(&self, name: &str) -> Option<&Dependency> {
-        let package = self.package.as_deref()?;
+        let package = self.located.package.as_deref()?;
         package
             .dependencies
             .get(&name.replace('-', "_"))
@@ -175,14 +146,15 @@ impl<'f> Model<'f> {
 
     /// Whether the package names more than one dependency for `package`, such as two versions of it under two names.
     pub fn depends_on_many(&self, package: &str) -> bool {
-        self.package
+        self.located
+            .package
             .as_deref()
             .is_some_and(|found| found.dependencies.values().filter(|one| one.package == package).count() > 1)
     }
 
     fn package_at(&self, here: &Position<'f>) -> Option<Arc<Package>> {
         match here {
-            Position::Lexical(_) => self.package.clone(),
+            Position::Lexical(_) => self.located.package.clone(),
             Position::Module(home, _) => Some(home.package.clone()),
         }
     }
@@ -198,7 +170,7 @@ impl<'f> Model<'f> {
             Position::Module(home, path) => return Some((home.clone(), path.clone())),
             Position::Lexical(node) => *node,
         };
-        let (home, module) = self.home.clone()?;
+        let (home, module) = self.located.home.clone()?;
         let mut inline = Vec::new();
         let mut at = Some(node);
         while let Some(inner) = at {
@@ -216,6 +188,7 @@ impl<'f> Model<'f> {
             Position::Lexical(node) => Some(self.lexical(*node)),
             Position::Module(home, path)
                 if self
+                    .located
                     .home
                     .as_ref()
                     .is_some_and(|(own, module)| own.same(home) && module == path) =>

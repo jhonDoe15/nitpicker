@@ -364,3 +364,21 @@ fn a_lone_name_in_a_block_of_macro_arguments_reads_the_blocks_items() {
     );
     assert_eq!(last("{ run(sleep) }"), Some("std::thread::sleep".to_string()));
 }
+
+#[test]
+fn the_types_of_a_file_with_thousands_of_items_are_read_in_time() {
+    const ITEMS: usize = 20_000;
+    let structs: String = (0..ITEMS)
+        .map(|at| format!("pub struct S{at} {{ pub a: u32 }}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let functions: String = (0..ITEMS)
+        .map(|at| format!("pub fn f{at}(x: S{at}) -> u32 {{ let y: S{at} = x; y.a }}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let file = source("src/a.rs", &format!("{structs}{functions}"));
+    let view = View::of(&file);
+    let started = std::time::Instant::now();
+    assert_eq!(view.bindings().all().len(), 2 * ITEMS);
+    assert!(started.elapsed().as_secs() < 10, "took {:?}", started.elapsed());
+}

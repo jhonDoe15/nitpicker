@@ -8,12 +8,11 @@
 mod format;
 mod select;
 mod shapes;
+mod shared;
 mod tokens;
 
 use crate::engine::source::SourceFile;
 pub use select::{Arm, select_arms};
-use std::cell::RefCell;
-use std::rc::Rc;
 use tree_sitter::Node as TsNode;
 
 pub const ROOT: u32 = u32::MAX;
@@ -25,6 +24,8 @@ pub struct Node {
     pub end: usize,
     pub parent: u32,
     pub children: Vec<u32>,
+    /// Whether some child stands in a field; a list of items or statements may hold thousands of children and none.
+    fields: bool,
     /// The anonymous tokens of the node that say what it does: operators and keywords, punctuation left out.
     pub marks: String,
 }
@@ -120,11 +121,14 @@ impl Builder<'_> {
             end,
             parent,
             children,
+            fields: false,
             marks: String::new(),
         });
         self.last.push(id);
         if parent != ROOT {
-            self.nodes[parent as usize].children.push(id);
+            let outer = &mut self.nodes[parent as usize];
+            outer.children.push(id);
+            outer.fields |= field.is_some();
         }
         id
     }
@@ -239,20 +243,6 @@ impl RustTree {
         text.get(node.start..node.end.max(node.start)).unwrap_or_default()
     }
 
-    /// The tree of a file, built once for every rule that checks it: the runner checks one file at a time on a
-    /// thread, so the built-in rules and the custom ones reuse the tree the first of them built.
-    pub fn shared(file: &SourceFile) -> Rc<RustTree> {
-        LAST.with(|last| {
-            let mut last = last.borrow_mut();
-            if let Some((_, tree)) = last.as_ref().filter(|(text, _)| *text == file.text) {
-                return tree.clone();
-            }
-            let tree = Rc::new(RustTree::of(file));
-            *last = Some((file.text.clone(), tree.clone()));
-            tree
-        })
-    }
-
     pub fn kind(&self, id: u32) -> &'static str {
         self.nodes[id as usize].kind
     }
@@ -268,6 +258,9 @@ impl RustTree {
 
     /// The first child in the field `name`, as tree-sitter's `child_by_field_name` gives it.
     pub fn field(&self, id: u32, name: &str) -> Option<u32> {
+        if !self.nodes[id as usize].fields {
+            return None;
+        }
         self.children(id)
             .iter()
             .copied()
@@ -283,9 +276,4 @@ impl RustTree {
     pub fn below(&self, id: u32) -> std::ops::RangeInclusive<u32> {
         id..=self.last[id as usize]
     }
-}
-
-thread_local! {
-    /// The text of the file whose tree was built last on this thread, with that tree.
-    static LAST: RefCell<Option<(String, Rc<RustTree>)>> = const { RefCell::new(None) };
 }
