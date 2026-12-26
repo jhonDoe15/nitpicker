@@ -326,6 +326,12 @@ jobs:
           pattern: test-blob-*
           path: reports/test-blobs
           merge-multiple: true
+      # Judging slow tests runs each of them again, and many need the engine.
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: typescript-engine
+          path: engine/target/release
+      - run: chmod +x engine/target/release/nitpicker-engine
       # The blobs hold coverage the test shards already converted, so the built-in V8 provider
       # merges them; Vitest cannot load the custom provider of vitest.config.mts in a merge.
       - name: Merge the results and coverage of the test shards

@@ -437,12 +437,16 @@ describe('the required checks of the typescript workflow', () => {
       ),
       gate: fieldAt(gateStep, 'run'),
       results: fieldAt(gateStep, 'env', 'NITPICKER_TEST_RESULTS'),
+      engineForSlowTests: runsOf('self-gate-tests').includes(
+        'chmod +x engine/target/release/nitpicker-engine',
+      ),
     }).toEqual({
       needs: ['changes', 'test-shard'],
       shardRecords: true,
       shardsSkip: true,
       gate: 'node core/cli.mts --base "$SELF_GATE_BASE" --analyzer coverage --analyzer crap --output reports/self-gate-tests',
       results: 'reports/test-results',
+      engineForSlowTests: true,
     });
   });
 

@@ -57,7 +57,7 @@ For Java, Rust, Python and others, follow [these steps](docs/usage.md#without-a-
 **1. Install it.** nitpicker is not on npm yet, so this downloads it from GitHub:
 
 ```sh
-npm install --save-dev typescript @types/node https://github.com/jhonDoe15/nitpicker/releases/download/v0.1.0-rc.5/nitpicker-0.1.0-rc.5.tgz
+npm install --save-dev typescript @types/node https://github.com/jhonDoe15/nitpicker/releases/download/v0.1.0-rc.6/nitpicker-0.1.0-rc.6.tgz
 ```
 
 **2. Set it up.** This writes a small settings file, `nitpicker.config.json`, and tells you if anything else

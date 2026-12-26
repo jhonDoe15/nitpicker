@@ -32,6 +32,9 @@ export function benchmarkRun(
       throw result.error;
     }
     output = `${result.stdout}\n${result.stderr}`;
+    if (result.status !== 0) {
+      throw new Error(`Gradle could not run ${task}:${output}`);
+    }
   }
 
   function cleanup(): void {
