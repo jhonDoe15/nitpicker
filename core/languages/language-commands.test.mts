@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { GO_ANALYZER_COMMAND } from '../../languages/go/catalog/go-config.mts';
+import { RUST_ANALYZER_COMMAND } from '../../languages/rust/catalog/rust-config.mts';
 import { entry as goEntry } from '../../languages/go/entry.mts';
 import { entryCommand, entryDescriber, languageCommand } from './language-commands.mts';
 
@@ -22,16 +24,19 @@ describe('languageCommand', () => {
     expect(languageCommand('snapshot')).toBeUndefined();
   });
 
-  it('loads the Go language and runs its analyzer command', async () => {
+  it.each([
+    [GO_ANALYZER_COMMAND, 'Go'],
+    [RUST_ANALYZER_COMMAND, 'Rust'],
+  ])('runs %s, loading the %s language', async (name, language) => {
     const run = cliWith([]);
-    const command = languageCommand('go-analyzer');
+    const command = languageCommand(name);
 
     const exitCode = await command?.(run.cli);
 
     expect({
       exitCode,
       stdout: run.stdout,
-      failed: run.stderr.join('').startsWith('Go analyzer failed'),
+      failed: run.stderr.join('').startsWith(`${language} analyzer failed`),
     }).toEqual({
       exitCode: 2,
       stdout: [],

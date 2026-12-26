@@ -25,10 +25,22 @@ const CHECK_COMMANDS: Readonly<Record<string, CheckCommand>> = {
   },
 };
 
+async function runLanguageCommand(name: string, cli: CheckCli): Promise<number> {
+  const { languageCommand } = await import('../../languages/language-commands.mts');
+  const command = languageCommand(name);
+  if (command === undefined) {
+    throw new Error(`no language runs the ${name} command`);
+  }
+  return command(cli);
+}
+
 export function checkCommandOf(name: string): CheckCommand | undefined {
-  return CHECK_COMMAND_NAMES.has(name) && Object.hasOwn(CHECK_COMMANDS, name)
+  if (!CHECK_COMMAND_NAMES.has(name)) {
+    return undefined;
+  }
+  return Object.hasOwn(CHECK_COMMANDS, name)
     ? CHECK_COMMANDS[name]
-    : undefined;
+    : (cli) => runLanguageCommand(name, cli);
 }
 
 function helpFlag(argument: string): string {

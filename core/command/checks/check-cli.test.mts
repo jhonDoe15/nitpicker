@@ -12,11 +12,14 @@ function hygieneArguments(root: string): string[] {
 }
 
 describe('check commands', () => {
-  it('knows the hygiene and history commands and nothing else', () => {
-    expect(['hygiene', 'history', 'go-analyzer', 'snapshot', ''].map(checkCommandOf)).toEqual([
+  it('knows the hygiene, history and language commands and nothing else', () => {
+    expect(
+      ['hygiene', 'history', 'go-analyzer', 'rust-analysis', 'snapshot', ''].map(checkCommandOf),
+    ).toEqual([
       expect.any(Function),
       expect.any(Function),
-      undefined,
+      expect.any(Function),
+      expect.any(Function),
       undefined,
       undefined,
     ]);
@@ -53,6 +56,19 @@ describe('check commands', () => {
     });
     expect(lightExit).toBe(0);
     expect(light.stdoutText).not.toBe('');
+  });
+
+  it('runs the command of a language', async () => {
+    const output = captureOutput();
+
+    const exitCode = await runCheckCli({
+      argv: ['node', 'bin.mjs', 'rust-analysis'],
+      env: {},
+      ...output,
+    });
+
+    expect([exitCode, output.stdoutText]).toEqual([2, '']);
+    expect(output.stderrText).toMatch(/^Rust analyzer failed: Usage/u);
   });
 
   it('rejects an unknown command', async () => {

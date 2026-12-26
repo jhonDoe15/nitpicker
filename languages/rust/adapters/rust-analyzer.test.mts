@@ -27,7 +27,7 @@ const FAKE_CARGO = [
 ].join('\n');
 
 describe('createRustAnalyzers', () => {
-  it('runs the rust-analysis command of the CLI in the tool root', () => {
+  it('runs the rust-analysis command in the tool root', () => {
     const [analyzer] = createRustAnalyzers();
 
     const invocation = analyzer?.createInvocation({ projectRoot: '/work', toolRoot: '/tool' });
@@ -38,7 +38,7 @@ describe('createRustAnalyzers', () => {
       invocation?.args.slice(1),
       invocation?.cwd,
     ]).toEqual(['rust', process.execPath, ['rust-analysis', '--project-root', '/work'], '/tool']);
-    expect(path.basename(invocation?.args[0] ?? '')).toMatch(/^cli\.m[jt]s$/u);
+    expect(path.basename(invocation?.args[0] ?? '')).toMatch(/^bin\.m[jt]s$/u);
   });
 
   it('is told the live project beside the temporary checkout it analyzes', () => {
