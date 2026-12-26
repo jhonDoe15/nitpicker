@@ -1,6 +1,6 @@
 pub mod defaults;
 
-use super::parse::{Axis, Expr, Key, Sets, Test};
+use super::parse::{Axis, Expr, Sets, Test};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::OnceLock;
 
@@ -165,36 +165,11 @@ fn walk(expr: &Expr, focus: &Nodes, judge: Judge) -> Result<Nodes, String> {
             Ok(either(walk(then, focus, judge)?, walk(otherwise, focus, judge)?))
         }
         Expr::Inline(lambda) => walk(&lambda.body, &None, judge).map(|_| None),
-        Expr::Sequence(parts) | Expr::Array(parts) | Expr::Call(_, parts) => each(parts, focus, judge),
-        Expr::Dynamic(function, arguments) => each(std::iter::once(&**function).chain(arguments), focus, judge),
-        Expr::Map(entries) => each(entries.iter().flat_map(|(key, value)| [key, value]), focus, judge),
-        Expr::Lookup(base, Key::Computed(key)) => each([&**base, &**key], focus, judge),
-        Expr::Lookup(base, _) => each([&**base], focus, judge),
-        Expr::OwnLookup(Key::Computed(key)) => each([&**key], focus, judge),
-        Expr::For(_, first, second) | Expr::Quantified(_, _, first, second) => {
-            each([&**first, &**second], focus, judge)
-        }
         Expr::Let(_, value, body, _) => {
             walk(value, focus, judge)?;
             walk(body, focus, judge)
         }
-        Expr::Or(left, right)
-        | Expr::And(left, right)
-        | Expr::General(_, left, right)
-        | Expr::Single(_, left, right)
-        | Expr::Nodes(_, left, right)
-        | Expr::Concat(left, right)
-        | Expr::Range(left, right)
-        | Expr::Math(_, left, right) => each([&**left, &**right], focus, judge),
-        Expr::Negate(inner) => each([&**inner], focus, judge),
-        Expr::Whole(_)
-        | Expr::Real(_)
-        | Expr::Text(_)
-        | Expr::Fixed(_)
-        | Expr::Variable(_)
-        | Expr::Root
-        | Expr::Reference(..)
-        | Expr::OwnLookup(_) => Ok(None),
+        _ => each(expr.parts(), focus, judge),
     }
 }
 

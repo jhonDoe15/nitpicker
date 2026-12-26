@@ -13,6 +13,8 @@ public interface Accounts extends JpaRepository<Account, Long> {
 
     List<Account> findByParentId(Long parent);
 
+    void lockAccount(Long id);
+
     @Query("select a.credits from Account a where a.id = :id")
     int creditsOf(Long id);
 

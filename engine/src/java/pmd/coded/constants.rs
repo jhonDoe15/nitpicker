@@ -76,56 +76,54 @@ fn value(ctx: &Ctx, id: u32, depth: usize) -> Folded {
         Some(kid) => value(ctx, kid, depth - 1),
         None => Ok(None),
     };
-    let literal_value = |found: Option<Const>| found.map(|found| (found, true));
     Ok(match ctx.name(id) {
-        "StringLiteral" => literal_value(Some(Const::Text(ctx.text(id, "ConstValue")))),
-        "NumericLiteral" => literal_value(literal(ctx, id).map(Const::Number)),
-        "CharLiteral" => {
-            literal_value(char_value(&ctx.text(id, "Image")).map(|code| Const::Number(Constant::Char(code as u16))))
-        }
-        "BooleanLiteral" => literal_value(Some(Const::Number(Constant::Bool(ctx.flag(id, "True"))))),
         "VariableAccess" => return variable(ctx, id, depth),
         "FieldAccess" => return field(ctx, id, depth),
         "UnaryExpression" => number(operand(0)?.as_ref()).and_then(|(found, constant)| {
             unary(&ctx.text(id, "Operator"), found).map(|found| (Const::Number(found), constant))
         }),
-        "CastExpression" => {
-            let Some((found, constant)) = operand(1)? else {
-                return Ok(None);
-            };
-            let Some(kind) = ctx.nth(id, 0) else { return Ok(None) };
-            let cast_value = if ctx.is(kind, "PrimitiveType") {
-                number(Some(&(found, constant)))
-                    .and_then(|(found, _)| cast(&ctx.text(kind, "Kind"), found))
-                    .map(Const::Number)
-            } else if ctx.type_is_exactly(kind, "java.lang.String") {
-                written(&found).map(Const::Text)
-            } else {
-                None
-            };
-            cast_value.map(|found| (found, constant))
-        }
+        "CastExpression" => operand(1)?.and_then(|value| cast_value(ctx, ctx.nth(id, 0)?, value)),
         "InfixExpression" => match (operand(0)?, operand(1)?) {
             (Some((left, one)), Some((right, other))) => {
                 joined(&ctx.text(id, "Operator"), left, right)?.map(|found| (found, one && other))
             }
             _ => None,
         },
-        "ConditionalExpression" => match operand(0)? {
-            Some((condition, first)) => match (operand(1)?, operand(2)?) {
-                (Some((then, second)), Some((otherwise, third))) => {
-                    let constant = first && second && third;
-                    Some(match condition {
-                        Const::Number(Constant::Bool(true)) => (then, constant),
-                        _ => (otherwise, constant),
-                    })
-                }
-                _ => None,
-            },
-            None => None,
-        },
-        _ => None,
+        "ConditionalExpression" => {
+            let Some((condition, first)) = operand(0)? else {
+                return Ok(None);
+            };
+            let (Some((then, second)), Some((otherwise, third))) = (operand(1)?, operand(2)?) else {
+                return Ok(None);
+            };
+            let is_met = matches!(condition, Const::Number(Constant::Bool(true)));
+            Some((if is_met { then } else { otherwise }, first && second && third))
+        }
+        _ => literal_value(ctx, id).map(|found| (found, true)),
     })
+}
+
+fn literal_value(ctx: &Ctx, id: u32) -> Option<Const> {
+    match ctx.name(id) {
+        "StringLiteral" => Some(Const::Text(ctx.text(id, "ConstValue"))),
+        "NumericLiteral" => literal(ctx, id).map(Const::Number),
+        "CharLiteral" => char_value(&ctx.text(id, "Image")).map(|code| Const::Number(Constant::Char(code as u16))),
+        "BooleanLiteral" => Some(Const::Number(Constant::Bool(ctx.flag(id, "True")))),
+        _ => None,
+    }
+}
+
+fn cast_value(ctx: &Ctx, kind: u32, value: (Const, bool)) -> Option<(Const, bool)> {
+    let constant = value.1;
+    let found = if ctx.is(kind, "PrimitiveType") {
+        let (found, _) = number(Some(&value))?;
+        cast(&ctx.text(kind, "Kind"), found).map(Const::Number)
+    } else if ctx.type_is_exactly(kind, "java.lang.String") {
+        written(&value.0).map(Const::Text)
+    } else {
+        None
+    };
+    found.map(|found| (found, constant))
 }
 
 fn joined(operator: &str, left: Const, right: Const) -> Value {

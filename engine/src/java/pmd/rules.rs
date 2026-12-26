@@ -1,21 +1,23 @@
 //! Runs PMD XPath rules, read from a rule list, on the PMD-shaped tree of each file.
 mod compiled;
 mod prepared;
+mod running;
 mod scope;
 
-use super::tree::{PmdTree, Value};
-use super::xpath::eval::{Focus, Machine, Seen};
-use super::xpath::parse::Expr;
-use super::xpath::value::{Env, Item};
-use super::xpath::vouched::{self, Facts};
+use super::tree::PmdTree;
+use super::xpath::eval::Machine;
+use super::xpath::vouched::Facts;
 use crate::engine::request::cache::Kept;
-use crate::engine::source::SourceFile;
+use crate::engine::settings::debug_value;
+use crate::engine::source::{ParentTable, SourceFile};
 use crate::engine::{FileRule, Project, finding::Finding};
 use crate::java::types::project::JavaProject;
-use crate::java::types::scope::Resolver;
+use crate::java::types::scope::{FileScope, Resolver};
+use compiled::Compiled;
 use prepared::{Lent, Prepared};
+use running::Ran;
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Mutex;
 
@@ -58,8 +60,8 @@ pub struct XPathRules {
     prepared: std::sync::Arc<Prepared>,
     /// With `--debug xpath-vouched-out`: where to write what the rules used, and what they have used so far.
     recording: Option<(String, Mutex<Facts>)>,
-    /// Per rule: files it ran on, nanoseconds, findings, and the first trouble it met.
-    totals: Mutex<BTreeMap<String, (usize, u128, usize, Option<String>)>>,
+    /// What each rule came to on all files; its trouble is the first it met.
+    totals: Mutex<BTreeMap<String, Ran>>,
     /// Whether `--rules` named `_XPath`; the request's custom Java rules (`custom`) run on the same tree either way.
     named: std::sync::OnceLock<bool>,
     custom: Option<std::sync::Arc<crate::custom::java::Active>>,
@@ -104,8 +106,8 @@ impl XPathRules {
             refuse(&format!("--xpath-only names {unknown}, which {path} does not list"));
         }
         let prepared = prepared::of(&parsed, only);
-        let recording = crate::engine::settings::debug_value("xpath-vouched-out")
-            .map(|path| (path.to_string(), Mutex::new(prepared.used.clone())));
+        let recording =
+            debug_value("xpath-vouched-out").map(|path| (path.to_string(), Mutex::new(prepared.used.clone())));
         Some(XPathRules::made(prepared, recording, request))
     }
 
@@ -144,7 +146,7 @@ impl Drop for XPathRules {
         if let Some((path, facts)) = &self.recording {
             let _ = std::fs::write(path, facts.lock().map_or_default(|facts| facts.text()));
         }
-        let Some(path) = crate::engine::settings::debug_value("xpath-stats") else {
+        let Some(path) = debug_value("xpath-stats") else {
             return;
         };
         eprintln!(
@@ -154,8 +156,11 @@ impl Drop for XPathRules {
         let totals = self.totals.lock().map_or_default(|totals| totals.clone());
         let rows: Vec<serde_json::Value> = totals
             .iter()
-            .map(|(name, (files, nanos, findings, trouble))| {
-                serde_json::json!({"rule": name, "files": files, "ms": *nanos as f64 / 1e6, "findings": findings, "trouble": trouble})
+            .map(|(name, ran)| {
+                let ms = ran.nanos as f64 / 1e6;
+                serde_json::json!({
+                    "rule": name, "files": ran.files, "ms": ms, "findings": ran.findings, "trouble": ran.trouble,
+                })
             })
             .collect();
         let _ = std::fs::write(path, serde_json::to_string_pretty(&rows).unwrap_or_default());
@@ -180,207 +185,39 @@ impl FileRule for XPathRules {
         let Some(project) = project.downcast_ref::<JavaProject>() else {
             return;
         };
-        let named = self.named.get().copied().unwrap_or(false);
-        let _parents = crate::engine::source::ParentTable::of(file.tree.root_node());
-        let scope = &crate::java::types::scope::FileScope::of(file);
+        let _parents = ParentTable::of(file.tree.root_node());
+        let scope = &FileScope::of(file);
         let resolver = Resolver::new(&project.index, file, scope);
         let tree = PmdTree::build(file, file.tree.root_node(), &resolver);
         if tree.nodes.is_empty() {
             return;
         }
-        let quiet = super::suppress::Suppressions::of(file, &self.marker);
         let machine = Machine::new(&tree, file, &resolver);
-        let root = Item::Node(0);
-        let mut local: Vec<(usize, u128, usize, Option<String>)> = Vec::new();
         let rules = self.copies();
-        let covering = self.prepared.scopes.covering(&file.path);
-        let usages = std::cell::OnceCell::new();
-        let flow = std::cell::OnceCell::new();
-        let mut last = None;
         crate::custom::java::run(self.custom.as_deref(), &machine, out);
-        for (at, (rule, covered)) in rules.iter().zip(covering).enumerate().filter(|_| named) {
-            if !covered || rule.last {
-                last = last.or(rule.last.then_some(at).filter(|_| covered));
-                local.push((0, 0, 0, None));
-                continue;
-            }
-            let started = std::time::Instant::now();
-            let mut found = 0;
-            let mut suppress_trouble = None;
-            if let Some(reason) = &self.prepared.held[at] {
-                hand_back(file, &rule.name, out);
-                local.push((0, 0, 0, Some(format!("handed back: {reason}"))));
-                continue;
-            }
-            let before = out.len();
-            let watching = self.prepared.written[at].vouch || self.recording.is_some();
-            let mut images = BTreeSet::new();
-            if let Some(port) = rule.port {
-                let ctx = super::coded::ctx::Ctx {
-                    tree: &tree,
-                    file,
-                    machine: &machine,
-                    properties: &rule.values,
-                    usages: &usages,
-                    flow: &flow,
-                };
-                let mut hits = Vec::new();
-                port(&ctx, &mut hits);
-                for hit in hits {
-                    let place = |key: &str| ctx.whole(hit.node, key).unwrap_or(0) as usize;
-                    if !quiet.idle() && quiet.hides(&tree, file, &resolver, hit.node, place("BeginLine"), &rule.name) {
-                        continue;
-                    }
-                    if let Some(Ok(suppress)) = &rule.suppress
-                        && dropped_by(&machine, suppress, &Item::Node(hit.node), &mut suppress_trouble)
-                    {
-                        continue;
-                    }
-                    let pattern = hit.message.as_deref().unwrap_or(&rule.message);
-                    let message = super::coded::expanded(&ctx, super::coded::formatted(pattern, &hit.args), hit.node);
-                    out.push(Finding {
-                        file: file.path.clone(),
-                        line: place("BeginLine"),
-                        column: place("BeginColumn"),
-                        rule: rule.name.clone(),
-                        message,
-                        symbol: None,
-                        priority: None,
-                        arguments: None,
-                        end: None,
-                    });
-                    found += 1;
-                }
-                crash_row(file, &rule.name, suppress_trouble.as_deref(), out);
-                local.push((1, started.elapsed().as_nanos(), found, suppress_trouble));
-                continue;
-            }
-            let trouble;
-            *machine.seen.borrow_mut() = watching.then(Seen::default);
-            match &rule.query {
-                Err(problem) => trouble = Some(format!("not parsed: {problem}")),
-                Ok(query) => {
-                    let mut env: Env = rule.properties.clone();
-                    let result = machine.eval(
-                        query,
-                        &Focus {
-                            item: Some(&root),
-                            position: 1,
-                            size: 1,
-                        },
-                        &mut env,
-                    );
-                    trouble = machine.trouble.borrow_mut().take();
-                    if let Some(trouble) = &trouble {
-                        // PMD reports no findings of a rule for a file on which the query fails.
-                        out.push(Finding {
-                            file: file.path.clone(),
-                            line: 0,
-                            column: 0,
-                            rule: format!("!{}", rule.name),
-                            message: trouble.clone(),
-                            symbol: None,
-                            priority: None,
-                            arguments: None,
-                            end: None,
-                        });
-                    }
-                    for item in result.items().iter().filter(|_| trouble.is_none()) {
-                        let Item::Node(id) = item else { continue };
-                        let place = |key: &str| match tree.attribute(file, *id, key) {
-                            Some(Value::Whole(whole)) => whole as usize,
-                            _ => 0,
-                        };
-                        if !quiet.idle() && quiet.hides(&tree, file, &resolver, *id, place("BeginLine"), &rule.name) {
-                            continue;
-                        }
-                        if let Some(Ok(suppress)) = &rule.suppress
-                            && dropped_by(&machine, suppress, item, &mut suppress_trouble)
-                        {
-                            continue;
-                        }
-                        if watching && rule.message.contains("{0}") {
-                            images.insert(tree.nodes[*id as usize].name.to_string());
-                        }
-                        out.push(Finding {
-                            file: file.path.clone(),
-                            line: place("BeginLine"),
-                            column: place("BeginColumn"),
-                            rule: rule.name.clone(),
-                            message: formatted(&rule.message, tree.image(*id).as_deref()),
-                            symbol: None,
-                            priority: None,
-                            arguments: None,
-                            end: None,
-                        });
-                        found += 1;
-                    }
-                }
-            }
-            crash_row(file, &rule.name, suppress_trouble.as_deref(), out);
-            if let Some(seen) = machine.seen.borrow_mut().take() {
-                // A reason drops what the rule found on this file, crash rows included, and PMD runs it instead.
-                if let Some(reason) = Some(&self.prepared.written[at])
-                    .filter(|rule| rule.vouch)
-                    .and_then(|_| vouched::outside_seen(&seen, &images))
-                {
-                    out.truncate(before);
-                    hand_back(file, &rule.name, out);
-                    local.push((
-                        1,
-                        started.elapsed().as_nanos(),
-                        0,
-                        Some(format!("handed back: {reason}")),
-                    ));
-                    continue;
-                }
-                if let Some((_, facts)) = &self.recording
-                    && let Ok(mut facts) = facts.lock()
-                {
-                    facts.take(&seen);
-                    facts.images.extend(images);
-                }
-            }
-            local.push((1, started.elapsed().as_nanos(), found, trouble.or(suppress_trouble)));
-        }
-        if let Some(at) = last {
-            let started = std::time::Instant::now();
-            let rule = &rules[at];
-            let ctx = super::coded::ctx::Ctx {
-                tree: &tree,
-                file,
-                machine: &machine,
-                properties: &rule.values,
-                usages: &usages,
-                flow: &flow,
-            };
-            let found = super::coded::suppressions::report(&ctx, &quiet, &rule.name, out);
-            local[at] = (1, started.elapsed().as_nanos(), found, None);
-        }
-        if let Some(limit) =
-            crate::engine::settings::debug_value("slow-xpath").and_then(|limit| limit.parse::<u128>().ok())
-        {
-            let spent: u128 = local.iter().map(|(_, nanos, _, _)| nanos / 1_000_000).sum();
-            if spent > limit {
-                let worst = rules
-                    .iter()
-                    .zip(&local)
-                    .max_by_key(|(_, (_, nanos, _, _))| *nanos)
-                    .map_or_default(|(rule, _)| rule.name.as_str());
-                eprintln!("slow: {spent} ms {} (most in {worst})", file.path);
-            }
-        }
+        let is_named = self.named.get().copied().unwrap_or(false);
+        let ran = if is_named {
+            running::run(self, &rules, &machine, out)
+        } else {
+            Vec::new()
+        };
+        warn_when_slow(&file.path, &rules, &ran);
         if let Ok(mut totals) = self.totals.lock() {
-            for (rule, (files, nanos, found, trouble)) in rules.iter().zip(local) {
-                let entry = totals.entry(rule.name.clone()).or_insert((0, 0, 0, None));
-                entry.0 += files;
-                entry.1 += nanos;
-                entry.2 += found;
-                if entry.3.is_none() {
-                    entry.3 = trouble.map(|trouble| format!("{}: {trouble}", file.path));
-                }
+            for (rule, ran) in rules.iter().zip(ran) {
+                totals.entry(rule.name.clone()).or_default().add(ran, &file.path);
             }
         }
+    }
+}
+
+/// With `--debug slow-xpath`: names a file on which the rules took longer than the limit, and the slowest rule.
+fn warn_when_slow(path: &str, rules: &[Compiled], ran: &[Ran]) {
+    let limit = debug_value("slow-xpath").and_then(|limit| limit.parse::<u128>().ok());
+    let spent: u128 = ran.iter().map(|ran| ran.nanos / 1_000_000).sum();
+    if limit.is_some_and(|limit| spent > limit) {
+        let worst = rules.iter().zip(ran).max_by_key(|(_, ran)| ran.nanos);
+        let worst = worst.map_or_default(|(rule, _)| rule.name.as_str());
+        eprintln!("slow: {spent} ms {path} (most in {worst})");
     }
 }
 
@@ -393,89 +230,6 @@ fn shared_concept(rule: &Written) -> Option<super::coded::Port> {
         .filter(|_| !rule.vouch)?;
     crate::java::context::concepts::port(&named.value)
         .or_else(|| refuse(&format!("rule {} names the unknown concept {}", rule.name, named.value)))
-}
-
-/// Whether `violationSuppressXPath` drops a finding on `item`. PMD drops the finding as well when the query fails
-/// (it records a processing error and keeps the rule's other findings), so a failure counts as a hit here:
-/// an error, or an item that is not a node (`string(...) = 'x'` is a boolean, which PMD refuses).
-fn dropped_by(machine: &Machine, suppress: &Expr, item: &Item, trouble: &mut Option<String>) -> bool {
-    let selected = machine.eval(
-        suppress,
-        &Focus {
-            item: Some(item),
-            position: 1,
-            size: 1,
-        },
-        &mut Env::default(),
-    );
-    let failure = machine.trouble.borrow_mut().take().or_else(|| {
-        selected
-            .items()
-            .iter()
-            .any(|selected| !matches!(selected, Item::Doc | Item::Node(_) | Item::Attr(..)))
-            .then(|| "XPath rule expression returned a non-node".to_string())
-    });
-    let dropped = failure.is_some() || !selected.items().is_empty();
-    if let Some(failure) = failure {
-        trouble.get_or_insert(format!("violationSuppressXPath: {failure}"));
-    }
-    dropped
-}
-
-/// The row that tells the orchestrator a vouched rule is not answered here: PMD runs it on this file.
-fn hand_back(file: &SourceFile, rule: &str, out: &mut Vec<Finding>) {
-    out.push(Finding {
-        file: file.path.clone(),
-        line: 0,
-        column: 0,
-        rule: "_HandBack".to_string(),
-        message: rule.to_string(),
-        symbol: None,
-        priority: None,
-        arguments: None,
-        end: None,
-    });
-}
-
-/// The crash row PMD's processing error becomes: one per rule and file, however many findings it dropped.
-fn crash_row(file: &SourceFile, rule: &str, trouble: Option<&str>, out: &mut Vec<Finding>) {
-    if let Some(trouble) = trouble {
-        out.push(Finding {
-            file: file.path.clone(),
-            line: 0,
-            column: 0,
-            rule: format!("!{rule}"),
-            message: trouble.to_string(),
-            symbol: None,
-            priority: None,
-            arguments: None,
-            end: None,
-        });
-    }
-}
-
-/// A rule message as PMD prints it: `java.text.MessageFormat` reads it with the image of the node as its one
-/// argument, so `{0}` is the image, a lone `'` starts or ends literal text and `''` is one `'`.
-fn formatted(pattern: &str, image: Option<&str>) -> String {
-    let mut out = String::with_capacity(pattern.len());
-    let mut literal = false;
-    let mut rest = pattern;
-    while let Some(next) = rest.chars().next() {
-        if let Some(after) = rest.strip_prefix("''") {
-            out.push('\'');
-            rest = after;
-        } else if next == '\'' {
-            literal = !literal;
-            rest = &rest[1..];
-        } else if let Some(after) = rest.strip_prefix("{0}").filter(|_| !literal) {
-            out.push_str(image.unwrap_or("null"));
-            rest = after;
-        } else {
-            out.push(next);
-            rest = &rest[next.len_utf8()..];
-        }
-    }
-    out
 }
 
 fn refuse(problem: &str) -> ! {

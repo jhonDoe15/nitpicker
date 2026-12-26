@@ -11,6 +11,7 @@ use crate::java::effects::flow::program::Program;
 use crate::java::effects::kinds::first_object_argument;
 use crate::java::effects::report::Report;
 use std::collections::{HashSet, VecDeque};
+use std::rc::Rc;
 
 pub const RULE: &str = "AccumulatorCopyInLoop";
 
@@ -59,29 +60,28 @@ struct Copy {
 }
 
 pub fn run(program: &Program, report: &mut Report) {
-    for flow in program.summarised().iter() {
-        if !flow.analyzed() {
-            continue;
-        }
+    for flow in program.summarised().iter().filter(|flow| flow.analyzed()) {
         for found in program.loops(flow).iter() {
-            let mut reported: HashSet<u32> = HashSet::new();
-            for index in found.start..=found.end {
-                let Some(slot) = flow
-                    .var(index)
-                    .filter(|_| flow.is(index, ASTORE) && !guarded(flow, found, index))
-                else {
-                    continue;
-                };
-                let copy = copied(flow, flow.top(index), |identity| identity.slots.contains(slot));
-                let slots = copy.as_ref().map_or(&[][..], |copy| copy.slots.items());
-                if carried(flow, found, index, slot) && !slots.iter().any(|slot| reported.contains(slot)) {
-                    reported.extend(slots);
-                    record(report, flow, index, slots, "loop");
-                }
-            }
+            copies_in_loop(report, flow, found);
         }
         for lambda in program.lambdas(flow).iter() {
             reduce_lambda(program, report, flow, lambda);
+        }
+    }
+}
+
+fn copies_in_loop(report: &mut Report, flow: &Rc<MethodFlow>, found: &Loop) {
+    let mut reported: HashSet<u32> = HashSet::new();
+    for index in found.start..=found.end {
+        let slot = flow.var(index).filter(|_| flow.is(index, ASTORE));
+        let Some(slot) = slot.filter(|_| !guarded(flow, found, index)) else {
+            continue;
+        };
+        let copy = copied(flow, flow.top(index), |identity| identity.slots.contains(slot));
+        let slots = copy.as_ref().map_or(&[][..], |copy| copy.slots.items());
+        if carried(flow, found, index, slot) && !slots.iter().any(|slot| reported.contains(slot)) {
+            reported.extend(slots);
+            record(report, flow, index, slots, "loop");
         }
     }
 }
@@ -162,16 +162,17 @@ fn copied(flow: &MethodFlow, value: Option<Sources<'_>>, accumulator: impl Fn(&I
         if let Some(copy) = copy_call(flow, index) {
             let operands = flow.operands(copy);
             let offset = usize::from(!flow.is(copy, INVOKESTATIC)).min(operands.len());
-            for source in &operands[offset..] {
-                let identity = follow_receivers(flow, &origins, source);
-                if accumulator(&identity) {
-                    let slots = if identity.slots.is_empty() {
-                        identity.parameters
-                    } else {
-                        identity.slots
-                    };
-                    return Some(Copy { index: copy, slots });
-                }
+            let mut copied = operands[offset..]
+                .iter()
+                .map(|source| follow_receivers(flow, &origins, source));
+            if let Some(identity) = copied.find(&accumulator) {
+                let is_parameter = identity.slots.is_empty();
+                let slots = if is_parameter {
+                    identity.parameters
+                } else {
+                    identity.slots
+                };
+                return Some(Copy { index: copy, slots });
             }
         }
         if flow.call(index).is_some() && !flow.is(index, INVOKESTATIC) {

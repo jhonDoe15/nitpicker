@@ -36,17 +36,12 @@ impl Walk<'_, '_, '_, '_> {
     pub fn types_in_file(&self) -> HashMap<String, Vec<(String, u32)>> {
         let ctx = self.ctx;
         let mut types = HashMap::new();
-        for name in BODIES {
-            for &body in ctx.all(name) {
-                let Some(owner) = ctx.parent(body) else { continue };
-                for key in [
-                    ctx.class_name(owner).unwrap_or_default(),
-                    ctx.text(owner, "CanonicalName"),
-                ] {
-                    if !key.is_empty() {
-                        types.entry(key).or_insert_with(|| self.type_fields(body));
-                    }
-                }
+        for &body in BODIES.iter().flat_map(|name| ctx.all(name)) {
+            let Some(owner) = ctx.parent(body) else { continue };
+            let mut names = ctx.class_name(owner).into_iter().collect::<Vec<_>>();
+            names.push(ctx.text(owner, "CanonicalName"));
+            for name in names.into_iter().filter(|name| !name.is_empty()) {
+                types.entry(name).or_insert_with(|| self.type_fields(body));
             }
         }
         types

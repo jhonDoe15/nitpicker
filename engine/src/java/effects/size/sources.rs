@@ -47,54 +47,58 @@ impl Sizes<'_> {
         let call = flow.call(at)?;
         let (owner, name) = (&*call.owner, &*call.name);
         let index = &self.program.index;
-        let label = || summaries::label(&call.owner, &call.name, &call.desc);
         if let Some(found) = self.mapper(flow, at) {
             return Some(found);
         }
         if self.program.kinds.is_repository(owner) {
-            if matches!(name, "findAllById" | "saveAll" | "saveAllAndFlush") {
-                return Some(self.value(frame, flow.argument(at, 0), depth + 1));
-            }
-            let declared = self.program.declaration(owner, name, &call.desc);
-            let written = declared
-                .as_ref()
-                .is_some_and(|(node, method)| node.method(*method).code.is_some());
-            let custom = declared
-                .as_ref()
-                .is_some_and(|(node, _)| self.implemented(&node.class.name, name, &call.desc));
-            if custom && !written {
-                return Some(Size::Unknown);
-            }
-            return (!written).then(|| self.repository(call));
+            return self.repository_source(frame, at, depth);
         }
-        if matches!(name, "getResultList" | "getResultStream") && index.is_subtype_of_any(owner, QUERIES) {
-            return Some(self.query(flow, at, &label()));
-        }
-        if matches!(name, "query" | "queryForList" | "queryForStream") && index.is_subtype_of_any(owner, JDBC) {
-            let open = self
-                .text(flow, flow.argument(at, 0))
-                .is_some_and(|sql| !NARROWED.is_match(&sql));
-            return Some(if open && many(self, call) {
-                Size::data(label(), true)
+        let label = || summaries::label(&call.owner, &call.name, &call.desc);
+        let data = |is_data: bool, open: bool| {
+            Some(if is_data {
+                Size::data(label(), open)
             } else {
                 Size::Unknown
-            });
-        }
-        let lines = matches!(name, "readAllLines" | "lines" | "list" | "walk") && owner == "java/nio/file/Files";
-        if lines || (name == "lines" && index.is_subtype(owner, "java/io/BufferedReader")) {
-            return Some(Size::data(label(), false));
-        }
-        if name == "getForObject" && index.is_subtype(owner, REST) {
-            let array = self.array_class(flow, flow.argument(at, 1));
-            return Some(if array {
-                Size::data(label(), false)
-            } else {
-                Size::Unknown
-            });
+            })
+        };
+        match name {
+            "getResultList" | "getResultStream" if index.is_subtype_of_any(owner, QUERIES) => {
+                return Some(self.query(flow, at, &label()));
+            }
+            "query" | "queryForList" | "queryForStream" if index.is_subtype_of_any(owner, JDBC) => {
+                let text = self.text(flow, flow.argument(at, 0));
+                let open = text.is_some_and(|sql| !NARROWED.is_match(&sql));
+                return data(open && many(self, call), true);
+            }
+            "readAllLines" | "lines" | "list" | "walk" if owner == "java/nio/file/Files" => return data(true, false),
+            "lines" if index.is_subtype(owner, "java/io/BufferedReader") => return data(true, false),
+            "getForObject" if index.is_subtype(owner, REST) => {
+                return data(self.array_class(flow, flow.argument(at, 1)), false);
+            }
+            _ => {}
         }
         let getter = descriptor::argument_count(&call.desc) == 0 && many(self, call);
         let sent = getter && Self::sent_in_request(flow, flow.receiver(at)) && self.plain_getter(call);
         sent.then(|| Size::data("request body", false))
+    }
+
+    /// What a call of a repository gives; nothing for a method whose body can be read.
+    fn repository_source(&self, frame: &Frame<'_>, at: usize, depth: usize) -> Option<Size> {
+        let flow = &frame.flow;
+        let call = flow.call(at)?;
+        let (owner, name) = (&*call.owner, &*call.name);
+        if matches!(name, "findAllById" | "saveAll" | "saveAllAndFlush") {
+            return Some(self.value(frame, flow.argument(at, 0), depth + 1));
+        }
+        if let Some((node, method)) = self.program.declaration(owner, name, &call.desc) {
+            if node.method(method).code.is_some() {
+                return None;
+            }
+            if self.implemented(&node.class.name, name, &call.desc) {
+                return Some(Size::Unknown);
+            }
+        }
+        Some(self.repository(call))
     }
 
     fn implemented(&self, kind: &str, name: &str, desc: &str) -> bool {

@@ -38,20 +38,24 @@ impl Statements {
         for root in roots {
             let path = Path::new(root);
             if path.is_dir() {
-                let walked = walkdir::WalkDir::new(path)
-                    .sort_by_file_name()
-                    .into_iter()
-                    .filter_map(Result::ok);
-                for file in walked.filter(|entry| entry.path().extension().is_some_and(|kind| kind == "xml")) {
-                    if let Ok(text) = std::fs::read_to_string(file.path()) {
-                        found.read(&text);
-                    }
-                }
+                found.read_folder(path);
             } else if root.ends_with(".jar") {
                 found.read_jar(path);
             }
         }
         found
+    }
+
+    fn read_folder(&mut self, folder: &Path) {
+        let walked = walkdir::WalkDir::new(folder)
+            .sort_by_file_name()
+            .into_iter()
+            .filter_map(Result::ok);
+        for file in walked.filter(|entry| entry.path().extension().is_some_and(|kind| kind == "xml")) {
+            if let Ok(text) = std::fs::read_to_string(file.path()) {
+                self.read(&text);
+            }
+        }
     }
 
     fn read_jar(&mut self, path: &Path) {

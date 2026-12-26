@@ -7,7 +7,7 @@ pub mod ctx;
 mod design;
 mod errorprone;
 mod exceptions;
-mod flow;
+pub mod flow;
 mod frameworks;
 mod imports;
 mod lambdas;
@@ -22,7 +22,7 @@ mod shape;
 pub mod suppressions;
 mod text;
 mod unused;
-mod usages;
+pub mod usages;
 mod written;
 
 pub use message::{expanded, formatted};

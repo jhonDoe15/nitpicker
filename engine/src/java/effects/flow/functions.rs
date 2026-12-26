@@ -25,24 +25,26 @@ pub type Functions = FxHashMap<Arc<str>, Vec<Function>>;
 /// Classes in name order, methods and instructions in class-file order.
 pub(super) fn of(program: &Program) -> Functions {
     let mut found = Functions::default();
-    for class in program.index.project_classes() {
+    let methods = program.index.project_classes().iter().flat_map(|class| {
         let methods = class.class.methods.iter().enumerate();
-        for (method, code) in methods.filter_map(|(at, method)| Some((at, method.code.as_ref()?))) {
-            for (index, node) in code.nodes.iter().enumerate() {
-                if let Some(Operand::Dynamic(call)) = node.insn().map(|insn| &insn.operand)
-                    && let Some((interface, desc, runs)) = made(call)
-                {
-                    let function = Function {
-                        interface,
-                        desc,
-                        runs,
-                        class: class.clone(),
-                        method,
-                        index,
-                    };
-                    found.entry(call.name.clone()).or_default().push(function);
-                }
-            }
+        methods.filter_map(move |(at, method)| Some((class, at, method.code.as_ref()?)))
+    });
+    for (class, method, code) in methods {
+        for (index, node) in code.nodes.iter().enumerate() {
+            let Some(Operand::Dynamic(call)) = node.insn().map(|insn| &insn.operand) else {
+                continue;
+            };
+            let Some((interface, desc, runs)) = made(call) else {
+                continue;
+            };
+            found.entry(call.name.clone()).or_default().push(Function {
+                interface,
+                desc,
+                runs,
+                class: class.clone(),
+                method,
+                index,
+            });
         }
     }
     found

@@ -24,11 +24,8 @@ fn visibility_of(method: &crate::java::types::model::Method) -> &'static str {
 }
 
 fn formals(ctx: &Ctx, method: u32) -> Vec<u32> {
-    ctx.kid(method, "FormalParameters").map_or_default(|list| {
-        ctx.kids_named(list, "FormalParameter")
-            .filter_map(|formal| ctx.kid(formal, "VariableId"))
-            .collect()
-    })
+    let formals = ctx.formal_parameters(method);
+    formals.filter_map(|formal| ctx.kid(formal, "VariableId")).collect()
 }
 
 fn mentions_variable(kind: &Type) -> bool {

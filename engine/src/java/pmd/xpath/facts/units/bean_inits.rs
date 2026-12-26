@@ -1,9 +1,9 @@
 //! The `initMethod` facts: which methods the container calls once on a bean. A bean is the object a `@Bean` method
 //! returns, or a `new` it returns or assigns to the variable it returns. Objects it only passes on, such as arguments
 //! of the returned constructor call, are not the bean.
-use super::super::eval::Machine;
 use crate::java::context::lifecycle;
-use crate::java::pmd::tree::{ROOT, Value};
+use crate::java::pmd::tree::ROOT;
+use crate::java::pmd::xpath::eval::Machine;
 use std::collections::BTreeSet;
 
 const TYPES: &[&str] = &[
@@ -20,41 +20,46 @@ impl Machine<'_, '_> {
     /// be (`Outer.Inner`, or a top-level `Name`), so that two nested classes with one simple name stay apart.
     pub(super) fn init_methods(&self) -> BTreeSet<(String, String)> {
         let mut names = BTreeSet::new();
-        let declared: Vec<String> = TYPES
-            .iter()
-            .flat_map(|kind| self.tree.named.get(kind).into_iter().flatten().copied())
-            .filter(|decl| !self.up(*decl).any(|around| self.name(around) == "Block"))
-            .map(|decl| self.chain(decl))
-            .collect();
-        for annotation in self.tree.named.get("Annotation").into_iter().flatten().copied() {
-            if Self::class_name(self.node_type(annotation)).as_deref() != Some(lifecycle::BEAN) {
+        let declared = self.declared_chains();
+        let beans = self
+            .all_named("Annotation")
+            .filter(|annotation| Self::class_name(self.node_type(*annotation)).as_deref() == Some(lifecycle::BEAN));
+        for annotation in beans {
+            let method = self.above(annotation).and_then(|list| self.above(list));
+            let Some(method) = method.filter(|method| self.name(*method) == "MethodDeclaration") else {
                 continue;
-            }
-            let list = self.parent(annotation);
-            let method = if list == ROOT { ROOT } else { self.parent(list) };
-            if method == ROOT || self.name(method) != "MethodDeclaration" {
-                continue;
-            }
-            let body = self.parent(method);
-            let owner = if body == ROOT { ROOT } else { self.parent(body) };
-            let scope = self.chain(owner);
+            };
+            let owner = self.above(method).and_then(|body| self.above(body));
+            let scope = owner.map_or_default(|owner| self.chain(owner));
             let classes = self.bean_classes(method, &scope, &declared);
-            for pair in self
-                .below(annotation)
-                .filter(|node| self.name(*node) == "MemberValuePair")
-            {
-                if self.text_of(pair, "Name").as_deref() != Some("initMethod") {
-                    continue;
-                }
-                for node in self.below(pair) {
-                    let literal = self.tree.attribute(self.file, node, "ConstValue");
-                    if let (Some(Value::Text(text)), "StringLiteral") = (literal, self.name(node)) {
-                        names.extend(classes.iter().map(|class| (class.clone(), text.to_string())));
-                    }
-                }
+            for init in self.named_inits(annotation) {
+                names.extend(classes.iter().map(|class| (class.clone(), init.clone())));
             }
         }
         names
+    }
+
+    /// The chains of the classes declared outside any method.
+    fn declared_chains(&self) -> Vec<String> {
+        TYPES
+            .iter()
+            .flat_map(|kind| self.all_named(kind))
+            .filter(|decl| !self.up(*decl).any(|around| self.name(around) == "Block"))
+            .map(|decl| self.chain(decl))
+            .collect()
+    }
+
+    /// The method names a `@Bean` annotation's `initMethod` is given.
+    fn named_inits(&self, annotation: u32) -> Vec<String> {
+        let pairs = self.below(annotation).filter(|node| {
+            self.name(*node) == "MemberValuePair" && self.text_of(*node, "Name").as_deref() == Some("initMethod")
+        });
+        pairs
+            .flat_map(|pair| self.below(pair))
+            .filter(|node| self.name(*node) == "StringLiteral")
+            .filter_map(|literal| self.text_of(literal, "ConstValue"))
+            .map(|name| name.to_string())
+            .collect()
     }
 
     /// The chain (`Outer.Inner`) of a class declaration, or `""` outside any class.
@@ -193,8 +198,7 @@ impl Machine<'_, '_> {
     }
 
     fn up(&self, node: u32) -> impl Iterator<Item = u32> + '_ {
-        let above = |at: u32| Some(self.parent(at)).filter(|parent| *parent != ROOT);
-        std::iter::successors(above(node), move |at| above(*at))
+        std::iter::successors(self.above(node), move |at| self.above(*at))
     }
 }
 

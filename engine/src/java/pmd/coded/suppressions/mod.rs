@@ -2,6 +2,7 @@
 //! and `// NOPMD` comments that silenced no finding of any rule of the run. It runs after every other rule of a file.
 pub(crate) mod unused;
 
+use crate::engine::finding::Finding;
 use crate::java::pmd::coded::ctx::Ctx;
 use crate::java::pmd::suppress::{Suppressions, pmd_name, warning};
 
@@ -17,44 +18,37 @@ pub enum Place {
 }
 
 pub fn unnecessary(ctx: &Ctx, quiet: &Suppressions) -> Vec<(Place, String)> {
-    let mut found = Vec::new();
-    if quiet.annotated() {
-        for &annotation in ctx.all("Annotation") {
-            let Some(warning) = warning(ctx.tree, ctx.file, ctx.machine.resolver, annotation) else {
-                continue;
-            };
-            let mut unused_parts = Vec::new();
-            let mut whole = true;
-            for (part, value) in &warning.parts {
-                if quiet.part_used(*part) {
-                    whole = false;
-                } else if pmd_name(value) || (value == "unused" && unused::unambiguous(ctx, annotation)) {
-                    unused_parts.push((
-                        Place::Node(*part),
-                        format!("Unnecessary suppression \"{value}\" in @SuppressWarnings annotation"),
-                    ));
-                } else {
-                    whole = false;
-                }
-            }
-            if !warning.parts.is_empty() && whole {
-                found.push((
-                    Place::Node(annotation),
-                    "Unnecessary @SuppressWarnings annotation".to_string(),
-                ));
-            } else {
-                found.extend(unused_parts);
-            }
-        }
-    }
+    let annotations = if quiet.annotated() { ctx.all("Annotation") } else { &[] };
+    let mut found: Vec<(Place, String)> = annotations
+        .iter()
+        .flat_map(|annotation| unused_in(ctx, quiet, *annotation))
+        .collect();
     for byte in quiet.unused_comments() {
         found.push((Place::Comment(byte), "Unnecessary PMD suppression comment".to_string()));
     }
     found
 }
 
+/// What an annotation names that silenced nothing: the whole annotation when that is all of it.
+fn unused_in(ctx: &Ctx, quiet: &Suppressions, annotation: u32) -> Vec<(Place, String)> {
+    let Some(mut warning) = warning(ctx.machine, annotation) else {
+        return Vec::new();
+    };
+    let written = warning.parts.len();
+    warning.parts.retain(|(part, value)| {
+        !quiet.part_used(*part) && (pmd_name(value) || (value == "unused" && unused::unambiguous(ctx, annotation)))
+    });
+    if written > 0 && warning.parts.len() == written {
+        let message = "Unnecessary @SuppressWarnings annotation".to_string();
+        return vec![(Place::Node(annotation), message)];
+    }
+    let shown = |value: &str| format!("Unnecessary suppression \"{value}\" in @SuppressWarnings annotation");
+    let parts = warning.parts.iter();
+    parts.map(|(part, value)| (Place::Node(*part), shown(value))).collect()
+}
+
 /// Adds the findings of the rule for a file; PMD does not let any suppressor silence them.
-pub fn report(ctx: &Ctx, quiet: &Suppressions, rule: &str, out: &mut Vec<crate::engine::finding::Finding>) -> usize {
+pub fn report(ctx: &Ctx, quiet: &Suppressions, rule: &str, out: &mut Vec<Finding>) -> usize {
     let found = unnecessary(ctx, quiet);
     let count = found.len();
     for (place, reason) in found {
@@ -66,16 +60,10 @@ pub fn report(ctx: &Ctx, quiet: &Suppressions, rule: &str, out: &mut Vec<crate::
             Place::Comment(byte) => ctx.tree.place(ctx.file, byte),
         };
         let message = super::formatted(&reason, &[]);
-        out.push(crate::engine::finding::Finding {
-            file: ctx.file.path.clone(),
+        out.push(Finding {
             line,
             column,
-            rule: rule.to_string(),
-            message,
-            symbol: None,
-            priority: None,
-            arguments: None,
-            end: None,
+            ..Finding::of_file(&ctx.file.path, rule.to_string(), message)
         });
     }
     count

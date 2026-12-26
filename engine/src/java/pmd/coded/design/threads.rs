@@ -17,56 +17,49 @@ fn field_symbol(ctx: &Ctx, found: Option<&Symbol>) -> bool {
     }
 }
 
+/// Whether an `if` tests one of the fields for null and assigns one of them outside a `synchronized` block.
+fn creates_lazily(ctx: &Ctx, statement: u32, fields: &HashSet<String>) -> bool {
+    let Some(condition) = ctx.nth(statement, 0) else {
+        return false;
+    };
+    let is_known = |access: u32| fields.contains(&ctx.text(access, "Name"));
+    let inside = ctx.descendants(condition);
+    let first = inside.iter().copied().find(|at| named(ctx, *at));
+    if !inside.iter().any(|at| ctx.is(*at, "NullLiteral")) || !first.is_some_and(is_known) {
+        return false;
+    }
+    let is_assigned = |left: u32| named(ctx, left) && field_symbol(ctx, symbol(ctx, left).as_ref()) && is_known(left);
+    ctx.descendants(statement).into_iter().any(|assignment| {
+        ctx.is(assignment, "AssignmentExpression")
+            && ctx.enclosing(assignment, &["SynchronizedStatement"]).is_none()
+            && ctx.nth(assignment, 0).is_some_and(is_assigned)
+    })
+}
+
 pub fn non_thread_safe_singleton(ctx: &Ctx, out: &mut Vec<Hit>) {
     let non_static_methods = ctx.property_flag("checkNonStaticMethods", true);
     let non_static_fields = ctx.property_flag("checkNonStaticFields", false);
-    let mut members = ctx.all("FieldDeclaration").to_vec();
-    members.extend_from_slice(ctx.all("MethodDeclaration"));
-    members.sort_unstable();
     let mut fields = HashSet::new();
-    for member in members {
+    for member in ctx.all_of(&["FieldDeclaration", "MethodDeclaration"]) {
+        let is_static = ctx.has_modifier(member, "static");
         if ctx.is(member, "FieldDeclaration") {
-            if non_static_fields || ctx.has_modifier(member, "static") {
-                for declarator in ctx.kids_named(member, "VariableDeclarator") {
-                    ctx.kid(declarator, "VariableId").into_iter().for_each(|id| {
-                        fields.insert(ctx.text(id, "Name"));
-                    });
-                }
+            if non_static_fields || is_static {
+                fields.extend(ctx.declared_variables(member).map(|id| ctx.text(id, "Name")));
             }
             continue;
         }
-        let fixed = ctx.has_modifier(member, "static");
-        if (non_static_methods && !fixed) || ctx.has_modifier(member, "synchronized") {
+        if (non_static_methods && !is_static) || ctx.has_modifier(member, "synchronized") {
             continue;
         }
-        for statement in ctx.descendants(member) {
-            if !ctx.is(statement, "IfStatement") {
-                continue;
-            }
-            let Some(condition) = ctx.nth(statement, 0) else {
-                continue;
-            };
-            let inside = ctx.descendants(condition);
-            if !inside.iter().any(|at| ctx.is(*at, "NullLiteral")) {
-                continue;
-            }
-            let first = inside.iter().copied().find(|at| named(ctx, *at));
-            if !first.is_some_and(|first| fields.contains(&ctx.text(first, "Name"))) {
-                continue;
-            }
-            let violation = ctx.descendants(statement).into_iter().any(|assignment| {
-                ctx.is(assignment, "AssignmentExpression")
-                    && ctx.enclosing(assignment, &["SynchronizedStatement"]).is_none()
-                    && ctx.nth(assignment, 0).is_some_and(|left| {
-                        named(ctx, left)
-                            && field_symbol(ctx, symbol(ctx, left).as_ref())
-                            && fields.contains(&ctx.text(left, "Name"))
-                    })
-            });
-            if violation {
-                out.push(hit(statement));
-            }
-        }
+        let statements = ctx
+            .descendants(member)
+            .into_iter()
+            .filter(|at| ctx.is(*at, "IfStatement"));
+        out.extend(
+            statements
+                .filter(|statement| creates_lazily(ctx, *statement, &fields))
+                .map(hit),
+        );
     }
 }
 

@@ -2,6 +2,8 @@ use super::{Frame, Size, Sizes};
 use crate::java::bytecode::class::ACC_ENUM;
 use crate::java::bytecode::code::opcodes::{ANEWARRAY, ICONST_0, INVOKESTATIC, NEWARRAY};
 use crate::java::bytecode::descriptor;
+use crate::java::effects::flow::method::MethodFlow;
+use std::ops::Range;
 
 const CONTAINERS: &[&str] = &[
     "java/util/Collection",
@@ -51,75 +53,64 @@ impl Sizes<'_> {
     fn jdk(&self, frame: &Frame<'_>, at: usize, depth: usize) -> Option<Size> {
         let flow = &frame.flow;
         let call = flow.call(at)?;
-        let (owner, name) = (&*call.owner, &*call.name);
-        let kinds = descriptor::arguments(&call.desc);
-        let first = || self.value(frame, flow.argument(at, 0), depth + 1);
-        let spread = || match kinds.as_slice() {
-            [only] if only.starts_with('[') => first(),
-            _ => Size::Fixed,
-        };
-        let listed = matches!(kinds.as_slice(), [only] if only.starts_with('['));
-        if owner == "java/util/Set" && (name == "copyOf" || listed) {
-            return Some(Size::Unknown);
-        }
-        if FACTORIES.contains(&owner) && matches!(name, "of" | "ofEntries") {
-            return Some(spread());
-        }
-        if FACTORIES.contains(&owner) && name == "copyOf" {
-            return Some(first());
-        }
-        match (owner, name) {
-            ("java/util/Arrays", "asList") => return Some(first()),
-            ("java/util/Arrays", "stream") => {
-                let ranged = kinds.len() > 1;
-                let cut = || Self::constant(flow, flow.argument(at, 1)) && Self::constant(flow, flow.argument(at, 2));
-                return Some(match ranged {
-                    false => first(),
-                    true if cut() => Size::Fixed,
-                    true => Size::Unknown,
-                });
-            }
-            ("java/util/stream/Stream", "of") => return Some(spread()),
-            ("java/util/EnumSet", "allOf" | "of") => return Some(Size::Fixed),
-            ("java/util/Collections", _) if name.starts_with("unmodifiable") => return Some(first()),
-            ("java/util/Collections", _) if name.starts_with("empty") || name.starts_with("singleton") => {
-                return Some(Size::Fixed);
-            }
-            _ => {}
+        let owner = &*call.owner;
+        if let Some(found) = self.factory(frame, at, depth) {
+            return Some(found);
         }
         if flow.is(at, INVOKESTATIC) {
-            let values = name == "values" && *call.desc == format!("()[L{owner};");
-            let constants = self
-                .program
-                .index
-                .node(owner)
-                .is_some_and(|node| node.class.access & ACC_ENUM != 0);
+            let values = &*call.name == "values" && *call.desc == format!("()[L{owner};");
+            let node = self.program.index.node(owner);
+            let constants = node.is_some_and(|node| node.class.access & ACC_ENUM != 0);
             return (values && constants).then_some(Size::Fixed);
         }
         if !owner.starts_with('[') && !self.program.index.is_subtype_of_any(owner, CONTAINERS) {
             return None;
         }
-        let receiver = || self.value(frame, flow.receiver(at), depth + 1);
-        let bounded = |count: usize| {
-            let constant = (0..count).all(|at_| Self::constant(flow, flow.argument(at, at_)));
-            if constant { Size::Fixed } else { Size::Unknown }
+        let keeps = match &*call.name {
+            "limit" => return Some(Self::bounded(flow, at, 0..1)),
+            "subList" => return Some(Self::bounded(flow, at, 0..2)),
+            "collect" => self.collects_each(frame, at),
+            "toArray" => Self::sized_by_source(frame, at),
+            name if KEEPING.contains(&name) => true,
+            _ => return None,
         };
-        match name {
-            "limit" => Some(bounded(1)),
-            "subList" => Some(bounded(2)),
-            "collect" => Some(if self.collects_each(frame, at) {
-                receiver()
-            } else {
-                Size::Unknown
-            }),
-            "toArray" => Some(if Self::sized_by_source(frame, at) {
-                receiver()
-            } else {
-                Size::Unknown
-            }),
-            _ if KEEPING.contains(&name) => Some(receiver()),
+        Some(if keeps {
+            self.value(frame, flow.receiver(at), depth + 1)
+        } else {
+            Size::Unknown
+        })
+    }
+
+    /// The size of what a static method of the JDK makes from its arguments.
+    fn factory(&self, frame: &Frame<'_>, at: usize, depth: usize) -> Option<Size> {
+        let flow = &frame.flow;
+        let call = flow.call(at)?;
+        let kinds = descriptor::arguments(&call.desc);
+        let is_listed = matches!(kinds.as_slice(), [only] if only.starts_with('['));
+        let first = || Some(self.value(frame, flow.argument(at, 0), depth + 1));
+        let spread = || if is_listed { first() } else { Some(Size::Fixed) };
+        match (&*call.owner, &*call.name) {
+            ("java/util/Set", "copyOf") => Some(Size::Unknown),
+            ("java/util/Set", _) if is_listed => Some(Size::Unknown),
+            (owner, "of" | "ofEntries") if FACTORIES.contains(&owner) => spread(),
+            (owner, "copyOf") if FACTORIES.contains(&owner) => first(),
+            ("java/util/Arrays", "asList") => first(),
+            ("java/util/Arrays", "stream") if kinds.len() > 1 => Some(Self::bounded(flow, at, 1..3)),
+            ("java/util/Arrays", "stream") => first(),
+            ("java/util/stream/Stream", "of") => spread(),
+            ("java/util/EnumSet", "allOf" | "of") => Some(Size::Fixed),
+            ("java/util/Collections", name) if name.starts_with("unmodifiable") => first(),
+            ("java/util/Collections", name) if name.starts_with("empty") || name.starts_with("singleton") => {
+                Some(Size::Fixed)
+            }
             _ => None,
         }
+    }
+
+    /// The size of a part whose bounds are those arguments.
+    fn bounded(flow: &MethodFlow, at: usize, mut arguments: Range<usize>) -> Size {
+        let constant = arguments.all(|argument| Self::constant(flow, flow.argument(at, argument)));
+        if constant { Size::Fixed } else { Size::Unknown }
     }
 
     fn sized_by_source(frame: &Frame<'_>, at: usize) -> bool {

@@ -142,7 +142,7 @@ pub fn unused_assignment(ctx: &Ctx, out: &mut Vec<Hit>) {
 /// Whether a comment right before the next branch says that falling through is meant.
 fn commented(ctx: &Ctx, branch: u32, next: u32) -> bool {
     let (end, start) = (ctx.tree.nodes[branch as usize].end, ctx.tree.nodes[next as usize].start);
-    let gap = crate::java::pmd::tree::unicode_unescaped(ctx.file.text.get(end..start).unwrap_or_default());
+    let gap = crate::java::pmd::tree::text::unicode_unescaped(ctx.file.text.get(end..start).unwrap_or_default());
     let mut at = gap.as_str();
     while let Some(open) = at.find('/') {
         let rest = &at[open..];

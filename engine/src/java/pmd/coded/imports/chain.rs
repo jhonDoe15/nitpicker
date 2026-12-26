@@ -167,22 +167,22 @@ pub fn types(ctx: &Ctx, imports: &Imports, at: u32, name: &str) -> Vec<Group> {
             "MethodDeclaration" | "ConstructorDeclaration" if !ctx.is(inner, "ModifierList") => {
                 push(&mut groups, Tag::TypeParam, type_parameters(ctx, holder, name));
             }
-            kind if TYPE_DECLARATIONS.contains(&kind) => {
-                if ctx.name(inner).ends_with("Body") {
-                    class_body(ctx, holder, name, &mut groups);
-                } else if !ctx.is(inner, "ModifierList") {
-                    push(&mut groups, Tag::TypeParam, type_parameters(ctx, holder, name));
-                    if declared_name(ctx, holder) == name {
-                        push(&mut groups, Tag::Member, ctx.class_name(holder).into_iter().collect());
-                    }
-                }
-            }
-            _ => {}
+            kind if !TYPE_DECLARATIONS.contains(&kind) || ctx.is(inner, "ModifierList") => {}
+            _ if ctx.name(inner).ends_with("Body") => class_body(ctx, holder, name, &mut groups),
+            _ => class_header(ctx, holder, name, &mut groups),
         }
         inner = holder;
     }
     file_types(ctx, imports, name, &mut groups);
     groups
+}
+
+/// The scopes of a class for a name in its header: its type parameters and the class itself.
+fn class_header(ctx: &Ctx, declaration: u32, name: &str, groups: &mut Vec<Group>) {
+    push(groups, Tag::TypeParam, type_parameters(ctx, declaration, name));
+    if declared_name(ctx, declaration) == name {
+        push(groups, Tag::Member, ctx.class_name(declaration).into_iter().collect());
+    }
 }
 
 /// The file-level scopes for a type name: types of the file, imports, the package, `java.lang`.

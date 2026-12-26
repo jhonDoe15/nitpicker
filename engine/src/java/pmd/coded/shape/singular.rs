@@ -107,26 +107,17 @@ fn singular(ctx: &Ctx, owner: u32, variable: u32) -> bool {
 
 pub fn singular_field(ctx: &Ctx, out: &mut Vec<Hit>) {
     let ignored = ctx.property_list("ignoredAnnotations", IGNORED);
-    let mut owners: Vec<u32> = TYPE_DECLARATIONS
-        .iter()
-        .flat_map(|name| ctx.all(name).iter().copied())
-        .collect();
-    owners.sort_unstable();
-    for owner in owners {
+    for owner in ctx.all_of(TYPE_DECLARATIONS) {
         if INVALIDATING.iter().any(|name| ctx.annotation_present(owner, name)) {
             continue;
         }
-        for field in ctx.declarations(owner, "FieldDeclaration") {
-            if !private_not_final(ctx, field) || ignored.iter().any(|name| ctx.annotation_present(field, name)) {
-                continue;
-            }
-            for declarator in ctx.kids_named(field, "VariableDeclarator") {
-                let Some(variable) = ctx.kid(declarator, "VariableId") else {
-                    continue;
-                };
-                if singular(ctx, owner, variable) {
-                    out.push(hit_with(variable, &[&ctx.text(variable, "Name")]));
-                }
+        let mut fields = ctx.declarations(owner, "FieldDeclaration");
+        fields.retain(|field| {
+            private_not_final(ctx, *field) && !ignored.iter().any(|name| ctx.annotation_present(*field, name))
+        });
+        for variable in fields.into_iter().flat_map(|field| ctx.declared_variables(field)) {
+            if singular(ctx, owner, variable) {
+                out.push(hit_with(variable, &[&ctx.text(variable, "Name")]));
             }
         }
     }

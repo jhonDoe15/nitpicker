@@ -11,8 +11,7 @@ use crate::java::bytecode::code::opcodes::{
 use crate::java::bytecode::code::{Insn, InvokeDynamic, NOT_IN_LIST, Node, Operand};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
-use crate::java::effects::classes::index::ClassIndex;
-use crate::java::effects::classes::store::Loaded;
+use crate::java::effects::classes::{index::ClassIndex, store::Loaded};
 use crate::java::effects::frames::{Analysis, Frames};
 use std::cell::{Cell, OnceCell};
 use std::rc::Rc;
@@ -133,6 +132,12 @@ impl MethodFlow {
             Operand::Field(member) => Some(member),
             _ => None,
         }
+    }
+
+    /// Whether an instruction stores into this field.
+    pub fn stores_to(&self, index: usize, field: &Member) -> bool {
+        let is_same = |put: &Arc<Member>| put.owner == field.owner && put.name == field.name;
+        (self.is(index, PUTFIELD) || self.is(index, PUTSTATIC)) && self.field(index).is_some_and(is_same)
     }
 
     pub fn dynamic(&self, index: usize) -> Option<&Arc<InvokeDynamic>> {

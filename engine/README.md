@@ -25,10 +25,10 @@ rules of a module to the engine and leaves PMD the rules it implements in Java (
 - `src/java/bytecode/`: class files with method bodies as ASM's tree API shows them, and ASM's frame analysis (see
   "Class files with method bodies").
 - `src/rust/`: Rust on tree-sitter-rust (see "Rust").
-- `src/java/pmd/`: the tree as PMD shapes it (`tree.rs`), the XPath evaluator (`xpath/`, its short ways in
+- `src/java/pmd/`: the tree as PMD shapes it (`tree/`), the XPath evaluator (`xpath/`, its short ways in
   `xpath/quick/`), the PMD functions
-  `pmd-java:typeIs`, `typeIsExactly`, `matchesSig`, `modifiers` and friends (`xpath/library.rs`), suppressions
-  (`suppress.rs`) and the rule runner (`rules.rs`).
+  `pmd-java:typeIs`, `typeIsExactly`, `matchesSig`, `modifiers` and friends (`xpath/library/`), suppressions
+  (`suppress.rs`) and the rule runner (`rules.rs`, `rules/running.rs`).
 - `tests/`: Java fixtures, rule lists and the findings PMD gave for them.
 - `parity/`: scripts that ask PMD for its findings and compare.
 - `../scripts/errorprone-skip/skip-compare.mts` (`npm run errorprone:skip-compare -- --java <JDK 21+ java> --work <empty dir> [--json <results.jsonl>] [--tools <class path>] <project> <arguments file or folder of .args files>...`) runs each source set of a built project with whole Error Prone and with the plan from the same arguments files and prints outcome, findings same / missed / extra, and time and memory of both, then the project's summary; `--json` (default `<work>/results.jsonl`) gets one JSON line per source set. The arguments files are the ones a build's Error Prone step writes (`<report dir>/errorprone/*.args`), kept next to the build output whose class folders they name. A Gradle build leaves Error Prone's own jars out of them and passes them when it runs, so give that class path (Error Prone and NullAway jars, `:`-separated) with `--tools`; Maven's files carry them. `NITPICKER_ENGINE` names the engine binary; CPU time and memory come from `/usr/bin/time`.
@@ -451,7 +451,7 @@ same code (spacing, quotes and parentheses aside). `$X: string` takes a name wit
 ### Java
 
 The Java run (`nitpicker-engine <folders or --files> --custom-rules <file or folder>`, repeatable) runs the `java`
-rules on PMD 7's tree (`src/java/pmd/tree.rs`), the tree the XPath rules read, so `kind` takes PMD 7 node names. The
+rules on PMD 7's tree (`src/java/pmd/tree/`), the tree the XPath rules read, so `kind` takes PMD 7 node names. The
 custom rules run in the same file pass as the XPath rules (`--rules _XPath`) and share each file's tree with them;
 without `--xpath-rules` the tree is built for the custom rules alone. Each rule visits only the nodes of the kinds
 its outer matcher can match (`tree.named`), or the nodes its `xpath` selects; each query runs once per file. `--rules`
@@ -1063,7 +1063,7 @@ method.
   ...), joined by `!`, `&&` and `||`; a `break` or `return` under a branch in its body makes it an ordinary
   loop. The effects pass asks the same of bytecode for `run()`, where a loop that switches is never polling.
   A loop with no test at all is polling even when it ends by an exception (a read until end of file).
-- `nitpicker:inMemoryLock()` on a `synchronized` method or a `synchronized` block (`facts/locks.rs`): the lock
+- `nitpicker:inMemoryLock()` on a `synchronized` method or a `synchronized` block (`facts/locks/`): the lock
   guards only the class's own memory, the same way everywhere in the class. Either a double-checked lazy
   initialisation of a private `volatile` field (`if (f == null) { synchronized (m) { if (f == null) { f = ...; } } }`,
   each block holding only that, the class's own instance or class as the monitor, no other write or change of the
@@ -1072,7 +1072,7 @@ method.
   its own private helpers (resolved by signature, their bodies held to the same rule), `Math`,
   `System.currentTimeMillis`/`nanoTime`, `Objects` and the collection methods that take no function, and creates
   nothing; a lookup, a string joined with `+` and an `Objects` call count only for values whose `equals`, `hashCode`
-  or `toString` is known to run no other code (`facts/lock_sections/quiet_values.rs`: primitives, JDK value classes, enums,
+  or `toString` is known to run no other code (`facts/locks/sections/quiet_values.rs`: primitives, JDK value classes, enums,
   arrays, records of them, and types that leave the method to `Object`), so `items.contains(o)` on an `Object` keeps the
   finding (#4437); and every use of each field it touches outside the class's construction runs under the same monitor (a
   `java.util.concurrent` collection may also be read without it). The monitor is `this`, the class's own class

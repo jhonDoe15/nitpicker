@@ -41,10 +41,7 @@ fn index_variable(ctx: &Ctx, found: &Loop) -> Option<u32> {
     if !ctx.is(init, "LocalVariableDeclaration") {
         return None;
     }
-    let ids: Vec<u32> = ctx
-        .kids_named(init, "VariableDeclarator")
-        .filter_map(|declarator| ctx.kid(declarator, "VariableId"))
-        .collect();
+    let ids: Vec<u32> = ctx.declared_variables(init).collect();
     let [first] = ids.as_slice() else { return None };
     let value = initializer(ctx, *first);
     let fits = call_matching(ctx, value, "java.lang.Iterable#iterator()")

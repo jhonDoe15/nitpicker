@@ -49,6 +49,16 @@ pub enum Tri {
     Unknown,
 }
 
+impl Tri {
+    pub fn opposite(self) -> Tri {
+        match self {
+            Tri::Yes => Tri::No,
+            Tri::No => Tri::Yes,
+            Tri::Unknown => Tri::Unknown,
+        }
+    }
+}
+
 pub struct Entry {
     pub var: Sym,
     pub node: u32,

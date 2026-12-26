@@ -3,7 +3,7 @@
 use super::unnecessary::State;
 use crate::engine::source::SourceFile;
 use crate::java::pmd::coded::ctx::Ctx;
-use regex::Regex;
+use regex::{Captures, Regex};
 use std::sync::LazyLock;
 
 const ALPHA: &str = "[A-Za-z]";
@@ -115,27 +115,25 @@ pub fn references(ctx: &Ctx, state: &mut State) -> bool {
     for comment in doc_comments(ctx.file) {
         let filtered: Vec<&str> = lines(&comment).into_iter().map(without_markup).collect();
         let text = filtered.join("\n");
-        for pattern in PATTERNS.iter() {
-            for found in pattern.captures_iter(&text) {
-                if let Some(name) = found.get(1)
-                    && !named(ctx, state, name.as_str())
-                {
-                    return false;
-                }
-                if let Some(parameters) = found.get(2).filter(|_| pattern.captures_len() > 2) {
-                    for parameter in PARAMETER_SPLIT.split(parameters.as_str()) {
-                        if !named(ctx, state, parameter) {
-                            return false;
-                        }
-                    }
-                }
-                if state.singles.is_empty() {
-                    return true;
-                }
+        for found in PATTERNS.iter().flat_map(|pattern| pattern.captures_iter(&text)) {
+            if !reference_names(&found).all(|name| named(ctx, state, name)) {
+                return false;
+            }
+            if state.singles.is_empty() {
+                return true;
             }
         }
     }
     true
+}
+
+/// The class a reference names, then the types of the parameters written behind it.
+fn reference_names<'t>(found: &Captures<'t>) -> impl Iterator<Item = &'t str> {
+    let parameters = found
+        .get(2)
+        .map(|parameters| PARAMETER_SPLIT.split(parameters.as_str()));
+    let class = found.get(1).map(|name| name.as_str());
+    class.into_iter().chain(parameters.into_iter().flatten())
 }
 
 fn named(ctx: &Ctx, state: &mut State, reference: &str) -> bool {

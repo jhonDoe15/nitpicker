@@ -25,32 +25,31 @@ fn next(flow: &MethodFlow, index: usize) -> Vec<usize> {
 /// The steps from a jump to the next instruction that are taken only when the load at `load` found nothing.
 pub fn nothing_found(program: &Program, flow: &MethodFlow, load: usize) -> HashSet<(usize, usize)> {
     let found = |value| keys::of(program, flow, value) == Some(Key::Made(load));
-    let mut steps = HashSet::new();
-    for index in 0..flow.len() {
-        let Some(insn) = flow.insn(index) else { continue };
-        let Operand::Jump(target) = &insn.operand else { continue };
+    let steps = (0..flow.len()).filter_map(|index| {
+        let insn = flow.insn(index)?;
+        let Operand::Jump(target) = &insn.operand else {
+            return None;
+        };
         let value = flow.operands(index).first().copied();
-        let asked = value.and_then(|value| {
-            flow.call(*value.first()? as usize)
-                .map(|call| (value[0] as usize, call))
-        });
         let jumps_on_nothing = match insn.opcode {
             IFNULL | IFNONNULL if found(value) => insn.opcode == IFNULL,
-            IFEQ | IFNE => match asked {
-                Some((at, call)) if &*call.owner == "java/util/Optional" && found(flow.receiver(at)) => {
-                    match &*call.name {
-                        "isPresent" => insn.opcode == IFEQ,
-                        "isEmpty" => insn.opcode == IFNE,
-                        _ => continue,
-                    }
+            IFEQ | IFNE => {
+                let at = *value?.first()? as usize;
+                let call = flow.call(at)?;
+                if &*call.owner != "java/util/Optional" || !found(flow.receiver(at)) {
+                    return None;
                 }
-                _ => continue,
-            },
-            _ => continue,
+                match &*call.name {
+                    "isPresent" => insn.opcode == IFEQ,
+                    "isEmpty" => insn.opcode == IFNE,
+                    _ => return None,
+                }
+            }
+            _ => return None,
         };
-        steps.insert((index, if jumps_on_nothing { *target as usize } else { index + 1 }));
-    }
-    steps
+        Some((index, if jumps_on_nothing { *target as usize } else { index + 1 }))
+    });
+    steps.collect()
 }
 
 /// Whether `to` can run after `from` with none of the nodes `barred` in between and none of the steps `closed`. A

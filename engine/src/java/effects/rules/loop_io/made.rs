@@ -1,9 +1,7 @@
 use super::pure::pure_library;
 use crate::java::bytecode::class::ClassFile;
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::{
-    ACONST_NULL, GETFIELD, GETSTATIC, INVOKESTATIC, LDC, NEW, PUTFIELD, PUTSTATIC,
-};
+use crate::java::bytecode::code::opcodes::{ACONST_NULL, GETFIELD, GETSTATIC, INVOKESTATIC, LDC, NEW};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::index::{ACC_ABSTRACT, ACC_FINAL, ACC_INTERFACE, ACC_PRIVATE};
@@ -132,7 +130,7 @@ impl<'a> Reading<'a> {
             .filter(|class| top(&class.class.name) == home);
         for (class, method) in classes.flat_map(methods) {
             let flow = program.flow(class, method);
-            for at in (0..flow.len()).filter(|at| stores_to(&flow, *at, field)) {
+            for at in (0..flow.len()).filter(|at| flow.stores_to(*at, field)) {
                 stores += 1;
                 if !flow.analyzed() || !self.made(&flow, flow.operands(at).last().copied()) {
                     return false;
@@ -156,12 +154,4 @@ fn stored_only_by_its_class(class: &ClassFile, field: &Member) -> bool {
         let closed = known.access & (ACC_PRIVATE | ACC_FINAL) != 0;
         known.name == field.name && closed && known.visible_annotations.is_empty()
     })
-}
-
-fn stores_to(flow: &MethodFlow, at: usize, field: &Member) -> bool {
-    let stores = flow.is(at, PUTFIELD) || flow.is(at, PUTSTATIC);
-    stores
-        && flow
-            .field(at)
-            .is_some_and(|found| found.owner == field.owner && found.name == field.name)
 }
