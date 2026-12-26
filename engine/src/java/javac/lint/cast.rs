@@ -128,7 +128,7 @@ pub(super) fn inferred(resolver: &Resolver, value: Node) -> bool {
 /// Has a wildcard among its own type arguments, which javac captures: `List<?>`, not `List<List<?>>`.
 fn wild(kind: &Type) -> bool {
     match kind {
-        Type::Class(_, arguments) => arguments.iter().any(|argument| argument.is_wildcard()),
+        Type::Class(_, arguments) => arguments.iter().any(Type::is_wildcard),
         _ => false,
     }
 }

@@ -25,7 +25,6 @@ pub trait Facts {
     fn leaves_label(&self) -> bool;
 }
 
-/// Whether a statement can complete normally.
 pub fn literal_truth(condition: Node) -> Option<bool> {
     match unwrap(condition).kind() {
         "true" => Some(true),
@@ -34,6 +33,7 @@ pub fn literal_truth(condition: Node) -> Option<bool> {
     }
 }
 
+/// Whether a statement can complete normally.
 pub fn completes<F: Facts>(facts: &F, statement: Node) -> bool {
     Reach {
         facts,

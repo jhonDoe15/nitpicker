@@ -77,7 +77,7 @@ pub fn is_harmless(text: &str) -> bool {
     HARMLESS.iter().any(|sign| text.contains(sign))
 }
 
-pub const HARMLESS: &[&str] = &[
+const HARMLESS: &[&str] = &[
     "on conflict",
     "on_conflict",
     "do_nothing",

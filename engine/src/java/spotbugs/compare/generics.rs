@@ -41,7 +41,7 @@ impl Walk<'_, '_> {
         if !typed || !self.declared_arguments(object) {
             return None;
         }
-        self.kind_of(node).filter(|kind| kind.is_class_or_array())
+        self.kind_of(node).filter(Type::is_class_or_array)
     }
 
     fn declared_arguments(&self, node: Node) -> bool {

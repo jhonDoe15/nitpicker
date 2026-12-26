@@ -3,7 +3,7 @@
 use super::modules::{Family, ModuleScope, constructed_name};
 use super::options::{has_key, has_opaque_spread, is_orm_options, is_switched_on, object_of, property_key};
 use crate::typescript::rules::Context;
-use crate::typescript::rules::queries::sql_sinks::SEQUELIZE_TEXT;
+use crate::typescript::rules::database::modules::SEQUELIZE_TEXT;
 use crate::typescript::rules::security_values::{defs, member_name, property_named, unwrapped};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;

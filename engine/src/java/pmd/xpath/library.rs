@@ -1225,7 +1225,7 @@ impl Machine<'_, '_> {
             }
             ("sort", 1) => {
                 let mut all = self.atoms(&arguments[0]);
-                let numeric = all.iter().all(|atom| atom.is_number());
+                let numeric = all.iter().all(Item::is_number);
                 if numeric {
                     all.sort_by(|a, b| self.number_of(a).total_cmp(&self.number_of(b)));
                 } else {

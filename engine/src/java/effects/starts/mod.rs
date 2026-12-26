@@ -20,14 +20,13 @@ mod spring;
 mod tasks;
 mod values;
 
-use crate::java::effects::kinds::targets::Call;
 pub(crate) use spring::proxied;
 
 use super::flow::method::MethodFlow;
 use super::flow::program::{self, Program};
 use super::kinds::imports::Which;
-use super::kinds::summaries;
-use super::kinds::summaries::{Sum, Summaries};
+use super::kinds::summaries::{self, Sum, Summaries};
+use super::kinds::targets::Call;
 use super::report::Report;
 use super::writes::events::Events;
 use messages::Messages;

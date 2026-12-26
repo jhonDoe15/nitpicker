@@ -1,6 +1,7 @@
 //! `sql/sql-sinks.mts`: whether an expression is consumed as SQL text, by a query call, a raw fragment or a
 //! query builder clause, directly or through the variable it is assigned to.
 
+use crate::typescript::rules::database::modules::SEQUELIZE_TEXT;
 use crate::typescript::rules::security_values::leaves::leaf_values;
 use crate::typescript::rules::security_values::{last_name, member_name, resolve_constant, unwrapped};
 use crate::typescript::rules::support::nodes::assignment_target;
@@ -57,7 +58,6 @@ static SQL_CALL_NAME: LazyLock<Regex> = LazyLock::new(|| {
     .expect("pattern")
 });
 static RAW_OWNER: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)^(?:sql|knex)$").expect("pattern"));
-pub static SEQUELIZE_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)sequelize").expect("pattern"));
 static BUILDER_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^(?:qb|[0-9A-Za-z_]*(?:QueryBuilder|queryBuilder|Qb))$").expect("pattern"));
 
