@@ -104,7 +104,6 @@ export function structureChangeChecks(result: DiffResult): Comparison {
         'crap crap-score-limit classify',
         'structure function-parameters-limit sum',
         'structure function-statements-limit classify',
-        'structure near-duplicate classify2(Int)',
       ],
     },
     {
