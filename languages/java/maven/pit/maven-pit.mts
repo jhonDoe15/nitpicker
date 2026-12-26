@@ -112,7 +112,7 @@ function pitAttempt(options: PitOptions, { pitDir, limit, targets, extra = [] }:
     args: [...pitArguments(options, { pitDir, targets }), ...extra],
     cwd: options.module.basedir,
     accept: (result) => result.status === 0,
-    runsProjectCode: true,
+    environment: 'without-engine-log',
     spawn: options.spawn,
     timeoutMs: limit,
   });

@@ -289,7 +289,7 @@ describe("the engine's log", () => {
     const cwd = project();
 
     runMaven({ projectRoot: cwd, args: ['test'], spawn });
-    runJava({ tool: 'PIT', java: 'java', args: [], cwd, runsProjectCode: true, spawn });
+    runJava({ tool: 'PIT', java: 'java', args: [], cwd, environment: 'without-engine-log', spawn });
 
     expect(passed).toEqual(['none', 'none']);
   });

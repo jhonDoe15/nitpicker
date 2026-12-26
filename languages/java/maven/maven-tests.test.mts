@@ -379,7 +379,7 @@ describe('runPit', () => {
       classpaths: { testRuntime: [] },
       isArchunit: () => false,
       spawn: (_command, _args, options) => {
-        environments.push(options?.env);
+        environments.push(options.env);
         return { status: 0, stdout: '', stderr: '' };
       },
     });

@@ -31,7 +31,10 @@ function render({
 
 function project(count: number, build: (index: number) => string): Record<string, string> {
   return Object.fromEntries(
-    Array.from({ length: count }, (_, index) => [`src/f${String(index)}/render.ts`, build(index)]),
+    Array.from({ length: count }, (_, index) => [
+      `src/part${String(index)}-a/render.ts`,
+      build(index),
+    ]),
   );
 }
 
@@ -52,20 +55,26 @@ describe('sibling-copy-edit on many large copies', () => {
     const head = project(30, (index) => render({ seed: index, edited: index < 8 }));
 
     expect(siblingRows(base, head).map(([, file]) => file)).toEqual(
-      Array.from({ length: 8 }, (_, index) => `src/f${String(index)}/render.ts`).toSorted(),
+      Array.from({ length: 8 }, (_, index) => `src/part${String(index)}-a/render.ts`).toSorted(),
     );
   });
 
   it('compares large copies with scattered edits', TIME_LIMIT, () => {
     const base = project(2, (index) => render({ seed: index, lines: 400 }));
-    const head = { ...base, 'src/f0/render.ts': render({ seed: 0, lines: 400, edited: true }) };
+    const head = {
+      ...base,
+      'src/part0-a/render.ts': render({ seed: 0, lines: 400, edited: true }),
+    };
 
-    expect(siblingRows(base, head).map(([, file]) => file)).toEqual(['src/f0/render.ts']);
+    expect(siblingRows(base, head).map(([, file]) => file)).toEqual(['src/part0-a/render.ts']);
   });
 
   it('skips a pair whose differing middle is too big to compare', TIME_LIMIT, () => {
     const base = project(2, (index) => render({ seed: index, lines: 1500 }));
-    const head = { ...base, 'src/f0/render.ts': render({ seed: 0, lines: 1500, edited: true }) };
+    const head = {
+      ...base,
+      'src/part0-a/render.ts': render({ seed: 0, lines: 1500, edited: true }),
+    };
 
     expect(siblingRows(base, head)).toEqual([]);
   });
@@ -85,7 +94,7 @@ describe('sibling-copy-edit on many small copies', () => {
     const head = { ...base, ...project(4, () => handler(4)) };
 
     expect(siblingRows(base, head).map(([, file]) => file)).toEqual(
-      Array.from({ length: 4 }, (_, index) => `src/f${String(index)}/render.ts`),
+      Array.from({ length: 4 }, (_, index) => `src/part${String(index)}-a/render.ts`),
     );
   });
 });

@@ -235,7 +235,7 @@ function runReport(
     jvmArgs: [...JVM_FLAGS, ...runnerFlags(timeoutMs)],
     args: [report, path.join(RUNNER_DIRECTORY, 'checks.json'), ...argumentFiles],
     cwd: module.basedir,
-    runsProjectCode: true,
+    environment: 'without-engine-log',
     accept: (result) => result.status === 0 && existsSync(report),
   });
 }
