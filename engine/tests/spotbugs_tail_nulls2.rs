@@ -158,3 +158,37 @@ public class N {
     .collect();
     assert_eq!(found, expected);
 }
+
+/// Once `w` and `x` are known to differ, `x == null` cannot hold and its block has no way in any more. The block is
+/// left out then, and the rest of the method is still checked.
+#[test]
+fn block_that_turns_out_to_be_impossible_after_it_was_reached() {
+    let src = r"package p;
+class W {
+    int m(Object w, int n, Object p) {
+        Object x = w;
+        int r = 0;
+        while (n > 0) {
+            Object y = x;
+            if (n > 3) { w = p; }
+            r += y.hashCode();
+            if (x == null) { r += p.hashCode(); }
+            n--;
+        }
+        String s = null;
+        r += s.length();
+        return r;
+    }
+}
+";
+    let found = null_findings(&run_spotbugs("withdrawn", &[("p/W.java", src)]));
+    let expected: BTreeSet<Row> = [(
+        "p/W.java".into(),
+        "NP_ALWAYS_NULL".into(),
+        14,
+        "Null pointer dereference of s in p.W.m(Object, int, Object)".into(),
+    )]
+    .into_iter()
+    .collect();
+    assert_eq!(found, expected);
+}

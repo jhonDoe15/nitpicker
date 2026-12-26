@@ -247,10 +247,17 @@ fn thread_class(context: &Context, node: Node) -> Passed {
     }
 }
 
+/// A call that is handed a `Thread` where it asks for a `Runnable`.
+struct Handed {
+    called: String,
+    /// As the calling class sees it.
+    shown: String,
+}
+
 /// The method or constructor a call hands a `Thread` where it asks for a `Runnable`, as SpotBugs names it. A
 /// `super(...)` or `this(...)` is named as a constructor of the current class with the called one's parameters; an
 /// anonymous class is named as the constructor javac writes for it.
-fn thread_passed(context: &Context, node: Node) -> Option<(String, String)> {
+fn thread_passed(context: &Context, node: Node) -> Option<Handed> {
     let call = match node.kind() {
         "object_creation_expression" => context.resolver.resolve_constructor(node)?,
         "explicit_constructor_invocation" => context.resolver.resolve_delegation(node)?,
@@ -314,7 +321,7 @@ fn thread_passed(context: &Context, node: Node) -> Option<(String, String)> {
             .map_or(shown.clone(), String::from),
         _ => shown,
     };
-    Some((label, shown))
+    Some(Handed { called: label, shown })
 }
 
 pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
@@ -325,10 +332,8 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
         let label = &method.label;
         let mut seen: HashSet<String> = HashSet::new();
         for node in method.nodes.iter().copied() {
-            if let Some((called, shown)) =
-                thread_passed(context, node).filter(|(called, _)| seen.insert(called.clone()))
-            {
-                report_passed(context, node, &[&called, &shown, label]);
+            if let Some(handed) = thread_passed(context, node).filter(|handed| seen.insert(handed.called.clone())) {
+                report_passed(context, (node, label), &handed);
             }
             if node.kind() != "method_invocation" {
                 continue;
@@ -350,7 +355,7 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
     }
 }
 
-fn report_passed(context: &Context, node: Node, [called, shown, label]: &[&str; 3]) {
+fn report_passed(context: &Context, (node, label): (Node, &str), handed: &Handed) {
     let line = if node.kind() == "method_invocation" {
         call_line(context, node)
     } else {
@@ -365,7 +370,12 @@ fn report_passed(context: &Context, node: Node, [called, shown, label]: &[&str; 
         node,
         line,
         format!("Thread passed where Runnable expected in {label}"),
-        format!("function:{called}|{}@{shown}", names::package_of(&owner)),
+        format!(
+            "function:{}|{}@{}",
+            handed.called,
+            names::package_of(&owner),
+            handed.shown
+        ),
         2,
         vec![label.to_string()],
     );

@@ -5,6 +5,7 @@ use super::{Context, renames};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent};
 use crate::java::helpers::has_modifier;
+use crate::java::helpers::simple_name;
 use std::fmt::Write as _;
 use tree_sitter::Node;
 
@@ -300,7 +301,7 @@ fn has_given_name(context: &Context, node: Node, name: &str) -> bool {
         || owner.is_some_and(|owner| {
             annotation_names(context, owner)
                 .iter()
-                .any(|name| last_part(name) == "Implements")
+                .any(|name| simple_name(name) == "Implements")
         })
     {
         return true;
@@ -320,17 +321,13 @@ fn has_given_name(context: &Context, node: Node, name: &str) -> bool {
 /// Whether an annotation says that a test or benchmark tool runs the method.
 fn is_run_by_tool(context: &Context, node: Node) -> bool {
     annotation_names(context, node).iter().any(|name| {
-        let name = last_part(name);
+        let name = simple_name(name);
         name.contains("Test")
             || matches!(
                 name,
                 "Ignore" | "Theory" | "Property" | "Benchmark" | "Macrobenchmark" | "Footprint"
             )
     })
-}
-
-fn last_part(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
 }
 
 #[derive(PartialEq)]

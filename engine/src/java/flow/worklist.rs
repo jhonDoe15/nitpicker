@@ -50,7 +50,8 @@ impl<S: Clone> Worklist<S> {
     }
 }
 
-/// Works on the blocks of a graph until nothing changes: `run` goes over all of them in order again and again.
+/// For an analysis whose blocks hand over all they send at once; `Worklist` lets one send values while it goes through
+/// a block. Works on the blocks of a graph until nothing changes: `run` goes over all of them in order again and again.
 pub struct Sweep {
     pub blocks: usize,
     /// How often at most; for `follow`, the blocks to work on.
@@ -107,7 +108,7 @@ impl Sweep {
 }
 
 /// Joins a value to what is known, and says whether that changed it.
-pub fn merge_into<S: PartialEq>(known: &mut Option<S>, value: S, join: impl Fn(&S, &S) -> S) -> bool {
+fn merge_into<S: PartialEq>(known: &mut Option<S>, value: S, join: impl Fn(&S, &S) -> S) -> bool {
     let merged = match known {
         Some(old) => join(old, &value),
         None => value,

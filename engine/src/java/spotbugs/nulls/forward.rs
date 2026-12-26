@@ -264,6 +264,17 @@ struct Arrivals {
 }
 
 impl Arrivals {
+    /// The next block to go through, with what is known at its start. A block whose last way in turned out to be
+    /// impossible after it was put in line has nothing known, and is left out.
+    fn next(&mut self) -> Option<(usize, Store)> {
+        while let Some(block) = self.pending.pop_front() {
+            if let Some(store) = &self.inputs[block] {
+                return Some((block, store.clone()));
+            }
+        }
+        None
+    }
+
     /// Keeps what a block sends; the blocks for which that changes something.
     fn receive(&mut self, from: usize, sent: Vec<Sent>) -> Vec<usize> {
         let mut changed = Vec::new();
@@ -887,16 +898,15 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
         };
         arrivals.inputs[0] = Some(arrivals.start.clone());
         for _ in 0..count * 40 + 200 {
-            let Some(block) = arrivals.pending.pop_front() else {
+            let Some((block, mut store)) = arrivals.next() else {
                 return Some(arrivals.inputs);
             };
-            let mut store = arrivals.inputs[block].clone().unwrap_or_default();
             copies::normalize(&mut store, &unit.finder.all);
             let sent = self.sent(block, store);
             let changed = arrivals.receive(block, sent);
             self.meet(&mut arrivals, changed);
         }
-        arrivals.pending.is_empty().then_some(arrivals.inputs)
+        arrivals.next().is_none().then_some(arrivals.inputs)
     }
 
     /// What the block sends along each of its ways out.
