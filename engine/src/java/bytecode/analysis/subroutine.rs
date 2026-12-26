@@ -1,8 +1,10 @@
 //! ASM's `Subroutine` and `Analyzer.findSubroutines`: which `jsr` subroutine each node belongs to, the locals a
 //! subroutine uses, and the `jsr` nodes that call it, so that a `ret` returns to the node after each caller.
 use super::{Analysed, Unanalyzable};
-use crate::java::bytecode::code::opcodes::{ATHROW, GOTO, IRETURN, JSR, LOOKUPSWITCH, RET, RETURN, TABLESWITCH};
-use crate::java::bytecode::code::{Code, Operand};
+use crate::java::bytecode::code::opcodes::{
+    ATHROW, DLOAD, DSTORE, GOTO, IINC, IRETURN, JSR, LLOAD, LOOKUPSWITCH, LSTORE, RET, RETURN, TABLESWITCH,
+};
+use crate::java::bytecode::code::{Code, Insn, Operand};
 use std::collections::{HashSet, VecDeque};
 
 /// ASM's `Subroutine`: `start` is the node a `jsr` jumps to, `None` for the method body itself.
@@ -51,6 +53,18 @@ impl Subroutine {
                 .ok_or(Unanalyzable("Error at instruction: local outside max_locals"))? = true;
         }
         Ok(())
+    }
+
+    /// Marks the locals an instruction of the subroutine touches.
+    pub fn marks(&mut self, insn: &Insn) -> Analysed<()> {
+        match insn.operand {
+            Operand::Var(var) => {
+                let wide = matches!(insn.opcode, LLOAD | DLOAD | LSTORE | DSTORE);
+                self.uses(usize::from(var), wide)
+            }
+            Operand::Iinc { var, .. } if insn.opcode == IINC => self.uses(usize::from(var), false),
+            _ => Ok(()),
+        }
     }
 }
 

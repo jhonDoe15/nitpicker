@@ -137,60 +137,81 @@ fn classes(input: &str, found: &mut Vec<(String, Vec<u8>)>) {
     }
 }
 
-pub fn run(args: &[String]) {
-    let (mut digest, mut stats, mut values, mut options, mut only) =
-        (false, false, Values::Source, Options::default(), None);
-    let mut found = Vec::new();
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--digest" => digest = true,
-            "--stats" => stats = true,
-            "--skip-frames" => options.skip_frames = true,
-            "--interpreter" | "--only" if index + 1 == args.len() => fail(&format!("{} needs a value", args[index])),
-            "--interpreter" => {
-                index += 1;
-                values = match args[index].as_str() {
-                    "source" => Values::Source,
-                    "basic" => Values::Basic,
-                    "none" => Values::None,
-                    other => fail(&format!("unknown interpreter {other}")),
-                };
+struct Asked {
+    digest: bool,
+    stats: bool,
+    values: Values,
+    options: Options,
+    only: Option<String>,
+    found: Vec<(String, Vec<u8>)>,
+}
+
+impl Asked {
+    fn read(args: &[String]) -> Asked {
+        let mut asked = Asked {
+            digest: false,
+            stats: false,
+            values: Values::Source,
+            options: Options::default(),
+            only: None,
+            found: Vec::new(),
+        };
+        let mut args = args.iter();
+        while let Some(argument) = args.next() {
+            let mut value = || {
+                args.next()
+                    .unwrap_or_else(|| fail(&format!("{argument} needs a value")))
+            };
+            match argument.as_str() {
+                "--digest" => asked.digest = true,
+                "--stats" => asked.stats = true,
+                "--skip-frames" => asked.options.skip_frames = true,
+                "--interpreter" => asked.values = Values::named(value()),
+                "--only" => asked.only = Some(value().clone()),
+                flag if flag.starts_with("--") => fail(&format!("unknown argument {flag}")),
+                input => classes(input, &mut asked.found),
             }
-            "--only" => {
-                index += 1;
-                only = Some(args[index].clone());
-            }
-            flag if flag.starts_with("--") => fail(&format!("unknown argument {flag}")),
-            input => classes(input, &mut found),
         }
-        index += 1;
+        let Asked { found, only, .. } = &mut asked;
+        found.retain(|(name, _)| only.as_ref().is_none_or(|only| name.contains(only.as_str())));
+        found.sort_by(|first, second| first.0.cmp(&second.0));
+        asked
     }
-    found.retain(|(name, _)| only.as_ref().is_none_or(|only| name.contains(only.as_str())));
-    found.sort_by(|first, second| first.0.cmp(&second.0));
-    if stats {
-        return print_stats(&found, options);
+
+    fn shown(&self, data: &[u8]) -> (String, Vec<String>) {
+        let (text, notes) = class_text(data, self.options, self.values);
+        if !self.digest {
+            return (text, notes);
+        }
+        let hash = Sha256::digest(text.as_bytes());
+        (hash.iter().map(|byte| format!("{byte:02x}")).collect(), notes)
     }
-    let shown = |(_, data): &(String, Vec<u8>)| {
-        let (text, notes) = class_text(data, options, values);
-        let hex = |hash: &[u8]| hash.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
-        (
-            if digest {
-                hex(&Sha256::digest(text.as_bytes()))
-            } else {
-                text
-            },
-            notes,
-        )
-    };
-    let shown: Vec<(String, Vec<String>)> = found.par_iter().map(shown).collect();
+}
+
+impl Values {
+    fn named(name: &str) -> Values {
+        match name {
+            "source" => Values::Source,
+            "basic" => Values::Basic,
+            "none" => Values::None,
+            other => fail(&format!("unknown interpreter {other}")),
+        }
+    }
+}
+
+pub fn run(args: &[String]) {
+    let asked = Asked::read(args);
+    if asked.stats {
+        return print_stats(&asked.found, asked.options);
+    }
+    let shown: Vec<_> = asked.found.par_iter().map(|(_, data)| asked.shown(data)).collect();
     let mut out = String::new();
-    for ((name, _), (text, notes)) in found.iter().zip(&shown) {
+    for ((name, _), (text, notes)) in asked.found.iter().zip(&shown) {
         let name = text::escaped(name);
         for note in notes {
             eprintln!("{name} {note}");
         }
-        if digest {
+        if asked.digest {
             writeln!(out, "digest {name} {text}").unwrap();
         } else {
             writeln!(out, "entry {name}\n{text}").unwrap();

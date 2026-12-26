@@ -12,7 +12,7 @@ pub mod source;
 mod subroutine;
 
 use super::class::{ACC_ABSTRACT, ACC_NATIVE, ACC_STATIC, Method};
-use super::code::opcodes::{ATHROW, DLOAD, DSTORE, GOTO, IINC, IRETURN, JSR, LLOAD, LSTORE, RET, RETURN};
+use super::code::opcodes::{ATHROW, GOTO, IRETURN, JSR, RET, RETURN};
 use super::code::{Code, Insn, Node, Operand, TryCatch};
 use super::descriptor;
 pub use frame::Frame;
@@ -279,23 +279,12 @@ impl<I: Interpreter> Analyzer<'_, I> {
             }
             _ if insn.opcode != ATHROW && !(IRETURN..=RETURN).contains(&insn.opcode) => {
                 if let Some(subroutine) = subroutine {
-                    uses(subroutine, insn)?;
+                    subroutine.marks(insn)?;
                 }
                 self.merge(index + 1, current, subroutine.as_ref())?;
             }
             _ => {}
         }
         Ok(())
-    }
-}
-
-fn uses(subroutine: &mut Subroutine, insn: &Insn) -> Analysed<()> {
-    match insn.operand {
-        Operand::Var(var) => {
-            let wide = matches!(insn.opcode, LLOAD | DLOAD | LSTORE | DSTORE);
-            subroutine.uses(usize::from(var), wide)
-        }
-        Operand::Iinc { var, .. } if insn.opcode == IINC => subroutine.uses(usize::from(var), false),
-        _ => Ok(()),
     }
 }
