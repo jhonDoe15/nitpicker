@@ -6,7 +6,7 @@ import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
 const PARALLEL_RUNS = 32;
 const OWNER_ONLY = 0o700;
 
-type Lease = { readonly folder: string; readonly release: () => void };
+export type Lease = { readonly folder: string; readonly release: () => void };
 
 function leaseOf(folder: string, user: string): Lease | undefined {
   mkdirSync(folder, { recursive: true, mode: OWNER_ONLY });
@@ -19,12 +19,20 @@ function leaseOf(folder: string, user: string): Lease | undefined {
   return taken.value.acquired ? { folder, release: taken.value.release } : undefined;
 }
 
-function freeFolder(folder: string, user: string): Lease {
-  for (const run of Array.from({ length: PARALLEL_RUNS }, (_, index) => index + 1)) {
+export function firstFree(folder: string, user: string, count: number): Lease | undefined {
+  for (const run of Array.from({ length: count }, (_, index) => index + 1)) {
     const lease = leaseOf(run === 1 ? folder : `${folder}-${String(run)}`, user);
     if (lease !== undefined) {
       return lease;
     }
+  }
+  return undefined;
+}
+
+function freeFolder(folder: string, user: string): Lease {
+  const lease = firstFree(folder, user, PARALLEL_RUNS);
+  if (lease !== undefined) {
+    return lease;
   }
   throw new Error(`${String(PARALLEL_RUNS)} runs already build in ${folder}`);
 }

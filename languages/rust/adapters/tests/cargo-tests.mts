@@ -25,6 +25,7 @@ const TOOL_CONFIG_FILE = 'nitpicker-nextest.toml';
 const COVERAGE_FILE = 'coverage.json';
 const COMPILE_FAILED = /error: could not compile/u;
 const NO_FUNCTIONS = /failed to load coverage: .*: no coverage data found/u;
+const NOT_INCREMENTAL = { CARGO_INCREMENTAL: '0' };
 const NIGHTLY = /-nightly\b|\bnightly\b/u;
 
 function succeeded(result: ProcessResult): boolean {
@@ -118,7 +119,8 @@ function unexplained(result: ProcessResult, tests: readonly TestResult[]): boole
  * reused, so what an earlier run left of the workspace members and its coverage counts goes first;
  * the built dependencies stay.
  */
-export function runTests(context: RustContext, workspace: CargoWorkspace): TestRun {
+export function runTests(given: RustContext, workspace: CargoWorkspace): TestRun {
+  const context = { ...given, environment: { ...given.environment, ...NOT_INCREMENTAL } };
   const nextest = hasNextest(context);
   const branch = hasBranchCoverage(context);
   rmSync(junitFile(context), { force: true });

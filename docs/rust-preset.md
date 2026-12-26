@@ -135,11 +135,13 @@ it, and otherwise under `~/.cache/nitpicker/cargo-target/`. Nothing is written i
 unless `CARGO_TARGET_DIR` is a relative path: it starts at the project, so keep that folder in
 `.gitignore`. Each project has its own folder there, named after the project's path and not after the
 temporary checkout a comparison run analyzes, so the dependencies build in the first run and are
-reused in the next ones. The members of a workspace share one folder for the clippy build, so what
-they have in common builds once. The merge base and head each get their own subfolder.
+reused in the next ones. The members of a workspace share one folder for the clippy build and one for
+the test build, and so do the merge base and head, so what they have in common builds once.
 
 - The workspace members build again in each comparison run. Cargo decides freshness by file times,
   and could otherwise replay the diagnostics or the coverage of an earlier checkout.
+- The test runs of a workspace take turns in the test build folder: one at a time for every four
+  cores. A member that waits longer than five minutes builds in a folder of its own.
 - A project that builds on a package by path that is not a member of its workspace builds everything
   again in each comparison run, in a folder of its own, for the same reason.
 - While two runs of one project overlap, the second one builds in a numbered folder beside the first
@@ -387,8 +389,9 @@ owner only through a `&mut` or an interior-mutability type that the signature sh
 The `rust-tests` analyzer runs the tests once, under coverage:
 `cargo llvm-cov nextest --no-report --no-fail-fast` when cargo-nextest is installed, else
 `cargo llvm-cov test --no-report --no-fail-fast` (with `--workspace` at the root of a workspace), then
-`cargo llvm-cov report --json`. Builds go to an `llvm-cov-target` folder inside the snapshot's
-build folder, so the clippy build is not invalidated.
+`cargo llvm-cov report --json`. Builds go to the test build folder of the workspace, without
+incremental compilation data, so the clippy build is not invalidated. With `--quick` this analyzer
+does not run.
 
 - **Failing tests.** One `tests/tests-failed` tool error lists each failing test with the file,
   line and message of its panic. The other findings still come from the tests that ran.

@@ -25,35 +25,46 @@ describe('the build folder of a project', () => {
     ['the cache', (root: string) => ({ XDG_CACHE_HOME: path.join(root, '.cache') })],
     ['CARGO_TARGET_DIR', (root: string) => ({ CARGO_TARGET_DIR: path.join(root, 'out') })],
     ['a relative CARGO_TARGET_DIR', () => ({ CARGO_TARGET_DIR: 'out' })],
-  ])('is its own in %s, and the one of the workspace for the lint build', (_name, environment) => {
-    const { a, b, top, workspace } = contexts(environment);
+  ])(
+    'is its own in %s, and the one of the workspace for the lint and test builds',
+    (_name, environment) => {
+      const { a, b, top, workspace } = contexts(environment);
 
-    expect(new Set([a, b, top].map(({ targetDirectory }) => targetDirectory)).size).toBe(3);
-    expect(inWorkspaceBuild(a, workspace).targetDirectory).toBe(top.targetDirectory);
-    expect(inWorkspaceBuild(b, workspace).targetDirectory).toBe(top.targetDirectory);
-    expect(inWorkspaceBuild(top, workspace)).toBe(top);
-  });
+      expect(new Set([a, b, top].map(({ targetDirectory }) => targetDirectory)).size).toBe(3);
+      const beside = path.dirname(top.targetDirectory);
+      for (const builds of ['checks', 'tests'] as const) {
+        const folders = [a, b, top].map(
+          (context) => inWorkspaceBuild(context, workspace, builds).targetDirectory,
+        );
+        expect(folders).toEqual(Array.from({ length: 3 }, () => path.join(beside, builds)));
+      }
+    },
+  );
 
   it.each([
     ['the cache', (root: string) => ({ XDG_CACHE_HOME: path.join(root, '.cache') })],
     ['a relative CARGO_TARGET_DIR', () => ({ CARGO_TARGET_DIR: 'out' })],
   ])('is the same in %s for each checkout of one project', (_name, environment) => {
     const liveRoot = temporaryRoot();
-    const [first, second] = [temporaryRoot(), temporaryRoot()].map((workspaceRoot) => {
+    const [first, second, base] = ['head', 'head', 'base'].map((snapshot) => {
+      const workspaceRoot = temporaryRoot();
       writeFiles(workspaceRoot, { 'crates/a/Cargo.toml': '' });
       const projectRoot = path.join(workspaceRoot, 'crates/a');
       const context = createRustContext({
         projectRoot,
-        policy: { liveRoot: path.join(liveRoot, 'crates/a'), policyRoot: projectRoot },
+        policy: { liveRoot: path.join(liveRoot, 'crates/a'), policyRoot: projectRoot, snapshot },
         environment: environment(liveRoot),
       });
       return {
         targetDirectory: context.targetDirectory,
-        shared: inWorkspaceBuild(context, { workspaceRoot, packages: [] }).targetDirectory,
+        shared: inWorkspaceBuild(context, { workspaceRoot, packages: [] }, 'checks')
+          .targetDirectory,
       };
     });
 
     expect(second).toEqual(first);
+    expect(base?.shared).toBe(first?.shared);
+    expect(base?.targetDirectory).not.toBe(first?.targetDirectory);
     expect(first?.shared).not.toBe(first?.targetDirectory);
     expect(first?.targetDirectory.startsWith(liveRoot)).toBe(true);
   });

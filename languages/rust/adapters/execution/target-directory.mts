@@ -42,15 +42,16 @@ export function targetDirectoryOf(
   return directory;
 }
 
-export function inWorkspaceBuild(context: RustContext, workspace: CargoWorkspace): RustContext {
-  const { projectRoot, liveRoot, snapshot, environment } = context;
+export function inWorkspaceBuild(
+  context: RustContext,
+  workspace: CargoWorkspace,
+  builds: 'checks' | 'tests',
+): RustContext {
+  const { projectRoot, liveRoot, environment } = context;
   const offset = path.relative(projectRoot, workspace.workspaceRoot);
-  if (offset === '') {
-    return context;
-  }
   const targetDirectory = targetDirectoryOf(environment, {
     liveRoot: path.resolve(liveRoot, offset),
-    snapshot,
+    snapshot: builds,
   });
   return { ...context, targetDirectory };
 }
