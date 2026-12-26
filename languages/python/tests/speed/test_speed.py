@@ -212,11 +212,18 @@ class LongestTest(unittest.TestCase):
 
 
 class WorkerTest(unittest.TestCase):
-    def test_two_workers_unless_the_run_sets_a_limit(self) -> None:
+    def test_three_workers_on_many_cores_unless_the_run_sets_a_limit(self) -> None:
         limits = (None, "1", "6", "4.0", "1e1", "0x4", "", "inf", "0", "-1")
         with linux_with_cores(8):
             counts = [forked.worker_count(100, limit) for limit in limits]
-        self.assertEqual(counts, [2, 1, 6, 4, 2, 2, 2, 2, 1, 2])
+        self.assertEqual(counts, [3, 1, 6, 4, 3, 3, 3, 3, 1, 3])
+
+    def test_the_default_grows_with_the_cores(self) -> None:
+        counts = []
+        for cores in (1, 2, 3, 4):
+            with linux_with_cores(cores):
+                counts.append(forked.worker_count(100, None))
+        self.assertEqual(counts, [1, 2, 2, 3])
 
     def test_never_more_than_the_files_and_one_on_other_systems(self) -> None:
         with linux_with_cores(2):

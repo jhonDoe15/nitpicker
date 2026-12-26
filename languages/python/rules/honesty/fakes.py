@@ -87,7 +87,7 @@ def fixture_names(call):
 def expression_kinds(node, aliases):
     target = node.func if isinstance(node, ast.Call) else node
     name = dotted_name(target, aliases)
-    kinds = mark_kinds(name)
+    kinds = set(mark_kinds(name))
     if is_imported(target, aliases):
         kinds |= module_kinds(name)
     if isinstance(node, ast.Call):
