@@ -64,23 +64,19 @@ pub fn check(doc: &Doc, report: &mut Report) {
 /// Text of the summary: the top-level text, plus the direct text of an HTML element that comes before any text.
 fn summary_text(nodes: &[&JNode], out: &mut String) {
     for node in nodes {
-        match node.kind {
-            "TEXT" => out.push_str(&node.text),
-            "NEWLINE" => out.push('\n'),
-            "HTML_ELEMENT" if out.trim().is_empty() => {
-                let Some(content) = node.first("HTML_CONTENT") else {
-                    continue;
-                };
-                for child in &content.children {
-                    match child.kind {
-                        "TEXT" => out.push_str(&child.text),
-                        "NEWLINE" => out.push('\n'),
-                        _ => {}
-                    }
-                }
-            }
-            _ => {}
+        if node.kind == "HTML_ELEMENT" && out.trim().is_empty() {
+            let content = node.first("HTML_CONTENT").map_or(&[][..], |content| &content.children);
+            content.iter().for_each(|child| push_text(child, out));
         }
+        push_text(node, out);
+    }
+}
+
+fn push_text(node: &JNode, out: &mut String) {
+    match node.kind {
+        "TEXT" => out.push_str(&node.text),
+        "NEWLINE" => out.push('\n'),
+        _ => {}
     }
 }
 

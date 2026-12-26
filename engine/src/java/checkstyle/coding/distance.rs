@@ -22,27 +22,23 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
             continue;
         }
         for declarator in declarators(*statement) {
-            let Some(name) = declarator.child_by_field_name("name") else {
+            let name = declarator.child_by_field_name("name").map(|name| file.text_of(name));
+            let far = name.and_then(|name| Some((name, distance(file, &statements, &mut used, at, name)?)));
+            let Some((name, (distance, first_use))) = far else {
                 continue;
             };
-            let name = file.text_of(name);
-            if let Some((distance, first_use)) = distance(file, &statements, &mut used, at, name) {
-                let value = declarator.child_by_field_name("value");
-                if value.is_some_and(|value| snapshot::taken_before(file, value, &statements[at + 1..first_use])) {
-                    continue;
-                }
-                let message = format!(
-                    "Distance between variable '{name}' declaration and its first usage is {}, but allowed \
-                     {ALLOWED}.  Consider making that variable final if you still need to store its value in advance \
-                     (before method calls that might have side effects on the original value).",
-                    grouped(distance)
-                );
-                report.node(
-                    declaration_start(*statement),
-                    &format!("{CODING}VariableDeclarationUsageDistanceCheck"),
-                    message,
-                );
+            let value = declarator.child_by_field_name("value");
+            if value.is_some_and(|value| snapshot::taken_before(file, value, &statements[at + 1..first_use])) {
+                continue;
             }
+            let message = format!(
+                "Distance between variable '{name}' declaration and its first usage is {}, but allowed \
+                 {ALLOWED}.  Consider making that variable final if you still need to store its value in advance \
+                 (before method calls that might have side effects on the original value).",
+                grouped(distance)
+            );
+            let rule = format!("{CODING}VariableDeclarationUsageDistanceCheck");
+            report.node(declaration_start(*statement), &rule, message);
         }
     }
 }

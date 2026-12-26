@@ -105,9 +105,6 @@ impl Parser<'_> {
     pub fn ch(&self, at: usize) -> Option<char> {
         self.toks.get(at).and_then(Tok::ch)
     }
-    pub fn is_space(&self, at: usize) -> bool {
-        matches!(self.ch(at), Some(' ' | '\t' | '\u{c}'))
-    }
     pub fn line_start(&self, at: usize) -> bool {
         let mut index = at;
         while index > 0 {
@@ -141,47 +138,27 @@ impl Parser<'_> {
     pub fn content(&self, mut at: usize, stop: Stop) -> Result<(Vec<JNode>, usize)> {
         let mut nodes = Vec::new();
         let mut text: Option<JNode> = None;
-        while at < self.toks.len() {
-            let tok = &self.toks[at];
+        while let Some(tok) = self.toks.get(at) {
+            if let Some((inner, next)) = self.nested(at)? {
+                flush(&mut text, &mut nodes);
+                nodes.extend(inner);
+                at = next;
+                continue;
+            }
             match tok.ch() {
                 None => {
                     flush(&mut text, &mut nodes);
                     nodes.push(tok.node());
-                    at += 1;
                 }
                 Some('@') if self.block_tag_at(at) => break,
                 Some('}') if self.inline.get() > 0 => break,
-                Some('{') if self.ch(at + 1) == Some('@') => {
-                    flush(&mut text, &mut nodes);
-                    let (node, next) = self.inline_tag(at)?;
-                    nodes.push(node);
-                    at = next;
-                }
-                Some('<') if self.nameless_end_at(at) => return Err(self.end_tag_error(at, false)),
-                Some('<') if self.end_tag_at(at) => {
-                    if stop == Stop::Block {
-                        return Err(self.end_tag_error(at, true));
-                    }
-                    break;
-                }
-                Some('<') if self.comment_at(at) => {
-                    flush(&mut text, &mut nodes);
-                    let (node, next) = self.html_comment(at)?;
-                    nodes.push(node);
-                    at = next;
-                }
-                Some('<') if self.start_tag_at(at) => {
-                    flush(&mut text, &mut nodes);
-                    let (element, trailing, next) = self.element(at)?;
-                    nodes.push(element);
-                    nodes.extend(trailing);
-                    at = next;
-                }
-                Some(c) => {
-                    push_char(&mut text, tok, c);
-                    at += 1;
-                }
+                Some('<') if self.end_tag_at(at) => match stop {
+                    Stop::Block => return Err(self.end_tag_error(at, true)),
+                    Stop::Element => break,
+                },
+                Some(c) => push_char(&mut text, tok, c),
             }
+            at += 1;
         }
         flush(&mut text, &mut nodes);
         Ok((nodes, at))
