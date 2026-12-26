@@ -1,3 +1,4 @@
+mod asked;
 pub mod facts;
 mod java;
 mod paths;
@@ -9,6 +10,8 @@ use crate::engine::finding::Finding;
 use crate::engine::report::{self, Reason};
 use crate::engine::source::SourceFile;
 use crate::engine::{self, Language};
+use asked::Asked;
+pub use asked::listed_in;
 use facts::Owner;
 use rayon::prelude::*;
 use serde::Serialize;
@@ -164,18 +167,6 @@ fn in_tests(file: &str) -> bool {
     file.starts_with("src/test/") || file.contains("/src/test/")
 }
 
-fn usage(reason: &str) -> ! {
-    engine::stop::stop(2, &format!("nitpicker-engine {PASS}: {reason}"))
-}
-
-pub fn listed_in(file: &str) -> Vec<String> {
-    let text = crate::cli::args::read(file);
-    text.lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| line.replace('\\', "/"))
-        .collect()
-}
-
 fn lowered((files, hand_backs): (Vec<(String, Vec<facts::Declared>)>, Vec<Value>)) -> (Vec<FileState>, Vec<Value>) {
     let states = files
         .into_iter()
@@ -205,81 +196,49 @@ fn per_file(project: &Path, language: &str, names: &[String]) -> (Vec<FileState>
 }
 
 pub fn run(args: &[String]) {
-    let mut arguments = crate::cli::Args::new(PASS, args);
-    let (mut out, mut project, mut files, mut language) = (None, None, None, None);
-    let (mut probed, mut whole) = (false, false);
-    let (mut published, mut other) = (Vec::new(), Vec::new());
-    let mut options = crate::engine::Options::default();
-    let mut skipped = false;
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--out" => out = Some(arguments.value("--out")),
-            "--project" => project = Some(arguments.value("--project")),
-            "--files" => files = Some(arguments.value("--files")),
-            "--findings" => probed = true,
-            "--whole-project" => whole = true,
-            "--skipped-checks" => skipped = true,
-            "--published" => published = listed_in(&arguments.value("--published")),
-            "--other" => other = listed_in(&arguments.value("--other")),
-            "--language" => language = Some(arguments.value("--language")),
-            _ if crate::java::settings::argument(&mut arguments, &argument, &mut options) => {}
-            _ => arguments.unknown(&argument),
-        }
-    }
-    let out = arguments.required(out, "--out");
-    let project = arguments.required(project, "--project");
-    let list = arguments.required(files, "--files");
-    let language = arguments.required(language, "--language");
-    if !LANGUAGES.contains(&language.as_str()) {
-        usage(&format!("--language must be one of {}", LANGUAGES.join(", ")));
-    }
-    let project = std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}")));
-    let names = listed_in(&list);
-    if !whole && !(published.is_empty() && other.is_empty()) {
-        usage("--other and --published need --whole-project");
-    }
-    if skipped && !(whole && language == "java") {
-        usage("--skipped-checks needs --whole-project and --language java");
-    }
+    let mut asked = Asked::read(args);
     let mut checked = None;
-    let (states, hand_backs) = if whole && language == "rust" {
-        let request = rust::project::Request {
-            project: &project,
-            files: names,
-            published,
-            other,
-        };
-        let parse = |relative: &str| parsed_tree(&project, relative, &crate::rust::Rust);
-        lowered(rust::project::read(&request, parse, PASS))
-    } else if whole && language == "typescript" {
-        let request = typescript::project::Request {
-            project: &project,
-            files: names,
-            published,
-            other,
-        };
-        lowered(typescript::project::read(&request))
-    } else if whole {
-        let request = java::project::Request {
-            project: &project,
-            files: names,
-            published,
-            other,
-            options,
-        };
-        let read = lowered(java::project::read(&request));
-        checked = skipped.then(|| skipped_checks(&read.0, request));
-        read
-    } else {
-        per_file(&project, &language, &names)
+    let (states, hand_backs) = match (asked.whole, asked.language.as_str()) {
+        (true, "rust") => {
+            let request = rust::project::Request {
+                project: &asked.project,
+                files: asked.files.clone(),
+                published: asked.published.clone(),
+                other: asked.other.clone(),
+            };
+            let parse = |relative: &str| parsed_tree(&asked.project, relative, &crate::rust::Rust);
+            lowered(rust::project::read(&request, parse, PASS))
+        }
+        (true, "typescript") => lowered(typescript::project::read(&typescript::project::Request {
+            project: &asked.project,
+            files: asked.files.clone(),
+            published: asked.published.clone(),
+            other: asked.other.clone(),
+        })),
+        (true, _) => {
+            let request = java::project::Request {
+                options: std::mem::take(&mut asked.options),
+                project: &asked.project,
+                files: asked.files.clone(),
+                published: asked.published.clone(),
+                other: asked.other.clone(),
+            };
+            let read = lowered(java::project::read(&request));
+            checked = asked.skipped_checks.then(|| skipped_checks(&read.0, request));
+            read
+        }
+        (false, language) => per_file(&asked.project, language, &asked.files),
     };
     let body = if let Some(found) = checked {
         json!({ "findings": found })
-    } else if probed {
+    } else if asked.findings {
         json!({ "findings": findings(&states) })
     } else {
-        json!({ "language": language, "files": states })
+        json!({ "language": asked.language, "files": states })
     };
     let output = report::facts(PASS, hand_backs, body);
-    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
+    crate::cli::args::write(
+        &asked.out,
+        &format!("{}\n", serde_json::to_string(&output).expect("json")),
+    );
 }

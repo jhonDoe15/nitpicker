@@ -1,7 +1,10 @@
+mod properties;
+
 use super::{Lower, ordered};
 use crate::context::state::facts::{Body, Declared, Step};
 use crate::context::state::facts::{Field, Open, OwnerKind, Value};
 use crate::typescript::rules::support::view::Node;
+use properties::{Property, properties};
 use std::borrow::Cow;
 use std::collections::HashSet;
 
@@ -13,57 +16,8 @@ fn name_of(node: Node) -> Option<String> {
     }
 }
 
-struct Property<'v> {
-    name: String,
-    node: Node<'v>,
-    value: Option<Node<'v>>,
-    private: bool,
-    constructor: bool,
-}
-
 pub(super) fn members(class: Node) -> Vec<Node> {
     class.node("body").map_or_default(|body| body.nodes("body"))
-}
-
-fn hidden(node: Node, name: &str) -> bool {
-    name.starts_with('#') || node.text("accessibility").is_some_and(|it| it == "private")
-}
-
-fn properties(class: Node) -> Vec<Property> {
-    let mut found = Vec::new();
-    for member in members(class) {
-        if member.is("PropertyDefinition")
-            && let Some(name) = member.node("key").and_then(name_of)
-        {
-            let private = hidden(member, &name);
-            let value = member.node("value");
-            found.push(Property {
-                name,
-                node: member,
-                value,
-                private,
-                constructor: false,
-            });
-        }
-        if member.text("kind").is_some_and(|kind| kind == "constructor") {
-            let parameters = member.node("value").map_or_default(|value| value.nodes("params"));
-            for property in parameters.into_iter().filter(|it| it.is("TSParameterProperty")) {
-                let parameter = property.node("parameter");
-                let bound = parameter.and_then(|it| it.node("left").or(Some(it)));
-                if let Some(name) = bound.and_then(name_of) {
-                    let private = hidden(property, &name);
-                    found.push(Property {
-                        name,
-                        node: property,
-                        value: bound,
-                        private,
-                        constructor: true,
-                    });
-                }
-            }
-        }
-    }
-    found
 }
 
 fn open(class: Node, property: &Property, reflective: bool, whole: bool) -> Option<Open> {
@@ -77,10 +31,16 @@ fn open(class: Node, property: &Property, reflective: bool, whole: bool) -> Opti
 }
 
 pub fn class(lower: Lower, class: Node) -> Declared {
-    class_parts(lower, class).0
+    class_parts(lower, class).declared
 }
 
-type Parts = (Declared, HashSet<String>, HashSet<String>, HashSet<u32>);
+/// A class as lowered, with the fields its own code writes or shares and the nodes that account for them.
+pub struct Parts {
+    pub declared: Declared,
+    pub written: HashSet<String>,
+    pub shared: HashSet<String>,
+    pub accounted: HashSet<u32>,
+}
 
 pub fn class_parts(mut lower: Lower, class: Node) -> Parts {
     let name = class
@@ -91,92 +51,92 @@ pub fn class_parts(mut lower: Lower, class: Node) -> Parts {
     let properties = properties(class);
     lower.fields = properties.iter().map(|property| property.name.clone()).collect();
     if lower.whole {
-        lower.outside = properties
-            .iter()
-            .filter(|it| !it.private)
-            .map(|it| it.name.clone())
-            .collect();
+        let visible = properties.iter().filter(|it| !it.private);
+        lower.outside = visible.map(|it| it.name.clone()).collect();
     }
     let line = lower.line(class);
-    let mut initial = Body {
-        name: "<fields>".to_string(),
-        line,
-        construction: true,
-        ..Body::default()
-    };
-    let mut starts = Vec::new();
-    for property in &properties {
-        let start = property.value.map_or(Value::Null, |value| lower.value(value));
-        if !property.constructor {
-            property
-                .value
-                .into_iter()
-                .for_each(|value| lower.expression(value, &mut initial.steps));
-        }
-        if property.value.is_some() {
-            let field = property.name.clone();
-            let line = lower.line(property.node);
-            let value = start.clone();
-            lower.written.insert(field.clone());
-            initial.steps.push(Step::Write {
-                field,
-                line,
-                value,
-                other_instance: false,
-            });
-        }
-        starts.push(start);
-    }
-    let mut bodies = vec![initial];
+    let mut bodies = vec![initial(&mut lower, line, &properties)];
     for member in members(class) {
-        let function = member.node("value").filter(|_| member.is("MethodDefinition"));
-        let (method, block) = match (function, member.kind()) {
-            (Some(function), _) => {
-                let key = member.node("key").and_then(name_of).unwrap_or_default();
-                let construction = key == "constructor";
-                (
-                    Some((if construction { "<init>".to_string() } else { key }, construction)),
-                    Some(function),
-                )
-            }
-            (None, "StaticBlock") => (Some(("<static>".to_string(), true)), Some(member)),
-            _ => (None, None),
-        };
-        if let (Some((name, construction)), Some(block)) = (method, block) {
+        if let Some((name, block)) = body_of(member) {
+            let construction = matches!(name.as_str(), "<init>" | "<static>");
             bodies.push(lower.body(name, construction, block));
         }
     }
     bodies.append(&mut lower.deferred);
     let unlisted = lower.unaccounted(class);
-    let fields = properties
-        .iter()
-        .zip(starts)
-        .map(|(property, start)| {
-            let silent = !lower.written.contains(&property.name);
-            let unknown = unlisted.contains(&property.name).then_some(Open::Unrecognised);
-            let found = open(class, property, lower.reflective, lower.whole)
+    let field = |property: &Property| {
+        let silent = !lower.written.contains(&property.name);
+        let unknown = unlisted.contains(&property.name).then_some(Open::Unrecognised);
+        Field {
+            name: property.name.clone(),
+            line: lower.line(property.node),
+            declared: String::new(),
+            initial: Some(start(&lower, property)),
+            open: open(class, property, lower.reflective, lower.whole)
                 .or(unknown)
-                .or(silent.then_some(Open::NeverWritten));
-            Field {
-                name: property.name.clone(),
-                line: lower.line(property.node),
-                declared: String::new(),
-                initial: Some(start),
-                open: found,
-                shared: lower.shared.contains(&property.name),
-            }
-        })
-        .collect();
-    let extends = class.node("superClass").map(|it| lower.source(it).to_string());
+                .or(silent.then_some(Open::NeverWritten)),
+            shared: lower.shared.contains(&property.name),
+        }
+    };
     let declared = Declared {
         name,
         kind: OwnerKind::Class,
         line,
-        extends,
-        fields,
+        extends: class.node("superClass").map(|it| lower.source(it).to_string()),
+        fields: properties.iter().map(field).collect(),
         bodies,
     };
-    (declared, lower.written, lower.shared, lower.accounted)
+    Parts {
+        declared,
+        written: lower.written,
+        shared: lower.shared,
+        accounted: lower.accounted,
+    }
+}
+
+fn start(lower: &Lower, property: &Property) -> Value {
+    property.value.map_or(Value::Null, |value| lower.value(value))
+}
+
+/// The body that gives the properties their first values.
+fn initial(lower: &mut Lower, line: usize, properties: &[Property]) -> Body {
+    let mut steps = Vec::new();
+    for property in properties {
+        let Some(written) = property.value else { continue };
+        let value = start(lower, property);
+        if !property.constructor {
+            lower.expression(written, &mut steps);
+        }
+        lower.written.insert(property.name.clone());
+        steps.push(Step::Write {
+            field: property.name.clone(),
+            line: lower.line(property.node),
+            value,
+            other_instance: false,
+        });
+    }
+    Body {
+        name: "<fields>".to_string(),
+        line,
+        construction: true,
+        steps,
+        ..Body::default()
+    }
+}
+
+/// The name and the code of a method or a static block.
+fn body_of(member: Node) -> Option<(String, Node)> {
+    if member.is("StaticBlock") {
+        return Some(("<static>".to_string(), member));
+    }
+    let function = member.node("value").filter(|_| member.is("MethodDefinition"))?;
+    let name = member.node("key").and_then(name_of).unwrap_or_default();
+    let name = if name == "constructor" {
+        "<init>".to_string()
+    } else {
+        name
+    };
+    Some((name, function))
 }
 
 struct State<'v> {
