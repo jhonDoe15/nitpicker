@@ -18,6 +18,8 @@ on:
       - 'evals/**/*.test.mjs'
       - 'evals/**/*.test.mts'
       - 'scripts/ci/**'
+      - 'engine/src/solver/**'
+      - '.github/actions/engine/**'
       - '.github/workflows/python-e2e.yml'
   pull_request:
     types: [labeled]
@@ -56,9 +58,26 @@ jobs:
             const { selectWorkflowJobs } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/affected-jobs.mts`);
             await selectWorkflowJobs({ github, context, core, workflow: '.github/workflows/python-e2e.yml', suite: 'python', shards: 2 });
 
+  # Builds the engine once for every shard: its solver answers what the condition and near-duplicate rules ask.
+  # Shipped binaries use LTO (engine-binaries.yml); this one skips it to build faster.
+  engine:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/engine
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: python-e2e-engine
+          path: engine/target/release/nitpicker-engine
+          if-no-files-found: error
+          retention-days: 1
+
   python-shard:
     name: python shard ${{ matrix.shard }}/${{ strategy.job-total }}
-    needs: changes
+    needs: [changes, engine]
     if: needs.changes.outputs.run == 'true'
     # setup-python has no Python 3.9 build for the newer ubuntu-latest image.
     runs-on: ubuntu-24.04
@@ -131,6 +150,13 @@ jobs:
       - run: corepack enable
         if: env.SHARD_RUNS == 'true'
       - run: npm ci
+        if: env.SHARD_RUNS == 'true'
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: python-e2e-engine
+          path: engine/target/release
+        if: env.SHARD_RUNS == 'true'
+      - run: chmod +x engine/target/release/nitpicker-engine
         if: env.SHARD_RUNS == 'true'
       - name: Write the test selection
         if: env.SHARD_RUNS == 'true'

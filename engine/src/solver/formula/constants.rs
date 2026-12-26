@@ -1,4 +1,4 @@
-//! `shared/logic/encoding/constants.mts`: arithmetic on number literals, folded when floats give its exact value.
+//! Arithmetic on number literals, folded when floats give its exact value.
 use super::numbers::is_exact_number;
 use crate::solver::numbers::Rational;
 use crate::typescript::rules::logic_terms::Term;

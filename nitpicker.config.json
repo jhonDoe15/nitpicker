@@ -9,7 +9,6 @@
     "entryPoints": [
       "core/diff/cache/http-cache-worker.mts",
       "core/tooling/tree-sitter/spans/tree-spans-process.mts",
-      "shared/logic/sync/decide-worker.mts",
       "languages/java/adapters/near-duplicates/jvm-trees-process.mts",
       "languages/go/adapters/near-duplicates/go-trees-process.mts",
       "languages/java/maven/parallel/tool-supervisor.mts",

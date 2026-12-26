@@ -1,22 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { findNearDuplicates, prepareUnit } from '../engine.mts';
-import type { ProveLogic, Refutation, SkippedPair } from '../engine.mts';
+import type { Refutation, SkippedPair } from '../engine.mts';
 import { present, tripleOf } from '../tree/nodes.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
 import { javascriptUnits } from '../test-support/javascript.mts';
 import { inlinedTrees } from './inline.mts';
 import { logicPairs } from './candidates.mts';
 import { programOf } from './program.mts';
-import { proveSameLogicWith } from './prove.mts';
-import type { AnswerFirst } from '../../logic/sync/ahead/decided-ahead.mts';
-import type { DecisionQuestion } from '../../logic/typed/solver-types.mts';
 
-function found(source: string, overridable: readonly string[] = [], proveLogic?: ProveLogic) {
+function found(source: string, overridable: readonly string[] = []) {
   const refuted: Refutation[] = [];
   const units = javascriptUnits(source).map((unit) =>
     overridable.includes(unit.name) ? { ...unit, final: false } : unit,
   );
-  const searched = findNearDuplicates(units, { refuted, proveLogic });
+  const searched = findNearDuplicates(units, { refuted });
   const findings = searched.map(({ verdict, proof, units }) => ({
     verdict,
     proof,
@@ -167,7 +164,7 @@ describe('copies proved equal by library models', () => {
 
 describe('copies proved equal by the solver', () => {
   it('proves guards in another order equal and refutes a reordering that changes the result', () => {
-    const counterexample = 'isStrict = true, isCached = true, total = -1.0';
+    const counterexample = 'isStrict = true, isCached = true, total = 1.0';
 
     expect(found(MODES)).toEqual({
       findings: [
@@ -180,43 +177,6 @@ describe('copies proved equal by the solver', () => {
         { units: ['swappedMode', 'pickMode'], subject: 'outcome 2', counterexample },
       ],
     });
-  });
-});
-
-describe('copies proved with the engine solver answering first', () => {
-  it('takes the checks the engine settles and asks Z3 nothing about them', () => {
-    const everyCheckHolds: AnswerFirst = (questions) =>
-      questions.map(([id]): [string, unknown] => [id, 'none']);
-    const proved = found(MODES, [], proveSameLogicWith(everyCheckHolds));
-
-    expect(proved).toEqual({
-      findings: [
-        { verdict: 'same', proof: 'logic', units: ['pickMode', 'chooseMode'] },
-        { verdict: 'same', proof: 'logic', units: ['swappedMode', 'chooseMode'] },
-        { verdict: 'same', proof: 'logic', units: ['swappedMode', 'pickMode'] },
-      ],
-      refusals: [],
-    });
-  });
-
-  it('asks Z3 what the engine leaves open, so the proof is the one Z3 gives alone', () => {
-    const asked: [string, DecisionQuestion][] = [];
-    const settlesNothing: AnswerFirst = (questions) => {
-      asked.push(...questions);
-      return [];
-    };
-
-    expect(found(MODES, [], proveSameLogicWith(settlesNothing))).toEqual(found(MODES));
-    const ofOnePair = ['outcome 1', 'outcome 2', 'outcome 3', 'outcome 4'].map((outcome) => [
-      outcome,
-      true,
-      [],
-    ]);
-    expect(asked.map(([id, { explain, conditions }]) => [id, explain, conditions])).toEqual([
-      ...ofOnePair,
-      ...ofOnePair,
-      ...ofOnePair,
-    ]);
   });
 });
 

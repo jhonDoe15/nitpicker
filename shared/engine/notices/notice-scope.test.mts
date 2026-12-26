@@ -4,6 +4,7 @@ import {
   noteEngineFailure,
   noteEngineNotice,
   noteStoredNotices,
+  reportWithEngineNotices,
   noteFailedEngine,
   noteMissingEngine,
   withEngineNotices,
@@ -100,5 +101,25 @@ describe('engine notice scopes', () => {
     expect(failures.map(({ message }) => message.split('.')[0])).toEqual([
       'The lint rules did not run: the engine ended with status 1',
     ]);
+  });
+});
+
+describe('reportWithEngineNotices', () => {
+  it('adds what did not run as run notes and a failed engine as a tool error of the runner', () => {
+    const report = reportWithEngineNotices('go', () => {
+      noteMissingEngine(STANDARDS);
+      noteEngineFailure(LINT, 'the engine ended with status 1');
+      return { findings: [{ rule: 'own' }] };
+    });
+
+    expect(report.runNotes?.map(({ tool }) => tool)).toEqual(['go']);
+    expect(report.findings.map(({ rule }) => rule)).toEqual(['own', 'engine-unavailable']);
+  });
+
+  it('leaves the report of a run without notices as it is', () => {
+    expect(reportWithEngineNotices('go', () => ({ findings: [], section: 1 }))).toEqual({
+      findings: [],
+      section: 1,
+    });
   });
 });

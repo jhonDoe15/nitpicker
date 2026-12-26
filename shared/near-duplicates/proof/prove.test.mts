@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { javascriptUnits } from '../test-support/javascript.mts';
 import { make, present } from '../tree/nodes.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
-import { proveSameLogic, proveSameLogicWith, readable } from './prove.mts';
+import { proveSameLogic, readable } from './prove.mts';
 import type { Proof, ProofSide } from './prove.mts';
-import type { AnswerFirst } from '../../logic/sync/ahead/decided-ahead.mts';
+import { withEngineNoticesSync } from '../../engine/notices/notice-scope.mts';
 
 function sidesOf(source: string): [ProofSide, ProofSide] {
   const [left, right] = javascriptUnits(source).map((unit) => ({ unit, tree: unit.tree }));
@@ -139,12 +139,16 @@ describe('proveSameLogic', () => {
     expect(proveSameLogic([left, right])).toEqual({
       proved: false,
       subject: 'outcome 1',
-      counterexample: '(free:$p7 * a) = (/ 3.0 2.0)',
+      counterexample: '(free:$p7 * a) = 2.0',
     });
   });
 });
 
 describe('the arithmetic and the counterexamples of a proof', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   const guarded = (test: string) => `
     if (${test}) { return send(a, b, a.id, b.id, a.kind, 'y'); }
     return send(a, b, a.id, b.id, a.kind, 'x');`;
@@ -172,30 +176,23 @@ describe('the arithmetic and the counterexamples of a proof', () => {
   });
 
   it.each([
-    ['"s"', '(a + "s") = 2.0, b = 2.0'],
-    [String.raw`'s"\\'`, String.raw`(a + 's"\\') = 2.0, b = 2.0`],
+    ['"s"', '(a + "s") = NaN, b = 0.0'],
+    [String.raw`'s"\\'`, String.raw`(a + 's"\\') = NaN, b = 0.0`],
   ])('shows the text %s as it is written', (text, counterexample) => {
     const [left, right] = [guarded(`a + ${text} === b`), guarded(`a + ${text} !== b`)];
 
     expect(proofOf(left, right)).toEqual({ proved: false, subject: 'outcome 1', counterexample });
   });
 
-  it('has no text for a counterexample the solver did not find', () => {
-    const [side] = sidesOf('function f(a, b) { return a; }\nfunction g(a, b) { return a; }');
-
-    expect(readable(undefined, side)).toBeUndefined();
-  });
-
-  it.each([
-    ['name:"$p0" = 11.0', { proved: false, subject: 'outcome 1', counterexample: 'a = 11.0' }],
-    ['none', PROVED],
-  ])('takes the answer %s to a check before Z3 is asked', (answer, proof) => {
-    const sides = sidesOf(
-      `function left(a, b) {${guarded('a > 10')}}\nfunction right(a, b) {${guarded('a > 20')}}`,
+  it('proves nothing and shows no values without an engine', () => {
+    vi.stubEnv('NITPICKER_ENGINE', 'off');
+    vi.stubEnv('NITPICKER_SOLVER_ENGINE', 'on');
+    const { value, runNotes } = withEngineNoticesSync(() =>
+      proofOf(guarded('a > 10'), guarded('!(a <= 10)')),
     );
-    const answersAll: AnswerFirst = (questions) => questions.map(([id]) => [id, answer]);
 
-    expect(proveSameLogicWith(answersAll)(sides)).toEqual(proof);
+    expect(value).toEqual({ proved: false, subject: 'outcome 1', counterexample: undefined });
+    expect(runNotes).toHaveLength(1);
   });
 });
 
