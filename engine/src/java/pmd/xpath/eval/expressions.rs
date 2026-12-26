@@ -11,7 +11,7 @@ fn add(all: &mut Vec<Item>, found: Seq) {
     match found {
         Seq::Empty => {}
         Seq::One(item) => all.push(item),
-        Seq::Many(items) => all.extend_from_slice(&items),
+        many @ Seq::Many(_) => all.append(&mut many.into_vec()),
     }
 }
 
@@ -62,14 +62,7 @@ impl Machine<'_, '_> {
             Expr::Dynamic(base, arguments) => self.call_dynamic(base, arguments, focus, env),
             Expr::Inline(lambda) => function(Function::Inline(lambda.0.clone(), env.clone())),
             Expr::Reference(name, _) => function(Function::Named(name.0.clone())),
-            Expr::Map(entries) => {
-                let mut built = Vec::with_capacity(entries.len());
-                for (key, value) in entries {
-                    let key = self.atoms(&self.eval(key, focus, env)).into_iter().next();
-                    built.push((key.unwrap_or(Item::text("")), self.eval(value, focus, env)));
-                }
-                Seq::One(Item::Map(Arc::new(built)))
-            }
+            Expr::Map(entries) => self.map(entries, focus, env),
             Expr::Array(members) => Seq::One(Item::Array(Arc::new(self.each_value(members, focus, env)))),
             Expr::Lookup(base, key) => {
                 let from = self.eval(base, focus, env);
@@ -87,55 +80,24 @@ impl Machine<'_, '_> {
                 };
                 self.eval_with(body, (*name, value), focus, env)
             }
-            Expr::For(name, range, body) => {
-                let mut all = Vec::new();
-                for item in self.eval(range, focus, env).items() {
-                    let value = Bound::Now(Seq::One(item.clone()));
-                    add(&mut all, self.eval_with(body, (*name, value), focus, env));
-                }
-                Seq::from(all)
-            }
-            Expr::Quantified(every, name, range, body) => {
-                let range = self.eval(range, focus, env);
-                let ends = range.items().iter().any(|item| {
-                    env.push((*name, Bound::Now(Seq::One(item.clone()))));
-                    let holds = self.test(body, focus, env);
-                    env.pop();
-                    holds != *every
-                });
-                Seq::flag(ends != *every)
-            }
+            Expr::For(..) => self.each_bound(expr, focus, env),
+            Expr::Quantified(..) => self.quantified(expr, focus, env),
             Expr::If(condition, then, otherwise) => {
                 let is_met = self.test(condition, focus, env);
                 self.eval(if is_met { then } else { otherwise }, focus, env)
             }
             Expr::Or(..) | Expr::And(..) => Seq::flag(self.test(expr, focus, env)),
             Expr::General(cmp, left, right) => Seq::flag(self.general(*cmp, left, right, focus, env)),
-            Expr::Single(cmp, left, right) => {
-                let (left, right) = (self.eval(left, focus, env), self.eval(right, focus, env));
-                self.single(*cmp, &left, &right)
-            }
-            Expr::Nodes(order, left, right) => {
-                let (left, right) = (self.eval(left, focus, env), self.eval(right, focus, env));
-                nodes(*order, &left, &right)
-            }
-            Expr::Concat(left, right) => {
-                let (left, right) = (self.eval(left, focus, env), self.eval(right, focus, env));
-                Seq::owned(self.string(&left) + &self.string(&right))
-            }
-            Expr::Range(left, right) => {
-                let (left, right) = (self.eval(left, focus, env), self.eval(right, focus, env));
-                self.range(&left, &right)
-            }
-            Expr::Math(op, left, right) => {
-                let (left, right) = (self.eval(left, focus, env), self.eval(right, focus, env));
-                self.math(*op, &left, &right)
+            Expr::Single(_, left, right)
+            | Expr::Nodes(_, left, right)
+            | Expr::Concat(left, right)
+            | Expr::Range(left, right)
+            | Expr::Math(_, left, right)
+            | Expr::Sets(_, left, right) => {
+                let sides = (self.eval(left, focus, env), self.eval(right, focus, env));
+                self.joined(expr, sides)
             }
             Expr::Negate(inner) => self.negate(&self.eval(inner, focus, env)),
-            Expr::Sets(op, left, right) => {
-                let (left, right) = (self.eval(left, focus, env), self.eval(right, focus, env));
-                sets(*op, left, right)
-            }
         }
     }
 
@@ -145,6 +107,56 @@ impl Machine<'_, '_> {
             self.fail(|| problem.to_string());
         }
         focus.item
+    }
+
+    /// What an operator makes of the values of its two sides.
+    fn joined(&self, operator: &Expr, (left, right): (Seq, Seq)) -> Seq {
+        match operator {
+            Expr::Single(cmp, ..) => self.single(*cmp, &left, &right),
+            Expr::Nodes(order, ..) => nodes(*order, &left, &right),
+            Expr::Concat(..) => Seq::owned(self.string(&left) + &self.string(&right)),
+            Expr::Range(..) => self.range(&left, &right),
+            Expr::Math(op, ..) => self.math(*op, &left, &right),
+            Expr::Sets(op, ..) => sets(*op, left, right),
+            _ => Seq::Empty,
+        }
+    }
+
+    fn map(&self, entries: &[(Expr, Expr)], focus: &Focus, env: &mut Env) -> Seq {
+        let mut built = Vec::with_capacity(entries.len());
+        for (key, value) in entries {
+            let key = self.atoms(&self.eval(key, focus, env)).into_iter().next();
+            built.push((key.unwrap_or(Item::text("")), self.eval(value, focus, env)));
+        }
+        Seq::One(Item::Map(Arc::new(built)))
+    }
+
+    /// A `for` expression.
+    fn each_bound(&self, expr: &Expr, focus: &Focus, env: &mut Env) -> Seq {
+        let Expr::For(name, range, body) = expr else {
+            return Seq::Empty;
+        };
+        let mut all = Vec::new();
+        for item in self.eval(range, focus, env).items() {
+            let value = Bound::Now(Seq::One(item.clone()));
+            add(&mut all, self.eval_with(body, (*name, value), focus, env));
+        }
+        Seq::from(all)
+    }
+
+    /// A `some` or `every` expression.
+    fn quantified(&self, expr: &Expr, focus: &Focus, env: &mut Env) -> Seq {
+        let Expr::Quantified(every, name, range, body) = expr else {
+            return Seq::Empty;
+        };
+        let range = self.eval(range, focus, env);
+        let ends = range.items().iter().any(|item| {
+            env.push((*name, Bound::Now(Seq::One(item.clone()))));
+            let holds = self.test(body, focus, env);
+            env.pop();
+            holds != *every
+        });
+        Seq::flag(ends != *every)
     }
 
     fn path(&self, left: &Expr, right: &Expr, focus: &Focus, env: &mut Env) -> Seq {

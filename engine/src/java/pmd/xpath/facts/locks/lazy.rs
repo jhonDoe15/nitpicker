@@ -10,7 +10,8 @@ impl Machine<'_, '_> {
             .is_some_and(|(target, name)| self.set_once(target, &name, monitor))
     }
 
-    /// The field a block fills under two `null` checks, one around the block and one in it, with the assignment's target.
+    /// The field a block fills under two `null` checks, one around the block and one in it, with the target of the
+    /// assignment.
     fn lazy_target(&self, statement: u32, block: u32) -> Option<(u32, Arc<str>)> {
         let outer = self.above(statement).filter(|outer| self.name(*outer) == "Block")?;
         self.only_kid(outer)?;

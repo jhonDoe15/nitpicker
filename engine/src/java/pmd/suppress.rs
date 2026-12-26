@@ -96,7 +96,7 @@ impl Suppressions {
         self.comments.is_empty() && !self.annotated
     }
 
-    /// Whether a finding of `rule` on node `id`, is silenced where it is reported; the suppressor that silences it is
+    /// Whether a finding of `rule` on node `id` is silenced where it is reported; the suppressor that silences it is
     /// marked as used.
     pub fn hides(&self, machine: &Machine, id: u32, rule: &str) -> bool {
         if self.annotated && self.is_annotated_away(machine, id, rule) {

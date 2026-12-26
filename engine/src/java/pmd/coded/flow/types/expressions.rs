@@ -38,16 +38,6 @@ impl Pass<'_, '_, '_, '_> {
                 self.read(node, data);
                 data
             }
-            "ThisExpression" | "MethodCall" | "ConstructorCall" | "ArrayAllocation" => {
-                self.creation_or_call(node, data)
-            }
-            _ => self.children(node, data),
-        }
-    }
-
-    fn creation_or_call(&mut self, node: u32, data: SpanId) -> SpanId {
-        let ctx = self.ctx;
-        match ctx.name(node) {
             "ThisExpression" => {
                 let parent = ctx.parent(node).map(|parent| ctx.name(parent));
                 if !self.in_static && !matches!(parent, Some("FieldAccess" | "SynchronizedStatement")) {
@@ -55,6 +45,14 @@ impl Pass<'_, '_, '_, '_> {
                 }
                 data
             }
+            "MethodCall" | "ConstructorCall" | "ArrayAllocation" => self.creation_or_call(node, data),
+            _ => self.children(node, data),
+        }
+    }
+
+    fn creation_or_call(&mut self, node: u32, data: SpanId) -> SpanId {
+        let ctx = self.ctx;
+        match ctx.name(node) {
             "MethodCall" => {
                 if !self.in_static && self.call_on_this(node) {
                     self.record_this_leak(data, node);

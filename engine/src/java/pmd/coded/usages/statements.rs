@@ -28,6 +28,32 @@ impl Walk<'_, '_, '_, '_> {
         }
     }
 
+    /// The statements of a block, a switch group or a resource list: each declaration and each statement's
+    /// introduced pattern variables are in scope for the statements after it. The caller ends the scope.
+    pub fn block_like(&mut self, statements: &[u32]) {
+        for &statement in statements {
+            if self.ctx.is(statement, "LocalVariableDeclaration") {
+                self.declaration_statement(statement);
+            } else {
+                let introduced = self.statement(statement);
+                self.declare_all(&introduced);
+            }
+        }
+    }
+
+    /// A declaration among the statements of a block: PMD declares its variables one by one with their initializers,
+    /// then visits the declaration once more as a statement, with all its variables in scope. That second visit
+    /// gives a new scope only to the parts that open one (lambdas, switch expressions, the branches that pattern
+    /// variables reach), so only names there may name a later variable of the same declaration.
+    pub fn declaration_statement(&mut self, declaration: u32) {
+        self.local_variables(declaration);
+        if self.again.is_none() && self.ctx.below(declaration).any(|at| self.opens_scope(at)) {
+            self.again = Some(declaration);
+            self.kids_of(declaration);
+            self.again = None;
+        }
+    }
+
     fn condition(&mut self, condition: Option<u32>) -> Bindings {
         let bindings = condition.map_or_default(|condition| self.binders(condition));
         if let Some(condition) = condition {

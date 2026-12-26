@@ -25,10 +25,10 @@ rules of a module to the engine and leaves PMD the rules it implements in Java (
 - `src/java/bytecode/`: class files with method bodies as ASM's tree API shows them, and ASM's frame analysis (see
   "Class files with method bodies").
 - `src/rust/`: Rust on tree-sitter-rust (see "Rust").
-- `src/java/pmd/`: the tree as PMD shapes it (`tree.rs`), the XPath evaluator (`xpath/`, its short ways in
+- `src/java/pmd/`: the tree as PMD shapes it (`tree/`), the XPath evaluator (`xpath/`, its short ways in
   `xpath/quick/`), the PMD functions
-  `pmd-java:typeIs`, `typeIsExactly`, `matchesSig`, `modifiers` and friends (`xpath/library.rs`), suppressions
-  (`suppress.rs`) and the rule runner (`rules.rs`).
+  `pmd-java:typeIs`, `typeIsExactly`, `matchesSig`, `modifiers` and friends (`xpath/library/`), suppressions
+  (`suppress.rs`) and the rule runner (`rules.rs`, `rules/running.rs`).
 - `tests/`: Java fixtures, rule lists and the findings PMD gave for them.
 - `parity/`: scripts that ask PMD for its findings and compare.
 - `../scripts/errorprone-skip/skip-compare.mts` (`npm run errorprone:skip-compare -- --java <JDK 21+ java> --work <empty dir> [--json <results.jsonl>] [--tools <class path>] <project> <arguments file or folder of .args files>...`) runs each source set of a built project with whole Error Prone and with the plan from the same arguments files and prints outcome, findings same / missed / extra, and time and memory of both, then the project's summary; `--json` (default `<work>/results.jsonl`) gets one JSON line per source set. The arguments files are the ones a build's Error Prone step writes (`<report dir>/errorprone/*.args`), kept next to the build output whose class folders they name. A Gradle build leaves Error Prone's own jars out of them and passes them when it runs, so give that class path (Error Prone and NullAway jars, `:`-separated) with `--tools`; Maven's files carry them. `NITPICKER_ENGINE` names the engine binary; CPU time and memory come from `/usr/bin/time`.

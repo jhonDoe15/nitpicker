@@ -55,11 +55,7 @@ fn loop_variables(ctx: &Ctx, statement: u32) -> Vec<u32> {
     ctx.kid(statement, "ForInit")
         .and_then(|init| ctx.nth(init, 0))
         .filter(|init| ctx.is(*init, "LocalVariableDeclaration"))
-        .map_or_default(|declaration| {
-            ctx.kids_named(declaration, "VariableDeclarator")
-                .filter_map(|declarator| ctx.kid(declarator, "VariableId"))
-                .collect()
-        })
+        .map_or_default(|declaration| ctx.declared_variables(declaration).collect())
 }
 
 /// Every write to a variable of the loop outside its update is reported.

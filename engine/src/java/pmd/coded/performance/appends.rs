@@ -43,14 +43,13 @@ fn check_appends(ctx: &Ctx, variable: u32, out: &mut Vec<Hit>) {
     let mut counter = 0;
     let mut possible = Vec::new();
     for &usage in ctx.usages().of_variable(variable) {
-        let is_in_loop = in_loop(ctx, usage);
-        if outside_only && !is_in_loop {
+        if outside_only && !in_loop(ctx, usage) {
             continue;
         }
         let (appends, is_plain) = appends_around(ctx, usage, variable);
         counter += appends;
         if ctx.text(usage, "AccessType") == "WRITE" && !is_plain {
-            if is_in_loop {
+            if in_loop(ctx, usage) {
                 out.push(hit(usage));
             } else {
                 possible.push(usage);

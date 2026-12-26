@@ -30,8 +30,9 @@ impl Call<'_, '_, '_> {
             ("contains", 2) => Seq::flag(self.text(0).contains(&*self.text(1))),
             ("substring-before", 2) => self.cut(|(before, _)| before),
             ("substring-after", 2) => {
+                let whole = self.text(0);
                 if self.text(1).is_empty() {
-                    Seq::text(&self.text(0))
+                    Seq::text(&whole)
                 } else {
                     self.cut(|(_, after)| after)
                 }
@@ -59,13 +60,17 @@ impl Call<'_, '_, '_> {
                 Seq::owned(codes.filter_map(char::from_u32).collect())
             }
             ("matches", 2 | 3) => Seq::flag(self.matches()),
-            ("replace", 3 | 4) => match self.pattern(3) {
-                Some(built) => {
-                    let by = replacement(&self.text(2));
-                    Seq::owned(built.replace_all(&self.text(0), by.as_str()).into_owned())
+            ("replace", 3 | 4) => {
+                let built = self.pattern(3);
+                let whole = self.text(0);
+                match built {
+                    Some(built) => {
+                        let by = replacement(&self.text(2));
+                        Seq::owned(built.replace_all(&whole, by.as_str()).into_owned())
+                    }
+                    None => Seq::shared(whole),
                 }
-                None => Seq::shared(self.text(0)),
-            },
+            }
             ("tokenize", 1) => Seq::from(self.text(0).split_whitespace().map(Item::text).collect()),
             ("tokenize", 2 | 3) => {
                 let whole = self.text(0);

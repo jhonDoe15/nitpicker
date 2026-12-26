@@ -10,13 +10,14 @@ use crate::java::types::model::OBJECT;
 pub fn written_parameters(ctx: &Ctx, owner: u32) -> Vec<(String, Option<String>)> {
     let mut found = Vec::new();
     for parameter in parameters(ctx, owner) {
-        let members = bound_members(ctx, parameter).into_iter().map(|member| {
+        let members = bound_members(ctx, parameter);
+        let written = members.iter().map(|member| {
             let mut text = String::new();
-            written_type(ctx, member, &mut text);
+            written_type(ctx, *member, &mut text);
             text
         });
-        let bound = members.collect::<Vec<_>>().join(" & ");
-        let is_told = !bound.is_empty() && bound != "Object";
+        let bound = written.collect::<Vec<_>>().join(" & ");
+        let is_told = !members.is_empty() && bound != "Object";
         found.push((ctx.text(parameter, "Name"), is_told.then_some(bound)));
     }
     found

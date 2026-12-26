@@ -146,8 +146,8 @@ fn serialized_field(ctx: &Ctx, variable: u32) -> Option<(u32, u32)> {
     is_serialized.then_some((declaration, field))
 }
 
-/// A printer for a type written without what PMD needs to read it as declared: the outer class of an inner class comes
-/// from the qualifier, or from the classes around the field when none is written.
+/// A printer for a field type that cannot be printed as declared: the outer class of an inner class comes from the
+/// qualifier, or from the classes around the field when none is written.
 fn printer_inside<'a>(ctx: &Ctx<'_, 'a, '_>, declaration: u32, written: Option<u32>) -> TypePrinter<'a> {
     let mut printer = TypePrinter::new(ctx.machine.resolver.index, true);
     let qualifier = written

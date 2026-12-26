@@ -1,5 +1,5 @@
-//! The second shape of `nitpicker:inMemoryLock()` (`locks/mod.rs`): what a guarded section may do, and whether the class
-//! guards each field the section touches the same way everywhere.
+//! The second shape of `nitpicker:inMemoryLock()` (`locks/mod.rs`): what a guarded section may do, and whether the
+//! class guards each field the section touches the same way everywhere.
 mod held;
 mod quiet_values;
 

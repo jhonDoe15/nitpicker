@@ -77,8 +77,8 @@ fn read_object(ctx: &Ctx, method: u32) -> bool {
         )
 }
 
-/// Whether the caller of a method decides about its parameters: anything that is not private, unless all are checked,
-/// and what overrides or has no body.
+/// Whether a method's parameters are not checked: it is not private (unless all are checked), has no body, or its
+/// signature is set elsewhere.
 fn has_fixed_parameters(ctx: &Ctx, method: u32, check_all: bool) -> bool {
     (ctx.text(method, "Visibility") != "private" && !check_all)
         || ctx.kid(method, "Block").is_none()

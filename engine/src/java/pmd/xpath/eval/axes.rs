@@ -15,8 +15,7 @@ impl Machine<'_, '_> {
             Axis::Ancestor | Axis::AncestorOrSelf | Axis::PrecedingSibling | Axis::Preceding
         );
         for item in from {
-            if let Some(mut kept) = self.reach_in_turn(item, (axis, test), predicates, env) {
-                all.append(&mut kept);
+            if self.reach_in_turn(item, (axis, test, predicates), env, &mut all) {
                 continue;
             }
             if predicates.is_empty() {

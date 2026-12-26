@@ -52,7 +52,10 @@ impl Pass<'_, '_, '_, '_> {
                 self.visit_opt(body, fork);
                 data
             }
-            _ => self.jump(node, data),
+            "ContinueStatement" | "BreakStatement" | "YieldStatement" | "ThrowStatement" | "ReturnStatement" => {
+                self.jump(node, data)
+            }
+            _ => self.expression(node, data),
         }
     }
 
@@ -69,12 +72,11 @@ impl Pass<'_, '_, '_, '_> {
                 self.children(node, data);
                 self.abrupt_by_throw(data, false)
             }
-            "ReturnStatement" => {
+            _ => {
                 self.children(node, data);
                 let target = self.spans[data].ret;
                 self.abrupt_completion(data, target)
             }
-            _ => self.expression(node, data),
         }
     }
 
@@ -138,10 +140,7 @@ impl Pass<'_, '_, '_, '_> {
         for kid in ctx.kids(node).to_vec() {
             state = self.visit(kid, state);
             if ctx.is(kid, "LocalVariableDeclaration") {
-                kill.extend(
-                    ctx.kids_named(kid, "VariableDeclarator")
-                        .filter_map(|at| ctx.kid(at, "VariableId")),
-                );
+                kill.extend(ctx.declared_variables(kid));
             }
         }
         for variable in kill {

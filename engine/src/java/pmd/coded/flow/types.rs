@@ -41,10 +41,7 @@ impl Pass<'_, '_, '_, '_> {
         }
         for member in self.body_declarations(class) {
             match ctx.name(member) {
-                "FieldDeclaration" => fields.extend(
-                    ctx.kids_named(member, "VariableDeclarator")
-                        .filter_map(|at| ctx.kid(at, "VariableId")),
-                ),
+                "FieldDeclaration" => fields.extend(ctx.declared_variables(member)),
                 "EnumConstant" => fields.extend(ctx.kid(member, "VariableId")),
                 _ => {}
             }

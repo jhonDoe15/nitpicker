@@ -1,5 +1,5 @@
 //! The vouched set: what the parity-tested rules use of the XPath machinery, which is all the engine is proven on.
-//! A rule sent with `vouch: true` that uses anything outside it is handed back to PMD (see `rules.rs`).
+//! A rule sent with `vouch: true` that uses anything outside it is handed back to PMD (see `rules/running.rs`).
 //! `vouched.txt` is written by `NP_UPDATE_VOUCHED=1 cargo test --release --test pmd_vouched` from what the parity
 //! cases use, recorded with `--debug xpath-vouched-out`; one fact per line: `fn name/arity`, `node Name`,
 //! `attr Node@Attribute`, `image Node` (a node type whose image a `{0}` message printed).

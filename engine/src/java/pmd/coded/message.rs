@@ -97,9 +97,7 @@ pub fn expanded(ctx: &Ctx, message: String, node: u32) -> String {
 
 fn variable_name(ctx: &Ctx, node: u32) -> Option<String> {
     let names = |owner: u32| {
-        let ids = ctx
-            .kids_named(owner, "VariableDeclarator")
-            .filter_map(|declarator| ctx.kid(declarator, "VariableId"));
+        let ids = ctx.declared_variables(owner);
         ids.map(|id| ctx.text(id, "Name")).collect::<Vec<_>>().join(", ")
     };
     match ctx.name(node) {

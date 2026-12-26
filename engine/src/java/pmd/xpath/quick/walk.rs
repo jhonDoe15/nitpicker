@@ -97,25 +97,24 @@ impl Machine<'_, '_> {
         predicates.one_by_one && self.seen.borrow().is_none()
     }
 
-    /// The nodes a step reaches and keeps, when each predicate can be asked of one node at a time.
+    /// Adds the nodes a step reaches and keeps, when each predicate can be asked of one node at a time.
     pub fn reach_in_turn(
         &self,
         from: &Item,
-        step: (Axis, &Test),
-        predicates: &Predicates,
+        (axis, test, predicates): (Axis, &Test, &Predicates),
         env: &mut Env,
-    ) -> Option<Vec<Item>> {
+        out: &mut Vec<Item>,
+    ) -> bool {
         if predicates.is_empty() || !self.in_turn(predicates) {
-            return None;
+            return false;
         }
-        let mut kept = Vec::new();
-        let visited = self.visit(from, step, |id| {
+        let visited = self.visit(from, (axis, test), |id| {
             if self.kept(id, predicates, env) {
-                kept.push(Item::Node(id));
+                out.push(Item::Node(id));
             }
             Visit::Continue(())
         });
-        visited.map(|_| kept)
+        visited.is_some()
     }
 
     pub fn any_in_turn(
