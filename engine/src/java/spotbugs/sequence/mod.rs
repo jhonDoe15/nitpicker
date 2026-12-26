@@ -223,7 +223,7 @@ fn calls_in_order<'a>(method: &Compiled<'a>) -> Vec<Node<'a>> {
             || ancestor(node, &["explicit_constructor_invocation"]).is_some();
         let root = member_of(node).map_or(0, |root| root.id());
         let part = parts.iter().position(|seen| *seen == root);
-        part.filter(|_| !is_first).map(|part| part + 1).unwrap_or_default()
+        part.filter(|_| !is_first).map_or(0, |part| part + 1)
     };
     let mut events: Vec<Node> = method.nodes.clone();
     events.retain(|node| {

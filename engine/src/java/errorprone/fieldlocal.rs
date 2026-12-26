@@ -81,8 +81,8 @@ fn private_fields<'t>(context: &Context, declaration: Node<'t>) -> Vec<Candidate
     let candidate = |declarator: Node<'t>| {
         let name = declarator.child_by_field_name("name")?;
         let is_checked = !context.text(name).starts_with("unused");
-        let symbol = Some(declarator)
-            .filter(|_| is_checked)
+        let symbol = is_checked
+            .then_some(declarator)
             .and_then(|declarator| field_of_declarator(context, declarator))?;
         Some(Candidate {
             symbol,

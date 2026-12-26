@@ -505,7 +505,7 @@ fn can_return_null(class: &str, method: &Method) -> bool {
 }
 
 /// The name of a parameter; a varargs parameter has it in a declarator.
-fn formal_name<'t>(formal: Node<'t>) -> Option<Node<'t>> {
+fn formal_name(formal: Node) -> Option<Node> {
     let declarator = || {
         children(formal)
             .into_iter()

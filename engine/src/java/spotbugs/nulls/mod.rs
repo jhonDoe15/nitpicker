@@ -255,7 +255,7 @@ fn report<'a>(shared: &Shared<'_, 'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 
         let never_ends = first.tag != NULL && ends::past(unit, first.at) == ends::Ends::Never;
         if origin.kind == Kind::Returned {
             if !never_ends {
-                reporter.from_return(origin, first, sites.len());
+                reporter.returned_null(origin, first, sites.len());
             }
             continue;
         }
@@ -301,7 +301,7 @@ impl<'a> Reporter<'_, '_, '_, '_, '_, 'a> {
     }
 
     /// One finding for each called method and line, however many of its results are dereferenced there.
-    fn from_return(&mut self, origin: &Origin, first: &Site<'a>, count: usize) {
+    fn returned_null(&mut self, origin: &Origin, first: &Site<'a>, count: usize) {
         let (context, unit, label) = (self.context, self.unit, self.label);
         let at = line(context, first);
         if !self.returned.insert((at, origin.name.clone())) {

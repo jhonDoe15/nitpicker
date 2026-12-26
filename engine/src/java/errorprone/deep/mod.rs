@@ -226,11 +226,12 @@ fn dump(context: &Context, root: Node, folder: &str) {
     }
     for slot in found.into_iter().flatten() {
         let (level, at, (low, high)) = (slot.level, place(slot.pos), slot.span);
-        let _ = match slot.kind {
-            "?" => writeln!(out, "{level} ? {at} {low} {high}"),
-            "NULL" => writeln!(out, "{level} NULL"),
-            kind => writeln!(out, "{level} {kind}{} {at}", if slot.cut { "!" } else { "" }),
+        let line = match slot.kind {
+            "?" => format!("{level} ? {at} {low} {high}\n"),
+            "NULL" => format!("{level} NULL\n"),
+            kind => format!("{level} {kind}{} {at}\n", if slot.cut { "!" } else { "" }),
         };
+        out.push_str(&line);
     }
     let name = format!("{}.txt", context.file.path.replace('/', "_"));
     let _ = std::fs::write(std::path::Path::new(folder).join(name), out);

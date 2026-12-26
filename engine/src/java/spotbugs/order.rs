@@ -75,8 +75,9 @@ impl<'c> Circles<'c> {
     }
 
     fn lower(&mut self, class: &'c str, reached: usize) {
-        let own = self.entered.get_mut(class).expect("entered");
-        own.1 = own.1.min(reached);
+        if let Some((_, lowest)) = self.entered.get_mut(class) {
+            *lowest = reached.min(*lowest);
+        }
     }
 
     /// Every class `class` calls has been followed.

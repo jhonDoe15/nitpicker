@@ -229,8 +229,8 @@ impl<'t> Flow<'_, 't> {
             self.copy = self.cfg.blocks[block].copy;
             for position in 0..self.cfg.blocks[block].steps.len() {
                 let node = self.cfg.blocks[block].steps[position];
-                if let Some(read) = Some(node)
-                    .filter(|_| reads)
+                if let Some(read) = reads
+                    .then_some(node)
                     .and_then(|node| self.field_read(node, unit, &store))
                 {
                     let at = *seen.entry(node.id()).or_insert(summary.reads.len());

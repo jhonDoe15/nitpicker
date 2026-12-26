@@ -278,6 +278,24 @@ impl<'a> Code<'_, 'a> {
 
     fn looped(&mut self, node: Node<'a>) {
         let field = |name: &str| node.child_by_field_name(name);
+        self.start_loop(node);
+        self.push(Op::Forget);
+        if node.kind() != "do_statement" {
+            self.value_of(field("condition"));
+            self.push(Op::Forget);
+        }
+        self.statement_of(field("body"));
+        for part in fields(node, "update") {
+            self.effect(part);
+        }
+        if node.kind() == "do_statement" {
+            self.value_of(field("condition"));
+        }
+        self.push(Op::Forget);
+    }
+
+    /// What a `for` does once, before the first round.
+    fn start_loop(&mut self, node: Node<'a>) {
         for part in fields(node, "init") {
             if part.kind() == "local_variable_declaration" {
                 self.statement(part);
@@ -285,18 +303,7 @@ impl<'a> Code<'_, 'a> {
                 self.effect(part);
             }
         }
-        self.value_of(field("value"));
-        self.push(Op::Forget);
-        if node.kind() != "do_statement" {
-            self.value_of(field("condition"));
-            self.push(Op::Forget);
-        }
-        self.statement_of(field("body"));
-        fields(node, "update").into_iter().for_each(|part| self.effect(part));
-        if node.kind() == "do_statement" {
-            self.value_of(field("condition"));
-        }
-        self.push(Op::Forget);
+        self.value_of(node.child_by_field_name("value"));
     }
 
     fn other_statement(&mut self, node: Node<'a>) {

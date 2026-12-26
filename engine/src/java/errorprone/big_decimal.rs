@@ -173,8 +173,8 @@ pub fn big_decimal_literal_double(context: &Context, creation: Node) {
         let parts = crate::engine::source::children(creation);
         parts.iter().any(|part| part.kind() == "class_body")
     };
-    let created = Some(creation)
-        .filter(|_| floating_argument(argument) && !has_body())
+    let created = (floating_argument(argument) && !has_body())
+        .then_some(creation)
         .and_then(|creation| context.resolver.resolve_constructor(creation));
     if !created.is_some_and(|created| matches!(&created.method.parameters[..], [only] if only.name() == "double")) {
         return;

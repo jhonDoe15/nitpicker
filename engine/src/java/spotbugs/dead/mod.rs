@@ -239,7 +239,7 @@ struct Unit<'a> {
     runs_init: bool,
 }
 
-impl<'a> Unit<'a> {
+impl Unit<'_> {
     /// An instance method without parameters.
     fn of(label: String) -> Self {
         Unit {

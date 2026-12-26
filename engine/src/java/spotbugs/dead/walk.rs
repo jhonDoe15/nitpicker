@@ -121,8 +121,9 @@ impl<'a> Walker<'_, 'a> {
                 self.resource(resource);
             }
         }
-        let body = node.child_by_field_name("body");
-        body.into_iter().for_each(|body| self.scoped(body));
+        if let Some(body) = node.child_by_field_name("body") {
+            self.scoped(body);
+        }
         self.next = next;
         self.scope.truncate(depth);
         for clause in &clauses {

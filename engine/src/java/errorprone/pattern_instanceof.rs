@@ -376,7 +376,7 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
 }
 
 /// The value and the type of an `instanceof` that binds no name yet and gives no type arguments.
-fn plain_check<'t>(node: Node<'t>) -> Option<(Node<'t>, Node<'t>)> {
+fn plain_check(node: Node) -> Option<(Node, Node)> {
     let field = |name: &str| node.child_by_field_name(name);
     let (value, written) = field("left").zip(field("right"))?;
     let is_plain = field("name").is_none() && field("pattern").is_none() && written.kind() != "generic_type";

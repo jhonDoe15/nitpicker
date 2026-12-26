@@ -137,8 +137,8 @@ fn class_of_is_a<'t>(context: &Context, call: Node<'t>) -> Option<Node<'t>> {
     ];
     let mut owners = owners.iter();
     let is_a = owners.any(|owner| static_on_class(context, call, owner, &["isA"]));
-    let resolved = Some(call)
-        .filter(|_| is_a)
+    let resolved = is_a
+        .then_some(call)
         .and_then(|call| context.resolver.resolve_call(call))?;
     let takes_class = resolved.method.parameters == [Type::class("java.lang.Class")];
     arguments(call).first().copied().filter(|_| takes_class)

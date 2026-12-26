@@ -160,22 +160,18 @@ impl<'t> Walk<'_, '_, 't> {
             blocks: graph.blocks.len(),
             rounds: graph.blocks.len() * 40 + 99,
         };
-        sweep.follow(State::new(), |at, start| self.after(&graph.blocks[at], start), meet)
+        sweep.follow(State::new(), |at, start| self.after(&graph.blocks[at], &start), meet)
     }
 
     /// The blocks that can run after one, each with what is known there.
-    fn after(&mut self, block: &cfg::Block<'t>, start: State) -> Vec<(usize, State)> {
+    fn after(&mut self, block: &cfg::Block<'t>, start: &State) -> Vec<(usize, State)> {
         let mut state = start.clone();
         for step in &block.steps {
             self.step(*step, &mut state);
         }
         let given = |to: usize| {
             let is_handler = block.catches.iter().flatten().any(|catch| catch.block == to);
-            if is_handler {
-                meet(&start, &state)
-            } else {
-                state.clone()
-            }
+            if is_handler { meet(start, &state) } else { state.clone() }
         };
         successors(block).into_iter().map(|to| (to, given(to))).collect()
     }

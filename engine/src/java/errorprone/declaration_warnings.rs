@@ -242,8 +242,8 @@ pub fn system_console_null(context: &Context, node: Node) {
     if is_field && !has_modifier(declaration, "final") {
         return;
     }
-    let owner = Some(declaration)
-        .filter(|_| is_field)
+    let owner = is_field
+        .then_some(declaration)
         .and_then(|declaration| super::parts::enclosing_class(context, declaration));
     let variable = context.text(name);
     let is_same = |usage: Node| {

@@ -253,10 +253,12 @@ fn call(context: &Context, node: Node, mode: Mode) {
     if takes_object && is_shown(context, &resolved, mode) {
         handle_all();
     }
-    if !is_static && method.parameters.is_empty() && name == "toString" {
-        if let Some(object) = object {
-            handle_kind(context, node, object, mode, true);
-        }
+    if let Some(object) = object
+        && !is_static
+        && method.parameters.is_empty()
+        && name == "toString"
+    {
+        handle_kind(context, node, object, mode, true);
     }
     if method.varargs && is_format(&resolved, name) {
         let count = method.parameters.len();
