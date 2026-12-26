@@ -22,8 +22,9 @@ Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project)
   every count in the folder (`languages/rust/adapters/tests/shared/`). After a tenth of its time limit, or on a disk
   without locks, the crate builds in its own `<hash>/head` or `<hash>/base`.
 - `<hash>/head/mutants-target`: the Cargo target folder of `cargo mutants`. Cargo takes a member of another copy for
-  fresh by its file times, so `cargo clean --workspace` runs first, and a Cargo without that option gets an empty
-  folder. With `CARGO_MUTANTS_JOBS` each copy builds in a folder of its own.
+  fresh by its file times, which a copy may keep (cargo-mutants 27 sets new ones on Linux), so `cargo clean --workspace` runs first, and a Cargo without that option gets an empty
+  folder. `CARGO_BUILD_BUILD_DIR` is set too, so that the clean-up never
+  reaches a `build-dir` of the project. With `CARGO_MUTANTS_JOBS` each copy builds in a folder of its own.
 - `<build>-members.json` beside `tests/llvm-cov-target` and `mutants-target`: the packages the last build knew. The
   clean-up knows the current ones only, so when one is gone, or the file cannot be read, the whole build is removed.
   Its `tmp` and `<triple>/tmp` (`CARGO_TARGET_TMPDIR`) are removed before each build.

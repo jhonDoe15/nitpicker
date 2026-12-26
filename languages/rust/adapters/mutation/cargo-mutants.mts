@@ -3,7 +3,7 @@ import path from 'node:path';
 import { runGit } from '../../../../core/diff/git/repository/command.mts';
 import { diffFromBase } from '../../../../core/tooling/git/base-diff.mts';
 import { execute, failure } from '../execution/cargo-process.mts';
-import { forgetLastBuild } from '../tests/shared/last-build.mts';
+import { forgetLastBuild } from '../execution/build-folders/last-build.mts';
 import { packageArguments } from '../execution/cargo-scope.mts';
 import {
   fieldOf,
@@ -125,7 +125,8 @@ function executeKeepingBuild(
   }
   const targetDirectory = path.join(context.targetDirectory, BUILD_FOLDER);
   forgetLastBuild(targetDirectory, workspace);
-  const build = { ...context, targetDirectory };
+  const environment = { ...context.environment, CARGO_BUILD_BUILD_DIR: targetDirectory };
+  const build = { ...context, targetDirectory, environment };
   if (existsSync(targetDirectory) && execute(build, CLEAN_COMMAND).status !== 0) {
     rmSync(targetDirectory, { recursive: true, force: true });
   }
@@ -145,9 +146,6 @@ function finishedRun(result: ProcessResult, outcomes: string): MutationRun | und
 /**
  * Mutates the Rust lines the change added or edited (every line when there is no base to compare
  * with) and runs the tests against each mutant, in a copy of the project that cargo-mutants makes.
- * Their build folder keeps the dependencies for the next run. Cargo takes a workspace member for
- * fresh by its file times, also one of another copy, so the members go first.
- * Copies that build at the same time would overwrite each other there and keep their own folders.
  */
 export function runMutants(context: RustContext, workspace: CargoWorkspace): MutationRun {
   const diff = changeDiff(context, workspace);

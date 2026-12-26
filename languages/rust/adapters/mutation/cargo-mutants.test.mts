@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commit, useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
@@ -171,7 +171,8 @@ describe('runMutants', () => {
     const build = path.join(target, 'mutants-target');
     const calls: unknown[] = [];
     const spawn: Spawn = (_program, [subcommand], options) => {
-      calls.push([subcommand, options.env?.['CARGO_TARGET_DIR'], existsSync(build)]);
+      const folders = [options.env?.['CARGO_TARGET_DIR'], options.env?.['CARGO_BUILD_BUILD_DIR']];
+      calls.push([subcommand, ...folders, existsSync(build)]);
       writeFiles(build, { 'debug/deps/libserde.rlib': '' });
       return reply(subcommand === 'clean' ? status : 0);
     };
@@ -183,10 +184,29 @@ describe('runMutants', () => {
     runMutants(context, project);
 
     expect(calls).toEqual([
-      ['mutants', build, false],
-      ['clean', build, true],
-      ['mutants', build, kept],
+      ['mutants', build, build, false],
+      ['clean', build, build, true],
+      ['mutants', build, build, kept],
     ]);
+  });
+
+  it.each([
+    ['shop', ['debug']],
+    ['cart', []],
+  ])('keeps no test file, and no build of a package gone, with %s left', (name, kept) => {
+    const { context: given, target } = fake(reply(0));
+    const build = path.join(target, 'mutants-target');
+    const context = { ...given, spawn: () => reply(0) };
+    const packageOf = (own: string) => ({
+      workspaceRoot: WORK,
+      packages: [{ name: own, manifestPath: '', edition: '2021', targets: [] }],
+    });
+    runMutants(context, packageOf('shop'));
+    writeFiles(build, { 'debug/shop': '', 'tmp/report': '' });
+
+    runMutants(context, packageOf(name));
+
+    expect(existsSync(build) ? readdirSync(build) : []).toEqual(kept);
   });
 
   it('leaves the build folder to copies that build at the same time', () => {

@@ -136,7 +136,8 @@ unless `CARGO_TARGET_DIR` is a relative path: it starts at the project, so keep 
 `.gitignore`. Each project has its own folder there, named after the project's path and not after the
 temporary checkout a comparison run analyzes, so the dependencies build in the first run and are
 reused in the next ones. The members of a workspace share one folder for the clippy build and one for
-the test build, and so do the merge base and head, so what they have in common builds once.
+the test build, and so do the merge base and head, so what they have in common builds once. Each
+member that a change touches has a folder of its own for mutation testing.
 
 - The workspace members build again in each comparison run. Cargo decides freshness by file times,
   and could otherwise replay the diagnostics or the coverage of an earlier checkout.
