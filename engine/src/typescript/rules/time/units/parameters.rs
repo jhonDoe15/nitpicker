@@ -1,4 +1,4 @@
-//! `unit-parameters.mts`: which arguments of a call take a time unit.
+//! Which arguments of a call take a time unit.
 use super::constants::{Env, resolve_function};
 use super::names::{Unit, argument_unit_of_call_name, unit_of_name};
 use super::nodes::{callee_text, string_literal, unwrap};

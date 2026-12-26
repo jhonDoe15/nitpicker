@@ -1,4 +1,4 @@
-//! `utc-date-texts.mts`: the UTC calendar date of the current instant, cut out of `toISOString()`.
+//! The UTC calendar date of the current instant, cut out of `toISOString()`.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::memo::keyed::makers::static_method;
 use crate::typescript::rules::support::nodes::literal_value;

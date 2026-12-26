@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-child-exit-event.mts';
 
 const tester = typescriptRuleTester();
 const CP = "import { spawn, exec, fork } from 'node:child_process';";
@@ -8,7 +7,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'useClose' as const }] };
 }
 
-tester.run('no-child-exit-event', rule, {
+tester.run('no-child-exit-event', {
   valid: [
     `${CP} export const run = () => new Promise((resolve) => { const child = spawn('tool'); let out = ''; child.stdout.on('data', (d) => { out += d; }); child.once('close', (code, signal) => resolve({ code, signal, out })); });`,
     `${CP} export const run = () => { const child = spawn('server'); child.on('exit', (code) => log(code)); };`,
@@ -53,7 +52,7 @@ tester.run('no-child-exit-event', rule, {
 const running = (body: string) =>
   `${CP} export const run = () => new Promise((resolve) => { const child = spawn('tool'); const out = []; ${body} });`;
 
-tester.run('no-child-exit-event collected output', rule, {
+tester.run('no-child-exit-event collected output', {
   valid: [
     `${CP} export const run = () => { this.child.on('exit', (code) => resolve(code ?? 0)); };`,
     `${CP} export const run = () => { let child; child.on('exit', (code) => resolve(code ?? 0)); };`,

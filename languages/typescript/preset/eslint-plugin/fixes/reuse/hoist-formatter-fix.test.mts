@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/reuse/reusable-object-per-call.mts';
 
 const NF = 'const NUMBER_FORMAT = new Intl.NumberFormat("en-US");';
 
@@ -23,7 +22,7 @@ function declines(code: string, sourceType: 'module' | 'script' = 'module') {
   };
 }
 
-typescriptRuleTester().run('reusable-object-per-call hoist', rule, {
+typescriptRuleTester().run('reusable-object-per-call hoist', {
   valid: [],
   invalid: [
     hoists(

@@ -1,5 +1,5 @@
-//! `filter-values.mts`: the conditions a filter holds, with the field each one is about. Follows nested objects,
-//! an object kept in a local variable, and the fields the same function gives that object before the query.
+//! The conditions a filter holds, with the field each one is about. Follows nested objects, an object kept in a local
+//! variable, and the fields the same function gives that object before the query.
 pub mod checks;
 pub mod guards;
 pub mod origins;

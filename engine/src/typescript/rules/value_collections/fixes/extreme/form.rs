@@ -1,4 +1,4 @@
-//! `extremeForm` (`extreme-form.mts`): how the code takes the first or last item of the sorted list.
+//! How the code takes the first or last item of the sorted list.
 use crate::typescript::rules::repeated_runs::{member_name, outer_of, unwrapped};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::value_collections::costly_forms::runs::number_value;

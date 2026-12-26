@@ -1,5 +1,5 @@
-//! `flow/assignments.mts` and `flow/assertions.mts`: what a declaration or plain assignment tells about the
-//! variable it sets, and what an assertion call guarantees after it.
+//! What a declaration or plain assignment tells about the variable it sets, and what an assertion call guarantees
+//! after it.
 use crate::typescript::rules::decided::built::{Built, to_built};
 use crate::typescript::rules::decided::facts::{Fact, Known, fact_of_term};
 use crate::typescript::rules::decided::scan::Scan;

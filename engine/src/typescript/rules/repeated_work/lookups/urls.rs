@@ -1,4 +1,4 @@
-//! `url-reads.mts`: `new URL(...)` of which only the parts are read.
+//! `new URL(...)` of which only the parts are read.
 use super::global_name;
 use crate::typescript::rules::repeated_runs::{member_name, outer_of};
 use crate::typescript::rules::repeated_work::files::stat_per_entry::every_use;
@@ -22,7 +22,6 @@ fn is_pattern_target(parent: Node, outer: Node) -> bool {
     }
 }
 
-/// `isAssignmentTarget` of `read-only-uses.mts`.
 fn is_assignment_target(node: Node) -> bool {
     let outer = outer_of(node);
     let Some(parent) = outer.parent() else { return false };

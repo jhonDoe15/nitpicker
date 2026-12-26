@@ -47,7 +47,6 @@
         "scripts/process-log/summarize-cli.mts",
         "scripts/release/engine-recording/cli.mts",
         "scripts/release/fixed-on-integration/cli.mts",
-        "scripts/rule-cost/**",
         "scripts/rule-plugins/**"
       ],
       "none": true,
@@ -488,12 +487,6 @@
       "reason": "Code under test held in a string literal; the test runs no import."
     },
     {
-      "file": "languages/typescript/preset/eslint-plugin/rules/urls/paths/no-dynamic-import-of-path.mts",
-      "kind": "not-a-call",
-      "calls": ["import(pathToFileURL(file).href)"],
-      "reason": "The text of a rule message, not a call."
-    },
-    {
       "file": "languages/typescript/preset/eslint-plugin/rules/urls/paths/no-dynamic-import-of-path.test.mts",
       "kind": "not-a-call",
       "calls": [
@@ -715,13 +708,9 @@
     },
     {
       "file": "scripts/reference/rule-meta/rule-meta.mts",
-      "kind": "repo-files",
-      "calls": [
-        "import(pathToFileURL(path.join(repositoryRoot, PLUGIN_FOLDER, file)).href )",
-        "import(source.url)"
-      ],
-      "loads": ["languages/typescript/preset/eslint-plugin/**", "!**/*.test.*"],
-      "reason": "Reads the meta of the nitpicker rule modules and of the installed ESLint plugin and parser packages."
+      "kind": "package",
+      "calls": ["import(source.url)"],
+      "reason": "Reads the meta of the installed ESLint plugin and parser packages."
     },
     {
       "file": "shared/messages/troubleshooting.test.mts",
@@ -823,12 +812,6 @@
         "languages/typescript/preset/entry-points/report.mts"
       ],
       "reason": "Runs the two report commands it names in constants."
-    },
-    {
-      "file": "languages/typescript/preset/eslint-plugin/test-assertions/units/constants/module-loads.test.mts",
-      "kind": "not-a-call",
-      "calls": ["import(name)"],
-      "reason": "Code under test held in a string literal; the test runs no import."
     },
     {
       "file": "languages/typescript/preset/test-pins/policy/vitest-config-inputs.test.mts",

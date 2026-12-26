@@ -1,6 +1,5 @@
-//! Rules about work repeated per item or per pass: the `repeated-work` rules of the ESLint plugin. Shared here: the
-//! `unwrapped` of `syntax-views.mts`, the parts of `loop-invariance.mts` that `repeated_runs` leaves out, and a walk
-//! that visits the code under a node in the order of the JS `someNode`.
+//! Rules about work repeated per item or per pass. Shared here: `unwrapped`, the parts of loop invariance that
+//! `repeated_runs` leaves out, and a walk that visits the code under a node in the order of the JS `someNode`.
 pub mod calls;
 pub mod exits;
 pub mod files;

@@ -1,4 +1,4 @@
-//! Ported from `elsewhere/paths/given-values.mts`: what becomes of a value that a call gets.
+//! What becomes of a value that a call gets.
 use super::super::calls::{
     begins_with, called_by, called_name, entered_by, function_around, is_inline, is_kept_or_dropped, keeps,
     keeps_result, receiver_of, runs_at_once, starts, takes_in,

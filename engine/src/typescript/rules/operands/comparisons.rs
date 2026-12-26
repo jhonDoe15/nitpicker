@@ -1,5 +1,5 @@
-//! `constant-comparisons.mts` with `shared/logic/comparisons/constant-verdicts.mts`: two comparisons of one value
-//! against constants, tried on sample values to see whether they contradict, always hold, or one decides the other.
+//! Two comparisons of one value against constants, tried on sample values to see whether they contradict, always
+//! hold, or one decides the other.
 use super::terms::is_stable;
 use crate::typescript::rules::logic_terms::{Term, key};
 use crate::typescript::strings::is_space;

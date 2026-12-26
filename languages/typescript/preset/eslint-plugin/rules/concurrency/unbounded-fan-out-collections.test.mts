@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './unbounded-fan-out.mts';
 
 const tester = typescriptRuleTester();
 
@@ -8,7 +7,7 @@ const all = (collection: string, prelude = '') =>
 
 const flagged = (code: string) => ({ code, errors: [{ messageId: 'unbounded' }] });
 
-tester.run('unbounded-fan-out collection sizes', rule, {
+tester.run('unbounded-fan-out collection sizes', {
   valid: [
     all('urls.slice(-5)'),
     all('urls.slice(-(2 * 4))'),

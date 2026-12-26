@@ -1,5 +1,5 @@
-//! `operand-chains.mts`: the repeated operands and the contradicting or redundant comparisons of one `&&`/`||`
-//! chain, one report per problem.
+//! The repeated operands and the contradicting or redundant comparisons of one `&&`/`||` chain, one report per
+//! problem.
 use super::comparisons::{Verdict, comparison_verdict, constant_comparison};
 use super::terms::{is_effect_free, is_stable, normal_term};
 use crate::typescript::rules::logic_terms::estree::text_of;

@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { useTemporaryProjects } from '../../../../test-support/temporary-projects.mts';
 import { createReactRuleTester, filename as unpackagedFile } from '../test-support/tester.mts';
-import { rule } from './react-no-uncached-use-promise.mts';
 
 const projects = useTemporaryProjects('nitpicker-use-promise-', { keepForFile: true });
 const root = projects.projectWith({
@@ -50,7 +49,7 @@ function invalid(body: string, source: string, filename = spa, head = '') {
 const tester = createReactRuleTester();
 const asyncSource = (name: string) => `\`${name}\` is an async function and returns`;
 
-tester.run('react-no-uncached-use-promise', rule, {
+tester.run('react-no-uncached-use-promise', {
   valid: [
     'const user = use(userPromise);',
     'const user = use(UserContext);',
@@ -146,7 +145,7 @@ export function Profile({ id }) { const user = React.use(loadLocal(id)); return 
   ],
 });
 
-tester.run('react-no-uncached-use-promise with promises it cannot trace', rule, {
+tester.run('react-no-uncached-use-promise with promises it cannot trace', {
   valid: [
     'const user = use((() => cached)());',
     'const user = use(loaders[0](id));',
@@ -162,7 +161,7 @@ const shapesRoot = shapes.projectWith({
   'spa/src/shapes.ts': 'export class Loader {}\nexport function plain() { return cache; }',
 });
 
-tester.run('react-no-uncached-use-promise on exports that are not async', rule, {
+tester.run('react-no-uncached-use-promise on exports that are not async', {
   valid: [
     {
       filename: path.join(shapesRoot, 'spa/src/profile.tsx'),

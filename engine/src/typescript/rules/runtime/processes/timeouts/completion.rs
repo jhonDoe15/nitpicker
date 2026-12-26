@@ -1,4 +1,4 @@
-//! `process-completion.mts`: whether the code around a call waits for the child it starts to end.
+//! Whether the code around a call waits for the child it starts to end.
 use super::keys::member_name;
 use crate::typescript::rules::fan_out::resolve::{Env, is_function_node};
 use crate::typescript::rules::runtime::catch_names::{declared_symbol, defs_of, variable_references};

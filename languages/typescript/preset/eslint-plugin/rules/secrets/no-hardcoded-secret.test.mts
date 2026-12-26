@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-hardcoded-secret.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/billing/adapters/billing-client.ts';
@@ -7,7 +6,7 @@ const filename = '/repo/src/main/features/billing/adapters/billing-client.ts';
 const secret = (name: string) => ({ messageId: 'hardcodedSecret', data: { name: `\`${name}\`` } });
 const credential = { messageId: 'credentialLiteral' };
 
-tester.run('no-hardcoded-secret', rule, {
+tester.run('no-hardcoded-secret', {
   valid: [
     'const token = "2024-01-01T00:00:00Z";',
     'const password = "2024-01-01";',

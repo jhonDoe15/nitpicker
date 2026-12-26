@@ -1,7 +1,6 @@
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 import { ORM_PACKAGES } from '../../../test-support/projects/orm/orm-stubs.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../../rules/queries/no-in-memory-query.mts';
 
 const STORE = [
   'export class Order { id = 0; status = ""; total = 0; }',
@@ -106,12 +105,12 @@ const PRISMA_COUNTS: readonly (readonly [string, string])[] = [
   ],
 ];
 
-current.tester.run('no-in-memory-query Prisma count suggestion', rule, {
+current.tester.run('no-in-memory-query Prisma count suggestion', {
   valid: [],
   invalid: PRISMA_COUNTS.map(([body, output]) => counted(body, output)),
 });
 
-current.tester.run('no-in-memory-query Prisma count declined', rule, {
+current.tester.run('no-in-memory-query Prisma count declined', {
   valid: [],
   invalid: [
     declined('return (await prisma.user.findMany({ where, distinct: ["name"] })).length;'),
@@ -126,7 +125,7 @@ current.tester.run('no-in-memory-query Prisma count declined', rule, {
   ],
 });
 
-hooked.tester.run('no-in-memory-query count with query hooks', rule, {
+hooked.tester.run('no-in-memory-query count with query hooks', {
   valid: [],
   invalid: [
     declined(
@@ -142,7 +141,7 @@ hooked.tester.run('no-in-memory-query count with query hooks', rule, {
   ],
 });
 
-current.tester.run('no-in-memory-query TypeORM count suggestion', rule, {
+current.tester.run('no-in-memory-query TypeORM count suggestion', {
   valid: [],
   invalid: [
     counted(
@@ -208,7 +207,7 @@ current.tester.run('no-in-memory-query TypeORM count suggestion', rule, {
   ],
 });
 
-current.tester.run('no-in-memory-query TypeORM count declined', rule, {
+current.tester.run('no-in-memory-query TypeORM count declined', {
   valid: [],
   invalid: [
     declined('return (await orderRepo.find({ where, cache: true })).length;'),
@@ -228,7 +227,7 @@ current.tester.run('no-in-memory-query TypeORM count declined', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-in-memory-query count without type information', rule, {
+typescriptRuleTester().run('no-in-memory-query count without type information', {
   valid: [],
   invalid: [
     {

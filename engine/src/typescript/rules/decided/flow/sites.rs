@@ -1,5 +1,5 @@
-//! `flow/sites.mts` and `coercions/coercion-sites.mts`: the conditions of one expression checked on their own,
-//! and the `Boolean(x)` and `!!x` coercions with the tests around them.
+//! The conditions of one expression checked on their own, and the `Boolean(x)` and `!!x` coercions with the tests
+//! around them.
 use crate::typescript::rules::decided::facts::Fact;
 use crate::typescript::rules::decided::scan::Scan;
 use crate::typescript::rules::support::nodes::is_function;

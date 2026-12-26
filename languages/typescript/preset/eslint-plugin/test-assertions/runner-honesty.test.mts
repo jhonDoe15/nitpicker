@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { rule as noSwitchedOffTests } from './no-switched-off-tests.mts';
-import { rule as noUnpinnedAssertion } from './no-unpinned-assertion.mts';
 import { typescriptRuleTester } from '../test-support/rule-tester.mts';
+import { ruleMessages } from '../test-support/engine-cases/asked-rule.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-switched-off-tests under node:test, Mocha and test options', noSwitchedOffTests, {
+tester.run('no-switched-off-tests under node:test, Mocha and test options', {
   valid: [
     "test('x', { skip: process.platform === 'win32' }, () => {});",
     "test('x', { timeout: 100 }, () => {});",
@@ -69,7 +68,7 @@ tester.run('no-switched-off-tests under node:test, Mocha and test options', noSw
   ],
 });
 
-tester.run('no-unpinned-assertion', noUnpinnedAssertion, {
+tester.run('no-unpinned-assertion', {
   valid: [
     'assert.strictEqual(result, 3);',
     "import { expect } from 'chai'; import 'setup'; helper.check(result); pick()(result);",
@@ -175,14 +174,14 @@ tester.run('no-unpinned-assertion', noUnpinnedAssertion, {
 
 describe('the unpinned assertion messages', () => {
   it('name the form and the exact assertion of the style in use', () => {
-    const messages = noUnpinnedAssertion.meta.messages;
+    const messages = ruleMessages('no-unpinned-assertion');
 
     expect(
       [
-        messages.unpinned,
-        messages.unpinnedFailure,
-        messages.literalSubject,
-        messages.bareCall,
+        messages['unpinned'],
+        messages['unpinnedFailure'],
+        messages['literalSubject'],
+        messages['bareCall'],
       ].join('\n'),
     ).toBe(
       [

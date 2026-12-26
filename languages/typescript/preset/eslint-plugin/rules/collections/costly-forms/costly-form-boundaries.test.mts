@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-costly-collection-form.mts';
 
 const tester = typescriptRuleTester();
 
@@ -20,7 +19,7 @@ const SORT = (method: string) => ({ messageId: 'sortForExtreme', data: { method 
 
 const LOAD = 'const rows = load(); ';
 
-tester.run('no-costly-collection-form boundaries', rule, {
+tester.run('no-costly-collection-form boundaries', {
   valid: [
     'const ids = []; for (const r of rows) { if (!ids.some(({ id }) => id === r)) ids.push(r); }',
     'const ids = []; for (const r of rows) { if (!ids.some((id) => id.key === r)) ids.push(r); }',
@@ -121,7 +120,7 @@ tester.run('no-costly-collection-form boundaries', rule, {
 
 const globals = typescriptRuleTester();
 
-globals.run('no-costly-collection-form with declared globals', rule, {
+globals.run('no-costly-collection-form with declared globals', {
   valid: [
     {
       code: 'const first = shared.sort(byDate)[0]; render(shared);',
@@ -131,7 +130,7 @@ globals.run('no-costly-collection-form with declared globals', rule, {
   invalid: [],
 });
 
-tester.run('no-costly-collection-form: a method picked at run time', rule, {
+tester.run('no-costly-collection-form: a method picked at run time', {
   valid: ['const ids = []; for (const row of rows) { if (!ids[check](row)) ids.push(row); }'],
   invalid: [],
 });

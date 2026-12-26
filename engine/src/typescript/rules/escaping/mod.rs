@@ -1,4 +1,4 @@
-//! The rules of the ESLint plugin's `escaping/` folder: `replace` chains that escape or unescape text.
+//! The rules: `replace` chains that escape or unescape text.
 mod chains;
 pub mod incomplete;
 use crate::typescript::js_regex;

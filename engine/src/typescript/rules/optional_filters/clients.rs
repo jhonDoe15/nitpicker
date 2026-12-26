@@ -1,4 +1,4 @@
-//! `orm-clients.mts`: whether the client a query runs on drops a condition whose value is `undefined`.
+//! Whether the client a query runs on drops a condition whose value is `undefined`.
 use super::sites::{Client, Site};
 use crate::behaviours::npm::package_version;
 use crate::typescript::rules::contracts::infrastructure::package_of;

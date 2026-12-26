@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../no-costly-collection-form.mts';
 import { listAsMap, nestedLookup, reported, silent } from './test-support/marked-cases.mts';
+import { ruleMessages } from '../../../../test-support/engine-cases/asked-rule.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-costly-collection-form: collected lists and loops in loops', rule, {
+tester.run('no-costly-collection-form: collected lists and loops in loops', {
   valid: [
     silent(
       'the collected list is sorted while it grows, so its order is used',
@@ -271,8 +271,8 @@ export function kinds(orders: Order[]) {
 const EXCEPTION = 'An exception fits only for a list that always stays a handful of items.';
 
 it('says how to keep collected items and how to join two lists', () => {
-  const { messages } = rule.meta;
-  expect([messages.listAsMap, messages.nestedLookup]).toEqual([
+  const messages = ruleMessages('no-costly-collection-form');
+  expect([messages['listAsMap'], messages['nestedLookup']]).toEqual([
     `\`{{name}}\` is appended to and searched by \`{{key}}\`, so every search scans everything collected so far. Keep the items in a \`Map\` keyed by \`{{key}}\`: \`get\` to find and \`set\` to add (\`[...map.values()]\` gives the items back in insertion order). ${EXCEPTION}`,
     `This loop walks all of \`{{name}}\` for every element only to find the items whose \`{{key}}\` matches. Build a \`Map\` keyed by \`{{key}}\` once, before the outer loop (\`Map.groupBy\` when several items can match), and use \`get\`. ${EXCEPTION}`,
   ]);

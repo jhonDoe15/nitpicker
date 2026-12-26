@@ -1,6 +1,6 @@
 //! Runs `strict-boolean-expressions` on a fixture project against a real TypeScript 7 compiler when one is installed,
-//! with the preset's options, and compares with what the ESLint-plugin rule reported with the JavaScript compiler
-//! (`node engine/parity/typescript-typed-rule-expected.mts`). The `loose` project has no `strictNullChecks`.
+//! with the preset's options, and compares with what the ESLint version of the rule reported with the JavaScript
+//! compiler. The `loose` project has no `strictNullChecks`.
 mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;

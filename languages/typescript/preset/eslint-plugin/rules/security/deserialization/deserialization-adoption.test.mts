@@ -1,11 +1,10 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unsafe-deserialization.mts';
 
 const tester = typescriptRuleTester();
 const code = (messageId: string, name: string) => [{ messageId, data: { name } }];
 const legacy = [{ yamlMajor: 3 }];
 
-tester.run('no-unsafe-deserialization with clones, versions and import forms', rule, {
+tester.run('no-unsafe-deserialization with clones, versions and import forms', {
   valid: [
     'import serialize from "serialize-to-js"; export const inline = (s: object) => `<script>window.__STATE__ = ${serialize(s)}</script>`;',
     'export const c = <T>(v: T) => structuredClone(v);',

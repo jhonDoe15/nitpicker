@@ -1,4 +1,4 @@
-//! `initial-state.mts`: a state or memo initial value that reads a browser value and is rendered.
+//! A state or memo initial value that reads a browser value and is rendered.
 use super::browser_tests::Browser;
 use crate::typescript::rules::react::effects::declared_variables;
 use crate::typescript::rules::react::names::enclosing_component;

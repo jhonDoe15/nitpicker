@@ -1,6 +1,5 @@
 import tseslint from 'typescript-eslint';
 import { cases, configuredRuleTester, reported } from '../../../test-support/rule-tester.mts';
-import { rule } from '../no-unvalidated-schema-field.mts';
 
 const tester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
@@ -12,7 +11,7 @@ const AJV = "import Ajv from 'ajv'; const ajv = new Ajv();";
 const TYPIA = "import typia from 'typia';";
 const SCHEMA = "import { Schema } from 'effect';";
 
-tester.run('no-unvalidated-schema-field schema shapes that hold no unchecked value', rule, {
+tester.run('no-unvalidated-schema-field schema shapes that hold no unchecked value', {
   valid: cases([
     `${ZOD} const a = b; const b = a; z.object({ x: a });`,
     `${ZOD} z.object({ x: base['optional']() });`,
@@ -38,7 +37,7 @@ tester.run('no-unvalidated-schema-field schema shapes that hold no unchecked val
   ],
 });
 
-tester.run('no-unvalidated-schema-field ajv schema sources', rule, {
+tester.run('no-unvalidated-schema-field ajv schema sources', {
   valid: cases([
     `${AJV} registry.lookup().compile({ type: 'object', properties: { a: {} } });`,
     `${AJV} ajv.compile();`,
@@ -65,7 +64,7 @@ tester.run('no-unvalidated-schema-field ajv schema sources', rule, {
   ],
 });
 
-tester.run('no-unvalidated-schema-field typed declarations', rule, {
+tester.run('no-unvalidated-schema-field typed declarations', {
   valid: cases([
     "import { IsOptional } from 'class-validator'; class Dto { @(this.pick()) @IsOptional() name?: string; }",
     `${TYPIA} typia.assert<{ tags: Array }>(input);`,

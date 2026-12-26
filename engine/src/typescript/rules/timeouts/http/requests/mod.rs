@@ -1,5 +1,5 @@
-//! `forms/request-limits.mts`: whether a request that gets no timeout option is limited by the code that holds it: on
-//! its chain, through the variable or the field of `this` it is kept in.
+//! Whether a request that gets no timeout option is limited by the code that holds it: on its chain, through the
+//! variable or the field of `this` it is kept in.
 mod ends;
 pub mod superagent;
 

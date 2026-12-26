@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-sequential-independent-reads.mts';
 
 const ORMS = [{ orms: ['prisma', 'typeorm', 'drizzle'], opensTransactions: false }];
 
@@ -20,7 +19,7 @@ function invalid(code: string, names = 'a, b') {
   };
 }
 
-typescriptRuleTester().run('no-sequential-independent-reads', rule, {
+typescriptRuleTester().run('no-sequential-independent-reads', {
   valid: [
     valid(
       'async function f(id) { const user = await prisma.user.findUnique({ where: { id } }); const orders = await prisma.order.findMany({ where: { userId: user.id } }); }',

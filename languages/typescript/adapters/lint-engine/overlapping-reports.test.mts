@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { withoutSupersededMessages } from './overlapping-reports.mts';
-import { accumulatingSpreadMessages } from '../../preset/eslint-plugin/rules/collections/accumulating-spread-messages.mts';
+import { ruleMessages } from '../../preset/eslint-plugin/test-support/engine-cases/asked-rule.mts';
 
 const RULE = 'nitpicker/no-accumulating-spread';
 const LOOP_BAN = 'domain/ code has no loops: transform with map, filter or flatMap.';
@@ -13,10 +13,8 @@ const loopBan = {
   endColumn: 4,
 };
 
-type SpreadMessageId = keyof typeof accumulatingSpreadMessages;
-
-function spread(messageId: SpreadMessageId, line: number, column: number) {
-  const message = accumulatingSpreadMessages[messageId];
+function spread(messageId: string, line: number, column: number) {
+  const message = String(ruleMessages('no-accumulating-spread')[messageId]);
   return { ruleId: RULE, messageId, message, line, column, endLine: line, endColumn: column + 3 };
 }
 

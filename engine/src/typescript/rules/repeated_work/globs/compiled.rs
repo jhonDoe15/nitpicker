@@ -1,5 +1,4 @@
-//! `no-pattern-compiled-in-loop`: the same glob compiled again on every pass of a loop or callback. Ported from
-//! `no-pattern-compiled-in-loop.mts`.
+//! `no-pattern-compiled-in-loop`: the same glob compiled again on every pass of a loop or callback.
 use super::guards::compiled_each_pass;
 use super::pattern_call;
 use crate::typescript::rules::Context;

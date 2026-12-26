@@ -5,34 +5,17 @@ import { moduleSourcesOf, statementSources } from '../../../modules/module-sourc
 import { isBrowserEndToEndTest } from '../analysis/test-code-analysis.mts';
 import { moduleMocks } from '../runner-apis/module-mocks.mts';
 import { type RunnerApis, runnerApisOf } from '../runner-apis/runner-apis.mts';
-import { awaited } from '../effects/lazy-relations.mts';
-import { nameOf, type SourceCode } from '../typed/node-views.mts';
 import { readLayout } from '../../../head-policy.mts';
-import { calleeNameOf } from '../typed/syntax-views.mts';
-import { childrenOf } from '../loops/shapes/loop-shapes.mts';
-import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { cachedValue } from '../../../../../../shared/values/caching/cached-value.mts';
 
 type ScopeContext = Pick<
   Readonly<TSESLint.RuleContext<string, readonly unknown[]>>,
   'cwd' | 'filename' | 'settings' | 'sourceCode'
 >;
-
-type TransparentWrapper =
-  | TSESTree.AwaitExpression
-  | TSESTree.ChainExpression
-  | TSESTree.TSAsExpression
-  | TSESTree.TSNonNullExpression
-  | TSESTree.TSSatisfiesExpression
-  | TSESTree.TSTypeAssertion;
-
-type IdentifierDeclarator = TSESTree.VariableDeclarator & { readonly id: TSESTree.Identifier };
 const createObject: <Prototype extends object>(
   prototype: Prototype,
   properties: PropertyDescriptorMap,
 ) => Prototype = Object.create;
-
-const REACT_PACKAGE = 'react';
 const reactTestModule = /^(?:@testing-library\/.+|react(?:-[^/]+)?(?:\/.*)?|enzyme(?:\/.*)?)$/u;
 const projectTestUtilsModule = /^\.{1,2}\/(?:.*\/)?[^/]*test-utils[^/]*$/u;
 const testingLibraryModule =
@@ -42,6 +25,10 @@ const componentFile = /\.[cm]?[jt]sx$/u;
 const TEST_UTILS_NAME = 'test-utils';
 const LIMITS = { maxDepth: 4, maxFiles: 50 };
 const UTILS_MODULE_SETTING = 'testing-library/utils-module';
+
+function awaited(node: TSESTree.Node | undefined): TSESTree.Node | undefined {
+  return node?.type === AST_NODE_TYPES.AwaitExpression ? node.argument : node;
+}
 
 function isReactTestModule(source: string): boolean {
   return reactTestModule.test(source) || projectTestUtilsModule.test(source);
@@ -152,121 +139,4 @@ export function inReactTestFilesOnly<MessageIds extends string, Options extends 
     }
     return create(utilsModule === undefined ? context : withUtilsModule(context, utilsModule));
   };
-}
-
-const moduleLoaders = new Set(['require', 'importActual', 'requireActual']);
-const transparentWrappers = new Set<string>([
-  AST_NODE_TYPES.AwaitExpression,
-  AST_NODE_TYPES.ChainExpression,
-  AST_NODE_TYPES.TSAsExpression,
-  AST_NODE_TYPES.TSNonNullExpression,
-  AST_NODE_TYPES.TSSatisfiesExpression,
-  AST_NODE_TYPES.TSTypeAssertion,
-]);
-
-function isTransparentWrapper(node: TSESTree.Node): node is TransparentWrapper {
-  return transparentWrappers.has(node.type);
-}
-
-function innerExpression(node: TSESTree.Node): TSESTree.Node | undefined {
-  if (isTransparentWrapper(node)) {
-    return node.type === AST_NODE_TYPES.AwaitExpression ? node.argument : node.expression;
-  }
-  const isDefault =
-    node.type === AST_NODE_TYPES.MemberExpression &&
-    !node.computed &&
-    nameOf(node.property) === 'default';
-  return isDefault ? node.object : undefined;
-}
-
-function coreExpression(node: TSESTree.Node): TSESTree.Node | undefined {
-  const chain = [node];
-  for (const current of chain) {
-    const inner = innerExpression(current);
-    if (inner !== undefined) {
-      chain.push(inner);
-    }
-  }
-  return chain.at(-1);
-}
-
-function isReactLiteral(node: TSESTree.Node | undefined): boolean {
-  return node?.type === AST_NODE_TYPES.Literal && node.value === REACT_PACKAGE;
-}
-
-function loadsReact(node: TSESTree.Node | undefined): boolean {
-  if (node?.type === AST_NODE_TYPES.ImportExpression) {
-    return isReactLiteral(node.source);
-  }
-  if (node?.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
-  }
-  const name = calleeNameOf(node.callee);
-  return name !== undefined && moduleLoaders.has(name) && isReactLiteral(node.arguments[0]);
-}
-
-export function isReactExpression(
-  node: TSESTree.Node | undefined,
-  names: ReadonlySet<string>,
-): boolean {
-  const core = node === undefined ? undefined : coreExpression(node);
-  if (core?.type === AST_NODE_TYPES.Identifier) {
-    return names.has(core.name);
-  }
-  return loadsReact(core);
-}
-
-function importedNames(statement: TSESTree.Node): string[] {
-  if (statement.type === AST_NODE_TYPES.TSImportEqualsDeclaration) {
-    const reference = statement.moduleReference;
-    const written =
-      reference.type === AST_NODE_TYPES.TSExternalModuleReference
-        ? reference.expression.value
-        : undefined;
-    return written === REACT_PACKAGE ? [statement.id.name] : [];
-  }
-  if (
-    statement.type !== AST_NODE_TYPES.ImportDeclaration ||
-    statement.source.value !== REACT_PACKAGE
-  ) {
-    return [];
-  }
-  return statement.specifiers
-    .filter(
-      (specifier) =>
-        specifier.type !== AST_NODE_TYPES.ImportSpecifier ||
-        nameOf(specifier.imported) === 'default',
-    )
-    .map((specifier) => specifier.local.name);
-}
-
-export function descendants(
-  root: TSESTree.Node,
-  visitorKeys: SourceCode['visitorKeys'],
-): TSESTree.Node[] {
-  const found = [root];
-  for (const node of found) {
-    appendAll(found, childrenOf(node, visitorKeys));
-  }
-  return found;
-}
-
-function isIdentifierDeclarator(node: TSESTree.Node): node is IdentifierDeclarator {
-  return (
-    node.type === AST_NODE_TYPES.VariableDeclarator && node.id.type === AST_NODE_TYPES.Identifier
-  );
-}
-
-export function reactBindingNames(sourceCode: SourceCode, seed: readonly string[]): Set<string> {
-  const nodes = descendants(sourceCode.ast, sourceCode.visitorKeys);
-  const names = new Set([...seed, ...nodes.flatMap(importedNames)]);
-  const declarators = nodes
-    .filter(isIdentifierDeclarator)
-    .toSorted((left, right) => left.range[0] - right.range[0]);
-  for (const declarator of declarators) {
-    if (isReactExpression(declarator.init ?? undefined, names)) {
-      names.add(declarator.id.name);
-    }
-  }
-  return names;
 }

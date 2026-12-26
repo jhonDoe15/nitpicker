@@ -136,7 +136,7 @@ describe.skipIf(process.platform === 'win32')('coding standards linted on the en
         },
         { filePath: file('b.ts'), messages: [] },
       ],
-      unparsed: [file('c.ts')],
+      unparsed: [{ file: file('c.ts'), reason: '' }],
     });
   });
 
@@ -168,18 +168,10 @@ describe.skipIf(process.platform === 'win32')('coding standards linted on the en
     expect([value, runNotes.length, failures]).toEqual([{ results: [], unparsed: [] }, 1, []]);
   });
 
-  it('leaves the files to ESLint when a rule does not run on the engine', async () => {
+  it('fails when a rule does not run on the engine', async () => {
     const configs = { [file('b.ts')]: { rules: { eqeqeq: 'error' } } };
-    expect(await lintWithEngine(request(working, ['src/b.ts'], configs))).toBeUndefined();
-  });
 
-  it('leaves the files to ESLint when a rule does not run on the engine, with the engine missing', async () => {
-    const configs = { [file('b.ts')]: { rules: { eqeqeq: 'error' } } };
-    const missing = request(path.join(root, 'missing'), ['src/b.ts'], configs);
-
-    const { value, runNotes } = await withEngineNotices(() => lintWithEngine(missing));
-
-    expect([value, runNotes]).toEqual([undefined, []]);
+    await expect(lintWithEngine(request(working, ['src/b.ts'], configs))).rejects.toThrow('eqeqeq');
   });
 
   it('reports nothing when no file has an enabled rule', async () => {

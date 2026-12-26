@@ -3,15 +3,12 @@ import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from './test-support/rule-tester.mts';
 import { lintFixture } from '../failure-messages/test-support/harness.mts';
 import { strictDomainConfig } from '../eslint-config/test-support/strict-scopes.mts';
-import { rule as noSelfRecursion } from './rules/control/no-self-recursion.mts';
-import { rule as noThrow } from './rules/errors/no-throw.mts';
-import { rule as noUnknownInDomain } from './rules/boundaries/no-unknown-in-domain.mts';
 
 const tester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
 });
 
-tester.run('no-self-recursion', noSelfRecursion, {
+tester.run('no-self-recursion', {
   valid: [
     'function total(items) { return items.map((item) => item.value); }',
     'function a() { return b(); } function b() { return 1; }',
@@ -45,7 +42,7 @@ tester.run('no-self-recursion', noSelfRecursion, {
   ],
 });
 
-tester.run('no-throw', noThrow, {
+tester.run('no-throw', {
   valid: [
     'function parse(input) { return input ? { kind: "ok", input } : { kind: "empty" }; }',
     'const make = () => new Error("not thrown");',
@@ -59,7 +56,7 @@ tester.run('no-throw', noThrow, {
   ],
 });
 
-tester.run('no-unknown-in-domain', noUnknownInDomain, {
+tester.run('no-unknown-in-domain', {
   valid: [
     'function total(order: Order): number { return order.total; }',
     'type Line = { readonly price: number; readonly tags: readonly string[] };',

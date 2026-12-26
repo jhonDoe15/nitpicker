@@ -1,4 +1,4 @@
-//! `process-callees.mts`: the process function a callee names, `util.promisify` wrappers and `.sync` forms included.
+//! The process function a callee names, `util.promisify` wrappers and `.sync` forms included.
 use super::bindings::{is_promisify, promisified_name};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, imported_callee_name};

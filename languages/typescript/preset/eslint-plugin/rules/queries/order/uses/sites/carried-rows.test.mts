@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-unordered-query.mts';
 
 const HEAD = `import { eq } from 'drizzle-orm';
 import { Effect } from 'effect';
@@ -9,7 +8,7 @@ const waits = (body: string) => `${HEAD}\nexport async function f(id, run, n) { 
 const yields = (body: string) => `${HEAD}\nexport function* f(id, run, n) { ${body} }`;
 const invalid = (codes: readonly string[]) => codes.map((code) => ({ code, errors: 1 }));
 
-typescriptRuleTester().run('no-unordered-query: rows that a callback or generator gives on', rule, {
+typescriptRuleTester().run('no-unordered-query: rows that a callback or generator gives on', {
   valid: [
     waits(`const rows = await run(() => ${JOBS}.limit(1)); return rows.length > 0;`),
     waits(`const rows = await run(async () => await ${JOBS}.limit(1)); return rows.length > 0;`),

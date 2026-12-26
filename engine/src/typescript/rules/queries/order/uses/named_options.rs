@@ -1,4 +1,4 @@
-//! `named-options.mts`: the options object a `const` holds, when nothing can give it an order later.
+//! The options object a `const` holds, when nothing can give it an order later.
 use super::later_references;
 use crate::typescript::rules::queries::in_memory::result_uses::outer_of;
 use crate::typescript::rules::security_values::{defs, member_name, resolve_constant, unwrapped};

@@ -1,5 +1,5 @@
-//! `query-chains.mts`: the steps of a query builder chain, followed through the local variable that holds the
-//! builder, and the library that chain builds with.
+//! The steps of a query builder chain, followed through the local variable that holds the builder, and the library
+//! that chain builds with.
 use super::libraries::{Library, QueryScope, chain_library};
 use crate::typescript::rules::security_values::leaves::{assigned_writes, declared_writes};
 use crate::typescript::rules::security_values::{member_name, unwrapped};

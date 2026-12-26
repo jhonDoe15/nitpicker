@@ -1,5 +1,4 @@
-//! `operand-arithmetic.mts`: `* 0` and `& 0` that erase an operand, and compound assignments whose right side
-//! applies the target again.
+//! `* 0` and `& 0` that erase an operand, and compound assignments whose right side applies the target again.
 use super::terms::{is_effect_free, is_stable};
 use crate::typescript::rules::logic_terms::estree::{text_of, to_term};
 use crate::typescript::rules::logic_terms::{Term, key};

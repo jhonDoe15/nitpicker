@@ -2,8 +2,7 @@ import type TypeScript from 'typescript';
 import { analyzeEntryPoints } from '../../../preset/entry-points/analyze.mts';
 import { unusedApiFindings } from '../../../preset/unused-api/findings.mts';
 import { collectTargets } from '../../../preset/unused-api/syntax/declarations.mts';
-import { layoutOf } from '../model/project-model.mts';
-import type { FixInputs, FixLayout, ProjectFix } from './project-types.mts';
+import type { ProjectFix } from './project-types.mts';
 
 type ProjectDependency = {
   readonly resolved: string;
@@ -35,24 +34,7 @@ export type UnusedTarget = {
 
 export type UnusedRegistry = ReturnType<typeof collectTargets>;
 
-type EngineLayout = NonNullable<NonNullable<Parameters<typeof analyzeEntryPoints>[2]>['layout']>;
-
-export type FullLayout = { readonly isTestPath: (name: string) => boolean } & FixLayout &
-  Omit<EngineLayout, 'sourceRoots' | 'testRoots'>;
-
 type PlanResult = { readonly fixes: ProjectFix[]; readonly notes: string[] };
 
-function isFullLayout(layout: FixLayout): layout is FullLayout {
-  return typeof Reflect.get(layout, 'isSourceUnderRoot') === 'function';
-}
-
-function fullLayoutOf(inputs: FixInputs | undefined): FullLayout {
-  const layout = layoutOf(inputs);
-  if (!isFullLayout(layout)) {
-    throw new TypeError('The project layout is missing its path matchers');
-  }
-  return layout;
-}
-
-export { analyzeEntryPoints, collectTargets, fullLayoutOf, unusedApiFindings };
+export { analyzeEntryPoints, collectTargets, unusedApiFindings };
 export type { PlanResult };

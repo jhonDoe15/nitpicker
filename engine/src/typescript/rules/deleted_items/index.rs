@@ -1,5 +1,5 @@
-//! `project-index.mts`: how many iterations over each flagged type the project's sources guard, which of them read
-//! deleted items on purpose, and the helpers that return the narrowed type.
+//! How many iterations over each flagged type the project's sources guard, which of them read deleted items on
+//! purpose, and the helpers that return the narrowed type.
 use super::flags::flag_of;
 use super::including::{CallSites, NodeKey, key_of, names_of_owners, receives_including_deleted, record_call};
 use super::iterations::{Iteration, iterations_in};

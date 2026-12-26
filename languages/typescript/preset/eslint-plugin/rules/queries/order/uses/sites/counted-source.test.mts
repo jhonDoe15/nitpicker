@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-unordered-query.mts';
 
 const HEAD = `import { count, eq, sql } from 'drizzle-orm';
 import { db, jobs, teams } from './db.ts';`;
@@ -9,7 +8,7 @@ const kysely = (body: string) =>
   `import { Kysely } from 'kysely';\nexport async function f(db: Kysely<any>, n) { ${body} }`;
 const OLD = 'db.selectFrom("job").select("id").where("on", "=", true).limit(100).as("some")';
 
-typescriptRuleTester().run('no-unordered-query: a page that is only counted', rule, {
+typescriptRuleTester().run('no-unordered-query: a page that is only counted', {
   valid: [
     drizzle(`return db.select({ total: count() }).from(${SOME});`),
     drizzle(

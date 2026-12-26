@@ -1,4 +1,4 @@
-//! `repeats/schema-places.mts`: the places where the file shows that a schema is built again.
+//! The places where the file shows that a schema is built again.
 use super::loops::repeater_of;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::module_values::Bindings;

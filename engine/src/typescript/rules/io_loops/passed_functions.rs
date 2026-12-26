@@ -1,4 +1,4 @@
-//! `passed-functions.mts`: a function passed by its name to `map`, `flatMap` or `forEach`, which runs once per item.
+//! A function passed by its name to `map`, `flatMap` or `forEach`, which runs once per item.
 use super::exemptions::is_concurrent_batch;
 use super::parts::lists::holds_parts;
 use crate::typescript::rules::collections::loops::is_iteration_callback;

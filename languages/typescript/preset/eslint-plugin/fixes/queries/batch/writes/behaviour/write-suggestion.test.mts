@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../../../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../../../test-support/projects/orm-project.mts';
 
 const project = ormProject('write-suggestion');
@@ -21,7 +20,7 @@ const declined = (code: string) => ({
   errors: [{ messageId: 'query' }],
 });
 
-project.tester.run('no-io-in-loop batched delete declined', ioInLoop, {
+project.tester.run('no-io-in-loop batched delete declined', {
   valid: [],
   invalid: [
     declined(`${HEADER}declare const In: number;\nexport async function run() {\n  ${LOOP}\n}\n`),

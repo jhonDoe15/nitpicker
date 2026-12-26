@@ -1,8 +1,6 @@
-//! `no-unindexed-foreign-key` on the engine against what its ESLint-plugin rule reports. The rule reads every
+//! `no-unindexed-foreign-key` on the engine against what the ESLint version of the rule reported. The rule reads every
 //! package.json above a file and looks for migrations under the top one, so each fixture project is copied to a
-//! temporary folder first, out of this repository. The expected rows come from
-//! `parity/typescript-lint-expected.mts <list> <out> no-unindexed-foreign-key` over a copy of the fixtures, with each
-//! file reported by its path in the fixtures folder.
+//! temporary folder first, out of this repository. Each file is reported by its path in the fixtures folder.
 mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;

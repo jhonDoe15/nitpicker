@@ -1,5 +1,5 @@
-//! `prismaCountEdits` (`prisma-count.mts`) and `typeormCountEdits` (`typeorm-count.mts`): the list query as a count,
-//! without the options that only shape the rows.
+//! `prismaCountEdits` and `typeormCountEdits`: the list query as a count, without the options that only shape the
+//! rows.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::query_rows::calls::TYPEORM;
 use crate::typescript::rules::support::fixes::Edit;

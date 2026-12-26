@@ -1,4 +1,4 @@
-//! `no-pattern-compiled-in-loop` and `glob-calls.mts`: the calls that compile a glob, and where their pattern is.
+//! The calls that compile a glob, and where their pattern is.
 pub mod compiled;
 pub mod guards;
 

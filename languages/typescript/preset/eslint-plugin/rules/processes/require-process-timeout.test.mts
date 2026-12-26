@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './require-process-timeout.mts';
 
 const tester = typescriptRuleTester();
 const CP =
@@ -10,7 +9,7 @@ function invalid(code: string, method: string, messageId = 'missingDeadline') {
   return { code, errors: [{ messageId, data: { method } }] };
 }
 
-tester.run('require-process-timeout', rule, {
+tester.run('require-process-timeout', {
   valid: [
     `${CP} execFileSync('git', ['status'], { timeout: 30_000 });`,
     `${CP} const LIMIT = { timeout: 30_000 }; execSync('make', LIMIT);`,
@@ -128,7 +127,7 @@ tester.run('require-process-timeout', rule, {
 
 const opts = (body: string) => `${CP} const o = { timeout: 1000 }; ${body} execSync('make', o);`;
 
-tester.run('require-process-timeout option mutations and shapes', rule, {
+tester.run('require-process-timeout option mutations and shapes', {
   valid: [
     `${CP} let o; execSync('make', o);`,
     opts('o.timeout++;'),
@@ -158,7 +157,7 @@ tester.run('require-process-timeout option mutations and shapes', rule, {
   ],
 });
 
-tester.run('require-process-timeout reading options through constants and assertions', rule, {
+tester.run('require-process-timeout reading options through constants and assertions', {
   valid: [
     `${CP} const o = { timeout: 1000 } as Options; execSync('make', o);`,
     `${CP} const o = { timeout: 1000 } as const; const p = o satisfies Options; execSync('make', p);`,

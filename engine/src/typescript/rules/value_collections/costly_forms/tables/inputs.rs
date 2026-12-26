@@ -1,4 +1,4 @@
-//! `tables/inputs.mts`: what a function reads from outside to build a table: its parameters and the names around it.
+//! What a function reads from outside to build a table: its parameters and the names around it.
 use super::changes::changes_within;
 use super::reads::{function_made, is_member_read, is_method_owner, is_polling};
 use crate::typescript::rules::repeated_runs::invariance::is_plain_path;

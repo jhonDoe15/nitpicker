@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../../../../test-support/typed-cases.mts';
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-costly-collection-form.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-map-declines-');
 afterAll(cleanup);
@@ -50,7 +49,7 @@ function lookup(declaration: string, expression: string, call = 'find', key = 'i
 const FIND = 'users.find((u) => u.id === o.userId)';
 const LOAD = 'const users = load();';
 
-tester.run('no-costly-collection-form map suggestion declines', rule, {
+tester.run('no-costly-collection-form map suggestion declines', {
   valid: [],
   invalid: [
     lookup(LOAD, 'users.find((u) => u.code === o.n)', 'find', 'code'),
@@ -135,7 +134,7 @@ tester.run('no-costly-collection-form map suggestion declines', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-costly-collection-form map suggestion without types', rule, {
+typescriptRuleTester().run('no-costly-collection-form map suggestion without types', {
   valid: [],
   invalid: [
     {

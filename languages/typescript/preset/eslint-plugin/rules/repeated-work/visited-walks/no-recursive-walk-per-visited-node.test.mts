@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-recursive-walk-per-visited-node.mts';
 
 const tester = typescriptRuleTester();
 
@@ -16,7 +15,7 @@ const SIZE = `function size(node: Tree): number {
 const WALK = { messageId: 'walkPerNode' as const, data: { helper: 'size' } };
 const CLIMB = { messageId: 'climbPerNode' as const };
 
-tester.run('no-recursive-walk-per-visited-node', rule, {
+tester.run('no-recursive-walk-per-visited-node', {
   valid: [
     `${TYPES}\n${SIZE}\nexport function visit(node: Tree): void {
       if (node.parent?.kind === node.kind) { ts.forEachChild(node, visit); return; }
@@ -183,7 +182,7 @@ tester.run('no-recursive-walk-per-visited-node', rule, {
   ],
 });
 
-tester.run('no-recursive-walk-per-visited-node: visitor classes', rule, {
+tester.run('no-recursive-walk-per-visited-node: visitor classes', {
   valid: [],
   invalid: [
     {

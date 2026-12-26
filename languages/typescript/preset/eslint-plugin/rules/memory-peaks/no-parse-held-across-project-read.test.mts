@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-parse-held-across-project-read.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'heldParse' }] };
 }
 
-tester.run('no-parse-held-across-project-read', rule, {
+tester.run('no-parse-held-across-project-read', {
   valid: [
     // the parse lives in its own function, so it is dropped before the second read
     "function parsedFacts(files) { const parsed = files.map((file) => ({ file, tree: parse(readFileSync(file, 'utf8')) })); return { definitions: parsed.flatMap(definitionsOf) }; } export function projectFacts(root, files) { return { ...parsedFacts(files), units: readUnitTrees(root, files) }; }",

@@ -653,17 +653,85 @@ the broken file has a `!parse` row of its own. When a rule has to resolve an imp
 `tsconfig.json` does not parse, the file gets a `!parse` row that names the config, because no import can be resolved
 without it.
 
+## What our own rules take for granted (`engine/src/typescript/rules/`)
+
+What a rule reports is described for users in [the strict preset](../../typescript-strict-preset.md). These are the
+decisions behind it that the names in the code do not tell.
+
+### Database, remote and message calls (`effects/`)
+
+One notion of such a call serves every rule that reads effects: a call is `database`, `remote` or `message`, and may
+also be a `write`, `unsafe` (repeating it can write twice) or `cache` (a Redis command).
+
+- **With types** the package decides: the one that declares the receiver's type, then the callee, then the callee's
+  type alias (for a declaration of the project the alias comes first, so Sequelize's
+  `declare getCustomer: BelongsToGetAssociationMixin<C>` is a query). A Prisma client generated into the project's own
+  source is known by the `output` folder of a schema above it or by the first 20 lines of the file. An import of
+  `@prisma/client/runtime` is no such sign, since application code takes types from there.
+- A database or remote call counts only when its result has a callable `then` or its last argument is a function. The
+  exceptions are Node's network modules, the synchronous SQLite drivers and the publish methods of the brokers.
+- A query builder also has to run the query there: awaited, returned, collected or ended by a method such as `execute`.
+- **Without types** the import decides, then the receiver's name. Such a guess counts only where it is written: only
+  effects that a type or an import proves travel through helper functions.
+- **Helpers** are followed at most four calls deep. The summary at each depth starts from the one a level shallower, so
+  a tag keeps its shortest path, recursion never repeats a helper, and the result does not depend on the order of the
+  files. A callback counts only when it runs during the call it is passed to.
+- A member of an interface or abstract class has the effects that every implementation has. Test files are no
+  implementations.
+- `unsafe` needs proof: an argument that is not written out counts as having the key that makes a repeat harmless.
+
+### Loops and collections
+
+- A call is not reported in a loop that it always leaves, for a part of the list (a chunk, a `slice` that moves along),
+  for a numbered page or a cursor, in a worker loop that ends on a stop signal, or as another attempt at the same call.
+- Whole-collection limits: a constant that no limiter reads is not a bound (`fan_out/`).
+- `unbounded-fan-out` leaves `Promise.any` and `Promise.race` alone, because bounding them changes what they return.
+- `no-lazy-relation-in-loop` reports proven cases only: a fetch plan that is not a literal counts as one that loads the
+  relation. It follows one helper.
+
+### Transactions, locks and retries
+
+- A range from `begin` to `commit` ends at an end marker in a branch only for the calls in that branch, so a guard
+  clause that rolls back and returns does not end it for the calls after it (`held_scopes/`).
+- A transaction has to show a database call of its own. A lock needs no such proof.
+- `no-dual-write` judges a function as a whole, not per branch, and leaves out a relay that publishes stored rows and
+  marks them as sent.
+- `client_retries/` asks for each kind of failure whether the outer retry repeats it. A test that does not read the
+  failure (`attempt < 3`) leaves both branches open. One that reads it in a way the file does not show ends the reading,
+  and the failure then does not count as repeated. A retry that repeats only overload answers is left alone.
+- The rules for related writes (`orm_sites/`, `transactions/`) know the table behind a builder chain and try only the
+  ORMs that the project depends on. The effect tags above can't give a table, which is why both exist.
+
+### Names and declarations
+
+- `no-service-locator` decides by where the called method is declared, never by its name, so a method that is only
+  called `get` does not match. Its finding names the file of the lookup and no line, so that edits above keep the
+  finding's identity.
+- `exhaustive-union-predicate` tells a union of the project from one of a library by where the alias, or an annotated
+  declaration of the subject, is written.
+- `no-unmapped-exception` follows the functions a handler calls four levels deep, at most 200 of them.
+- `no-unhandled-void-promise` judges a method by the declaration that the compiler resolves, so a subclass override
+  that can reject is not seen.
+- `require-error-listener` counts an argument of a project function as handled when that function listens for `'error'`,
+  up to three helpers deep. Without types, a value handed to a function of the file, a relative import or a `this`
+  method counts as handed over.
+- `timeout-abandons-operation` skips the calls that `require-http-timeout` recognizes as HTTP clients, since that rule
+  reports them or accepts their deadline.
+- `no-sync-node-api-in-async` has no exemption for work that is moved off the main thread: the allowed forms
+  (`fs/promises`, `promisify`, a worker file) leave no synchronous call in an async function.
+- `no-unguarded-deleted-items` follows a flag from five uses on, when 80% of them check it.
+- `no-task-outliving-resource` does not see the forms listed in the strict preset; they need a data-flow pass.
+
 ## Fixes and suggestions of our own rules
 
 A rule writes the change it offers beside its finding, as edits of byte ranges (`support/fixes/`). The code that builds
-them is in a `fixes/` folder next to the rule. `--fix` and `suggest` apply what the engine wrote and do not run the
-JavaScript version of the rule.
+them is in a `fixes/` folder next to the rule. `--fix` and `suggest` apply what the engine wrote.
 
 - A change that needs types asks for them last, after every check that syntax can decide. In a blind file, or where the
   compiler has no answer, the finding stays and nothing is offered.
 - A finding is never held back because its change cannot be written.
-- `--fix` runs the engine with the project's compiler. Without one (no native compiler for the platform, or
-  `NITPICKER_TYPED_LINT_ENGINE=off`) the rules still report, but the changes that need types are left out.
+- `--fix` runs the engine with the project's compiler. Without one (no native compiler for the
+  platform) the rules still report, but the changes that need types are left out.
 - `reusable-object-per-call` moves a formatter to the module only when its constructor cannot throw. The engine knows
   that from tables (`value_caches/reuse/hoist/`), not by running the constructor, so it offers nothing for a few rare
   forms the constructor takes: `-x-` and `-t-` parts of a locale, options of another type than documented
@@ -674,7 +742,7 @@ JavaScript version of the rule.
 ## Tables built again for every item (`engine/src/typescript/rules/value_collections/costly_forms/tables/`)
 
 `no-costly-collection-form` reports a `Map`, a `Set` or a grouped object that is made again for every item from a list
-that stays the same. The ESLint half is `eslint-plugin/rules/collections/costly-forms/tables/`, file for file.
+that stays the same.
 
 - What counts as a table: `new Map`, `new Set`, `Map.groupBy`, `Object.groupBy` and `Object.fromEntries`, made from one
   list, with steps such as `map` or `filter` in between. It must only be searched (`get`, `has`, a read by key). One

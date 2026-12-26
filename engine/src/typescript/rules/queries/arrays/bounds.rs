@@ -1,5 +1,5 @@
-//! `arrays/array-bounds.mts`: whether an expression holds an array whose length is only known at run time, and
-//! whether the code around a call checks that array's size or splits it into chunks first.
+//! Whether an expression holds an array whose length is only known at run time, and whether the code around a call
+//! checks that array's size or splits it into chunks first.
 use super::grown::grown_parts;
 use super::sources::chunks::{chunked_callback, chunked_loop, const_init, decorated, has, is_limited_loader};
 use super::sources::fixed_lists::is_fixed_list;

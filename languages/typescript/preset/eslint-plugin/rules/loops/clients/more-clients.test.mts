@@ -1,5 +1,4 @@
-import { GENERIC_FORM } from '../advice/batch-forms.mts';
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
+import { GENERIC_FORM } from '../test-support/batch-form-texts.mts';
 import { IO_PACKAGES } from '../../../test-support/projects/io-packages.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 
@@ -84,7 +83,7 @@ function reported(
   };
 }
 
-tester.run('no-io-in-loop with more clients and functions passed by name', ioInLoop, {
+tester.run('no-io-in-loop with more clients and functions passed by name', {
   valid: [
     inRun('one query for all rows', "use(await supabase.from('users').delete().in('id', ids));"),
     inRun(

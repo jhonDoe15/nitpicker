@@ -1,6 +1,5 @@
-//! Runs the engine's recursion guard rules (no-cache-after-guard-fallback, no-unguarded-recursion-entry) on fixtures and compares the
-//! findings with what the ESLint-plugin rules reported for the same files. The expected file comes from
-//! `parity/typescript-lint-expected.mts <list> <out> no-cache-after-guard-fallback,no-unguarded-recursion-entry`.
+//! Runs the engine's recursion guard rules (no-cache-after-guard-fallback, no-unguarded-recursion-entry) on fixtures
+//! and compares the findings with what the ESLint version of the rules reported for the same files.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

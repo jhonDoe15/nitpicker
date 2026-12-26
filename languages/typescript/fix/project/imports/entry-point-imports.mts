@@ -2,7 +2,7 @@ import { layoutOf, withProject } from '../model/project-model.mts';
 import { moduleReferences } from '../model/module-references.mts';
 import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import type { FixContext, Project, ProjectPlan, ProjectRecipe } from '../typed/project-types.mts';
-import { analyzeEntryPoints, fullLayoutOf } from '../typed/reuse-views.mts';
+import { analyzeEntryPoints } from '../typed/reuse-views.mts';
 import { layoutFeatures } from '../../../preset/architecture/strict-layout.mts';
 import { projectGraph } from '../model/project-graph.mts';
 import type { PlanResult } from '../typed/reuse-views.mts';
@@ -45,7 +45,7 @@ function planAll(
 }
 
 function bypassItems(context: FixContext, project: Project): Item[] {
-  const layout = fullLayoutOf(context.inputs);
+  const layout = layoutOf(context.inputs);
   const changed = new Set(context.files.map(({ path: name }) => name));
   const graph = projectGraph(project);
   return layout.sourceRoots

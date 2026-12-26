@@ -20,7 +20,8 @@ import {
   securitySupportGlobs,
   type SecurityFacts,
 } from './security-facts.mts';
-import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
+import { tseslint } from '../registry/policy-plugins.mts';
+import { nitpickerRules } from '../../eslint-plugin/index.mts';
 
 export type PolicyOptions = LearnedConfig & {
   readonly react?: unknown;

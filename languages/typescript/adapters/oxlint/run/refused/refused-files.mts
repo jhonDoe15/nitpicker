@@ -39,24 +39,26 @@ function parserRefuses(parse: Parse, filename: string, read: ReadSource): boolea
 }
 
 /**
- * The files the engine refused that the typescript-eslint parser refuses too. The parser is imported only when the
+ * The files the engine refused that the typescript-eslint parser refuses too, with the engine's reason. The parser is imported only when the
  * engine refused a file: the ESLint runner imports this module and must load no ESLint package up front.
  */
 export async function refusedByEveryParser(
   projectRoot: string,
   findings: readonly EngineFinding[],
   read: ReadSource = readSource,
-): Promise<ReadonlySet<string>> {
-  const unparsed = new Set(findings.filter(isParseFailure).map(({ file }) => file));
+): Promise<ReadonlyMap<string, string>> {
+  const unparsed = new Map(
+    findings.filter(isParseFailure).map(({ file, message }) => [file, message]),
+  );
   if (unparsed.size === 0) {
     return unparsed;
   }
   const { parseForESLint: parse } = await import('@typescript-eslint/parser');
-  return new Set(
-    [...unparsed].filter((file) => parserRefuses(parse, path.join(projectRoot, file), read)),
+  return new Map(
+    [...unparsed].filter(([file]) => parserRefuses(parse, path.join(projectRoot, file), read)),
   );
 }
 
 export function refusedLine(file: string): string {
-  return `nitpicker: ${file} does not parse, so no rule that needs types runs on it\n`;
+  return `nitpicker: ${file} does not parse, so none of nitpicker's own rules runs on it\n`;
 }

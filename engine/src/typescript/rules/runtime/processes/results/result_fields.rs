@@ -1,4 +1,4 @@
-//! `result-fields.mts`: the fields a result of a child process is read through.
+//! The fields a result of a child process is read through.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::calls::outer::outer_value;
 use crate::typescript::rules::runtime::processes::output::output_uses::read_uses;

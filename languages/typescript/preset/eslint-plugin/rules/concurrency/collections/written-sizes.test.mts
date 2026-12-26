@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../unbounded-fan-out.mts';
 
 function parts(size: string, declarations = ''): string {
   return [
@@ -90,7 +89,7 @@ const REPORTED = [
 
 const unbounded = [{ messageId: 'unbounded' as const }];
 
-typescriptRuleTester().run('unbounded-fan-out and the sizes the code writes', rule, {
+typescriptRuleTester().run('unbounded-fan-out and the sizes the code writes', {
   valid: SILENT,
   invalid: REPORTED.map((code) => ({ code, errors: unbounded })),
 });

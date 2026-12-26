@@ -1,5 +1,5 @@
 //! `no-cleanup-skipped-on-failure`: cleanup that stops at the first failed release, so later releases and the state
-//! reset are skipped. Ported from `no-cleanup-skipped-on-failure.mts`.
+//! reset are skipped.
 use super::functions::is_cleanup_function;
 use super::steps::{first_release, later_step, release_call};
 use crate::typescript::rules::Context;

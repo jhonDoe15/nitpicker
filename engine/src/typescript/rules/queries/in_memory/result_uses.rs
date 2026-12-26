@@ -1,5 +1,5 @@
-//! `result-uses.mts`: the one place a query result is used, and whether that use counts, filters, sorts or
-//! aggregates the rows by their fields in memory.
+//! The one place a query result is used, and whether that use counts, filters, sorts or aggregates the rows by their
+//! fields in memory.
 use super::filter_tests::is_column_comparison;
 use super::rows::{ReadOptions, reads_only_fields};
 use crate::typescript::rules::queries::js_patterns::member_name;

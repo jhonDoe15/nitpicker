@@ -1,25 +1,30 @@
 import path from 'node:path';
 import type { Linter } from 'eslint';
 import type { CaseOutcome, FailureMessageCase, Fixture } from './typed/case-types.mts';
-import { linter, linterIn } from './typed/harness-views.mts';
+import { linterIn } from './typed/harness-views.mts';
 import { appendSentence } from '../../../../../shared/messages/exception-sentence.mts';
 import { eslintRoute } from '../../../adapters/hints/eslint-routes.mts';
-import { TYPED_CASE_ROOT } from './cases.mts';
+import { objectOf } from '../../../../../shared/values/readers.mts';
+import { linterConfigs } from '../../eslint-config/typed/config-types.mts';
+import { verifyOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
+import { writeFiles } from '../../../../../core/test-support/temporary-roots.mts';
+import { FIXTURE_ROOT } from './fixture-root.mts';
 
 export function projectRelative(filename: string): string {
-  if (!path.isAbsolute(filename)) {
-    return filename;
-  }
-  const typed = path.relative(TYPED_CASE_ROOT, filename);
-  return typed.startsWith('..') ? path.relative(process.cwd(), filename) : typed;
+  return path.relative(FIXTURE_ROOT, path.resolve(FIXTURE_ROOT, filename));
 }
 
-const typedLinter = linterIn(TYPED_CASE_ROOT);
+const linter = linterIn(FIXTURE_ROOT);
 
 export function lintFixture({ config, filename, code }: Fixture): Linter.LintMessage[] {
-  const typed =
-    path.isAbsolute(filename) && !path.relative(TYPED_CASE_ROOT, filename).startsWith('..');
-  return (typed ? typedLinter : linter).verify(code, config, { filename });
+  const configs = linterConfigs([config].flat().flatMap((entry) => objectOf(entry) ?? []));
+  const file = projectRelative(filename);
+  writeFiles(FIXTURE_ROOT, { [file]: code });
+  const absolute = path.join(FIXTURE_ROOT, file);
+  return verifyOnEngine(linter, { code, config: configs, filename: absolute }).map((found) => ({
+    ...found,
+    message: found.message.replace(absolute, () => file),
+  }));
 }
 
 export function failureMessagesFor({ config, filename, code }: Fixture): string[] {

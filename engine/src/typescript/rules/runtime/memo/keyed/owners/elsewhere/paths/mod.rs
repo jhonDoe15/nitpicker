@@ -1,4 +1,4 @@
-//! Ported from `elsewhere/paths/value-paths.mts`: where a created value goes, step by step, inside its function.
+//! Where a created value goes, step by step, inside its function.
 mod given_values;
 mod steps;
 use super::calls::{

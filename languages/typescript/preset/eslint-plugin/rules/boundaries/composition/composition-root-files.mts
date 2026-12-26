@@ -1,20 +1,7 @@
-import type { JSONSchema } from '@typescript-eslint/utils';
-
-export type CompositionRootOptions = readonly [Readonly<Record<string, unknown>>?];
 type RootContext = { readonly filename: string; readonly options: readonly unknown[] };
 
 const ROOT_FILE = '(?:main|server|composition-root)\\.[cm]?[jt]sx?';
 const DEFAULT_COMPOSITION_ROOT_PATTERN = `(?:^|/)(?:main/(?:${ROOT_FILE}|composition-root/.+)|src/${ROOT_FILE})$`;
-
-export const compositionRootOptionsSchema: JSONSchema.JSONSchema4[] = [
-  {
-    type: 'object',
-    properties: {
-      compositionRootPattern: { type: 'string' },
-    },
-    additionalProperties: false,
-  },
-];
 
 export function compositionRootRegExp(userPattern: string | undefined): RegExp {
   return new RegExp(

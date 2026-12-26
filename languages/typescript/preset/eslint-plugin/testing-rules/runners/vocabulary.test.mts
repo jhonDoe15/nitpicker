@@ -1,12 +1,13 @@
 import { Linter, type Rule } from 'eslint';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveHeadPolicy, withHeadPolicyFile } from '../../../head-policy.mts';
-import { rule as noRaisedTimeout } from '../../rules/test-runtime/assertions/no-raised-test-timeout.mts';
-import { rule as noIntervalPolling } from '../../rules/test-runtime/lifecycle/no-interval-polling-in-tests.mts';
-import { rule as noFixedSleep } from '../../rules/test-runtime/lifecycle/no-fixed-sleep-synchronization.mts';
 import { TEST_RUNNERS } from '../../../test-runner/runners.mts';
 import type { RunnerName } from '../../../test-runner/typed/command-types.mts';
-import { ruleModule } from '../../test-support/rule-tester.mts';
+import { askedRule } from '../../test-support/engine-cases/asked-rule.mts';
+
+const noRaisedTimeout = askedRule('no-raised-test-timeout');
+const noIntervalPolling = askedRule('no-interval-polling-in-tests');
+const noFixedSleep = askedRule('no-fixed-sleep-synchronization');
 
 const SLEEP = "it('a', async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });";
 const INTERVAL = "it('a', () => { setInterval(check, 10); });";
@@ -29,8 +30,8 @@ function messagesFor(rules: Record<string, Rule.RuleModule>, code: string, runne
     .map(({ message }) => message);
 }
 
-const sleepRules = { 'no-fixed-sleep': ruleModule(noFixedSleep) };
-const intervalRules = { 'no-interval-polling': ruleModule(noIntervalPolling) };
+const sleepRules = { 'no-fixed-sleep': noFixedSleep };
+const intervalRules = { 'no-interval-polling': noIntervalPolling };
 const EXCEPTION = 'An exception fits only when a real wait is unavoidable.';
 
 const sleepMessage = (advice: string) =>
@@ -98,7 +99,7 @@ describe('rule messages name the API of the project runner', () => {
         resolveHeadPolicy(config),
         (policyFile: string) => {
           vi.stubEnv('NITPICKER_POLICY', policyFile);
-          return messagesFor({ 'no-raised-test-timeout': ruleModule(noRaisedTimeout) }, code);
+          return messagesFor({ 'no-raised-test-timeout': noRaisedTimeout }, code);
         },
       );
 

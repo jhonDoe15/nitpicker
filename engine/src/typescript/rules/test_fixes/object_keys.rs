@@ -1,5 +1,5 @@
-//! `collectObjectKeys` of `object-keys.mts`: the keys of an object constant, spreads of object constants followed,
-//! and whether every spread led to an object constant.
+//! The keys of an object constant, spreads of object constants followed, and whether every spread led to an object
+//! constant.
 use crate::typescript::rules::security_values::resolve_constant;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;

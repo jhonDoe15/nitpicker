@@ -1,4 +1,4 @@
-//! `orm-bindings.mts`: which ORM a name was imported from, and the objects and properties a mapping is written with.
+//! Which ORM a name was imported from, and the objects and properties a mapping is written with.
 use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;

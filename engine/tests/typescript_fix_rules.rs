@@ -1,9 +1,6 @@
-//! The fixes the engine's rules offer, against the fix ESLint prints for their JavaScript rules on the same files:
-//! `NITPICKER_PARITY_FIXES=1 node parity/typescript-lint-expected.mts <list> expected/typescript-fix-rules.json <RULES>`
-//! from the repository root, with the list built from `fixtures/typescript-fix-rules`. The cells after the
-//! conditions are the merged fix `[start, end, text]` and the suggestions, in ESLint's units. The typed rules run on
-//! the project `fixtures/typescript-typed-fix-rules` against a TypeScript 7 compiler when one is installed:
-//! `NITPICKER_PARITY_FIXES=1 node parity/typescript-typed-rule-expected.mts <tsconfig> <list> <out> <rule>` per rule.
+//! The fixes the engine's rules offer, against the fix their ESLint versions gave on the same files. The cells after
+//! the conditions are the merged fix `[start, end, text]` and the suggestions, in ESLint's units. The typed rules run
+//! on the project `fixtures/typescript-typed-fix-rules` against a TypeScript 7 compiler when one is installed.
 mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;

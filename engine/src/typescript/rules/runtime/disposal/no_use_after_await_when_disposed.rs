@@ -1,6 +1,5 @@
-//! `no-use-after-await-when-disposed`: an async method of a disposable class that fires an event or starts a
-//! resource after an `await` without checking the disposed flag. Ported from
-//! `no-use-after-await-when-disposed.mts`.
+//! `no-use-after-await-when-disposed`: an async method of a disposable class that fires an event or starts a resource
+//! after an `await` without checking the disposed flag.
 use super::flags::{flags_set_by_teardown, method_name, nodes_of};
 use super::uses::{Kind, unguarded_uses};
 use crate::typescript::rules::Context;

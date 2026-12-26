@@ -1,5 +1,5 @@
-//! `mapFix` (`map-fix.mts`): a lookup by a string key, repeated for every item, reads a `Map` (a `Set` for `some`)
-//! that is built once before the loop.
+//! A lookup by a string key, repeated for every item, reads a `Map` (a `Set` for `some`) that is built once before
+//! the loop.
 mod shape;
 mod slot;
 

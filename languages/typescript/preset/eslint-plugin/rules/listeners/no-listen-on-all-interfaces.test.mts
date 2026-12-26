@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-listen-on-all-interfaces.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/auth/login.ts';
@@ -7,7 +6,7 @@ const plain = '/repo/src/server.ts';
 const HTTP = "import http from 'node:http';\n";
 const error = [{ messageId: 'allInterfaces' as const }];
 
-tester.run('no-listen-on-all-interfaces', rule, {
+tester.run('no-listen-on-all-interfaces', {
   valid: [
     { filename, code: `${HTTP}const fs = require('node:fs');\nfs.listen(port);` },
     { filename, code: `${HTTP}http[factory](h).listen(port);` },

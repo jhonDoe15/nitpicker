@@ -1,5 +1,5 @@
-//! `find-options.mts`: the relations a TypeORM find loads (`relations`, unless `relationLoadStrategy: 'query'`)
-//! and the populate paths of a MikroORM find with the joined strategy.
+//! The relations a TypeORM find loads (`relations`, unless `relationLoadStrategy: 'query'`) and the populate paths of
+//! a MikroORM find with the joined strategy.
 use super::relation_types::{Joined, declared_in_package, declaring_file, join_paths, result_entity};
 use super::{JoinSite, Joins, LoadStrategy, Orm};
 use crate::behaviours::{Answer, beside_declaration};

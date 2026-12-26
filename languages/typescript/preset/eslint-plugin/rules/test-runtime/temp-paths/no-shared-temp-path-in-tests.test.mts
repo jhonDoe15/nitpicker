@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-shared-temp-path-in-tests.mts';
 
 const tester = typescriptRuleTester();
 
@@ -9,7 +8,7 @@ function flagged(code: string, messageId: 'fixed' | 'processOnly') {
 
 const written = (path: string) => `const out = ${path}; writeFileSync(out, data);`;
 
-tester.run('no-shared-temp-path-in-tests', rule, {
+tester.run('no-shared-temp-path-in-tests', {
   valid: [
     'const dir = await mkdtemp(join(tmpdir(), "report-"));',
     'const dir = mkdtempSync(path.join(os.tmpdir(), "report-"));',

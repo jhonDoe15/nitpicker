@@ -3,7 +3,7 @@ import path from 'node:path';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { boundaryGuardRule } from '../eslint-plugin/rules/boundaries/no-handwritten-boundary-guard.mts';
+import { askedRule } from '../eslint-plugin/test-support/engine-cases/asked-rule.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
 
 const linterClass: new (options: { cwd: string }) => {
@@ -38,7 +38,15 @@ function lint(root: string, code: string, library = 'joi') {
           sourceType: 'module',
           parserOptions: { project: path.join(root, 'tsconfig.json'), tsconfigRootDir: root },
         },
-        plugins: { p: { rules: { g: boundaryGuardRule({ validation: [library], logger: [] }) } } },
+        plugins: {
+          p: {
+            rules: {
+              g: askedRule('no-handwritten-boundary-guard', {
+                libraries: { validation: [library], logger: [] },
+              }),
+            },
+          },
+        },
         rules: { 'p/g': 'error' },
       },
     ],

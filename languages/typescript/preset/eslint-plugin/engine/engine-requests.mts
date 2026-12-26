@@ -73,10 +73,6 @@ export const ENGINE_TYPESCRIPT_ESLINT_RULES: ReadonlySet<string> = new Set([
 
 const CORE_RULE_PREFIX = 'eslint/';
 
-export function fixesOnEngine(ruleId: string): boolean {
-  return pluginRuleName(ruleId) !== undefined;
-}
-
 export function isTestingLibraryRuleOnEngine(ruleId: string): boolean {
   return ENGINE_TESTING_LIBRARY_RULES.has(ruleId);
 }

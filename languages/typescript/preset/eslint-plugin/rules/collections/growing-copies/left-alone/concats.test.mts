@@ -1,10 +1,9 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
 import { silent } from '../../costly-forms/forms/test-support/marked-cases.mts';
-import { rule } from '../../no-accumulator-concat.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-accumulator-concat: joins and copies that stay short', rule, {
+tester.run('no-accumulator-concat: joins and copies that stay short', {
   valid: [
     silent(
       'field buffer cut by another method of the class',

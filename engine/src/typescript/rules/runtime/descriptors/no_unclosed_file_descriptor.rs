@@ -1,5 +1,5 @@
 //! `no-unclosed-file-descriptor`: a file descriptor or `FileHandle` from an open call that is dropped or never
-//! closed. Ported from `no-unclosed-file-descriptor.mts`.
+//! closed.
 use super::calls::{
     DescriptorBindings, Use, descriptor_bindings, descriptor_use, handle_use, is_file_handle_open, is_open_sync,
 };

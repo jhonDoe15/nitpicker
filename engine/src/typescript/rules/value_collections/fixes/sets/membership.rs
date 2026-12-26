@@ -1,4 +1,4 @@
-//! `membership.mts`: the membership tests on an array a `Set` answers with `has`.
+//! The membership tests on an array a `Set` answers with `has`.
 use crate::typescript::rules::repeated_runs::{outer_of, unwrapped};
 use crate::typescript::rules::repeated_work::reads_name;
 use crate::typescript::rules::support::view::Node;

@@ -1,5 +1,4 @@
-//! `no-child-wait-after-local-work`: waiting on a child process after in-process work it does not depend on. Ported
-//! from `no-child-wait-after-local-work.mts`.
+//! `no-child-wait-after-local-work`: waiting on a child process after in-process work it does not depend on.
 use super::child_steps::{ChildStarter, step_call};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;

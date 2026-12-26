@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-prefix-without-boundary.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function failing(messageId: 'prefix' | 'suffix' | 'origin', codes: readonly stri
   return codes.map((code) => ({ code, errors: [{ messageId }] }));
 }
 
-ruleTester.run('no-prefix-without-boundary', rule, {
+ruleTester.run('no-prefix-without-boundary', {
   valid: cases([
     `if (pathname === base || pathname.startsWith(\`\${base}/\`)) {}`,
     "if (pathname === base || pathname.startsWith(base + '/')) {}",
@@ -85,7 +84,7 @@ ruleTester.run('no-prefix-without-boundary', rule, {
   ],
 });
 
-ruleTester.run('no-prefix-without-boundary over a list of bounded prefixes', rule, {
+ruleTester.run('no-prefix-without-boundary over a list of bounded prefixes', {
   valid: cases([
     "const roots = sourceRoots.map((root) => (root === '.' ? '' : `${root}/`)); " +
       'files.filter((file) => !roots.some((root) => file.startsWith(root)));',

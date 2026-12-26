@@ -1,4 +1,4 @@
-//! Ported from `shared/per-item.mts`: the method around a node when it runs once per event or item.
+//! The method around a node when it runs once per event or item.
 use super::close::function_name;
 use super::scopes::{
     all_nodes, callee_property, enclosing_method, inside_loop, is_constructor_function, is_function, nearest_class,

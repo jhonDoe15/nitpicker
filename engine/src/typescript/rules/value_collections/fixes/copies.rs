@@ -1,6 +1,5 @@
-//! `spreadCopyFix` (`fixes/collections/spread-copy-fix.mts`) and `fallbackSpreadFix` (`fallback-spread-fix.mts`):
-//! a spread of an array that is already new, or whose receiver takes any iterable, is dropped, and so is the `|| {}`
-//! fallback of an object spread whose value is always an object or falsy.
+//! `spreadCopyFix` and `fallbackSpreadFix`: a spread of an array that is already new, or whose receiver takes any
+//! iterable, is dropped, and so is the `|| {}` fallback of an object spread whose value is always an object or falsy.
 use super::{is_global_name, token_after};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::unwrapped;

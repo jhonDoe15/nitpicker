@@ -1,4 +1,4 @@
-//! `stderr-sources.mts`: whether a text is the standard error of a finished child process.
+//! Whether a text is the standard error of a finished child process.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::callees::callee_method;
 use crate::typescript::rules::runtime::processes::messages::text_base::{plain_value, text_base};

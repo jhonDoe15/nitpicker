@@ -1,4 +1,4 @@
-//! `concurrencyLimitFix` (`concurrency-limit-fix.mts`): the concurrency argument of an RxJS operator without a limit.
+//! The concurrency argument of an RxJS operator without a limit.
 use super::FAN_OUT_LIMIT;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::lookups::rxjs::Rxjs;

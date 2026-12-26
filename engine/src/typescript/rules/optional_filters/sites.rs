@@ -1,4 +1,4 @@
-//! `filter-sites.mts`: the ORM calls that take a filter, and the filter each one takes.
+//! The ORM calls that take a filter, and the filter each one takes.
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::{descendants, key_name, member_name};
 use crate::typescript::types::tables::kind as k;

@@ -1,4 +1,4 @@
-//! `sequelize-separate.mts`: `separate: true` on every to-many include but the first.
+//! `separate: true` on every to-many include but the first.
 use super::associations::is_has_many;
 use super::options::{avoids_relations, has_only_keys, value_of};
 use super::{Joins, Query};

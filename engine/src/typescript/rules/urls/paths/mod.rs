@@ -1,4 +1,4 @@
-//! The file-path URL rules and `path-names.mts`: the modules and calls that produce file system paths.
+//! The modules and calls that produce file system paths.
 pub mod compare;
 pub mod imports;
 mod operands;

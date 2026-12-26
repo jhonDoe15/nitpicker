@@ -1,4 +1,4 @@
-//! `arrays/function-lists.mts`: where the list that a function returns comes from.
+//! Where the list that a function returns comes from.
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::declared::members::{Step, key_of, member_step};

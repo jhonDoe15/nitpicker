@@ -1,4 +1,4 @@
-//! `moving.mts`: whether what is searched for, or what it is searched by, changes while the search repeats.
+//! Whether what is searched for, or what it is searched by, changes while the search repeats.
 use super::super::matches::comparison::Comparison;
 use super::super::runs::eslint_references;
 use super::fixed::repeats;

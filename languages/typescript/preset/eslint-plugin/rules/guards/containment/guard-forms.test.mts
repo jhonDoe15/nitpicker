@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../no-unsafe-path-join.mts';
 
 const tester = typescriptRuleTester();
 const HEAD = 'import fs from "node:fs"; import path from "node:path"; ';
@@ -19,7 +18,7 @@ function unsafe(codes: readonly string[]) {
   return codes.map((code) => ({ code, errors: [{ messageId: 'unsafePath' }] }));
 }
 
-tester.run('no-unsafe-path-join: helpers that throw for a path outside', rule, {
+tester.run('no-unsafe-path-join: helpers that throw for a path outside', {
   valid: cases([
     guarded(`function check(file) { if (${OUTSIDE}) throw new Error(); }`, 'check(file)'),
     guarded(
@@ -39,7 +38,7 @@ tester.run('no-unsafe-path-join: helpers that throw for a path outside', rule, {
   ]),
 });
 
-tester.run('no-unsafe-path-join: what may stand between a realpath and its check', rule, {
+tester.run('no-unsafe-path-join: what may stand between a realpath and its check', {
   valid: cases([
     `${REAL}const base = (await fs.realpathSync(root)) + path.sep; ${CHECK}`,
     `${REAL}const base = config.root; ${CHECK}`,
@@ -57,7 +56,7 @@ const TRIED = `${HEAD}export function f(root, name) { let real;`;
 const RESOLVE = 'real = fs.realpathSync(path.join(root, name));';
 const LEAVE = 'if (!real.startsWith(root + path.sep)) { return; } return fs.readFileSync(real); }';
 
-tester.run('no-unsafe-path-join: a realpath in a try whose catch leaves', rule, {
+tester.run('no-unsafe-path-join: a realpath in a try whose catch leaves', {
   valid: cases([
     `${TRIED} try { ${RESOLVE} } catch { return; } ${LEAVE}`,
     `${TRIED} try { ${RESOLVE} } catch (error) { log(error); throw error; } ${LEAVE}`,
@@ -82,7 +81,7 @@ tester.run('no-unsafe-path-join: a realpath in a try whose catch leaves', rule, 
 
 const INSIDE = 'real.startsWith(root + path.sep)';
 
-tester.run('no-unsafe-path-join: a realpath used only where it is inside', rule, {
+tester.run('no-unsafe-path-join: a realpath used only where it is inside', {
   valid: cases([
     `${REAL}if (${INSIDE}) { return fs.readFileSync(real); } }`,
     `${REAL}if (${INSIDE} && fs.existsSync(real)) { return fs.readFileSync(real); } return; }`,
@@ -105,7 +104,7 @@ const LEAVES_BASE = 'real !== root && !real.startsWith(root + path.sep)';
 const HOLDS_BASE = 'real === root || real.startsWith(root + path.sep)';
 const READS = 'return fs.readFileSync(real);';
 
-tester.run('no-unsafe-path-join: a check that lets the base itself through', rule, {
+tester.run('no-unsafe-path-join: a check that lets the base itself through', {
   valid: cases([
     `${REAL}if (${LEAVES_BASE}) { return; } ${READS} }`,
     `${REAL}if (!real.startsWith(\`\${root}/\`) && root != real) { return; } ${READS} }`,
@@ -138,7 +137,7 @@ tester.run('no-unsafe-path-join: a check that lets the base itself through', rul
   ]),
 });
 
-tester.run('no-unsafe-path-join: names without dots', rule, {
+tester.run('no-unsafe-path-join: names without dots', {
   valid: cases([
     `${HEAD}export const f = (name) => fs.readFileSync(path.join("/srv", tag\`\\u.\${name.replaceAll(".", "")}\`));`,
   ]),

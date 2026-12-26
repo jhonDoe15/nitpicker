@@ -1,4 +1,4 @@
-//! `security-values.mts` and `constant-resolution.mts` of the ESLint plugin: `const` initializers, object
+//! `const` initializers, object
 //! properties through spreads and the leaf values an expression can take, each name found the way ESLint's
 //! `findVariable` finds it, along the scope chain.
 pub mod leaves;

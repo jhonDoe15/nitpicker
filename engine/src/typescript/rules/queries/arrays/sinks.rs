@@ -1,5 +1,5 @@
-//! `arrays/array-sinks.mts`: the runtime array a query call expands into one bound parameter per element, as an
-//! `in` list or as the rows of a multi-row insert.
+//! The runtime array a query call expands into one bound parameter per element, as an `in` list or as the rows of a
+//! multi-row insert.
 use super::sources::written_lists::{named_lists, placeholder_list};
 use crate::typescript::rules::queries::chains::{chain_steps, query_chain, step_names};
 use crate::typescript::rules::queries::libraries::{Library, QueryScope};

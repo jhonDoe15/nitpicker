@@ -1,7 +1,6 @@
-import { structuredCatchLoggingRule } from '../eslint-plugin/rules/errors/structured-catch-logging.mts';
-import { createTester } from './test-support/rule-tester.mts';
+import { typescriptRuleTester } from '../eslint-plugin/test-support/rule-tester.mts';
 
-const tester = createTester();
+const tester = typescriptRuleTester();
 
 const VALUE_MESSAGE = `Pass the caught value itself to the logger, for example logger.error('message', error), not its message or a template string.`;
 const EITHER_MESSAGE = `Log a caught value as logger.<level>({ err: error, ...context }, message), or pass the caught value itself, for example logger.error('message', error).`;
@@ -30,8 +29,7 @@ const MESSAGE_ONLY_FORMS = [
 
 for (const library of ['winston', 'log4js', 'loglevel', 'consola', 'tslog', 'roarr', 'signale']) {
   tester.run(
-    `catch logging with ${library}`,
-    structuredCatchLoggingRule({ validation: [], logger: [library] }),
+    `structured-catch-logging with ${library}`,
     {
       valid: CAUGHT_VALUE_FORMS,
       invalid: MESSAGE_ONLY_FORMS.map((code) => ({
@@ -39,12 +37,12 @@ for (const library of ['winston', 'log4js', 'loglevel', 'consola', 'tslog', 'roa
         errors: [{ message: VALUE_MESSAGE }],
       })),
     },
+    { libraries: { validation: [], logger: [library] } },
   );
 }
 
 tester.run(
-  'catch logging with pino or bunyan',
-  structuredCatchLoggingRule({ validation: [], logger: ['bunyan'] }),
+  'structured-catch-logging with pino or bunyan',
   {
     valid: [inCatch("logger.error({ err: e }, 'failed')")],
     invalid: [
@@ -56,11 +54,11 @@ tester.run(
       },
     ],
   },
+  { libraries: { validation: [], logger: ['bunyan'] } },
 );
 
 tester.run(
-  'catch logging in a project with no logger library',
-  structuredCatchLoggingRule({ validation: [], logger: [] }),
+  'structured-catch-logging in a project with no logger library',
   {
     valid: [
       inCatch("logger.error({ err: e }, 'failed')"),
@@ -71,9 +69,10 @@ tester.run(
       { code: inCatch("logger.warn('failed', e.message)"), errors: [{ message: EITHER_MESSAGE }] },
     ],
   },
+  { libraries: { validation: [], logger: [] } },
 );
 
-tester.run('catch logging without library facts', structuredCatchLoggingRule(undefined), {
+tester.run('structured-catch-logging without library facts', {
   valid: [inCatch("logger.error({ err: e }, 'failed')")],
   invalid: [
     {
@@ -89,8 +88,7 @@ for (const logger of [
   ['pino', 'winston'],
 ]) {
   tester.run(
-    `catch logging with ${logger.join(' and ')}`,
-    structuredCatchLoggingRule({ validation: [], logger }),
+    `structured-catch-logging with ${logger.join(' and ')}`,
     {
       valid: [inCatch("logger.error({ err: e }, 'failed')"), inCatch("logger.error('failed', e)")],
       invalid: [
@@ -100,5 +98,6 @@ for (const logger of [
         },
       ],
     },
+    { libraries: { validation: [], logger } },
   );
 }

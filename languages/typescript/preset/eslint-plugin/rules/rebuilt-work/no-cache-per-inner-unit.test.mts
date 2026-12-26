@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-cache-per-inner-unit.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'cachePerPass' }] };
 }
 
-tester.run('no-cache-per-inner-unit', rule, {
+tester.run('no-cache-per-inner-unit', {
   valid: [
     'export function f(file) { for (const decl of file.classes) { const s = new ns.SummaryCache(file); s.describe(decl); } }',
     'export function f(file) { const summaries = new SummaryCache(file); for (const decl of file.classes) { summaries.describe(decl); } }',

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compareFindings } from '../eslint/test-support/finding-comparison.mts';
 import type { EslintFinding } from '../eslint/typed/engine.mts';
-import { rule } from '../../preset/eslint-plugin/rules/test-runtime/environment/no-unused-dom-environment.mts';
+import { ruleMessages } from '../../preset/eslint-plugin/test-support/engine-cases/asked-rule.mts';
 import { normalizeEslintResults } from '../eslint/normalize.mts';
 import { lintWithOxlint } from './oxlint-runner.mts';
 import type { LintResult } from './plan/oxlint-shapes.mts';
@@ -83,12 +83,13 @@ function reportsOf({ root, results }: Linted, relativePath: string) {
   }));
 }
 
+const ruleText = (id: string) => ruleMessages('no-unused-dom-environment')[id] ?? '';
 const projectMessage = (environment: string) =>
-  rule.meta.messages.unusedProjectEnvironment
+  ruleText('unusedProjectEnvironment')
     .replaceAll('{{environment}}', environment)
     .replaceAll('{{directive}}', directive);
 const directiveMessage = (environment: string) =>
-  rule.meta.messages.unusedDirectiveOverDomProject
+  ruleText('unusedDirectiveOverDomProject')
     .replace('{{environment}}', environment)
     .replace('{{directive}}', directive);
 

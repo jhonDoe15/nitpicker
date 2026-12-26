@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../../unbounded-fan-out.mts';
 
 const unbounded = { messageId: 'unbounded' };
 
@@ -153,7 +152,7 @@ afterAll(() => {
   rmSync(ROOT, { recursive: true, force: true });
 });
 
-tester.run('unbounded-fan-out short lists', rule, {
+tester.run('unbounded-fan-out short lists', {
   valid: SILENT,
   invalid: [
     ...REPORTED_ONCE.map((code) => ({ code, errors: [unbounded] })),
@@ -161,7 +160,7 @@ tester.run('unbounded-fan-out short lists', rule, {
   ],
 });
 
-tester.run('unbounded-fan-out imported lists', rule, {
+tester.run('unbounded-fan-out imported lists', {
   valid: [
     imported("import { REGIONS } from './regions';", 'REGIONS'),
     imported("import * as all from './regions';", 'all.REGIONS'),

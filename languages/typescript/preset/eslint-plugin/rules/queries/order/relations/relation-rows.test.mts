@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { scratchTrees } from '../../../../../../../../shared/test-support/scratch-trees.mts';
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../no-unordered-query.mts';
 
 const schema = path.resolve(
   import.meta.dirname,
@@ -19,7 +18,7 @@ const find = (delegate: string, include: string) => ({
 });
 const errors = [{ messageId: 'page' }];
 
-typescriptRuleTester().run('no-unordered-query: one row of a Prisma relation', rule, {
+typescriptRuleTester().run('no-unordered-query: one row of a Prisma relation', {
   valid: [
     find('.folder', '{ members: { where: { userId: id }, take: 1 } }'),
     find(

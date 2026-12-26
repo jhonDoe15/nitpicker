@@ -1,5 +1,4 @@
-//! `started-work.mts`: an awaited task started earlier in the same block, whose result is first used after
-//! independent work.
+//! An awaited task started earlier in the same block, whose result is first used after independent work.
 use super::paths::{member_path, mentions, touches_owner};
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::react::effects::declared_variables;

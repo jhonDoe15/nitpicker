@@ -21,7 +21,8 @@ import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { residualResults } from './residual-run.mts';
 import { isRunFile } from '../../../../../shared/project-files/folders/entry-digests.mts';
 
-const TYPED_RULE = 'nitpicker/no-mutating-method-in-domain';
+const TYPED_RULE = 'react-x/no-leaked-conditional-rendering';
+const OWN_TYPED_RULE = 'nitpicker/no-mutating-method-in-domain';
 const PLAIN_RULE = 'nitpicker/no-silent-catch';
 
 const root = createProject('nitpicker-engine-lint-', {
@@ -79,7 +80,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
       '--files',
       path.join(path.dirname(replayFile), 'files.tsv'),
       '--rules',
-      'no-mutating-method-in-domain,no-silent-catch',
+      `no-silent-catch,${TYPED_RULE}`,
       '--compiler',
       nativeCompilerPath({ compiler: 'tsrs' }),
       '--project',
@@ -95,8 +96,10 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
       [
         JSON.stringify(['file', 'src/a.ts']),
         JSON.stringify(['file', 'src/b.ts']),
-        JSON.stringify(['rule', TYPED_RULE]),
+        JSON.stringify(['ownFile', 'src/a.ts']),
+        JSON.stringify(['ownFile', 'src/b.ts']),
         JSON.stringify(['rule', PLAIN_RULE]),
+        JSON.stringify(['rule', TYPED_RULE]),
         JSON.stringify(['typedFile', 'src/a.ts']),
         JSON.stringify(['typedFile', 'src/b.ts']),
         JSON.stringify(['typedRule', TYPED_RULE]),
@@ -234,16 +237,19 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     expect(runNotes.map(({ tool }) => tool)).toEqual(['eslint']);
   });
 
-  it('leaves every rule to JavaScript when the caller asks for the rules there', async () => {
+  it('asks the engine only for our own rules when the caller wants the original plugins', async () => {
     const pass = {
       ...enginePass(path.join(root, 'tsconfig.json')),
-      parityOracle: 'javascript-rules' as const,
+      parityOracle: 'original-plugins' as const,
     };
 
     const { value: coverage, runNotes } = await withEngineNotices(() =>
       withEngineLint(pass, (engine) => Promise.resolve(engine.coverage)),
     );
 
+    const engineArguments = readFileSync(argumentsFile, 'utf8').trim().split(' ');
+
+    expect(engineArguments[engineArguments.indexOf('--rules') + 1]).toBe('no-silent-catch');
     expect([coverage.rules.size, runNotes]).toEqual([0, []]);
   });
 
@@ -257,6 +263,49 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     expect(engineArguments[engineArguments.indexOf('--rules') + 1]).toBe('no-silent-catch');
     expect(engineArguments).not.toContain('--compiler');
     expect(coverage.rules.size).toBe(0);
+  });
+
+  it('fails when our own typed rules have a project but no compiler', async () => {
+    const pass = enginePass(path.join(root, 'tsconfig.json'));
+    const groups = [{ files: ['src/a.ts'], rules: { [OWN_TYPED_RULE]: 'error' } }];
+    const policy = path.join(root, 'compiler-policy.json');
+    writeFileSync(policy, JSON.stringify({ tools: { typescript: { compiler: 'tsrs' } } }));
+    const { failures } = await withEngineNotices(() =>
+      withEngineLint(
+        {
+          ...pass,
+          plan: { ...typedPlan, groups, typedPluginRules: [OWN_TYPED_RULE] },
+          environment: {
+            ...pass.environment,
+            NITPICKER_POLICY: policy,
+            TSRS_BINARY: path.join(root, 'no-compiler'),
+          },
+        },
+        (engine) => Promise.resolve(engine),
+      ),
+    );
+
+    expect(failures.map(({ message }) => message)).toEqual([
+      expect.stringMatching(
+        /^Nitpicker's own lint rules that need types did not run: no TypeScript 7 compiler/u,
+      ),
+    ]);
+  });
+
+  it('asks the engine for our own typed rules also without types, and never hands them to ESLint', async () => {
+    const groups = [{ files: ['src/a.ts'], rules: { [OWN_TYPED_RULE]: 'error' } }];
+    const plan: OxlintPlan = { ...typedPlan, groups, typedPluginRules: [OWN_TYPED_RULE] };
+    const { coverage } = await withEngineLint(
+      { ...enginePass(path.join(root, 'missing.json')), plan },
+      (engine) => Promise.resolve(engine),
+    );
+    const engineArguments = readFileSync(argumentsFile, 'utf8').trim().split(' ');
+
+    expect(engineArguments[engineArguments.indexOf('--rules') + 1]).toBe(
+      'no-mutating-method-in-domain',
+    );
+    expect(coverage.rules.size).toBe(0);
+    expect(withTypedCoverage(plan, coverage)).toEqual({ ...plan, typedPluginRules: [] });
   });
 });
 
@@ -347,7 +396,7 @@ describe('plans split by what the engine typed', () => {
 
   it('keeps the plan when the engine typed no rule', () => {
     const unchanged = plan([group(['a.ts'])]);
-    expect(withTypedCoverage(unchanged, { rules: new Set(), files: new Set() })).toBe(unchanged);
+    expect(withTypedCoverage(unchanged, { rules: new Set(), files: new Set() })).toEqual(unchanged);
   });
 
   it('moves the typed rules onto the program for the files the engine did not type', () => {

@@ -1,5 +1,4 @@
-//! The effect dependency rule on the engine against what its ESLint-plugin rule reports for the same project.
-//! The expected rows come from `parity/typescript-lint-expected.mts <list> <out> <rule>`.
+//! The effect dependency rule on the engine against what the ESLint version of the rule reported for the same project.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

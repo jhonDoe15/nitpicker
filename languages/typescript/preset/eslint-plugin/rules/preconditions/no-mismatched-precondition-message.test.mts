@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-mismatched-precondition-message.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function failing(codes: readonly string[]) {
   return codes.map((code) => ({ code, errors: [{ messageId: 'mismatch' as const }] }));
 }
 
-ruleTester.run('no-mismatched-precondition-message', rule, {
+ruleTester.run('no-mismatched-precondition-message', {
   valid: cases([
     "function f(name, value) { if (!name) throw new Error('name must not be empty'); }",
     "function f(name, value) { if (name == null) throw new TypeError('Name is required'); }",

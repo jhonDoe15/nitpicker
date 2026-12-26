@@ -55,6 +55,7 @@ describe('the gated rule replayed by the engine', () => {
     const file = path.join(folder, 'replay.jsonl');
     writeReplay(file, {
       file: ['a.ts'],
+      ownFile: ['a.ts'],
       rule: [GATED],
       typedFile: [],
       typedRule: [],

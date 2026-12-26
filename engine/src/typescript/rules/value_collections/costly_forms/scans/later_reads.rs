@@ -1,4 +1,4 @@
-//! `later-reads.mts`: whether a sorted array is read again, which makes the sort needed.
+//! Whether a sorted array is read again, which makes the sort needed.
 use super::super::runs::eslint_references;
 use crate::typescript::rules::repeated_work::first_def;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in, is_built_in_value};

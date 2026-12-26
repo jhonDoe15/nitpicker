@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unhandled-url-parse.mts';
 
 const tester = typescriptRuleTester();
 
@@ -11,7 +10,7 @@ function decodeFlagged(code: string) {
   return { code, errors: [{ messageId: 'unhandledDecode' }] };
 }
 
-tester.run('no-unhandled-url-parse', rule, {
+tester.run('no-unhandled-url-parse', {
   valid: [
     'declare const target: URL; const copy = new URL(target);',
     'export const name = decodeURIComponent("a%20b");',

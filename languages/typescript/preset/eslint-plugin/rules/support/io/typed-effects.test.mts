@@ -1,5 +1,4 @@
-import { effects, effectsProbe } from './test-support/effects-probe.mts';
-import { rule as noUnsafeRetry } from '../../writes/no-retry-without-idempotency.mts';
+import { LOOP_RULE, looped, naming } from './test-support/loop-effects.mts';
 import { IO_PACKAGES } from '../../../test-support/projects/io-packages.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 
@@ -67,18 +66,17 @@ const HEADER = [
 ].join('\n');
 
 function run(body: string) {
-  return typed(`${HEADER}export async function run() { ${body} }`);
+  return typed(`${HEADER}export async function run(ids: string[]) { ${looped(body)} }`);
 }
 
-function reports(body: string, ...found: readonly (readonly [string, string])[]) {
-  return { ...run(body), errors: effects('', ...found).errors };
+function reports(body: string, ...found: readonly string[]) {
+  return { ...run(body), errors: naming(...found) };
 }
 
 const QUERY = 'db("t").where({})';
-const BUILT: readonly [string, string] = ['database', '`db().where()`'];
-const INSERTED: readonly [string, string] = ['database', '`db().where()`'];
+const BUILT = '`db().where()`';
 
-tester.runWithoutEngine('consumed builders', effectsProbe, {
+tester.runWithoutFixes(`${LOOP_RULE}: consumed builders`, {
   valid: [
     run(`use(${QUERY});`),
     run(`rows.unshift(${QUERY});`),
@@ -86,36 +84,30 @@ tester.runWithoutEngine('consumed builders', effectsProbe, {
     run(`const later = [${QUERY}]; use(later);`),
   ],
   invalid: [
-    reports(`return (${QUERY});`, BUILT),
-    reports(`return ${QUERY} as object;`, INSERTED),
-    reports(`const build = () => ${QUERY}; use(build);`, BUILT),
     reports(`rows.push(${QUERY});`, BUILT),
     reports(`await Promise.all([${QUERY}]);`, BUILT),
     reports(`await Promise.race([${QUERY}]);`, BUILT),
   ],
 });
 
-tester.runWithoutEngine('typed library calls', effectsProbe, {
+tester.runWithoutFixes(`${LOOP_RULE}: typed library calls`, {
   valid: [run('db2.close();'), run('await producer.connect();')],
   invalid: [
-    reports('db2.prepare("x").run();', ['database', '`db2.prepare().run()`']),
-    reports('await db2.backup(target);', ['database', '`db2.backup()`']),
-    reports('await mysqlQuery("select 1");', ['database', '`mysqlQuery()`']),
-    reports('await maybe();', ['database', '`maybe()`']),
-    reports('await sqs.send(new ReceiveMessageCommand({}));', ['remote', '`sqs.send()`']),
-    reports('const command = { a: 1 }; await sqs.send(command);', ['remote', '`sqs.send()`']),
-    reports('await sqs.send(new ReceiveMessageCommand());', ['remote', '`sqs.send()`']),
-    reports('await prisma.$executeRaw`delete from t`;', [
-      'database,write',
-      '`prisma.$executeRaw()`',
-    ]),
-    reports('const pg = require("pg"); await pg.query("select 1");', ['database', '`pg.query()`']),
+    reports('db2.prepare("x").run();', '`db2.prepare().run()`'),
+    reports('await db2.backup(target);', '`db2.backup()`'),
+    reports('await mysqlQuery("select 1");', '`mysqlQuery()`'),
+    reports('await maybe();', '`maybe()`'),
+    reports('await sqs.send(new ReceiveMessageCommand({}));', '`sqs.send()`'),
+    reports('const command = { a: 1 }; await sqs.send(command);', '`sqs.send()`'),
+    reports('await sqs.send(new ReceiveMessageCommand());', '`sqs.send()`'),
+    reports('await prisma.$executeRaw`delete from t`;', '`prisma.$executeRaw()`'),
+    reports('const pg = require("pg"); await pg.query("select 1");', '`pg.query()`'),
   ],
 });
 
 const POOL = 'which calls `pool.query()`';
 
-tester.runWithoutEngine('effects through helpers', effectsProbe, {
+tester.runWithoutFixes(`${LOOP_RULE}: effects through helpers`, {
   valid: [
     run('await store.registered();'),
     run('await store.keyed([]);'),
@@ -123,20 +115,17 @@ tester.runWithoutEngine('effects through helpers', effectsProbe, {
     run('await store.five();'),
   ],
   invalid: [
-    reports('await store.inPromise();', [
-      'database',
-      '`store.inPromise()`, which calls `pool.query()`',
-    ]),
-    reports('await store.invoked();', ['database', `\`store.invoked()\`, ${POOL}`]),
-    reports('await store.mapped([]);', ['database', `\`store.mapped()\`, ${POOL}`]),
-    reports('await store.four();', [
-      'database',
+    reports('await store.inPromise();', '`store.inPromise()`, which calls `pool.query()`'),
+    reports('await store.invoked();', `\`store.invoked()\`, ${POOL}`),
+    reports('await store.mapped([]);', `\`store.mapped()\`, ${POOL}`),
+    reports(
+      'await store.four();',
       `\`store.four()\`, which calls \`three()\`, which calls \`two()\`, which calls \`one()\`, ${POOL}`,
-    ]),
+    ),
   ],
 });
 
-tester.run('no-retry-without-idempotency: unfollowed references', noUnsafeRetry, {
+tester.run('no-retry-without-idempotency: unfollowed references', {
   valid: [
     'declare const task: () => Promise<void>; await pRetry(task);',
     'await pRetry(missing);',

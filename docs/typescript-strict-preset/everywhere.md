@@ -1341,8 +1341,8 @@ i < workers; i++)` pass, while a count taken from a collection (`xs.length`, `xs
   loop (`for await` included) or an iteration callback (`map`, `forEach` of an array, a `Map` or a
   `Set`, `flatMap`, `filter`, `reduce`, `reduceRight`, `some`, `every`, `find`, `findIndex`,
   `findLast`, `findLastIndex`, the mapping function of `Array.from(items, fn)`, and a
-  `sort`/`toSorted` comparator). Calls are recognized as `support/io-effects.mts` classifies them:
-  with the type checker first, a call whose receiver type or declaration comes from a database
+  `sort`/`toSorted` comparator). Calls are recognized
+  with the type checker first: a call whose receiver type or declaration comes from a database
   package (`pg`, `mysql2`, `mongodb`, `mongoose`, `redis`, `ioredis`, `typeorm`, `sequelize`,
   `knex`, `drizzle-orm`, `@prisma/client`, `better-sqlite3`, `@aws-sdk/client-dynamodb`,
   `@supabase/supabase-js` and similar, or a Prisma client generated into the project's own source) is a query, and one from `node:http`/`https`, `axios`, `got`, `undici`, `ky`,
@@ -3350,8 +3350,7 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   itself or the function reassigns `merged.lib` first. The lib.dom init dictionaries (`ResponseInit`,
   `RequestInit`, `EventInit` and the other `*Init` interfaces) count as project object types.
   `domain/` files keep the stricter
-  `no-mutating-method-in-domain` and do not get this rule. The shared method tables are in
-  `eslint-plugin/rules/analysis/mutation/mutating-methods.mts`.
+  `no-mutating-method-in-domain` and do not get this rule.
 - `nitpicker/no-falsy-default` (type-aware): `limit || DEFAULT_LIMIT` and `limit ? limit : DEFAULT`
   on a parameter that is optional, defaulted to `undefined` or `null`, or typed
   `| undefined` / `| null`, when its type also has a falsy value that is not absent (`number`,

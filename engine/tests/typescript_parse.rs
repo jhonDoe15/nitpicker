@@ -1,6 +1,7 @@
 //! Which files the engine's TypeScript lint leaves to ESLint as `!parse`: those typescript-estree refuses, listed by
 //! `parity/typescript-parse-expected.mts` over the same cases, and the few `stricter.txt` holds, which it parses but
 //! where oxc reports an error of its own: names declared twice, which the type checker rejects, and invalid syntax.
+//! Old octal numbers and escapes in a JavaScript script are the one thing read here that typescript-estree refuses.
 mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -75,6 +76,17 @@ fn files_are_unparsed_exactly_when_typescript_estree_refuses_them() {
 fn files_with_errors_only_oxc_reports_stay_unparsed() {
     let names: Vec<String> = cases("stricter.txt").into_iter().map(|(name, _)| name).collect();
     assert_eq!(unparsed("stricter.txt"), names);
+}
+
+#[test]
+fn old_octals_are_read_in_scripts_and_refused_in_typescript() {
+    let body = "exports.mode = 0644;\nexports.eight = 08;\nexports.text = \"\\08\";\n";
+    let names = ["old.js", "old.cjs", "old.ts"];
+    let files: Vec<(String, String)> = names.iter().map(|name| (name.to_string(), body.to_string())).collect();
+    let rows = lint(&scratch("old-octals"), &files, "no-weak-hash");
+    let refused: Vec<&Row> = rows.iter().filter(|row| row[1] == "!parse").collect();
+    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert_eq!(refused[0][0], "old.ts");
 }
 
 #[test]

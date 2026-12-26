@@ -1,5 +1,4 @@
-//! `insertingAtModuleTop` (`fixes/reuse/hoist-point.mts`): a statement after the imports, or before the first
-//! statement.
+//! A statement after the imports, or before the first statement.
 use crate::typescript::hashbang;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::Edit;

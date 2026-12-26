@@ -1,5 +1,5 @@
-//! `clock-durations.mts`: whether a value is the difference of two reads of the same clock, and whether a call or
-//! assignment replaces the clock.
+//! Whether a value is the difference of two reads of the same clock, and whether a call or assignment replaces the
+//! clock.
 use crate::typescript::rules::support::nodes::{literal_text, name_of};
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
 use crate::typescript::rules::support::view::Node;

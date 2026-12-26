@@ -1,14 +1,23 @@
-import { ESLint, Linter } from 'eslint';
+import { ESLint } from 'eslint';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
-import { rule } from './no-mutating-method-in-domain.mts';
-import { ruleModule } from '../../test-support/rule-tester.mts';
+import { askedRule } from '../../test-support/engine-cases/asked-rule.mts';
+
+const rule = askedRule('no-mutating-method-in-domain');
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-domain-mutation-'));
 const domain = 'src/main/features/greeting/domain';
+
+writeFileSync(
+  path.join(root, 'tsconfig.json'),
+  JSON.stringify({
+    compilerOptions: { allowJs: true, noEmit: true, checkJs: true, lib: ['ES2022'], types: [] },
+    include: ['src'],
+  }),
+);
 
 const typed = new ESLint({
   cwd: root,
@@ -20,11 +29,11 @@ const typed = new ESLint({
         parser: tseslint.parser,
         sourceType: 'commonjs',
         parserOptions: {
-          projectService: { allowDefaultProject: [`${domain}/*.cjs`] },
+          projectService: true,
           tsconfigRootDir: root,
         },
       },
-      plugins: { nitpicker: { rules: { 'no-mutating-method-in-domain': ruleModule(rule) } } },
+      plugins: { nitpicker: { rules: { 'no-mutating-method-in-domain': rule } } },
       rules: { 'nitpicker/no-mutating-method-in-domain': 'error' },
     },
   ],
@@ -112,16 +121,5 @@ describe('no-mutating-method-in-domain', () => {
       '15 Date.setFullYear',
       '16 Uint8Array.set',
     ]);
-  });
-
-  it('says type information is missing instead of staying silent', () => {
-    const config: Linter.Config = {
-      plugins: { nitpicker: { rules: { 'no-mutating-method-in-domain': ruleModule(rule) } } },
-      rules: { 'nitpicker/no-mutating-method-in-domain': 'error' },
-    };
-
-    expect(() => new Linter().verify('list.push(1);', config)).toThrow(
-      'no-mutating-method-in-domain needs type information (parserOptions.projectService)',
-    );
   });
 });

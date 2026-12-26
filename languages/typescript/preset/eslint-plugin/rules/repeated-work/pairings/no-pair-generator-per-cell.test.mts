@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-pair-generator-per-cell.mts';
 
 const tester = typescriptRuleTester();
 
 const PAIR = (pair: string) => ({ messageId: 'pairPerCell', data: { pair } });
 const CELLS = `function* cells<R, C>(rows: Iterable<R>, columns: Iterable<C>): Generator<[R, C]> { for (const i of rows) { for (const j of columns) { yield [i, j]; } } }\n`;
 
-tester.run('no-pair-generator-per-cell', rule, {
+tester.run('no-pair-generator-per-cell', {
   valid: [
     `const columns = [...right.keys()];\nfor (const i of left.keys()) { for (const j of columns) { table[i * width + j] = 0; } }`,
     `function* values(rows: number[][]) { for (const row of rows) { for (const value of row) { yield value; } } }\nfor (const value of values(rows)) { totals[value] = 1; }`,

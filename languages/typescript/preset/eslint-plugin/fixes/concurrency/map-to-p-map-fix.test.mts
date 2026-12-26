@@ -1,5 +1,4 @@
 import { afterAll } from 'vitest';
-import { rule } from '../../rules/concurrency/unbounded-fan-out.mts';
 import { typedProject } from './test-support/typed-project.mts';
 
 const ESM = { type: 'module', dependencies: { 'p-map': '^7.0.0' } };
@@ -17,7 +16,7 @@ function kept(code: string) {
   return typed(code, [{ messageId: 'unbounded' }]);
 }
 
-project.tester.run('unbounded-fan-out: Promise.all over map becomes pMap', rule, {
+project.tester.run('unbounded-fan-out: Promise.all over map becomes pMap', {
   valid: [
     typed(
       `${IMPORT}declare const ids: string[];\nexport async function a() { return await pMap(ids, (id) => fetch(id), ${LIMIT}); }`,

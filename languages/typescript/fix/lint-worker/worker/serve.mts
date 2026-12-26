@@ -26,21 +26,7 @@ export type Worker = {
   readonly owner: number;
   readonly eslint: Pick<ESLint, 'calculateConfigForFile' | 'lintFiles'>;
   readonly replay: FixReplay;
-  readonly replayFailed: (error: unknown) => void;
 };
-
-export function replayFailureText(error: unknown): string {
-  return `The engine replay failed, so this pass runs every rule in JavaScript: ${String(error)}\n`;
-}
-
-async function replayed(worker: Worker, files: readonly string[], directory: string) {
-  try {
-    return await worker.replay(files, directory);
-  } catch (error) {
-    worker.replayFailed(error);
-    return undefined;
-  }
-}
 
 function failure(error: unknown): LintReply {
   const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
@@ -52,7 +38,7 @@ async function linted(worker: Worker, { files }: LintRequest, id: string): Promi
   try {
     await mkdir(directory);
     await worker.eslint.calculateConfigForFile(CONFIG_PROBE);
-    replayEngineFindingsFrom(await replayed(worker, files, directory));
+    replayEngineFindingsFrom(await worker.replay(files, directory));
     const results = await worker.eslint.lintFiles([...files]);
     const errors = results.some((result) => result.errorCount + result.fatalErrorCount > 0);
     return { status: errors ? 1 : 0, stdout: JSON.stringify(results), stderr: '' };
@@ -106,11 +92,7 @@ export function serve(worker: Worker): Promise<true> {
   });
 }
 
-export function workerOf(
-  argv: readonly string[],
-  cwd: string,
-  environment: Environment,
-): Omit<Worker, 'replayFailed'> {
+export function workerOf(argv: readonly string[], cwd: string, environment: Environment): Worker {
   const [directory = '', configPath = '', owner = ''] = argv;
   return {
     directory,
@@ -121,6 +103,6 @@ export function workerOf(
       flags: nativeConfigFlags(configPath),
       warnIgnored: false,
     }),
-    replay: fixReplay(cwd, environment),
+    replay: fixReplay({ projectRoot: cwd, configPath, environment }),
   };
 }

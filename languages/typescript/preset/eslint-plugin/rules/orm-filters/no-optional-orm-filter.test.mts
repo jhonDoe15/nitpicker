@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ormProject } from '../../test-support/projects/orm-project.mts';
-import { rule } from './no-optional-orm-filter.mts';
 
 const NAME = 'no-optional-orm-filter';
 const APP = [
@@ -75,7 +74,7 @@ function project(name: string, options: Options = {}, files: Record<string, stri
       });
     },
     run(cases: { readonly valid?: readonly string[]; readonly invalid?: readonly string[] }) {
-      orm.tester.run(NAME, rule, {
+      orm.tester.run(NAME, {
         valid: this.valid(cases.valid ?? []),
         invalid: this.invalid(cases.invalid ?? []),
       });

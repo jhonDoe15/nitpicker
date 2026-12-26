@@ -1,5 +1,4 @@
-//! `tables/rebuilt-table.mts`: a `Map`, a `Set` or a grouped object that is built again for every item, from a list that
-//! stays the same.
+//! A `Map`, a `Set` or a grouped object that is built again for every item, from a list that stays the same.
 mod callers;
 mod changes;
 mod inputs;

@@ -2,7 +2,6 @@ import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { schemaProject } from '../../rules/foreign-keys/test-support/schema-projects.mts';
-import { rule } from '../../rules/foreign-keys/no-unindexed-foreign-key.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 function manifest(extra: Record<string, unknown> = {}) {
@@ -74,7 +73,7 @@ const namespaced = (body: string) =>
 const stacked = (head: string, first: string) =>
   `${head}@Entity() class Order {\n  ${first}\n  @JoinColumn({ name: 'customer_id' })\n  customer: Customer;\n}`;
 
-typescriptRuleTester().run('no-unindexed-foreign-key suggestion', rule, {
+typescriptRuleTester().run('no-unindexed-foreign-key suggestion', {
   valid: [],
   invalid: [
     suggested(
@@ -135,7 +134,7 @@ typescriptRuleTester().run('no-unindexed-foreign-key suggestion', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-unindexed-foreign-key suggestion declined', rule, {
+typescriptRuleTester().run('no-unindexed-foreign-key suggestion declined', {
   valid: [],
   invalid: [
     declined(scripted, 'TypeORM', order(TYPEORM, '@ManyToOne(() => Customer)')),

@@ -1,13 +1,12 @@
-import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-weak-hash.mts';
+import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
 const weak = (algorithm: string) => [{ messageId: 'weakHash', data: { algorithm } }];
 const hmac = (algorithm: string) => [{ messageId: 'weakHmac', data: { algorithm } }];
 const pkg = (name: string) => [{ messageId: 'weakPackage', data: { name } }];
 
-tester.run('no-weak-hash with HMAC, exact names and more sources', rule, {
-  valid: [
+tester.run('no-weak-hash with HMAC, exact names and more sources', {
+  valid: cases([
     'import { authenticator } from "otplib"; authenticator.options = { algorithm: "sha1" as never, digits: 6 };',
     'import * as OTPAuth from "otpauth"; export const totp = (secret: string) => new OTPAuth.TOTP({ issuer: "App", algorithm: "SHA1", digits: 6, period: 30, secret });',
     'import { createHmac } from "node:crypto"; export const hotp = (key: Buffer, counter: Buffer) => createHmac("sha1", key).update(counter).digest();',
@@ -26,7 +25,7 @@ tester.run('no-weak-hash with HMAC, exact names and more sources', rule, {
     'export const isSri = (v: string) => v.startsWith("sha384-");',
     'import { createHash } from "node:crypto"; enum Algo { Modern = "sha256" } export const h = (s: string) => createHash(Algo.Modern).update(s).digest("hex");',
     'import { createHash } from "node:crypto"; export class Hasher { private readonly algorithm = "sha256"; run(s: string) { return createHash(this.algorithm).update(s).digest("hex"); } }',
-  ],
+  ]),
   invalid: [
     {
       code: 'import { createHmac } from "node:crypto"; export const sign = (s: string, k: string) => createHmac("md5", k).update(s).digest();',

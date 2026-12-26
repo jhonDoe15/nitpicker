@@ -1,6 +1,5 @@
 import { fixCases, typedCaseProject } from '../../../test-support/projects/typed-ts-project.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../../rules/collections/no-accumulating-spread.mts';
 
 const header = [
   'type Row = { id: string; n: number; tags: string[]; items: readonly Row[]; maybe?: string[]; either: string[] | number[] };',
@@ -26,7 +25,7 @@ function fn(body: string, parameters = 'rows: Row[]') {
   return `export const a = (${parameters}) => ${body};`;
 }
 
-tester.run('no-accumulating-spread array fixes', rule, {
+tester.run('no-accumulating-spread array fixes', {
   valid: [],
   invalid: [
     {
@@ -151,7 +150,7 @@ tester.run('no-accumulating-spread array fixes', rule, {
   ],
 });
 
-lowLib.tester.run('no-accumulating-spread array fixes without flatMap', rule, {
+lowLib.tester.run('no-accumulating-spread array fixes without flatMap', {
   valid: [],
   invalid: [
     {
@@ -167,7 +166,7 @@ lowLib.tester.run('no-accumulating-spread array fixes without flatMap', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-accumulating-spread array fixes without types', rule, {
+typescriptRuleTester().run('no-accumulating-spread array fixes without types', {
   valid: [],
   invalid: [{ code: 'rows.reduce((acc, r) => [...acc, r.id], []);', errors: ERR, output: null }],
 });

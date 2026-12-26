@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-add-only-collection.mts';
 
 const CASES = path.resolve(
   import.meta.dirname,
@@ -75,7 +74,7 @@ const REPORTED = {
   'open-settings-method': ['this.known', 'size'],
 } as const;
 
-typescriptRuleTester().run('no-add-only-collection and the keys a type allows', rule, {
+typescriptRuleTester().run('no-add-only-collection and the keys a type allows', {
   valid: SILENT.map(written),
   invalid: Object.entries(REPORTED).map(([name, [collection, bound]]) => ({
     ...written(name),

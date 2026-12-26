@@ -1,5 +1,4 @@
-//! `sites/carried-rows.mts` and `parallelPattern`: rows that come back through a callback, a pipe, a generator or a
-//! list of queries that run at the same time.
+//! Rows that come back through a callback, a pipe, a generator or a list of queries that run at the same time.
 use crate::typescript::rules::queries::chains::next_step;
 use crate::typescript::rules::queries::in_memory::result_uses::outer_of;
 use crate::typescript::rules::queries::order::uses::{first_argument, later_references};

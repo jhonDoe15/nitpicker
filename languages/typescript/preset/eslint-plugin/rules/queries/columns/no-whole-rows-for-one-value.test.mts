@@ -2,7 +2,6 @@ import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 import { IO_PACKAGES } from '../../../test-support/projects/io-packages.mts';
 import { ORM_PACKAGES } from '../../../test-support/projects/orm/orm-stubs.mts';
-import { rule } from './no-whole-rows-for-one-value.mts';
 
 const STORE = [
   "import { Entity, Column } from 'typeorm';",
@@ -89,7 +88,7 @@ const fixed = (body: string, output: string, suggestion = { messageId: 'useExist
 });
 const selecting = { messageId: 'selectOneField', data: { field: 'id' } };
 
-tester.run('no-whole-rows-for-one-value', rule, {
+tester.run('no-whole-rows-for-one-value', {
   valid: [
     'const found = await orderRepo.findOne({ where: { status: "a" }, lock: { mode: "pessimistic_write" } }); if (!found) { use(1); }',
     'return !!(await prisma.order.findFirst({ where: { id: "a" }, skipLocked: true }));',
@@ -243,7 +242,7 @@ const UNKNOWN_DECORATORS = [
 const unmapped = (callback: string) =>
   inRun(`const rows = await orderRepo.find(); use(rows.map(${callback}));`);
 
-tester.run('no-whole-rows-for-one-value callbacks that do not read one field', rule, {
+tester.run('no-whole-rows-for-one-value callbacks that do not read one field', {
   valid: [
     unmapped('(row) => { return; }'),
     unmapped('(row) => { use(row); use(row.status); }'),
@@ -269,7 +268,7 @@ tester.run('no-whole-rows-for-one-value callbacks that do not read one field', r
   ],
 });
 
-typescriptRuleTester().run('no-whole-rows-for-one-value without type information', rule, {
+typescriptRuleTester().run('no-whole-rows-for-one-value without type information', {
   valid: [
     "import { Repository } from 'typeorm'; export async function run(orderRepo) { const rows = await orderRepo.find(); return rows.map((row) => row.status); }",
   ],

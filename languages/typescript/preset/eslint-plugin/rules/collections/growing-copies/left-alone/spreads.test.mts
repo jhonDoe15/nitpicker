@@ -1,10 +1,9 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
 import { silent } from '../../costly-forms/forms/test-support/marked-cases.mts';
-import { rule } from '../../no-accumulating-spread.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-accumulating-spread: copies that stay short or happen once', rule, {
+tester.run('no-accumulating-spread: copies that stay short or happen once', {
   valid: (
     [
       [

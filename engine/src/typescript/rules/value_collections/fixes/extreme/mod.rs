@@ -1,5 +1,5 @@
-//! `extremeFix` (`extreme-fix.mts`): a sort of an array of its own that only gives its first or last item becomes one
-//! `reduce` pass, where the code already takes `undefined` for an empty list.
+//! A sort of an array of its own that only gives its first or last item becomes one `reduce` pass, where the code
+//! already takes `undefined` for an empty list.
 mod comparators;
 mod form;
 

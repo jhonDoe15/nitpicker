@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../no-assertion-in-loop.mts';
 
 const filename = '/repo/test/report.test.ts';
 
@@ -10,7 +9,7 @@ export const CHAI = "import { assert, expect } from 'chai';\n";
 type Cases = { valid: string[]; invalid: [string, string, string][] };
 
 export function runCases(name: string, { valid, invalid }: Cases, options: unknown[] = []): void {
-  typescriptRuleTester().run(name, rule, {
+  typescriptRuleTester().run(name, {
     valid: valid.map((code) => ({ filename, code, options })),
     invalid: invalid.map(([code, messageId, construct]) => ({
       filename,

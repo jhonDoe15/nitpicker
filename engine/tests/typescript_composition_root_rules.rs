@@ -1,8 +1,7 @@
 //! Runs the composition-root rules (no-branch-in-composition-root, no-process-access-outside-composition-root,
-//! no-managed-resource-construction-outside-composition-roots) on fixtures
-//! laid out under `src/main.ts`, `main/composition-root/`, `feature/` and `resources/`, and compares the findings with what the ESLint-plugin
-//! rules reported for the same files. The expected file comes from
-//! `parity/typescript-lint-expected.mts <list> <out> <the rules>`, with each file's path relative to the fixture directory.
+//! no-managed-resource-construction-outside-composition-roots) on fixtures laid out under `src/main.ts`,
+//! `main/composition-root/`, `feature/` and `resources/`, and compares the findings with what the ESLint version of
+//! the rules reported for the same files. Each file is reported by its path relative to the fixture directory.
 mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;

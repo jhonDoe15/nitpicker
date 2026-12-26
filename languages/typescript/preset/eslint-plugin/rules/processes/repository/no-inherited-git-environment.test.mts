@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-inherited-git-environment.mts';
 
 const tester = typescriptRuleTester();
 const CP = "import { execFileSync, execSync, spawn } from 'node:child_process';";
@@ -14,7 +13,7 @@ function invalid(code: string, filename = 'test/repo.js') {
   return { code, filename, errors: [{ messageId: 'inherited' as const }] };
 }
 
-tester.run('no-inherited-git-environment', rule, {
+tester.run('no-inherited-git-environment', {
   valid: [
     valid(`${CP} execFileSync('git', ['status'], { cwd: dir });`),
     valid(
@@ -154,7 +153,7 @@ tester.run('no-inherited-git-environment', rule, {
 
 const SPAWN = "import { spawnSync } from 'node:child_process';";
 
-tester.run('no-inherited-git-environment: which git commands write', rule, {
+tester.run('no-inherited-git-environment: which git commands write', {
   valid: [
     ...[
       "['remote']",
@@ -215,7 +214,7 @@ const cleanedCalls = [
   `${SPREAD} for (const name of variables) { env[name] = undefined; } note('GIT_DIR'); ${INIT}`,
 ];
 
-tester.run('no-inherited-git-environment: a call is judged by its own environment', rule, {
+tester.run('no-inherited-git-environment: a call is judged by its own environment', {
   valid: [
     ...cleanedCalls.map((code) => valid(`${CP} ${code}`)),
     ...[

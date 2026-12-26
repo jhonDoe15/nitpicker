@@ -1,5 +1,4 @@
-//! `no-unguarded-json-parse`: `JSON.parse` of file, storage or message text outside a `try` with a `catch`. Ported
-//! from `no-unguarded-json-parse.mts`.
+//! `no-unguarded-json-parse`: `JSON.parse` of file, storage or message text outside a `try` with a `catch`.
 use super::guarded_callers::is_guarded_by_callers;
 use super::stored_text::is_stored_text;
 use crate::typescript::rules::Context;

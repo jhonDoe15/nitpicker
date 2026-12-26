@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-incomplete-cache-key.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/cache.ts';
@@ -8,7 +7,7 @@ const IMPORT = "import { useQuery } from '@tanstack/react-query';\n";
 const queryKey = (names: string) => ({ messageId: 'queryKey' as const, data: { names } });
 const cacheKey = (names: string) => ({ messageId: 'cacheKey' as const, data: { names } });
 
-tester.run('no-incomplete-cache-key queries', rule, {
+tester.run('no-incomplete-cache-key queries', {
   valid: [
     'function C({ slug }) { return useQuery({ queryKey: ["a", slug], queryFn: () => load(slug) }); }',
     'function C() { const { env } = useEnv(); return useQuery({ queryKey: ["a", env?._id], queryFn: () => load(env?._id) }); }',
@@ -53,7 +52,7 @@ tester.run('no-incomplete-cache-key queries', rule, {
   })),
 });
 
-tester.run('no-incomplete-cache-key without a query library', rule, {
+tester.run('no-incomplete-cache-key without a query library', {
   valid: [
     {
       filename,
@@ -66,7 +65,7 @@ tester.run('no-incomplete-cache-key without a query library', rule, {
 const MEMO = (body: string, params = 'base, variant, table') =>
   `const cache = new Map();\nfunction build(${params}) {\n${body}\n}`;
 
-tester.run('no-incomplete-cache-key memo caches', rule, {
+tester.run('no-incomplete-cache-key memo caches', {
   valid: [
     MEMO(
       `const key = \`\${base}:\${variant}:\${table}\`; let m = cache.get(key); if (!m) { m = merge(base, variant, table); cache.set(key, m); } return m;`,
@@ -169,7 +168,7 @@ const memoised = (value: string, params = 'base, table') =>
 const query = (body: string, queryFn: string, extra = '') =>
   `${IMPORT}function C({ id }) { ${body} return useQuery({ ${extra}queryKey: ["a"], queryFn: () => ${queryFn} }); }`;
 
-tester.run('no-incomplete-cache-key shapes', rule, {
+tester.run('no-incomplete-cache-key shapes', {
   valid: [
     memoised('merge(base, this.logger.tag(table))'),
     memoised('merge(base, app.log.tag(table))'),

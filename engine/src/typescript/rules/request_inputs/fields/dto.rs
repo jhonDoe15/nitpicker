@@ -1,4 +1,4 @@
-//! `dto-fields.mts`: class-validator DTO fields, through `extends`, the Nest mapped types and `createZodDto`.
+//! Class-validator DTO fields, through `extends`, the Nest mapped types and `createZodDto`.
 use super::super::bindings::{
     DecoratorCall, declaration_of, decorator_call, decorators_of, import_of, is_from_package, resolved_expression,
 };

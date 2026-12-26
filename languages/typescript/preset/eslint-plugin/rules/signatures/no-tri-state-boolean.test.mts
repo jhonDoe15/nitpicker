@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-tri-state-boolean.mts';
 
 const tester = typescriptRuleTester();
 
@@ -11,7 +10,7 @@ function flagged(code: string, name: string, options?: unknown[]) {
   };
 }
 
-tester.run('no-tri-state-boolean', rule, {
+tester.run('no-tri-state-boolean', {
   valid: [
     'export function run(force: boolean) { return force; }',
     'export function run(force = false) { return force; }',

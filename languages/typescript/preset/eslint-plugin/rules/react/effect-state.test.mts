@@ -1,6 +1,4 @@
 import { createReactRuleTester, filename } from './test-support/tester.mts';
-import { rule as noDerivedState } from './react-no-effect-derived-state.mts';
-import { rule as noDataFetching } from './react-no-effect-data-fetching.mts';
 
 const tester = createReactRuleTester();
 
@@ -13,7 +11,7 @@ export function Panel({ id }) {
 }`;
 }
 
-tester.run('react-no-effect-derived-state with setters declared in other ways', noDerivedState, {
+tester.run('react-no-effect-derived-state with setters declared in other ways', {
   valid: [
     'let tuple; const setOther = tuple[1]; useEffect(() => { setOther(id); }, [id]);',
     'const setOther = missing[1]; useEffect(() => { setOther(id); }, [id]);',
@@ -43,7 +41,7 @@ const nested = chained.reduceRight((inner, outer) =>
   outer.replace(/\(\); \};/u, `(); ${inner} };`),
 );
 
-tester.run('react-no-effect-data-fetching through long call chains', noDataFetching, {
+tester.run('react-no-effect-data-fetching through long call chains', {
   valid: [{ filename, code: inPanel(`useEffect(() => { ${nested} }, [id]);`) }],
   invalid: [],
 });

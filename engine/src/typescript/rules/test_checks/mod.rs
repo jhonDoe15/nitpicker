@@ -1,4 +1,4 @@
-//! Test-code rules of the ESLint plugin on what a test asserts, how it waits and what it sets up:
+//! Test-code rules on what a test asserts, how it waits and what it sets up:
 //! `no-partial-output-assertion`, `no-fixed-sleep-synchronization`, `no-first-test-charged-setup` and
 //! `integration-test-uses-approved-harness`.
 pub mod approved_harness;

@@ -1,6 +1,5 @@
 import type { InvalidCase, TypedCase } from '../../test-support/typed-cases.mts';
 import { decidedTester } from '../decided/test-support/decided-tester.mts';
-import { rule } from './shorter-boolean-logic.mts';
 
 const { tester, typed: typedCase } = decidedTester({ module: 'esnext' });
 
@@ -21,7 +20,7 @@ function typed(code: string, found?: Found): TypedCase | (InvalidCase & { output
 
 const NUMBER = 'export function f(n: number, x: number, a: boolean, b: boolean, c: boolean)';
 
-tester.run('shorter-boolean-logic', rule, {
+tester.run('shorter-boolean-logic', {
   valid: [
     typed(`${NUMBER} { return n > 3 && n < 5; }`),
     typed('export function f(name: string | null) { return name ?? name ?? "x"; }'),

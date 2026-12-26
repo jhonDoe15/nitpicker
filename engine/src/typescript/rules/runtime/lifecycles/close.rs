@@ -1,5 +1,4 @@
-//! Ported from `scope/close-scopes.mts` and `closersOf` of `scope/close-owners.mts`: function names, the names of
-//! close functions and the expressions that wrap a value.
+//! Function names, the names of close functions and the expressions that wrap a value.
 use super::scopes::{all_nodes, is_function};
 use crate::typescript::rules::lifecycles::close_scopes::container_of;
 use crate::typescript::rules::runtime::walk::name_of;

@@ -1,4 +1,4 @@
-//! `time-zone-tables.mts`: the names and the texts the time-zone rules look for.
+//! The names and the texts the time-zone rules look for.
 use regex::Regex;
 use std::sync::LazyLock;
 

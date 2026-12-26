@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-uncoerced-request-input.mts';
 import { expectedError } from './test-support/expected-error.mts';
 
 const tester = typescriptRuleTester();
@@ -16,7 +15,7 @@ function loaded(input: string, setup = '') {
   return `${ZOD}${setup}export const load = (url) => ${FLAG}.parse(${input});`;
 }
 
-tester.run('no-uncoerced-request-input on indirect text sources', rule, {
+tester.run('no-uncoerced-request-input on indirect text sources', {
   valid: [
     loaded('config[key].DEBUG'),
     loaded('readFlags()'),

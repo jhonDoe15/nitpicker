@@ -1,6 +1,5 @@
 //! `unbounded-reactive-fan-out`: `mergeMap`, `mergeAll`, `merge` or `forkJoin` that subscribe to a remote call for
-//! every element of a collection at once. Ported from `unbounded-reactive-fan-out.mts`, `merge-limit.mts` and
-//! `rxjs-calls.mts`.
+//! every element of a collection at once.
 use super::fixes::reactive::concurrency_limit_fix;
 use super::report::{Group, Reporting, Scope, report_sites};
 use super::sites::{Site, mappings};

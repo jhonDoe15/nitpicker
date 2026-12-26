@@ -1,5 +1,4 @@
-//! The fixes that one array step needs the item types for: `findBooleanFix` (`find-boolean-fix.mts`), `mapFlatFix`
-//! (`map-flat-fix.mts`) and `lengthCheckFix` (`length-check-fix.mts`).
+//! The fixes that one array step needs the item types for: `findBooleanFix`, `mapFlatFix` and `lengthCheckFix`.
 use super::copies::starts_from_sized_array;
 use super::{is_global_name, token_after};
 use crate::typescript::rules::Context;

@@ -1,4 +1,4 @@
-//! `possibly-empty.mts`: whether a list is cut down by a filter or comes from a listing, and is used unchecked.
+//! Whether a list is cut down by a filter or comes from a listing, and is used unchecked.
 use super::list_sources::is_listing;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::loop_repeats::names::calls_method_in;

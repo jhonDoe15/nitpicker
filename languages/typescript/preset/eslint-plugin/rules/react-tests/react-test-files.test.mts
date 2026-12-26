@@ -1,12 +1,13 @@
 import { Linter, type ESLint } from 'eslint';
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import type { TSESLint } from '@typescript-eslint/utils';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ruleModule } from '../../test-support/rule-tester.mts';
 import { inReactTestFilesOnly } from './react-test-files.mts';
+import { ruleNamed } from '../../../eslint-config/typed/rule-views.mts';
 
 const temporaryRoots: string[] = [];
 
@@ -69,7 +70,7 @@ function runsIn(root: string, code: string) {
   const messages = lintIn(
     root,
     code,
-    { rules: { probe: ruleModule(probe) } },
+    { rules: { probe: ruleNamed({ probe }, 'probe') } },
     { 'demo/probe': 'error' },
   );
   return messages.some(({ ruleId }) => ruleId === 'demo/probe');
@@ -121,7 +122,7 @@ describe('the React test file detection', () => {
     const linter = new Linter();
     const config: Linter.Config = {
       languageOptions: { parser: tseslint.parser },
-      plugins: { demo: { rules: { probe: ruleModule(probe) } } },
+      plugins: { demo: { rules: { probe: ruleNamed({ probe }, 'probe') } } },
       rules: { 'demo/probe': 'error' },
     };
 
@@ -161,7 +162,7 @@ describe('the React test file detection', () => {
       {
         files: ['**/*.{ts,tsx}'],
         languageOptions: { parser: tseslint.parser },
-        plugins: { demo: { rules: { probe: ruleModule(probe) } } },
+        plugins: { demo: { rules: { probe: ruleNamed({ probe }, 'probe') } } },
         rules: { 'demo/probe': 'error' },
       },
     ];
@@ -176,7 +177,7 @@ describe('the React test file detection', () => {
       {
         files: ['**/*.{ts,tsx}'],
         languageOptions: { parser: tseslint.parser },
-        plugins: { demo: { rules: { probe: ruleModule(probe) } } },
+        plugins: { demo: { rules: { probe: ruleNamed({ probe }, 'probe') } } },
         rules: { 'demo/probe': 'error' },
       },
     ];
@@ -196,7 +197,7 @@ describe('the React test file detection', () => {
       lintIn(
         root,
         text,
-        { rules: { probe: ruleModule(settingsProbe) } },
+        { rules: { probe: ruleNamed({ settingsProbe }, 'settingsProbe') } },
         { 'demo/probe': 'error' },
       )[0]?.message;
     const queries = lintIn(root, code, testingLibraryPlugin, {

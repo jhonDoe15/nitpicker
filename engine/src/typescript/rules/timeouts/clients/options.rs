@@ -1,4 +1,4 @@
-//! `timeout-options.mts`: what client options and connection strings say about a statement or request timeout.
+//! What client options and connection strings say about a statement or request timeout.
 use super::super::config::is_absent;
 use crate::typescript::rules::database::options::is_env_read;
 use crate::typescript::rules::security_values::{resolved_value, static_key, variable_of};

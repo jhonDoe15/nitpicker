@@ -1,9 +1,8 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-incomplete-cache-key.mts';
 
 const cacheKey = (names: string) => [{ messageId: 'cacheKey' as const, data: { names } }];
 
-typescriptRuleTester().run('no-incomplete-cache-key by the form of the cache', rule, {
+typescriptRuleTester().run('no-incomplete-cache-key by the form of the cache', {
   valid: [
     {
       name: 'a stored item that is changed',

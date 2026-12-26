@@ -1,4 +1,4 @@
-//! `url-parts.mts` of the ESLint plugin: a `URL`'s protocol, host or origin compared with text that has capitals.
+//! A `URL`'s protocol, host or origin compared with text that has capitals.
 use super::origins::{name_of, url_like};
 use crate::typescript::rules::security_values::unwrapped;
 use crate::typescript::rules::support::scope::Scopes;

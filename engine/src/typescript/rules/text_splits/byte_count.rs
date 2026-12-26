@@ -1,5 +1,4 @@
 //! `no-string-length-as-byte-count`: `string.length` compared with, stepped by or cut at a limit named in bytes.
-//! Ported from `no-string-length-as-byte-count.mts` and `string-lengths.mts`.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::generated_code::plain_name;
 use crate::typescript::rules::security_values::{defs, member_name, unwrapped};

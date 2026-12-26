@@ -1,14 +1,10 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as noInternalMocks } from './no-internal-module-mocks.mts';
-import { rule as noMockedSubject } from './no-mocking-subject-under-test.mts';
-import { rule as noWaitFor } from './no-wait-for-with-fake-timers.mts';
-import { rule as noPartialOutput } from './no-partial-output-assertion.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/tests/unit/service.test.ts';
 const lines = (...parts: string[]) => parts.join('\n');
 
-tester.run('no-internal-module-mocks unnamed targets', noInternalMocks, {
+tester.run('no-internal-module-mocks unnamed targets', {
   valid: [
     {
       filename,
@@ -18,7 +14,7 @@ tester.run('no-internal-module-mocks unnamed targets', noInternalMocks, {
   invalid: [],
 });
 
-tester.run('no-mocking-subject-under-test computed specifiers', noMockedSubject, {
+tester.run('no-mocking-subject-under-test computed specifiers', {
   valid: [{ filename, code: lines("import { run } from '../../src/service';", 'vi.mock(name);') }],
   invalid: [],
 });
@@ -26,7 +22,7 @@ tester.run('no-mocking-subject-under-test computed specifiers', noMockedSubject,
 const waitFor = "import { waitFor } from '@testing-library/react';";
 const real = "it('real', async () => { await waitFor(check); });";
 
-tester.run('no-wait-for-with-fake-timers hooks reached through members', noWaitFor, {
+tester.run('no-wait-for-with-fake-timers hooks reached through members', {
   valid: [lines(waitFor, 'globalThis.afterEach(() => jest.useFakeTimers());', real)],
   invalid: [
     {
@@ -36,7 +32,7 @@ tester.run('no-wait-for-with-fake-timers hooks reached through members', noWaitF
   ],
 });
 
-tester.run('no-partial-output-assertion membership in a list', noPartialOutput, {
+tester.run('no-partial-output-assertion membership in a list', {
   valid: [
     "expect(['a', 'b']).toContain('a');",
     "expect(rules.map((rule) => rule.id)).toContain('some-id');",

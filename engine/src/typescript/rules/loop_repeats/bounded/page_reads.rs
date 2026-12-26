@@ -1,4 +1,4 @@
-//! `page-reads.mts`: the offset and the page size a query chain takes, and what its result is bound to.
+//! The offset and the page size a query chain takes, and what its result is bound to.
 use crate::typescript::rules::loop_repeats::chains::{chain_arguments, chain_top, inner_calls, outer_calls};
 use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, is_function, name_of};
 use crate::typescript::rules::support::view::Node;

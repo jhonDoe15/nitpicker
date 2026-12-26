@@ -1,6 +1,5 @@
 import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../report-module-load-effects.mts';
 
 const filename = '/repo/lib/document.js';
 const expression = [{ messageId: 'topLevelExpression' }];
@@ -57,14 +56,14 @@ const invalid = [
 
 configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs' },
-}).run('report-module-load-effects for member definitions in CommonJS', rule, {
+}).run('report-module-load-effects for member definitions in CommonJS', {
   valid,
   invalid: invalid.filter(({ code }) => !code.startsWith('import')),
 });
 
 configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
-}).run('report-module-load-effects for member definitions in ES modules', rule, {
+}).run('report-module-load-effects for member definitions in ES modules', {
   valid: valid
     .filter(({ code }) => !(code.includes('exports') || code.includes('require')))
     .map((entry) => ({ ...entry, filename: '/repo/src/shape.mjs' })),
@@ -75,7 +74,7 @@ configuredRuleTester({
 
 configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
-}).run('report-module-load-effects for typed member definitions', rule, {
+}).run('report-module-load-effects for typed member definitions', {
   valid: [
     'function Tabs() { return null; }\nTabs.Item = TabItem as Item;',
     'function Tabs() { return null; }\nTabs.Item = TabItem!;',
@@ -125,7 +124,7 @@ const workingExports = [
 
 configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs' },
-}).run('report-module-load-effects for constant exports', rule, {
+}).run('report-module-load-effects for constant exports', {
   valid: constantExports.map((code) => ({ filename, code })),
   invalid: workingExports.map((code) => ({ filename, code, errors: expression })),
 });

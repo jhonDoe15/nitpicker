@@ -1,4 +1,4 @@
-//! The node-views helpers of the ESLint plugin that the runtime rules share.
+//! Node helpers that the runtime rules share.
 pub use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::nodes::walk_through;
 use crate::typescript::rules::support::view::Node;

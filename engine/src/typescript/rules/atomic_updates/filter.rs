@@ -1,5 +1,5 @@
-//! Our filter on the upstream rule (`rules/wrapped/require-atomic-updates.mts`): a plain assignment stays reported
-//! only if its right side reads the place it writes, through the local variables it was computed from.
+//! Our filter on the upstream rule: a plain assignment stays reported only if its right side reads the place it
+//! writes, through the local variables it was computed from.
 use super::patterns::{binding_writes, reference_writes};
 use super::references::{References, variable_scope_of};
 use crate::typescript::rules::support::nodes::unwrap;

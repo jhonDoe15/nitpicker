@@ -1,5 +1,4 @@
 //! `no-utc-date-as-local-date`: the UTC date cut out of `toISOString()` used as the calendar date of the user.
-//! Ported from `no-utc-date-as-local-date.mts`.
 use super::date_uses::{Use, date_use_of};
 use super::utc_date_texts::is_utc_today;
 use crate::typescript::rules::Context;

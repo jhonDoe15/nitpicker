@@ -1,5 +1,4 @@
-//! `sites/whole-result.mts`: a check on the way to a use left fewer rows than the query asked for, so that these are
-//! all rows it could give.
+//! A check on the way to a use left fewer rows than the query asked for, so that these are all rows it could give.
 use crate::typescript::rules::queries::order::uses::later_references;
 use crate::typescript::rules::security_values::{member_name, resolve_constant, unwrapped};
 use crate::typescript::rules::support::scope::Scopes;

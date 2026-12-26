@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-forwarding-wrapper.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-forwarding-wrapper-')));
 writeFileSync(
@@ -78,7 +77,7 @@ function local(name: string, target: string) {
   return [{ messageId: 'forwardingWrapperLocal', data: { name, target } }];
 }
 
-tester.run('no-forwarding-wrapper', rule, {
+tester.run('no-forwarding-wrapper', {
   valid: [
     'function plain(id: string): Promise<string> { return Promise.resolve(id); }\nexport async function loadUser(id: string) { return plain(id); }',
     'export function loadUser(id: string) { return fetchUser(id, true); }',
@@ -248,7 +247,7 @@ tester.run('no-forwarding-wrapper', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-forwarding-wrapper without type information', rule, {
+typescriptRuleTester().run('no-forwarding-wrapper without type information', {
   valid: ['export function loadUser(id: string) { return fetchUser(id); }'],
   invalid: [],
 });

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-moving-image-in-tests.mts';
 
 const imports =
   "import { GenericContainer } from 'testcontainers';\n" +
@@ -16,7 +15,7 @@ function invalid(body: string, count = 1) {
   };
 }
 
-typescriptRuleTester().run('no-moving-image-in-tests', rule, {
+typescriptRuleTester().run('no-moving-image-in-tests', {
   valid: [
     valid("new GenericContainer('redis:7.4');"),
     valid("new GenericContainer('orders-service:latest');"),

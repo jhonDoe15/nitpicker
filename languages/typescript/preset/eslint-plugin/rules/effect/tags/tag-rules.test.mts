@@ -1,13 +1,4 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { effectNoManualErrorTagRule, rule as errorTag } from './effect-no-manual-error-tag.mts';
-import {
-  effectNoManualTagComparisonRule,
-  rule as tagComparison,
-} from './effect-no-manual-tag-comparison.mts';
-import {
-  effectNoManualTaggedConstructionRule,
-  rule as taggedConstruction,
-} from './effect-no-manual-tagged-construction.mts';
 
 const ruleTester = typescriptRuleTester();
 const EFFECT = { validation: ['effect'], logger: [] };
@@ -15,7 +6,6 @@ const NONE = { validation: ['zod'], logger: [] };
 
 ruleTester.run(
   'effect-no-manual-error-tag',
-  effectNoManualErrorTagRule(EFFECT),
   {
     valid: cases([
       'program.pipe(Effect.catchTag("NotFound", () => Effect.succeed(null)));',
@@ -51,7 +41,6 @@ ruleTester.run(
 
 ruleTester.run(
   'effect-no-manual-error-tag outside Effect projects',
-  effectNoManualErrorTagRule(NONE),
   {
     valid: cases(['program.pipe(Effect.catchAll((error) => error._tag === "A" ? a : b));']),
     invalid: [],
@@ -61,7 +50,6 @@ ruleTester.run(
 
 ruleTester.run(
   'effect-no-manual-tag-comparison',
-  effectNoManualTagComparisonRule(EFFECT),
   {
     valid: cases([
       'Match.value(result).pipe(Match.tag("Ok", onOk), Match.exhaustive);',
@@ -90,7 +78,6 @@ ruleTester.run(
 
 ruleTester.run(
   'effect-no-manual-tagged-construction',
-  effectNoManualTaggedConstructionRule(EFFECT),
   {
     valid: cases([
       'const error = new NotFound({ id });',
@@ -115,7 +102,6 @@ ruleTester.run(
 
 ruleTester.run(
   'effect-no-manual-tagged-construction outside Effect projects',
-  effectNoManualTaggedConstructionRule(NONE),
   {
     valid: cases(['const action = { _tag: "Start" };']),
     invalid: [],
@@ -125,17 +111,17 @@ ruleTester.run(
 
 const LIBRARIES_OF_THE_RUN = 'with the libraries of the run';
 
-ruleTester.run(`effect-no-manual-error-tag ${LIBRARIES_OF_THE_RUN}`, errorTag, {
+ruleTester.run(`effect-no-manual-error-tag ${LIBRARIES_OF_THE_RUN}`, {
   valid: ['program.pipe(Effect.catchAll((error) => error._tag === "NotFound"));'],
   invalid: [],
 });
 
-ruleTester.run(`effect-no-manual-tag-comparison ${LIBRARIES_OF_THE_RUN}`, tagComparison, {
+ruleTester.run(`effect-no-manual-tag-comparison ${LIBRARIES_OF_THE_RUN}`, {
   valid: ['const missing = value._tag === "None";'],
   invalid: [],
 });
 
-ruleTester.run(`effect-no-manual-tagged-construction ${LIBRARIES_OF_THE_RUN}`, taggedConstruction, {
+ruleTester.run(`effect-no-manual-tagged-construction ${LIBRARIES_OF_THE_RUN}`, {
   valid: ['const missing = { _tag: "None" };'],
   invalid: [],
 });

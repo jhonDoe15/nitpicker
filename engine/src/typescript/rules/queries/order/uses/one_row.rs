@@ -1,5 +1,5 @@
-//! `one-row.mts`: the filter of a query compares every column of one unique key of its table with a value, and each
-//! joined table gives one row for it.
+//! The filter of a query compares every column of one unique key of its table with a value, and each joined table
+//! gives one row for it.
 use super::keys::{
     Branches, Column, Fact, Kind, Tables, UniqueKey, column_key, comparison_facts, condition_facts,
     holds_in_each_branch, id_key, unique_keys,

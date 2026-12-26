@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
-import { rule } from './react-no-random-key.mts';
 import { createReactRuleTester } from '../test-support/tester.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-key-helpers-'));
@@ -33,7 +32,7 @@ function row(prefix: string, key: string) {
 
 const tester = createReactRuleTester();
 
-tester.run('react-no-random-key through helpers', rule, {
+tester.run('react-no-random-key through helpers', {
   valid: [
     row("import { stableId } from '../shared/ids';", 'stableId(item)'),
     row("import { loggedId } from '../shared/ids';", 'loggedId(item)'),
@@ -95,7 +94,7 @@ writeFileSync(
   'const Date = fake(); export function stamped(): string { return String(new Date()); }',
 );
 
-tester.run('react-no-random-key through other helper shapes', rule, {
+tester.run('react-no-random-key through other helper shapes', {
   valid: [
     row("import { fixedDate } from '../shared/shapes';", 'fixedDate()'),
     row("import { viaMethod } from '../shared/shapes';", 'viaMethod()'),
@@ -119,7 +118,7 @@ writeFileSync(
   'export function bare(): string { return String(new Date); }',
 );
 
-tester.run('react-no-random-key through a helper reading the clock without parentheses', rule, {
+tester.run('react-no-random-key through a helper reading the clock without parentheses', {
   valid: [],
   invalid: [
     {

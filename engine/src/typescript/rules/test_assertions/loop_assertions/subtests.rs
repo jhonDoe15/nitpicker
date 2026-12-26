@@ -1,4 +1,4 @@
-//! `subtests.mts`: node:test subtests (`t.test(...)` on a test context) and the bodies a test runs.
+//! Node:test subtests (`t.test(...)` on a test context) and the bodies a test runs.
 use crate::typescript::rules::security_values::{defs, is_function_node};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;

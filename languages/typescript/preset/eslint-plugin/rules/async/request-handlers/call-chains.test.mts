@@ -3,7 +3,6 @@ import {
   reported,
   silent,
 } from '../../collections/costly-forms/forms/test-support/marked-cases.mts';
-import { rule } from '../no-sync-node-api-in-async.mts';
 
 const tester = typescriptRuleTester();
 const FS = "import { readFileSync } from 'node:fs';";
@@ -19,7 +18,7 @@ const read = {
 const TEMPLATE = "function template() { return «readFileSync('mail.html', 'utf8'); }";
 const PLAIN_TEMPLATE = TEMPLATE.replace('«', '');
 
-tester.run('no-sync-node-api-in-async: a handler that calls through functions of the file', rule, {
+tester.run('no-sync-node-api-in-async: a handler that calls through functions of the file', {
   valid: [
     silent(
       'the handler keeps what it read',

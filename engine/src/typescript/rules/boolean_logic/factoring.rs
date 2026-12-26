@@ -1,5 +1,5 @@
-//! `factorNegations` of `shared/logic/simplify/negation-factoring.mts`: an `&&`/`||` chain whose operands are all
-//! negated becomes one negation of the flipped chain, `!a && !b` as `!(a || b)`.
+//! An `&&`/`||` chain whose operands are all negated becomes one negation of the flipped chain, `!a && !b` as `!(a ||
+//! b)`.
 use super::simplify::{Applied, with_children};
 use crate::typescript::rules::logic_terms::{Term, logical, not};
 

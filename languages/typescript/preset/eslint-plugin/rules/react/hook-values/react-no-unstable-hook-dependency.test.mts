@@ -1,10 +1,9 @@
 import { createReactRuleTester } from '../test-support/tester.mts';
 import { ACTS, FRESH, invalid, valid } from './test-support/panel-cases.mts';
-import { rule } from './react-no-unstable-hook-dependency.mts';
 
 const tester = createReactRuleTester();
 
-tester.run('react-no-unstable-hook-dependency', rule, {
+tester.run('react-no-unstable-hook-dependency', {
   valid: [
     valid('function useFilters() { const s = useStatus(); return useMemo(() => ({ s }), [s]); }'),
     valid('function useFilters() { const [value] = useState({}); return value; }'),

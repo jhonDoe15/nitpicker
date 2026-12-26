@@ -1,9 +1,10 @@
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { rule as unboundedFanOut } from '../concurrency/unbounded-fan-out.mts';
-import { rule as ioInLoop } from './no-io-in-loop.mts';
-import { ruleModule } from '../../test-support/rule-tester.mts';
+import { askedRule } from '../../test-support/engine-cases/asked-rule.mts';
+
+const unboundedFanOut = askedRule('unbounded-fan-out');
+const ioInLoop = askedRule('no-io-in-loop');
 
 const linter = new Linter();
 const config: Linter.Config[] = [
@@ -11,7 +12,7 @@ const config: Linter.Config[] = [
     files: ['**/*.ts'],
     languageOptions: { parser: tseslint.parser },
     plugins: {
-      n: { rules: { 'fan-out': ruleModule(unboundedFanOut), 'io-in-loop': ruleModule(ioInLoop) } },
+      n: { rules: { 'fan-out': unboundedFanOut, 'io-in-loop': ioInLoop } },
     },
     rules: { 'n/fan-out': 'error', 'n/io-in-loop': 'error' },
   },

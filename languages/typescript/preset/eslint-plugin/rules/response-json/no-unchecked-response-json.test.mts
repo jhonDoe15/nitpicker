@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unchecked-response-json.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -47,7 +46,7 @@ const valid = [
   'async function f(url) { try { if (url) { const res = await fetch(url); return await res.json(); } } catch { return null; } }',
 ];
 
-ruleTester.run('no-unchecked-response-json', rule, {
+ruleTester.run('no-unchecked-response-json', {
   valid: cases(valid),
   invalid: invalid.map((code) => ({ code, errors: [{ messageId: 'uncheckedJson' as const }] })),
 });

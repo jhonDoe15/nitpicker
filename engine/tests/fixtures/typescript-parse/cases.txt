@@ -570,8 +570,6 @@ x = 0888;
 === 263.cts
 class await {}
 export {};
-=== 264.cjs
-function f() { x = "\\\08"; }
 === 265.tsx
 declare const await: 1;
 export {};

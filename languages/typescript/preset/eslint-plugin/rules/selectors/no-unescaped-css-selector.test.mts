@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedCases } from '../../test-support/typed-cases.mts';
-import { rule } from './no-unescaped-css-selector.mts';
 
 const tester = typescriptRuleTester();
 
@@ -9,7 +8,7 @@ function flagged(code: string, messageId = 'escapeValue') {
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-unescaped-css-selector', rule, {
+tester.run('no-unescaped-css-selector', {
   valid: [
     { code: `el.closest(\`.\${baseClass}\`);` },
     { code: `el.querySelector(\`.\${props.className}__tab\`);` },
@@ -59,7 +58,7 @@ tester.run('no-unescaped-css-selector', rule, {
 const { tester: typedTester, cleanup, typed } = typedCases('nitpicker-css-selector-');
 afterAll(cleanup);
 
-typedTester.run('no-unescaped-css-selector with types', rule, {
+typedTester.run('no-unescaped-css-selector with types', {
   valid: [
     typed('export const f = (n: number) => document.querySelector(`#${n}`);'),
     typed('export const f = (kind: "a" | "b") => document.querySelector(`.${kind}`);'),

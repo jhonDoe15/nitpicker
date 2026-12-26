@@ -3,7 +3,6 @@ import { productionPolicyConfigFor } from '../../../eslint-config/policy/product
 import { lintFixture } from '../../../failure-messages/test-support/harness.mts';
 import { defaultResolvedLayout } from '../../../layout.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './timeout-abandons-operation.mts';
 
 const REJECT_AFTER =
   'const rejectAfter = (ms: number) => new Promise<never>((_, reject) => setTimeout(reject, ms));\n';
@@ -57,7 +56,7 @@ describe('timeout race next to the HTTP timeout rule', () => {
 });
 
 const tester = typescriptRuleTester();
-tester.run('timeout-abandons-operation with HTTP clients', rule, {
+tester.run('timeout-abandons-operation with HTTP clients', {
   valid: [
     'import axios from "axios"; export const run = (url, timeout) => Promise.race([axios.get(url), timeout]);',
     'import axios from "axios"; import { rejectAfter } from "./timers.js"; export const run = (url) => Promise.race([axios.get(url, { timeout: 5 }), rejectAfter(10)]);',

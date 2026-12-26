@@ -8,7 +8,6 @@ import {
   PRELUDE,
   STORE,
 } from '../../../../../test-support/promises/kept-promise-cases.mts';
-import { rule } from '../../no-cached-rejection.mts';
 
 const { tester, typed } = namedErrorProject('nitpicker-keyed-forms-', 'keptPerKey');
 
@@ -139,7 +138,7 @@ const UNNAMED_MAKERS = [
   ),
 ];
 
-tester.run('no-cached-rejection: other forms of one promise per key', rule, {
+tester.run('no-cached-rejection: other forms of one promise per key', {
   valid: [
     ...[...REMOVED_WHERE_STORED, ...RETRIED, ...SILENT_HITS, ...SILENT_VALUES, ...SILENT_MAPS].map(
       (code) => typed(code),

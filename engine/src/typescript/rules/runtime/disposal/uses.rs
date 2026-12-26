@@ -1,4 +1,4 @@
-//! The uses after an `await` that nothing guards. Ported from `after-await-uses.mts`.
+//! The uses after an `await` that nothing guards.
 use super::flags::{is_guard_name, nodes_of};
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::nodes::{member_root, plain_callee_name};

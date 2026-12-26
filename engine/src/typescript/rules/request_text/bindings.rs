@@ -1,4 +1,4 @@
-//! `request-bindings.mts`: request text bound to a name, and the assignments that trim it again.
+//! Request text bound to a name, and the assignments that trim it again.
 use super::super::request_inputs::bindings::{
     decorator_call, decorators_of, element_name, is_from_package, parameter_name,
 };

@@ -1,4 +1,4 @@
-//! `awaiting` (`await-text.mts`): `await` before an expression, in parentheses where the code around it needs them.
+//! `await` before an expression, in parentheses where the code around it needs them.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::edits::token_char_before;
 use crate::typescript::rules::support::view::Node;

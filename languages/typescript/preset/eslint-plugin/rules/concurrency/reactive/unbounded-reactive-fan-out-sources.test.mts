@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './unbounded-reactive-fan-out.mts';
 
 const RX = 'import { from, mergeMap } from "rxjs";\n';
 const FETCH = 'mergeMap((id) => from(fetch(id)))';
@@ -22,7 +21,7 @@ function unbounded(collection: string, output: string) {
   ];
 }
 
-typescriptRuleTester().run('unbounded-reactive-fan-out sources', rule, {
+typescriptRuleTester().run('unbounded-reactive-fan-out sources', {
   valid: [],
   invalid: [
     {

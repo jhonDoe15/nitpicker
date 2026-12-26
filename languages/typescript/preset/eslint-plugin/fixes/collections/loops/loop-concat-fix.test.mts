@@ -3,7 +3,6 @@ import {
   typedCaseProject,
 } from '../../../test-support/projects/typed-ts-project.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../../rules/collections/no-accumulator-concat.mts';
 
 const header = [
   'type Row = {',
@@ -51,7 +50,7 @@ const { pushes, declines } = suggestionCases({
   suggestionId: 'pushOntoArray',
 });
 
-tester.run('no-accumulator-concat loop suggestion', rule, {
+tester.run('no-accumulator-concat loop suggestion', {
   valid: [],
   invalid: [
     pushes(
@@ -174,7 +173,7 @@ tester.run('no-accumulator-concat loop suggestion', rule, {
 
 const plain = 'let out = [];\nfor (const x of xs) {\n  out = out.concat(x.tags);\n}';
 
-typescriptRuleTester().run('no-accumulator-concat loop suggestion without types', rule, {
+typescriptRuleTester().run('no-accumulator-concat loop suggestion without types', {
   valid: [],
   invalid: [
     {

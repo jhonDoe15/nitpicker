@@ -1,9 +1,8 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../no-costly-collection-form.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-costly-collection-form: edge lookups', rule, {
+tester.run('no-costly-collection-form: edge lookups', {
   valid: [
     {
       name: 'a lodash matcher with a constant',

@@ -1,5 +1,4 @@
 import { afterAll } from 'vitest';
-import { rule } from '../../rules/concurrency/unbounded-fan-out.mts';
 import { typedProject } from './test-support/typed-project.mts';
 
 const ESM = { type: 'module', dependencies: { 'p-limit': '^6.0.0' } };
@@ -14,7 +13,7 @@ function wrapped(code: string, output: string) {
   ]);
 }
 
-project.tester.run('unbounded-fan-out: Promise.allSettled gets a per-call limiter', rule, {
+project.tester.run('unbounded-fan-out: Promise.allSettled gets a per-call limiter', {
   valid: [
     typed(
       `${IMPORT}export async function d(us: string[]) { const limit = pLimit(8); return Promise.allSettled(us.map((u) => limit(() => fetch(u)))); }`,

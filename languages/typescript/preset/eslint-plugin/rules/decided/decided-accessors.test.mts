@@ -1,9 +1,8 @@
 import { decidedTester } from './test-support/decided-tester.mts';
-import { rule } from './no-decided-condition.mts';
 
 const { tester, typed, error } = decidedTester();
 
-tester.run('no-decided-condition on accessors and getters', rule, {
+tester.run('no-decided-condition on accessors and getters', {
   valid: [
     'declare function go(): void; export function a(x: { get a(): number }) { if (x.a > 1) { return; } if (x.a > 2) { go(); } }',
     'declare function go(): void; export class B { get a(): number { return Math.random(); } f() { if (this.a > 1) { return; } if (this.a > 2) { go(); } } }',

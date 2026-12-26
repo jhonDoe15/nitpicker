@@ -1,7 +1,7 @@
-//! The process, async, lifecycle and resource rules on the engine against what their ESLint-plugin rules report for
-//! the same files. Each folder under `fixtures/typescript-runtime-rules` is named after its rule; the expected rows
-//! come from `parity/typescript-lint-expected.mts <list> <out> <rules> <options>` over all of them, with the options of
-//! `OPTIONS` for the rules that take any; the engine gets them as the settings that follow the paths on a line.
+//! The process, async, lifecycle and resource rules on the engine against what the ESLint version of the rules
+//! reported for the same files. Each folder under `fixtures/typescript-runtime-rules` is named after its rule; every
+//! rule runs on all of them, with the options of `OPTIONS` for the rules that take any; the engine gets them as the
+//! settings that follow the paths on a line.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

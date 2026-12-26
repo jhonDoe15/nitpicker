@@ -1,4 +1,4 @@
-//! `value-checks.mts`: the conditions and checking calls of a file, read once for all of its queries.
+//! The conditions and checking calls of a file, read once for all of its queries.
 use super::paths::{declaration_of, plain_text, unwrapped};
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::{callee_name, descendants};

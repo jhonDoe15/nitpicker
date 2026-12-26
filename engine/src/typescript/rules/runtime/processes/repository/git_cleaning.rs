@@ -1,4 +1,4 @@
-//! `git-cleaning.mts`: whether the environment of one call, or of the whole process, loses git's variables.
+//! Whether the environment of one call, or of the whole process, loses git's variables.
 use super::no_inherited_git_environment::is_process_member;
 use crate::git_commands::{is_cleaning_name, names_git_variables};
 use crate::typescript::rules::fan_out::resolve::{Env, name_of};

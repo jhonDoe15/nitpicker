@@ -1,6 +1,6 @@
-//! `setFix` (`costly-forms/fixes/set/set-fix.mts`): a `const` empty array with an element type becomes a
-//! `Set`, its guarded `push` calls `add`, its `includes` tests `has`, its `length` `size` and its final return a copy.
-//! A strict test (`some` or `indexOf`) needs the element type to exclude `NaN`.
+//! A `const` empty array with an element type becomes a `Set`, its guarded `push` calls `add`, its `includes` tests
+//! `has`, its `length` `size` and its final return a copy. A strict test (`some` or `indexOf`) needs the element type
+//! to exclude `NaN`.
 mod guards;
 mod membership;
 

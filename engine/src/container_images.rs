@@ -106,13 +106,10 @@ mod tests {
     }
 
     #[test]
-    fn the_java_and_eslint_rules_carry_the_same_list() {
+    fn the_java_rule_carries_the_same_list() {
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
         let read = |path: &str| std::fs::read_to_string(format!("{root}/{path}")).expect(path);
         let xpath = read("languages/java/gradle/rulesets/pmd-test-ruleset/MovingImageInTest.xml");
         assert!(xpath.contains(&format!("({})'", PUBLISHED.join("|").replace('.', "\\."))));
-        let eslint = read("languages/typescript/preset/eslint-plugin/rules/test-runtime/images/published-images.mts");
-        let listed: Vec<&str> = eslint.split('\'').skip(1).step_by(2).collect();
-        assert_eq!(listed, PUBLISHED);
     }
 }

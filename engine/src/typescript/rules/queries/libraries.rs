@@ -1,5 +1,5 @@
-//! `chain-libraries.mts`: the query builder libraries a file imports and the library a chain of steps builds
-//! with, known by the imports, the names of the steps or the type of the chain's root.
+//! The query builder libraries a file imports and the library a chain of steps builds with, known by the imports, the
+//! names of the steps or the type of the chain's root.
 use crate::typescript::rules::database::modules::ModuleScope;
 use crate::typescript::rules::security_values::{last_name, string_value, unwrapped};
 use crate::typescript::rules::support::view::Node;

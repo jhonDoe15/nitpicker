@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-dropped-delegate-result.mts';
 
 const tester = typescriptRuleTester();
 const errors = [{ messageId: 'droppedDelegateResult' as const }];
@@ -12,7 +11,7 @@ const MONGOOSE = [
   '};',
 ].join('\n');
 
-tester.run('no-dropped-delegate-result', rule, {
+tester.run('no-dropped-delegate-result', {
   valid: [
     'Document.prototype.update = function update() { return this.constructor.update.apply(this.constructor, []); };',
     'class A { update(x) { return this.delegate.update(x); } }',
@@ -71,7 +70,7 @@ tester.run('no-dropped-delegate-result', rule, {
   ],
 });
 
-tester.run('no-dropped-delegate-result without types skips library mutators', rule, {
+tester.run('no-dropped-delegate-result without types skips library mutators', {
   valid: [
     'class Stack { push(item) { this.items.push(item); } }',
     'class Stack<T> { private items: T[] = []; push(item: T) { this.items.push(item); } }',
@@ -86,7 +85,7 @@ tester.run('no-dropped-delegate-result without types skips library mutators', ru
   ],
 });
 
-tester.run('no-dropped-delegate-result with computed and unusual bindings', rule, {
+tester.run('no-dropped-delegate-result with computed and unusual bindings', {
   valid: [
     'class A { update(x) { this.delegate[update](x); } }',
     'class A { update(x) { this.delegate[0](x); } }',

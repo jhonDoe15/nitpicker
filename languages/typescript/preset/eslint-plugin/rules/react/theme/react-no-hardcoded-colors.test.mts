@@ -1,6 +1,5 @@
 import { configuredRuleTester } from '../../../test-support/rule-tester.mts';
 import tseslint from 'typescript-eslint';
-import { rule as reactNoHardcodedColors } from './react-no-hardcoded-colors.mts';
 
 const tester = configuredRuleTester({
   languageOptions: {
@@ -223,7 +222,7 @@ const otherExtensions = ['geometry.ts', 'geometry.mts', 'geometry.js', 'geometry
     ),
 );
 
-tester.run('react-no-hardcoded-colors', reactNoHardcodedColors, {
+tester.run('react-no-hardcoded-colors', {
   valid: [
     ...valid,
     ...["export const fill = { fill: 'red', color: 'black' };", "export const hash = '#add';"].map(
@@ -248,7 +247,7 @@ tester.run('react-no-hardcoded-colors', reactNoHardcodedColors, {
   ],
 });
 
-tester.run('react-no-hardcoded-colors outside a style position', reactNoHardcodedColors, {
+tester.run('react-no-hardcoded-colors outside a style position', {
   valid: [
     "const byColor = { '#bada55': 1 };",
     'const a = <a href="#bada55">x</a>;',
@@ -260,7 +259,7 @@ tester.run('react-no-hardcoded-colors outside a style position', reactNoHardcode
   invalid: invalid([['const a = css`color: #bada55; content: "\\u";`;', '#bada55']]),
 });
 
-tester.run('react-no-hardcoded-colors: an object inside a key', reactNoHardcodedColors, {
+tester.run('react-no-hardcoded-colors: an object inside a key', {
   valid: [
     {
       filename: component,
@@ -270,7 +269,7 @@ tester.run('react-no-hardcoded-colors: an object inside a key', reactNoHardcoded
   invalid: [],
 });
 
-tester.run('react-no-hardcoded-colors: a style function of the class', reactNoHardcodedColors, {
+tester.run('react-no-hardcoded-colors: a style function of the class', {
   valid: [{ filename: component, code: 'this.css({ color: "red" });' }],
   invalid: [],
 });

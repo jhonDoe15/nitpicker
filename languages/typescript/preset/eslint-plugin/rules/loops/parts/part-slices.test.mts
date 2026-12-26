@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 import { IO_PACKAGES } from '../../../test-support/projects/io-packages.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 
@@ -140,7 +139,7 @@ const cased = ([name, code]: Row) => ({
   ...typed(`${HEADER}\nexport async function run() { ${code} }`),
 });
 
-tester.run('no-io-in-loop with a part cut from a list', ioInLoop, {
+tester.run('no-io-in-loop with a part cut from a list', {
   valid: SILENT.map(cased),
   invalid: REPORTED.map(([name, code, messageId]) => ({
     ...cased([name, code]),

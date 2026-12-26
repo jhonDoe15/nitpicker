@@ -1,5 +1,5 @@
-//! `port-exemptions.mts`: fixed ports a test means to use, because it expects the start to fail, its title is
-//! about a taken port, or it replaces `listen` with a double.
+//! Fixed ports a test means to use, because it expects the start to fail, its title is about a taken port, or it
+//! replaces `listen` with a double.
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::all_nodes;
 use crate::typescript::rules::test_checks::is_expect_call;

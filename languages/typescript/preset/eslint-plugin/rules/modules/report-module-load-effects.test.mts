@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { configuredRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './report-module-load-effects.mts';
+import { ruleMessages } from '../../test-support/engine-cases/asked-rule.mts';
 
 const tester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
 });
 const filename = '/repo/src/main/main.js';
 
-tester.run('report-module-load-effects for style and asset imports', rule, {
+tester.run('report-module-load-effects for style and asset imports', {
   valid: [
     "import './index.css';",
     "import './theme.scss';",
@@ -30,7 +30,7 @@ tester.run('report-module-load-effects for style and asset imports', rule, {
   ].map((code) => ({ filename, code, errors: [{ messageId: 'sideEffectImport' }] })),
 });
 
-tester.run('report-module-load-effects for test setup files', rule, {
+tester.run('report-module-load-effects for test setup files', {
   valid: [
     '/repo/src/setupTests.ts',
     '/repo/plugins/catalog/src/setup-tests.tsx',
@@ -67,7 +67,7 @@ describe('module-load messages name the entry point exception', () => {
       " Move the work into a function that the app entry calls. The entry (the module script in Vite's " +
       'index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry ' +
       'file, list it under `layout.entryPoints` in nitpicker.config.json.';
-    expect(rule.meta.messages).toEqual({
+    expect(ruleMessages('report-module-load-effects')).toEqual({
       sideEffectImport: `Side-effect-only import executes code during module loading.${hint}`,
       staticBlock: 'Static initialization block executes during module loading.',
       topLevelAwait: `Top-level await delays and executes work during module loading.${hint}`,
@@ -83,7 +83,7 @@ const script = '/repo/scripts/report.mjs';
 const urlImport = "import { pathToFileURL } from 'node:url';";
 const control = [{ messageId: 'topLevelControl' }];
 
-tester.run('report-module-load-effects for main guards', rule, {
+tester.run('report-module-load-effects for main guards', {
   valid: [
     'if (import.meta.main) { await main(process.argv.slice(2)); }',
     `${urlImport} if (import.meta.url === pathToFileURL(process.argv[1]).href) { await run(); }`,
@@ -185,7 +185,7 @@ tester.run('report-module-load-effects for main guards', rule, {
 
 const commonJs = { filename: '/repo/lib/config.js', options: [{ commonJsExports: true }] };
 
-tester.run('report-module-load-effects with CommonJS export assignments allowed', rule, {
+tester.run('report-module-load-effects with CommonJS export assignments allowed', {
   valid: [
     'module.exports = value;',
     'module.exports.name = value;',

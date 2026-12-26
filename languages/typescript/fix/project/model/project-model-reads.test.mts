@@ -77,11 +77,11 @@ describe('a project read from memory', () => {
     ]);
   });
 
-  it('lints a file it cannot read as empty', () => {
+  it('lints no file it cannot read', () => {
     const messages = inMemory(FILES, (project) =>
-      lintRule(project, 'src/gone.ts', { ruleId: 'no-forwarding-wrapper' }),
+      lintRule(project, ['src/gone.ts'], { ruleId: 'no-forwarding-wrapper' }),
     );
 
-    expect(messages).toEqual([]);
+    expect(messages).toEqual(new Map());
   });
 });

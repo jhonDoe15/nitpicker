@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-depth-only-worklist.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'depthOnly' as const }] };
 }
 
-tester.run('no-depth-only-worklist', rule, {
+tester.run('no-depth-only-worklist', {
   valid: [
     'export function reach(node) { const expanded = new Set(); const pending = [{ node, depth: 0 }]; for (const item of pending) { if (item.depth > 8 || expanded.has(item.node)) continue; expanded.add(item.node); pending.push(...childrenOf(item.node).map((child) => ({ node: child, depth: item.depth + 1 }))); } }',
     'export function reach(node) { const pending = [{ node, depth: 0 }]; for (const item of pending) { if (item.depth > 8) continue; pending.push({ node: next(item.node), depth: item.depth + 1 }); } }',

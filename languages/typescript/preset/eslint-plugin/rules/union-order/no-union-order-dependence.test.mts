@@ -1,5 +1,4 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-union-order-dependence.mts';
 
 const TYPESCRIPT = [
   'export interface Symbol { name: string }',
@@ -36,7 +35,7 @@ function source(body: string): string {
   return `${HEADER}\nexport function run(): void {\n${body}\n}\n`;
 }
 
-tester.run('no-union-order-dependence', rule, {
+tester.run('no-union-order-dependence', {
   valid: [
     'use(config.types[0]); use(config.types.find((entry) => entry.length > 0));',
     'use(union.types.some((member) => checker.isArrayType(member)));',
@@ -106,7 +105,7 @@ tester.run('no-union-order-dependence', rule, {
     ),
 });
 
-tester.run('no-union-order-dependence on reads that cannot depend on the order', rule, {
+tester.run('no-union-order-dependence on reads that cannot depend on the order', {
   valid: [
     'use(new Set(union.types.flatMap((member) => member.getProperties())));',
     'use(Object.keys(union.types.flatMap((member) => member.getProperties())));',

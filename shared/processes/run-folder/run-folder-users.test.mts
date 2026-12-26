@@ -26,10 +26,6 @@ const HOLDS_SOCKETS = [
   'languages/java/builds/host/gradle/gradle-hosts.mts',
   'shared/processes/sockets/local-socket.mts',
 ];
-const NAMES_IT_IN_A_MESSAGE = [
-  'languages/typescript/preset/eslint-plugin/rules/test-runtime/temp-paths/no-shared-temp-path-in-tests.mts',
-  'languages/typescript/preset/eslint-plugin/rules/unique-names/no-time-only-unique-name.mts',
-];
 const OUTSIDE_A_RUN = [
   'core/command/fix/verify-analysis.mts',
   'core/conventions/style-snapshot.mts',
@@ -53,6 +49,6 @@ it('has every analyzer make its temporary folders in the folder of the run', () 
   );
 
   expect(users.toSorted()).toEqual(
-    [...IN_THE_PARENT, ...HOLDS_SOCKETS, ...NAMES_IT_IN_A_MESSAGE, ...OUTSIDE_A_RUN].toSorted(),
+    [...IN_THE_PARENT, ...HOLDS_SOCKETS, ...OUTSIDE_A_RUN].toSorted(),
   );
 });

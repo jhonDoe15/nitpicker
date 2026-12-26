@@ -1,26 +1,19 @@
-import { LOGIC_POLICY_FILES } from '../eslint-config/logic/logic-policy-files.mts';
-import { IO_POLICY_FILES } from '../eslint-plugin/rules/support/io-policy-files.mts';
-import { REQUEST_TEXT_POLICY_FILES } from '../eslint-plugin/rules/request-text/request-text-policy-files.mts';
-import { COLLECTION_POLICY_FILES } from '../eslint-plugin/rules/collections/collection-policy-files.mts';
 import { ARCHITECTURE_CONFIG, POLICY_TYPESCRIPT_CONFIG } from '../dependency-graph/cruise.mts';
-import { HTTP_VALUE_POLICY_FILES } from '../eslint-plugin/rules/http-values/origins/http-policy-files.mts';
+import { RULE_AREAS } from '../eslint-plugin/rule-data/rule-areas.mts';
 import { PROJECT_TOOL_FILES } from '../project-tools/project-config-files.mts';
-import { QUERY_RULE_FILES } from '../../../../shared/rules/queries/query-rule-files.mts';
-import { LIFECYCLE_POLICY_FILES } from './lifecycles/lifecycle-policy-files.mts';
-import { RULE_BACKED_MEASURE_FILES } from '../../conventions/measures/parsing/rule-backed-measures.mts';
-import { PLUGIN_RULE_FILES } from './plugin-rules/plugin-rule-files.mts';
 
 export const JAVASCRIPT_PRESET_FILE = 'languages/javascript/preset/javascript-preset.mjs';
 
+const PLUGIN = 'languages/typescript/preset/eslint-plugin';
+
+/** What our own ESLint rules load: a stored result is dropped when one of these changes. */
+export const PLUGIN_FILES = [
+  `${PLUGIN}/index.mjs`,
+  ...RULE_AREAS.map((area) => `${PLUGIN}/rule-data/${area}.json`),
+];
+
 export const POLICY_FILES = [
-  ...QUERY_RULE_FILES,
-  ...RULE_BACKED_MEASURE_FILES,
-  ...LOGIC_POLICY_FILES,
-  ...COLLECTION_POLICY_FILES,
-  ...REQUEST_TEXT_POLICY_FILES,
-  ...IO_POLICY_FILES,
-  ...HTTP_VALUE_POLICY_FILES,
-  ...LIFECYCLE_POLICY_FILES,
+  ...PLUGIN_FILES,
   'shared/test-timeouts/resolve.mjs',
   'shared/paths/glob.mjs',
   'shared/head-policy.mjs',
@@ -31,7 +24,6 @@ export const POLICY_FILES = [
   'languages/typescript/preset/layout.mjs',
   'languages/typescript/preset/head-policy.mjs',
   JAVASCRIPT_PRESET_FILE,
-  'languages/javascript/preset/documentation/jsdoc.mjs',
   'languages/javascript/preset/eslint-dialect.mjs',
   'languages/typescript/preset/eslint-config/concurrency/atomic-updates.mjs',
   'languages/typescript/preset/eslint-config/exceptions.mjs',
@@ -54,9 +46,7 @@ export const POLICY_FILES = [
   'languages/typescript/preset/eslint-config/server/server-scope.mjs',
   'languages/typescript/preset/libraries/file-libraries.mjs',
   'languages/typescript/preset/libraries/logger-libraries.mjs',
-  'languages/typescript/preset/libraries/module-bindings.mjs',
   'languages/typescript/preset/libraries/project-libraries.mjs',
-  'languages/typescript/preset/libraries/schema-calls.mjs',
   'languages/typescript/preset/libraries/validation-libraries.mjs',
   'languages/typescript/preset/eslint-config/i18n/i18n-engine.mjs',
   'languages/typescript/preset/eslint-config/i18n/i18n-filters.mjs',
@@ -67,7 +57,6 @@ export const POLICY_FILES = [
   'languages/typescript/preset/eslint-config/react/react-rules.mjs',
   'languages/typescript/preset/eslint-config/react/react-scope.mjs',
   'languages/typescript/preset/eslint-config/rule-hints.mjs',
-  ...PLUGIN_RULE_FILES,
 ];
 
 export const DEPENDENCY_GRAPH_FILES = [

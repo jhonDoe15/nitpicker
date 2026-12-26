@@ -1,9 +1,8 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-accumulator-concat.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-accumulator-concat: what the second review found', rule, {
+tester.run('no-accumulator-concat: what the second review found', {
   valid: [
     {
       name: 'field cut in a method',

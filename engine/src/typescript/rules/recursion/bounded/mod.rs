@@ -1,4 +1,4 @@
-//! Cycles of calls that count a parameter up and leave at a fixed limit: `recursion/bounded-cycles.mts`.
+//! Cycles of calls that count a parameter up and leave at a fixed limit.
 mod limit;
 
 use super::no_self_recursion::{Edge, reachable_from};

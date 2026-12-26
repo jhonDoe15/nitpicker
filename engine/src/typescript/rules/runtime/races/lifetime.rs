@@ -1,4 +1,4 @@
-//! `operation-lifetime.mts`: whether an operation is given, closes over or is cleaned up with a cancellation.
+//! Whether an operation is given, closes over or is cleaned up with a cancellation.
 use super::entries::settlement_chain;
 use super::syntax::{global_member_call, nodes_in};
 use crate::typescript::rules::fan_out::resolve::Env;

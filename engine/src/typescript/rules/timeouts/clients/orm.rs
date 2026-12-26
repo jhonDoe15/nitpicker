@@ -1,5 +1,5 @@
-//! `orm-timeouts.mts`: TypeORM, Sequelize and Knex options for Postgres, and Sequelize built from a Postgres URL,
-//! judged for a statement timeout.
+//! TypeORM, Sequelize and Knex options for Postgres, and Sequelize built from a Postgres URL, judged for a statement
+//! timeout.
 use super::Timeout;
 use super::options::{
     Options, State, carries_timeout, either, options_of, postgres_options_state, references_of_declared, text_of,

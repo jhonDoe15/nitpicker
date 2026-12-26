@@ -1,4 +1,4 @@
-//! `guarding-wrappers.mts`: whether a function runs a callback it is given only inside a `try` that handles it.
+//! Whether a function runs a callback it is given only inside a `try` that handles it.
 use crate::typescript::resolve::{Modules, with_side_parsed};
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::nodes::{every_node, key_name};

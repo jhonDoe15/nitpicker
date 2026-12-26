@@ -1,9 +1,7 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { noDroppedLogArgumentsRule, rule } from './no-dropped-log-arguments.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/service.ts';
-const withPino = noDroppedLogArgumentsRule({ validation: [], logger: ['pino'] });
 
 const PINO = "import pino from 'pino';\nconst log = pino();\n";
 const BUNYAN = "import bunyan from 'bunyan';\nconst log = bunyan.createLogger({ name: 'app' });\n";
@@ -15,7 +13,6 @@ function dropped(values: string, library = 'pino') {
 
 tester.run(
   'no-dropped-log-arguments for pino',
-  withPino,
   {
     valid: [
       "log.info({ config }, 'loaded config');",
@@ -57,7 +54,6 @@ tester.run(
 
 tester.run(
   'no-dropped-log-arguments for pino placeholders without values',
-  withPino,
   {
     valid: [],
     invalid: [
@@ -85,7 +81,6 @@ tester.run(
 
 tester.run(
   'no-dropped-log-arguments for pino factories and children',
-  withPino,
   {
     valid: [
       "const log = require('pino')();\nlog.info({ config }, 'loaded config');",
@@ -109,7 +104,6 @@ tester.run(
 
 tester.run(
   'no-dropped-log-arguments for bunyan',
-  noDroppedLogArgumentsRule({ validation: [], logger: ['bunyan'] }),
   {
     valid: [
       "log.info({ config }, 'loaded config');",
@@ -135,7 +129,6 @@ tester.run(
 
 tester.run(
   'no-dropped-log-arguments without a logger library',
-  noDroppedLogArgumentsRule({ validation: [], logger: ['log4js'] }),
   {
     valid: [{ filename, code: `${PINO}log.info('loaded config', config);` }],
     invalid: [],
@@ -143,7 +136,6 @@ tester.run(
   { libraries: { validation: [], logger: ['log4js'] } },
 );
 
-const withWinston = noDroppedLogArgumentsRule({ validation: [], logger: ['winston'] });
 const PLAIN = `${WINSTON}const logger = winston.createLogger({ transports: [new winston.transports.Console()] });\n`;
 const SPLAT = `${WINSTON}const { format } = winston;\nconst logger = winston.createLogger({\n  format: format.combine(format.splat(), format.json()),\n});\n`;
 
@@ -156,7 +148,6 @@ function extraDropped(values: string) {
 
 tester.run(
   'no-dropped-log-arguments for winston',
-  withWinston,
   {
     valid: [
       `${SPLAT}logger.info('loaded %s', 'x');`,
@@ -229,9 +220,7 @@ tester.run(
   { libraries: { validation: [], logger: ['winston'] } },
 );
 
-const withoutLogger = noDroppedLogArgumentsRule(undefined);
-
-tester.run('no-dropped-log-arguments without a logger library', withoutLogger, {
+tester.run('no-dropped-log-arguments without a logger library', {
   valid: [{ filename, code: `${PINO}log.info('loaded config', config);` }],
   invalid: [],
 });
@@ -241,7 +230,6 @@ const loggerFrom = (options: string) =>
 
 tester.run(
   'no-dropped-log-arguments with unusual winston options',
-  withWinston,
   {
     valid: [
       loggerFrom('{ format: chosen ? first : second }'),
@@ -269,7 +257,6 @@ tester.run(
 
 tester.run(
   'no-dropped-log-arguments through picked factories',
-  withWinston,
   {
     valid: [
       `${WINSTON}const [build] = winston;\nconst logger = build();\nlogger.info('loaded %s', 'x');`,
@@ -288,7 +275,6 @@ tester.run(
 
 tester.run(
   'no-dropped-log-arguments for a pino call without arguments',
-  withPino,
   {
     valid: [{ filename, code: `${PINO}log.info();` }],
     invalid: [],
@@ -298,7 +284,6 @@ tester.run(
 
 tester.run(
   'no-dropped-log-arguments: loggers of other packages',
-  withPino,
   {
     valid: [
       {
@@ -311,7 +296,7 @@ tester.run(
   { libraries: { validation: [], logger: ['pino'] } },
 );
 
-tester.run('no-dropped-log-arguments with the libraries of the run', rule, {
+tester.run('no-dropped-log-arguments with the libraries of the run', {
   valid: ["console.log('loaded config', config);"],
   invalid: [],
 });

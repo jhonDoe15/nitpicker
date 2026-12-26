@@ -6,6 +6,7 @@ import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { compareFindings } from './test-support/finding-comparison.mts';
 import { nitpickerRules } from '../../preset/eslint-plugin/index.mts';
+import { verifyOnEngine } from '../../preset/eslint-plugin/test-support/engine-cases/asked-lint.mts';
 import { normalizeEslintResults } from './normalize.mts';
 
 const RULE = 'nitpicker/no-unused-dom-environment';
@@ -13,10 +14,7 @@ const directive = ['@vitest', 'environment'].join('-');
 const logic = "it('adds', () => { expect(1 + 1).toBe(2); });\n";
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-dom-fingerprint-')));
 const linter = new Linter({ cwd: root });
-const verifier: {
-  verify(code: string, config: unknown, options: { readonly filename: string }): unknown;
-} = linter;
-const config = [
+const config: Linter.Config[] = [
   {
     files: ['**/*.ts'],
     languageOptions: { parser: tseslint.parser },
@@ -33,7 +31,7 @@ function findingFor(name: string, code: string) {
   const filePath = path.join(root, 'src', name);
   mkdirSync(path.dirname(filePath), { recursive: true });
   writeFileSync(filePath, code);
-  const messages = verifier.verify(code, config, { filename: filePath });
+  const messages = verifyOnEngine(linter, { code, config, filename: filePath });
   return normalizeEslintResults({
     value: [{ filePath, messages }],
     projectRoot: root,

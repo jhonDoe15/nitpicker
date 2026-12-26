@@ -1,5 +1,5 @@
 //! `no-collected-stream-rows`: every item of a stream, generator or cursor pushed into one array that is used only
-//! after the loop. Ported from `no-collected-stream-rows.mts`.
+//! after the loop.
 use super::sources::{is_array_literal, is_stream_source, unwrapped};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;

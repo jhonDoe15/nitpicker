@@ -3,8 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule as spreadRule } from '../../../no-accumulating-spread.mts';
-import { rule } from '../../no-costly-collection-form.mts';
 
 const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-passed-lists-'));
 const filename = path.join(folder, 'orders.ts');
@@ -196,7 +194,7 @@ const REPORTED = [
   ),
 ];
 
-typescriptRuleTester().run('no-costly-collection-form on lists from elsewhere', rule, {
+typescriptRuleTester().run('no-costly-collection-form on lists from elsewhere', {
   valid: SILENT.map((code) => ({ code, filename })),
   invalid: REPORTED.map((code) => ({
     code,
@@ -209,7 +207,7 @@ function climbed(list: string): string {
   return `export function keysOf(node: Node) { const nodes = ${list}; let keys = []; for (const parent of nodes.slice(1)) { keys = step(keys, parent); } return keys; }\nfunction step(keys: string[], parent: Node) { return [parent.name, ...keys]; }`;
 }
 
-typescriptRuleTester().run('no-accumulating-spread on a climb to the parents', spreadRule, {
+typescriptRuleTester().run('no-accumulating-spread on a climb to the parents', {
   valid: [
     climbed('chainOf(node, (each) => each.parent)'),
     climbed('climb(node, (each) => (each.isRoot ? undefined : each.parent))'),

@@ -1,4 +1,4 @@
-//! `key-loops.mts`: loops that run once per key, and collections changed inside a part of the code.
+//! Loops that run once per key, and collections changed inside a part of the code.
 use crate::typescript::rules::repeated_runs::invariance::{Repeat, RepeatKind};
 use crate::typescript::rules::repeated_runs::{called_member, member_name, some_node};
 use crate::typescript::rules::repeated_work::{plain, text_of};

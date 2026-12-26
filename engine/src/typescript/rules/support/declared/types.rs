@@ -1,5 +1,4 @@
-//! `analysis/imported/declared-types.mts`: the members of the type an expression is declared with, in this file or in
-//! the ones it imports from.
+//! The members of the type an expression is declared with, in this file or in the ones it imports from.
 use super::members::{Step, is_const_assertion, key_of, member_step, property_value};
 use super::{Declared, Module, declaration_of, namespace_import};
 use crate::typescript::rules::signatures::name_of;

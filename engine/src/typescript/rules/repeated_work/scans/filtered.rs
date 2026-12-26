@@ -1,4 +1,4 @@
-//! `filtered-lists.mts`: which of two lists paired by position was filtered on one side only.
+//! Which of two lists paired by position was filtered on one side only.
 pub mod aligned;
 
 use super::guards::facts::leaves;

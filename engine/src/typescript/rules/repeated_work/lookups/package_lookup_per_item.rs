@@ -1,5 +1,5 @@
 //! `no-package-lookup-per-item`: an installed package or module file looked up again for every item, with inputs that
-//! do not change. Ported from `no-package-lookup-per-item.mts`.
+//! do not change.
 use super::package_lookups::{is_package_lookup, lookup_inputs};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;

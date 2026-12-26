@@ -1,5 +1,4 @@
-//! `no-negative-count`: a subtraction passed to `repeat` or `Array` without a non-negative guard. Ported from
-//! `no-negative-count.mts`.
+//! `no-negative-count`: a subtraction passed to `repeat` or `Array` without a non-negative guard.
 use super::guard::{
     escape_text, fill, leaves, math_method_of, own_initializer, regex_test, sole_initializer, text_of, unwrap,
 };

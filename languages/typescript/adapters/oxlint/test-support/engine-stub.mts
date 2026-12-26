@@ -70,12 +70,12 @@ export async function reportedLines(
     projectConfigPath: undefined,
     environment: {
       ...environment,
-      NITPICKER_ENGINE: engine,
+      ...(engine === 'off' ? {} : { NITPICKER_ENGINE: engine }),
       NITPICKER_DIFF_ESLINT_POLICY_CONFIG: path.join(root, 'policy.mjs'),
       NITPICKER_DIFF_ESLINT_PROJECT_ROOT: root,
     },
     runEslintCli: () => Promise.resolve([]),
-    ...(engine === 'off' ? { parityOracle: 'javascript-rules' as const } : {}),
+    ...(engine === 'off' ? { parityOracle: 'original-plugins' as const } : {}),
   });
   return results.flatMap(({ filePath, messages }) =>
     messages.flatMap((message) => line(path.basename(filePath), message) ?? []),

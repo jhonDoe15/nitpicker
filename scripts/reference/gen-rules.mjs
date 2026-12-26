@@ -1,12 +1,11 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { eslintRegistrySources } from './eslint-registry.mjs';
 import { KOTLIN_SCAN_REGISTRY, kotlinScanRegistrySource } from './kotlin-scan-registry.mjs';
 import { pmdRulesetSources } from './pmd-rulesets.mjs';
 import { DATA_FLAG, generate, requireTypeStripping } from './rule-meta/run-mode.mjs';
 import { RUFF_OPTION, refreshSnapshots } from './refresh/snapshots.mjs';
-import { removeStaleParts, writeGenerated } from './refresh/write-generated.mjs';
+import { writeGenerated } from './refresh/write-generated.mjs';
 import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '../..');
@@ -64,7 +63,7 @@ export function reportStale(registry, reference, stderr) {
 }
 
 /**
- * Regenerates the plugin rule map, the Kotlin scan module list, the PMD rulesets, the ESLint
+ * Regenerates the Kotlin scan module list, the PMD rulesets, the ESLint
  * inventory, the data files and the uncommitted pages. `--check` lists stale registries and data
  * files, `--data` writes only the data files. `--refresh-ruff[=<path>]` and `--refresh-jvm` first
  * rewrite the ruff snapshot and the texts of the pinned JVM tools.
@@ -76,13 +75,11 @@ export async function main(options, { stderr }) {
   }
   return generate(options, {
     registry: async () => [
-      ...(await eslintRegistrySources(repositoryRoot)),
       [KOTLIN_SCAN_REGISTRY, await kotlinScanRegistrySource(repositoryRoot)],
       ...pmdRulesetSources(repositoryRoot),
     ],
     ruleMeta: ruleMetaEntries,
     writeRegistry(registry) {
-      removeStaleParts(repositoryRoot, registry);
       writeGenerated(repositoryRoot, registry);
     },
     reference: referenceModule,

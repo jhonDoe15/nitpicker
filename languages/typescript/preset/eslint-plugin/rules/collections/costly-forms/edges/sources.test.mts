@@ -1,10 +1,9 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../no-costly-collection-form.mts';
 import { silent } from '../forms/test-support/marked-cases.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-costly-collection-form: edge sources', rule, {
+tester.run('no-costly-collection-form: edge sources', {
   valid: [
     {
       name: 'a list handed to a constructor',
@@ -67,7 +66,7 @@ u.id === r.id)); }`,
   ],
 });
 
-tester.run('no-costly-collection-form: lists written out in the file', rule, {
+tester.run('no-costly-collection-form: lists written out in the file', {
   valid: [
     silent(
       'the values of a constant object',

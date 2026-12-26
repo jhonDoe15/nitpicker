@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-slash-only-redirect-guard.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string, messageId: 'slashOnly' | 'pathname' = 'slashOnly'
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-slash-only-redirect-guard', rule, {
+tester.run('no-slash-only-redirect-guard', {
   valid: [
     'function safe(callbackUrl) { if (callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")) { ' +
       'return callbackUrl; } return "/"; }',
@@ -84,7 +83,7 @@ tester.run('no-slash-only-redirect-guard', rule, {
   ],
 });
 
-tester.run('no-slash-only-redirect-guard: test() on something else than a pattern', rule, {
+tester.run('no-slash-only-redirect-guard: test() on something else than a pattern', {
   valid: ['function safe(url) { if ("/".test(url)) { return redirect(url); } return "/"; }'],
   invalid: [],
 });

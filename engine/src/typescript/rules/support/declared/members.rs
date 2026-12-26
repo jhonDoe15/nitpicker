@@ -1,4 +1,4 @@
-//! `analysis/imported/member-steps.mts`: the members an expression goes through, and the values of an object literal.
+//! The members an expression goes through, and the values of an object literal.
 use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::view::{Node, Value};
 use std::borrow::Cow;

@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typedCases, type CaseError } from '../../test-support/typed-cases.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-presence-truthiness.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-presence-');
 afterAll(cleanup);
@@ -15,7 +14,7 @@ function error(messageId: string, data: Record<string, string>, evidence: string
   return { messageId, data: { ...data, evidence } };
 }
 
-tester.run('no-presence-truthiness', rule, {
+tester.run('no-presence-truthiness', {
   valid: [
     'export function f(x: string) { return x ? x.length : 0; }',
     'export function f(x: boolean) { return x ? 1 : 2; }',
@@ -123,7 +122,7 @@ tester.run('no-presence-truthiness', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-presence-truthiness without types', rule, {
+typescriptRuleTester().run('no-presence-truthiness without types', {
   valid: ['export function f(x) { return x || "none"; }'],
   invalid: [],
 });

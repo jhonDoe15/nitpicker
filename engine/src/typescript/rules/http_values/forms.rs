@@ -1,5 +1,5 @@
-//! `header-forms.mts` of the ESLint plugin: header values compared by exact case, structured headers split by hand,
-//! request header names looked up with capitals, cookie prefixes and file extensions matched by exact case.
+//! Header values compared by exact case, structured headers split by hand, request header names looked up with
+//! capitals, cookie prefixes and file extensions matched by exact case.
 use super::origins::{
     Origin, case_insensitive_header, header_of, init_of, is_structured, name_of, origin_of, request_like,
 };

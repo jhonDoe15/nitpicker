@@ -1,5 +1,4 @@
-//! `no-wasted-collection-step`: collection and promise steps that copy for nothing or walk the data twice. Ported from
-//! `no-wasted-collection-step.mts`.
+//! `no-wasted-collection-step`: collection and promise steps that copy for nothing or walk the data twice.
 mod array_steps;
 mod length_check;
 mod promises;

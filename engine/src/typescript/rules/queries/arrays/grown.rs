@@ -1,4 +1,4 @@
-//! `arrays/grown-lists.mts`: what `push`, `unshift`, `splice` and a set's `add` put into a list after it was made.
+//! What `push`, `unshift`, `splice` and a set's `add` put into a list after it was made.
 use crate::typescript::rules::queries::chains::next_step;
 use crate::typescript::rules::queries::in_memory::result_uses::outer_of;
 use crate::typescript::rules::security_values::{defs, is_function_node, member_name, unwrapped};

@@ -1,5 +1,5 @@
-//! `drain-loops.mts`: a tested loop that reads a page of rows until the page comes back empty (`take` or
-//! `limit` in the query, the loop leaving on `!rows.length`), and the calls that pass that page on.
+//! A tested loop that reads a page of rows until the page comes back empty (`take` or `limit` in the query, the loop
+//! leaving on `!rows.length`), and the calls that pass that page on.
 use super::bounded::counted::counted_pages::is_counted_page;
 use super::bounded::numbered_pages::numbered_page_names;
 use super::bounded::page_reads::{result_target, takes_page};

@@ -6,7 +6,7 @@ import { RULE_META_FILE, ruleMetaSource, withoutRoots } from './rule-meta.mts';
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
 
 describe("the lint policy registry's data", () => {
-  it('is what the installed plugins and the nitpicker rule modules hold now', async () => {
+  it('is what the installed plugins hold now', async () => {
     const committed = readFileSync(path.join(REPOSITORY_ROOT, RULE_META_FILE), 'utf8');
 
     expect(committed).toBe(await ruleMetaSource(REPOSITORY_ROOT));

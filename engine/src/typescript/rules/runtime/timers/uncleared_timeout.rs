@@ -1,5 +1,4 @@
-//! `no-uncleared-timeout`: a `setTimeout` started per call or per event whose handle is dropped. Ported from
-//! `no-uncleared-timeout.mts`.
+//! `no-uncleared-timeout`: a `setTimeout` started per call or per event whose handle is dropped.
 use super::contexts::{
     abandons_promise_timer, clears_timeouts, discarded_timeout, disposable_class, guards_liveness, in_effect_callback,
     promise_executor, state_setters, updates_component, uses_this,

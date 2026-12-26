@@ -21,6 +21,7 @@ import { bridged } from './react-plugins.mts';
 import { fileURLToPath } from 'node:url';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { runnerVocabulary } from '../../test-runner/vocabulary/runner-vocabulary.mts';
+import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
 
 const layout = resolveLayout();
 
@@ -419,18 +420,20 @@ describe('the React scope config', () => {
       "it('in waitFor', async () => { await waitFor(() => { userEvent.click(screen.getByRole('button')); }); });",
     ].join('\n');
 
-    const [result] = await eslint.lintText(code, { filePath: path.join(root, 'test/a.test.tsx') });
+    const messages = await lintTextOnEngine(eslint, {
+      cwd: root,
+      code,
+      filename: path.join(root, 'test/a.test.tsx'),
+    });
 
-    expect((result?.messages ?? []).map(({ ruleId }) => ruleId)).toEqual([
+    expect(messages.map(({ ruleId }) => ruleId)).toEqual([
       'testing-library/prefer-user-event-setup',
       'testing-library/await-async-events',
       'testing-library/await-async-events',
       'testing-library/prefer-user-event-setup',
       'testing-library/await-async-events',
     ]);
-    expect((result?.messages ?? []).every(({ fix, suggestions }) => !(fix || suggestions))).toBe(
-      true,
-    );
+    expect(messages.every(({ fix, suggestions }) => !(fix || suggestions))).toBe(true);
   });
 
   it('follows a custom layout', async () => {

@@ -1,5 +1,5 @@
-//! `syncFsFix` (`fixes/async/sync-fs-fix.mts`): a synchronous file system call in an async function becomes an awaited
-//! call of its promise version, where nothing relies on the function finishing without a pause.
+//! A synchronous file system call in an async function becomes an awaited call of its promise version, where nothing
+//! relies on the function finishing without a pause.
 mod callee;
 mod sites;
 mod twins;

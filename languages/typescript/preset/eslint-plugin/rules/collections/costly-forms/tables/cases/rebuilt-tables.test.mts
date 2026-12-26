@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-costly-collection-form.mts';
 import { reported, silent } from '../../forms/test-support/marked-cases.mts';
 
 function rebuilt(table: string, list: string) {
@@ -18,7 +17,7 @@ const PLAIN = SEARCHED.replace('«', '');
 const EACH =
   'export const all = (users: User[], ids: string[]) => ids.map((id) => nameOf(users, id));';
 
-typescriptRuleTester().run('no-costly-collection-form: tables built again per item', rule, {
+typescriptRuleTester().run('no-costly-collection-form: tables built again per item', {
   valid: [
     silent(
       'called once',

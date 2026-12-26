@@ -218,7 +218,7 @@ function printStatement(node: Term, texts: readonly string[]): string {
   }
 }
 
-export function printWith(root: Term, textOf: (node: Term) => string | undefined): string {
+function printWith(root: Term, textOf: (node: Term) => string | undefined): string {
   return foldTerm<string>(
     root,
     (node, texts) =>

@@ -1,5 +1,5 @@
-//! `node-facts.mts`: what one node of a later step does for a pending callback: waits, drains timers, advances a
-//! fake clock, flushes microtasks, writes a member or triggers an event.
+//! What one node of a later step does for a pending callback: waits, drains timers, advances a fake clock, flushes
+//! microtasks, writes a member or triggers an event.
 use super::nodes::{in_set, nodes_in, property_name, root_name};
 use crate::typescript::rules::security_values::{defs, is_function_node};
 use crate::typescript::rules::support::nodes::name_of;

@@ -1,9 +1,8 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../../rules/modules/no-comments.mts';
 
 const comment = [{ messageId: 'comment' }];
 
-typescriptRuleTester().run('no-comments: comments between tokens that stay apart', rule, {
+typescriptRuleTester().run('no-comments: comments between tokens that stay apart', {
   valid: [],
   invalid: [
     {

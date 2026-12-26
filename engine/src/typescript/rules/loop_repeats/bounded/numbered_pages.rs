@@ -1,5 +1,4 @@
-//! `numbered-pages.mts`: a loop that raises a page number by one, reads the page at that offset and ends on the size
-//! of what it read.
+//! A loop that raises a page number by one, reads the page at that offset and ends on the size of what it read.
 use super::counted::counted_pages::is_counted_page;
 use super::counted::page_numbers::{
     counters_of, has_operator, identifier_name, is_page_offset, is_same_amount, picks_by_number,

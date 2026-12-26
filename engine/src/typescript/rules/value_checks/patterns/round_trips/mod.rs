@@ -1,6 +1,6 @@
-//! `untested-round-trip`: exported inverse pairs (`encodeX`/`decodeX`, `toJson`/`fromJson` methods). Ported from
-//! `untested-round-trip.mts` and `exported-pairs.mts`. Whether a test runs one on the output of the other is the
-//! caller's question (`untested-pair`), asked with the project root and both names.
+//! `untested-round-trip`: exported inverse pairs (`encodeX`/`decodeX`, `toJson`/`fromJson` methods). Whether a test
+//! runs one on the output of the other is the caller's question (`untested-pair`), asked with the project root and
+//! both names.
 mod words;
 
 use crate::typescript::rules::Context;

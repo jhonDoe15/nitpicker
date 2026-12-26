@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unguarded-json-parse.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string) {
   return { code, errors: [{ messageId: 'unguarded' }] };
 }
 
-tester.run('no-unguarded-json-parse', rule, {
+tester.run('no-unguarded-json-parse', {
   valid: [
     'const value = JSON.parse(this.#store.getItem("k"));',
     'const value = JSON.parse(getStore().getItem("k"));',
@@ -122,7 +121,7 @@ const WRAPPERS =
 const LONG_CHAIN =
   'function second<T>(run: () => T) { return valueOr(run); } function third<T>(run: () => T) { return second(run); } ';
 
-tester.run('no-unguarded-json-parse guarded by a wrapper or by every caller', rule, {
+tester.run('no-unguarded-json-parse guarded by a wrapper or by every caller', {
   valid: [
     `${WRAPPERS}export function load(file: string) { return valueOr(() => JSON.parse(${READ})); }`,
     `function read(file: string) { return JSON.parse(${READ}); } ` +

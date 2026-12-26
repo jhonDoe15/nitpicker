@@ -2,7 +2,6 @@ import {
   reported,
   silent,
 } from '../../collections/costly-forms/forms/test-support/marked-cases.mts';
-import { rule } from '../stores/react-no-unstable-selector-result.mts';
 import { createReactRuleTester } from '../test-support/tester.mts';
 
 const tester = createReactRuleTester();
@@ -19,7 +18,7 @@ import { createSelector } from '@reduxjs/toolkit';
 const NONE = [];
 `;
 
-tester.run('react-no-unstable-selector-result: selectors with a name or a fallback', rule, {
+tester.run('react-no-unstable-selector-result: selectors with a name or a fallback', {
   valid: [
     silent(
       'the fallback is a constant of the file',
@@ -78,7 +77,7 @@ export const useNames = () => useSelector(«selectNames);`,
   ],
 });
 
-tester.run('react-no-unstable-selector-result: props picked for connect', rule, {
+tester.run('react-no-unstable-selector-result: props picked for connect', {
   valid: [
     silent(
       'connect compares the fields of the new object',

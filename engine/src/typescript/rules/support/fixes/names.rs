@@ -1,4 +1,4 @@
-//! `freeName` (`fixes/edits/names.mts`): a name for a declaration a fix adds.
+//! A name for a declaration a fix adds.
 use crate::typescript::rules::signatures::is_function;
 use crate::typescript::rules::support::nodes::{declares_lexically, is_mapped_key};
 use crate::typescript::rules::support::scope::Scopes;

@@ -1,5 +1,5 @@
 //! `no-type-lookup-per-node`: a type-checker lookup made for every node of a tree walk before a syntax-only test that
-//! could skip the node. Ported from `type-lookups/no-type-lookup-per-node.mts`; the rule is syntax-only.
+//! could skip the node.
 mod filters;
 mod syntax_tests;
 mod walks;

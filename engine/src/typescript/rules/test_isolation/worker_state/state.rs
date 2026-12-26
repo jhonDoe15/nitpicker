@@ -1,4 +1,4 @@
-//! `worker-state.mts`: the calls and writes in a test that change state the whole worker shares.
+//! The calls and writes in a test that change state the whole worker shares.
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::chain_of;

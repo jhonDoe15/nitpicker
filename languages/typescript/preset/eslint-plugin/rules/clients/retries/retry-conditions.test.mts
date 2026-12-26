@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-nested-client-retry.mts';
 
 const SETUP =
   'import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; const client = new OpenAI({ apiKey });';
@@ -17,7 +16,7 @@ function catching(failure: string) {
 const errors = [{ messageId: 'nested' as const }];
 const reported = (code: string) => ({ code, errors });
 
-typescriptRuleTester().run('no-nested-client-retry: every form of client and condition', rule, {
+typescriptRuleTester().run('no-nested-client-retry: every form of client and condition', {
   valid: [
     `${RETRY} import { Other } from "openai"; const client = new Other(); await pRetry(() => ${CREATE});`,
     `${RETRY} class OpenAI {} const client = new OpenAI(); await pRetry(() => ${CREATE});`,

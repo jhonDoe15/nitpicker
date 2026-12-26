@@ -1,5 +1,5 @@
-//! `normalize` of `shared/logic/normalize.mts` for expressions: rewrite passes, children before parents and at most
-//! one rewrite per node in a pass, until a pass changes nothing or a hundred passes ran.
+//! Rewrite passes, children before parents and at most one rewrite per node in a pass, until a pass changes nothing
+//! or a hundred passes ran.
 use super::rewrites::rewrite_once;
 use super::{Term, is_statement};
 

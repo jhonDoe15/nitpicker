@@ -1,4 +1,4 @@
-//! `mikro-strategy.mts`: `strategy: 'select-in'` in the options of a find that filters by no joined relation.
+//! `strategy: 'select-in'` in the options of a find that filters by no joined relation.
 use super::Query;
 use super::options::{avoids_relations, has_only_keys, option_accepts};
 use crate::typescript::rules::Context;

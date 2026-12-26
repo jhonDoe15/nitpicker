@@ -1,4 +1,4 @@
-//! The function helpers of `close-scopes.mts` and the cleanup-function test of `cleanup-steps.mts`.
+//! Names of functions, and which functions clean up.
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::nodes::{key_name, literal_string};
 use crate::typescript::rules::support::view::Node;

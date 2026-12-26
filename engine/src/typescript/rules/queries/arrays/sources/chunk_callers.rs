@@ -1,4 +1,4 @@
-//! `arrays/sources/chunk-callers.mts`: a function of the file whose every call passes one chunk of a list.
+//! A function of the file whose every call passes one chunk of a list.
 use super::chunks::{chunked_callback, is_chunk_loop, is_limited_loader};
 use super::fixed_lists::is_fixed_list;
 use crate::typescript::rules::queries::in_memory::result_uses::outer_of;

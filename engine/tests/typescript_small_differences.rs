@@ -1,4 +1,5 @@
-//! Cases on which the engine once decided otherwise than the ESLint-plugin rule (#6842), each checked without types.
+//! Cases on which the engine once decided otherwise than the ESLint version of the rule (#6842), each checked without
+//! types.
 mod lint_rows;
 use std::process::Command;
 

@@ -1,5 +1,4 @@
 import { cases, reported, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../no-magic-numbers.mts';
 
 const OPTIONS = [{ ignore: [0, 1] }];
 const MAGIC = 'noMagic';
@@ -16,7 +15,7 @@ function invalid(codes: readonly string[]): ReturnType<typeof reported> {
   return reported(MAGIC, codes).map((entry) => ({ ...entry, options: OPTIONS }));
 }
 
-typescriptRuleTester().run('no-magic-numbers', rule, {
+typescriptRuleTester().run('no-magic-numbers', {
   valid: withOptions([
     'const SECONDS = 24 * 60 * 60;',
     'export const SECONDS = 24 * 60 * 60;',
@@ -64,7 +63,7 @@ typescriptRuleTester().run('no-magic-numbers', rule, {
   ]),
 });
 
-typescriptRuleTester().run('no-magic-numbers with enforced constants', rule, {
+typescriptRuleTester().run('no-magic-numbers with enforced constants', {
   valid: [],
   invalid: [
     {

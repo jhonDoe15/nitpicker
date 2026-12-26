@@ -1,6 +1,6 @@
-//! `cyclic-steps.mts`: whether an argument of a recursive call steps from the parameter to a neighbour along an
-//! edge that can lead back (`cause`, `parents`, `deps`; for the compiler's `Type`, `types`, `target` and
-//! `getTypeArguments`), through local variables, `for...of` loops and iteration callbacks.
+//! Whether an argument of a recursive call steps from the parameter to a neighbour along an edge that can lead back
+//! (`cause`, `parents`, `deps`; for the compiler's `Type`, `types`, `target` and `getTypeArguments`), through local
+//! variables, `for...of` loops and iteration callbacks.
 use super::tree::{At, same_symbol, symbol_at, unwrap};
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Symbol;

@@ -1,5 +1,4 @@
-//! `describeWrapperCall` of `wrapper-calls.mts`: a call of a local function that starts a process, with the command
-//! and arguments the call passes in.
+//! A call of a local function that starts a process, with the command and arguments the call passes in.
 use super::subprocess::{Subprocess, describe_subprocess, literal_tokens};
 use crate::typescript::rules::security_values::{is_function_node, resolve_constant, string_value};
 use crate::typescript::rules::support::scope::Scopes;

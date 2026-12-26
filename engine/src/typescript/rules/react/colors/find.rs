@@ -1,4 +1,3 @@
-//! `findColor` and `namedColor` of `color-text.mts`.
 use super::declarations::{Scan, declared_values, named_values};
 use super::forms::{arbitrary_value, function_call, hex_color, whole_function, whole_hex};
 use super::text::{Text, encode, exact_word, folded_word, trimmed};

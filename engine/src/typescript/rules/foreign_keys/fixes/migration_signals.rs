@@ -1,5 +1,5 @@
-//! `hasMigrationSignal` (`fixes/foreign-keys/migration-signals.mts`): the project builds its schema from migrations, as
-//! the file itself, a script or package of a `package.json` above it, or an ORM config beside one says.
+//! The project builds its schema from migrations, as the file itself, a script or package of a `package.json` above
+//! it, or an ORM config beside one says.
 use crate::engine::encoding::read_typescript;
 use crate::typescript::rules::tree_sitter::grammar::ancestor_directories;
 use crate::typescript::rules::tree_sitter::unknown_field::directory_of;

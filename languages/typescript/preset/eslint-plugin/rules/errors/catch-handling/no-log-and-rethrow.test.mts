@@ -1,12 +1,11 @@
 import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as noLogAndRethrow } from './no-log-and-rethrow.mts';
 
 const ruleTester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
 });
 
-ruleTester.run('no-log-and-rethrow', noLogAndRethrow, {
+ruleTester.run('no-log-and-rethrow', {
   valid: [
     {
       filename: '/repo/src/main/feature.ts',

@@ -1,5 +1,4 @@
 import { typedCaseProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule as noConcat } from '../../../rules/collections/no-accumulator-concat.mts';
 
 const header = 'declare function use(value: unknown): void;\n';
 const { tester, typed } = typedCaseProject<{ messageId: string }[]>({
@@ -31,12 +30,12 @@ const concatBodies = [
   local('let out: string[] = [];', 'out = out.concat(x);\n    out[0] = x;'),
   local('let out: string[] = [];', 'out = out.concat(x);\n    out.length = 0;'),
 ];
-tester.run('no-accumulator-concat: loop concat suggestions that are not offered', noConcat, {
+tester.run('no-accumulator-concat: loop concat suggestions that are not offered', {
   valid: [],
   invalid: concatBodies.map((body) => declines(body, 'loopConcat')),
 });
 
-tester.run('no-accumulator-concat: a module level list', noConcat, {
+tester.run('no-accumulator-concat: a module level list', {
   valid: [],
   invalid: [
     {

@@ -1,5 +1,5 @@
-//! `ownership-checks.mts`: the function around a query, whether it checks the caller's access or compares an
-//! owner field, and whether it sits in admin or internal code.
+//! The function around a query, whether it checks the caller's access or compares an owner field, and whether it sits
+//! in admin or internal code.
 use super::requests::decorators_of;
 use super::sites::is_owner_field;
 use crate::typescript::rules::effects::flow::is_function_like;

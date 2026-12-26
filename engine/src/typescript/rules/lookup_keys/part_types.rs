@@ -1,5 +1,5 @@
-//! `part-types.mts`: what the compiler says about a key part (a runtime string, an object, or neither), the name of
-//! a receiver's type, and whether a type has a string index signature.
+//! What the compiler says about a key part (a runtime string, an object, or neither), the name of a receiver's type,
+//! and whether a type has a string index signature.
 use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;

@@ -1,5 +1,5 @@
-//! `counted-pages.mts`: a loop that raises a page number up to a count it knows first, and reads the page at the
-//! number times the page size.
+//! A loop that raises a page number up to a count it knows first, and reads the page at the number times the page
+//! size.
 use super::page_numbers::{counters_of, declared_value, has_operator, identifier_name, is_page_number, is_same_amount};
 use crate::typescript::rules::loop_repeats::bounded::page_reads::{page_offsets, page_sizes};
 use crate::typescript::rules::loop_repeats::bounded::pass_changes::{target_names, written_target};

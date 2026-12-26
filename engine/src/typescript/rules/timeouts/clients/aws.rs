@@ -1,4 +1,4 @@
-//! `aws-handlers.mts`: what the `requestHandler` of an AWS SDK client says about a request timeout.
+//! What the `requestHandler` of an AWS SDK client says about a request timeout.
 use super::options::{State, either, options_of};
 use crate::behaviours::{Answer, declares_any_of, for_dependency_of, for_source};
 use crate::typescript::rules::database::modules::{ModuleScope, callee_label, constructed_name};

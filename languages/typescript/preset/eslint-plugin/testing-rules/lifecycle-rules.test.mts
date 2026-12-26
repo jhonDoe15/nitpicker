@@ -1,61 +1,50 @@
-import { rule as noUninjectableDelay } from '../rules/test-runtime/lifecycle/no-uninjectable-delay.mts';
-import { rule as boundedContainerTeardown } from '../rules/test-runtime/lifecycle/bounded-container-teardown.mts';
-import { rule as noFirstTestChargedSetup } from '../rules/test-runtime/lifecycle/no-first-test-charged-setup.mts';
-import { rule as noIntervalPollingInTests } from '../rules/test-runtime/lifecycle/no-interval-polling-in-tests.mts';
-import { rule as noFixedSleepSynchronization } from '../rules/test-runtime/lifecycle/no-fixed-sleep-synchronization.mts';
-import { rule as containerPauseRequiresFinallyUnpause } from '../rules/test-runtime/lifecycle/container-pause-requires-finally-unpause.mts';
-import { withoutFixes } from '../../eslint-config/rule-hints.mts';
-import { typescriptRuleTester, ruleModule } from '../test-support/rule-tester.mts';
+import { typescriptRuleTester } from '../test-support/rule-tester.mts';
 
 const ruleTester = typescriptRuleTester();
 
 const testFile = '/repo/tests/integration/repository.test.ts';
 const lines = (...parts: string[]) => parts.join('\n');
 const sourceFile = '/repo/src/service.ts';
-ruleTester.run(
-  'container-pause-requires-finally-unpause',
-  withoutFixes(ruleModule(containerPauseRequiresFinallyUnpause)),
-  {
-    valid: [
-      {
-        filename: '/repo/src/main/feature.ts',
-        code: "try { return { ok: true, value: execute() }; } catch (error) { return { ok: false, reason: 'network' }; }",
-      },
-      {
-        filename: '/repo/src/main/feature.ts',
-        code: "try { return { ok: true, value: execute() }; } catch { return { ok: false, reason: 'network' }; }",
-      },
-      {
-        filename: '/repo/tests/integration/paused.test.ts',
-        code: 'try { await container.pause(); } finally { await container.unpause(); }',
-      },
-      {
-        filename: '/repo/tests/integration/paused.test.ts',
-        code: 'await withPausedContainer(container, async () => run());',
-      },
-      { filename: '/repo/tests/fixtures/container-teardown.ts', code: 'await container.pause();' },
-      { filename: '/repo/tests/integration/paused.test.ts', code: 'await container.pause(1);' },
-    ],
-    invalid: [
-      {
-        filename: '/repo/tests/integration/paused.test.ts',
-        code: 'await container.pause();',
-        errors: [{ messageId: 'unguardedPause' }],
-      },
-      {
-        filename: '/repo/tests/integration/paused.test.ts',
-        code: 'try { run(); } finally { await container.pause(); }',
-        errors: [{ messageId: 'unguardedPause' }],
-      },
-      {
-        filename: '/repo/tests/integration/paused.test.ts',
-        code: 'try { run(); } catch (error) { await container.pause(); } finally { cleanup(); }',
-        errors: [{ messageId: 'unguardedPause' }],
-      },
-    ],
-  },
-);
-ruleTester.run('bounded-container-teardown', withoutFixes(ruleModule(boundedContainerTeardown)), {
+ruleTester.runWithoutFixes('container-pause-requires-finally-unpause', {
+  valid: [
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { return { ok: true, value: execute() }; } catch (error) { return { ok: false, reason: 'network' }; }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { return { ok: true, value: execute() }; } catch { return { ok: false, reason: 'network' }; }",
+    },
+    {
+      filename: '/repo/tests/integration/paused.test.ts',
+      code: 'try { await container.pause(); } finally { await container.unpause(); }',
+    },
+    {
+      filename: '/repo/tests/integration/paused.test.ts',
+      code: 'await withPausedContainer(container, async () => run());',
+    },
+    { filename: '/repo/tests/fixtures/container-teardown.ts', code: 'await container.pause();' },
+    { filename: '/repo/tests/integration/paused.test.ts', code: 'await container.pause(1);' },
+  ],
+  invalid: [
+    {
+      filename: '/repo/tests/integration/paused.test.ts',
+      code: 'await container.pause();',
+      errors: [{ messageId: 'unguardedPause' }],
+    },
+    {
+      filename: '/repo/tests/integration/paused.test.ts',
+      code: 'try { run(); } finally { await container.pause(); }',
+      errors: [{ messageId: 'unguardedPause' }],
+    },
+    {
+      filename: '/repo/tests/integration/paused.test.ts',
+      code: 'try { run(); } catch (error) { await container.pause(); } finally { cleanup(); }',
+      errors: [{ messageId: 'unguardedPause' }],
+    },
+  ],
+});
+ruleTester.runWithoutFixes('bounded-container-teardown', {
   valid: [
     {
       filename: '/repo/tests/integration/cleanup.test.ts',
@@ -115,7 +104,7 @@ ruleTester.run('bounded-container-teardown', withoutFixes(ruleModule(boundedCont
     },
   ],
 });
-ruleTester.run('no-fixed-sleep-synchronization', noFixedSleepSynchronization, {
+ruleTester.run('no-fixed-sleep-synchronization', {
   valid: [
     { filename: '/repo/tests/integration/poll.test.ts', code: 'await vi.waitFor(() => ready());' },
     { filename: '/repo/tests/integration/poll.test.ts', code: 'await clock.sleep(10);' },
@@ -181,7 +170,7 @@ ruleTester.run('no-fixed-sleep-synchronization', noFixedSleepSynchronization, {
     })),
   ],
 });
-ruleTester.run('no-interval-polling-in-tests', noIntervalPollingInTests, {
+ruleTester.run('no-interval-polling-in-tests', {
   valid: [
     { filename: '/repo/tests/integration/poll.test.ts', code: 'await vi.waitFor(() => ready());' },
     { filename: '/repo/tests/integration/poll.test.ts', code: 'clock.setInterval(tick, 500);' },
@@ -200,7 +189,7 @@ ruleTester.run('no-interval-polling-in-tests', noIntervalPollingInTests, {
     },
   ],
 });
-ruleTester.run('no-first-test-charged-setup', noFirstTestChargedSetup, {
+ruleTester.run('no-first-test-charged-setup', {
   valid: [
     {
       filename: testFile,
@@ -313,7 +302,7 @@ ruleTester.run('no-first-test-charged-setup', noFirstTestChargedSetup, {
     },
   ],
 });
-ruleTester.run('no-uninjectable-delay', noUninjectableDelay, {
+ruleTester.run('no-uninjectable-delay', {
   valid: [
     {
       filename: sourceFile,

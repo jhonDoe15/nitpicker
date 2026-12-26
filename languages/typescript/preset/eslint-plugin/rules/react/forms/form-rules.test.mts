@@ -1,5 +1,3 @@
-import { rule as reactControlledInput } from './react-controlled-input.mts';
-import { rule as reactFieldHasLabel } from './react-field-has-label.mts';
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
 
 const tester = createReactRuleTester();
@@ -12,7 +10,7 @@ function invalid(code: string, ...messageIds: string[]) {
   return { filename, code, errors: messageIds.map((messageId) => ({ messageId })) };
 }
 
-tester.run('react-field-has-label', reactFieldHasLabel, {
+tester.run('react-field-has-label', {
   valid: [
     '<input aria-label="Name" />',
     '<input aria-labelledby="heading" />',
@@ -62,7 +60,7 @@ tester.run('react-field-has-label', reactFieldHasLabel, {
   ],
 });
 
-tester.run('react-controlled-input', reactControlledInput, {
+tester.run('react-controlled-input', {
   valid: [
     '<input value={v} onChange={set} />',
     '<input value={v} readOnly />',

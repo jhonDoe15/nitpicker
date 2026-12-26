@@ -1,5 +1,5 @@
-//! `clients.mts`: the callback a transaction opener runs, and where the client a write goes through comes from:
-//! the callback's parameter, another parameter, or anything else.
+//! The callback a transaction opener runs, and where the client a write goes through comes from: the callback's
+//! parameter, another parameter, or anything else.
 use crate::typescript::rules::held_scopes::estree_calls::runs_with_caller;
 use crate::typescript::rules::orm_sites::call_chain;
 use crate::typescript::rules::secrets::nodes::unwrapped;

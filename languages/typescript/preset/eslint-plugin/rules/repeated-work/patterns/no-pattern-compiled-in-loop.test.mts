@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-pattern-compiled-in-loop.mts';
 
 const tester = typescriptRuleTester();
 
@@ -12,7 +11,7 @@ function compiled(code: string, call: string, pattern: string) {
   return { code, errors: [{ messageId: 'compiledPerPass', data: { call, pattern } }] };
 }
 
-tester.run('no-pattern-compiled-in-loop', rule, {
+tester.run('no-pattern-compiled-in-loop', {
   valid: [
     'import picomatch from "picomatch";\nlet g = "a"; function bump() { g += "x"; }\nexport function f(xs: string[]) { for (const x of xs) { bump(); picomatch(g)(x); } }',
     'import picomatch from "picomatch";\nexport class C { g = "a"; next() { this.g += "x"; } f(xs: string[]) { for (const x of xs) { this.next(); picomatch(this.g)(x); } } }',

@@ -1,5 +1,4 @@
-//! `relations/prisma-relations.mts`: the unique keys of the model in a relation list, as the Prisma schemas in the
-//! folders above the file state them.
+//! The unique keys of the model in a relation list, as the Prisma schemas in the folders above the file state them.
 use crate::typescript::rules::contracts::prisma::schemas_for;
 use crate::typescript::rules::io_loops::batch::orm::prisma::{PrismaField, PrismaSchema, parse_schema};
 use crate::typescript::rules::support::declared::Answers;

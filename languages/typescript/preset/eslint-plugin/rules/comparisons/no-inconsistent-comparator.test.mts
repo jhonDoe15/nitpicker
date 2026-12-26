@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-inconsistent-comparator.mts';
 
 const tester = typescriptRuleTester();
 
@@ -11,7 +10,7 @@ function asymmetric(code: string) {
   return { code, errors: [{ messageId: 'asymmetric' }] };
 }
 
-tester.run('no-inconsistent-comparator', rule, {
+tester.run('no-inconsistent-comparator', {
   valid: [
     'items.sort((a, b) => b.priority - a.priority);',
     'items.sort((a, b) => a.name.localeCompare(b.name));',
@@ -75,7 +74,7 @@ tester.run('no-inconsistent-comparator', rule, {
 
 const byOrder = '(a, b) => (a < b ? -1 : 1)';
 
-tester.run('no-inconsistent-comparator sources and branches', rule, {
+tester.run('no-inconsistent-comparator sources and branches', {
   valid: [
     `[...new Set(items)].sort(${byOrder});`,
     `Array.from(new Set(items)).sort(${byOrder});`,
@@ -108,7 +107,7 @@ function sameBothWays(comparator: string, sorted = 'rows') {
   };
 }
 
-tester.run('no-inconsistent-comparator: conditions that hold in both orders', rule, {
+tester.run('no-inconsistent-comparator: conditions that hold in both orders', {
   valid: [
     '(a.v < b.v ? -1 : a.v !== b.v ? 1 : 0)',
     '{ if (a.v < b.v) return -1; if (a.v !== b.v) return 1; return 0; }',
@@ -146,7 +145,7 @@ tester.run('no-inconsistent-comparator: conditions that hold in both orders', ru
   ],
 });
 
-tester.run('no-inconsistent-comparator: one missing side against a difference', rule, {
+tester.run('no-inconsistent-comparator: one missing side against a difference', {
   valid: [
     '(!a.v && b.v ? -1 : a.v - b.v)',
     '(!a.v && b.v ? 1 : b.v - a.v)',
@@ -170,7 +169,7 @@ tester.run('no-inconsistent-comparator: one missing side against a difference', 
   ],
 });
 
-tester.run('no-inconsistent-comparator: items that are never equal', rule, {
+tester.run('no-inconsistent-comparator: items that are never equal', {
   valid: ['[...new Set(rows)].sort((a, b) => (a !== b ? 1 : 0));'],
   invalid: [sameBothWays('(a !== b ? 1 : 0)')],
 });

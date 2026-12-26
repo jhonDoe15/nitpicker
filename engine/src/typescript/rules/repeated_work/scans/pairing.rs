@@ -1,5 +1,4 @@
 //! `no-filtered-positional-pairing`: a filtered list paired by position with a list not filtered the same way.
-//! Ported from `no-filtered-positional-pairing.mts`.
 use super::filled::uneven_side;
 use super::filtered::aligned::{is_mapped_from, is_sequence_equality};
 use super::filtered::is_dealt_from_pool;

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule as ioInLoop } from '../../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../../test-support/projects/orm-project.mts';
 import {
   IOREDIS_HEAD,
@@ -10,7 +9,7 @@ import {
 const ioredis = redisCases(ormProject('ioredis-declines'), IOREDIS_HEAD);
 const nodeRedis = redisCases(ormProject('node-redis-declines'), NODE_REDIS_HEAD);
 
-ioredis.project.tester.run('no-io-in-loop: ioredis gets that stay as they are', ioInLoop, {
+ioredis.project.tester.run('no-io-in-loop: ioredis gets that stay as they are', {
   valid: [],
   invalid: [
     ioredis.declines(`export async function run() {
@@ -139,7 +138,7 @@ ioredis.project.tester.run('no-io-in-loop: ioredis gets that stay as they are', 
   ],
 });
 
-nodeRedis.project.tester.run('no-io-in-loop: node-redis gets that stay as they are', ioInLoop, {
+nodeRedis.project.tester.run('no-io-in-loop: node-redis gets that stay as they are', {
   valid: [],
   invalid: [
     nodeRedis.declines(`export async function run() {
@@ -152,7 +151,7 @@ nodeRedis.project.tester.run('no-io-in-loop: node-redis gets that stay as they a
   ],
 });
 
-typescriptRuleTester().run('no-io-in-loop: ioredis gets without type information', ioInLoop, {
+typescriptRuleTester().run('no-io-in-loop: ioredis gets without type information', {
   valid: [],
   invalid: [
     {

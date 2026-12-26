@@ -1,4 +1,4 @@
-//! `purity/async-exports.mts`: the names a project file exports as async functions, read once per run.
+//! The names a project file exports as async functions, read once per run.
 use crate::typescript::resolve::{note_unread, with_side_parsed};
 use oxc_ast::ast::{BindingPattern, Declaration, Expression, Function, Program, Statement, VariableDeclaration};
 use std::collections::{HashMap, HashSet};

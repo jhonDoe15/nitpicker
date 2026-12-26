@@ -6,7 +6,7 @@ import {
   TEST_ENVIRONMENT_RULE,
   isDomEnvironment,
 } from './files/environments.mts';
-import { nitpickerRules } from '../eslint-config/registry/policy-plugins.mts';
+import { nitpickerRules } from '../eslint-plugin/index.mts';
 
 type RunnerLayout = Layout & { readonly runnableTestGlobs: readonly string[] };
 

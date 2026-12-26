@@ -1,4 +1,4 @@
-//! `page-sizes.mts`: the rows of a query that asks for a written number of them.
+//! The rows of a query that asks for a written number of them.
 use crate::typescript::rules::fan_out::resolve::{member_name, name_of, skipped, static_key};
 use crate::typescript::rules::lookups::fixed::{Fixed, called_name, explicit_size};
 use crate::typescript::rules::secrets::words::words_of;

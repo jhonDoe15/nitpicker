@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { useTemporaryProjects } from '../../../../test-support/temporary-projects.mts';
 import { createReactRuleTester } from '../test-support/tester.mts';
-import { rule } from './react-no-hydration-mismatch.mts';
 
 const projects = useTemporaryProjects('nitpicker-hydration-', { keepForFile: true });
 const root = projects.projectWith({
@@ -144,7 +143,7 @@ const OTHER_HOOKS = [
 
 const tester = createReactRuleTester();
 
-tester.run('react-no-hydration-mismatch', rule, {
+tester.run('react-no-hydration-mismatch', {
   valid: [
     ok("return <div>{typeof window !== 'undefined' && <Wide />}</div>;", '', spa),
     ok(

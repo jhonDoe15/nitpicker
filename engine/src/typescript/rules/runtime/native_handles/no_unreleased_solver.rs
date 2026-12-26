@@ -1,5 +1,5 @@
 //! `no-unreleased-solver`: a z3 `Solver`, `Optimize` or `Fixedpoint` created per check and not released on every
-//! path. Ported from `no-unreleased-solver.mts`.
+//! path.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::catch_names::{declared_symbol, variable_references};

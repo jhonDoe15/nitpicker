@@ -1,4 +1,4 @@
-//! `attempt-outcomes.mts`: what a test on the answer of an attempt says: it worked, it failed, or nothing came back.
+//! What a test on the answer of an attempt says: it worked, it failed, or nothing came back.
 use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, is_function, name_of};
 use crate::typescript::rules::loop_repeats::paging::is_reference;
 use crate::typescript::rules::support::view::{Node, Value};

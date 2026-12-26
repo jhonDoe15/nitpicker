@@ -1,5 +1,5 @@
-//! `flags.mts`: the deleted or visibility flag an element type declares, whether the type narrows it to the
-//! live value, and where a body reads or writes the flag.
+//! The deleted or visibility flag an element type declares, whether the type narrows it to the live value, and where
+//! a body reads or writes the flag.
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::breadth_first;
 use crate::typescript::rules::typed::types::Types;

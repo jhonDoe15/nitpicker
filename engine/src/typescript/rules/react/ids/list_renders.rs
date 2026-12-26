@@ -1,4 +1,4 @@
-//! `ids/list-renders.mts`: which elements are rendered once per item, and under which name a component is exported.
+//! Which elements are rendered once per item, and under which name a component is exported.
 use crate::typescript::rules::react::{is_function, name_of, string_of};
 use crate::typescript::rules::support::view::{Node, Value};
 use std::borrow::Cow;

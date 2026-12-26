@@ -1,5 +1,5 @@
-//! `hash-calls.mts` of the ESLint plugin: the calls that take a digest name, the weak names they get, and the hash
-//! options properties a call checks for itself.
+//! The calls that take a digest name, the weak names they get, and the hash options properties a call checks for
+//! itself.
 use super::sources::{is_hmac_call, is_hmac_options, is_weak};
 use crate::typescript::rules::module_values::{Bindings, imported_function};
 use crate::typescript::rules::security_values::leaves::leaf_values;

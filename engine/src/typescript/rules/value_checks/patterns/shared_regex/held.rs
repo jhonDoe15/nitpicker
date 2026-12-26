@@ -1,4 +1,4 @@
-//! `heldRegex` of `regex-bindings.mts`: the regex a name or member holds, found without type information.
+//! The regex a name or member holds, found without type information.
 use super::flow::enclosing_scope;
 use crate::typescript::rules::security_values::{resolve_constant, string_value, unwrapped, variable_of};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};

@@ -1,5 +1,5 @@
-//! `written-values.mts`: the ORM write, inside the transaction body, that a value stored in a map comes from,
-//! through the variables it is built from.
+//! The ORM write, inside the transaction body, that a value stored in a map comes from, through the variables it is
+//! built from.
 use crate::typescript::rules::orm_sites::{OrmKind, orm_site};
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::Scopes;

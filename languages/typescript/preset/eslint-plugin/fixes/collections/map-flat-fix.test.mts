@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../test-support/typed-cases.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/collections/pipelines/no-wasted-collection-step.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-map-flat-', { lib: ['ES2023'] });
 afterAll(cleanup);
@@ -32,7 +31,7 @@ function declines(before: string) {
   return { ...typed(program(before), mapFlat), output: null };
 }
 
-tester.run('no-wasted-collection-step: map flat fix', rule, {
+tester.run('no-wasted-collection-step: map flat fix', {
   valid: [
     typed(program('xs.map(split).flat(2)')),
     typed(program('xs.map(split).flat(Infinity)')),
@@ -82,7 +81,7 @@ tester.run('no-wasted-collection-step: map flat fix', rule, {
   ],
 });
 
-untyped.run('no-wasted-collection-step: map flat fix without types', rule, {
+untyped.run('no-wasted-collection-step: map flat fix without types', {
   valid: [],
   invalid: [
     {

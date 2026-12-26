@@ -1,5 +1,5 @@
-//! `hosts.mts`: the calls that run a callback later (timers, microtasks, listeners, Node callback APIs), and the
-//! bindings of the file that decide what each name stands for.
+//! The calls that run a callback later (timers, microtasks, listeners, Node callback APIs), and the bindings of the
+//! file that decide what each name stands for.
 use super::nodes::{
     Env, FileBindings, ModuleBindings, all_nodes, imported_callee_name, in_set, module_bindings, nodes_in,
     property_name,

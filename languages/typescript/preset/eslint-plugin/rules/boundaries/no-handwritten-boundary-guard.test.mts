@@ -1,11 +1,10 @@
 import { cases, reported, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-handwritten-boundary-guard.mts';
 
 const tester = typescriptRuleTester();
 
 const PREDICATES = 'no-handwritten-boundary-guard type predicates';
 
-tester.run(PREDICATES, rule, {
+tester.run(PREDICATES, {
   valid: cases([
     'function isUser(value: Record): value is User { return true; }',
     'function isUser(value: { readonly id: string }): value is User { return true; }',
@@ -18,7 +17,7 @@ tester.run(PREDICATES, rule, {
   ]),
 });
 
-tester.run('no-handwritten-boundary-guard hand narrowing', rule, {
+tester.run('no-handwritten-boundary-guard hand narrowing', {
   valid: cases([
     "import data from './data'; export const isObject = typeof data === 'object';",
     "function f() {} export const isObject = typeof f === 'object';",
@@ -30,14 +29,14 @@ tester.run('no-handwritten-boundary-guard hand narrowing', rule, {
   ]),
 });
 
-tester.run('no-handwritten-boundary-guard overload casts', rule, {
+tester.run('no-handwritten-boundary-guard overload casts', {
   valid: cases(['export function f(a: string): unknown { return a; } export { b };']),
   invalid: reported('overloadCast', [
     'export { b }; export function f(a: string): string; export function f(a: any): any { return a; }',
   ]),
 });
 
-tester.run('no-handwritten-boundary-guard parsed JSON', rule, {
+tester.run('no-handwritten-boundary-guard parsed JSON', {
   valid: cases(['const value = JSON.stringify(input);']),
   invalid: [
     ...reported('unparsedJson', ['const value = JSON.parse(text);']),

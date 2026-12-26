@@ -1,4 +1,4 @@
-//! Ported from `elsewhere/creation-sites.mts`: every place in the program that creates a class or calls a factory.
+//! Every place in the program that creates a class or calls a factory.
 use super::calls::{called_by, is_child};
 use super::references::{MemberNames, Names, module_name_of, references_to};
 use crate::typescript::rules::effects::flow::is_class_like;

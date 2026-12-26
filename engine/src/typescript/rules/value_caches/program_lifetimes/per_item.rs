@@ -1,5 +1,4 @@
-//! `no-per-item-cache-growth`: a long-lived map that gets one entry per loop item and never lets it go. Ported from
-//! `no-per-item-cache-growth.mts`.
+//! `no-per-item-cache-growth`: a long-lived map that gets one entry per loop item and never lets it go.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::nodes::{fills, name_of};

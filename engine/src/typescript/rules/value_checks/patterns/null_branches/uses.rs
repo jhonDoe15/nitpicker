@@ -1,4 +1,4 @@
-//! `later-use.mts`, `uses/use-kinds.mts` and `uses/use-text.mts`: the first later use of the key.
+//! The first later use of the key.
 use super::calls::text_of;
 use super::targets::{collect_nodes, mentions, nodes_within, target_key};
 use crate::typescript::rules::support::clipped_points;

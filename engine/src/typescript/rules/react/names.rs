@@ -1,4 +1,4 @@
-//! Component and hook names, as `support/component-names.mts` reads them off a function.
+//! Component and hook names.
 use super::{is_function, name_of};
 use crate::typescript::rules::naming::forms::HOOK_NAME;
 use crate::typescript::rules::support::nodes::unwrap;

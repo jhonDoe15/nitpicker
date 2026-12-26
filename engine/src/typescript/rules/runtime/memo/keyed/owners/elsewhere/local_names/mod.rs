@@ -1,4 +1,4 @@
-//! Ported from `elsewhere/local-names.mts`: the uses of a name inside the function that declares it.
+//! The uses of a name inside the function that declares it.
 mod loops;
 use super::calls::{function_around, is_call, is_inline};
 use crate::typescript::rules::effects::views::At;

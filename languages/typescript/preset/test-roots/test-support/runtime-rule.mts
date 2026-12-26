@@ -1,7 +1,6 @@
 import { RuleTester, type Rule } from 'eslint';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from 'vitest';
-import { rule } from '../../eslint-plugin/rules/test-runtime/assertions/test-must-use-production-runtime.mts';
-import { ruleModule } from '../../eslint-plugin/test-support/rule-tester.mts';
+import { askedRule } from '../../eslint-plugin/test-support/engine-cases/asked-rule.mts';
 
 export function productionRuntimeRule(): Rule.RuleModule {
   Object.assign(RuleTester, {
@@ -13,5 +12,5 @@ export function productionRuntimeRule(): Rule.RuleModule {
     it,
     itOnly: it.only,
   });
-  return ruleModule(rule);
+  return askedRule('test-must-use-production-runtime');
 }

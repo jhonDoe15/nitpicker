@@ -1,5 +1,5 @@
-//! `after-commit.mts`: a node inside a callback handed to a commit hook (`afterCommit`, `onCommit`,
-//! `on('commit', ...)`) within the transaction body.
+//! A node inside a callback handed to a commit hook (`afterCommit`, `onCommit`, `on('commit', ...)`) within the
+//! transaction body.
 use crate::typescript::rules::security_values::{is_function_node, is_text};
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;

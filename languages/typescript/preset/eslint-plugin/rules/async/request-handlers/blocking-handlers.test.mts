@@ -3,7 +3,6 @@ import {
   reported,
   silent,
 } from '../../collections/costly-forms/forms/test-support/marked-cases.mts';
-import { rule } from '../no-sync-node-api-in-async.mts';
 
 const tester = typescriptRuleTester();
 const FS = "import { readFileSync } from 'node:fs';";
@@ -15,7 +14,7 @@ const blocking = (api: string, alternative: string, context = 'a request handler
 });
 const read = blocking('readFileSync', READ);
 
-tester.run('no-sync-node-api-in-async: handlers registered in another file', rule, {
+tester.run('no-sync-node-api-in-async: handlers registered in another file', {
   valid: [
     silent(
       'the web types without an import from a framework',
@@ -125,7 +124,7 @@ export default function handler(request: NextApiRequest, response: NextApiRespon
   ],
 });
 
-tester.run('no-sync-node-api-in-async: password hashes', rule, {
+tester.run('no-sync-node-api-in-async: password hashes', {
   valid: [
     silent(
       'the asynchronous form',
@@ -165,7 +164,7 @@ export class Accounts {
   ],
 });
 
-tester.run('no-sync-node-api-in-async: a function of the same file that a handler calls', rule, {
+tester.run('no-sync-node-api-in-async: a function of the same file that a handler calls', {
   valid: [
     silent(
       'an async function calls it',

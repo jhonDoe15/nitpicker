@@ -1,5 +1,5 @@
-//! `orm-modules.mts`: the ORM a file imports, the local names it binds to ORM exports, and the callee and
-//! receiver shapes the ORM option rules read.
+//! The ORM a file imports, the local names it binds to ORM exports, and the callee and receiver shapes the ORM option
+//! rules read.
 use crate::typescript::rules::security_values::{defs, member_name, static_key, string_value, unwrapped};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, View};

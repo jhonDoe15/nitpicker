@@ -1,4 +1,3 @@
-import { rule } from '../fake-timers-require-restore.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const filename = '/repo/test/state.test.ts';
@@ -12,7 +11,7 @@ function reported(rows: readonly (readonly [string, string])[]) {
   }));
 }
 
-typescriptRuleTester().run('fake-timers-require-restore writes it cannot trace', rule, {
+typescriptRuleTester().run('fake-timers-require-restore writes it cannot trace', {
   valid: [
     "const process = fake; it('a', () => { process.env.MODE = 'x'; });",
     "const process = fake; it('a', () => { process.env = {}; });",

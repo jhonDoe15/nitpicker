@@ -1,5 +1,4 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-unscoped-record-access.mts';
 
 const STORE = [
   'export declare class Repo {',
@@ -38,7 +37,7 @@ function body(code: string) {
   return typed(`${HEADER}${code}`);
 }
 
-tester.run('no-unscoped-record-access', rule, {
+tester.run('no-unscoped-record-access', {
   valid: [
     'export function f(c: Command) { return messageRepository.findOne({ _environmentId: c.environmentId, _subscriberId: c.subscriberId, _id: c.notificationId }); }',
     'export function f(c: Command, s: string) { return messageRepository.findOne({ _subscriberId: s, _id: c.notificationId, _environmentId: c.environmentId }); }',
@@ -106,7 +105,7 @@ tester.run('no-unscoped-record-access', rule, {
   })),
 });
 
-tester.run('no-unscoped-record-access: decorated handlers', rule, {
+tester.run('no-unscoped-record-access: decorated handlers', {
   valid: [
     body(
       'declare function AdminOnly(): MethodDecorator; export class Notes { @AdminOnly() find(c: Command) { return messageRepository.findOne({ _id: c.notificationId }); } }',

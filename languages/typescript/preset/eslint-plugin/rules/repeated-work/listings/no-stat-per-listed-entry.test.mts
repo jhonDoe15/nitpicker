@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-stat-per-listed-entry.mts';
 
 const tester = typescriptRuleTester();
 const cases = (block: string) => block.trim().split('\n\n');
@@ -10,7 +9,7 @@ const SYNC =
 const ASYNC =
   "import { readdir, stat } from 'node:fs/promises';\nimport { join } from 'node:path';";
 
-tester.run('no-stat-per-listed-entry', rule, {
+tester.run('no-stat-per-listed-entry', {
   valid: [
     ...cases(`
 export function f(dir: string) { for (const name of readdirSync(dir)) {

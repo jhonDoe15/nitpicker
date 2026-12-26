@@ -1,5 +1,4 @@
-//! `require-jvm-heap-goal`: JVMs started in a loop or pool with a heap ceiling and no heap goal. Ported from
-//! `require-jvm-heap-goal.mts`.
+//! `require-jvm-heap-goal`: JVMs started in a loop or pool with a heap ceiling and no heap goal.
 use super::child_calls::{Patterns, child_call, child_start_calls, is_command, static_arguments};
 use super::env::{EnvKeys, env_keys};
 use super::repeated_starts::starts_repeatedly;

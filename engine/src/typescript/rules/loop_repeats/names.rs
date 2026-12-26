@@ -1,5 +1,4 @@
-//! `loop-names.mts` and the tree walks of `loop-shapes.mts`: the names a loop binds per pass (its item, its
-//! counters, what its body declares) and the names a subtree mentions.
+//! The names a loop binds per pass (its item, its counters, what its body declares) and the names a subtree mentions.
 use crate::typescript::rules::collections::loops::Site;
 pub use crate::typescript::rules::support::nodes::{is_function, name_of};
 use crate::typescript::rules::support::view::Node;

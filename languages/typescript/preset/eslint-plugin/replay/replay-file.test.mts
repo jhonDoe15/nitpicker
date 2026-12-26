@@ -14,6 +14,7 @@ beforeAll(() => {
   const file = path.join(folder, 'replay.jsonl');
   writeReplay(file, {
     file: ['a.ts', 'b.ts'],
+    ownFile: ['a.ts', 'b.ts'],
     rule: ['no-thing', 'typed-thing'],
     typedFile: ['a.ts'],
     typedRule: ['typed-thing'],

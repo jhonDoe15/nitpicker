@@ -1,5 +1,5 @@
 //! `no-shrinking-worklist-join`: a worklist pass that joins into a stored state while the transfer can take facts
-//! back. Ported from `no-shrinking-worklist-join.mts`.
+//! back.
 use super::file_calls::{called_key, enclosing_owner, file_functions};
 use super::loops::{Worklist, is_loop, method_call, worklist_of};
 use crate::typescript::rules::Context;

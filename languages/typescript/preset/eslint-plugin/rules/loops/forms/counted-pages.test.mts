@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 import { loopCases } from '../../../test-support/queries/loop-cases.mts';
 
 const { tester, silent, reported } = loopCases('counted-pages');
@@ -9,7 +8,7 @@ const SHIFTED =
   'let offset = 0; while (true) { const { list } = await fetchRemote(db, { offset, limit: 100 });';
 const UNTIL_EMPTY = 'if (list.length === 0) break;';
 
-tester.run('no-io-in-loop leaves pages whose count is known first alone', ioInLoop, {
+tester.run('no-io-in-loop leaves pages whose count is known first alone', {
   valid: [
     silent(
       'the page number is compared with the page count',
@@ -68,7 +67,7 @@ tester.run('no-io-in-loop leaves pages whose count is known first alone', ioInLo
   ],
 });
 
-tester.run('no-io-in-loop leaves a page written whole alone', ioInLoop, {
+tester.run('no-io-in-loop leaves a page written whole alone', {
   valid: [
     silent(
       'the offset rises by the length of the page that is inserted',

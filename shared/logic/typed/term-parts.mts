@@ -1,6 +1,6 @@
 import type { Term } from './term-types.mts';
 
-export function pairOf(node: Term): [Term, Term] | undefined {
+function pairOf(node: Term): [Term, Term] | undefined {
   const [first, second] = node.children;
   return first === undefined || second === undefined ? undefined : [first, second];
 }
@@ -11,13 +11,6 @@ export function operatorPairOf(
 ): [Term, Term] | undefined {
   const operands = pairOf(node);
   return node.kind === 'binary' && operators.has(node.value) ? operands : undefined;
-}
-
-export function tripleOf(node: Term): [Term, Term, Term] | undefined {
-  const [first, second, third] = node.children;
-  return first === undefined || second === undefined || third === undefined
-    ? undefined
-    : [first, second, third];
 }
 
 export { required } from '../../values/required.mts';

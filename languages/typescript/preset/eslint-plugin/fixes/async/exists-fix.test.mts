@@ -1,5 +1,4 @@
 import { typescriptRuleTester, configuredRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/async/no-sync-node-api-in-async.mts';
 import tseslint from 'typescript-eslint';
 import { declines, fixes, FS } from './test-support/sync-fs-cases.mts';
 
@@ -11,7 +10,7 @@ function exists(code: string, output: string) {
   return fixes(code, output, 'awaitAccess');
 }
 
-typescriptRuleTester().run('no-sync-node-api-in-async: existsSync fixes', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: existsSync fixes', {
   valid: [],
   invalid: [
     exists(
@@ -85,7 +84,7 @@ typescriptRuleTester().run('no-sync-node-api-in-async: existsSync fixes', rule, 
   ],
 });
 
-typescriptRuleTester().run('no-sync-node-api-in-async: existsSync declines', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: existsSync declines', {
   valid: [],
   invalid: [
     declines(
@@ -121,7 +120,7 @@ typescriptRuleTester().run('no-sync-node-api-in-async: existsSync declines', rul
 
 configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', parser: tseslint.parser },
-}).run('no-sync-node-api-in-async: existsSync in CommonJS', rule, {
+}).run('no-sync-node-api-in-async: existsSync in CommonJS', {
   valid: [],
   invalid: [
     declines(`const { existsSync } = require('node:fs');\nexports.h = async (p) => existsSync(p);`),

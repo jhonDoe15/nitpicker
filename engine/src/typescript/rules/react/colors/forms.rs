@@ -1,5 +1,5 @@
-//! The color forms of `color-text.mts`: hex colors, function colors and Tailwind arbitrary values, each matched the
-//! way the original regular expression matches it.
+//! Hex colors, function colors and Tailwind arbitrary values, each matched the way the original regular expression
+//! matches it.
 use super::text::{Text, at, before, exact_word, folded_word, is_digit, is_hex, is_word, skip_spaces, until};
 
 const FUNCTION_NAMES: [&str; 9] = ["rgba", "rgb", "hsla", "hsl", "hwb", "lab", "lch", "oklab", "oklch"];

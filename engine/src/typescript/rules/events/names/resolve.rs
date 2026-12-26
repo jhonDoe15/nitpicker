@@ -1,4 +1,4 @@
-//! `constant-resolution.mts`, `security-values.mts` and the node views of the ESLint plugin, on the ESTree view.
+//! Constant values, member names and node views, on the ESTree view.
 use super::Env;
 use crate::typescript::rules::patterns::syntax::{constant_initializer, string_value};
 use crate::typescript::rules::support::nodes::{ASSERTIONS, TYPE_WRAPPERS, is_function, name_of, unwrap};

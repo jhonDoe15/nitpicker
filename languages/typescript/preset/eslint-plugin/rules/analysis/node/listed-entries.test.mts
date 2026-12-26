@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../guards/no-unsafe-path-join.mts';
 
 const tester = typescriptRuleTester();
 const HEAD = 'import fs from "node:fs"; import path from "node:path"; ';
@@ -8,7 +7,7 @@ const inFunction = (body: string, parameters = 'dir, extra') =>
 const read = (names: string) => `return ${names}.map((n) => fs.readFileSync(path.join(dir, n)));`;
 const unsafe = (code: string) => ({ code, errors: [{ messageId: 'unsafePath' }] });
 
-tester.run('no-unsafe-path-join listed entry sources', rule, {
+tester.run('no-unsafe-path-join listed entry sources', {
   valid: [
     inFunction(read('(extra ? [] : fs.readdirSync(dir))')),
     inFunction(read("fs.readdirSync(dir, { 'encoding': 'utf8', 1: 2 })")),
@@ -48,7 +47,7 @@ tester.run('no-unsafe-path-join listed entry sources', rule, {
 const load = (binding: string) =>
   `import fs from "node:fs"; import path from "node:path"; const disk = ${binding}; export function f(dir, extra) { return disk.readdirSync(dir).map((n) => fs.readFileSync(path.join(dir, n))); }`;
 
-tester.run('no-unsafe-path-join listings of a required module', rule, {
+tester.run('no-unsafe-path-join listings of a required module', {
   valid: [load("require('node:fs')")],
   invalid: [load("require('other-files')"), load('require(extra)'), load('makeFiles()')].map(
     unsafe,

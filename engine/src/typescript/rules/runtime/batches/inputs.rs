@@ -1,4 +1,4 @@
-//! `batch-inputs.mts`: which expressions list independent inputs.
+//! Which expressions list independent inputs.
 use crate::typescript::rules::runtime::function_values::declaration_kind;
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
 use crate::typescript::rules::runtime::walk::name_of;

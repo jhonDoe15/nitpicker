@@ -1,4 +1,4 @@
-//! `fixed-repeats.mts`: whether the repeats around a call run over a fixed list, and whether a value changes per pass.
+//! Whether the repeats around a call run over a fixed list, and whether a value changes per pass.
 use super::super::lookup::written::is_short_list;
 use super::super::runs::eslint_references;
 use crate::typescript::rules::repeated_runs::{Role, callback_role, is_function, outer_of, some_node, unwrapped};

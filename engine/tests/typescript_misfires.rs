@@ -1,6 +1,5 @@
-//! Cases of rules that reported correct code, against the findings of the ESLint rules
-//! (`parity/typescript-lint-expected.mts` and `parity/typescript-typed-rule-expected.mts`, with
-//! `NITPICKER_PARITY_FIXES=1`), and `no-copied-constant`, which only the engine runs.
+//! Cases of rules that reported correct code, against what the ESLint version of the rules reported, and
+//! `no-copied-constant`, which only the engine runs.
 mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;

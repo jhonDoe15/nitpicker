@@ -121,9 +121,9 @@ structure engine cannot read (or whose path holds a tab or a line break) is read
 scans and sibling files of the unused-API workspace (`engineOutput` without a step, `sibling-engine.mts`) pick the
 program's inputs rather than run a check, and still fall back to Node (#4644). A
 notice outside a scope (a standalone script such as `coding-standards/check.mjs` or `public-contract-usage.mjs`, or a
-`--fix` recipe) becomes a process warning with the notice's message, once per step and process. The `--fix` replay opens its own scope and, when the engine failed, fixes in
-JavaScript as before. `lintWithOxlint`'s `parityOracle: 'javascript-rules'` skips the engine and runs its rules in
-the JavaScript host and residual ESLint: the parity tests use it as their oracle, and no run sets it. The other steps share one
+`--fix` recipe) becomes a process warning with the notice's message, once per step and process. The `--fix` replay opens its own scope and, when the engine failed, leaves our own rules out.
+`lintWithOxlint`'s `parityOracle: 'original-plugins'` skips the engine and runs the rules
+ported from other tools in those tools: the parity tests use it as their oracle, and no run sets it. The other steps share one
 oracle: `withJavascriptOracle(run)` (`shared/engine/notices/javascript-oracle.mts`, an `AsyncLocalStorage` kept on
 `globalThis` like the notice scope) makes the typed checks, the structure engine and the near-duplicate search hand
 everything back to their JavaScript implementations while `run` runs; the parity tests compare the engine with it,

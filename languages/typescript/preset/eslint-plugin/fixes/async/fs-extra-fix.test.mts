@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/async/no-sync-node-api-in-async.mts';
 import { declines, fixes } from './test-support/sync-fs-cases.mts';
 
 const FSE = "import fse from 'fs-extra';\n";
@@ -11,7 +10,7 @@ function twin(name: string, args: string, output: string) {
   );
 }
 
-typescriptRuleTester().run('no-sync-node-api-in-async: fs-extra fixes', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: fs-extra fixes', {
   valid: [],
   invalid: [
     twin('ensureDir', 'p', 'ensureDir'),
@@ -54,7 +53,7 @@ typescriptRuleTester().run('no-sync-node-api-in-async: fs-extra fixes', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-sync-node-api-in-async: fs-extra declines', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: fs-extra declines', {
   valid: [],
   invalid: [
     declines(`${FSE}export async function f(p: string) { return fse.readFileSync(p); }`),

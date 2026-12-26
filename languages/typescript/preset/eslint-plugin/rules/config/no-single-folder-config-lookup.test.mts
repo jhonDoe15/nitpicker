@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-single-folder-config-lookup.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'singleFolder' }] };
 }
 
-tester.run('no-single-folder-config-lookup', rule, {
+tester.run('no-single-folder-config-lookup', {
   valid: [
     "function pick(directory) { return existsSync(path.join(directory, 'package.json')) ? 'a' : DEFAULT_CONFIG; }",
     "function pick(directory) { return existsSync(path.join(directory, 'pnpm-lock.yaml')) ? 'a' : DEFAULT_CONFIG; }",

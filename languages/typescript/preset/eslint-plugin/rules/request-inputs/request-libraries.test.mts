@@ -1,5 +1,4 @@
 import { configuredRuleTester, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-uncoerced-request-input.mts';
 import { expectedError } from './test-support/expected-error.mts';
 
 const tester = typescriptRuleTester();
@@ -17,7 +16,7 @@ function invalid(code: string, errors: ExpectedError[], filename?: string) {
   };
 }
 
-tester.run('no-uncoerced-request-input on request schemas', rule, {
+tester.run('no-uncoerced-request-input on request schemas', {
   valid: [
     `${ZOD}const Query = z.object({ page: z.number() });\nexport function list(req, Query) { return Query.parse(req.query); }`,
     `${ZOD}const Query = z.object({ page: z.number() });\nexport function list(req) { const Query = z.object({ page: z.coerce.number() }); return Query.parse(req.query); }`,
@@ -121,7 +120,6 @@ tester.run('no-uncoerced-request-input on request schemas', rule, {
 
 configuredRuleTester({ languageOptions: { ecmaVersion: 'latest', sourceType: 'module' } }).run(
   'no-uncoerced-request-input without the TypeScript parser',
-  rule,
   {
     valid: ['page.js', 'page.mjs', 'page.ts'].map((filename) => ({
       filename,

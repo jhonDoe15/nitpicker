@@ -1,4 +1,4 @@
-//! `request-calls.mts`: schemas parsed from a request part, Hono validators and Fastify route schemas.
+//! Schemas parsed from a request part, Hono validators and Fastify route schemas.
 use super::Located;
 use super::bindings::{import_of, is_from_package};
 use super::fields::libraries::library_call;

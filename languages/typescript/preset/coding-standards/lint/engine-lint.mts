@@ -9,6 +9,7 @@ import {
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
   type EngineFinding,
+  isParseFailure,
   parsedFiles,
   fallbackLines,
   readEngineFindings,
@@ -26,6 +27,7 @@ import {
   runsOnEngine,
 } from '../../eslint-plugin/engine/engine-requests.mts';
 import type { LintMessage, LintResult } from '../../../adapters/oxlint/plan/oxlint-shapes.mts';
+import { assertKnownOptions } from '../../../adapters/oxlint/run/requests/engine-requests.mts';
 import {
   noteFailedEngine,
   noteMissingEngine,
@@ -41,9 +43,10 @@ type EngineLint = {
   readonly environment: Environment;
   readonly trace?: Trace | undefined;
 };
+type UnparsedFile = { readonly file: string; readonly reason: string };
 export type EngineLinted = {
   readonly results: readonly LintResult[];
-  readonly unparsed: readonly string[];
+  readonly unparsed: readonly UnparsedFile[];
 };
 
 const STANDARDS_STEP = {
@@ -143,7 +146,9 @@ function lintedFrom(
   const parsed = new Set(parsedFiles(files, findings));
   return {
     results: resultsOf(plans, findings, parsed),
-    unparsed: files.filter((file) => !parsed.has(file)),
+    unparsed: findings
+      .filter(isParseFailure)
+      .map(({ file, message }) => ({ file, reason: message })),
   };
 }
 
@@ -177,13 +182,13 @@ async function runPlanned(
   }
 }
 
-export async function lintWithEngine(request: EngineLint): Promise<EngineLinted | undefined> {
+export async function lintWithEngine(request: EngineLint): Promise<EngineLinted> {
   const files = [...new Set(request.files.map((file) => path.resolve(request.root, file)))];
   const plans = await Promise.all(files.map((file) => planned(request.eslint, file)));
-  const settings = plans.flatMap(({ rules }) => Object.entries(rules));
-  if (!settings.every(runsOnEngine)) {
-    return undefined;
-  }
+  assertKnownOptions(
+    plans.flatMap(({ rules }) => Object.entries(rules)),
+    runsOnEngine,
+  );
   const linted = plans.filter(({ rules }) => Object.keys(rules).length > 0);
   if (linted.length === 0) {
     return NOTHING_LINTED;

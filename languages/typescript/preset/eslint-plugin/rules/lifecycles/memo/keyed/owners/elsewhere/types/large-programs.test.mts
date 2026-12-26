@@ -1,6 +1,5 @@
 import { typedIoProject } from '../../../../../../../test-support/projects/typed-io-project.mts';
 import { inClass } from '../../../../../../../test-support/promises/kept-promise-cases.mts';
-import { rule } from '../../../../no-cached-rejection.mts';
 
 const MANY = 301;
 const NUMBERS = Array.from({ length: MANY }, (_, index) => String(index));
@@ -22,7 +21,7 @@ const { tester, typed } = typedIoProject(
 
 const errors = [{ messageId: 'keptPerKey' }];
 
-tester.run('no-cached-rejection in large programs', rule, {
+tester.run('no-cached-rejection in large programs', {
   valid: [],
   invalid: [
     { ...typed(CLASS), name: 'a result of more types than are read is lasting', errors },

@@ -1,4 +1,4 @@
-//! `page-numbers.mts`: the names a loop raises by one, and the offsets made from them.
+//! The names a loop raises by one, and the offsets made from them.
 use crate::typescript::rules::loop_repeats::chains::chain_arguments;
 use crate::typescript::rules::loop_repeats::followed::picked_items::{declared_bindings, takes_picked};
 use crate::typescript::rules::loop_repeats::names::name_of;

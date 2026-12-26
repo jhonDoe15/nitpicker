@@ -1,4 +1,3 @@
-import { rule } from '../../rules/lifecycles/memo/no-cached-rejection.mts';
 import { typedIoProject } from '../projects/typed-io-project.mts';
 import { inClass } from './kept-promise-cases.mts';
 
@@ -64,7 +63,7 @@ export function runCreatingFiles(
     DECLARED,
     Object.fromEntries([...silent, ...reported].flatMap(creatingFiles)),
   );
-  tester.run(`no-cached-rejection by the files that create the owner: ${name}`, rule, {
+  tester.run(`no-cached-rejection by the files that create the owner: ${name}`, {
     valid: silent.map(({ title, owner = CLASS }) => ({
       ...typed(owner),
       name: `${title} is short-lived`,

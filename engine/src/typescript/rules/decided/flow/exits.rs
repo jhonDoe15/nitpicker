@@ -1,5 +1,4 @@
-//! `flow/exits.mts` and `flow/closures.mts`: how a branch leaves, and the facts a function captures where it is
-//! created.
+//! How a branch leaves, and the facts a function captures where it is created.
 use crate::typescript::rules::decided::facts::Fact;
 use crate::typescript::rules::decided::scan::{Scan, inside, outside_functions, pattern_names};
 use crate::typescript::rules::support::nodes::is_function;

@@ -1,5 +1,5 @@
-//! `concurrency/collections/fixed-collections.mts`: collections whose size the code fixes, such as literals,
-//! enums, windows of a constant size and the chunks of a chunking helper.
+//! Collections whose size the code fixes, such as literals, enums, windows of a constant size and the chunks of a
+//! chunking helper.
 use crate::typescript::rules::lookups::fixed::explicit_size;
 use crate::typescript::rules::security_values::{defs, member_name, resolve_constant, unwrapped};
 use crate::typescript::rules::support::nodes::name_of;

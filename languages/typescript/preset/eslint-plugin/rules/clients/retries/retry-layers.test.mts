@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-nested-client-retry.mts';
 
 const tester = typescriptRuleTester();
 const SETUP =
@@ -28,7 +27,7 @@ function wrapped(options: string, attempt = CREATE) {
 const errors = [{ messageId: 'nested' as const }];
 const reported = (code: string) => ({ code, errors });
 
-tester.run('no-nested-client-retry: which failures the outer retry repeats', rule, {
+tester.run('no-nested-client-retry: which failures the outer retry repeats', {
   valid: [
     catching('if (error.status === 429 || error.status >= 500) { throw error; }'),
     catching(
@@ -91,7 +90,7 @@ tester.run('no-nested-client-retry: which failures the outer retry repeats', rul
   ].map(reported),
 });
 
-tester.run('no-nested-client-retry: what an attempt sends', rule, {
+tester.run('no-nested-client-retry: what an attempt sends', {
   valid: [
     `${SETUP} await pRetry((attempt) => client.chat.completions.create({ model: attempt > 1 ? "b" : "a" }));`,
     wrapped('onFailedAttempt: () => { model = "b"; }'),
@@ -162,7 +161,7 @@ tester.run('no-nested-client-retry: what an attempt sends', rule, {
 
 const RATE = 'if (error.status !== 429) throw error;';
 
-tester.run('no-nested-client-retry: what happens out of sight', rule, {
+tester.run('no-nested-client-retry: what happens out of sight', {
   valid: [
     catching('assertRetryable(error); await sleep(1);'),
     catching('if (error.status) process.exit(1);'),

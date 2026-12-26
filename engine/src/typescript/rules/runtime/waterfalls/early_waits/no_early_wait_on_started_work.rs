@@ -1,5 +1,5 @@
 //! `no-early-wait-on-started-work`: a wait for work started earlier that comes before independent work, where the
-//! result is first used only after it. Ported from `no-early-wait-on-started-work.mts`.
+//! result is first used only after it.
 use super::started_work::early_waits;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::effects::tags::words_of;

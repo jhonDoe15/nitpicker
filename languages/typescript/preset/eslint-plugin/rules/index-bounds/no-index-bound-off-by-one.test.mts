@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-index-bound-off-by-one.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -50,7 +49,7 @@ const valid = [
   'function drain(list) { let i = 0; while (i <= list.length) { i += 1; } return i; }',
 ];
 
-ruleTester.run('no-index-bound-off-by-one', rule, {
+ruleTester.run('no-index-bound-off-by-one', {
   valid: cases(valid),
   invalid: [
     ...rejects.map((code) => ({ code, errors: [{ messageId: 'rejectsTooLate' as const }] })),

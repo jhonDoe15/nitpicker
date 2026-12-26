@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rule } from './no-copied-constant.mts';
-import { ruleModule } from '../../test-support/rule-tester.mts';
 import { writeProjectFiles } from '../../../test-support/temporary-projects.mts';
+import { askedRule } from '../../test-support/engine-cases/asked-rule.mts';
+
+const rule = askedRule('no-copied-constant');
 
 const SOURCES = {
   'tsconfig.json': JSON.stringify({
@@ -76,7 +77,7 @@ function lint(code: string, file = 'test/limits.test.ts') {
   const config: Linter.Config = {
     files: ['**/*.{ts,js}'],
     languageOptions: { parser: tseslint.parser },
-    plugins: { local: { rules: { 'no-copied-constant': ruleModule(rule) } } },
+    plugins: { local: { rules: { 'no-copied-constant': rule } } },
     rules: { 'local/no-copied-constant': 'error' },
   };
   return new Linter({ cwd: root }).verify(code, config, { filename: path.join(root, file) });

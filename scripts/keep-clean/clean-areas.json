@@ -176,7 +176,6 @@
     "languages/java/reference/tool-text/tool-text.mts",
     "languages/java/source/frames/java-members.mts",
     "languages/java/source/loggers.mts",
-    "languages/javascript/preset/documentation/jsdoc.mts",
     "languages/python/adapters/analysis/typed/json-null.mts",
     "languages/python/adapters/configuration/coverage-config/python-coverage-config.mts",
     "languages/python/adapters/configuration/project-files.mts",
@@ -262,9 +261,6 @@
     "languages/typescript/fix/recipes/core/statements/useless-catch.mts",
     "languages/typescript/fix/suggestions/suggestion-checks.mts",
     "languages/typescript/fix/typescript-fix.mts",
-    "languages/typescript/preset/eslint-plugin/fixes/queries/batch/writes/write-suggestion.mts",
-    "languages/typescript/preset/eslint-plugin/rules/request-text/lookups.mts",
-    "languages/typescript/preset/eslint-plugin/rules/transactions/cache-writes/cache-clients.mts",
     "languages/typescript/reference/eslint-inventory.mts",
     "scripts/test-shards/e2e-gates.mts",
     "scripts/test-shards/verify-e2e-shards.mts"

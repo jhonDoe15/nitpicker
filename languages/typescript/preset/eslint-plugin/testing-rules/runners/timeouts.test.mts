@@ -1,10 +1,9 @@
-import { rule as noRaisedTestTimeout } from '../../rules/test-runtime/assertions/no-raised-test-timeout.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const ruleTester = typescriptRuleTester();
 const filename = '/repo/tests/slow/slow.test.ts';
 
-ruleTester.run('no-raised-test-timeout across runners', noRaisedTestTimeout, {
+ruleTester.run('no-raised-test-timeout across runners', {
   valid: [
     'jest.setTimeout(5000);',
     'jest.setTimeout(10_000);',
@@ -97,7 +96,7 @@ const namedProjectSettings = {
   },
 };
 
-ruleTester.run('no-raised-test-timeout: named timeout tiers across runners', noRaisedTestTimeout, {
+ruleTester.run('no-raised-test-timeout: named timeout tiers across runners', {
   valid: [
     'jest.setTimeout(120_000);',
     "it('runs', () => {}).timeout(120_000);",

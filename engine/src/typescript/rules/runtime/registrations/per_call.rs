@@ -1,5 +1,5 @@
-//! `no-per-call-registration`: a per-call method that registers a disposable or a process listener that lives as
-//! long as its owner. Ported from `no-per-call-registration.mts`.
+//! `no-per-call-registration`: a per-call method that registers a disposable or a process listener that lives as long
+//! as its owner.
 use super::calls::{clears_store, is_lazy_init, registration_of, removes_itself, replaces_previous};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::runtime::lifecycles::per_item::per_item_method;

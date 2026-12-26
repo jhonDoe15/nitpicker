@@ -1,5 +1,5 @@
-//! `remote-text.mts` of the ESLint plugin: whether a value is a network response, its body, or text read from a
-//! response or a socket message, followed back through `await`, members, readers and declarations.
+//! Whether a value is a network response, its body, or text read from a response or a socket message, followed back
+//! through `await`, members, readers and declarations.
 use crate::typescript::rules::security_values::{defs, member_name, unwrapped};
 use crate::typescript::rules::support::scope::{Def, Scopes};
 use crate::typescript::rules::support::view::Node;
