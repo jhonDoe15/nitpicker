@@ -85,24 +85,12 @@ impl Exposed {
             if !exposed.tracked.insert(name) {
                 continue;
             }
-            if let Answer::Known(below) = view.subtypes(name) {
-                let shipped = |below: &Symbol| view.type_of(*below).is_some_and(|found| found.role != Role::Test);
-                for subtype in below.into_iter().filter(shipped) {
-                    exposed.holders.extend([(name, subtype), (subtype, name)]);
-                    pending.push(subtype);
-                }
-            } else {
-                exposed.escaped.insert(name);
-            }
+            exposed.below(view, name, &mut pending);
             if !shapes.types.contains_key(&name) {
-                let parents = view
-                    .ancestors(name)
-                    .into_iter()
-                    .filter(|parent| view.type_of(*parent).is_some());
-                for parent in parents {
-                    exposed.holders.insert((parent, name));
-                    pending.push(parent);
-                }
+                let mut parents = view.ancestors(name);
+                parents.retain(|parent| view.type_of(*parent).is_some());
+                exposed.holders.extend(parents.iter().map(|parent| (*parent, name)));
+                pending.extend(parents);
             }
             for (owner, member) in givers.get(&name).into_iter().flatten() {
                 if handed_to_framework(view, member) {
@@ -110,15 +98,32 @@ impl Exposed {
                 } else if shapes.types.contains_key(owner) {
                     exposed.holders.insert((*owner, name));
                 } else if is_accessor(view, *owner, member) {
-                    if is_read(view, member) {
-                        exposed.holders.insert((*owner, name));
-                        pending.push(*owner);
-                    } else {
-                        exposed.escaped.insert(name);
-                    }
+                    exposed.accessor((*owner, name), is_read(view, member), &mut pending);
                 }
             }
         }
         exposed
+    }
+
+    /// A member of the owner gives the class out: read elsewhere, what is held around the owner counts too.
+    fn accessor(&mut self, (owner, name): (Symbol, Symbol), is_read: bool, pending: &mut Vec<Symbol>) {
+        if is_read {
+            self.holders.insert((owner, name));
+            pending.push(owner);
+        } else {
+            self.escaped.insert(name);
+        }
+    }
+
+    fn below(&mut self, view: &View, name: Symbol, pending: &mut Vec<Symbol>) {
+        let Answer::Known(mut below) = view.subtypes(name) else {
+            self.escaped.insert(name);
+            return;
+        };
+        below.retain(|below| view.type_of(*below).is_some_and(|found| found.role != Role::Test));
+        for subtype in &below {
+            self.holders.extend([(name, *subtype), (*subtype, name)]);
+        }
+        pending.extend(below);
     }
 }

@@ -85,18 +85,23 @@ fn read(file: &Path, found: &mut CompiledCalls) -> Option<()> {
                 method: declared_in(&method.name).to_string(),
             })
             .or_default();
-        for insn in code.nodes.iter().filter_map(|node| node.insn()) {
-            match &insn.operand {
-                Operand::Method(member) => calls.push(Called::of(&member.name, &member.desc)),
-                Operand::Dynamic(call) => calls.extend(call.arguments.iter().filter_map(|argument| match argument {
-                    Const::Handle(handle) => Some(Called::of(&handle.member.name, &handle.member.desc)),
-                    _ => None,
-                })),
-                _ => {}
-            }
-        }
+        let instructions = code.nodes.iter().filter_map(|node| node.insn());
+        calls.extend(instructions.flat_map(|insn| called(&insn.operand)));
     }
     Some(())
+}
+
+/// The method an instruction calls, or those a dynamic call is handed.
+fn called(operand: &Operand) -> Vec<Called> {
+    let handles = |argument: &Const| match argument {
+        Const::Handle(handle) => Some(Called::of(&handle.member.name, &handle.member.desc)),
+        _ => None,
+    };
+    match operand {
+        Operand::Method(member) => vec![Called::of(&member.name, &member.desc)],
+        Operand::Dynamic(call) => call.arguments.iter().filter_map(handles).collect(),
+        _ => Vec::new(),
+    }
 }
 
 fn declared_in(method: &str) -> &str {

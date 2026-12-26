@@ -154,7 +154,7 @@ fn file_facts(file: &SourceFile, scope: &FileScope, resolver: &Resolver, index: 
         "field_declaration" | "constant_declaration" => declaration(file, scope, index, node, &mut facts),
         "identifier" if names.fields.contains(file.text_of(node)) => {
             if let Some((reference, key)) = field_reference(file, scope, resolver, index, node) {
-                use_of(file, scope, index, reference, key, &mut facts);
+                use_of(resolver, reference, key, &mut facts);
             }
         }
         "method_invocation" => {
@@ -278,39 +278,35 @@ fn field_reference<'t>(
 }
 
 /// What one use of a field does to it.
-fn use_of(file: &SourceFile, scope: &FileScope, index: &TypeIndex, reference: Node, key: Key, facts: &mut Facts) {
+fn use_of(resolver: &Resolver, reference: Node, key: Key, facts: &mut Facts) {
     let mut at = reference;
     while let Some(up) = parent(at).filter(|up| up.kind() == "parenthesized_expression") {
         at = up;
     }
     let Some(up) = parent(at) else { return };
-    let receiver = up.kind() == "method_invocation"
-        && up
-            .child_by_field_name("object")
-            .is_some_and(|object| object.id() == at.id());
-    if up.kind() == "assignment_expression" && up.child_by_field_name("left").is_some_and(|left| left.id() == at.id()) {
+    let is_at = |field: &str| up.child_by_field_name(field).is_some_and(|part| part.id() == at.id());
+    if up.kind() == "assignment_expression" && is_at("left") {
         return;
     }
-    if !receiver {
+    if up.kind() != "method_invocation" || !is_at("object") {
         facts.unknown.insert(key);
         return;
     }
+    let file = resolver.file;
     let method = up.child_by_field_name("name").map_or_default(|name| file.text_of(name));
-    let arguments = arguments_of(up);
-    if let ("set", [value]) = (method, arguments.as_slice())
-        && let Some(setter) = passing_setter(file, scope, index, up, *value).filter(|setter| setter.0 == key.0)
-    {
-        facts.setters.insert(setter, key.clone());
-    }
-    match (method, arguments.as_slice()) {
+    match (method, arguments_of(up).as_slice()) {
         ("remove", []) => {
             facts.cleared.insert(key);
         }
-        ("set", [value]) if unwrap(*value).kind() == "null_literal" || in_finally(up) => {
-            facts.cleared.insert(key);
-        }
-        ("set", [_]) if !dies_with_thread(file, scope, index, up) => {
-            facts.set.insert(key);
+        ("set", [value]) => {
+            let setter = passing_setter(file, resolver.scope, resolver.index, up, *value);
+            let setter = setter.filter(|setter| setter.0 == key.0);
+            facts.setters.extend(setter.map(|setter| (setter, key.clone())));
+            if unwrap(*value).kind() == "null_literal" || in_finally(up) {
+                facts.cleared.insert(key);
+            } else if !dies_with_thread(resolver, up) {
+                facts.set.insert(key);
+            }
         }
         _ => {}
     }
@@ -335,13 +331,13 @@ fn in_finally(call: Node) -> bool {
 
 /// A `set` whose thread ends with the work: in a `main` method, or in a `Thread` subclass, whose thread dies with
 /// its values.
-fn dies_with_thread(file: &SourceFile, scope: &FileScope, index: &TypeIndex, call: Node) -> bool {
+fn dies_with_thread(resolver: &Resolver, call: Node) -> bool {
     let mut current = parent(call);
     while let Some(at) = current {
         if at.kind() == "method_declaration" {
             let main = at
                 .child_by_field_name("name")
-                .is_some_and(|name| file.text_of(name) == "main")
+                .is_some_and(|name| resolver.file.text_of(name) == "main")
                 && super::helpers::has_modifier(at, "static");
             if main {
                 return true;
@@ -350,8 +346,8 @@ fn dies_with_thread(file: &SourceFile, scope: &FileScope, index: &TypeIndex, cal
         }
         current = parent(at);
     }
-    enclosing_types(scope, call)
+    enclosing_types(resolver.scope, call)
         .into_iter()
         .next()
-        .is_some_and(|class| class != "java.lang.Thread" && index.is_subtype(&class, "java.lang.Thread"))
+        .is_some_and(|class| class != "java.lang.Thread" && resolver.index.is_subtype(&class, "java.lang.Thread"))
 }

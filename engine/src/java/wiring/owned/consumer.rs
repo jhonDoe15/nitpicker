@@ -37,12 +37,12 @@ fn declared_type<'f>(file: &'f SourceFile, body: Node, value: Node) -> Option<&'
 /// or passes the client to the wrapper after building it.
 pub(super) fn replaceable(
     project: &JavaProject,
-    file: &SourceFile,
     resolver: &Resolver,
     body: Node,
     value: Node,
     wrapper: &Wrapper,
 ) -> bool {
+    let file = resolver.file;
     let mut names: Vec<String> = project
         .index
         .lineage(&wrapper.class)
@@ -58,18 +58,23 @@ pub(super) fn replaceable(
     {
         return true;
     }
+    calls_setter(resolver, body, wrapper, &names)
+}
+
+/// Whether the class calls a setter of the wrapper on a value of one of the types.
+fn calls_setter(resolver: &Resolver, body: Node, wrapper: &Wrapper, names: &[String]) -> bool {
     let mut set_later = false;
     walk(body, |node| {
         if node.kind() != "method_invocation" {
             return;
         }
-        let (Some(object), Some(name)) = (node.child_by_field_name("object"), node.child_by_field_name("name")) else {
-            return;
-        };
-        set_later |= wrapper.setters.contains(file.text_of(name))
-            && resolver
-                .type_of(object)
-                .is_some_and(|kind| names.contains(&kind.name()));
+        let parts = node.child_by_field_name("object").zip(node.child_by_field_name("name"));
+        set_later |= parts.is_some_and(|(object, name)| {
+            wrapper.setters.contains(resolver.file.text_of(name))
+                && resolver
+                    .type_of(object)
+                    .is_some_and(|kind| names.contains(&kind.name()))
+        });
     });
     set_later
 }

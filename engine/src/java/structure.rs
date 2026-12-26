@@ -227,30 +227,20 @@ fn end_line_of(node: Node) -> u64 {
 }
 
 fn describe_file(file: &SourceFile, root: Node) -> Value {
+    let is_name = |node: &Node| matches!(node.kind(), "identifier" | "scoped_identifier");
     let mut package = String::new();
     let mut imports = Vec::new();
     for node in named_children(root) {
+        let parts = children(node);
+        let Some(name) = parts.iter().find(|part| is_name(part)) else {
+            continue;
+        };
+        let has = |kind: &str| parts.iter().any(|part| part.kind() == kind);
         match node.kind() {
-            "package_declaration" => {
-                if let Some(name) = named_children(node)
-                    .into_iter()
-                    .find(|n| matches!(n.kind(), "identifier" | "scoped_identifier"))
-                {
-                    package = compact(file, name);
-                }
-            }
-            "import_declaration" => {
-                let parts = children(node);
-                if parts.iter().any(|part| part.kind() == "static") {
-                    continue;
-                }
-                let name = parts
-                    .iter()
-                    .find(|n| matches!(n.kind(), "identifier" | "scoped_identifier"));
-                if let Some(name) = name {
-                    let star = parts.iter().any(|part| part.kind() == "asterisk");
-                    imports.push(format!("{}{}", compact(file, *name), if star { ".*" } else { "" }));
-                }
+            "package_declaration" => package = compact(file, *name),
+            "import_declaration" if !has("static") => {
+                let star = if has("asterisk") { ".*" } else { "" };
+                imports.push(format!("{}{star}", compact(file, *name)));
             }
             _ => {}
         }
@@ -380,33 +370,13 @@ impl<'f> Body<'f> {
         let next = if is_control(node) { depth + 1 } else { depth };
         self.own_nesting = self.own_nesting.max(next);
         self.max_nesting = self.max_nesting.max(next);
-        for own in callbacks::list_callbacks(self.file, node)
-            .into_iter()
-            .map(|lambda| joined_nesting(self.file, lambda))
-        {
-            if own > 0 {
-                self.max_nesting = self.max_nesting.max(next + 1 + own);
-            }
+        let callbacks = callbacks::list_callbacks(self.file, node).into_iter();
+        let nestings = callbacks.map(|lambda| joined_nesting(self.file, lambda));
+        for own in nestings.filter(|own| *own > 0) {
+            self.max_nesting = self.max_nesting.max(next + 1 + own);
         }
         match node.kind() {
-            // An `else if` continues the chain of its `if` and opens no level of its own.
-            "if_statement" => {
-                let mut current = node;
-                loop {
-                    self.each(current.child_by_field_name("condition"), next - 1);
-                    self.each(current.child_by_field_name("consequence"), next);
-                    match current.child_by_field_name("alternative") {
-                        Some(other) if other.kind() == "if_statement" => {
-                            self.statements += 1;
-                            current = other;
-                        }
-                        other => {
-                            self.each(other, next);
-                            break;
-                        }
-                    }
-                }
-            }
+            "if_statement" => self.chain(node, next),
             // A `for` header's initializers and updates, a `catch` parameter and a `try` resource are not statements of the body.
             "for_statement" => {
                 self.read_aside(node.child_by_field_name("init"), next - 1);
@@ -425,15 +395,31 @@ impl<'f> Body<'f> {
                 }
             }
             _ => {
-                let header = is_control(node)
-                    .then(|| {
-                        node.child_by_field_name("condition")
-                            .or_else(|| node.child_by_field_name("value"))
-                    })
-                    .flatten();
+                let header = || {
+                    let condition = node.child_by_field_name("condition");
+                    condition.or_else(|| node.child_by_field_name("value"))
+                };
+                let header = is_control(node).then(header).flatten();
                 for part in children(node) {
                     self.walk(part, if Some(part) == header { next - 1 } else { next });
                 }
+            }
+        }
+    }
+
+    /// An `else if` continues the chain of its `if` and opens no level of its own.
+    fn chain(&mut self, first: Node, depth: u64) {
+        let is_if = |node: &Node| node.kind() == "if_statement";
+        let mut current = Some(first);
+        while let Some(node) = current {
+            self.each(node.child_by_field_name("condition"), depth - 1);
+            self.each(node.child_by_field_name("consequence"), depth);
+            let alternative = node.child_by_field_name("alternative");
+            current = alternative.filter(is_if);
+            if current.is_some() {
+                self.statements += 1;
+            } else {
+                self.each(alternative, depth);
             }
         }
     }
@@ -561,15 +547,12 @@ impl Complexity<'_> {
         if let Some(selector) = switch.child_by_field_name("condition") {
             self.walk(selector);
         }
-        for rule in rules {
-            for part in children(*rule) {
-                if part.kind() == "switch_label" {
-                    for guard in children(part).into_iter().filter(|inner| inner.kind() == "guard") {
-                        self.walk(guard);
-                    }
-                } else {
-                    self.walk(part);
-                }
+        for part in rules.iter().flat_map(|rule| children(*rule)) {
+            if part.kind() == "switch_label" {
+                let guards = children(part).into_iter().filter(|inner| inner.kind() == "guard");
+                guards.for_each(|guard| self.walk(guard));
+            } else {
+                self.walk(part);
             }
         }
     }
@@ -613,6 +596,13 @@ fn lambda_parameters(lambda: Node) -> usize {
 }
 
 // ---- the units ----
+
+/// A field or enum constant: the nodes it starts and ends at, and what it is made from.
+struct Variable<'n, 't> {
+    ends: (Node<'t>, Node<'t>),
+    name: &'n str,
+    initializer: Option<Node<'t>>,
+}
 
 struct Collector<'a, 't> {
     file: &'a SourceFile,
@@ -673,14 +663,23 @@ impl<'t> Collector<'_, 't> {
                     // javac ends the last declarator of a field at its `;`.
                     let end = if at + 1 == count { node } else { declarator };
                     let name = self.file.text_of(declarator.child_by_field_name("name").expect("name"));
-                    self.visit_variable(node, end, name, &[value], Some(value), owner);
+                    let variable = Variable {
+                        ends: (node, end),
+                        name,
+                        initializer: Some(value),
+                    };
+                    self.visit_variable(&variable, owner);
                 }
             }
             // javac holds a constant as `new Kind(arguments) { body }`: the arguments count, the body is a class.
             "enum_constant" => {
                 let name = self.file.text_of(node.child_by_field_name("name").expect("name"));
-                let arguments: Vec<Node> = node.child_by_field_name("arguments").into_iter().collect();
-                self.visit_variable(node, node, name, &arguments, None, owner);
+                let variable = Variable {
+                    ends: (node, node),
+                    name,
+                    initializer: node.child_by_field_name("arguments"),
+                };
+                self.visit_variable(&variable, owner);
                 if let Some(body) = node.child_by_field_name("body") {
                     self.visit_type(body, owner);
                 }
@@ -807,17 +806,15 @@ impl<'t> Collector<'_, 't> {
     }
 
     /// A variable with an initializer: a lambda is a unit of its own, anything else an entry only when it branches.
-    fn visit_variable(
-        &mut self,
-        start: Node<'t>,
-        end: Node<'t>,
-        name: &str,
-        initializer: &[Node<'t>],
-        value: Option<Node<'t>>,
-        owner: &str,
-    ) {
+    fn visit_variable(&mut self, variable: &Variable<'_, 't>, owner: &str) {
+        let Variable {
+            ends,
+            name,
+            initializer,
+        } = *variable;
+        let (start, end) = ends;
         let scope = format!("{owner}.{name}");
-        if let Some(lambda) = value.and_then(lambda_of) {
+        if let Some(lambda) = initializer.and_then(lambda_of) {
             self.lambda_unit(lambda, owner, &scope);
             return;
         }
@@ -826,9 +823,9 @@ impl<'t> Collector<'_, 't> {
             file: self.file,
             branches: 0,
         };
-        for part in initializer {
-            counted.walk(*part, 0);
-            complexity.walk(*part);
+        if let Some(part) = initializer {
+            counted.walk(part, 0);
+            complexity.walk(part);
         }
         if complexity.branches > 0 || counted.max_nesting > 0 {
             let metrics = Metrics {
@@ -841,8 +838,8 @@ impl<'t> Collector<'_, 't> {
             };
             self.add(start, end, metrics);
         }
-        for part in initializer {
-            self.nested(*part, owner, &scope);
+        if let Some(part) = initializer {
+            self.nested(part, owner, &scope);
         }
     }
 

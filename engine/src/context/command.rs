@@ -117,12 +117,7 @@ pub fn run(args: &[String]) {
         usage(&format!("--language must be one of {}", LANGUAGES.join(", ")));
     }
     let project = std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}")));
-    let listed = crate::cli::args::read(&list);
-    let names: Vec<String> = listed
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| line.replace('\\', "/"))
-        .collect();
+    let names = crate::cli::args::listed_files(&list);
     let packages: Vec<Package> = packages.map_or_else(Vec::new, |file| {
         let request = crate::cli::args::read(&file);
         serde_json::from_str(&request).unwrap_or_else(|problem| usage(&format!("{file}: {problem}")))

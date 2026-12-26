@@ -98,49 +98,72 @@ pub(super) fn mask_escaped_names(text: &str, code: &Code, bytes: &mut Option<Vec
             at += 1;
             continue;
         }
-        let start = at;
-        let mut escapes = Vec::new();
-        let mut name = String::new();
-        let mut word = true;
-        while at < raw.len() && code[at] {
-            if raw[at] == b'\\' {
-                let Some((decoded, length)) = escape(&raw[at..]) else {
-                    word = false;
-                    break;
-                };
-                if !(decoded.is_alphanumeric() || decoded == '_' || decoded == '$') {
-                    word = false;
-                    break;
-                }
-                escapes.push(at);
-                name.push(decoded);
-                at += length;
-            } else if part(raw[at]) {
-                name.push(char::from(raw[at]));
-                at += 1;
-            } else if raw[at] >= 0x80 {
-                let character = text[at..].chars().next().unwrap_or(' ');
-                if !character.is_alphanumeric() {
-                    break;
-                }
-                name.push(character);
-                at += character.len_utf8();
-            } else {
-                break;
+        let name = Name::read(text, code, at);
+        at = name.end.max(at + 1);
+        if name.is_masked() {
+            let bytes = bytes.get_or_insert_with(|| raw.to_vec());
+            for escape in name.escapes {
+                bytes[escape] = b'_';
             }
         }
-        if escapes.is_empty()
-            || !word
-            || RESERVED.contains(&name.as_str())
-            || name.starts_with(|first: char| first.is_ascii_digit())
-        {
-            at = at.max(start + 1);
-            continue;
+    }
+}
+
+/// A name as javac reads it, with the places of its escapes.
+struct Name {
+    text: String,
+    escapes: Vec<usize>,
+    end: usize,
+    /// Whether an escape that cannot be part of a name ends it.
+    broken: bool,
+}
+
+/// The name's character at `at` that is written plainly, and its length.
+fn written(text: &str, at: usize) -> Option<(char, usize)> {
+    let character = text[at..].chars().next()?;
+    let letter = if character.is_ascii() {
+        part(text.as_bytes()[at])
+    } else {
+        character.is_alphanumeric()
+    };
+    letter.then_some((character, character.len_utf8()))
+}
+
+impl Name {
+    fn read(text: &str, code: &[bool], start: usize) -> Name {
+        let raw = text.as_bytes();
+        let mut name = Name {
+            text: String::new(),
+            escapes: Vec::new(),
+            end: start,
+            broken: false,
+        };
+        while name.end < raw.len() && code[name.end] {
+            let at = name.end;
+            let escaped = raw[at] == b'\\';
+            let next = if escaped {
+                escape(&raw[at..]).filter(|(decoded, _)| decoded.is_alphanumeric() || matches!(decoded, '_' | '$'))
+            } else {
+                written(text, at)
+            };
+            let Some((character, length)) = next else {
+                name.broken = escaped;
+                break;
+            };
+            if escaped {
+                name.escapes.push(at);
+            }
+            name.text.push(character);
+            name.end += length;
         }
-        let bytes = bytes.get_or_insert_with(|| raw.to_vec());
-        for escape in escapes {
-            bytes[escape] = b'_';
-        }
+        name
+    }
+
+    fn is_masked(&self) -> bool {
+        !self.escapes.is_empty()
+            && !self.broken
+            && !RESERVED.contains(&self.text.as_str())
+            && !self.text.starts_with(|first: char| first.is_ascii_digit())
     }
 }
 

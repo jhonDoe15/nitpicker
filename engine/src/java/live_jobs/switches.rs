@@ -5,6 +5,7 @@ use crate::java::fields::Fields;
 use crate::java::helpers::{declarators, modifiers};
 use crate::java::types::project::JavaProject;
 use regex::Regex;
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
 use tree_sitter::Node;
 
@@ -63,25 +64,35 @@ fn hides_a_condition(project: &JavaProject, name: &str) -> bool {
     let mut names = vec![name.to_string()];
     let mut next = 0;
     while next < names.len() {
-        let ending = format!(".{}", names[next]);
-        let own = project
-            .sources
-            .iter()
-            .filter(|(class, _)| **class == names[next] || class.ends_with(&ending));
-        let texts: Vec<String> = own.filter_map(|(_, path)| std::fs::read_to_string(path).ok()).collect();
-        for text in texts.iter().filter(|text| text.contains("@interface")) {
-            if CONDITIONAL.is_match(text) {
+        for text in annotation_texts(project, &names[next]) {
+            if CONDITIONAL.is_match(&text) {
                 return true;
             }
-            for found in MARK.captures_iter(text) {
-                if !names.iter().any(|name| *name == found[1]) {
-                    names.push(found[1].to_string());
-                }
-            }
+            let marks: BTreeSet<&str> = MARK
+                .captures_iter(&text)
+                .map(|found| found.extract::<1>().1[0])
+                .collect();
+            let new: Vec<String> = marks
+                .into_iter()
+                .filter(|mark| !names.iter().any(|name| name == mark))
+                .map(str::to_string)
+                .collect();
+            names.extend(new);
         }
         next += 1;
     }
     false
+}
+
+/// The project files that may declare an annotation of that name.
+fn annotation_texts(project: &JavaProject, name: &str) -> Vec<String> {
+    let ending = format!(".{name}");
+    let own = project
+        .sources
+        .iter()
+        .filter(|(class, _)| *class == name || class.ends_with(&ending));
+    let texts = own.filter_map(|(_, path)| std::fs::read_to_string(path).ok());
+    texts.filter(|text| text.contains("@interface")).collect()
 }
 
 fn is_loaded(project: &JavaProject, file: &SourceFile, declaration: Node, settings: &Settings) -> bool {

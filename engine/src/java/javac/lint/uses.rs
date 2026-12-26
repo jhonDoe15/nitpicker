@@ -1,14 +1,16 @@
 //! `deprecation` and `removal` at the uses of deprecated classes, fields, methods and constructors, as javac's
 //! `checkDeprecated` gives them: not in imports, not in `case` labels, not inside the same outermost class. A use is
 //! at the line of its name, or of the `.` before it; a constructor call at `new`; a method reference at its start.
-use super::shown::{annotated_parameters, class_location, class_shown, method_shown};
+use super::shown::{class_location, class_shown};
 use super::{DEPRECATION, Lint, REMOVAL, status};
 use crate::engine::source::{children, parent};
 use crate::java::fields::Fields;
 use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::{Field, Method, Type};
+use found::{Deprecated, Found, Place};
 use tree_sitter::Node;
 
+pub mod found;
 mod inferred;
 
 pub const BOTH: &[&str] = &[DEPRECATION, REMOVAL];
@@ -49,52 +51,27 @@ pub fn class_use(lint: &Lint, line: usize, user: Node, class: &str) {
     };
     if let Some(removal) = status(info.flags, &info.class_annotations) {
         lint.deprecated_use(
-            line,
-            user,
+            &Deprecated {
+                at: Place { line, node: user },
+                removal,
+                symbol: class_shown(lint.index, class),
+                location: class_location(lint.index, class),
+            },
             class,
-            removal,
-            class_shown(lint.index, class),
-            class_location(lint.index, class),
         );
-    }
-}
-
-/// A use of a method or constructor as the resolver gives it; the index's own copy holds its annotations.
-pub fn method_use(lint: &Lint, line: usize, user: Node, declaring: &str, method: &Method, extra: &[String]) {
-    let declared = lint.index.get(declaring).and_then(|info| {
-        info.methods
-            .iter()
-            .find(|own| own.name == method.name && own.parameters == method.parameters)
-    });
-    let method = declared.unwrap_or(method);
-    let Some(removal) = status(method.flags, &method.detail.annotations) else {
-        return;
-    };
-    if annotated_parameters(lint.index, declaring, method) {
-        return lint.hand_back(BOTH, user, "a parameter type javac prints with its annotations");
-    }
-    match method_shown(lint.index, declaring, method, extra) {
-        Some(symbol) => lint.deprecated_use(
-            line,
-            user,
-            declaring,
-            removal,
-            symbol,
-            class_shown(lint.index, declaring),
-        ),
-        None => lint.hand_back(BOTH, user, "parameter types not known"),
     }
 }
 
 fn field_use(lint: &Lint, line: usize, user: Node, declaring: &str, field: &Field) {
     if let Some(removal) = status(field.flags, &field.annotations) {
         lint.deprecated_use(
-            line,
-            user,
+            &Deprecated {
+                at: Place { line, node: user },
+                removal,
+                symbol: field.name.clone(),
+                location: class_shown(lint.index, declaring),
+            },
             declaring,
-            removal,
-            field.name.clone(),
-            class_shown(lint.index, declaring),
         );
     }
 }
@@ -273,7 +250,7 @@ fn call(lint: &Lint, node: Node) {
         Lint::line(name)
     };
     if let Some(found) = lint.resolver.resolve_call(node) {
-        method_use(lint, line, node, &found.declaring, &found.method, &[]);
+        Found::of(&found).used(lint, Place { line, node }, &[]);
         return;
     }
     let text = lint.file.text_of(name);
@@ -306,7 +283,14 @@ fn reference(lint: &Lint, node: Node) {
         .and_then(|target| lint.resolver.function_type(&target))
         .map(|(parameters, _)| parameters);
     if let Some((_, declaring, method, _)) = taken.and_then(|taken| lint.resolver.reference_method(node, &taken)) {
-        method_use(lint, Lint::line(node), node, &declaring.name, method, &[]);
+        Found::new(&declaring.name, method).used(
+            lint,
+            Place {
+                line: Lint::line(node),
+                node,
+            },
+            &[],
+        );
         return;
     }
     let name = children(node).last().map_or_default(|last| lint.file.text_of(*last));
@@ -335,16 +319,7 @@ fn creation(lint: &Lint, node: Node) {
         .map_or(Lint::line(node), Lint::line);
     let written = node.field("type");
     if let Some(found) = lint.resolver.resolve_constructor(node) {
-        let diamond = written.is_some_and(|kind| {
-            kind.kind() == "generic_type"
-                && lint
-                    .file
-                    .text_of(kind)
-                    .split_whitespace()
-                    .collect::<String>()
-                    .ends_with("<>")
-        });
-        let extra: Vec<String> = if diamond {
+        let extra: Vec<String> = if written.is_some_and(|kind| diamond(lint, kind)) {
             lint.index
                 .get(&found.declaring)
                 .map_or_default(|info| info.type_parameters.iter().map(|(name, _)| name.clone()).collect())
@@ -357,7 +332,9 @@ fn creation(lint: &Lint, node: Node) {
         } else {
             1
         };
-        (0..times).for_each(|_| method_use(lint, line, node, &found.declaring, &found.method, &extra));
+        (0..times).for_each(|_| {
+            Found::of(&found).used(lint, Place { line, node }, &extra);
+        });
         return;
     }
     let class = written
@@ -366,10 +343,16 @@ fn creation(lint: &Lint, node: Node) {
     unsure(lint, node, constructors(lint, class));
 }
 
+/// Whether a created type leaves its arguments to javac: `List<>`.
+fn diamond(lint: &Lint, written: Node) -> bool {
+    let text: String = lint.file.text_of(written).split_whitespace().collect();
+    written.kind() == "generic_type" && text.ends_with("<>")
+}
+
 fn delegation(lint: &Lint, node: Node) {
     let line = node.field("constructor").map_or(Lint::line(node), Lint::line);
     if let Some(found) = lint.resolver.resolve_delegation(node) {
-        method_use(lint, line, node, &found.declaring, &found.method, &[]);
+        Found::of(&found).used(lint, Place { line, node }, &[]);
         return;
     }
     let own = crate::java::types::scope::enclosing_types(lint.scope, node)
@@ -392,21 +375,12 @@ fn annotation(lint: &Lint, node: Node) {
         lint.hand_back(BOTH, node, "annotation type not resolved");
         return;
     };
-    let last = if name.kind() == "scoped_identifier" {
-        name.field("name").unwrap_or(name)
+    let line = if name.kind() == "scoped_identifier" {
+        super::dot_line(name.field("name").unwrap_or(name))
     } else {
-        name
+        Lint::line(name)
     };
-    class_use(
-        lint,
-        if name.kind() == "scoped_identifier" {
-            super::dot_line(last)
-        } else {
-            Lint::line(name)
-        },
-        node,
-        &class,
-    );
+    class_use(lint, line, node, &class);
     let Some(arguments) = node.field("arguments") else {
         return;
     };
@@ -420,28 +394,40 @@ fn annotation(lint: &Lint, node: Node) {
         else {
             continue;
         };
-        let (element, at) = (lint.file.text_of(key).to_string(), key);
-        let info = lint.index.get(&class);
-        let found = info.and_then(|info| {
-            info.methods
-                .iter()
-                .find(|method| method.name == element && method.parameters.is_empty())
-        });
-        // javac sees `@Deprecated` on an element of an annotation type of the sources only once it has entered that
-        // type's own annotations, which depends on the order of the files and declarations it compiles.
-        let entered_late = |method: &Method| {
-            info.is_some_and(|info| info.flags & crate::java::types::model::flag::SOURCE != 0)
-                && method.flags & crate::java::types::model::flag::DEPRECATED != 0
-        };
-        match found {
-            Some(method) if entered_late(method) => lint.hand_back(
-                BOTH,
-                argument,
-                "deprecated element of an annotation type of the sources",
-            ),
-            Some(method) => method_use(lint, Lint::line(at), argument, &class, method, &[]),
-            None => lint.hand_back(BOTH, argument, "annotation element not found"),
-        }
+        element(lint, &class, argument, key);
+    }
+}
+
+/// An element that the annotation names.
+fn element(lint: &Lint, class: &str, argument: Node, key: Node) {
+    let element = lint.file.text_of(key);
+    let info = lint.index.get(class);
+    let found = info.and_then(|info| {
+        info.methods
+            .iter()
+            .find(|method| method.name == element && method.parameters.is_empty())
+    });
+    // javac sees `@Deprecated` on an element of an annotation type of the sources only once it has entered that
+    // type's own annotations, which depends on the order of the files and declarations it compiles.
+    let entered_late = |method: &Method| {
+        info.is_some_and(|info| info.flags & crate::java::types::model::flag::SOURCE != 0)
+            && method.flags & crate::java::types::model::flag::DEPRECATED != 0
+    };
+    match found {
+        Some(method) if entered_late(method) => lint.hand_back(
+            BOTH,
+            argument,
+            "deprecated element of an annotation type of the sources",
+        ),
+        Some(method) => Found::new(class, method).used(
+            lint,
+            Place {
+                line: Lint::line(key),
+                node: argument,
+            },
+            &[],
+        ),
+        None => lint.hand_back(BOTH, argument, "annotation element not found"),
     }
 }
 

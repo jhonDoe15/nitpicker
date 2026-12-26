@@ -12,6 +12,7 @@
 mod launch;
 use super::helpers::{has_modifier, modifiers};
 use super::structure::compact;
+use crate::cli::args::{ProjectFiles, ProjectFlags};
 use crate::engine::source::{SourceFile, children, named_children, unparenthesized};
 use crate::engine::{Language, report};
 use crate::java::Java;
@@ -66,83 +67,62 @@ fn leave(reason: &str) -> ! {
 
 pub fn run(args: &[String]) {
     let mut arguments = crate::cli::Args::new(PASS, args);
-    let (mut out, mut project, mut files) = (None, None, None);
+    let mut flags = ProjectFlags::default();
     while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--out" => out = Some(arguments.value("--out")),
-            "--project" => project = Some(arguments.value("--project")),
-            "--files" => files = Some(arguments.value("--files")),
-            _ => arguments.unknown(&argument),
+        if !flags.take(&mut arguments, &argument) {
+            arguments.unknown(&argument);
         }
     }
-    let out = arguments.required(out, "--out");
-    let project = arguments.required(project, "--project");
-    let list = arguments.required(files, "--files");
+    let ProjectFiles { out, project, files } = flags.required(&arguments);
     let project =
         std::path::absolute(&project).unwrap_or_else(|problem| leave(&format!("cannot resolve {project}: {problem}")));
-    let listed = crate::cli::args::read(&list);
-    let names: Vec<String> = listed
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| line.replace('\\', "/"))
-        .collect();
-    let mut sources: Vec<SourceFile> = Vec::new();
-    let mut errors: Vec<String> = Vec::new();
-    for relative in &names {
-        let path = project.join(relative);
-        let Some(file) = crate::engine::runner::parse(&path, &Java) else {
-            errors.push(format!("{relative}: cannot read or parse"));
-            continue;
-        };
-        if Java.broken(&file) {
-            errors.push(format!("{relative}: syntax error"));
-            continue;
-        }
-        if !crate::engine::guard::within_limit(&file.tree) {
-            errors.push(format!("{relative}: {}", crate::engine::guard::TOO_DEEP));
-            continue;
-        }
-        sources.push(file);
-    }
-    if !errors.is_empty() {
-        leave_with(&errors);
-    }
-    let mut units = Vec::new();
-    for (file, relative) in sources.iter().zip(&names) {
-        match crate::engine::guard::file(PASS, relative, || read_unit(file, relative)) {
-            Ok(unit) => units.push(unit),
-            Err(reason) => {
-                errors.push(format!("{relative}: {reason}"));
-                units.push(Unit {
-                    file: relative.clone(),
-                    ..Unit::default()
-                });
-            }
-        }
-    }
-    if !errors.is_empty() {
-        leave_with(&errors);
-    }
+    let names = crate::cli::args::listed_files(&files);
+    let sources = all_or_leave(&names, |_, relative| source(&project.join(relative)));
+    let units = all_or_leave(&names, |at, relative| {
+        crate::engine::guard::file(PASS, relative, || read_unit(&sources[at], relative))
+    });
     let mut design = Project {
         sources: &sources,
         units,
         types: Vec::new(),
         by_fqn: HashMap::new(),
     };
+    all_or_leave(&names, |at, relative| {
+        crate::engine::guard::file(PASS, relative, || design.register_unit(at))
+    });
+    let (modules, types) = crate::engine::guard::file(PASS, "the project", || design.facts())
+        .unwrap_or_else(|reason| leave(&format!("the project: {reason}")));
+    let output = report::facts(PASS, Vec::new(), json!({ "modules": modules, "types": types }));
+    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
+}
+
+/// What `read` gives for every file, or the end of the run with the reason of each file it fails on.
+fn all_or_leave<Read, Reason: std::fmt::Display>(
+    names: &[String],
+    mut read: impl FnMut(usize, &str) -> Result<Read, Reason>,
+) -> Vec<Read> {
+    let (mut all, mut errors) = (Vec::new(), Vec::new());
     for (at, relative) in names.iter().enumerate() {
-        if let Err(reason) = crate::engine::guard::file(PASS, relative, || design.register_unit(at)) {
-            errors.push(format!("{relative}: {reason}"));
+        match read(at, relative) {
+            Ok(one) => all.push(one),
+            Err(reason) => errors.push(format!("{relative}: {reason}")),
         }
     }
     if !errors.is_empty() {
         leave_with(&errors);
     }
-    let (modules, types) = match crate::engine::guard::file(PASS, "the project", || design.facts()) {
-        Ok(facts) => facts,
-        Err(reason) => leave(&format!("the project: {reason}")),
-    };
-    let output = report::facts(PASS, Vec::new(), json!({ "modules": modules, "types": types }));
-    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
+    all
+}
+
+fn source(path: &std::path::PathBuf) -> Result<SourceFile, &'static str> {
+    let file = crate::engine::runner::parse(path, &Java).ok_or("cannot read or parse")?;
+    if Java.broken(&file) {
+        Err("syntax error")
+    } else if !crate::engine::guard::within_limit(&file.tree) {
+        Err(crate::engine::guard::TOO_DEEP)
+    } else {
+        Ok(file)
+    }
 }
 
 fn leave_with(errors: &[String]) -> ! {
@@ -216,6 +196,45 @@ fn component_name(component: Node<'_>) -> Option<Node<'_>> {
             .and_then(|declarator| declarator.child_by_field_name("name")),
         _ => None,
     }
+}
+
+fn component_fields<'t>(file: &SourceFile, record: Node<'t>) -> Vec<Field<'t>> {
+    let components = record.child_by_field_name("parameters").map_or_default(parts);
+    let field = |decl| {
+        Some(Field {
+            name: file.text_of(component_name(decl)?).to_string(),
+            decl,
+            value: None,
+            is_static: false,
+        })
+    };
+    components.into_iter().filter_map(field).collect()
+}
+
+fn declared_fields<'t>(file: &SourceFile, decl: Node<'t>, is_static: bool) -> Vec<Field<'t>> {
+    let declarators = children(decl)
+        .into_iter()
+        .filter(|part| part.kind() == "variable_declarator");
+    let field = |declarator: Node<'t>| {
+        Some(Field {
+            name: file.text_of(declarator.child_by_field_name("name")?).to_string(),
+            decl,
+            value: declarator.child_by_field_name("value"),
+            is_static,
+        })
+    };
+    declarators.filter_map(field).collect()
+}
+
+fn type_variables(file: &SourceFile, declaration: Node) -> HashSet<String> {
+    let list = declaration.child_by_field_name("type_parameters");
+    let name = |parameter| {
+        children(parameter)
+            .into_iter()
+            .find(|part| part.kind() == "type_identifier")
+    };
+    let names = list.map_or_default(parts).into_iter().filter_map(name);
+    names.map(|name| file.text_of(name).to_string()).collect()
 }
 
 /// The type expression under a generic or annotated type: `Names.rawType`.
@@ -545,69 +564,29 @@ impl<'t> Project<'t> {
             ),
         };
         let id = format!("{}#{qualified}", self.units[unit].file);
-        let mut type_vars = HashSet::new();
-        if let Some(list) = node.child_by_field_name("type_parameters") {
-            for parameter in parts(list) {
-                if let Some(name) = children(parameter)
-                    .into_iter()
-                    .find(|part| part.kind() == "type_identifier")
-                {
-                    type_vars.insert(file.text_of(name).to_string());
-                }
-            }
-        }
         let is_interface = matches!(kind, Kind::Interface | Kind::Annotation);
-        let mut fields = Vec::new();
-        let mut cases = Vec::new();
-        let mut methods = Vec::new();
-        if kind == Kind::Record {
-            for component in node.child_by_field_name("parameters").map_or_default(parts) {
-                if let Some(name) = component_name(component) {
-                    fields.push(Field {
-                        name: file.text_of(name).to_string(),
-                        decl: component,
-                        value: None,
-                        is_static: false,
-                    });
-                }
-            }
-        }
         let members = node.child_by_field_name("body").map_or_default(body_members);
+        let mut fields = if kind == Kind::Record {
+            component_fields(file, node)
+        } else {
+            Vec::new()
+        };
         for member in &members {
-            match member.kind() {
-                "enum_constant" => {
-                    if let Some(name) = member.child_by_field_name("name") {
-                        cases.push(file.text_of(name).to_string());
-                    }
-                }
-                "field_declaration" | "constant_declaration" => {
-                    let is_static = is_interface || has_modifier(*member, "static");
-                    for declarator in children(*member)
-                        .into_iter()
-                        .filter(|part| part.kind() == "variable_declarator")
-                    {
-                        if let Some(name) = declarator.child_by_field_name("name") {
-                            fields.push(Field {
-                                name: file.text_of(name).to_string(),
-                                decl: *member,
-                                value: declarator.child_by_field_name("value"),
-                                is_static,
-                            });
-                        }
-                    }
-                }
-                _ => {}
+            if matches!(member.kind(), "field_declaration" | "constant_declaration") {
+                let is_static = is_interface || has_modifier(*member, "static");
+                fields.extend(declared_fields(file, *member, is_static));
             }
         }
-        for member in &members {
-            match member.kind() {
-                "method_declaration" => methods.push(read_method(file, *member, false)),
-                "constructor_declaration" | "compact_constructor_declaration" => {
-                    methods.push(read_method(file, *member, true));
-                }
-                _ => {}
-            }
-        }
+        let cases = members
+            .iter()
+            .filter(|member| member.kind() == "enum_constant")
+            .filter_map(|member| member.child_by_field_name("name"))
+            .map(|name| file.text_of(name).to_string());
+        let methods = members.iter().filter_map(|member| match member.kind() {
+            "method_declaration" => Some(read_method(file, *member, false)),
+            "constructor_declaration" | "compact_constructor_declaration" => Some(read_method(file, *member, true)),
+            _ => None,
+        });
         TypeInfo {
             unit,
             node,
@@ -617,11 +596,11 @@ impl<'t> Project<'t> {
             qualified,
             fqn,
             id,
-            type_vars,
+            type_vars: type_variables(file, node),
             nested: HashMap::new(),
             fields,
-            cases,
-            methods,
+            cases: cases.collect(),
+            methods: methods.collect(),
             supers: Vec::new(),
             linked: false,
             design_kind: "",

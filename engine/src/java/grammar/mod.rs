@@ -151,35 +151,34 @@ fn blank_quoted_nul(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
 static PATTERN_START: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:case|instanceof)\b").expect("pattern"));
 
 fn join_record_pattern_names(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
-    static DOTTED: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+").expect("pattern"));
-    for case in PATTERN_START.find_iter(text) {
-        let code = code.bytes();
-        if !code[case.start()] {
-            continue;
-        }
+    let code = code.bytes();
+    for case in PATTERN_START.find_iter(text).filter(|case| code[case.start()]) {
         let end = if case.as_str() == "case" {
             label_end(text, code, case.end())
         } else {
             pattern_end(text, code, case.end())
         };
-        let label = &text[case.end()..end];
-        for name in DOTTED.find_iter(label) {
-            let (from, to) = (case.end() + name.start(), case.end() + name.end());
-            if !code[from..to].iter().all(|inside| *inside)
-                || !opens_record_body(&label[name.end()..])
-                || label[..name.start()].ends_with(['.', '$'])
-            {
-                continue;
-            }
+        for name in record_names(&text[case.end()..end], &code[case.end()..end]) {
             let bytes = bytes.get_or_insert_with(|| text.as_bytes().to_vec());
-            for byte in &mut bytes[from..to] {
-                if *byte == b'.' {
-                    *byte = b'_';
-                }
-            }
+            let written = &mut bytes[case.end() + name.start..case.end() + name.end];
+            written
+                .iter_mut()
+                .filter(|byte| **byte == b'.')
+                .for_each(|byte| *byte = b'_');
         }
     }
+}
+
+/// Where a label writes the dotted name of a record pattern.
+fn record_names(label: &str, code: &[bool]) -> impl Iterator<Item = std::ops::Range<usize>> {
+    static DOTTED: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+").expect("pattern"));
+    let names = DOTTED.find_iter(label).map(|name| name.range());
+    names.filter(|name| {
+        code[name.clone()].iter().all(|inside| *inside)
+            && opens_record_body(&label[name.end..])
+            && !label[..name.start].ends_with(['.', '$'])
+    })
 }
 
 /// Where the pattern after `instanceof` ends: after the parentheses of its record body, if it has one.
@@ -246,22 +245,21 @@ fn word_edge(bytes: &[u8], at: usize, length: usize) -> bool {
 /// Whether a name is followed by `(`, perhaps after type arguments: the name is a record pattern's type.
 fn opens_record_body(rest: &str) -> bool {
     let rest = rest.trim_start();
-    if let Some(arguments) = rest.strip_prefix('<') {
-        let mut depth = 1usize;
-        for (at, character) in arguments.char_indices() {
-            match character {
-                '<' => depth += 1,
-                '>' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        return arguments[at + 1..].trim_start().starts_with('(');
-                    }
-                }
-                '(' | ')' | ';' => return false,
-                _ => {}
-            }
+    let after = rest.strip_prefix('<').map_or(Some(rest), after_type_arguments);
+    after.is_some_and(|after| after.trim_start().starts_with('('))
+}
+
+/// The text after the `>` that closes the type arguments `text` starts in.
+fn after_type_arguments(text: &str) -> Option<&str> {
+    let mut depth = 1usize;
+    for (at, character) in text.char_indices() {
+        match character {
+            '<' => depth += 1,
+            '>' if depth == 1 => return Some(&text[at + 1..]),
+            '>' => depth -= 1,
+            '(' | ')' | ';' => return None,
+            _ => {}
         }
-        return false;
     }
-    rest.starts_with('(')
+    None
 }

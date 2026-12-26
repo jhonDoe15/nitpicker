@@ -80,22 +80,9 @@ fn lexed(body: &[char], quote: Option<char>, block: bool) -> Option<usize> {
         let unit = body[at];
         at += 1;
         if unit == '\\' {
-            let escaped = *body.get(at)?;
-            at += 1;
-            match escaped {
-                'b' | 't' | 'n' | 'f' | 'r' | 's' | '"' | '\'' | '\\' => {}
-                '\n' if block => continue,
-                '0'..='7' => {
-                    let most = if escaped <= '3' { 2 } else { 1 };
-                    at += body[at..]
-                        .iter()
-                        .take(most)
-                        .take_while(|digit| matches!(digit, '0'..='7'))
-                        .count();
-                }
-                _ => return None,
-            }
-            length += 1;
+            let (written, given) = escape(&body[at..], block)?;
+            at += written;
+            length += given;
             continue;
         }
         if !block && (unit == '\n' || unit == '\r' || Some(unit) == quote) {
@@ -104,4 +91,18 @@ fn lexed(body: &[char], quote: Option<char>, block: bool) -> Option<usize> {
         length += unit.len_utf16();
     }
     Some(length)
+}
+
+/// How many characters the escape after a backslash takes, and how many it stands for.
+fn escape(after: &[char], block: bool) -> Option<(usize, usize)> {
+    match *after.first()? {
+        'b' | 't' | 'n' | 'f' | 'r' | 's' | '"' | '\'' | '\\' => Some((1, 1)),
+        '\n' if block => Some((1, 0)),
+        first @ '0'..='7' => {
+            let most = if first <= '3' { 3 } else { 2 };
+            let digits = after.iter().take(most);
+            Some((digits.take_while(|digit| matches!(digit, '0'..='7')).count(), 1))
+        }
+        _ => None,
+    }
 }
