@@ -90,22 +90,26 @@ impl Walk<'_, '_> {
         if known.what != What::Other {
             return known;
         }
-        let path = view.field(node, "function").map_or("", |function| view.text(function));
         match name {
             "Err" => {
                 self.given_values(node);
-                return Value::due(What::Raised);
+                Value::due(What::Raised)
             }
             _ if LEAVES.contains(&name) => {
                 self.state.is_over = true;
-                return OTHER;
+                OTHER
             }
             _ if is_silent_log(view, node, name) || name == "drop" => {
                 self.outcome.is_logged |= self.state.is_hit;
-                return OTHER;
+                OTHER
             }
-            _ => {}
+            _ => self.passed(node, name),
         }
+    }
+
+    /// The value of a function's call, from the values it is given.
+    fn passed(&mut self, node: u32, name: &str) -> Value {
+        let view = self.view;
         let values = self.given_values(node);
         if values.iter().any(Value::is_due_failure) {
             if !(name == "Ok" && values[0].what == What::Reason) || self.state.is_hit {
@@ -114,6 +118,7 @@ impl Walk<'_, '_> {
             return OTHER;
         }
         let [value] = values.as_slice() else { return OTHER };
+        let path = view.field(node, "function").map_or("", |function| view.text(function));
         let head = path.split("::").next().unwrap_or_default();
         let wraps = WRAPS.contains(&name) || WRAPS.contains(&head) && name == "new";
         let is_wrapper = name == "Ok" || name != "Some" && wraps;
@@ -138,20 +143,13 @@ impl Walk<'_, '_> {
             .filter(|child| view.kind(**child) == "token_tree");
         let parts: Vec<u32> = parts.flat_map(|tree| view.children(*tree).to_vec()).collect();
         match name {
-            _ if LOGS.contains(&name) => {
-                self.outcome.is_logged |= self.state.is_hit;
-                OTHER
-            }
-            _ if ENDS.contains(&name) => {
-                self.state.is_over = true;
-                OTHER
-            }
+            _ if LOGS.contains(&name) => self.outcome.is_logged |= self.state.is_hit,
+            _ if ENDS.contains(&name) => self.state.is_over = true,
             _ if CHECKS.contains(&name) => {
                 let value = parts.first().map_or(OTHER, |first| self.decide(*first));
                 self.state.is_over |= value.is(What::Empty);
-                OTHER
             }
-            "matches" => self.matches(node, parts.first().copied()),
+            "matches" => return self.matches(node, parts.first().copied()),
             "select" => {
                 for part in parts {
                     let before = self.copied();
@@ -159,26 +157,26 @@ impl Walk<'_, '_> {
                     let state = std::mem::take(&mut self.state);
                     self.state = state.joined(before);
                 }
-                OTHER
             }
-            _ => {
-                let held = parts
-                    .iter()
-                    .map(|part| self.mentioned(*part))
-                    .find(Value::is_due_failure);
-                if let Some(held) = held {
-                    let is_text = ["format", "anyhow", "eyre", "json", "format_args", "concat"].contains(&name);
-                    if held.what == What::Failed || !is_text {
-                        self.keeps();
-                    }
-                    return Value::due(What::Reason);
-                }
-                for part in parts {
-                    self.eval(part);
-                }
-                OTHER
-            }
+            _ => return self.other_macro(name, &parts),
         }
+        OTHER
+    }
+
+    /// The value of a macro the walk knows nothing about: the reason of a failure that its arguments mention.
+    fn other_macro(&mut self, name: &str, parts: &[u32]) -> Value {
+        let mut mentioned = parts.iter().map(|part| self.mentioned(*part));
+        if let Some(held) = mentioned.find(Value::is_due_failure) {
+            let is_text = ["format", "anyhow", "eyre", "json", "format_args", "concat"].contains(&name);
+            if held.what == What::Failed || !is_text {
+                self.keeps();
+            }
+            return Value::due(What::Reason);
+        }
+        for part in parts {
+            self.eval(*part);
+        }
+        OTHER
     }
 
     fn mentioned(&self, region: u32) -> Value {

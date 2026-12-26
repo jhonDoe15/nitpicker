@@ -76,16 +76,18 @@ impl<'a, 'f> Known<'a, 'f> {
         let mut set = HashMap::new();
         let mut at = call;
         while let Some(outer) = view.parent(at).filter(|_| at != scope.end) {
-            if view.kind(outer) == "block" {
-                let beside = view.children(outer).iter().filter(|one| **one != at);
-                for statement in beside.filter(|one| goes_on || file.start(**one) < file.start(call)) {
-                    for name in all_filled(file, *statement)
-                        .into_iter()
-                        .filter(|name| !is_emptied(file, *name))
-                    {
-                        set.entry(name).or_insert(file.start(*statement));
-                    }
-                }
+            let beside = if view.kind(outer) == "block" {
+                view.children(outer)
+            } else {
+                &[]
+            };
+            let run = |one: &u32| *one != at && (goes_on || file.start(*one) < file.start(call));
+            let filled = beside
+                .iter()
+                .filter(|one| run(one))
+                .flat_map(|one| all_filled(file, *one).into_iter().map(|name| (name, file.start(*one))));
+            for (name, start) in filled.filter(|(name, _)| !is_emptied(file, *name)) {
+                set.entry(name).or_insert(start);
             }
             at = outer;
         }

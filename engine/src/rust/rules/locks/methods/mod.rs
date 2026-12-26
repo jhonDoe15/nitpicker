@@ -63,6 +63,27 @@ pub struct Method {
 }
 
 impl Method {
+    /// A method with the calls and the takes of locks in its own body.
+    fn read(view: &View, bindings: &Bindings, node: u32, id: String) -> Method {
+        let mut method = Method::of(view, bindings, node, id);
+        let own = |inner: u32| bindings.body(inner).is_some_and(|body| body.node == node);
+        let calls = view.below(node).filter(|inner| view.kind(*inner) == "call_expression");
+        for call in calls.filter(|call| own(*call)) {
+            let (take, on_self) = (Take::of(view, call), called(view, call));
+            if take.is_none() && on_self.is_none() || switched_off(view, call) {
+                continue;
+            }
+            let choice = Choice::of(view, call);
+            if choice.callers {
+                continue;
+            }
+            let on_self = on_self.map(|(target, name)| Call::of(view, call, target, name));
+            method.calls.extend(on_self);
+            method.takes.extend(take.map(|take| (take, choice)));
+        }
+        method
+    }
+
     fn of(view: &View, bindings: &Bindings, node: u32, id: String) -> Method {
         let block = view.parent(node).and_then(|list| view.parent(list));
         let of_a_trait = block
@@ -136,26 +157,7 @@ pub fn of(view: &View) -> Facts {
                     continue;
                 };
                 facts.sites.extend(sites::of(view, &bindings, node, &id));
-                let mut method = Method::of(view, &bindings, node, id);
-                let own = |inner: u32| bindings.body(inner).is_some_and(|body| body.node == node);
-                for call in view
-                    .below(node)
-                    .filter(|inner| view.kind(*inner) == "call_expression" && own(*inner))
-                {
-                    let (take, on_self) = (Take::of(view, call), called(view, call));
-                    if take.is_none() && on_self.is_none() || switched_off(view, call) {
-                        continue;
-                    }
-                    let choice = Choice::of(view, call);
-                    if choice.callers {
-                        continue;
-                    }
-                    method
-                        .calls
-                        .extend(on_self.map(|(target, name)| Call::of(view, call, target, name)));
-                    method.takes.extend(take.map(|take| (take, choice)));
-                }
-                facts.methods.push(method);
+                facts.methods.push(Method::read(view, &bindings, node, id));
             }
             _ => {}
         }

@@ -179,22 +179,30 @@ pub fn collect(file: &File, scope: &mut Scope, models: bool) -> Found {
     while let Some(name) = waiting.pop() {
         for read in file.reads_of(name) {
             let top = lent(view, *read);
-            if let Some(call) = method_on(view, top) {
-                on_method(view, call, &mut found);
-            } else if let Some(call) = given_to(view, top) {
-                as_argument(view, call, top, models, &mut found);
-            } else if let Some(alias) = alias(file, top) {
-                if scope.names.insert(alias) {
-                    waiting.push(alias);
-                }
-            } else if view.parent(top).is_some_and(|outer| view.kind(outer) != "token_tree") {
-                found.is_kept_elsewhere = true;
-            }
+            let alias = on_use(file, top, models, &mut found);
+            waiting.extend(alias.filter(|alias| scope.names.insert(*alias)));
         }
     }
     found.statements.sort_by_key(|(call, _)| end_of(view, *call));
     found.controls.sort_by_key(|(call, _)| end_of(view, *call));
     found
+}
+
+/// Records what one use of the transaction does, and gives the other name it may bind.
+fn on_use(file: &File, top: u32, models: bool, found: &mut Found) -> Option<u32> {
+    let view = &file.view;
+    if let Some(call) = method_on(view, top) {
+        on_method(view, call, found);
+        return None;
+    }
+    if let Some(call) = given_to(view, top) {
+        as_argument(view, call, top, models, found);
+        return None;
+    }
+    let alias = alias(file, top);
+    let is_in_macro = || view.parent(top).is_none_or(|outer| view.kind(outer) == "token_tree");
+    found.is_kept_elsewhere |= alias.is_none() && !is_in_macro();
+    alias
 }
 
 fn end_of(view: &View, call: u32) -> usize {

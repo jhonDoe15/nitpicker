@@ -53,71 +53,87 @@ fn passed_by_name(view: &View, call: u32, facts: &mut Facts) {
     }
 }
 
+struct Reader<'v, 'f> {
+    view: &'v View<'f>,
+    facts: Facts,
+    holders: Holders,
+    memo: Memo,
+}
+
+impl Reader<'_, '_> {
+    /// Notes a call that compiles a constant pattern, or reports it when it runs on every item.
+    fn compiles(&mut self, call: u32) -> Option<Finding> {
+        let view = self.view;
+        let first = arguments(view, call).first().copied();
+        let constant = first.is_some_and(|first| literal(view, first));
+        let kept = outer_function(view, call).is_none_or(|function| keeps(view, function));
+        if !constant || kept || once(view, call) || self.memo.covers(view, call) {
+            return None;
+        }
+        match repeated(view, call) {
+            Some(Repeat::Closure) => {
+                let site = Site::of(view, call);
+                let message = format!("`{}` compiles a constant pattern on every item, {ONCE}", site.text);
+                return Some(Finding {
+                    rule: ID.to_string(),
+                    ..finding(&view.file.path, &site, message)
+                });
+            }
+            Some(Repeat::Loop) => {}
+            None => {
+                let function = self.holders.of(view, call);
+                let marked = function.map(|function| (function, Site::of(view, call)));
+                self.facts.marked.extend(marked);
+            }
+        }
+        None
+    }
+
+    fn calls(&mut self, call: u32, target: String) {
+        let view = self.view;
+        if deferred(view, call) {
+            return;
+        }
+        let function = self.holders.of(view, call).filter(|_| !self.memo.covers(view, call));
+        if let Some(function) = function {
+            self.facts.calls.push((function, target.clone()));
+        }
+        if repeated(view, call).is_some() {
+            self.facts.in_loops.push((target, Site::called(view, call)));
+        }
+    }
+}
+
 impl crate::engine::FileRule for RegexPerCall {
     fn id(&self) -> &'static str {
         ID
     }
 
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
-        let view = View::of(file);
-        let mut facts = Facts::default();
         if skipped_file(file) {
             return;
         }
-        facts.declare(&view);
-        facts.methods = methods::Facts::of(file);
-        let compiles = COMPILERS.iter().any(|name| model_of(file).dependency(name).is_some());
-        let called = |call: u32| {
-            if compiles {
-                methods::called(&view, call)
-            } else {
-                called(&view, call)
-            }
+        let view = View::of(file);
+        let mut reader = Reader {
+            view: &view,
+            facts: Facts::default(),
+            holders: Holders::default(),
+            memo: Memo::default(),
         };
-        let (mut holders, mut memo) = (Holders::default(), Memo::default());
-        for call in view.all().filter(|node| view.kind(*node) == "call_expression") {
-            if in_test(&view, call) {
-                continue;
-            }
-            passed_by_name(&view, call, &mut facts);
-            let Some(target) = called(call) else { continue };
-            if COMPILES.contains(&target.as_str()) {
-                let constant = arguments(&view, call)
-                    .first()
-                    .is_some_and(|first| literal(&view, *first));
-                let kept = outer_function(&view, call).is_none_or(|function| keeps(&view, function));
-                if !constant || kept || once(&view, call) || memo.covers(&view, call) {
-                    continue;
-                }
-                match repeated(&view, call) {
-                    Some(Repeat::Closure) => {
-                        let site = Site::of(&view, call);
-                        let message = format!("`{}` compiles a constant pattern on every item, {ONCE}", site.text);
-                        out.push(Finding {
-                            rule: ID.to_string(),
-                            ..finding(&file.path, &site, message)
-                        });
-                    }
-                    Some(Repeat::Loop) => {}
-                    None => {
-                        if let Some(function) = holders.of(&view, call) {
-                            facts.marked.push((function, Site::of(&view, call)));
-                        }
-                    }
-                }
-                continue;
-            }
-            if deferred(&view, call) {
-                continue;
-            }
-            if let Some(function) = holders.of(&view, call).filter(|_| !memo.covers(&view, call)) {
-                facts.calls.push((function, target.clone()));
-            }
-            if repeated(&view, call).is_some() {
-                facts.in_loops.push((target, Site::called(&view, call)));
+        reader.facts.declare(&view);
+        reader.facts.methods = methods::Facts::of(file);
+        let compiles = COMPILERS.iter().any(|name| model_of(file).dependency(name).is_some());
+        let called = if compiles { methods::called } else { called };
+        let calls = view.all().filter(|node| view.kind(*node) == "call_expression");
+        for call in calls.filter(|call| !in_test(&view, *call)) {
+            passed_by_name(&view, call, &mut reader.facts);
+            match called(&view, call) {
+                Some(target) if COMPILES.contains(&target.as_str()) => out.extend(reader.compiles(call)),
+                Some(target) => reader.calls(call, target),
+                None => {}
             }
         }
-        self.0.add(&file.path, facts);
+        self.0.add(&file.path, reader.facts);
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {

@@ -61,82 +61,94 @@ impl Walk<'_, '_> {
         let inner = view.children(node).last().copied();
         match view.kind(node) {
             "block" | "else_clause" | "unsafe_block" => self.of_block(node),
-            "expression_statement" => inner.map_or(OTHER, |inner| self.eval(inner)),
-            "let_declaration" => {
-                self.of_let(node);
+            "expression_statement" => self.eval_some(inner),
+            "if_expression" | "match_expression" => self.branch(node, false),
+            "let_declaration"
+            | "assignment_expression"
+            | "compound_assignment_expr"
+            | "for_expression"
+            | "while_expression"
+            | "loop_expression"
+            | "break_expression"
+            | "continue_expression"
+            | "return_expression" => {
+                self.flow(node);
                 OTHER
             }
-            "if_expression" | "match_expression" => self.branch(node, false),
+            "closure_expression" => view.field(node, "body").map_or(OTHER, |body| self.apart(body)),
+            "async_block" => inner.map_or(OTHER, |body| self.apart(body)),
+            "function_item" | "macro_definition" | "use_declaration" | "struct_item" | "impl_item" => OTHER,
+            _ => self.expression(node),
+        }
+    }
+
+    fn eval_some(&mut self, node: Option<u32>) -> Value {
+        node.map_or(OTHER, |node| self.eval(node))
+    }
+
+    /// Walks a statement that has no value.
+    fn flow(&mut self, node: u32) {
+        let view = self.view;
+        match view.kind(node) {
+            "let_declaration" => self.of_let(node),
             "for_expression" => {
-                let value = view.field(node, "value").map_or(OTHER, |value| self.eval(value));
+                let value = self.eval_some(view.field(node, "value"));
                 match view.field(node, "body") {
                     Some(body) if value.is(What::Empty) => self.skips(body),
                     _ if value.is(What::Failed) => self.keeps(),
                     _ => self.of_loop(node, false),
                 }
-                OTHER
             }
             "while_expression" => {
                 let depth = self.state.depth();
-                let found = view
-                    .field(node, "condition")
-                    .map_or(OTHER, |condition| self.decide(condition));
+                let condition = view.field(node, "condition");
+                let found = condition.map_or(OTHER, |condition| self.decide(condition));
                 match view.field(node, "body") {
                     Some(body) if found.is(What::Empty) => self.skips(body),
                     _ => self.of_loop(node, false),
                 }
                 self.state.leave(depth);
-                OTHER
             }
-            "loop_expression" => {
-                self.of_loop(node, true);
-                OTHER
-            }
+            "loop_expression" => self.of_loop(node, true),
             "break_expression" | "continue_expression" => {
                 self.each(node);
                 self.leaves_the_loop();
-                OTHER
             }
             "return_expression" => {
-                if let Some(inner) = inner {
-                    self.answer(inner);
+                if let Some(inner) = view.children(node).last() {
+                    self.answer(*inner);
                 }
                 if !self.state.is_over {
                     self.ends(None, OTHER);
                 }
-                OTHER
             }
-            "assignment_expression" | "compound_assignment_expr" => {
-                self.of_assignment(node);
-                OTHER
-            }
-            "closure_expression" => view.field(node, "body").map_or(OTHER, |body| self.apart(body)),
-            "async_block" => inner.map_or(OTHER, |body| self.apart(body)),
+            _ => self.of_assignment(node),
+        }
+    }
+
+    fn expression(&mut self, node: u32) -> Value {
+        let view = self.view;
+        let inner = view.children(node).last().copied();
+        match view.kind(node) {
             "try_expression" => {
-                let value = inner.map_or(OTHER, |inner| self.eval(inner));
+                let value = self.eval_some(inner);
                 self.tried(node, value)
             }
             "await_expression" => {
-                let value = inner.map_or(OTHER, |inner| self.eval(inner));
+                let value = self.eval_some(inner);
                 self.effect(node, value)
             }
-            "parenthesized_expression" | "reference_expression" | "type_cast_expression" => {
-                let first = if view.kind(node) == "type_cast_expression" {
-                    view.field(node, "value")
-                } else {
-                    inner
-                };
-                first.map_or(OTHER, |first| self.eval(first))
-            }
+            "parenthesized_expression" | "reference_expression" => self.eval_some(inner),
+            "type_cast_expression" | "field_initializer" => self.eval_some(view.field(node, "value")),
             "unary_expression" => {
-                let value = inner.map_or(OTHER, |inner| self.eval(inner));
+                let value = self.eval_some(inner);
                 if view.marks(node) == "!" { value.not() } else { value }
             }
             "binary_expression" => self.binary(node),
             "identifier" if view.text(node) == "None" => self.literal(node),
             "identifier" => self.state.get(view.text(node)),
             "field_expression" => {
-                let value = view.field(node, "value").map_or(OTHER, |value| self.eval(value));
+                let value = self.eval_some(view.field(node, "value"));
                 if value.what == What::Reason { value } else { OTHER }
             }
             "call_expression" => {
@@ -145,7 +157,7 @@ impl Walk<'_, '_> {
             }
             "macro_invocation" => self.macro_call(node),
             "base_field_initializer" => {
-                let value = inner.map_or(OTHER, |inner| self.eval(inner));
+                let value = self.eval_some(inner);
                 if value.is(What::Empty) {
                     Value::due(What::Built)
                 } else {
@@ -154,14 +166,9 @@ impl Walk<'_, '_> {
             }
             "shorthand_field_initializer" => {
                 let value = self.state.get(view.text(node));
-                if value.is(What::Built) || value.what == What::Reason {
-                    value
-                } else {
-                    OTHER
-                }
+                let kept = value.is(What::Built) || value.what == What::Reason;
+                if kept { value } else { OTHER }
             }
-            "field_initializer" => view.field(node, "value").map_or(OTHER, |value| self.eval(value)),
-            "function_item" | "macro_definition" | "use_declaration" | "struct_item" | "impl_item" => OTHER,
             kind if kind.ends_with("literal") || kind == "scoped_identifier" => self.literal(node),
             _ => match self.literal(node) {
                 OTHER => self.plain(node),

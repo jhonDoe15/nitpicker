@@ -92,12 +92,14 @@ impl<'a, 'f> Follower<'a, 'f> {
         if let Some(call) = method_on(view, at) {
             return self.method(call, value);
         }
+        if self.passes_on(at, outer) {
+            return Step::On(outer, value);
+        }
         match view.kind(outer) {
             "await_expression" => {
                 self.found.is_awaited = true;
                 Step::On(outer, value)
             }
-            "parenthesized_expression" | "reference_expression" | "type_cast_expression" => Step::On(outer, value),
             "field_expression" | "index_expression" if value != Value::Result => Step::On(outer, value),
             "unary_expression" => match (view.marks(outer), value) {
                 ("!", Value::Truth { good }) => Step::On(outer, Value::Truth { good: !good }),
@@ -109,28 +111,46 @@ impl<'a, 'f> Follower<'a, 'f> {
             "try_expression" => self.pass(),
             "binary_expression" => self.compared(outer, value),
             "let_chain" => self.condition(outer, value, true),
-            "if_expression" | "while_expression" if self.file.is_field(at, "condition") => {
-                self.decide(outer, value, false)
-            }
+            "if_expression" => self.decide(outer, value, false),
+            "while_expression" if self.file.is_field(at, "condition") => self.decide(outer, value, false),
             "let_condition" => self.condition(outer, value, false),
             "match_expression" => {
                 self.found.is_used = true;
                 self.choose(outer, value)
             }
-            "let_declaration" => self.held(outer, value),
-            "assignment_expression" | "compound_assignment_expr" => self.assigned(at, outer, value),
-            "arguments" => self.given(at, outer, value),
-            "string_content" | "string_literal" | "raw_string_literal" => Step::On(outer, value),
             "token_tree" => self.in_macro(outer, value),
-            "expression_statement" if self.file.is_tail(outer) => Step::On(outer, value),
             "expression_statement" => Step::End,
-            "block" if self.file.is_tail(at) => self.leaves_block(outer, value),
             "else_clause" => view.parent(outer).map_or(Step::End, |choice| Step::On(choice, value)),
-            "if_expression" if !self.file.is_field(at, "condition") => Step::On(outer, value),
             "match_arm" if self.file.is_field(at, "value") => {
                 let matched = view.parent(outer).and_then(|body| view.parent(body));
                 matched.map_or(Step::End, |matched| Step::On(matched, value))
             }
+            _ => self.handed(at, outer, value),
+        }
+    }
+
+    /// Whether the value of `at` is the value of the node around it as well.
+    fn passes_on(&self, at: u32, outer: u32) -> bool {
+        match self.file.view.kind(outer) {
+            "parenthesized_expression"
+            | "reference_expression"
+            | "type_cast_expression"
+            | "string_content"
+            | "string_literal"
+            | "raw_string_literal" => true,
+            "expression_statement" => self.file.is_tail(outer),
+            "if_expression" => !self.file.is_field(at, "condition"),
+            _ => false,
+        }
+    }
+
+    /// Follows a value that a name, a call, an answer or a larger value takes.
+    fn handed(&mut self, at: u32, outer: u32, value: Value) -> Step {
+        match self.file.view.kind(outer) {
+            "let_declaration" => self.held(outer, value),
+            "assignment_expression" | "compound_assignment_expr" => self.assigned(at, outer, value),
+            "arguments" => self.given(at, outer, value),
+            "block" if self.file.is_tail(at) => self.leaves_block(outer, value),
             "return_expression" => self.leaves(value, self.in_home(outer)),
             "closure_expression" | "async_block" => self.leaves(value, outer == self.home),
             "field_initializer" | "tuple_expression" | "array_expression" | "shorthand_field_initializer" => {
