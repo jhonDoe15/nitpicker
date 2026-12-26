@@ -19,12 +19,31 @@ const ACC_SYNTHETIC: u16 = 0x1000;
 pub fn add_written(info: &mut ClassInfo, class: &CompiledClass) {
     add_written_fields(info, class);
     let Some(read) = &class.info else { return };
+    add_written_methods(info, class, written_methods(class, &read.methods));
+    let inner = class
+        .nested
+        .is_some_and(|access| access & super::compiled::ACC_STATIC == 0);
+    let no_arguments = class.methods.iter().any(|method| {
+        method.name == "<init>" && super::compiled::shown_parameters(&method.descriptor).len() == usize::from(inner)
+    });
+    if !no_arguments {
+        info.methods
+            .retain(|method| method.name != "<init>" || !method.parameters.is_empty());
+    }
+    let own = super::model::Type::class(&info.name);
+    let setter =
+        |method: &Method| !method.is_static && super::model::setter_name(&method.name) && method.returns != own;
+    info.setter_like = info.methods.iter().any(setter);
+}
+
+/// The methods Lombok wrote, as the class file gives them.
+fn written_methods(class: &CompiledClass, read: &[Method]) -> Vec<Method> {
     let listed = class
         .methods
         .iter()
         .filter(|method| method.access & (ACC_PRIVATE | ACC_SYNTHETIC) == 0 && method.name != "<clinit>");
-    let written: Vec<Method> = listed
-        .zip(&read.methods)
+    listed
+        .zip(read)
         .filter(|(compiled, _)| compiled.generated)
         .map(|(_, method)| {
             Method::from(MethodParts {
@@ -35,7 +54,11 @@ pub fn add_written(info: &mut ClassInfo, class: &CompiledClass) {
                 ..method.clone().into_parts()
             })
         })
-        .collect();
+        .collect()
+}
+
+/// Puts the methods Lombok wrote in the place of the ones derived from its annotations.
+fn add_written_methods(info: &mut ClassInfo, class: &CompiledClass, written: Vec<Method>) {
     let held = |method: &Method| {
         let arity = |compiled: &CompiledMethod| super::compiled::shown_parameters(&compiled.descriptor).len();
         class
@@ -73,20 +96,6 @@ pub fn add_written(info: &mut ClassInfo, class: &CompiledClass) {
             info.methods.push(method);
         }
     }
-    let inner = class
-        .nested
-        .is_some_and(|access| access & super::compiled::ACC_STATIC == 0);
-    let no_arguments = class.methods.iter().any(|method| {
-        method.name == "<init>" && super::compiled::shown_parameters(&method.descriptor).len() == usize::from(inner)
-    });
-    if !no_arguments {
-        info.methods
-            .retain(|method| method.name != "<init>" || !method.parameters.is_empty());
-    }
-    let own = super::model::Type::class(&info.name);
-    let setter =
-        |method: &Method| !method.is_static && super::model::setter_name(&method.name) && method.returns != own;
-    info.setter_like = info.methods.iter().any(setter);
 }
 
 /// Adds the fields Lombok wrote (`@lombok.Generated`, such as the logger of `@Log`, `@Slf4j` or `@Log4j2`) that the

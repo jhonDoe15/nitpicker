@@ -335,39 +335,8 @@ impl TypeIndex {
                 let Constant::Bool(flag) = number(condition)? else {
                     return None;
                 };
-                let (first, second) = (
-                    self.constant(first, class, depth)?,
-                    self.constant(second, class, depth)?,
-                );
-                let chosen = if flag { &first } else { &second };
-                let numeric = |value: &Value| match value {
-                    Value::Num(Constant::Bool(_)) | Value::Str(_) => None,
-                    Value::Num(value) => Some((*value, false)),
-                    Value::Small(value) => Some((Constant::Int(*value), true)),
-                };
-                match (numeric(&first), numeric(&second)) {
-                    (Some((a, a_small)), Some((b, b_small))) => {
-                        let kind = match (a, b) {
-                            (Constant::Char(_), _) if b_small => "int",
-                            (_, Constant::Char(_)) if a_small => "int",
-                            _ => conditional_kind(a, b)?,
-                        };
-                        let value = numeric(chosen)?.0;
-                        match value {
-                            Constant::Int(number) if a_small && b_small => Some(Value::Small(number)),
-                            _ => cast(kind, value).map(Value::Num),
-                        }
-                    }
-                    (None, None)
-                        if matches!(
-                            (&first, &second),
-                            (Value::Num(_), Value::Num(_)) | (Value::Str(_), Value::Str(_))
-                        ) =>
-                    {
-                        Some(chosen.clone())
-                    }
-                    _ => None,
-                }
+                let first = self.constant(first, class, depth)?;
+                chosen(flag, first, self.constant(second, class, depth)?)
             }
             Expr::Cast(kind, value) if kind == "String" => match self.constant(value, class, depth)? {
                 Value::Str(text) => Some(Value::Str(text)),
@@ -378,24 +347,15 @@ impl TypeIndex {
                 ("boolean", _) => None,
                 (kind, value) => small(kind, cast(kind, value)?),
             },
-            Expr::Name(owners, name) => {
-                if depth > 12 {
-                    return None;
-                }
-                for owner in owners {
-                    let places: Vec<String> = if owner.is_empty() {
-                        self.around(class)
-                    } else {
-                        vec![owner.clone()]
-                    };
-                    for place in places {
-                        if let Some((info, field)) = self.field(&place, name) {
-                            return self.field_constant(&info.name, field, depth);
-                        }
-                    }
-                }
-                None
+            Expr::Name(owners, name) if depth <= 12 => {
+                let mut places = owners.iter().flat_map(|owner| match owner.as_str() {
+                    "" => self.around(class),
+                    _ => vec![owner.clone()],
+                });
+                let (info, field) = places.find_map(|place| self.field(&place, name))?;
+                self.field_constant(&info.name, field, depth)
             }
+            Expr::Name(..) => None,
         }
     }
 
@@ -471,5 +431,33 @@ impl TypeIndex {
             (Type::Class(own, _), Some(text)) if own == "java.lang.String" => Some(Value::Str(text.to_string())),
             _ => None,
         }
+    }
+}
+
+/// The value of `flag ? first : second`, with the type javac gives it (JLS 15.25).
+fn chosen(flag: bool, first: Value, second: Value) -> Option<Value> {
+    let numeric = |value: &Value| match value {
+        Value::Num(Constant::Bool(_)) | Value::Str(_) => None,
+        Value::Num(value) => Some((*value, false)),
+        Value::Small(value) => Some((Constant::Int(*value), true)),
+    };
+    let alike = matches!(
+        (&first, &second),
+        (Value::Num(_), Value::Num(_)) | (Value::Str(_), Value::Str(_))
+    );
+    match (numeric(&first), numeric(&second)) {
+        (Some((a, a_small)), Some((b, b_small))) => {
+            let kind = match (a, b) {
+                (Constant::Char(_), _) if b_small => "int",
+                (_, Constant::Char(_)) if a_small => "int",
+                _ => conditional_kind(a, b)?,
+            };
+            match if flag { a } else { b } {
+                Constant::Int(number) if a_small && b_small => Some(Value::Small(number)),
+                value => cast(kind, value).map(Value::Num),
+            }
+        }
+        (None, None) if alike => Some(if flag { first } else { second }),
+        _ => None,
     }
 }

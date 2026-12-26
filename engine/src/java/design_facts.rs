@@ -10,7 +10,7 @@
 //! which `behaves` skips too. Exit status 3 (reason on stderr) means "leave this to the JVM program": a file the
 //! grammar rejects.
 mod launch;
-use super::helpers::{has_modifier, modifiers};
+use super::helpers::{component_name, has_modifier, modifiers};
 use super::structure::compact;
 use crate::cli::args::{ProjectFiles, ProjectFlags};
 use crate::engine::source::{SourceFile, children, named_children, unparenthesized};
@@ -184,18 +184,6 @@ fn body_members(body: Node<'_>) -> Vec<Node<'_>> {
         }
     }
     members
-}
-
-/// The name node of a record component, `formal_parameter` or `spread_parameter`.
-fn component_name(component: Node<'_>) -> Option<Node<'_>> {
-    match component.kind() {
-        "formal_parameter" => component.child_by_field_name("name"),
-        "spread_parameter" => children(component)
-            .into_iter()
-            .find(|part| part.kind() == "variable_declarator")
-            .and_then(|declarator| declarator.child_by_field_name("name")),
-        _ => None,
-    }
 }
 
 fn component_fields<'t>(file: &SourceFile, record: Node<'t>) -> Vec<Field<'t>> {

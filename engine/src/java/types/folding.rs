@@ -15,6 +15,45 @@ pub type Folded<V> = RefCell<rustc_hash::FxHashMap<usize, Option<V>>>;
 /// A string value: the text of a shared buffer between two offsets.
 pub type Piece = (Rc<RefCell<String>>, usize, usize);
 
+/// What is left to do for a chain of `+`: read an operand, or note the text of one whose operands are read, which
+/// starts at that place of the buffer.
+enum Step<'t> {
+    Enter(Node<'t>),
+    Leave(Node<'t>, Option<usize>),
+}
+
+/// The text of the operands read so far.
+#[derive(Default)]
+struct Joined {
+    buffer: Option<Rc<RefCell<String>>>,
+    /// Where the text starts in the buffer, when that is the text of an earlier chain.
+    first: usize,
+}
+
+impl Joined {
+    fn length(&self) -> Option<usize> {
+        self.buffer.as_ref().map(|buffer| buffer.borrow().len())
+    }
+
+    /// Adds an operand, unless the text gets too long.
+    fn add(&mut self, (piece, start, end): Piece) -> bool {
+        if let Some(buffer) = &self.buffer {
+            let text = piece.borrow()[start..end].to_string();
+            if buffer.borrow().len() + text.len() > TEXT_RANGE {
+                return false;
+            }
+            buffer.borrow_mut().push_str(&text);
+        } else if piece.borrow().len() == end {
+            self.first = start;
+            self.buffer = Some(piece);
+        } else {
+            let text = piece.borrow()[start..end].to_string();
+            self.buffer = Some(Rc::new(RefCell::new(text)));
+        }
+        true
+    }
+}
+
 /// Folds `top` and the operators under it that `step` asks about, deepest first, with a stack instead of recursion.
 /// `step` folds one node from the values of its operands; when an operand is a node of the chain not yet folded,
 /// `step` hands it back, it is folded, and `step` runs again for the node. `inner` tells the nodes of the chain.
@@ -186,12 +225,7 @@ impl Resolver<'_> {
     }
 
     fn fold_string(&self, top: Node) {
-        enum Step<'t> {
-            Enter(Node<'t>),
-            Leave(Node<'t>, Option<usize>),
-        }
-        let mut buffer: Option<Rc<RefCell<String>>> = None;
-        let mut first = 0;
+        let mut joined = Joined::default();
         let mut stack = vec![Step::Enter(top)];
         while let Some(step) = stack.pop() {
             match step {
@@ -200,43 +234,20 @@ impl Resolver<'_> {
                         self.strings.borrow_mut().insert(node.id(), None);
                         break;
                     };
-                    stack.push(Step::Leave(node, buffer.as_ref().map(|buffer| buffer.borrow().len())));
+                    stack.push(Step::Leave(node, joined.length()));
                     stack.push(Step::Enter(unwrap(right)));
                     stack.push(Step::Enter(unwrap(left)));
                 }
                 Step::Enter(node) => {
-                    let known = self.strings.borrow().get(&node.id()).cloned();
-                    let piece = match known {
-                        Some(known) => known,
-                        None => self.constant_string(node).map(|text| {
-                            let end = text.len();
-                            (Rc::new(RefCell::new(text)), 0, end)
-                        }),
-                    };
-                    let Some((piece, start, end)) = piece else { break };
-                    match &buffer {
-                        Some(buffer) => {
-                            let text = piece.borrow()[start..end].to_string();
-                            if buffer.borrow().len() + text.len() > TEXT_RANGE {
-                                break;
-                            }
-                            buffer.borrow_mut().push_str(&text);
-                        }
-                        None if piece.borrow().len() == end => {
-                            first = start;
-                            buffer = Some(piece);
-                        }
-                        None => {
-                            buffer = Some(Rc::new(RefCell::new(piece.borrow()[start..end].to_string())));
-                        }
+                    if !self.piece(node).is_some_and(|piece| joined.add(piece)) {
+                        break;
                     }
                 }
                 Step::Leave(node, start) => {
-                    let buffer = buffer.clone().expect("a + has read its operands");
+                    let buffer = joined.buffer.clone().expect("a + has read its operands");
                     let end = buffer.borrow().len();
-                    self.strings
-                        .borrow_mut()
-                        .insert(node.id(), Some((buffer, start.unwrap_or(first), end)));
+                    let text = (buffer, start.unwrap_or(joined.first), end);
+                    self.strings.borrow_mut().insert(node.id(), Some(text));
                 }
             }
         }
@@ -246,5 +257,15 @@ impl Resolver<'_> {
             }
         }
         self.strings.borrow_mut().entry(top.id()).or_insert(None);
+    }
+
+    /// The text of an operand that is not a `+` still to be read.
+    fn piece(&self, node: Node) -> Option<Piece> {
+        let known = self.strings.borrow().get(&node.id()).cloned();
+        known.unwrap_or_else(|| {
+            let text = self.constant_string(node)?;
+            let end = text.len();
+            Some((Rc::new(RefCell::new(text)), 0, end))
+        })
     }
 }

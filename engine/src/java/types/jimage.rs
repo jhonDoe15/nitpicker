@@ -120,31 +120,9 @@ fn open(path: &Path) -> Option<Opened> {
     file.read_exact(&mut index).ok()?;
     let locations = &index[tables..tables + located];
     let strings = &index[tables + located..];
-    let mut entries = Vec::new();
-    for slot in 0..table {
-        let at = usize::try_from(number(&index, (table + slot) * 4, big)?).ok()?;
-        let found = attributes(locations, at)?;
-        if text(strings, found[4])? != "class" {
-            continue;
-        }
-        let (folder, base) = (text(strings, found[2])?, text(strings, found[3])?);
-        if base == "module-info" {
-            continue;
-        }
-        if found[6] != 0 {
-            return None;
-        }
-        let name = if folder.is_empty() {
-            base.to_string()
-        } else {
-            format!("{folder}/{base}")
-        };
-        entries.push(Entry {
-            name,
-            offset: found[5],
-            size: found[7],
-        });
-    }
+    let slots = (0..table).map(|slot| number(&index, (table + slot) * 4, big));
+    let found = slots.map(|at| entry(locations, strings, usize::try_from(at?).ok()?));
+    let entries: Vec<Option<Entry>> = found.collect::<Option<_>>()?;
     let resources = u64::try_from(HEADER + index.len()).ok()?;
     Some(Opened {
         image: Arc::new(Image {
@@ -152,8 +130,34 @@ fn open(path: &Path) -> Option<Opened> {
             resources,
             length,
         }),
-        entries,
+        entries: entries.into_iter().flatten().collect(),
     })
+}
+
+/// The class at a place of the location table: nothing inside when it is another file, nothing at all when the image
+/// cannot be read here.
+fn entry(locations: &[u8], strings: &[u8], at: usize) -> Option<Option<Entry>> {
+    let found = attributes(locations, at)?;
+    if text(strings, found[4])? != "class" {
+        return Some(None);
+    }
+    let (folder, base) = (text(strings, found[2])?, text(strings, found[3])?);
+    if base == "module-info" {
+        return Some(None);
+    }
+    if found[6] != 0 {
+        return None;
+    }
+    let name = if folder.is_empty() {
+        base.to_string()
+    } else {
+        format!("{folder}/{base}")
+    };
+    Some(Some(Entry {
+        name,
+        offset: found[5],
+        size: found[7],
+    }))
 }
 
 #[cfg(test)]

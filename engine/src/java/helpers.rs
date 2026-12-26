@@ -82,6 +82,18 @@ pub fn annotation_names<'f>(file: &'f SourceFile, declaration: Node) -> Vec<&'f 
     })
 }
 
+/// The name of a record component; that of a variable arity one sits one level down.
+pub fn component_name(component: Node<'_>) -> Option<Node<'_>> {
+    match component.kind() {
+        "formal_parameter" => component.child_by_field_name("name"),
+        "spread_parameter" => children(component)
+            .into_iter()
+            .find(|part| part.kind() == "variable_declarator")
+            .and_then(|declarator| declarator.child_by_field_name("name")),
+        _ => None,
+    }
+}
+
 pub fn report(out: &mut Vec<Finding>, file: &SourceFile, at: Node, rule: &str, message: String) {
     out.push(Finding {
         file: file.path.clone(),
