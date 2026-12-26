@@ -21,25 +21,28 @@ function contexts(environment: (root: string) => Record<string, string>) {
 }
 
 describe('the build folder of a project', () => {
-  it.each([
+  describe.each([
     ['the cache', (root: string) => ({ XDG_CACHE_HOME: path.join(root, '.cache') })],
     ['CARGO_TARGET_DIR', (root: string) => ({ CARGO_TARGET_DIR: path.join(root, 'out') })],
     ['a relative CARGO_TARGET_DIR', () => ({ CARGO_TARGET_DIR: 'out' })],
-  ])(
-    'is its own in %s, and the one of the workspace for the lint and test builds',
-    (_name, environment) => {
-      const { a, b, top, workspace } = contexts(environment);
+  ])('in %s', (_name, environment) => {
+    it('is its own', () => {
+      const { a, b, top } = contexts(environment);
 
       expect(new Set([a, b, top].map(({ targetDirectory }) => targetDirectory)).size).toBe(3);
-      const beside = path.dirname(top.targetDirectory);
-      for (const builds of ['checks', 'tests'] as const) {
-        const folders = [a, b, top].map(
-          (context) => inWorkspaceBuild(context, workspace, builds).targetDirectory,
-        );
-        expect(folders).toEqual(Array.from({ length: 3 }, () => path.join(beside, builds)));
-      }
-    },
-  );
+    });
+
+    it.each(['checks', 'tests'] as const)('is the one of the workspace for the %s', (builds) => {
+      const { a, b, top, workspace } = contexts(environment);
+
+      const folders = [a, b, top].map(
+        (context) => inWorkspaceBuild(context, workspace, builds).targetDirectory,
+      );
+
+      const shared = path.join(path.dirname(top.targetDirectory), builds);
+      expect(folders).toEqual([shared, shared, shared]);
+    });
+  });
 
   it.each([
     ['the cache', (root: string) => ({ XDG_CACHE_HOME: path.join(root, '.cache') })],
@@ -69,22 +72,29 @@ describe('the build folder of a project', () => {
     expect(first?.targetDirectory.startsWith(liveRoot)).toBe(true);
   });
 
-  it.each(['.cargo/config.toml', 'crates/.cargo/config'])(
-    'is another one for a snapshot with other settings in %s',
-    (file) => {
-      const liveRoot = temporaryRoot();
-      const workspaceRoot = temporaryRoot();
-      writeFiles(liveRoot, { 'crates/a/Cargo.toml': '', [file]: '[env]\nLIMIT = "1"\n' });
-      writeFiles(workspaceRoot, { 'crates/a/Cargo.toml': '', [file]: '[env]\nLIMIT = "2"\n' });
-      const context = createRustContext({
-        projectRoot: path.join(workspaceRoot, 'crates/a'),
-        policy: { liveRoot: path.join(liveRoot, 'crates/a'), snapshot: 'base' },
-        environment: { CARGO_TARGET_DIR: path.join(liveRoot, 'out') },
-      });
+  it.each([
+    ['.cargo/config.toml', '[env]\nLIMIT = "1"\n', '[env]\nLIMIT = "2"\n', 'tests-base'],
+    ['rust/crates/.cargo/config', '[env]\nLIMIT = "1"\n', '', 'tests-base'],
+    ['rust/.cargo/config.toml', 'include = ["a.toml"]', 'include = ["a.toml"]', 'tests-base'],
+    ['.cargo/config.toml', 'A = { value = "a", relative = true }', undefined, 'tests-base'],
+    ['.cargo/config.toml', '[env]\nLIMIT = "1"\n', '[env]\nLIMIT = "1"\n', 'tests'],
+  ])('for a snapshot with %s %j instead of %j is %s', (file, snapshot, live = snapshot, name) => {
+    const [liveRoot, checkout] = [live, snapshot].map((settings) => {
+      const root = temporaryRoot();
+      writeFiles(root, { '.git/HEAD': '', 'rust/crates/a/Cargo.toml': '', [file]: settings });
+      return path.join(root, 'rust');
+    });
+    if (liveRoot === undefined || checkout === undefined) {
+      throw new Error('expected two checkouts');
+    }
+    const context = createRustContext({
+      projectRoot: path.join(checkout, 'crates/a'),
+      policy: { liveRoot: path.join(liveRoot, 'crates/a'), snapshot: 'base' },
+      environment: { CARGO_TARGET_DIR: path.join(liveRoot, 'out') },
+    });
 
-      const shared = inWorkspaceBuild(context, { workspaceRoot, packages: [] }, 'tests');
+    const shared = inWorkspaceBuild(context, { workspaceRoot: checkout, packages: [] }, 'tests');
 
-      expect(path.basename(shared.targetDirectory)).toBe('tests-base');
-    },
-  );
+    expect(path.basename(shared.targetDirectory)).toBe(name);
+  });
 });

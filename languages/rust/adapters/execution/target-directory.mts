@@ -5,6 +5,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { privateCacheFolder } from '../../../../core/tooling/cache-folder/writable-folder.mts';
 import { containedPath } from '../../../../shared/paths/contained-path.mts';
+import { repositoryDirectories } from '../../../../shared/filesystem.mts';
 import { useProjectFolder } from './build-folders/unused-folders.mts';
 import { valueOr } from '../../../../shared/values/attempt/attempt.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
@@ -12,6 +13,7 @@ import type { CargoWorkspace, RustContext } from '../rust-types.mts';
 
 const HASH_LENGTH = 16;
 const CARGO_SETTINGS = ['.cargo/config.toml', '.cargo/config'];
+const NAMES_OTHER_FILES = /\b(?:include|relative)\b/u;
 
 type BuildFolder = {
   readonly liveRoot: string;
@@ -45,18 +47,21 @@ export function targetDirectoryOf(
   return directory;
 }
 
-function cargoSettings(root: string, offsets: readonly string[]): readonly (string | undefined)[] {
-  return offsets.flatMap((offset) =>
-    CARGO_SETTINGS.map((file) =>
-      valueOr(() => readFileSync(path.join(root, offset, file), 'utf8'), undefined),
-    ),
+function cargoSettings(projectRoot: string): readonly string[] {
+  return repositoryDirectories(projectRoot).flatMap((folder) =>
+    CARGO_SETTINGS.map((file) => valueOr(() => readFileSync(path.join(folder, file), 'utf8'), '')),
   );
 }
 
-function hasLiveSettings({ projectRoot, liveRoot }: RustContext, offset: string): boolean {
-  const steps = offset === '' ? [] : offset.split(path.sep);
-  const offsets = ['', ...steps.map((_step, index) => steps.slice(0, index + 1).join(path.sep))];
-  return isDeepStrictEqual(cargoSettings(projectRoot, offsets), cargoSettings(liveRoot, offsets));
+function hasLiveSettings({ projectRoot, liveRoot }: RustContext): boolean {
+  if (projectRoot === liveRoot) {
+    return true;
+  }
+  const settings = cargoSettings(projectRoot);
+  return (
+    isDeepStrictEqual(settings, cargoSettings(liveRoot)) &&
+    !settings.some((text) => NAMES_OTHER_FILES.test(text))
+  );
 }
 
 export function inWorkspaceBuild(
@@ -68,7 +73,7 @@ export function inWorkspaceBuild(
   const offset = path.relative(projectRoot, workspace.workspaceRoot);
   const targetDirectory = targetDirectoryOf(environment, {
     liveRoot: path.resolve(liveRoot, offset),
-    name: hasLiveSettings(context, offset) ? builds : `${builds}-${snapshot}`,
+    name: hasLiveSettings(context) ? builds : `${builds}-${snapshot}`,
   });
   return { ...context, targetDirectory };
 }

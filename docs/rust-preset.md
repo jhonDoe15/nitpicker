@@ -147,8 +147,9 @@ the test build, and so do the merge base and head, so what they have in common b
   again in each comparison run, in a folder of its own, for the same reason.
 - Two overlapping runs of one project wait for each other in these folders. Their other files go to a
   numbered folder (`head-2`).
-- A side of a comparison whose `.cargo/config.toml` differs from the one in your working tree builds
-  in folders of its own, because Cargo does not build everything again that such a setting changes.
+- A side of a comparison whose `.cargo/config.toml` differs from the one in your working tree, or
+  uses `include` or `relative`, builds in folders of its own, because Cargo does not build everything
+  again that such a setting changes.
 - A run removes the build folders beside its own that no run used for two weeks, or for a day when
   the project or checkout they belong to is gone.
 

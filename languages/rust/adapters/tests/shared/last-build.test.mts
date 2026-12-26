@@ -1,4 +1,5 @@
-import { readdirSync } from 'node:fs';
+import { chmodSync, readdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   temporaryRootMaker,
@@ -16,7 +17,12 @@ function workspaceOf(...names: string[]) {
 function builtBy(...names: string[]): string {
   const folder = temporaryRoot();
   forgetLastBuild(folder, workspaceOf(...names));
-  writeFiles(folder, { 'llvm-cov-target/tmp/out': '', 'llvm-cov-target/debug/shop': '' });
+  writeFiles(folder, {
+    'llvm-cov-target/tmp/locked/out': '',
+    'llvm-cov-target/wasm32-wasip1/tmp/out': '',
+    'llvm-cov-target/debug/shop': '',
+  });
+  chmodSync(path.join(folder, 'llvm-cov-target/tmp/locked'), 0o500);
   return folder;
 }
 
@@ -39,6 +45,15 @@ describe('forgetLastBuild', () => {
     const folder = builtBy('shop', 'cart');
 
     forgetLastBuild(folder, workspaceOf('shop', 'basket'));
+
+    expect(left(folder)).toEqual([]);
+  });
+
+  it.each(['', '[]', '{}', '{"a'])('removes a build whose packages are listed as %j', (list) => {
+    const folder = builtBy('shop');
+    writeFileSync(path.join(folder, 'workspace-members.json'), list);
+
+    forgetLastBuild(folder, workspaceOf('shop'));
 
     expect(left(folder)).toEqual([]);
   });

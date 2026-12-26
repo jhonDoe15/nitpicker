@@ -187,7 +187,7 @@ export const SLOTS: readonly FixLoopSlots[] = [
   {
     preset: 'rust',
     hasFix: true,
-    hasQuick: false,
+    hasQuick: true,
     recipes: false,
     fixers: 'rustfmt',
     tests:
