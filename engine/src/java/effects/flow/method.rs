@@ -6,6 +6,7 @@ use crate::java::bytecode::code::opcodes::*;
 use crate::java::bytecode::code::{Insn, InvokeDynamic, NOT_IN_LIST, Node, Operand};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
+use crate::java::effects::classes::index::ClassIndex;
 use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::frames::{Analysis, Frames};
 use std::cell::{Cell, OnceCell};
@@ -50,9 +51,9 @@ pub struct MethodFlow {
     pub id: usize,
     pub owner: Arc<Loaded>,
     pub method: usize,
-    pub file: String,
-    pub name: String,
     pub external: bool,
+    pub(super) index: Rc<ClassIndex>,
+    pub(super) name: OnceCell<String>,
     budget: Rc<Budget>,
     asked: OnceCell<bool>,
     pub(super) loops: OnceCell<Rc<[Loop]>>,
@@ -63,23 +64,16 @@ impl MethodFlow {
         id: usize,
         owner: Arc<Loaded>,
         method: usize,
-        name: String,
-        external: bool,
+        index: Rc<ClassIndex>,
         budget: Rc<Budget>,
     ) -> MethodFlow {
-        let file = owner
-            .lines()
-            .file()
-            .or(owner.class.source_file.as_deref())
-            .unwrap_or("")
-            .to_string();
         MethodFlow {
             id,
+            external: index.is_external(&owner.class.name),
             owner,
             method,
-            file,
-            name,
-            external,
+            index,
+            name: OnceCell::new(),
             budget,
             asked: OnceCell::new(),
             loops: OnceCell::new(),

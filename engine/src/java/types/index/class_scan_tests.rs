@@ -2,9 +2,8 @@
 //! jar's versioned entries, a class folder and the JDK (#4381).
 use super::super::project::build;
 use super::super::super_wildcards;
-use super::{
-    ClassInfo, Known, Marked, TypeIndex, archive_key, classfile, jdk_class, mentions_guard, mentions_marks, read_bytes,
-};
+use super::noted::{mentions_guard, mentions_marks};
+use super::{ClassInfo, Known, Marked, TypeIndex, classfile, jdk_class, read_bytes};
 use crate::engine::source::SourceFile;
 use std::collections::HashSet;
 use std::io::Write;
@@ -133,13 +132,15 @@ fn class_path(dir: &Path) -> Vec<PathBuf> {
 /// The marks as the read of their own found them, serially.
 fn marks_alone(index: &TypeIndex) -> Marked {
     let mut found = Marked::default();
-    let from_jdk = |origin| archive_key(origin).is_some_and(|key| index.jdk_archives.contains(&key));
+    let from_jdk = |name: &str| {
+        let mut jdk = index.classes.parts().filter(|(_, jdk)| *jdk);
+        jdk.any(|(part, _)| part.get(name).is_some())
+    };
     for (name, slot) in index.classes.iter() {
         match slot {
             Known::Ready(class) => found.add(class),
             Known::Later(stored)
-                if !from_jdk(&stored.origin)
-                    && read_bytes(&stored.origin).is_some_and(|bytes| mentions_marks(&bytes)) =>
+                if !from_jdk(name) && read_bytes(&stored.origin).is_some_and(|bytes| mentions_marks(&bytes)) =>
             {
                 found.add(index.get(name).expect("parsed"));
             }
@@ -147,8 +148,7 @@ fn marks_alone(index: &TypeIndex) -> Marked {
         }
     }
     for bytes in index
-        .versioned
-        .iter()
+        .versioned()
         .filter_map(|stored| read_bytes(&stored.origin))
         .filter(|bytes| mentions_marks(bytes))
     {
@@ -240,18 +240,21 @@ fn the_one_scan_finds_what_each_read_found_alone() {
     let mut whole = project(entries.clone());
     let folder_only = project(entries[2..].to_vec());
     let index = &whole.index;
-    assert!(!index.versioned.is_empty() && index.wildcards_wanted());
+    assert!(index.versioned().next().is_some() && index.wildcards_wanted());
     let alone = (
         marks_alone(index),
         guards_alone(index),
         super_wildcards::class_file_names(index),
     );
     for parallel in [true, false] {
-        let scan = index.scan_now(parallel);
-        same_marks(&scan.marked, &alone.0);
-        assert_eq!(sorted(&scan.guarded), sorted(&alone.1));
-        let wildcards = scan.wildcards.expect("read").map(|names| (*names).clone());
-        assert_eq!(wildcards, alone.2);
+        let fresh = project(entries.clone());
+        for again in [false, true] {
+            let scan = fresh.index.scan_now(parallel);
+            same_marks(&scan.marked, &alone.0);
+            assert_eq!(sorted(&scan.guarded), sorted(&alone.1), "again: {again}");
+            let wildcards = scan.wildcards.expect("read").map(|names| (*names).clone());
+            assert_eq!(wildcards, alone.2, "again: {again}");
+        }
     }
     for name in ["inlined", "looseInlined", "versionedInlined"] {
         assert!(alone.0.inline_me.contains(name), "{name}");
@@ -272,6 +275,13 @@ fn the_one_scan_finds_what_each_read_found_alone() {
     );
     whole.index.manifest_paths = true;
     assert!(!whole.index.wildcards_wanted() && whole.index.scan_now(true).wildcards.is_none());
+    let mut later = project(entries);
+    later.index.manifest_paths = true;
+    assert!(later.index.scan_now(true).wildcards.is_none());
+    later.index.manifest_paths = false;
+    let scan = later.index.scan_now(true);
+    same_marks(&scan.marked, &alone.0);
+    assert_eq!(scan.wildcards.expect("read").map(|names| (*names).clone()), alone.2);
     let scan = folder_only.index.scan_now(true);
     assert!(scan.guarded.is_empty() && scan.marked.inline_me.contains("looseInlined"));
 }

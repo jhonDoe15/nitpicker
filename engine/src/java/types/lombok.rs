@@ -2,7 +2,7 @@
 //! `var` locals. Used only for runs over code compiled with Lombok (`Options::lombok`). With the build's class files
 //! (`--classes`), `compiled_members::add_written` replaces the re-derived methods of a class that has one with what
 //! the class file holds and drops those it does not, so the re-derivation only stands in for runs without class files.
-use super::model::{ClassInfo, Detail, Field, Method, Type, flag};
+use super::model::{ClassInfo, Detail, Field, Method, MethodParts, Type, flag};
 use super::scope::Resolver;
 use crate::engine::source::children;
 use crate::java::fields::Fields;
@@ -37,7 +37,7 @@ fn accessor(name: &str, parameters: Vec<Type>, returns: Type, generic: Type, acc
         4 => flag::PROTECTED,
         _ => 0,
     };
-    Method {
+    Method::from(MethodParts {
         name: name.to_string(),
         generic_parameters: parameters.clone(),
         parameters,
@@ -62,7 +62,7 @@ fn accessor(name: &str, parameters: Vec<Type>, returns: Type, generic: Type, acc
         },
         contract: String::new(),
         starts: false,
-    }
+    })
 }
 
 /// The access bits an `AccessLevel` argument asks for, `None` for `NONE`.

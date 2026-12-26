@@ -1,6 +1,6 @@
 //! A minimal class-file reader: name, supertypes, fields and method descriptors. Nothing else is read.
 use super::annotation_values::{Element, KEPT, KEPT_SIMPLE, Kept, modified_utf8};
-use super::model::{BoundedMember, ClassInfo, Detail, Field, Hidden, Method, OBJECT, Type, flag};
+use super::model::{BoundedMember, ClassInfo, Detail, Field, Hidden, Method, MethodParts, OBJECT, Type, flag};
 use super::typemarks::{self, Mark};
 
 /// Reads the big-endian numbers of a class file.
@@ -1423,7 +1423,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                 .collect();
             immutable_type_parameters.dedup();
             method_marks.push((methods.len(), marks, descriptor, written.unwrap_or(descriptor)));
-            methods.push(Method {
+            methods.push(Method::from(MethodParts {
                 name: String::from_utf8_lossy(method_name).into_owned(),
                 parameters,
                 returns,
@@ -1490,7 +1490,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                     .and_then(&utf8)
                     .map_or_default(|text| String::from_utf8_lossy(text).into_owned()),
                 starts: found.starts,
-            });
+            }));
         }
     }
     let mut found = attributes(&mut reader, &utf8)?;

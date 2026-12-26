@@ -9,8 +9,8 @@ mod targets;
 use crate::java::bytecode::class::Method;
 use crate::java::bytecode::descriptor;
 use crate::java::effects::classes::index::ClassIndex;
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use table::{DATABASE, REMOTE};
 
@@ -58,7 +58,7 @@ const REDIS_TYPES: &[&str] = &[
 
 pub struct Kinds {
     index: Rc<ClassIndex>,
-    cache: RefCell<HashMap<String, Option<&'static str>>>,
+    cache: RefCell<FxHashMap<String, Option<&'static str>>>,
 }
 
 /// The internal name of the first argument of a method descriptor when it is a class type.
@@ -120,9 +120,8 @@ impl Kinds {
     }
 
     fn resolve(&self, owner: &str, name: &str, desc: &str) -> Option<&'static str> {
-        let listed = table::entries()
-            .iter()
-            .find(|entry| entry.matches(name) && self.index.is_subtype(owner, &entry.owner));
+        let rows = table::rows_for(name);
+        let listed = rows.iter().find(|entry| self.index.is_subtype(owner, &entry.owner));
         listed
             .map(|entry| entry.kind)
             .or_else(|| self.declarative_client(owner, name, desc))

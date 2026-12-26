@@ -2,6 +2,7 @@ import ast
 import operator
 
 from checks.common import dotted_name
+from walking.kept import kept_per_node
 
 UNKNOWN = object()
 MAX_DEPTH = 40
@@ -48,6 +49,7 @@ def assignment_counts(tree):
     return counts
 
 
+@kept_per_node
 def module_constants(tree):
     counts = assignment_counts(tree)
     found = {}

@@ -1,6 +1,8 @@
 import ast
+from collections.abc import Iterator
 
 from checks.common import own_nodes
+from walking.kept import kept_list
 
 SCOPES = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 CANCELLATIONS = {
@@ -8,6 +10,18 @@ CANCELLATIONS = {
     "asyncio.exceptions.CancelledError",
     "trio.Cancelled",
 }
+NAMING = (
+    ast.Import,
+    ast.ImportFrom,
+    ast.arg,
+    ast.FunctionDef,
+    ast.AsyncFunctionDef,
+    ast.ClassDef,
+    ast.ExceptHandler,
+    ast.Global,
+    ast.Nonlocal,
+    ast.Assign,
+)
 ANYIO_CANCELLED = "anyio.get_cancelled_exc_class()"
 MAX_ALIAS_DEPTH = 3
 
@@ -51,9 +65,20 @@ def alias_value(node, name):
     return None
 
 
+def is_naming(node: ast.AST) -> bool:
+    if isinstance(node, ast.Name):
+        return isinstance(node.ctx, (ast.Store, ast.Del))
+    return isinstance(node, NAMING)
+
+
+@kept_list
+def naming_nodes(scope: ast.AST) -> Iterator[ast.AST]:
+    return filter(is_naming, own_nodes(scope))
+
+
 def binding_in(scope, name):
     imports, aliases, binders = set(), [], 0
-    for node in own_nodes(scope):
+    for node in naming_nodes(scope):
         if binds(node, name):
             binders += 1
             continue

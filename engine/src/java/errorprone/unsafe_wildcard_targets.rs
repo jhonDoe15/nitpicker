@@ -5,9 +5,9 @@
 //! class of this file. Elsewhere the answer is `Unknown`, which the taint of the place settles.
 use super::Context;
 use crate::engine::source::{children, named_children, parent};
+use crate::java::types::model::Bindings;
 use crate::java::types::model::Type;
 use crate::java::types::scope::{Resolver, TYPE_DECLARATIONS, enclosing_types};
-use std::collections::HashMap;
 use tree_sitter::Node;
 
 pub enum Target<'t> {
@@ -274,7 +274,7 @@ impl<'c> Targets<'c> {
         let Some(returned) = self.classes.method_return(&declaring.name, method) else {
             return Target::Unknown;
         };
-        let map: HashMap<String, Type> = index.interface_map(&Type::Class(name.clone(), plain), &declaring.name);
+        let map: Bindings = index.interface_map(&Type::Class(name.clone(), plain), &declaring.name);
         Target::Known(returned.substitute(&map), target.1)
     }
 

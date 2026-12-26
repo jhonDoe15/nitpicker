@@ -32,7 +32,7 @@ pub(super) fn memoized_loader(program: &Program, loader: &MethodFlow) -> bool {
     let all = program.summarised();
     let mut handed = HashSet::new();
     let mut referenced = false;
-    for flow in &all {
+    for flow in all.iter() {
         for lambda in program.lambdas(flow).iter() {
             let memo = memoizes(program, flow, lambda.consumer);
             let names = |member: &Member| {
@@ -57,7 +57,7 @@ pub(super) fn memoized_loader(program: &Program, loader: &MethodFlow) -> bool {
         }
     }
     let is_static = method.access & ACC_STATIC != 0;
-    for flow in &all {
+    for flow in all.iter() {
         let same_class = flow.owner_name() == loader.owner_name();
         let def = flow.def();
         let shares = same_class
