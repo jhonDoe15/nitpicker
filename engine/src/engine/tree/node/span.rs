@@ -22,8 +22,8 @@ impl<'t> Node<'t> {
             return Some(self.spanning_none(start, counts));
         }
         let below = &self.tree.entries[self.at as usize + 1..self.entry().after as usize];
-        let before = below.partition_point(|entry| entry.start as usize <= start) as u32;
-        let mut at = self.to(self.at + before);
+        let before = below.partition_point(|entry| entry.start as usize <= start);
+        let mut at = self.to(self.at + u32::try_from(before).ok()?);
         while at.at > self.at && (at.end_byte() < end || !counts(&at)) {
             at = at.parent()?;
         }

@@ -3,12 +3,15 @@
 use super::Rust;
 use super::context::Listed;
 use crate::cli::args::{self, Args};
+use crate::engine;
 use crate::engine::report::{self, Reason};
-use crate::engine::{self, Language};
 use rayon::prelude::*;
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
+
+mod each;
+use each::each;
 
 /// Folders a walk leaves out: build output, dependencies and hidden folders.
 const SKIPPED_FOLDERS: &[&str] = &["target", "node_modules"];
@@ -266,36 +269,6 @@ fn imports(
         rows.into_iter().flatten().collect(),
         placed.into_iter().flatten().collect(),
     )
-}
-
-/// Each file parsed and checked against the guard, or why it is left out. A file given by value is dropped when its
-/// work is done.
-fn each<T: Send, F: std::borrow::Borrow<Listed>>(
-    files: impl rayon::iter::IntoParallelIterator<Item = F, Iter: rayon::iter::IndexedParallelIterator>,
-    command: &'static str,
-    work: impl Fn(&engine::source::SourceFile, &str) -> T + Sync,
-) -> Vec<Result<T, (String, String)>> {
-    use rayon::prelude::*;
-    files
-        .into_par_iter()
-        .map(|listed| {
-            let listed = listed.borrow();
-            let shown = &listed.shown;
-            let parsed = || -> Result<T, String> {
-                let file = listed.file().ok_or("cannot read or parse")?;
-                if !engine::guard::within_limit(&file.tree) {
-                    return Err(engine::guard::TOO_DEEP.to_string());
-                }
-                if Rust.broken(file) {
-                    return Err("syntax error".to_string());
-                }
-                Ok(work(file, shown))
-            };
-            engine::guard::file(command, shown, parsed)
-                .and_then(|done| done)
-                .map_err(|reason| (shown.clone(), reason))
-        })
-        .collect()
 }
 
 /// `rust-structure <folder>... | --files <list> [--out <file>]`: `{summary, functions, unparsed}`, one entry per

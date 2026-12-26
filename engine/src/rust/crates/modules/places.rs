@@ -20,14 +20,14 @@ struct Walk<'c> {
 }
 
 impl Crate {
-    /// The module path of a file, wherever in the tree it is declared; when it is declared more than once, the first one
-    /// that the walk meets, which takes the modules by name.
+    /// The module path of a file, wherever in the tree it is declared. Of several, it is the first that the walk meets,
+    /// which takes the modules by name.
     pub(super) fn searched(&self, file: &Path) -> Option<Vec<String>> {
         let walked = || {
             let (places, walked) = (Places::new(), HashMap::new());
             let held = self;
             let mut walk = Walk { held, places, walked };
-            walk.into_module(&mut Vec::new(), 0);
+            walk.visit(&mut Vec::new(), 0);
             walk.places
         };
         self.places.get_or_init(walked).get(file).cloned()
@@ -35,7 +35,7 @@ impl Crate {
 }
 
 impl Walk<'_> {
-    fn into_module(&mut self, path: &mut Vec<String>, depth: usize) {
+    fn visit(&mut self, path: &mut Vec<String>, depth: usize) {
         let Some(module) = self.held.module(path).filter(|_| depth < DEPTH) else {
             return;
         };
@@ -48,7 +48,7 @@ impl Walk<'_> {
         for (name, child) in children {
             path.push(name.clone());
             if self.is_new(child, path, depth + 1) {
-                self.into_module(path, depth + 1);
+                self.visit(path, depth + 1);
             }
             path.pop();
         }

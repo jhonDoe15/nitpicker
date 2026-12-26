@@ -61,7 +61,7 @@ fn read_file<T>(file: &Path, sites: &[Placed], read: impl Fn(&Reader, &Site) -> 
             .collect();
         (found, reader.sites.take())
     };
-    crate::rust::context::parsed(file, placed).unwrap_or_default()
+    crate::rust::crates::listed::parsed(file, placed).unwrap_or_default()
 }
 
 #[derive(Default)]

@@ -1,6 +1,7 @@
-use super::{Listed, TestModules, model, parsed};
+use super::{Listed, TestModules, model};
 use crate::context::depth::{Depth, depths};
 use crate::context::{FileUnits, Shape, Type, TypeKind, Visibility};
+use crate::rust::crates::listed::parsed;
 use std::path::PathBuf;
 
 const MANIFEST: &str = "[package]\nname = \"shop-app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";

@@ -370,10 +370,12 @@ fn the_types_of_a_file_with_thousands_of_items_are_read_in_time() {
     const ITEMS: usize = 20_000;
     let structs: String = (0..ITEMS)
         .map(|at| format!("pub struct S{at} {{ pub a: u32 }}\n"))
-        .collect();
+        .collect::<Vec<_>>()
+        .concat();
     let functions: String = (0..ITEMS)
         .map(|at| format!("pub fn f{at}(x: S{at}) -> u32 {{ let y: S{at} = x; y.a }}\n"))
-        .collect();
+        .collect::<Vec<_>>()
+        .concat();
     let file = source("src/a.rs", &format!("{structs}{functions}"));
     let view = View::of(&file);
     let started = std::time::Instant::now();

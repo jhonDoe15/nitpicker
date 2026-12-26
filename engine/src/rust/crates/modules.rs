@@ -106,7 +106,7 @@ fn load(file: &Path, folder: PathBuf) -> Option<Arc<Module>> {
     let base = file.parent().map_or_default(Path::to_path_buf);
     let folders = Folders { folder, base };
     let read = |source: &SourceFile| summary(source, source.tree.root_node(), &folders);
-    crate::rust::context::parsed(file, read).map(Arc::new)
+    super::listed::parsed(file, read).map(Arc::new)
 }
 
 fn summary(source: &SourceFile, holder: Node, folders: &Folders) -> Module {

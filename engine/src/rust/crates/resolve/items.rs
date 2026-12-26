@@ -89,8 +89,11 @@ fn declared_at(home: &Home, path: &[String]) -> Option<Standing> {
 impl<'f> Model<'f> {
     pub(in crate::rust) fn laid_out(file: &'f SourceFile) -> Model<'f> {
         let package = |path: &Path| manifest::of(path).or_else(|| manifest::assumed(path));
-        let cache = Cache::default();
-        let _ = cache.located.set(Rc::new(Located::of(Path::new(&file.path), package)));
+        let located = Rc::new(Located::of(Path::new(&file.path), package));
+        let cache = Cache {
+            located: located.into(),
+            ..Cache::default()
+        };
         Model::with_cache(file, Rc::new(cache))
     }
 

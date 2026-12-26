@@ -1,7 +1,6 @@
 mod declarations;
 mod items;
 mod join;
-mod listed;
 mod shapes;
 #[cfg(test)]
 mod tests;
@@ -15,9 +14,9 @@ use crate::rust::test_modules::TestModules;
 use rayon::prelude::*;
 use std::path::Path;
 
+pub use crate::rust::crates::listed::Listed;
 pub use declarations::visibility;
 pub use items::Collected;
-pub use listed::{Listed, parsed};
 
 const PASS: &str = "context";
 

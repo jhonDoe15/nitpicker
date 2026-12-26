@@ -1,12 +1,12 @@
 //! The files of a run, each parsed once: whoever needs the tree of a listed file, the module tree of its crate
 //! included, gets the one parse for as long as the run holds the file.
+use super::normal;
 use crate::engine::runner;
 use crate::engine::source::SourceFile;
 use crate::rust::Rust;
-use crate::rust::crates::normal;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 
 /// A file by the path it is listed under, parsed under that path whoever asks first.
 struct Parse {
@@ -25,8 +25,14 @@ impl Parse {
     }
 }
 
+type Held = HashMap<PathBuf, Weak<Parse>>;
+
 /// The parses of the files that some run holds, by their normal path.
-static HELD: LazyLock<Mutex<HashMap<PathBuf, Weak<Parse>>>> = LazyLock::new(Default::default);
+static HELD: LazyLock<Mutex<Held>> = LazyLock::new(Default::default);
+
+fn held() -> MutexGuard<'static, Held> {
+    HELD.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// A file of the run. It is parsed when something first asks for it and kept for all that ask later.
 pub struct Listed {
@@ -38,8 +44,7 @@ pub struct Listed {
 impl Listed {
     pub fn new(path: PathBuf, shown: String) -> Listed {
         let parse = Arc::new(Parse::new(path.clone()));
-        let mut held = HELD.lock().expect("held files");
-        held.insert(normal(&path), Arc::downgrade(&parse));
+        held().insert(normal(&path), Arc::downgrade(&parse));
         Listed { path, shown, parse }
     }
 
@@ -52,7 +57,7 @@ impl Listed {
 /// What `work` makes of the file at a normal path: from the parse a run holds, else from one made for it alone.
 /// `None` when the file cannot be read.
 pub fn parsed<T>(path: &Path, work: impl FnOnce(&SourceFile) -> T) -> Option<T> {
-    let held = HELD.lock().expect("held files").get(path).and_then(Weak::upgrade);
-    let parse = held.unwrap_or_else(|| Arc::new(Parse::new(path.to_path_buf())));
+    let known = held().get(path).and_then(Weak::upgrade);
+    let parse = known.unwrap_or_else(|| Arc::new(Parse::new(path.to_path_buf())));
     parse.file().map(work)
 }
