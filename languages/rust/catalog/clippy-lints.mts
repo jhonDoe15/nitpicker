@@ -20,6 +20,26 @@ export const PEDANTIC_OFF: Readonly<Record<string, string>> = {
     'its rewrite compares with `[] as [T; 0]`, which is harder to read than `is_empty()` and can name a type that is out of scope',
   must_use_candidate:
     'asks for an attribute on every small public getter; a dropped result of one is already dead code to the reader',
+  similar_names:
+    'most names that differ by a letter or two, such as `line` and `lint` or `owner` and `owned`, are the clearest names there are',
+  cast_possible_truncation:
+    'nearly every cast turns a length, an index or a number checked before into a smaller type, and `try_from` then adds an error that never happens',
+  cast_sign_loss:
+    'as `cast_possible_truncation`: the sign was checked before, or the cut is the point',
+  cast_possible_wrap: 'as `cast_possible_truncation`: no length or index gets near the limit',
+  cast_precision_loss:
+    'a count becomes a float for a ratio or a time, where the lost digits do not matter',
+  case_sensitive_file_extension_comparisons:
+    'compilers match extensions such as `.rs` exactly, and the text is often no path at all',
+  default_trait_access:
+    '`Default::default()` is used where the field or parameter already names the type; writing it again only adds an import',
+  verbose_bit_mask:
+    '`flags & 0x0007 == 0` says it tests a mask; `trailing_zeros() >= 3` hides that',
+  float_cmp:
+    'nearly every comparison is exact on purpose: with a constant, or with a value that was assigned and not computed',
+  format_collect: 'its rewrite is a `fold` with `write!`, three lines in place of one',
+  struct_excessive_bools:
+    'a record of independent facts needs one flag for each; the lint cannot tell flags that exclude each other from these',
 };
 
 export const TOO_NEW_TO_NAME: readonly string[] = ['assert_is_empty'];
