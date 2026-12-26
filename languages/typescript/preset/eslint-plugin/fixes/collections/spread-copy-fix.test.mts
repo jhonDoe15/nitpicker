@@ -155,6 +155,7 @@ tester.run('no-wasted-collection-step: spread copy fix of an iterable argument',
     typed(program('Promise.all([...pending, ...pending])')),
   ],
   invalid: [
+    fixes('new Set([...(use(1), set)])', 'new Set((use(1), set))', 'iterable'),
     fixes('new Set([...set])', 'new Set(set)', 'iterable'),
     fixes('new Set([...xs])', 'new Set(xs)', 'iterable'),
     fixes('new Set([...str])', 'new Set(str)', 'iterable'),

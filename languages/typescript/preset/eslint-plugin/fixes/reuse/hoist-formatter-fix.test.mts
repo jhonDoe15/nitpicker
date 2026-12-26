@@ -25,6 +25,9 @@ function declines(code: string, sourceType: 'module' | 'script' = 'module') {
 typescriptRuleTester().run('reusable-object-per-call hoist', {
   valid: [],
   invalid: [
+    declines(
+      '@Injectable() export class Prices { show(v: number) { return new Intl.NumberFormat("en-US").format(v); } }',
+    ),
     hoists(
       'export function money(v: number) { return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(v); }',
       'NUMBER_FORMAT',

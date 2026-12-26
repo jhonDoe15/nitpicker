@@ -44,6 +44,22 @@ tester.run('no-accumulating-spread: reducers without a callback', {
   ],
 });
 
+tester.run('no-accumulating-spread: parentheses in the reducer', {
+  valid: [],
+  invalid: [
+    spread.fixes(
+      fn('rows.reduce((acc, r) => [...acc, (r.id), r.id], [])'),
+      fn('rows.flatMap((r) => [(r.id), r.id])'),
+    ),
+    spread.fixes(
+      fn('rows.reduce((acc, r) => [...acc, r.id, ((r.id))], [])'),
+      fn('rows.flatMap((r) => [r.id, ((r.id))])'),
+    ),
+    spread.fixes(fn('rows.reduce((acc, r) => [...acc, (r.id)], [])'), fn('rows.map((r) => r.id)')),
+    spread.declines(fn('(rows.reduce)((acc, r) => [...acc, r.id], [])')),
+  ],
+});
+
 tester.run('no-accumulating-spread: object spread reducers that keep their shape', {
   valid: [],
   invalid: [

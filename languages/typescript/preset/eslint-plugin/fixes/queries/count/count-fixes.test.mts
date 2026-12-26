@@ -65,6 +65,18 @@ const PRISMA_COUNTS: readonly (readonly [string, string])[] = [
     'return (await prisma.user.findMany({ select: { id: true } })).length;',
     'return await prisma.user.count();',
   ],
+  [
+    'return (await prisma.user.findMany({ select: { id: true } },)).length;',
+    'return await prisma.user.count();',
+  ],
+  [
+    'const rows = await prisma.user.findMany({ where: { email /* one */ }, select: { id: true } }); return rows.length;',
+    'const rows = await prisma.user.count({ where: { email /* one */ } }); return rows;',
+  ],
+  [
+    'const rows = await /* all */ prisma.user.findMany({ /* why */ where }); return rows.length;',
+    'const rows = await /* all */ prisma.user.count({ /* why */ where }); return rows;',
+  ],
   ['return (await prisma.user.findMany()).length;', 'return await prisma.user.count();'],
   [
     'return (await prisma.user.findMany({ where, relationLoadStrategy: "join" })).length;',
@@ -113,6 +125,13 @@ current.tester.run('no-in-memory-query Prisma count suggestion', {
 current.tester.run('no-in-memory-query Prisma count declined', {
   valid: [],
   invalid: [
+    declined(
+      'const rows = await prisma.user.findMany({ /* why */ select: { id: true } }); return rows.length;',
+    ),
+    declined('return (await prisma.user.findMany(({ select: { id: true } }))).length;'),
+    declined(
+      'const rows = await prisma.user.findMany({ /* why */ where, select: { id: true } }); return rows.length;',
+    ),
     declined('return (await prisma.user.findMany({ where, distinct: ["name"] })).length;'),
     declined('const args = { where }; return (await prisma.user.findMany(args)).length;'),
     declined('return (await prisma.user.findMany({ ...where })).length;'),
@@ -210,6 +229,7 @@ current.tester.run('no-in-memory-query TypeORM count suggestion', {
 current.tester.run('no-in-memory-query TypeORM count declined', {
   valid: [],
   invalid: [
+    declined('return (await manager.find((Order), { relations: ["items"] })).length;'),
     declined('return (await orderRepo.find({ where, cache: true })).length;'),
     declined('return (await orderRepo.find({ where, transaction: true })).length;'),
     declined('return (await orderRepo.find({ where, relationLoadStrategy: "query" })).length;'),

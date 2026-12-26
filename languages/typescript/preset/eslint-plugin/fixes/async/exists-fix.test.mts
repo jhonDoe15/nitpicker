@@ -14,6 +14,10 @@ typescriptRuleTester().run('no-sync-node-api-in-async: existsSync fixes', {
   valid: [],
   invalid: [
     exists(
+      `${FS}export async function f(p: string) { return fs.existsSync((use(1), p)) ? 1 : 2; }`,
+      `${FS}export async function f(p: string) { return await fs.promises.access((use(1), p))${CHECK} ? 1 : 2; }`,
+    ),
+    exists(
       `${FS}export async function f(p: string) { if (!fs.existsSync(p)) return null; return 1; }`,
       `${FS}export async function f(p: string) { if (!(await fs.promises.access(p)${CHECK})) return null; return 1; }`,
     ),

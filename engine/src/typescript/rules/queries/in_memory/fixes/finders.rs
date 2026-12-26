@@ -3,7 +3,9 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::query_rows::calls::TYPEORM;
 use crate::typescript::rules::support::fixes::Edit;
-use crate::typescript::rules::support::fixes::edits::{is_plain_object, key_name, text_of};
+use crate::typescript::rules::support::fixes::edits::{
+    has_comment_in, is_closed_after, is_plain_object, key_name, text_of, token_char_after,
+};
 use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::rows::PRISMA;
@@ -36,18 +38,41 @@ fn kept_properties<'v>(options: Node<'v>, kept: &[&str], dropped: &[&str]) -> Op
     Some(found)
 }
 
-/// The options with the kept properties alone; where none is left they go, from the end of the argument before them.
-fn options_edit(context: &Context, options: Node, kept: &[Node], previous: Option<Node>) -> Option<Edit> {
-    if kept.len() == options.nodes("properties").len() {
+/// The last argument of a call goes, with the comma around it; `None` where it or the one before it has parentheses,
+/// or where a comment would go too.
+fn without_last_argument(context: &Context, call: Node, last: Node, previous: Option<Node>) -> Option<Edit> {
+    let closing = call.end() - 1;
+    let (after, character) = token_char_after(context, last.end())?;
+    if (character == ')' && after != closing) || previous.is_some_and(|previous| is_closed_after(context, previous)) {
         return None;
     }
+    let start = previous.map_or(last.start(), |previous| previous.end());
+    (!has_comment_in(context, start, closing)).then(|| Edit::remove(start, closing))
+}
+
+/// A comment of the options stands outside the kept properties, so the shorter options would lose it.
+fn loses_comment(context: &Context, options: Node, kept: &[Node]) -> bool {
+    let starts = kept.iter().map(|property| property.start()).chain([options.end()]);
+    let ends = std::iter::once(options.start()).chain(kept.iter().map(|property| property.end()));
+    ends.zip(starts).any(|(end, start)| has_comment_in(context, end, start))
+}
+
+/// The options with the kept properties alone; where none is left they go. `None` declines the count.
+fn options_edits(context: &Context, call: Node, kept: &[Node]) -> Option<Vec<Edit>> {
+    let arguments = call.nodes("arguments");
+    let (options, before) = arguments.split_last()?;
+    if kept.len() == options.nodes("properties").len() {
+        return Some(Vec::new());
+    }
     if kept.is_empty() {
-        let start = previous.map_or(options.start(), |previous| previous.end());
-        return Some(Edit::remove(start, options.end()));
+        return without_last_argument(context, call, *options, before.last().copied()).map(|edit| vec![edit]);
+    }
+    if loses_comment(context, *options, kept) {
+        return None;
     }
     let texts: Vec<&str> = kept.iter().map(|property| text_of(context, *property)).collect();
     let text = format!("{{ {} }}", texts.join(", "));
-    Some(Edit::replace(options.start(), options.end(), text))
+    Some(vec![Edit::replace(options.start(), options.end(), text)])
 }
 
 fn prisma_count(context: &Context, call: Node, callee: Node) -> Option<Counted> {
@@ -63,13 +88,11 @@ fn prisma_count(context: &Context, call: Node, callee: Node) -> Option<Counted> 
     };
     let prisma = scopes
         .ask(|types| types.callee_family(call.start(), call.end()) == Some(PRISMA) && !types.project_mentions(HOOKS));
-    prisma.then(|| Counted {
-        method: "count",
-        edits: options
-            .and_then(|options| options_edit(context, options, &kept, None))
-            .into_iter()
-            .collect(),
-    })
+    let edits = match options {
+        Some(_) if prisma => options_edits(context, call, &kept)?,
+        _ => Vec::new(),
+    };
+    prisma.then_some(Counted { method: "count", edits })
 }
 
 fn loads_relations_of_selected(options: Node) -> bool {
@@ -101,19 +124,15 @@ fn typeorm_count(context: &Context, call: Node, callee: Node) -> Option<Counted>
         return None;
     }
     let options = arguments.get(index).copied().filter(|_| method == "count");
-    let edit = match options {
+    let edits = match options {
         Some(options) if loads_relations_of_selected(options) => return None,
         Some(options) => {
             let kept = kept_properties(options, TYPEORM_KEPT, TYPEORM_DROPPED)?;
-            let previous = index.checked_sub(1).and_then(|at| arguments.get(at).copied());
-            options_edit(context, options, &kept, previous)
+            options_edits(context, call, &kept)?
         }
-        None => None,
+        None => Vec::new(),
     };
-    Some(Counted {
-        method,
-        edits: edit.into_iter().collect(),
-    })
+    Some(Counted { method, edits })
 }
 
 pub fn counted_query(context: &Context, call: Node) -> Option<Counted> {

@@ -46,6 +46,7 @@ typescriptRuleTester().run('no-sync-node-api-in-async: namespace fs declines', {
     declines(`${FS}export async function p(x: string) { return fs['readFileSync'](x); }`),
     declines(`${FS}export async function p(x: string) { return fs.realpathSync.native(x); }`),
     declines(`${FS}export async function p(x: string[]) { return fs.readFileSync(...x); }`),
+    declines(`${FS}export async function p() { return (fs.readFileSync)('a'); }`),
     declines(`${FS}export async function p(x: string) { return fs.readFileSync?.(x); }`),
     declines(`${FS}export async function p(x: string) { return fs.readFileSync<string>(x); }`),
     declines(

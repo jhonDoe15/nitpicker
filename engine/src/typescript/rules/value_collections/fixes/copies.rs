@@ -202,7 +202,7 @@ pub fn spread_copy_fix(context: &Context, array: Node, spread: Node) -> Option<V
         return None;
     }
     let text = text_of(context, value);
-    let text = if value.is("AwaitExpression") && !is_bare_slot(array) {
+    let text = if value.is("SequenceExpression") || (value.is("AwaitExpression") && !is_bare_slot(array)) {
         format!("({text})")
     } else {
         text.to_string()

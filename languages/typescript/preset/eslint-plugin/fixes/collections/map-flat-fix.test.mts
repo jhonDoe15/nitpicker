@@ -71,6 +71,8 @@ tester.run('no-wasted-collection-step: map flat fix', {
     declines('xs.map(split)?.flat()'),
     declines('xs.map(split).flat?.()'),
     declines('xs.map?.(split).flat()'),
+    declines('(xs.map(split).flat)()'),
+    fixes('(xs.map)(split).flat()', '(xs.flatMap)(split)'),
     declines('(xs.map(split)).flat()'),
     declines('(xs.map(split) as Node[][]).flat()'),
     declines("rows.map((r) => ('names' in r ? r.names : r.ids)).flat()"),

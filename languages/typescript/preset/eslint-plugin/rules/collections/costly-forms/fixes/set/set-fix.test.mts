@@ -35,6 +35,15 @@ function asSet(body: string): string {
 tester.run('no-costly-collection-form set suggestion', {
   valid: [],
   invalid: [
+    declines(
+      'export function f(rows: App[]) { const ids: string[] = ([]); for (const row of rows) { if (!ids.includes(row.c)) ids.push(row.c); } return ids; }',
+    ),
+    declines(
+      'export function f(rows: App[]) { const ids: string[] = []; for (const row of rows) { if (!ids.includes(row.c)) ids["push"](row.c); } return ids; }',
+    ),
+    declines(
+      'export function f(rows: App[]) { const ids: string[] = []; for (const row of rows) { if (!ids.includes(row.c)) ids.push(row.c); } return ids["length"]; }',
+    ),
     fixes(
       'export function f(apps: App[]) { const seen: string[] = []; for (const a of apps) { if (!seen.includes(a.c)) { seen.push(a.c); } } return seen; }',
       'export function f(apps: App[]) { const seen = new Set<string>(); for (const a of apps) { if (!seen.has(a.c)) { seen.add(a.c); } } return [...seen]; }',
