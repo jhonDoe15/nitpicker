@@ -6,6 +6,7 @@ mod eval;
 mod fields;
 
 use super::Context;
+use crate::engine::nodes::sitter::fields;
 use crate::engine::source::{children, named_children};
 pub use fields::FieldRef;
 use std::collections::HashMap;
@@ -299,7 +300,7 @@ impl<'t> Walker<'_, '_, 't> {
             self.eval(value, state);
         }
         let condition = part("condition");
-        let updates = in_field(node, "update");
+        let updates = fields(node, "update");
         self.looped(state, |walker, inside| {
             if let Some(condition) = condition.filter(|_| !is_tested_last) {
                 walker.eval(condition, inside);
@@ -317,9 +318,4 @@ impl<'t> Walker<'_, '_, 't> {
             state.remove(&name);
         }
     }
-}
-
-fn in_field<'t>(node: Node<'t>, field: &str) -> Vec<Node<'t>> {
-    let mut cursor = node.walk();
-    node.children_by_field_name(field, &mut cursor).collect()
 }

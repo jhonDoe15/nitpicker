@@ -90,7 +90,8 @@ fn field_visible(context: &Context, node: Node, field: &FieldFacts) -> bool {
     field.reachable || !field.is_private
 }
 
-/// Whether something static stands between the place and the class that owns the field.
+/// Whether something static stands between the place and the class that owns the field. Unlike in
+/// `idents`, a constant of an interface does not count as static here.
 fn is_behind_static(context: &Context, node: Node, owner: &str) -> bool {
     let is_owner = |at: Node| {
         let name = context.resolver.scope.names.get(&at.id());

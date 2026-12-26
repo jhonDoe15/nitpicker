@@ -62,11 +62,12 @@ fn created_in(node: Node) -> Vec<(usize, usize)> {
     created
 }
 
-/// Code outside any `try`.
+/// Constructor code outside any `try`.
 const CONSTRUCTING: Around = Around {
     guard: &Guard::Open,
     method: false,
 };
+/// Method code outside any `try`.
 const IN_METHOD: Around = Around {
     guard: &Guard::Open,
     method: true,
@@ -259,7 +260,7 @@ impl<'t> Scan<'_, '_, 't> {
     }
 
     /// Every place under `node`, in source order, where an exception starts that the handler around it does not
-    /// take. `method` says the body is one of a method and not of a constructor.
+    /// take.
     fn walk(&self, node: Node<'t>, around: Around, sites: &mut Vec<Site<'t>>) {
         let kind = node.kind();
         match kind {

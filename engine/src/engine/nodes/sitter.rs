@@ -8,6 +8,12 @@ pub fn each_child(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
     node.children(&mut node.walk())
 }
 
+/// The children of the node that stand in the field.
+pub fn fields<'t>(node: Node<'t>, name: &str) -> Vec<Node<'t>> {
+    let mut cursor = node.walk();
+    node.children_by_field_name(name, &mut cursor).collect()
+}
+
 /// The named children that are code: comments left out.
 pub fn code_children(node: Node) -> Vec<Node> {
     each_child(node)

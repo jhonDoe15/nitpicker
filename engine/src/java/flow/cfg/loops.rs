@@ -1,4 +1,5 @@
 use super::{Builder, Exit, Target};
+use crate::engine::nodes::sitter::fields;
 use crate::engine::source::named_children;
 use tree_sitter::Node;
 
@@ -26,7 +27,7 @@ impl<'t> Builder<'t, '_> {
 
     pub(super) fn for_loop(&mut self, node: Node<'t>) {
         let label = self.label.take();
-        for start in listed(node, "init") {
+        for start in fields(node, "init") {
             if start.kind() == "local_variable_declaration" {
                 self.statement(start);
             } else {
@@ -43,7 +44,7 @@ impl<'t> Builder<'t, '_> {
         self.label = label;
         self.looped(after, update, node);
         self.enter(update);
-        for step in listed(node, "update") {
+        for step in fields(node, "update") {
             self.expression(step);
         }
         self.jump(head);
@@ -135,8 +136,4 @@ impl<'t> Builder<'t, '_> {
         }
         self.targets.pop();
     }
-}
-
-fn listed<'t>(node: Node<'t>, field: &str) -> Vec<Node<'t>> {
-    node.children_by_field_name(field, &mut node.walk()).collect()
 }

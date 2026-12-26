@@ -1,6 +1,7 @@
 //! Which names a Java unit declares and what the others stand for: port of `tree/names.mts`. A name the unit declares
 //! is `bound`; any other is `free`, and takes the qualified name of the field, method or import it leads to.
-use super::nodes::{annotated_rest, code_children, field, fields, present, required, stripped, text};
+use super::nodes::{annotated_rest, code_children, field, present, required, stripped, text};
+use crate::engine::nodes::sitter::fields;
 use crate::near::units::{TreeNode, is_space};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;

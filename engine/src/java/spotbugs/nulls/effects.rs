@@ -1525,7 +1525,7 @@ fn compared_calls(body: Node) -> HashSet<usize> {
 }
 
 /// The parameters of a method that a body dereferences, a bit for each.
-fn dereferenced_parameters(unit: &Unit) -> u64 {
+pub(super) fn dereferenced_parameters(unit: &Unit) -> u64 {
     let (entry, _) = super::must::run(unit);
     unit.parameters
         .iter()

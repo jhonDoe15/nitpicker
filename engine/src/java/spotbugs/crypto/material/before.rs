@@ -2,6 +2,7 @@
 //! exceptions, so a call in a `try` block counts for the code after its `catch` blocks, and a branch that ends in
 //! `return`, `throw`, `break` or `continue` never reaches what follows it.
 use super::super::super::Context;
+use crate::engine::nodes::sitter::fields;
 use crate::engine::source::{children, parent};
 use tree_sitter::Node;
 
@@ -19,10 +20,10 @@ pub fn dead(context: &Context, node: Node) -> bool {
             && let Some(holds_true) = constant(context, holder)
         {
             let taken = if holds_true { "consequence" } else { "alternative" };
-            if named(holder, "condition")
+            if fields(holder, "condition")
                 .iter()
                 .all(|condition| condition.id() != at.id())
-                && named(holder, taken).iter().all(|branch| branch.id() != at.id())
+                && fields(holder, taken).iter().all(|branch| branch.id() != at.id())
             {
                 return true;
             }
@@ -30,11 +31,6 @@ pub fn dead(context: &Context, node: Node) -> bool {
         at = holder;
     }
     false
-}
-
-fn named<'t>(node: Node<'t>, name: &str) -> Vec<Node<'t>> {
-    let mut cursor = node.walk();
-    node.children_by_field_name(name, &mut cursor).collect()
 }
 
 fn ends(node: Node) -> bool {
@@ -45,9 +41,9 @@ fn ends(node: Node) -> bool {
             .rfind(|part| part.is_named() && !part.kind().ends_with("comment"))
             .is_some_and(ends),
         "if_statement" => {
-            named(node, "consequence")
+            fields(node, "consequence")
                 .into_iter()
-                .chain(named(node, "alternative"))
+                .chain(fields(node, "alternative"))
                 .filter(|branch| ends(*branch))
                 .count()
                 == 2
@@ -97,7 +93,7 @@ fn holds(context: &Context, node: Node, calls: &[Node]) -> bool {
     if calls.iter().any(|call| call.id() == node.id()) {
         return true;
     }
-    let field = |name: &str| named(node, name);
+    let field = |name: &str| fields(node, name);
     match node.kind() {
         "lambda_expression" | "class_body" | "catch_clause" | "assert_statement" => false,
         "if_statement" if let Some(holds_true) = constant(context, node) => {
@@ -140,8 +136,8 @@ fn holds(context: &Context, node: Node, calls: &[Node]) -> bool {
 
 /// What runs before the node inside its holder on every path.
 fn earlier<'t>(holder: Node<'t>, node: Node<'t>) -> Vec<Node<'t>> {
-    let is = |name: &str| named(holder, name).iter().any(|part| part.id() == node.id());
-    let field = |name: &str| named(holder, name);
+    let is = |name: &str| fields(holder, name).iter().any(|part| part.id() == node.id());
+    let field = |name: &str| fields(holder, name);
     match holder.kind() {
         "if_statement" | "ternary_expression" | "while_statement" | "switch_statement" | "switch_expression"
             if !is("condition") =>

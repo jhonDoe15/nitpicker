@@ -307,8 +307,8 @@ fn pairs<'a>(
         steps(block, initializers, &mut parts);
         for (at, step) in parts.iter().enumerate() {
             let Step::Statement(node) = step else { continue };
-            if let Some(first) = first_store(context, *node, &puts)
-                && let Some((second, same)) = second_store(context, first, &parts[at + 1..], &puts)
+            if let Some((first, local)) = first_store(context, *node, &puts)
+                && let Some((second, same)) = second_store(context, first, local, &parts[at + 1..], &puts)
             {
                 out.push((second.at, same, second.field.clone(), second.qualifying.clone()));
             }
@@ -352,7 +352,8 @@ fn is_bumped(context: &Context, put: &Put) -> bool {
 /// SpotBugs from seeing the two as one double assignment.
 fn second_store<'p, 'a>(
     context: &Context<'a>,
-    (first, local): (&Put<'a>, Option<Node<'a>>),
+    first: &Put<'a>,
+    local: Option<Node<'a>>,
     later: &[Step<'a>],
     puts: &'p HashMap<usize, &'p Put<'a>>,
 ) -> Option<(&'p Put<'a>, bool)> {

@@ -154,7 +154,7 @@ fn check_clone(context: &Context, shape: &Shape, clone: Node) {
     context.report_listed(pattern, clone, line, message, place, priority, vec![argument]);
 }
 
-/// Checks a class that may be cloneable for nothing: it has no `clone()`.
+/// Checks a class that implements `Cloneable` but neither defines nor uses `clone()`.
 fn check_unused(context: &Context, shape: &Shape) {
     let index = context.resolver.index;
     let info = index.get_seen(&shape.own);

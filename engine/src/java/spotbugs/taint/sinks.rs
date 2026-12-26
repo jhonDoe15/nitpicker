@@ -167,7 +167,6 @@ pub(super) fn places(context: &Context, node: Node) -> Vec<String> {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 /// One body to check for sinks.
 struct Checked<'c, 's, 'a> {
     shared: &'c Shared<'s, 'a>,

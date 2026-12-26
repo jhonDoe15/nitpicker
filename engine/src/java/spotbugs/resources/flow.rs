@@ -353,7 +353,7 @@ impl<'t> Flow<'_, '_, '_, 't> {
             }
             state.keys.note(self.context, *step, self.resource.merges());
             if let Some(thrown) = self.resource.throws(self.context, *step) {
-                next.extend(self.throw(block, &before, (&thrown, false)));
+                next.extend(self.throw(block, &before, &thrown, false));
             }
         }
         next.extend(self.leave(block, state));
@@ -392,7 +392,7 @@ impl<'t> Flow<'_, '_, '_, 't> {
     }
 
     /// The handlers that an exception thrown in the block reaches; the body ends there when none is sure to take it.
-    fn throw(&mut self, block: usize, state: &State, (thrown, is_taken): (&Thrown, bool)) -> Vec<(usize, State)> {
+    fn throw(&mut self, block: usize, state: &State, thrown: &Thrown, is_taken: bool) -> Vec<(usize, State)> {
         let (handlers, is_caught) = handled(self.context, &self.graph.blocks[block], thrown);
         let out = state.thrown();
         let next = handlers.into_iter().map(|to| (to, out.clone())).collect();
@@ -412,7 +412,7 @@ impl<'t> Flow<'_, '_, '_, 't> {
             Exit::End if here.steps.last().is_some_and(|step| step.kind() == "throw_statement") => Vec::new(),
             Exit::End => {
                 let takes_all = takes_all(self.context, here);
-                self.throw(block, &state, (&Thrown::Throw(None), takes_all))
+                self.throw(block, &state, &Thrown::Throw(None), takes_all)
             }
             Exit::Jump(to) => vec![(*to, state)],
             Exit::Branch(test, holds, fails) => {

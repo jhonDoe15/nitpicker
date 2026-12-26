@@ -85,7 +85,7 @@ fn both(a: &Bits, b: &Bits) -> Bits {
 pub fn run(unit: &Unit) -> (Vec<Bits>, Vec<Bits>) {
     let words = unit.finder.all.len() / 64 + 1;
     let count = unit.cfg.blocks.len();
-    let leaves = leaving(unit);
+    let leaves = super::ends::leaving(unit);
     let starts = leaves
         .iter()
         .map(|leaves| vec![if *leaves { u64::MAX } else { 0 }; words]);
@@ -125,30 +125,6 @@ pub fn run(unit: &Unit) -> (Vec<Bits>, Vec<Bits>) {
         }
     }
     (walk.starts, ends)
-}
-
-/// The blocks from which the body is left at some point. A block from which it never is says nothing: without this, a
-/// loop without an end would count as dereferencing everything.
-fn leaving(unit: &Unit) -> Vec<bool> {
-    let blocks = &unit.cfg.blocks;
-    let mut leaves = vec![false; blocks.len()];
-    let mut grown = true;
-    while grown {
-        grown = false;
-        for (block, code) in blocks.iter().enumerate() {
-            let is_onward = match &code.exit {
-                Exit::End => true,
-                Exit::Jump(to) => leaves[*to],
-                Exit::Branch(_, holds, fails) => leaves[*holds] || leaves[*fails],
-                Exit::Any(all) => all.iter().any(|to| leaves[*to]),
-            };
-            if is_onward && !leaves[block] {
-                leaves[block] = true;
-                grown = true;
-            }
-        }
-    }
-    leaves
 }
 
 struct Backward<'u, 'c, 'a> {

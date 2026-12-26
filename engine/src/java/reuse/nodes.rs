@@ -85,11 +85,6 @@ pub fn required<'t>(node: Node<'t>, name: &str) -> Node<'t> {
     present(field(node, name))
 }
 
-pub fn fields<'t>(node: Node<'t>, name: &str) -> Vec<Node<'t>> {
-    let mut cursor = node.walk();
-    node.children_by_field_name(name, &mut cursor).collect()
-}
-
 pub fn operator_of(node: Node) -> Option<String> {
     field(node, "operator").map(|operator| operator.kind().to_string())
 }

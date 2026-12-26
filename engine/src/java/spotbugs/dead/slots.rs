@@ -4,6 +4,7 @@
 //! the two of a `switch` on strings or patterns, the lock of a `synchronized` block), and how many stores each
 //! slot gets. Names are resolved here too, so that a variable is the declaration it stands for.
 use super::super::Context;
+use crate::engine::nodes::sitter::fields;
 use crate::engine::source::{children, named_children};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::model::Type;
@@ -292,24 +293,20 @@ impl<'a> Walker<'_, 'a> {
     }
 
     fn for_loop(&mut self, node: Node<'a>) {
-        let in_field = |field: &str| {
-            let mut cursor = node.walk();
-            node.children_by_field_name(field, &mut cursor).collect::<Vec<Node>>()
-        };
-        for start in in_field("init") {
+        for start in fields(node, "init") {
             if start.kind() == "local_variable_declaration" {
                 self.statement(start);
             } else {
                 self.expression(start);
             }
         }
-        for condition in in_field("condition") {
+        for condition in fields(node, "condition") {
             self.expression(condition);
         }
-        for body in in_field("body") {
+        for body in fields(node, "body") {
             self.scoped(body);
         }
-        for update in in_field("update") {
+        for update in fields(node, "update") {
             self.expression(update);
         }
     }

@@ -1,5 +1,6 @@
 //! Statements: values that meet after branches and loops, and the members of classes declared inside a method.
 use super::values::Walk;
+use crate::engine::nodes::sitter::fields;
 use crate::engine::source::{children, named_children};
 use tree_sitter::Node;
 
@@ -173,14 +174,14 @@ impl<'a> Walk<'_, 'a> {
     fn for_loop(&mut self, node: Node<'a>) {
         let part = |field: &str| node.child_by_field_name(field);
         let mark = self.env.locals.len();
-        for init in in_field(node, "init") {
+        for init in fields(node, "init") {
             self.statement(init);
         }
         if let Some(value) = part("value") {
             self.eval(value);
         }
         let kinded = self.loop_head(node);
-        let updates = in_field(node, "update");
+        let updates = fields(node, "update");
         self.settle(&kinded, |walk| {
             if let Some(condition) = part("condition") {
                 walk.eval(condition);
@@ -284,18 +285,4 @@ impl<'a> Walk<'_, 'a> {
         let finished = finally.is_none_or(|block| self.statement(block));
         completes && finished
     }
-}
-
-fn child_index(node: Node, child: Node) -> u32 {
-    children(node)
-        .iter()
-        .position(|candidate| candidate.id() == child.id())
-        .unwrap_or_default() as u32
-}
-
-/// The children of the node that stand in the field.
-fn in_field<'t>(node: Node<'t>, field: &str) -> Vec<Node<'t>> {
-    let mut found = children(node);
-    found.retain(|child| node.field_name_for_child(child_index(node, *child)) == Some(field));
-    found
 }

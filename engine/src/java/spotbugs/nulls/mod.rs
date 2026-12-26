@@ -252,9 +252,9 @@ fn report<'a>(shared: &Shared<'_, 'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 
             continue;
         };
         // Nor for one past which the method can neither return nor throw.
-        let is_last = first.tag != NULL && ends::past(unit, first.at) == ends::Ends::Never;
+        let never_ends = first.tag != NULL && ends::past(unit, first.at) == ends::Ends::Never;
         if origin.kind == Kind::Returned {
-            if !is_last {
+            if !never_ends {
                 reporter.from_return(origin, first, sites.len());
             }
             continue;
@@ -277,7 +277,7 @@ fn report<'a>(shared: &Shared<'_, 'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 
                 handed::report(shared.context, unit, flow, first, label, line(shared.context, first));
             }
             (_, NULL) => reporter.always(first, name),
-            _ => reporter.sometimes(first, name, is_last),
+            _ => reporter.sometimes(first, name, never_ends),
         }
     }
 }
@@ -356,8 +356,8 @@ impl<'a> Reporter<'_, '_, '_, '_, '_, 'a> {
     }
 
     /// A value that is null on some path. SpotBugs names the local, the field under its own class, or for a value
-    /// without a name the method.
-    fn sometimes(&self, first: &Site<'a>, name: String, is_last: bool) {
+    /// without a name the method. `never_ends`: past it the method can neither return nor throw.
+    fn sometimes(&self, first: &Site<'a>, name: String, never_ends: bool) {
         let (context, label) = (self.context, self.label);
         let at = line(context, first);
         let message = format!("Possible null pointer dereference of {name} in {label}");
@@ -366,7 +366,7 @@ impl<'a> Reporter<'_, '_, '_, '_, '_, 'a> {
             Some(_) => super::place::variable(label, &name),
             None => crate::java::spotbugs::place::function(label),
         };
-        let is_excluded = || is_last || super::hardened() && chain::excluded(context, first.at, &name);
+        let is_excluded = || never_ends || super::hardened() && chain::excluded(context, first.at, &name);
         let (check, message, level) = if first.exception {
             // A null that came only by the way a `switch` takes when no case matches.
             (EXCEPTION_PATH, format!("{message} on exception path"), 2)
@@ -567,13 +567,7 @@ pub fn dereferenced_parameters<'a>(context: &Context<'a>, own: &str, declaration
         locks,
     );
     unit.catching = locks;
-    let (entry, _) = must::run(&unit);
-    unit.parameters
-        .iter()
-        .enumerate()
-        .take(64)
-        .filter(|(_, path)| must::has(&entry[0], **path))
-        .fold(0, |bits, (position, _)| bits | 1 << position)
+    effects::dereferenced_parameters(&unit)
 }
 
 /// Whether SpotBugs takes the result of a method declared in the file as possibly null on purpose: marked

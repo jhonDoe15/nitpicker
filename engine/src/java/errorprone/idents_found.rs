@@ -77,13 +77,13 @@ pub(super) fn add_fields(context: &Context, class: Node, prev: Node, out: &mut V
     let Some(owner) = context.resolver.scope.names.get(&class.id()) else {
         return;
     };
-    let own_field = |name: Node, (is_static, is_private, public_or_protected): (bool, bool, bool)| Var {
+    let own_field = |name: Node, access: Access| Var {
         name: context.text(name).to_string(),
         kind: Kind::Field {
             owner: owner.clone(),
-            is_static,
-            is_private,
-            public_or_protected,
+            is_static: access.is_static,
+            is_private: access.is_private,
+            public_or_protected: access.public_or_protected,
             package: context.resolver.scope.package.clone(),
         },
         final_local: true,
@@ -95,7 +95,7 @@ pub(super) fn add_fields(context: &Context, class: Node, prev: Node, out: &mut V
     let names = components
         .filter(|part| part.kind() == "formal_parameter")
         .filter_map(|component| component.child_by_field_name("name"));
-    out.extend(names.map(|name| own_field(name, (false, true, false))));
+    out.extend(names.map(|name| own_field(name, COMPONENT)));
     let Some(body) = class_body(class) else { return };
     let members = named_children(body).into_iter().flat_map(|part| match part.kind() {
         "enum_body_declarations" => named_children(part),
@@ -106,16 +106,16 @@ pub(super) fn add_fields(context: &Context, class: Node, prev: Node, out: &mut V
         match member.kind() {
             "enum_constant" => {
                 let name = member.child_by_field_name("name");
-                out.extend(name.map(|name| own_field(name, (true, false, true))));
+                out.extend(name.map(|name| own_field(name, CONSTANT)));
             }
             "field_declaration" | "constant_declaration" => {
                 let is = |modifier: &str| has_modifier(member, modifier);
                 let is_static = in_interface || member.kind() == "constant_declaration" || is("static");
-                let access = (
+                let access = Access {
                     is_static,
-                    is("private"),
-                    in_interface || is("public") || is("protected"),
-                );
+                    is_private: is("private"),
+                    public_or_protected: in_interface || is("public") || is("protected"),
+                };
                 out.extend(names_of(member).into_iter().map(|name| own_field(name, access)));
             }
             _ => {}
@@ -184,3 +184,25 @@ pub(super) fn static_imports(context: &Context, root: Node, out: &mut Vec<Var>) 
         }
     }
 }
+
+/// How a field is declared.
+#[derive(Clone, Copy)]
+struct Access {
+    is_static: bool,
+    is_private: bool,
+    public_or_protected: bool,
+}
+
+/// The field of a record component.
+const COMPONENT: Access = Access {
+    is_static: false,
+    is_private: true,
+    public_or_protected: false,
+};
+
+/// The field of an enum constant.
+const CONSTANT: Access = Access {
+    is_static: true,
+    is_private: false,
+    public_or_protected: true,
+};

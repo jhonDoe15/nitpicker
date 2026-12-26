@@ -224,7 +224,7 @@ fn questionable(context: &Context, fact: &Fact, target: &Type, at: &Where, check
     if subtype(context, target, &fact.kind) {
         priority += i32::from(only);
     } else {
-        priority -= unrelated(context, &fact.kind, (source, wanted));
+        priority -= unrelated_penalty(context, &fact.kind, (source, wanted));
     }
     Some(Verdict {
         pattern: UNCONFIRMED,
@@ -233,9 +233,9 @@ fn questionable(context: &Context, fact: &Fact, target: &Type, at: &Where, check
 }
 
 /// How much worse a cast is when no known class is of both types.
-fn unrelated(context: &Context, kind: &Type, (source, wanted): (&str, &str)) -> i32 {
-    let shared = known_subtypes(context, source).any(|class| context.resolver.index.is_subtype(class, wanted));
-    if shared || !context.project.sources.contains_key(source) {
+fn unrelated_penalty(context: &Context, kind: &Type, (source, wanted): (&str, &str)) -> i32 {
+    let shares = |class: &String| context.resolver.index.is_subtype(class, wanted);
+    if !context.project.sources.contains_key(source) || known_subtypes(context, source).any(shares) {
         return 0;
     }
     if !interface(context, source) && !abstract_or_interface(context, kind) {
