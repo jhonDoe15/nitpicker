@@ -417,7 +417,7 @@ impl<'a> Resolver<'a> {
         self.scope.names.get(&local?.id()).cloned()
     }
 
-    fn is_named(&self, declaration: Node, name: &str) -> bool {
+    pub(super) fn is_named(&self, declaration: Node, name: &str) -> bool {
         declaration
             .field("name")
             .is_some_and(|written| self.file.text_of(written) == name)
