@@ -69,8 +69,7 @@ function fakeApi(responses: ReadonlyMap<string, unknown>) {
     },
     addLabels: (issue, labels) => calls.push(`add #${String(issue)} ${labels.join('|')}`),
     removeLabel: (issue, label) => calls.push(`remove #${String(issue)} ${label}`),
-    writeScore: ({ number, fieldId, value }) =>
-      calls.push(`score #${String(number)} ${String(fieldId)} ${String(value)}`),
+    writeScore: ({ number, value }) => calls.push(`score #${String(number)} ${String(value)}`),
   };
   return { api, calls };
 }
@@ -98,7 +97,7 @@ describe('run', () => {
     expect(lines).toEqual([
       '#1  1.0000  add score: 0.4+  remove score: 0.1+',
       '2 issues checked, 1 to relabel',
-      'no open issue has a Score field value, so exact scores are not written',
+      expect.stringContaining('exact scores out of date'),
     ]);
     run(api, { repository, apply: true }, () => undefined);
     expect(calls).toEqual(['add #1 score: 0.4+', 'remove #1 score: 0.1+']);
@@ -123,7 +122,7 @@ describe('run', () => {
     expect(lines).toEqual([
       '#2  0.6000  (0.5000 from blocked issues)  add score: 0.4+',
       '2 issues checked, 1 to relabel',
-      'no open issue has a Score field value, so exact scores are not written',
+      expect.stringContaining('exact scores out of date'),
     ]);
   });
 
@@ -145,7 +144,7 @@ describe('run', () => {
     expect(lines).toEqual([
       '#200  unscored  missing confidence',
       '101 issues checked, 0 to relabel',
-      'no open issue has a Score field value, so exact scores are not written',
+      expect.stringContaining('exact scores out of date'),
     ]);
   });
 });
@@ -171,7 +170,7 @@ describe('run on odd input', () => {
       '#4  unscored  remove score: 0.2+  missing confidence, size',
       '#5  1.0000  several size labels',
       '2 issues checked, 1 relabelled',
-      'no open issue has a Score field value, so exact scores are not written',
+      expect.stringContaining('exact scores out of date'),
     ]);
     expect(calls).toEqual(['remove #4 score: 0.2+']);
   });
@@ -187,7 +186,7 @@ describe('run on odd input', () => {
     run(api, { repository, apply: false }, (line) => lines.push(line));
     expect(lines).toEqual([
       '1 issues checked, 0 to relabel',
-      'no open issue has a Score field value, so exact scores are not written',
+      expect.stringContaining('exact scores out of date'),
     ]);
   });
 });

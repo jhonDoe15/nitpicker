@@ -2,11 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { appendAll } from '../../shared/lists/lists.mts';
 import {
   fieldChanges,
-  SCORE_FIELD,
+  SCORE_FIELD_ID,
   storedScore,
-  WRITES_PER_RUN,
+  writeScores,
   type FieldChange,
-  type StoredScore,
 } from './field/score-field.mts';
 import { scoreLabelChange, type LabelChange } from './score.mts';
 import { rank, type Node, type Ranked } from './share.mts';
@@ -24,7 +23,7 @@ export type Issue = {
   readonly labels: readonly string[];
   readonly repositoryUrl: string;
   readonly blockedBy: number;
-  readonly storedScore: StoredScore | undefined;
+  readonly storedScore: number | undefined;
 };
 
 export type Api = {
@@ -120,14 +119,8 @@ function syncScores(
     ),
   );
   const changes = fieldChanges(planned, stored);
-  if (changes === undefined) {
-    return `no open issue has a ${SCORE_FIELD} field value, so exact scores are not written`;
-  }
-  const batch = options.apply ? changes.slice(0, WRITES_PER_RUN) : [];
-  for (const change of batch) {
-    api.writeScore(change);
-  }
-  return `${String(changes.length)} exact scores out of date, ${String(batch.length)} written`;
+  const written = options.apply ? writeScores(changes, api.writeScore) : 0;
+  return `${String(changes.length)} exact scores out of date, ${String(written)} written`;
 }
 
 export function plan(graph: readonly Node[], share?: number): Planned[] {
@@ -212,12 +205,12 @@ export function ghApi(repository: string): Api {
         `repos/${repository}/issues/${String(issue)}/labels/${encodeURIComponent(label)}`,
       ]);
     },
-    writeScore: ({ number, fieldId, value }) => {
+    writeScore: ({ number, value }) => {
       const path = `repos/${repository}/issues/${String(number)}/issue-field-values`;
       if (value === undefined) {
-        gh(['-X', 'DELETE', `${path}/${String(fieldId)}`]);
+        gh(['-X', 'DELETE', `${path}/${String(SCORE_FIELD_ID)}`]);
       } else {
-        const body = { issue_field_values: [{ field_id: fieldId, value }] };
+        const body = { issue_field_values: [{ field_id: SCORE_FIELD_ID, value }] };
         gh(['-X', 'POST', path, '--input', '-'], JSON.stringify(body));
       }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WRITE_PAUSE_MS);
