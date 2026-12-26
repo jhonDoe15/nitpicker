@@ -228,7 +228,7 @@ impl<'t> Build<'_, 't> {
 
     fn scoped(&mut self, written: Node<'t>, mut level: usize) {
         let found = code_children(written);
-        let annotations: Vec<&Node<'t>> = found.iter().filter(|part| is_annotation(**part)).collect();
+        let annotations: Vec<&Node<'t>> = found.iter().filter(|part| is_annotation_part(**part)).collect();
         if let Some(first) = annotations.first() {
             self.push(level, "ANNOTATED_TYPE", Some(first.start_byte()), None);
             for annotation in &annotations {
@@ -245,7 +245,7 @@ impl<'t> Build<'_, 't> {
 
     fn annotated_type(&mut self, written: Node<'t>, level: usize) {
         let found = code_children(written);
-        let (annotations, others): (Vec<_>, Vec<_>) = found.into_iter().partition(|part| is_annotation(*part));
+        let (annotations, others): (Vec<_>, Vec<_>) = found.into_iter().partition(|part| is_annotation_part(*part));
         let Some(array) = others.iter().find(|part| part.kind() == "array_type") else {
             return self.annotated(&annotations, others.first().copied(), Some(written), level);
         };
@@ -344,6 +344,6 @@ impl<'t> Build<'_, 't> {
     }
 }
 
-fn is_annotation(part: Node) -> bool {
+fn is_annotation_part(part: Node) -> bool {
     part.kind().ends_with("annotation")
 }
