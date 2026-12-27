@@ -189,11 +189,14 @@ nearly all of the time.
 Speed-ups that keep the findings are filed: #7071 (Java), #7072 (Rust) and #7073 (TypeScript). #7074 is about
 Python projects that leave slow tests out by marker.
 
+Projected saving on Spring Boot and Backstage: none, for the filed speed-ups and the ideas below alike, because
+both reference runs use `--quick`, which leaves these steps out.
+
 ### Tried and not worth it
 
 | Idea                                               | Result                                                      |
 | -------------------------------------------------- | ----------------------------------------------------------- |
-| cargo-mutants with `--test-tool nextest`           | 205 s against 162 s on semver, and one mutant changed       |
+| cargo-mutants with `--test-tool nextest`           | 205 s against 162 s on semver, and three outcomes changed   |
 | cargo-mutants without debug info                   | 157 s against 162 s with two jobs, 256 against 261 with one |
 | Four cargo-mutants jobs instead of two             | 151 s against 162 s, for twice the build folders            |
 | Six PIT threads on four cores                      | 116 s against 106 s with four (Commons CLI)                 |
