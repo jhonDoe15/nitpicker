@@ -45,9 +45,6 @@ const STOPPING_FLAGS = new Set([
 ]);
 const FILTERING_OPTIONS = new Set([
   '--maxfail',
-  '-k',
-  '-m',
-  '--deselect',
   '--reruns',
   '--reruns-delay',
   '--only-rerun',
@@ -57,6 +54,7 @@ const FILTERING_OPTIONS = new Set([
   '--max-runs',
   '--min-passes',
 ]);
+const SELECTION_OPTIONS = new Set(['-k', '-m', '--deselect']);
 const RETRY_FLAGS = new Set(['--force-flaky']);
 const RESULT_PLUGINS = new Set(['python', 'unittest', 'doctest', 'junitxml', 'runner', 'main']);
 const PLUGIN_OFF = 'no:';
@@ -140,11 +138,11 @@ function attachedValue(word: string, name: string): string | undefined {
   return word.startsWith('--') ? word.slice(name.length + 1) : word.slice(name.length);
 }
 
-function pinnedOption(name: string, value: string): boolean {
+function pinnedOption(name: string, value: string, keepSelection: boolean): boolean {
   if (name === '-p') {
     return value.startsWith(PLUGIN_OFF) && RESULT_PLUGINS.has(value.slice(PLUGIN_OFF.length));
   }
-  return FILTERING_OPTIONS.has(name);
+  return SELECTION_OPTIONS.has(name) ? !keepSelection : FILTERING_OPTIONS.has(name);
 }
 
 function retryArguments(probe: Options, retries: Options): string[] {
@@ -157,12 +155,15 @@ function retryArguments(probe: Options, retries: Options): string[] {
   );
 }
 
-function pinWord(word: string, following: string | undefined): PinOutcome {
+function pinWord(
+  word: string,
+  { following, keepSelection }: { following: string | undefined; keepSelection: boolean },
+): PinOutcome {
   const name = optionName(word);
-  const takesValue = FILTERING_OPTIONS.has(name) || name === '-p';
+  const takesValue = FILTERING_OPTIONS.has(name) || SELECTION_OPTIONS.has(name) || name === '-p';
   const attached = takesValue ? attachedValue(word, name) : undefined;
   const value = attached ?? (takesValue ? following : undefined);
-  if (value !== undefined && pinnedOption(name, value)) {
+  if (value !== undefined && pinnedOption(name, value, keepSelection)) {
     return attached === undefined
       ? { removed: [`${word} ${value}`], kept: [], consumesNext: true }
       : { removed: [word], kept: [], consumesNext: false };
@@ -178,14 +179,17 @@ function pinWord(word: string, following: string | undefined): PinOutcome {
   };
 }
 
-export function pinAddopts(words: readonly string[]): { kept: string[]; removed: string[] } {
+export function pinAddopts(
+  words: readonly string[],
+  { keepSelection = false }: { keepSelection?: boolean } = {},
+): { kept: string[]; removed: string[] } {
   const kept: string[] = [];
   const removed: string[] = [];
   let skipped = false;
   for (const [index, word] of words.entries()) {
     const outcome: PinOutcome = skipped
       ? { removed: [], kept: [], consumesNext: false }
-      : pinWord(word, words[index + 1]);
+      : pinWord(word, { following: words[index + 1], keepSelection });
     appendAll(removed, outcome.removed);
     appendAll(kept, outcome.kept);
     skipped = outcome.consumesNext;
@@ -199,7 +203,7 @@ export function pinnedPytestArguments(
   retries: Options = {},
 ): string[] {
   const { words } = readPytestAddopts(projectRoot);
-  const { kept, removed } = pinAddopts(words);
+  const { kept, removed } = pinAddopts(words, { keepSelection: true });
   return [
     ...(removed.length === 0 ? [] : ['-o', `addopts=${kept.map(quoted).join(' ')}`]),
     ...retryArguments(probe, retries),

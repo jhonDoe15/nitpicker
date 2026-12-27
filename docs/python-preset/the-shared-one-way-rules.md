@@ -2786,9 +2786,9 @@ t)`, `asyncio.timeout(t)`, `fail_after(t)`, `wait(t)`) inside `pytest.raises` or
 - Focused tests: pytest has no `only` marker, and the ways to narrow a run are already blocked.
   `-k`, `-m`, `--deselect`, `--ignore`, `--ignore-glob`, `testpaths`, `norecursedirs` and
   `collect_ignore` in the configuration are reported per hidden test by `uncollected-tests`, and
-  the gate's own test runs drop `-k`, `-m`, `--deselect`, `--maxfail`, `-x`, `--sw`, `--co` and
-  rerun options from `addopts` (`adapters/test-runs/pytest-pins.mjs`), so a narrowed
-  configuration neither hides a test from the gate nor from the report.
+  the gate's own test runs keep the `-k`, `-m` and `--deselect` of `addopts` and drop `--maxfail`, `-x`,
+  `--sw`, `--co` and rerun options (`adapters/test-runs/pytest-pins.mjs`), so a narrowed
+  configuration does not run the hidden tests, and each of them is in the report.
 
 - `retry-in-test` (Java and Kotlin: `RetryInTest`; TypeScript: `nitpicker/no-test-retry`) reports a
   retry set in test code: the `flaky` mark of pytest-rerunfailures, pytest-retry and the `flaky`

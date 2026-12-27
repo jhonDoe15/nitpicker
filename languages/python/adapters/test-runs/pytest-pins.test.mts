@@ -102,7 +102,21 @@ describe('pinning the pytest options that let a failing run pass', () => {
     );
     expect(pinnedPytestArguments(project({}), { rerunfailures: true })).toEqual(['-o', 'reruns=0']);
   });
-  it('filters PYTEST_ADDOPTS the same way', () => {
+  it('keeps the test selection the project configures and still drops the rest', () => {
+    const addopts = `-x -m 'not stress' -k "not smoke" --deselect=tests/a.py::test_b -mfast`;
+    const root = project({ 'pytest.ini': `[pytest]\naddopts = ${addopts}\n` });
+
+    expect(pinnedPytestArguments(root)).toEqual([
+      '-o',
+      "addopts=-m 'not stress' -k 'not smoke' --deselect=tests/a.py::test_b -mfast",
+    ]);
+  });
+  it('leaves a configuration that only selects tests as it is', () => {
+    const root = project({ 'pytest.ini': "[pytest]\naddopts = -m 'not stress'\n" });
+
+    expect(pinnedPytestArguments(root)).toEqual([]);
+  });
+  it('drops stopping flags and test selection from PYTEST_ADDOPTS', () => {
     expect(pinnedEnvironmentAddopts('-x --tb=short -k "a b"')).toEqual({
       PYTEST_ADDOPTS: '--tb=short',
     });
