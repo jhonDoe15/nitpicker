@@ -1,10 +1,17 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { commit, useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
+import { readWorkspace } from '../execution/cargo-metadata.mts';
 import { runMutants } from './cargo-mutants.mts';
 import type { ProcessResult, RustContext, Spawn } from '../rust-types.mts';
+
+vi.mock('node:os', async (importOriginal) => ({
+  ...(await importOriginal()),
+  availableParallelism: vi.fn(() => 4),
+}));
 
 const { createGitRepository, temporaryRoot } = useGitFixtures();
 
@@ -38,6 +45,7 @@ const OUTCOMES_RUN = {
     },
   ],
 };
+const ONE_MUTANT = 'src/lib.rs:1:1: mutant\n';
 const WORK = '/work';
 const FAILED = 'cargo-mutants-failed';
 const SKIPPED_RUN = { baseline: 'skipped', mutants: [] };
@@ -56,6 +64,9 @@ function fake(result: ProcessResult, outcomes?: string, baselineRoot?: string): 
   const target = temporaryRoot('nitpicker-mutants-target-');
   const calls: (readonly string[])[] = [];
   const spawn: Spawn = (_program, args) => {
+    if (args.includes('--list')) {
+      return reply(0, { stdout: ONE_MUTANT });
+    }
     calls.push(args);
     if (outcomes !== undefined) {
       mkdirSync(path.join(target, 'mutants.out'));
@@ -170,7 +181,11 @@ describe('runMutants', () => {
     const { context: given, target } = fake(reply(0));
     const build = path.join(target, 'mutants-target');
     const calls: unknown[] = [];
-    const spawn: Spawn = (_program, [subcommand], options) => {
+    const spawn: Spawn = (_program, args, options) => {
+      if (args.includes('--list')) {
+        return reply(0, { stdout: ONE_MUTANT });
+      }
+      const [subcommand] = args;
       const folders = [options.env?.['CARGO_TARGET_DIR'], options.env?.['CARGO_BUILD_BUILD_DIR']];
       calls.push([subcommand, ...folders, existsSync(build)]);
       writeFiles(build, { 'debug/deps/libserde.rlib': '' });
@@ -196,7 +211,7 @@ describe('runMutants', () => {
   ])('keeps no test file, and no build of a package gone, with %s left', (name, kept) => {
     const { context: given, target } = fake(reply(0));
     const build = path.join(target, 'mutants-target');
-    const context = { ...given, spawn: () => reply(0) };
+    const context = { ...given, spawn: () => reply(0, { stdout: ONE_MUTANT }) };
     const packageOf = (own: string) => ({
       workspaceRoot: WORK,
       packages: [{ name: own, manifestPath: '', edition: '2021', targets: [] }],
@@ -209,15 +224,133 @@ describe('runMutants', () => {
     expect(existsSync(build) ? readdirSync(build) : []).toEqual(kept);
   });
 
-  it('leaves the build folder to copies that build at the same time', () => {
+  it.each([
+    [99, undefined],
+    [100, '2'],
+  ])('counts only the mutants in the diff and chooses jobs for %i mutants', (count, jobs) => {
+    const { root, baseline } = changedProject({ 'sub/src/lib.rs': 'fn a() { 1; }\n' });
+    const { context, target } = fake(reply(0), undefined, baseline);
+    const calls: (readonly string[])[] = [];
+    const spawn: Spawn = (_program, args, options) => {
+      calls.push(args);
+      if (args.includes('--list')) {
+        return reply(0, { stdout: ONE_MUTANT.repeat(count) });
+      }
+      expect(options.env?.['CARGO_MUTANTS_JOBS']).toBe(jobs);
+      expect(options.env?.['CARGO_TARGET_DIR']).toBe(
+        jobs === undefined ? path.join(target, 'mutants-target') : undefined,
+      );
+      return reply(0);
+    };
+
+    runMutants({ ...context, projectRoot: root, spawn }, workspace(path.join(root, 'sub')));
+
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toEqual([...(calls[1] ?? []), '--list']);
+    expect(calls[0]).toContain('--in-diff');
+  });
+
+  it.each([
+    [2, [[]], '2'],
+    [1, [[]], undefined],
+    [2, [[{ kind: 'dev' }]], undefined],
+    [2, [[], []], undefined],
+    [4, [[{ kind: 'build' }]], '2'],
+  ] as const)(
+    'selects jobs on %i cores for package dependencies %j',
+    (cores, dependencies, jobs) => {
+      const { context } = fake(reply(0));
+      const packages = dependencies.map((items, index) => ({
+        name: String(index),
+        manifest_path: path.join(WORK, 'Cargo.toml'),
+        dependencies: items,
+      }));
+      const stdout = JSON.stringify({ workspace_root: WORK, packages });
+      const spawn = vi.fn<Spawn>((_program, args) => {
+        if (args[0] === 'metadata') {
+          return reply(0, { stdout });
+        }
+        return reply(0, { stdout: ONE_MUTANT.repeat(100) });
+      });
+      const run = { ...context, spawn };
+      const project = readWorkspace(run);
+
+      vi.mocked(availableParallelism).mockReturnValueOnce(cores);
+      runMutants(run, project);
+
+      expect(spawn).toHaveBeenCalledTimes(jobs === undefined ? 2 : 3);
+      expect(spawn.mock.lastCall?.[2].env?.['CARGO_MUTANTS_JOBS']).toBe(jobs);
+    },
+  );
+
+  it('leaves the kept build alone when the filtered list is empty', () => {
+    const { context, target } = fake(reply(0));
+    const build = path.join(target, 'mutants-target');
+    writeFiles(build, { 'tmp/marker': '' });
+    const spawn: Spawn = vi.fn(() => reply(0, { stdout: '\n' }));
+
+    expect(runMutants({ ...context, spawn }, workspace(WORK))).toEqual(SKIPPED_RUN);
+
+    expect(spawn).toHaveBeenCalledExactlyOnceWith(
+      'cargo',
+      expect.arrayContaining(['--list']),
+      expect.anything(),
+    );
+    expect(existsSync(path.join(build, 'tmp/marker'))).toBe(true);
+  });
+
+  it.each([
+    [1, {}],
+    [2, {}],
+    [3, {}],
+    [4, { CARGO_BUILD_BUILD_DIR: '/shared' }],
+    [4, { CARGO_BUILD_TARGET_DIR: '/target' }],
+  ] as const)(
+    'avoids listing when parallel copies are unsuitable on %i cores with %j',
+    (cores, environment) => {
+      vi.mocked(availableParallelism).mockReturnValueOnce(cores);
+      const { context, target } = fake(reply(0));
+      const build = path.join(target, 'mutants-target');
+      const spawn: Spawn = vi.fn(() => reply(0));
+
+      runMutants({ ...context, environment, spawn }, workspace(WORK));
+
+      expect(spawn).toHaveBeenCalledExactlyOnceWith(
+        'cargo',
+        expect.not.arrayContaining(['--list']),
+        expect.objectContaining({
+          env: expect.objectContaining({ CARGO_TARGET_DIR: build, CARGO_BUILD_BUILD_DIR: build }),
+        }),
+      );
+    },
+  );
+
+  it('still runs with a kept build if listing fails', () => {
+    const { context, target } = fake(reply(0));
+    const spawn = vi
+      .fn<Spawn>()
+      .mockReturnValueOnce(reply(1, { stdout: ONE_MUTANT.repeat(100) }))
+      .mockReturnValueOnce(reply(0));
+
+    expect(runMutants({ ...context, spawn }, workspace(WORK))).toEqual(SKIPPED_RUN);
+
+    expect(spawn).toHaveBeenCalledTimes(2);
+    expect(spawn.mock.calls[0]?.[1]).toEqual(expect.arrayContaining(['--workspace', '--list']));
+    expect(spawn.mock.calls[1]?.[2].env?.['CARGO_TARGET_DIR']).toBe(
+      path.join(target, 'mutants-target'),
+    );
+  });
+
+  it.each(['1', '2', '4'])('honours an explicit job count of %s without listing', (jobs) => {
     const { context } = fake(reply(0));
     const folders: unknown[] = [];
     const spawn: Spawn = (_program, _args, options) => {
+      expect(options.env?.['CARGO_MUTANTS_JOBS']).toBe(jobs);
       folders.push(options.env?.['CARGO_TARGET_DIR']);
       return reply(0);
     };
 
-    const environment = { CARGO_MUTANTS_JOBS: '2' };
+    const environment = { CARGO_MUTANTS_JOBS: jobs, CARGO_BUILD_BUILD_DIR: '/configured' };
     runMutants({ ...context, spawn, environment }, workspace(WORK));
 
     expect(folders).toEqual([undefined]);

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { runGit } from '../../../../core/diff/git/repository/command.mts';
 import { diffFromBase } from '../../../../core/tooling/git/base-diff.mts';
@@ -37,6 +38,8 @@ const OUTPUT_FOLDER = 'mutants.out';
 const BUILD_FOLDER = 'mutants-target';
 const CLEAN_COMMAND = ['cargo', 'clean', '--workspace'];
 const PARALLEL_COPIES = 'CARGO_MUTANTS_JOBS';
+const CORES_WITH_DEPENDENCIES = 4;
+const MIN_PARALLEL_MUTANTS = 100;
 const DIFF_FILE = 'mutants.diff';
 const RUST_FILE_HEADER = /^\+\+\+ b\/.+\.rs$/mu;
 const FINISHED_STATUSES = new Set([0, 2, 3, 4]);
@@ -115,14 +118,53 @@ function mutantsCommand(context: RustContext, workspace: CargoWorkspace, diff: s
   ];
 }
 
+function cappedMutantCount(context: RustContext, command: readonly string[]): number | undefined {
+  const listing = execute(context, [...command, '--list'], { targetDirectory: 'own' });
+  if (listing.status !== 0 || listing.error !== undefined) {
+    return undefined;
+  }
+  const lines = listing.stdout.trim();
+  return lines === '' ? 0 : lines.split('\n', MIN_PARALLEL_MUTANTS).length;
+}
+
+function minimumCores({ packages }: CargoWorkspace): number {
+  return packages.length === 1 && packages[0]?.dependencyFree === true
+    ? 2
+    : CORES_WITH_DEPENDENCIES;
+}
+
+function executeMutants(
+  context: RustContext,
+  workspace: CargoWorkspace,
+  command: readonly string[],
+): ProcessResult | undefined {
+  const { environment } = context;
+  if (environment[PARALLEL_COPIES] !== undefined) {
+    return execute(context, command, { targetDirectory: 'own' });
+  }
+  if (
+    availableParallelism() < minimumCores(workspace) ||
+    environment['CARGO_BUILD_BUILD_DIR'] !== undefined ||
+    environment['CARGO_BUILD_TARGET_DIR'] !== undefined
+  ) {
+    return executeKeepingBuild(context, workspace, command);
+  }
+  const count = cappedMutantCount(context, command);
+  if (count === 0) {
+    return undefined;
+  }
+  if (count === undefined || count < MIN_PARALLEL_MUTANTS) {
+    return executeKeepingBuild(context, workspace, command);
+  }
+  const parallel = { ...context, environment: { ...environment, [PARALLEL_COPIES]: '2' } };
+  return execute(parallel, command, { targetDirectory: 'own' });
+}
+
 function executeKeepingBuild(
   context: RustContext,
   workspace: CargoWorkspace,
   command: readonly string[],
 ): ProcessResult {
-  if (context.environment[PARALLEL_COPIES] !== undefined) {
-    return execute(context, command, { targetDirectory: 'own' });
-  }
   const targetDirectory = path.join(context.targetDirectory, BUILD_FOLDER);
   forgetLastBuild(targetDirectory, workspace);
   const environment = { ...context.environment, CARGO_BUILD_BUILD_DIR: targetDirectory };
@@ -155,7 +197,10 @@ export function runMutants(context: RustContext, workspace: CargoWorkspace): Mut
   const outcomes = path.join(context.targetDirectory, OUTPUT_FOLDER, 'outcomes.json');
   rmSync(path.dirname(outcomes), { recursive: true, force: true });
   const command = mutantsCommand(context, workspace, diff);
-  const result = executeKeepingBuild(context, workspace, command);
+  const result = executeMutants(context, workspace, command);
+  if (result === undefined) {
+    return { baseline: SKIPPED, mutants: [] };
+  }
   const run = finishedRun(result, outcomes);
   if (run === undefined) {
     throw failure(context, { command, result, rule: MUTANTS_RULE });
