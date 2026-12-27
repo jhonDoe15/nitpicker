@@ -98,8 +98,8 @@ export const SLOTS: readonly FixLoopSlots[] = [
     exit2Cause: 'usually a tool missing from the environment',
     suppress:
       'no `# noqa`, `# type: ignore`, `# pragma: no mutate`, `do_not_mutate`, config ' +
-      '`exclude`/`disable`/`exceptions`, legacy entries, or weakened tests (`-x`, `-k`, `--deselect` ' +
-      'and reruns in `addopts` are ignored anyway).',
+      '`exclude`/`disable`/`exceptions`, legacy entries, or weakened tests (`-x` and reruns in ' +
+      '`addopts` are ignored; a test that `-k`, `-m` or `--deselect` hides is reported).',
     tail: [],
   },
   {

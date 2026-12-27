@@ -36,6 +36,10 @@ const UNCOLLECTED_ADVICE: readonly (readonly [string, string])[] = [
     'Remove the `__init__`: pytest does not collect a test class that has one. Build the state in a fixture.',
   ],
   ['(unittest)', 'Name the file `test*.py` so `python -m unittest discover` finds it.'],
+  [
+    '(deselected)',
+    'Run the test: take out what deselects it (`-m`, `-k` or `--deselect` in `addopts`, or a mark that `-m` matches, also one a conftest adds).',
+  ],
 ];
 
 export function uncollectedAllowed(subject = ''): string {

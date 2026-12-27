@@ -16,6 +16,7 @@ import { writeCoverageConfig } from '../configuration/coverage-config/python-cov
 import { failedTests, readJunit } from '../test-runs/junit-results.mts';
 import { unittestFailures } from '../test-runs/test-failures.mts';
 import { consoleReportEnvironment } from '../test-results/console-output.mts';
+import { deselectedReportEnvironment } from '../test-results/deselected-tests.mts';
 import type { SpawnResult } from './typed/process-types.mts';
 import type { ToolContext, ToolOutcome } from '../typed/context/tool-context-types.mts';
 import type { TestFailure } from '../test-runs/typed/run-types.mts';
@@ -80,7 +81,11 @@ export function test(context: ToolContext): ToolOutcome {
   const result = run(context, command, {
     accepted: [0, TESTS_FAILED_EXIT, NO_TESTS_EXIT],
     rule: TESTS_NOT_RUN_RULE,
-    env: { ...testEnvironment(context), ...consoleReportEnvironment(context) },
+    env: {
+      ...testEnvironment(context),
+      ...consoleReportEnvironment(context),
+      ...deselectedReportEnvironment(context),
+    },
     cwd: testDirectory(context),
   });
   const ran = testsRan(result);

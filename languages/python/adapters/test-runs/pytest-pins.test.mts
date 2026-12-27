@@ -19,7 +19,7 @@ function project(files: Readonly<Record<string, string>>): string {
 }
 
 describe('pinning the pytest options that let a failing run pass', () => {
-  it('drops stopping flags, test filters, reruns and disabled result plugins', () => {
+  it('by default takes out stopping flags, test filters, reruns and disabled result plugins', () => {
     expect(
       pinAddopts([
         '-ra',
@@ -59,7 +59,7 @@ describe('pinning the pytest options that let a failing run pass', () => {
       removed: ['--force-flaky', '--max-runs 3', '--min-passes=1'],
     });
   });
-  it('drops the -m marker filter, which hides tests the same way -k does', () => {
+  it('takes out the -m marker filter unless the selection is kept', () => {
     expect(pinAddopts(['-q', '-m', 'not slow', '-mfast', '--strict-markers'])).toEqual({
       kept: ['-q', '--strict-markers'],
       removed: ['-m not slow', '-mfast'],
@@ -102,12 +102,34 @@ describe('pinning the pytest options that let a failing run pass', () => {
     );
     expect(pinnedPytestArguments(project({}), { rerunfailures: true })).toEqual(['-o', 'reruns=0']);
   });
-  it('filters PYTEST_ADDOPTS the same way', () => {
+  it('keeps the test selection the project configures and still drops the rest', () => {
+    const addopts = `-x -m 'not stress' -k "not smoke" --deselect=tests/a.py::test_b -mfast`;
+    const root = project({ 'pytest.ini': `[pytest]\naddopts = ${addopts}\n` });
+
+    expect(pinnedPytestArguments(root)).toEqual([
+      '-o',
+      "addopts=-m 'not stress' -k 'not smoke' --deselect=tests/a.py::test_b -mfast",
+    ]);
+  });
+  it('leaves a configuration that only selects tests as it is', () => {
+    const root = project({ 'pytest.ini': "[pytest]\naddopts = -m 'not stress'\n" });
+
+    expect(pinnedPytestArguments(root)).toEqual([]);
+  });
+  it('drops stopping flags and test selection from PYTEST_ADDOPTS', () => {
     expect(pinnedEnvironmentAddopts('-x --tb=short -k "a b"')).toEqual({
       PYTEST_ADDOPTS: '--tb=short',
     });
     expect(pinnedEnvironmentAddopts('--tb=short')).toEqual({});
     expect(pinnedEnvironmentAddopts(undefined)).toEqual({});
+  });
+  it('drops a selection written with its value attached from PYTEST_ADDOPTS', () => {
+    expect(pinnedEnvironmentAddopts('-mslow --deselect=tests/test_a.py --tb=short')).toEqual({
+      PYTEST_ADDOPTS: '--tb=short',
+    });
+  });
+  it('leaves an option that is missing its value for pytest to report', () => {
+    expect(pinnedEnvironmentAddopts('--tb=short -m')).toEqual({});
   });
   it.each(['pytest.ini', '.pytest.ini'])(
     'stops at %s even when it has no [pytest] section',
