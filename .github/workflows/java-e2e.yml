@@ -24,6 +24,7 @@ on:
       - 'evals/**/*.test.mts'
       - 'scripts/ci/**'
       - '.github/actions/engine/**'
+      - '.github/actions/maven-central-mirror/**'
       - '.github/workflows/java-e2e.yml'
   pull_request:
     types: [labeled]
@@ -143,6 +144,8 @@ jobs:
           # restores its own exact entry, read-only, until the entries above exist on main.
           cache-provider: basic
           cache-disabled: ${{ github.event_name != 'pull_request' }}
+        if: env.SHARD_RUNS == 'true'
+      - uses: ./.github/actions/maven-central-mirror
         if: env.SHARD_RUNS == 'true'
       - run: npm ci
         if: env.SHARD_RUNS == 'true'

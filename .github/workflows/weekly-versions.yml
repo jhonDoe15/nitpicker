@@ -108,6 +108,8 @@ jobs:
           gradle-version: current
           cache-provider: basic
           cache-disabled: true
+      - uses: ./.github/actions/maven-central-mirror
+        if: ${{ !cancelled() }}
       - name: Newest Gradle and JDK
         if: ${{ !cancelled() }}
         run: |

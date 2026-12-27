@@ -6,6 +6,7 @@
     ".npmrc",
     "nitpicker.config.json",
     ".github/workflows/**",
+    ".github/actions/maven-central-mirror/**",
     "scripts/ci/**",
     "scripts/test-shards/**",
     "scripts/test-coverage/e2e/**"
@@ -57,12 +58,6 @@
       "paths": ["scripts/platforms/native-tools.mts"],
       "workflow": "platforms",
       "reason": "The old-glibc and musl jobs of the platforms workflow run this probe; no unit test imports it."
-    },
-    {
-      "id": "platforms-gradle-mirror",
-      "paths": [".github/maven-central-mirror.gradle"],
-      "workflow": "platforms",
-      "reason": "The oldest-versions job of the platforms workflow copies this Gradle init script; no test reads it."
     },
     {
       "id": "python-constraints",
