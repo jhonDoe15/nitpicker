@@ -1,0 +1,14 @@
+name: Maven Central mirror
+description: Makes Gradle and Maven fetch Maven Central through a mirror, because Maven Central answers 429 to busy runners.
+
+runs:
+  using: composite
+  steps:
+    # Gradle's plugin portal sends requests for libraries on to Maven Central, so the init script puts
+    # the mirror before the portal in projects that declare no plugin repositories of their own.
+    # The Maven mirror keeps the id `central`, so what a restored ~/.m2 cache holds stays valid.
+    - shell: bash
+      run: |
+        mkdir -p "$HOME/.gradle/init.d" "$HOME/.m2"
+        cp "$GITHUB_ACTION_PATH/maven-central-mirror.gradle" "$HOME/.gradle/init.d/"
+        cp "$GITHUB_ACTION_PATH/settings.xml" "$HOME/.m2/settings.xml"

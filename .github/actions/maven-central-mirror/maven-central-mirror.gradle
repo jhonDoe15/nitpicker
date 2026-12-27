@@ -7,6 +7,10 @@ def mirrored = { repositories ->
     }
 }
 settingsEvaluated { settings ->
+    if (settings.pluginManagement.repositories.isEmpty()) {
+        settings.pluginManagement.repositories.maven { repository -> repository.url = mirror }
+        settings.pluginManagement.repositories.gradlePluginPortal()
+    }
     mirrored(settings.pluginManagement.repositories)
     mirrored(settings.dependencyResolutionManagement.repositories)
 }

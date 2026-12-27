@@ -23,7 +23,7 @@ on:
       - 'package-lock.json'
       - '.github/python-e2e-constraints.txt'
       - '.github/maven-retries.txt'
-      - '.github/maven-central-mirror.gradle'
+      - '.github/actions/maven-central-mirror/**'
       - 'scripts/ci/**'
       - '.github/actions/engine/**'
       - '.github/workflows/platforms.yml'
@@ -326,10 +326,8 @@ jobs:
           gradle-version: 7.5.1
           cache-provider: basic
           cache-disabled: true
-      - run: |
-          mkdir -p "$HOME/.gradle/init.d"
-          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64" >> "$HOME/.gradle/gradle.properties"
-          cp .github/maven-central-mirror.gradle "$HOME/.gradle/init.d/"
+      - uses: ./.github/actions/maven-central-mirror
+      - run: echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64" >> "$HOME/.gradle/gradle.properties"
       - name: Lowest Gradle gives the findings of Gradle 8
         run: |
           NITPICKER_GRADLE="$REFERENCE_GRADLE" node scripts/platforms/smoke.mts gradle --output reports/floors/gradle
