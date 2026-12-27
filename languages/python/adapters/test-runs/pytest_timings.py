@@ -1,4 +1,6 @@
+import json
 import os
+import re
 import sys
 import time
 
@@ -106,9 +108,29 @@ class SingleAttempt:
         yield
 
 
+DESELECTED_REPORT = "NITPICKER_DESELECTED_REPORT"
+PARAMETERS = re.compile(r"(?<=.)\[.*\]$")
+
+
+class DeselectedTests:
+    def pytest_deselected(self, items):
+        report = os.environ.get(DESELECTED_REPORT)
+        if not report:
+            return
+        with open(report, "a", encoding="utf-8") as lines:
+            for item in items:
+                _, line, name = item.location
+                entry = {
+                    "file": os.path.realpath(str(item.path)),
+                    "line": (line or 0) + 1,
+                    "test": PARAMETERS.sub("", name),
+                }
+                lines.write(json.dumps(entry) + "\n")
+
+
 def main(arguments):
     sys.path[0] = os.getcwd()
-    return pytest.main(arguments, plugins=[FunctionSetupTimes(), SingleAttempt(), pytest_console])
+    return pytest.main(arguments, plugins=[FunctionSetupTimes(), SingleAttempt(), DeselectedTests(), pytest_console])
 
 
 if __name__ == "__main__":

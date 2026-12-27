@@ -96,8 +96,8 @@ What the Python preset does the way the TypeScript and Java presets do (`parity/
   mark still counts as failed. A run that collects no test is
   `python/no-tests-ran`, as before.
 - **Test selection.** `-k`, `-m` and `--deselect` in that `addopts` are kept, so tests the project turns off by
-  default are not run and give no coverage. `uncollected-tests` reports each test they hide, so a change that hides
-  one fails. The same three in `PYTEST_ADDOPTS` are taken out, as they are not part of the project.
+  default are not run and give no coverage. `uncollected-tests` reports each test they hide, from what pytest
+  itself deselects in the run (and from the source under `--quick`), so a change that hides one fails. The same three in `PYTEST_ADDOPTS` are taken out, as they are not part of the project.
 - **Size.** `folder-depth-limit` (a package more than 4 levels below the root package, as for Java:
   the common package prefix of the production modules, on the base when there is one, after
   the leading namespace folders without `__init__.py` of each top-level tree, up to its shallowest

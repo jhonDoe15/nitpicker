@@ -92,7 +92,8 @@ still reports an effect outside the main guard, and the files that a CI step or 
 exempt from it like the files above.
 
 The run keeps `-k`, `-m` and `--deselect` from the project's pytest settings, and
-`uncollected-tests` reports the tests they hide (`languages/python/adapters/test-runs/pytest-pins.mts`). Changed `.py` files outside
+`uncollected-tests` reports the tests they hide (`languages/python/adapters/test-runs/pytest-pins.mts`).
+Changed `.py` files outside
 `python.sourceRoots` are named in a notice that never fails the run.
 
 The type checker is the one the project uses: `mypy` when it has a `[tool.mypy]` table (or

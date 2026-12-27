@@ -19,7 +19,7 @@ function project(files: Readonly<Record<string, string>>): string {
 }
 
 describe('pinning the pytest options that let a failing run pass', () => {
-  it('drops stopping flags, test filters, reruns and disabled result plugins', () => {
+  it('by default takes out stopping flags, test filters, reruns and disabled result plugins', () => {
     expect(
       pinAddopts([
         '-ra',
@@ -59,7 +59,7 @@ describe('pinning the pytest options that let a failing run pass', () => {
       removed: ['--force-flaky', '--max-runs 3', '--min-passes=1'],
     });
   });
-  it('drops the -m marker filter, which hides tests the same way -k does', () => {
+  it('takes out the -m marker filter unless the selection is kept', () => {
     expect(pinAddopts(['-q', '-m', 'not slow', '-mfast', '--strict-markers'])).toEqual({
       kept: ['-q', '--strict-markers'],
       removed: ['-m not slow', '-mfast'],
