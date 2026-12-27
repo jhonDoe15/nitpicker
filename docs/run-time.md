@@ -171,6 +171,38 @@ Not settled: both Kafka projects at once (`--jobs 2`) took 570 s against 546 s, 
 runs, and `api-checker` failed both times (#7032). An AOT cache for the compile JVMs was not measured, because the
 JVMs rejected the cache that the trial wrote.
 
+## Runs without `--quick`
+
+Measured apart from the runs above, on commit `7e75c95b1`: one `nitpicker --all --no-cache` run each on small
+projects, on a 4-core machine. The added steps run the tests, coverage and mutation testing, and mutation testing is
+nearly all of the time.
+
+| Project          | Language   | Whole run s | Of it mutation testing |
+| ---------------- | ---------- | ----------: | ---------------------- |
+| Commons CLI      | Java       |         283 | 236 (PIT)              |
+| Spring PetClinic | Java       |         214 | 177 (PIT)              |
+| `unjs/ufo`       | TypeScript |         168 | 161 (Stryker)          |
+| `unjs/pathe`     | TypeScript |         437 | 429 (Stryker)          |
+| `dtolnay/semver` | Rust       |         285 | 264 (cargo-mutants)    |
+| `itsdangerous`   | Python     |          45 | 36 (mutmut)            |
+
+Speed-ups that keep the findings are filed: #7071 (Java), #7072 (Rust) and #7073 (TypeScript). #7074 is about
+Python projects that leave slow tests out by marker.
+
+### Tried and not worth it
+
+| Idea                                               | Result                                                      |
+| -------------------------------------------------- | ----------------------------------------------------------- |
+| cargo-mutants with `--test-tool nextest`           | 205 s against 162 s on semver, and one mutant changed       |
+| cargo-mutants without debug info                   | 157 s against 162 s with two jobs, 256 against 261 with one |
+| Four cargo-mutants jobs instead of two             | 151 s against 162 s, for twice the build folders            |
+| Six PIT threads on four cores                      | 116 s against 106 s with four (Commons CLI)                 |
+| mutmut without the pytest plugins it does not need | 34 s against 34 and 35 s on itsdangerous                    |
+| mutmut with 6 or 8 workers instead of one per core | 34 s, no change                                             |
+
+On `itsdangerous`, more than half of mutmut's time is `freezegun`, which the tests use: it looks through every loaded
+module each time a test freezes the clock. That is the project's own choice, so nitpicker leaves it.
+
 ## Where the other work is filed
 
 Speed issues carry the `kind: speed` label and a score. Others that may change the wall time of the runs above
