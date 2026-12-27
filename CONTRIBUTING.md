@@ -375,9 +375,9 @@ The Java and Kotlin end-to-end suites (`vitest.config.mts`), the container smoke
 (`.github/container-smoke/run.sh`) and the sample projects of the `platforms` workflow add the Maven
 resolver retry options of `.github/maven-retries.txt` to `MAVEN_OPTS`, so a Maven Central HTTP 429 (rate
 limit) is retried up to six times, waiting 10 s, 20 s, and so on up to 60 s (a `Retry-After` header from
-the server takes precedence), instead of failing the build. Gradle has no such retry, so the Java and Kotlin
-end-to-end workflows and the oldest-Gradle run of the `platforms` workflow also fetch Maven Central through a
-mirror (`.github/actions/maven-central-mirror`), for Gradle and Maven alike. The Java, Kotlin and `platforms` workflows keep
+the server takes precedence), instead of failing the build. Gradle has no such retry, so every
+workflow job that sets up Gradle also fetches Maven Central through a mirror
+(`.github/actions/maven-central-mirror`), for Gradle and Maven alike. The Java, Kotlin and `platforms` workflows keep
 `~/.m2` and `~/.gradle` between runs. The container smoke starts each case from a fresh home, because no
 workflow sets `SMOKE_HOME`. Locally the caches are your own.
 The TypeScript red-base test (`npm run test:typescript`, which runs real vitest through the CLI) is

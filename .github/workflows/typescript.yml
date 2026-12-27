@@ -23,6 +23,7 @@ on:
       - 'README.md'
       - 'LICENSE'
       - '.github/actions/engine/**'
+      - '.github/actions/maven-central-mirror/**'
       - '.github/workflows/typescript.yml'
       # docs/compatibility.md is generated from these; the staleness test checks it.
       - '.github/workflows/java-e2e.yml'
@@ -496,6 +497,8 @@ jobs:
           gradle-version: 8.14.3
           # Keep the MIT implementation; v6 defaults to a proprietary provider.
           cache-provider: basic
+      - uses: ./.github/actions/maven-central-mirror
+        if: steps.changed.outputs.run == 'true' && matrix.project == 'languages/java'
       - uses: actions/download-artifact@v8.0.2
         if: steps.changed.outputs.run == 'true'
         with:

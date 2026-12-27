@@ -123,6 +123,7 @@ jobs:
           # Keep the MIT implementation; v6 defaults to a proprietary provider.
           cache-provider: basic
           cache-disabled: true
+      - uses: ./.github/actions/maven-central-mirror
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.13'
