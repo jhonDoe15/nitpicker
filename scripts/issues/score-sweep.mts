@@ -161,7 +161,12 @@ export function ghApi(repository: string): Api {
     writeScore: (change) => {
       const { args, input } = scoreRequest(repository, change);
       gh(args, input);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WRITE_PAUSE_MS);
+      Atomics.wait(
+        new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)),
+        0,
+        0,
+        WRITE_PAUSE_MS,
+      );
     },
   };
 }

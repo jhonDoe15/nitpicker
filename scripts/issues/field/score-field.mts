@@ -37,8 +37,9 @@ export function fieldChanges(
   issues: readonly Scored[],
   stored: ReadonlyMap<number, number>,
 ): FieldChange[] {
-  const rankOf = (issue: Scored): number =>
-    Math.max(issue.score ?? 0, stored.get(issue.number) ?? 0);
+  function rankOf(issue: Scored): number {
+    return Math.max(issue.score ?? 0, stored.get(issue.number) ?? 0);
+  }
   return [...issues]
     .sort((left, right) => rankOf(right) - rankOf(left))
     .flatMap((issue) => changeFor(issue, stored.get(issue.number)) ?? []);

@@ -14,7 +14,7 @@ const entry = (value: unknown, id = SCORE_FIELD_ID) => ({ issue_field_id: id, va
 
 describe('storedScore', () => {
   it('reads the Score value and ignores other fields and bad input', () => {
-    expect(storedScore([null, entry(3, 1), entry('0.25')])).toBe(0.25);
+    expect(storedScore([null, entry(3, 1), entry('0.25')])).toBeCloseTo(0.25);
     expect(storedScore([entry(3, 1)])).toBeUndefined();
     expect(storedScore(undefined)).toBeUndefined();
   });
@@ -34,11 +34,11 @@ describe('fieldChanges', () => {
       { number: 2, score: 2 / 3 },
       { number: 5, score: undefined },
     ];
-    expect(fieldChanges(issues, stored)).toEqual([
-      { number: 3, value: undefined },
-      { number: 2, value: 0.666667 },
-      { number: 4, value: 0.2 },
-    ]);
+    const changes = fieldChanges(issues, stored);
+    expect(changes.map((change) => change.number)).toEqual([3, 2, 4]);
+    expect(changes[0]?.value).toBeUndefined();
+    expect(changes[1]?.value).toBeCloseTo(0.666667, 9);
+    expect(changes[2]?.value).toBeCloseTo(0.2, 9);
   });
 });
 

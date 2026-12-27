@@ -6,6 +6,8 @@ import { BLOCKER_SHARE, rank } from './share.mts';
 const high = ['impact: high', 'confidence: measured', 'size: XS'];
 const small = ['impact: small', 'confidence: measured', 'size: XS'];
 const SMALL_SCORE = 0.1;
+const HALVED = 1 / 2;
+const FULL_PAGE = 10 ** 2;
 
 describe('rank', () => {
   it('gives each open blocker an even part of the share of what it blocks', () => {
@@ -105,7 +107,7 @@ describe('run', () => {
   it('reads blocked-by links and ignores closed and foreign blockers', () => {
     const { api } = fakeApi(
       new Map<string, unknown>([
-        [list, [holding(labelled(1, high, 1), 0.5), labelled(2, small)]],
+        [list, [holding(labelled(1, high, 1), HALVED), labelled(2, small)]],
         [
           `repos/${repository}/issues/1/dependencies/blocked_by?per_page=100&page=1`,
           [
@@ -125,7 +127,9 @@ describe('run', () => {
   });
 
   it('pages through more than 100 issues and names missing labels', () => {
-    const first = Array.from({ length: 100 }, (_, index) => holding(labelled(index + 10, high), 1));
+    const first = Array.from({ length: FULL_PAGE }, (_, index) =>
+      holding(labelled(index + 10, high), 1),
+    );
     const { api } = fakeApi(
       new Map<string, unknown>([
         [list, first],
