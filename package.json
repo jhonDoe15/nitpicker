@@ -1,6 +1,6 @@
 {
   "name": "nitpicker",
-  "version": "0.1.0-rc.5",
+  "version": "0.1.0-rc.6",
   "description": "One clear way to write each thing, checked on every change. Catches the mistakes that look right when you read them, in TypeScript, Java, Rust and more.",
   "keywords": [
     "quality-gate",
