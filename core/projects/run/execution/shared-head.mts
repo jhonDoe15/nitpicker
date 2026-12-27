@@ -2,6 +2,7 @@ import path from 'node:path';
 import { commitOf } from '../../../diff/git/repository/base-ref.mts';
 import { captureWorkingTree } from '../../../diff/git/repository/git.mts';
 import { addTemporaryWorktree } from '../../../diff/git/repository/worktree.mts';
+import { addReusableHeadWorktree } from '../../../diff/git/head-checkout/reusable-checkout.mts';
 import { listCheckoutForRun } from '../../../../shared/project-files/project-files.mts';
 import type { CliOptions } from '../../../cli-context.mts';
 import type { MonorepoCli, PlanProject, ProjectRow } from '../../project-types.mts';
@@ -95,9 +96,11 @@ export function withSharedHead(
   }
   const commitSha = captureWorkingTree(repositoryRoot, headSha);
   const cone = sharedCone({ repositoryRoot, commitSha }, sharers, context.cli);
+  const add: typeof addTemporaryWorktree = (repo, request) =>
+    addReusableHeadWorktree(repo, { ...request, environment: context.cli.environment });
   return sharedCheckout(
     { repositoryRoot, commitSha, directoryName: 'head', cone },
-    context,
+    { ...context, add },
     (added) => run({ ...context, sharedHead: sharedWorktreeOf(added, commitSha, sharers) }),
   );
 }

@@ -47,6 +47,7 @@ export type AnalyzerRequest = {
   readonly logRoot: unknown;
   readonly runTasks: unknown;
   readonly checkpoints?: Checkpoints | undefined;
+  readonly environment?: NodeJS.ProcessEnv | undefined;
 };
 
 type ScheduledRun = Omit<AnalyzerRun, 'reports' | 'metadata'> & {
@@ -57,46 +58,29 @@ function isRunTasks(value: unknown): value is RunTasks {
   return typeof value === 'function';
 }
 
-export async function runAnalyzers({
-  analyzers,
-  projectRoot,
-  policyRoot,
-  toolRoot,
-  snapshot,
-  baselineRoot,
-  baselineMovesFile,
-  liveProjectRoot,
-  headPolicyFile,
-  mutationScope,
-  logRoot,
-  runTasks,
-  checkpoints = new Map(),
-}: AnalyzerRequest): Promise<AnalyzerRun> {
+export async function runAnalyzers(request: AnalyzerRequest): Promise<AnalyzerRun> {
+  const {
+    analyzers,
+    projectRoot,
+    snapshot,
+    liveProjectRoot,
+    headPolicyFile,
+    runTasks,
+    checkpoints = new Map(),
+    environment,
+  } = request;
   if (typeof liveProjectRoot !== 'string' || liveProjectRoot.length === 0) {
     throw new TypeError('liveProjectRoot is required');
   }
 
   const plan = planCarried(analyzers);
-  const { tasks, toolErrors, metadata } = prepareFrozen(
-    { analyzers, plan },
-    {
-      projectRoot,
-      policyRoot,
-      toolRoot,
-      snapshot,
-      baselineRoot,
-      baselineMovesFile,
-      liveProjectRoot,
-      mutationScope,
-      logRoot,
-    },
-    checkpoints,
-  );
+  const { tasks, toolErrors, metadata } = prepareFrozen({ analyzers, plan }, request, checkpoints);
 
   const scheduled = await scheduleTasks(tasks, {
     runTasks: isRunTasks(runTasks) ? runTasks : runScheduler,
     headPolicyFile,
     snapshot,
+    environment,
   });
   const outcome = withCarriedOutcomes(
     withMemoryKillReport(
@@ -168,7 +152,13 @@ async function scheduleTasks(
     runTasks,
     headPolicyFile,
     snapshot,
-  }: { readonly runTasks: RunTasks; readonly headPolicyFile: unknown; readonly snapshot: string },
+    environment,
+  }: {
+    readonly runTasks: RunTasks;
+    readonly headPolicyFile: unknown;
+    readonly snapshot: string;
+    readonly environment?: NodeJS.ProcessEnv | undefined;
+  },
 ): Promise<ScheduledRun> {
   const outcome: ScheduledRun = {
     reports: new Map(),
@@ -180,7 +170,8 @@ async function scheduleTasks(
     return outcome;
   }
   try {
-    recordScheduled(outcome, await runTasks(tasks, headPolicyFile, { snapshot }), snapshot);
+    const taskOptions = environment === undefined ? { snapshot } : { snapshot, environment };
+    recordScheduled(outcome, await runTasks(tasks, headPolicyFile, taskOptions), snapshot);
   } catch (error) {
     outcome.toolErrors.push({
       tool: SCHEDULER_TOOL,

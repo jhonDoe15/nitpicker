@@ -1,4 +1,5 @@
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { REPORT_FILE_NAMES } from '../../../reporting/reporters.mts';
@@ -23,6 +24,7 @@ import { fieldAt } from '../../../../../scripts/json/fields.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import { readJson, writeFiles } from '../../../git/test-support/fixture-files.mts';
 import { linkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
+import { realTemporaryDirectory } from '../../../../tooling/temporary-files.mts';
 
 const TIMEOUT_MESSAGE =
   'fake-quality-analyzer timed out after 100 ms. To give it more time, set ' +
@@ -43,6 +45,26 @@ const looseDiff: {
 const { rmSync: actualRmSync } = await vi.importActual<typeof import('node:fs')>('node:fs');
 const leftovers: string[] = [];
 
+function cacheEnvironment(): NodeJS.ProcessEnv {
+  const cache = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'nitpicker-cleanup-cache-')));
+  leftovers.push(cache);
+  return { XDG_CACHE_HOME: cache };
+}
+
+function temporaryWorktrees(repositoryRoot: string): string[] {
+  const temporaryRoot = realTemporaryDirectory();
+  return worktreePaths(repositoryRoot).filter(
+    (entry) => entry !== repositoryRoot && path.dirname(path.dirname(entry)) === temporaryRoot,
+  );
+}
+
+function heldReusableHeadLocks(repositoryRoot: string): string[] {
+  return worktreePaths(repositoryRoot)
+    .filter((entry) => entry !== repositoryRoot && path.basename(entry) === 'head')
+    .map((entry) => `${path.dirname(entry)}.lock`)
+    .filter((lockPath) => existsSync(lockPath));
+}
+
 afterEach(() => {
   vi.mocked(rmSync).mockImplementation(actualRmSync);
   for (const leftover of leftovers.splice(0)) {
@@ -51,9 +73,13 @@ afterEach(() => {
 });
 
 function keepWritingIntoWorktrees() {
+  const temporaryRoot = realTemporaryDirectory();
   vi.mocked(rmSync).mockImplementation((target, options) => {
     const targetPath = String(target);
-    if (path.basename(targetPath).startsWith('nitpicker-diff-')) {
+    if (
+      path.dirname(targetPath) === temporaryRoot &&
+      path.basename(targetPath).startsWith('nitpicker-diff-')
+    ) {
       leftovers.push(targetPath);
       throw new Error(`ENOTEMPTY: directory not empty, rmdir '${targetPath}'`);
     }
@@ -63,7 +89,7 @@ function keepWritingIntoWorktrees() {
 
 describe('quality diff temporary worktrees and reports', () => {
   it.each(['crash', 'malformed'])(
-    'returns exit 2, writes tool errors, and removes worktrees after analyzer %s',
+    'returns exit 2, writes tool errors, and removes temporary worktrees after analyzer %s',
     async (mode) => {
       const repository = createRepository({
         'quality-policy.json': policy(),
@@ -79,7 +105,7 @@ describe('quality diff temporary worktrees and reports', () => {
       const exitCode = await runCli({
         ...IN_PROCESS_TASKS,
         arguments_: ['--base', repository.baseRef, '--output', 'reports/quality/diff'],
-        environment: {},
+        environment: cacheEnvironment(),
         currentProjectRoot: repository.root,
         analyzers: [fakeAnalyzer()],
         stdout: output.stdout,
@@ -89,10 +115,11 @@ describe('quality diff temporary worktrees and reports', () => {
 
       expect(exitCode).toBe(2);
       expect(readJson(repository.root, 'reports/quality/diff/tool-errors.json')).toHaveLength(2);
-      expect(worktreePaths(repository.root)).toEqual([repository.root]);
+      expect(temporaryWorktrees(repository.root)).toEqual([]);
+      expect(heldReusableHeadLocks(repository.root)).toEqual([]);
     },
   );
-  it('times out a hanging analyzer and removes both temporary worktrees', async () => {
+  it('times out a hanging analyzer and removes temporary worktrees', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/source.ts': 'export const source = true;\n',
@@ -103,7 +130,7 @@ describe('quality diff temporary worktrees and reports', () => {
     const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: ['--base', repository.baseRef, '--output', 'reports/quality/diff'],
-      environment: {},
+      environment: cacheEnvironment(),
       currentProjectRoot: repository.root,
       analyzers: [fakeAnalyzer({ timeoutMs: 100 })],
       stdout: output.stdout,
@@ -124,7 +151,8 @@ describe('quality diff temporary worktrees and reports', () => {
         message: TIMEOUT_MESSAGE,
       },
     ]);
-    expect(worktreePaths(repository.root)).toEqual([repository.root]);
+    expect(temporaryWorktrees(repository.root)).toEqual([]);
+    expect(heldReusableHeadLocks(repository.root)).toEqual([]);
   });
   it('keeps the report and the timeout when a killed build still writes into the worktree', async () => {
     const repository = createRepository({
@@ -134,12 +162,14 @@ describe('quality diff temporary worktrees and reports', () => {
     commitFiles(repository.root, { 'quality-policy.json': policy({ mode: 'hang' }) }, 'hang');
     const output = captureOutput();
     const progress = captureOutput();
+    const environment = cacheEnvironment();
+    const initialLeftovers = leftovers.length;
     keepWritingIntoWorktrees();
 
     const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: ['--base', repository.baseRef, '--output', 'reports/quality/diff'],
-      environment: {},
+      environment,
       currentProjectRoot: repository.root,
       analyzers: [fakeAnalyzer({ timeoutMs: 100 })],
       stdout: output.stdout,
@@ -148,6 +178,7 @@ describe('quality diff temporary worktrees and reports', () => {
       runTasks: undefined,
     });
 
+    const worktreeLeftovers = leftovers.slice(initialLeftovers);
     expect(exitCode).toBe(2);
     expect(
       listOf(readJson(repository.root, 'reports/quality/diff/tool-errors.json')).map((entry) =>
@@ -156,14 +187,15 @@ describe('quality diff temporary worktrees and reports', () => {
     ).toEqual([TIMEOUT_MESSAGE, TIMEOUT_MESSAGE]);
     expect(output.stdoutText.split('\n', 1)).toEqual([`Base: ${repository.baseRef} (argument)`]);
     expect(output.stderrText).toBe(
-      leftovers
+      worktreeLeftovers
         .map(
           (leftover) =>
             `nitpicker: could not remove the temporary worktree ${leftover} (ENOTEMPTY: directory not empty, rmdir '${leftover}'); delete it and run git worktree prune once the build has stopped\n`,
         )
         .join(''),
     );
-    expect(leftovers).toHaveLength(2);
+    expect(worktreeLeftovers).toHaveLength(1);
+    expect(heldReusableHeadLocks(repository.root)).toEqual([]);
   });
   it('removes stale reports before an invalid-ref failure', async () => {
     const repository = createRepository({
@@ -184,7 +216,7 @@ describe('quality diff temporary worktrees and reports', () => {
     const exitCode = await runCli({
       ...IN_PROCESS_TASKS,
       arguments_: ['--base', 'missing-ref'],
-      environment: {},
+      environment: cacheEnvironment(),
       currentProjectRoot: repository.root,
       analyzers: [fakeAnalyzer()],
       stdout: output.stdout,
@@ -197,7 +229,7 @@ describe('quality diff temporary worktrees and reports', () => {
       REPORT_FILE_NAMES.map((name) => existsSync(path.join(repository.outputRoot, name))),
     ).toEqual(REPORT_FILE_NAMES.map(() => false));
   });
-  it('reports malformed analyzer configuration without leaking worktrees', async () => {
+  it('reports malformed analyzer configuration without leaking temporary worktrees', async () => {
     const repository = createRepository({
       'quality-policy.json': policy(),
       'src/main/source.ts': 'export const source = true;\n',
@@ -211,6 +243,7 @@ describe('quality diff temporary worktrees and reports', () => {
       headProjectRoot: repository.root,
       requestedBaseRef: repository.baseRef,
       outputRoot: repository.outputRoot,
+      environment: cacheEnvironment(),
       analyzers: [parseJson('null')],
     });
 
@@ -227,7 +260,8 @@ describe('quality diff temporary worktrees and reports', () => {
         message: 'Analyzer configuration must be an object',
       },
     ]);
-    expect(worktreePaths(repository.root)).toEqual([repository.root]);
+    expect(temporaryWorktrees(repository.root)).toEqual([]);
+    expect(heldReusableHeadLocks(repository.root)).toEqual([]);
   });
   it('removes temporary worktrees and writes every report after success', async () => {
     const repository = createRepository({
@@ -236,10 +270,14 @@ describe('quality diff temporary worktrees and reports', () => {
     });
     commitFiles(repository.root, { 'head.txt': 'head\n' }, 'head');
 
-    const report = await runQualityDiff(comparisonOptions(repository));
+    const report = await runQualityDiff({
+      ...comparisonOptions(repository),
+      environment: cacheEnvironment(),
+    });
 
     expect(fieldAt(report.summary, 'overallStatus')).toBe('completed');
-    expect(worktreePaths(repository.root)).toEqual([repository.root]);
+    expect(temporaryWorktrees(repository.root)).toEqual([]);
+    expect(heldReusableHeadLocks(repository.root)).toEqual([]);
     expect(REPORT_FILE_NAMES.includes('summary.json')).toBe(true);
     expect(
       REPORT_FILE_NAMES.map((name) => existsSync(path.join(repository.outputRoot, name))),

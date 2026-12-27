@@ -98,6 +98,30 @@ describe('a path in the head or base folder of a quality-diff worktree', () => {
     const message = siblingMessage(path.join(project, 'packages', 'query-core'));
     expect(inProject(message, project)).toBe(message);
   });
+
+  it('strips paths inside a reusable head checkout under XDG_CACHE_HOME', () => {
+    const cache = mkdtempSync(path.join(realTemporaryDirectory(), 'nitpicker-msg-cache-'));
+    roots.add(cache);
+    const headRoot = path.join(
+      cache,
+      'nitpicker',
+      'head-checkouts',
+      '0123456789abcdef',
+      'nitpicker-diff-head',
+      'head',
+    );
+    const projectRoot = path.join(headRoot, 'packages', 'vue-query');
+    mkdirSync(projectRoot, { recursive: true });
+    const message = siblingMessage(headRoot);
+
+    expect(
+      withRelativePaths(message, {
+        projectRoot,
+        liveProjectRoot: projectRoot,
+        environment: { XDG_CACHE_HOME: cache },
+      }),
+    ).toBe(RELATIVE_MESSAGE);
+  });
 });
 
 describe('a path in the checkout the run was started from', () => {

@@ -16,7 +16,10 @@ Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project)
 - `<hash>/<folder>.<part>.lock`: held while an analyzer part of one run is in that folder. The clippy build of a
   workspace takes no lock: Cargo has its own. Cargo takes a member for fresh by file times, so a run that waited for
   another checkout to build would get that one's diagnostics. It also compares Clippy's arguments, for members only,
-  so `--cfg nitpicker_checkout` with the SHA-256 of the checkout's workspace folder builds the members again and keeps the dependencies.
+  so `--cfg nitpicker_checkout` with the SHA-256 of the checkout's workspace folder keeps different checkouts (such as
+  `base` vs `head`, or overlapping `head-2` slots) apart while keeping dependencies shared. Because full head checkouts
+  reuse the same path across runs (`core/diff/git/head-checkout/`), `--cfg nitpicker_checkout` stays stable on repeated
+  head runs so unchanged workspace members are not rebuilt.
 - `<hash>/tests.rust-test-build.lock`: held by one crate of one snapshot from `cargo llvm-cov clean --workspace`,
   which removes what the last one built of the workspace, to the coverage report, which reads every object file and
   every count in the folder (`languages/rust/adapters/tests/shared/`). After a tenth of its time limit, or on a disk

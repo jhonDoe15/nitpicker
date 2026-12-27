@@ -41,30 +41,43 @@ const VALUE_ARGUMENTS = new Set([
   MUTATION_SCOPE_OPTION,
 ]);
 
+function validatedSnapshotRoots(
+  values: ReadonlyMap<string, string>,
+  environment: QualityAreaOptions['environment'],
+) {
+  const projectRoot = validatedSnapshotRoot(
+    requiredValue(values, PROJECT_ROOT_OPTION),
+    PROJECT_ROOT_OPTION,
+    environment,
+  );
+  return {
+    projectRoot,
+    projectPolicyRoot: projectPolicyRootOf(values, projectRoot),
+    policyRoot: validatedSnapshotRoot(
+      requiredValue(values, POLICY_ROOT_OPTION),
+      POLICY_ROOT_OPTION,
+      environment,
+    ),
+    baselineRoot: optionalValue(
+      values.get(BASELINE_ROOT_OPTION),
+      (value: string) => validatedSnapshotRoot(value, BASELINE_ROOT_OPTION, environment),
+      undefined,
+    ),
+  };
+}
+
 export function parseArguments(
   argumentList: readonly string[],
   environment: QualityAreaOptions['environment'],
 ): QualityAreaOptions {
   const values = collectArguments(argumentList);
-  const kind = supportedKind(values);
-  const snapshot = snapshotOf(values);
-  const toolRoot = trustedToolRoot(values);
-  const projectRoot = validatedSnapshotRoot(
-    requiredValue(values, PROJECT_ROOT_OPTION),
-    PROJECT_ROOT_OPTION,
-  );
-  const projectPolicyRoot = projectPolicyRootOf(values, projectRoot);
+  const roots = validatedSnapshotRoots(values, environment);
   return {
     environment,
     analyzerName: requiredValue(values, '--analyzer-name'),
-    kind,
-    projectRoot,
-    projectPolicyRoot,
-    policyRoot: validatedSnapshotRoot(
-      requiredValue(values, POLICY_ROOT_OPTION),
-      POLICY_ROOT_OPTION,
-    ),
-    toolRoot,
+    kind: supportedKind(values),
+    ...roots,
+    toolRoot: trustedToolRoot(values),
     liveProjectRoot: optionalValue(
       values.get(LIVE_PROJECT_ROOT_OPTION),
       (value: string) => realpathSync(value),
@@ -73,19 +86,14 @@ export function parseArguments(
     runnerProjectRoot: optionalValue(
       values.get(LIVE_PROJECT_ROOT_OPTION),
       (value: string) => realpathSync(value),
-      projectRoot,
+      roots.projectRoot,
     ),
-    snapshot,
+    snapshot: snapshotOf(values),
     legacyInventory: values.get('--legacy-inventory') ?? DEFAULT_LEGACY_INVENTORY,
     crapScoreLimit: optionalValue(
       values.get(CRAP_SCORE_LIMIT_OPTION),
       (value: string) => parsePositiveNumber(value, CRAP_SCORE_LIMIT_OPTION),
       DEFAULT_CRAP_SCORE_LIMIT,
-    ),
-    baselineRoot: optionalValue(
-      values.get(BASELINE_ROOT_OPTION),
-      (value: string) => validatedSnapshotRoot(value, BASELINE_ROOT_OPTION),
-      undefined,
     ),
     baselineMovesFile: optionalValue(values.get('--baseline-moves-file'), movesFileOf, undefined),
     mutationScope: optionalValue(values.get(MUTATION_SCOPE_OPTION), parseMutationScope, undefined),

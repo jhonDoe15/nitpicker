@@ -86,8 +86,34 @@ function stderrWarning(stderr: TextOutput): (message: string) => void {
   };
 }
 
+type SnapshotRun = ReturnType<typeof capturedRun> & {
+  readonly selectedAnalyzers: readonly unknown[];
+  readonly outputRoot: string;
+};
+
+function snapshotWorktreeRunner(
+  cli: SnapshotCli,
+  { relativeProjectPath, resume, selectedAnalyzers, outputRoot }: SnapshotRun,
+) {
+  return (worktreeRoot: string, head: SharedWorktree | undefined): Promise<SnapshotReport> =>
+    runInSnapshotWorktree(
+      {
+        ...cli,
+        snapshotRoot: path.join(worktreeRoot, relativeProjectPath),
+        selectedAnalyzers,
+        sharedHead: head,
+      },
+      {
+        ...analyzerRunOptions({ outputRoot, runTasks: cli.runTasks }),
+        labels: cli.labels,
+        resume,
+        environment: cli.environment,
+      },
+    );
+}
+
 export async function runSnapshotCli(cli: SnapshotCli): Promise<number> {
-  const { options, currentProjectRoot, analyzers, headPolicy, runTasks, scope, setupErrors } = cli;
+  const { options, currentProjectRoot, analyzers } = cli;
   const outputRoot = textOf(outputRootFor(currentProjectRoot, options.outputRoot, 'snapshot'));
   const selectedAnalyzers = selectAnalyzers(analyzers, options.analyzerNames);
   if (selectedAnalyzers.length === 0) {
@@ -96,32 +122,20 @@ export async function runSnapshotCli(cli: SnapshotCli): Promise<number> {
   clearSnapshotReports(outputRoot);
   const stamp = runStamp({ projectRoot: currentProjectRoot, outputRoot });
 
-  const { repositoryRoot, relativeProjectPath, capturedSha, snapshot, resume } = capturedRun(
-    cli,
-    selectedAnalyzers,
-  );
+  const captured = capturedRun(cli, selectedAnalyzers);
+  const { repositoryRoot, relativeProjectPath, capturedSha, snapshot, resume } = captured;
   const sharedHead =
     cli.sharedHeadWorktree?.commitSha === capturedSha ? cli.sharedHeadWorktree : undefined;
-  function inSnapshot(
-    worktreeRoot: string,
-    head: SharedWorktree | undefined,
-  ): Promise<SnapshotReport> {
-    return runInSnapshotWorktree(
-      {
-        snapshotRoot: path.join(worktreeRoot, relativeProjectPath),
-        selectedAnalyzers,
-        currentProjectRoot,
-        headPolicy,
-        scope,
-        setupErrors,
-        sharedHead: head,
-      },
-      { ...analyzerRunOptions({ outputRoot, runTasks }), labels: cli.labels, resume },
-    );
-  }
   const report = await headReport(
-    { repositoryRoot, relativeProjectPath, snapshot, sharedHead, build: cli.build },
-    inSnapshot,
+    {
+      repositoryRoot,
+      relativeProjectPath,
+      snapshot,
+      sharedHead,
+      build: cli.build,
+      environment: cli.environment,
+    },
+    snapshotWorktreeRunner(cli, { ...captured, selectedAnalyzers, outputRoot }),
   );
   addToolErrors(report, cli.additionalToolErrors);
   Object.assign(

@@ -34,6 +34,7 @@ export type QualityRepository = {
   readonly baseSha: string;
   readonly baseRef: string;
   readonly outputRoot: string;
+  readonly cacheRoot: string;
 };
 
 type FakeAnalyzer = ProfiledAnalyzer & Readonly<Record<string, unknown>>;
@@ -53,6 +54,7 @@ export function useQualityDiffRepositories(): {
       baseSha,
       baseRef: COMPARISON_BASE_REF,
       outputRoot: path.join(root, 'reports/quality/diff'),
+      cacheRoot: git.temporaryRoot('quality-diff-cache-'),
     };
   }
 
@@ -70,6 +72,7 @@ export function comparisonOptions(
     headProjectRoot: repository.root,
     requestedBaseRef: baseRef,
     outputRoot: repository.outputRoot,
+    environment: { XDG_CACHE_HOME: repository.cacheRoot },
     analyzers: [fakeAnalyzer()],
   };
 }
