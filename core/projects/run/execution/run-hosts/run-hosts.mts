@@ -1,3 +1,6 @@
+import { keepIdleHosts } from '../../../../diff/execution/processes/idle-hosts.mts';
+import { sharedMemoryOf } from '../../../../../shared/processes/memory/memory-lease.mts';
+import { resolveMaxParallel } from '../../../../../shared/processes/machine-capacity.mts';
 import { type Server, type Socket, createServer } from 'node:net';
 import {
   boundSocket,
@@ -133,8 +136,9 @@ function accept(socket: Socket): void {
 }
 
 async function closeAll(server: Server, sockets: ReadonlySet<Socket>, folder: string | undefined) {
-  endIdleHosts();
   await closeServer(server, sockets);
+  endIdleHosts();
+  keepIdleHosts(undefined);
   await removeSocketFolder(folder);
 }
 
@@ -157,6 +161,11 @@ export async function startRunHosts(environment: Environment): Promise<RunHosts>
     return NO_HOSTS;
   }
   server.unref();
+  keepIdleHosts({
+    maxIdle: resolveMaxParallel(environment),
+    lingerMs: IDLE_EXIT_MS,
+    memory: sharedMemoryOf(environment),
+  });
   return {
     environment: { [RUN_HOSTS_VARIABLE]: chosen.address },
     close: () => closeAll(server, sockets, chosen.folder),

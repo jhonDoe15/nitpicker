@@ -1,0 +1,160 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
+import { startPackageTask } from './package-host.mts';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  startRunHosts,
+  type RunHosts,
+} from '../../../../projects/run/execution/run-hosts/run-hosts.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { executeAnalyzerTask } from '../../process.mts';
+import { task, waitForFile } from '../../test-support/analyzer-task.mts';
+import { startMemoryBroker } from '../../memory/memory-broker.mts';
+import { idleHostCount } from '../idle-hosts.mts';
+
+let root: string;
+let hosts: RunHosts;
+
+beforeEach(async () => {
+  root = mkdtempSync(path.join(tmpdir(), 'package-host-'));
+  for (const name of ['first', 'second']) mkdirSync(path.join(root, name));
+  writeFileSync(
+    path.join(root, 'probe.mjs'),
+    `
+import { writeFileSync } from 'node:fs';
+let calls = 0;
+export async function hostedRun(args, output, env) {
+  if (env.HANG) {
+    writeFileSync(env.HANG, String(process.pid));
+    await new Promise(() => setInterval(() => {}, 1000));
+  }
+  if (env.REFUSE && process.cwd().endsWith('second') && calls) {
+    output.stdout.write('discard');
+    return 75;
+  }
+  output.stderr.write('diagnostic');
+  const message = [process.pid, ++calls, env.PACKAGE].join('/');
+  const finding = {tool:'probe',rule:'r',path:'a',identity:'i',message,classification:'enforceable'};
+  output.stdout.write(JSON.stringify({findings:[finding]}));
+  return Number(env.STATUS ?? 0);
+}`,
+  );
+  hosts = await startRunHosts({});
+});
+
+afterEach(async () => {
+  await hosts.close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+function probe(folder: string, kind: string, extra: NodeJS.ProcessEnv = {}) {
+  return {
+    ...task('probe'),
+    timeoutMs: 30_000,
+    invocation: {
+      command: process.execPath,
+      cwd: path.join(root, folder),
+      launch: 'hosted' as const,
+      args: [path.join(root, 'probe.mjs'), '--kind', kind],
+      env: { ...hosts.environment, PACKAGE: folder, ...extra },
+    },
+  };
+}
+
+async function answer(folder: string, kind: string, extra?: NodeJS.ProcessEnv) {
+  const result = await executeAnalyzerTask(probe(folder, kind, extra));
+  return String(fieldOf(result.findings[0], 'message')).split('/');
+}
+
+it.each(['prettier', 'coding-standards', 'coupling', 'test-runtime', 'duplicates', 'dead-code'])(
+  'shares %s across folders with the current environment',
+  async (kind) => {
+    const [pid] = await answer('first', kind);
+    expect(await answer('second', kind)).toEqual([pid, '2', 'second']);
+  },
+);
+
+it.each(['structure', 'typecheck'])('keeps %s in the project pool', async (kind) => {
+  const [pid] = await answer('first', kind);
+  expect(await answer('second', kind)).not.toContain(pid);
+});
+
+it.each(['off', '', undefined, 'missing'])(
+  'uses the local host for address %s',
+  async (address) => {
+    const env = { NITPICKER_RUN_HOSTS: address };
+    const [pid] = await answer('first', 'coupling', env);
+    expect(await answer('second', 'coupling', env)).not.toContain(pid);
+  },
+);
+
+it('retries a refusal locally with a clean output file', async () => {
+  await answer('first', 'coupling');
+  expect(await answer('second', 'coupling', { REFUSE: 'yes' })).toEqual([
+    expect.any(String),
+    '1',
+    'second',
+  ]);
+});
+
+it('reports the failed task with its diagnostic', async () => {
+  await expect(answer('first', 'coupling', { STATUS: '2' })).rejects.toThrow('diagnostic');
+});
+
+it('terminates a running check on cancellation', async () => {
+  const stop = new AbortController();
+  const file = path.join(root, 'pid');
+  const running = executeAnalyzerTask(probe('first', 'coupling', { HANG: file }), {
+    signal: stop.signal,
+  });
+  await waitForFile(file);
+  stop.abort();
+  await expect(running).rejects.toThrow('stopped');
+  const pid = Number(readFileSync(file, 'utf8'));
+  await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 5000 });
+});
+
+it('keeps the analyzer deadline when the host hangs', async () => {
+  const hung = probe('first', 'duplicates', { HANG: path.join(root, 'pid') });
+  await expect(executeAnalyzerTask({ ...hung, timeoutMs: 300 })).rejects.toThrow('timed out');
+});
+
+it('drops the idle host when the run has no memory left', async () => {
+  await hosts.close();
+  const broker = await startMemoryBroker(256);
+  const release = await broker.resident?.acquire(256);
+  try {
+    hosts = await startRunHosts(broker.environment);
+    await answer('first', 'duplicates');
+    await vi.waitFor(() => expect(idleHostCount()).toBe(0), { timeout: 5000 });
+  } finally {
+    release?.();
+    await broker.close();
+  }
+});
+
+it('runs without an explicit working directory and leaves incomplete kinds local', async () => {
+  const check = probe('first', 'coupling');
+  const invocation = { ...check.invocation, cwd: undefined };
+  const first = await executeAnalyzerTask({ ...check, invocation });
+  expect(first.findings).toHaveLength(1);
+  const partial = await executeAnalyzerTask({
+    ...check,
+    invocation: { ...invocation, args: invocation.args.slice(0, -1) },
+  });
+  expect(partial.findings).toHaveLength(1);
+});
+
+it('reports a local launch failure if the shared host is unreachable', async () => {
+  const check = probe('missing', 'duplicates', { NITPICKER_RUN_HOSTS: path.join(root, 'gone') });
+  await expect(executeAnalyzerTask(check)).rejects.toThrow('ENOENT');
+});
+
+it('reports an output file lost before the local retry', async () => {
+  const check = probe('first', 'duplicates', { NITPICKER_RUN_HOSTS: path.join(root, 'gone') });
+  const run = startPackageTask(check.invocation, path.join(root, 'lost'));
+  const [failure] = await once(run.events, 'error');
+  expect(failure).toMatchObject({ code: 'ENOENT' });
+});

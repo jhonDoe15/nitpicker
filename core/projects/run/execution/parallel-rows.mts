@@ -177,9 +177,9 @@ async function runRowsInParallel(
   const typedServer = await startTypedServer(context.cli.environment, {
     memory: broker.resident,
   });
-  const runHosts = await startRunHosts(context.cli.environment);
+  const runHosts = await startRunHosts({ ...context.cli.environment, ...broker.environment });
   const pool: Pool = {
-    context: withJobEnvironment(context, typedServer.environment),
+    context: withJobEnvironment(context, { ...typedServer.environment, ...runHosts.environment }),
     acquire: (row) => semaphore.acquire(capacity.weightOf(row)),
     ordered: inOrder(),
     resultsRoot,

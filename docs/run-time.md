@@ -132,7 +132,8 @@ above did not replay. Medians, the first request a process serves against later 
 The samples are small: the later type check median comes from 5 requests, and another run gave 0.14. Running the
 first two on long-lived hosts is #7069, the planner's repeated work is #7070.
 
-- **Longer-lived processes.** A throwaway change sent six checks to the run's long-lived hosts. Two pairs of
+- **Longer-lived processes.** Parallel runs share hosts for Prettier, coding standards, coupling, test
+  runtime, duplicates and dead code. The initial trial on Backstage measured two pairs of
   runs: wall -2 to -11%, all CPU -3 to -11%, Node CPU -11 to -19%, peak memory +0.3 to +1.0 GB, same findings
   (#7052).
 - **Tried before, under 3% each** (#7033): a Node compile cache, V8 flags, and one pool of hosts for every task
