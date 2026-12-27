@@ -19,24 +19,6 @@ const SIZE: Readonly<Record<string, number>> = {
   'size: XL': 16,
 };
 
-export const LOWEST_BUCKET = 'score: under 0.0175';
-
-const BUCKETS: readonly { readonly label: string; readonly floor: number }[] = [
-  { label: 'score: 0.4+', floor: 0.4 },
-  { label: 'score: 0.28+', floor: 0.28 },
-  { label: 'score: 0.2+', floor: 0.2 },
-  { label: 'score: 0.14+', floor: 0.14 },
-  { label: 'score: 0.1+', floor: 0.1 },
-  { label: 'score: 0.07+', floor: 0.07 },
-  { label: 'score: 0.05+', floor: 0.05 },
-  { label: 'score: 0.035+', floor: 0.035 },
-  { label: 'score: 0.025+', floor: 0.025 },
-  { label: 'score: 0.0175+', floor: 0.0175 },
-];
-
-const SCORE_PREFIX = 'score: ';
-const PRECISION = 1e-9;
-
 export type Scored = {
   readonly score: number | undefined;
   readonly missing: readonly string[];
@@ -88,22 +70,4 @@ export function scoreOf(labels: readonly string[], openBlockers: number): Scored
   const score =
     missing.length > 0 ? undefined : (impact * confidence) / effectiveSize(size, openBlockers);
   return { score, missing, conflicts };
-}
-
-export function bucketOf(score: number): string {
-  return BUCKETS.find((candidate) => score + PRECISION >= candidate.floor)?.label ?? LOWEST_BUCKET;
-}
-
-export type LabelChange = { readonly add: readonly string[]; readonly remove: readonly string[] };
-
-export function scoreLabelChange(
-  labels: readonly string[],
-  score: number | undefined,
-): LabelChange {
-  const current = new Set(labels.filter((label) => label.startsWith(SCORE_PREFIX)));
-  const wanted = new Set(score === undefined ? [] : [bucketOf(score)]);
-  return {
-    add: [...wanted].filter((label) => !current.has(label)),
-    remove: [...current].filter((label) => !wanted.has(label)),
-  };
 }

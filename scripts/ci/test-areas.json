@@ -43,7 +43,7 @@
         "scripts/gen-overlap-probe.mts",
         "scripts/knip-plugins/write-plugin-table.mts",
         "scripts/record-eslint-reports.mts",
-        "scripts/issues/score-labels-cli.mts",
+        "scripts/issues/score-cli.mts",
         "scripts/process-log/summarize-cli.mts",
         "scripts/release/engine-recording/cli.mts",
         "scripts/release/fixed-on-integration/cli.mts",
