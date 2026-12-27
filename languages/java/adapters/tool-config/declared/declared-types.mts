@@ -81,7 +81,7 @@ export type ErrorproneLayers = {
 };
 
 export type PitNumbers = {
-  readonly threads: number;
+  readonly threads?: number;
   readonly timeoutConst: number;
   readonly timeoutFactor: number;
 };

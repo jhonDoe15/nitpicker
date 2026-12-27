@@ -22,6 +22,17 @@ project.ext.nitpickerPitConfigurations = { pinned ->
     }
 }
 
+project.ext.nitpickerPitThreads = {
+    def start = project.gradle.startParameter
+    def pitTasks = project.gradle.taskGraph.allTasks.count {
+        it.name.startsWith('nitpickerPit') && it.name != 'nitpickerPit'
+    }
+    def atOnce = start.parallelProjectExecutionEnabled
+        ? Math.max(1, Math.min(start.maxWorkerCount, pitTasks as int)) : 1
+    def cores = Math.min(start.maxWorkerCount, Runtime.runtime.availableProcessors())
+    Math.max(2, cores.intdiv(atOnce))
+}
+
 project.ext.nitpickerSkippedByBuild = { Task task ->
     !task.enabled || (task.state.skipped && task.state.skipMessage == 'SKIPPED')
 }
@@ -129,6 +140,10 @@ project.ext.nitpickerRegisterPit = { Map spec ->
             pitDir.asFile.mkdirs()
             def pitClasspath = (testRuntimeFiles + classDirs)
                 .findAll { it.exists() }.collect { it.absolutePath }.unique()
+            def settings = context.settings('pit',
+                ['--mutators', context.mutators.join(','), '--jvmArgs', '-XX:TieredStopAtLevel=1'])
+            def threads = settings.contains('--threads') ? []
+                : ['--threads', project.ext.nitpickerPitThreads().toString()]
             args(['--reportDir', pitDir.asFile.absolutePath,
                   '--targetClasses', targets.join(','),
                   '--targetTests', tests.join(','),
@@ -139,7 +154,7 @@ project.ext.nitpickerRegisterPit = { Map spec ->
                   '--timestampedReports', 'false',
                   '--failWhenNoMutations', 'false',
                   '--verbose', 'false'] +
-                context.settings('pit', ['--threads', '2', '--mutators', context.mutators.join(',')]))
+                settings + threads)
             def historyFile = project.layout.buildDirectory
                 .file("nitpicker-pit-history/${source.name}.history").get().asFile
             if (context.historyRecorded) {

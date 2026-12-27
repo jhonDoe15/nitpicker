@@ -8,12 +8,17 @@ import {
 const GIB = 1024 ** 3;
 const MEMORY_PER_SLOT = 1.5 * GIB;
 const TOOL_MEMORY_PERCENT = 75;
+const LEAST_MUTATION_THREADS = 2;
 const HEAP_GOAL = '-XX:GCTimeRatio=4';
-const SHORT_RUN_COMPILER = '-XX:TieredStopAtLevel=1';
+export const SHORT_RUN_COMPILER = '-XX:TieredStopAtLevel=1';
 
 export function toolSlots(cpus = availableParallelism(), memory = plannedMemory()): number {
   const byMemory = Math.floor((memory * TOOL_MEMORY_PERCENT) / 100 / MEMORY_PER_SLOT);
   return Math.max(1, Math.min(cpus, byMemory));
+}
+
+export function mutationThreads(slots = toolSlots()): number {
+  return Math.max(LEAST_MUTATION_THREADS, slots);
 }
 
 export function toolHeapFlags(
