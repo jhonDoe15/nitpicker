@@ -123,6 +123,14 @@ describe('pinning the pytest options that let a failing run pass', () => {
     expect(pinnedEnvironmentAddopts('--tb=short')).toEqual({});
     expect(pinnedEnvironmentAddopts(undefined)).toEqual({});
   });
+  it('drops a selection written with its value attached from PYTEST_ADDOPTS', () => {
+    expect(pinnedEnvironmentAddopts('-mslow --deselect=tests/test_a.py --tb=short')).toEqual({
+      PYTEST_ADDOPTS: '--tb=short',
+    });
+  });
+  it('leaves an option that is missing its value for pytest to report', () => {
+    expect(pinnedEnvironmentAddopts('--tb=short -m')).toEqual({});
+  });
   it.each(['pytest.ini', '.pytest.ini'])(
     'stops at %s even when it has no [pytest] section',
     (file) => {

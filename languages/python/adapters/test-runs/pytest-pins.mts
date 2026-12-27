@@ -155,18 +155,25 @@ function retryArguments(probe: Options, retries: Options): string[] {
   );
 }
 
+function valuedOption(word: string, following: string | undefined) {
+  const name = optionName(word);
+  if (!(FILTERING_OPTIONS.has(name) || SELECTION_OPTIONS.has(name) || name === '-p')) {
+    return undefined;
+  }
+  const attached = attachedValue(word, name);
+  const value = attached ?? following;
+  return value === undefined ? undefined : { name, value, attached: attached !== undefined };
+}
+
 function pinWord(
   word: string,
   { following, keepSelection }: { following: string | undefined; keepSelection: boolean },
 ): PinOutcome {
-  const name = optionName(word);
-  const takesValue = FILTERING_OPTIONS.has(name) || SELECTION_OPTIONS.has(name) || name === '-p';
-  const attached = takesValue ? attachedValue(word, name) : undefined;
-  const value = attached ?? (takesValue ? following : undefined);
-  if (value !== undefined && pinnedOption(name, value, keepSelection)) {
-    return attached === undefined
-      ? { removed: [`${word} ${value}`], kept: [], consumesNext: true }
-      : { removed: [word], kept: [], consumesNext: false };
+  const option = valuedOption(word, following);
+  if (option !== undefined && pinnedOption(option.name, option.value, keepSelection)) {
+    return option.attached
+      ? { removed: [word], kept: [], consumesNext: false }
+      : { removed: [`${word} ${option.value}`], kept: [], consumesNext: true };
   }
   if (STOPPING_FLAGS.has(word) || RETRY_FLAGS.has(word)) {
     return { removed: [word], kept: [], consumesNext: false };
