@@ -81,6 +81,9 @@ estimated.
 | Meilisearch | 958 (with repeats) |                                  |     23 |       59 |              175 |   8 |    73 |
 | ripgrep     |                 35 |                                  |      6 |       22 |               15 |   2 |     5 |
 
+The git column is too high: on the cloud machines `git` is a wrapper script that calls Git several times itself. On 16
+Backstage packages a run made 547 Git calls with plain Git, and a trace through the wrapper counted 2,949.
+
 Outside checkers are the Java tool host, Checkstyle and SpotBugs, the TypeScript type server, typed lint and
 JavaScript linters, and clippy. The largest parts of "Our Node":
 
@@ -116,6 +119,17 @@ optimised again in each short-lived process.
 
 The replay sent every third package's recorded requests to one host, without the run's shared services, and
 scaled the result to 239 packages.
+
+Node CPU-s of one request on 16 Backstage packages, on a later commit (`30aa950e7`), for three steps the table
+above did not replay. Medians, the first request a process serves against later ones:
+
+| Step         | First in its process | Later |
+| ------------ | -------------------: | ----: |
+| type check   |                 0.44 |  0.07 |
+| entry points |                 0.27 |  0.08 |
+| lint planner |                 0.72 |  0.16 |
+
+Running the first two on long-lived hosts is #7069, the planner's repeated work is #7070.
 
 - **Longer-lived processes.** A throwaway change sent six checks to the run's long-lived hosts. Two pairs of
   runs: wall -2 to -11%, all CPU -3 to -11%, Node CPU -11 to -19%, peak memory +0.3 to +1.0 GB, same findings
@@ -206,9 +220,36 @@ both reference runs use `--quick`, which leaves these steps out.
 On `itsdangerous`, more than half of mutmut's time is `freezegun`, which the tests use: it looks through every loaded
 module each time a test freezes the clock. That is the project's own choice, so nitpicker leaves it.
 
+## Running again
+
+Measured on commit `30aa950e7`, one run each, 4 cores, with the findings cache on. `--all` is
+`--all --quick`; a comparison is `--quick --base HEAD`, after one line was added to one file unless the table
+says otherwise. Wall seconds.
+
+| Project                             | `--all`, first run | `--all`, unchanged | First edit | Unchanged since | Second edit |
+| ----------------------------------- | -----------------: | -----------------: | ---------: | --------------: | ----------: |
+| Spring Boot (`spring-boot-jackson`) |       not repeated |       not measured |        468 |              14 |         484 |
+| Backstage (`scaffolder-node`)       |              1,018 |              1,016 |      1,698 |              81 |         777 |
+| Meilisearch                         |                388 |                161 |        235 |              88 |         104 |
+| ripgrep                             |                 22 |                 15 |         18 |             4.7 |         8.5 |
+
+- The first edit is the first comparison of its base, except for Spring Boot, where the base was already cached.
+- The unchanged Backstage comparison is with plain Git; through the wrapper it took 127 s.
+- A first comparison of Spring Boot with nothing changed took 906 s (#7079).
+- `--all` reuses nothing for the head, on purpose for runs that execute tests (#7078 is about `--quick`).
+- A Rust rerun rebuilds the workspace crates, because each run checks out into a new folder. A trial with a fixed
+  folder and kept file times took the unchanged `--all` rerun of Meilisearch from about 160 to 80 s with the same
+  findings (#7067).
+- In Meilisearch the `meilisearch` crate fails to build on the cloud machines, so it is never cached.
+- A change in one Backstage plugin selects all 239 projects through development dependencies (#7076). With every
+  result cached the comparison still takes over a minute (#7077).
+
+A quick Python run (Poetry) took 21 to 22 s; its profile is flat and showed no new cause worth an issue.
+
 ## Where the other work is filed
 
 Speed issues carry the `kind: speed` label and a score. Others that may change the wall time of the runs above
 are #7025 (search for sibling imports), #7031 (the Java source rules still in Node), #7052, #7053
-and #7054 (Node in TypeScript runs) and #4434 (one engine pass for a
+and #7054 (Node in TypeScript runs), #7069 and #7070 (two more Node steps), #7067 and #7076 to #7079
+(runs that repeat or follow a change) and #4434 (one engine pass for a
 whole Java build).
