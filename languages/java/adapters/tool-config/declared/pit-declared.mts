@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { readPitMutators } from '../../../catalog/java-build.mts';
 import { childAt, type XmlElement } from '../../../../../shared/ingest/report-records.mts';
 import { missingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
@@ -32,7 +33,8 @@ const TIMEOUT_CONST = 'timeoutConst';
 type Scalar = string | number;
 type PitValue = number | string[];
 
-const NITPICKER_PIT = { threads: 2, timeoutConst: 4000, timeoutFactor: 1.25 };
+const FAST_COMPILER_ONLY = ['--jvmArgs', '-XX:TieredStopAtLevel=1'];
+const NITPICKER_PIT = { threads: availableParallelism(), timeoutConst: 4000, timeoutFactor: 1.25 };
 const LOGGING_CLASSES = [
   ...['java.util.logging', 'org.apache.log4j', 'org.apache.logging.log4j'],
   ...['org.slf4j', 'org.apache.commons.logging', 'org.jboss.logging'],
@@ -247,6 +249,7 @@ export function pitArguments(layers: PitLayers): string[] {
   };
   return [
     ...['--threads', String(layers.threads)],
+    ...FAST_COMPILER_ONLY,
     ...['--timeoutConst', String(layers.timeoutConst)],
     ...['--timeoutFactor', String(layers.timeoutFactor)],
     ...['--mutators', layers.mutators.join(',')],
@@ -257,7 +260,7 @@ export function pitArguments(layers: PitLayers): string[] {
 }
 
 export function nitpickerPitArguments(): string[] {
-  return ['--threads', String(NITPICKER_PIT.threads), '--mutators', readPitMutators().join(',')];
+  return ['--threads', String(NITPICKER_PIT.threads), ...FAST_COMPILER_ONLY, '--mutators', readPitMutators().join(',')];
 }
 
 function pitChoice(build: DeclaredBuild, { layers }: ChoiceContext): ToolChoice {
