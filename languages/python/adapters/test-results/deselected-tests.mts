@@ -21,20 +21,24 @@ export function deselectedReportEnvironment({
   return { [REPORT_VARIABLE]: path.join(reportRoot, DESELECTED_REPORT) };
 }
 
+function insideRoots(roots: readonly string[], file: string): string | undefined {
+  const found = roots
+    .map((root) => path.relative(root, file))
+    .find((candidate) => !candidate.startsWith('..'));
+  return found?.split(path.sep).join('/');
+}
+
 function deselectedEntries(reportRoot: string, projectRoot: string): Entry[] {
   const file = path.join(reportRoot, DESELECTED_REPORT);
   if (!existsSync(file)) {
     return [];
   }
-  const root = realpathSync(projectRoot);
+  const roots = [realpathSync(projectRoot), path.resolve(projectRoot)];
   const lines = readFileSync(file, 'utf8').split('\n').filter(Boolean);
   return lines.flatMap((text) => {
     const record: unknown = JSON.parse(text);
-    const relative = path
-      .relative(root, textOf(fieldOf(record, 'file')))
-      .split(path.sep)
-      .join('/');
-    return relative.startsWith('..')
+    const relative = insideRoots(roots, textOf(fieldOf(record, 'file')));
+    return relative === undefined
       ? []
       : [
           {
@@ -60,7 +64,8 @@ export function withDeselectedTests(
   const added: Entry[] = [];
   for (const entry of deselectedEntries(reportRoot, projectRoot)) {
     const key = `${entry.path}::${entry.subject}`;
-    if (!known.has(key)) {
+    const whole = `${entry.path}::${entry.subject.replace(/\[[\s\S]*$/u, '')}`;
+    if (!known.has(key) && !known.has(whole)) {
       known.add(key);
       added.push({ ...entry, subject: `${entry.subject} (deselected)` });
     }

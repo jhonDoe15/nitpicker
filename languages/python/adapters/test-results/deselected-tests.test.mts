@@ -58,6 +58,17 @@ describe('tests pytest deselected', () => {
     ).toEqual([known]);
   });
 
+  it('keeps each hidden case apart, and drops the cases of a test the rules report', () => {
+    const file = 'tests/test_a.py';
+    const known = added(file, 'test_c (-k)');
+    const records = ['test_b[1]', 'test_b[2]', 'test_c[1]'].map((test) => ({ file, test }));
+    expect(merged(records, [known])).toEqual([
+      known,
+      added(file, 'test_b[1] (deselected)'),
+      added(file, 'test_b[2] (deselected)'),
+    ]);
+  });
+
   it('adds nothing when no tests ran', () => {
     const reportRoot = directory();
     expect(withDeselectedTests('[]', { reportRoot, projectRoot: reportRoot })).toBe('[]');
@@ -83,6 +94,13 @@ describe('tests pytest deselected', () => {
           '',
         ].join('\n'),
         'tests/test_rest.py': `def test_marked():\n    assert True\n\n\n${passing}`,
+        'tests/test_cases.py': [
+          'import pytest',
+          '@pytest.mark.parametrize("n", [1, pytest.param(2, marks=pytest.mark.slow)])',
+          'def test_n(n):',
+          '    assert n',
+          '',
+        ].join('\n'),
       });
       runTests(
         createToolContext({
@@ -98,6 +116,7 @@ describe('tests pytest deselected', () => {
       }[];
       expect(found.map((entry) => `${entry.path} ${entry.subject}`).toSorted()).toEqual([
         'tests/integration/test_deep.py test_ok (deselected)',
+        'tests/test_cases.py test_n[2] (deselected)',
         'tests/test_rest.py test_marked (deselected)',
         'tests/test_whole.py test_ok (deselected)',
       ]);

@@ -1,6 +1,5 @@
 import json
 import os
-import re
 import sys
 import time
 
@@ -109,21 +108,34 @@ class SingleAttempt:
 
 
 DESELECTED_REPORT = "NITPICKER_DESELECTED_REPORT"
-PARAMETERS = re.compile(r"(?<=.)\[.*\]$")
+
+
+def function_and_case(item):
+    head, bracket, case = item.nodeid.partition("[")
+    name = ".".join(head.split("::")[1:]) or item.name
+    return (os.path.abspath(str(item.path)), name), bracket + case
 
 
 class DeselectedTests:
+    def __init__(self):
+        self.deselected = []
+
     def pytest_deselected(self, items):
+        self.deselected.extend(items)
+
+    def pytest_collection_finish(self, session):
         report = os.environ.get(DESELECTED_REPORT)
-        if not report:
+        if not report or not self.deselected:
             return
+        running = {function_and_case(item)[0] for item in session.items}
         with open(report, "a", encoding="utf-8") as lines:
-            for item in items:
-                _, line, name = item.location
+            for item in self.deselected:
+                function, case = function_and_case(item)
+                file, name = function
                 entry = {
-                    "file": os.path.realpath(str(item.path)),
-                    "line": (line or 0) + 1,
-                    "test": PARAMETERS.sub("", name),
+                    "file": file,
+                    "line": (item.location[1] or 0) + 1,
+                    "test": name + case if function in running else name,
                 }
                 lines.write(json.dumps(entry) + "\n")
 
