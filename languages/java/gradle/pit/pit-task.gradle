@@ -139,8 +139,7 @@ project.ext.nitpickerRegisterPit = { Map spec ->
                   '--timestampedReports', 'false',
                   '--failWhenNoMutations', 'false',
                   '--verbose', 'false'] +
-                context.settings('pit', ['--threads', String.valueOf(Runtime.runtime.availableProcessors()),
-                    '--jvmArgs', '-XX:TieredStopAtLevel=1', '--mutators', context.mutators.join(',')]))
+                context.settings('pit', ['--threads', '2', '--mutators', context.mutators.join(',')]))
             def historyFile = project.layout.buildDirectory
                 .file("nitpicker-pit-history/${source.name}.history").get().asFile
             if (context.historyRecorded) {

@@ -123,10 +123,6 @@ function executeKeepingBuild(
   if (context.environment[PARALLEL_COPIES] !== undefined) {
     return execute(context, command, { targetDirectory: 'own' });
   }
-  if (!command.includes('--in-diff')) {
-    const environment = { ...context.environment, [PARALLEL_COPIES]: '2' };
-    return execute({ ...context, environment }, command, { targetDirectory: 'own' });
-  }
   const targetDirectory = path.join(context.targetDirectory, BUILD_FOLDER);
   forgetLastBuild(targetDirectory, workspace);
   const environment = { ...context.environment, CARGO_BUILD_BUILD_DIR: targetDirectory };
