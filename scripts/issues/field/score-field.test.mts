@@ -4,6 +4,7 @@ import {
   FAILURES_TO_STOP,
   fieldChanges,
   SCORE_FIELD_ID,
+  scoreRequest,
   storedScore,
   WRITES_PER_RUN,
   writeScores,
@@ -38,6 +39,20 @@ describe('fieldChanges', () => {
       { number: 2, value: 0.666667 },
       { number: 4, value: 0.2 },
     ]);
+  });
+});
+
+describe('scoreRequest', () => {
+  const path = 'repos/owner/repo/issues/4/issue-field-values';
+
+  it('posts a value and deletes a lost one', () => {
+    expect(scoreRequest('owner/repo', { number: 4, value: 0.25 })).toEqual({
+      args: ['-X', 'POST', path, '--input', '-'],
+      input: `{"issue_field_values":[{"field_id":${String(SCORE_FIELD_ID)},"value":0.25}]}`,
+    });
+    expect(scoreRequest('owner/repo', { number: 4, value: undefined })).toEqual({
+      args: ['-X', 'DELETE', `${path}/${String(SCORE_FIELD_ID)}`],
+    });
   });
 });
 

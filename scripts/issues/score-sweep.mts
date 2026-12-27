@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { appendAll } from '../../shared/lists/lists.mts';
 import {
   fieldChanges,
-  SCORE_FIELD_ID,
+  scoreRequest,
   storedScore,
   writeScores,
   type FieldChange,
@@ -158,14 +158,9 @@ function gh(args: readonly string[], input?: string): string {
 export function ghApi(repository: string): Api {
   return {
     get: (path): unknown => JSON.parse(gh([path])),
-    writeScore: ({ number, value }) => {
-      const path = `repos/${repository}/issues/${String(number)}/issue-field-values`;
-      if (value === undefined) {
-        gh(['-X', 'DELETE', `${path}/${String(SCORE_FIELD_ID)}`]);
-      } else {
-        const body = { issue_field_values: [{ field_id: SCORE_FIELD_ID, value }] };
-        gh(['-X', 'POST', path, '--input', '-'], JSON.stringify(body));
-      }
+    writeScore: (change) => {
+      const { args, input } = scoreRequest(repository, change);
+      gh(args, input);
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WRITE_PAUSE_MS);
     },
   };

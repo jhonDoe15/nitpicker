@@ -44,6 +44,18 @@ export function fieldChanges(
     .flatMap((issue) => changeFor(issue, stored.get(issue.number)) ?? []);
 }
 
+export function scoreRequest(
+  repository: string,
+  { number, value }: FieldChange,
+): { readonly args: readonly string[]; readonly input?: string } {
+  const path = `repos/${repository}/issues/${String(number)}/issue-field-values`;
+  if (value === undefined) {
+    return { args: ['-X', 'DELETE', `${path}/${String(SCORE_FIELD_ID)}`] };
+  }
+  const body = { issue_field_values: [{ field_id: SCORE_FIELD_ID, value }] };
+  return { args: ['-X', 'POST', path, '--input', '-'], input: JSON.stringify(body) };
+}
+
 export function writeScores(
   changes: readonly FieldChange[],
   write: (change: FieldChange) => void,
