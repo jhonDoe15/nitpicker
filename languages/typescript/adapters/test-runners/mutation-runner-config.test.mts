@@ -26,7 +26,7 @@ const SOURCE_CONFIG = {
   plugins: ['vitest-runner'],
   testRunner: 'vitest',
   vitest: { configFile: 'vitest.quality.config.ts' },
-  checkers: ['typescript'],
+  checkers: [],
   tsconfigFile: '.nitpicker-diff-tsconfig.stryker.json',
 };
 
@@ -72,10 +72,10 @@ describe('the Stryker runner for each test runner', () => {
 
     expect(config['testRunner']).toBe('vitest');
     expect(config['vitest']).toEqual({ configFile: 'vitest.quality.config.ts' });
-    expect(pluginNames(config)).toEqual(['vitest-runner', 'typescript-checker']);
+    expect(pluginNames(config)).toEqual(['vitest-runner']);
   });
 
-  it('runs Jest with its own config, a timeout fit for slow transforms, and type errors left to the checker', () => {
+  it('runs Jest with its own config, a timeout fit for slow transforms, and type checks deferred past Stryker', () => {
     const config = configFor('jest', {
       arguments_: ['--config', 'jest.unit.js'],
       nodeArguments: ['--experimental-vm-modules'],
@@ -86,9 +86,9 @@ describe('the Stryker runner for each test runner', () => {
       plugins: pluginNames(config),
     }).toEqual({
       mutate: ['src/**/*.ts'],
-      plugins: ['jest-runner', 'typescript-checker'],
+      plugins: ['jest-runner'],
       testRunner: 'jest',
-      checkers: ['typescript'],
+      checkers: [],
       tsconfigFile: '.nitpicker-diff-tsconfig.stryker.json',
       testRunnerNodeArgs: ['--experimental-vm-modules'],
       jest: {

@@ -4912,14 +4912,12 @@ To always type check with the project's own TypeScript, set the engine:
 { "tools": { "typescript": { "engine": "project" } } }
 ```
 
-The engine also picks the compiler Stryker checks mutants with in a comparison. With `native`,
-mutants that do not compile are found with TypeScript 7 (Stryker's native checker), which starts
-much faster; mutation on a small change takes about half as long. It uses nitpicker's own
-TypeScript 7, also on a TypeScript 7 project. It falls back to TypeScript 6 under the same
-conditions as the type check, for a selected project config with `references`, and under Deno,
-where Stryker cannot start TypeScript 7. A full run (`--all`) keeps the TypeScript 6 checker, because it checks related
-mutants together and stays faster once a run has thousands of mutants. Both checkers find the same
-compile errors, so the choice changes how long mutation takes, not its findings.
+The engine also picks the compiler that type-checks surviving and uncovered mutants after Stryker
+finishes (mutants killed by tests are never type-checked). With `native`, surviving mutants are
+checked with nitpicker's own TypeScript 7, in both comparison and full (`--all`) runs, including
+configs with `references` and under Deno. It falls back to incremental TypeScript 6 under the same
+conditions as the type check. Both compilers find the same compile errors, so the choice changes
+how long mutation takes, not its findings.
 
 ### TypeScript compiler
 
@@ -4945,14 +4943,14 @@ With `"compiler": "tsrs"` and no usable tsrs, the type check stops with an error
 install. Without a compiler, here or when no TypeScript 7 compiler is installed, the lint of
 TypeScript files stops with an error that names nitpicker's own rules that need types; the engine's
 other type-aware checks run without types. The type check uses `compiler` only with the `native` engine; the engine's type-aware
-checks use it with either engine. Stryker's mutant checks keep TypeScript 7. The type-aware
-lint rules that oxlint runs follow `"compiler": "tsgo"` too, unless
+checks use it with either engine. Surviving-mutant type checks keep TypeScript 7 (`tsgo`). The
+type-aware lint rules that oxlint runs follow `"compiler": "tsgo"` too, unless
 [a setting of their own](#type-aware-linter) names their linter.
 
 ### TypeScript project config
 
-To use your project's own type scope and compiler options for type checking and Stryker's
-TypeScript checker, explicitly select a config in `nitpicker.config.json`:
+To use your project's own type scope and compiler options for type checking and mutation
+testing's survivor type check, explicitly select a config in `nitpicker.config.json`:
 
 ```json
 { "tools": { "typescript": { "project": "tsconfig.json" } } }

@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import {
   createdFilesTracker,
-  installStrykerTsconfig,
+  writeStrykerTsconfig,
 } from './quality-areas/runners/stryker/stryker-config.mts';
+import { openMutationChecker } from './mutation-checker/survivors/check-survivors.mts';
 import { mutationSkipFor } from './quality-areas/runners/skips/mutation-skips.mts';
 import { normalizeStructure } from './quality-areas/reporting/repository.mts';
 import { normalizeCrap } from './quality-areas/reporting/tests.mts';
@@ -429,11 +430,13 @@ describe.each([
   async function stryker(
     projectRoot: string,
   ): Promise<{ config: unknown; baselineErrors: boolean; native: boolean }> {
-    const prepared = await installStrykerTsconfig(optionsFor('mutation', projectRoot), {
+    const options = optionsFor('mutation', projectRoot);
+    const tsconfig = writeStrykerTsconfig(options, {
       sourceRelativePath: 'tsconfig.stryker.json',
       createdFiles: createdFilesTracker(),
-      engine,
     });
+    const prepared = await openMutationChecker({ options, tsconfig, engine });
+    await prepared.checker.close();
     return {
       config: parseJson(readFileSync(prepared.tsconfigPath, 'utf8')),
       baselineErrors: prepared.baselineErrors,
