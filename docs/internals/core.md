@@ -172,6 +172,17 @@ A process killed by a signal (a timeout, or a host the pool stops), or one start
 - **Base plan** (`policy/`). `basePlanOf` inspects the base tree only when a change could change the plan (`planInputsChanged`: a changed plan file, or an added, deleted or untracked plan file or source file that detection counts); otherwise the head plan stands for it. `base-tree.mjs` lays out the base for it in a temporary folder from `git ls-tree` and `git cat-file --batch`: the plan files with their content, the sources detection counts as empty files and every folder of the tree, never a checkout. A base plan that cannot be read leaves the base side without a base overlay. `plan/enclosing.mjs` finds the monorepo around a project folder that has no plan of its own (the nearest folder up to the git root that declares projects or a workspace), so a run started in a member is a member run. The base plan gives each project the overlay its base side runs with (`baseConfigOverlay`).
 - **Selection** (`selection/`). `changedFiles` is `git diff` against the merge base plus untracked files. `selectProjects` gives each file to the deepest project containing it, adds dependents from `dependencyGraph` (`dependencies/`: package manifests with npm aliases, uv and Poetry sources, Gradle `includeBuild`, Maven parents and modules outside the build), the projects whose shared config files changed, every project when the root config or a file it extends changed, the projects with a config error, and the projects of a preset family whose toolchain files (`toolchain-files.mts`) changed outside any project. `--project` and `--all` replace the rule.
 
+For a JavaScript or TypeScript workspace, a change always selects the packages that depend on the changed one.
+The walk stops at a package that lists it only in `devDependencies` and never mentions its name elsewhere.
+A second path through a regular dependency, a peer, an optional dependency or a project reference keeps the
+walk going. A package with changes of its own always starts a walk.
+
+The graph checks this only when there are further dependents to select. It looks for literal package names
+in the rest of the manifest and in files under the dependent, including configuration and tests. It skips
+`.git` and `node_modules` directories. It scans once per package and keeps the dependents if it encounters
+a symlink, a read error or more than 8 MiB of files. This is a heuristic. A computed package name can escape
+the search, and a mention in a comment can keep extra projects in the run.
+
 ### Monorepo summary
 
 The output folder holds `<project>/` with that project's usual reports (`_root/` for the project `.`), `report.txt`, a combined `summary.json`, and a combined `report.sarif`, `report-baseline.sarif` and `report.junit.xml` (`report/combined-files.mts`: one SARIF run per project with `automationDetails.id` `nitpicker/<project>/` and the project's repository-root uris; one JUnit suite per project, with paths from the repository root). Folders of projects the previous summary named and this plan does not are removed.

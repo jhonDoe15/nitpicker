@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { isInside } from '../../discovery/repository-files.mts';
 import { cargoUnit } from './cargo/cargo.mts';
-import { javascriptUnit, nxUnit } from './javascript.mts';
+import { javascriptUnit, nxUnit, type WorkspaceUnit } from './javascript.mts';
 import { jvmUnit } from './jvm.mts';
 import { pythonUnit } from './python.mts';
 import { typescriptUnit } from './typescript.mts';
@@ -9,9 +9,11 @@ import type { DependencyUnit } from '../../project-types.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 export type DependencyGraph = ReadonlyMap<string, ReadonlySet<string>> & {
+  readonly directOnly?: ReadonlyMap<string, () => boolean>;
   readonly labels?: ReadonlyMap<string, string>;
 };
-type Edges = ReadonlyMap<string, string | undefined>;
+type Edge = { readonly via: string | undefined; readonly directOnly?: (() => boolean) | undefined };
+type Edges = ReadonlyMap<string, Edge>;
 type UnitReader = (directory: string) => DependencyUnit | undefined;
 type Lookup = {
   readonly byName: ReadonlyMap<string, readonly string[]>;
@@ -19,18 +21,15 @@ type Lookup = {
   readonly folderOf: (projectPath: string) => string;
 };
 
-const READERS: readonly UnitReader[] = [
-  javascriptUnit,
-  nxUnit,
-  typescriptUnit,
-  pythonUnit,
-  jvmUnit,
-  cargoUnit,
-];
+const READERS: readonly UnitReader[] = [nxUnit, typescriptUnit, pythonUnit, jvmUnit, cargoUnit];
 
-function unitOf(directory: string): DependencyUnit {
-  const units = READERS.map((read) => read(directory)).filter((unit) => unit !== undefined);
+function unitOf(directory: string): WorkspaceUnit {
+  const javascript = javascriptUnit(directory);
+  const units = [javascript, ...READERS.map((read) => read(directory))].filter(
+    (unit) => unit !== undefined,
+  );
   return {
+    directOnly: javascript?.directOnly ?? new Map(),
     names: units.flatMap((unit) => unit.names),
     needs: units.flatMap((unit) => unit.needs),
     folders: units.flatMap((unit) => unit.folders),
@@ -65,7 +64,7 @@ export function deepestProject(
 
 function edgesOf(
   projectPath: string,
-  unit: DependencyUnit,
+  unit: WorkspaceUnit,
   { byName, projectPaths, folderOf }: Lookup,
 ): Edges {
   const folders = projectPaths.map(folderOf);
@@ -73,7 +72,9 @@ function edgesOf(
     return unit.labels?.get(key);
   }
   const named = unit.needs.flatMap((need) =>
-    (byName.get(need) ?? []).map((other) => [other, label(need)] as const),
+    (byName.get(need) ?? []).map(
+      (other) => [other, { via: label(need), directOnly: unit.directOnly?.get(need) }] as const,
+    ),
   );
   const located = unit.folders
     .map((folder) => [path.posix.normalize(path.posix.join(folderOf(projectPath), folder)), folder])
@@ -82,12 +83,13 @@ function edgesOf(
       const deepest = deepestProject(folders, resolved);
       return projectPaths
         .filter((other) => folderOf(other) === deepest)
-        .map((other) => [other, label(folder)] as const);
+        .map((other) => [other, { via: label(folder) }] as const);
     });
-  const edges = new Map<string, string | undefined>();
-  for (const [other, via] of [...named, ...located]) {
-    if (other !== projectPath && !edges.has(other)) {
-      edges.set(other, via);
+  const edges = new Map<string, Edge>();
+  for (const [other, edge] of [...named, ...located]) {
+    if (other !== projectPath) {
+      const previous = edges.get(other);
+      edges.set(other, previous === undefined ? edge : { via: previous.via ?? edge.via });
     }
   }
   return edges;
@@ -119,25 +121,40 @@ export function dependencyGraph(
       edgesOf(projectPath, unit, { byName, projectPaths, folderOf }),
     ]),
   );
-  const labels = new Map(
-    [...edges].flatMap(([from, targets]) =>
-      [...targets].flatMap(([to, via]) =>
-        via === undefined ? [] : [[edgeKey(from, to), via] as const],
-      ),
-    ),
-  );
+  const labels = new Map<string, string>();
+  const directOnly = new Map<string, () => boolean>();
+  for (const [from, targets] of edges) {
+    for (const [to, edge] of targets) {
+      const key = edgeKey(from, to);
+      if (edge.via !== undefined) {
+        labels.set(key, edge.via);
+      }
+      if (edge.directOnly !== undefined) {
+        directOnly.set(key, edge.directOnly);
+      }
+    }
+  }
   const graph = new Map([...edges].map(([from, targets]) => [from, new Set(targets.keys())]));
-  return Object.assign(graph, { labels });
+  return Object.assign(graph, { labels, directOnly });
 }
 
-function newDependents(
+function reverseEdges(graph: DependencyGraph): Map<string, string[]> {
+  const dependents = new Map<string, string[]>();
+  for (const [candidate, dependencies] of graph) {
+    for (const dependency of dependencies) {
+      addToGroup(dependents, dependency, candidate);
+    }
+  }
+  return dependents;
+}
+
+function stopsAtDevelopmentDependency(
   graph: DependencyGraph,
+  candidate: string,
   current: string,
-  reached: ReadonlySet<string>,
-): string[] {
-  return [...graph]
-    .filter(([candidate, dependencies]) => dependencies.has(current) && !reached.has(candidate))
-    .map(([candidate]) => candidate);
+): boolean {
+  const check = graph.directOnly?.get(edgeKey(candidate, current));
+  return check !== undefined && check();
 }
 
 export function dependentsOf(
@@ -145,11 +162,17 @@ export function dependentsOf(
   seeds: ReadonlySet<string>,
 ): Map<string, string> {
   const reasons = new Map<string, string>();
+  const dependents = reverseEdges(graph);
   const reached = new Set(seeds);
   for (const current of reached) {
-    for (const candidate of newDependents(graph, current, reached)) {
+    for (const candidate of dependents.get(current) ?? []) {
+      if (reached.has(candidate)) {
+        continue;
+      }
       reasons.set(candidate, current);
-      reached.add(candidate);
+      if (!dependents.has(candidate) || !stopsAtDevelopmentDependency(graph, candidate, current)) {
+        reached.add(candidate);
+      }
     }
   }
   return reasons;

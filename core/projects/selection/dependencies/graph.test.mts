@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
@@ -81,6 +81,76 @@ describe('JavaScript workspace dependencies', () => {
         'c',
       ]),
     ).toEqual({ a: [], b: [], c: [] });
+  });
+});
+
+describe('development dependencies in a comparison', () => {
+  const development = { devDependencies: { '@example/plugin': 'workspace:*' } };
+  const files = {
+    'plugin/package.json': manifest('@example/plugin'),
+    'tool/package.json': manifest('tool', {}, development),
+    'app/package.json': manifest('app', {}, { devDependencies: { tool: '*' } }),
+    'tool/src/index.ts': 'export const value = 1;',
+  };
+  const projects = ['plugin', 'tool', 'app'];
+  const seeds = new Set(['plugin']);
+
+  it('checks the tool but stops before its consumers unless the tool itself changed', () => {
+    const graph = dependencyGraph(layout(files), projects);
+    expect(dependentsOf(graph, seeds)).toEqual(new Map([['tool', 'plugin']]));
+    expect(dependentsOf(graph, new Set(['plugin', 'tool']))).toEqual(new Map([['app', 'tool']]));
+  });
+
+  it.each([
+    ['src/index.ts', "export * from '@example/plugin/api';"],
+    ['.eslintrc.json', '{"extends":"@example/plugin"}'],
+    ['package.json', manifest('tool', {}, { ...development, jest: { preset: '@example/plugin' } })],
+    ['package.json', manifest('tool', { '@example/plugin': '*' }, development)],
+    [
+      'package.json',
+      manifest('tool', {}, { ...development, peerDependencies: { '@example/plugin': '*' } }),
+    ],
+    [
+      'package.json',
+      manifest('tool', {}, { ...development, optionalDependencies: { '@example/plugin': '*' } }),
+    ],
+    ['package.json', manifest('tool', {}, { devDependencies: { alias: 'npm:@example/plugin@1' } })],
+    [
+      'package.json',
+      manifest('tool', {}, { devDependencies: { '@example/plugin': 'file:../plugin' } }),
+    ],
+  ])('keeps consumers when %s contains %s', (file, contents) => {
+    const graph = dependencyGraph(layout({ ...files, [`tool/${file}`]: contents }), projects);
+    expect(dependentsOf(graph, seeds).get('app')).toBe('tool');
+  });
+
+  it('keeps consumers if the tool disappears between discovery and selection', () => {
+    const root = layout(files);
+    const graph = dependencyGraph(root, projects);
+    renameSync(path.join(root, 'tool'), path.join(root, 'moved'));
+    expect(dependentsOf(graph, seeds).get('app')).toBe('tool');
+  });
+
+  it('keeps consumers when a linked file prevents a complete scan', () => {
+    const root = layout(files);
+    symlinkSync('missing', path.join(root, 'tool', 'config'));
+    expect(dependentsOf(dependencyGraph(root, projects), seeds).get('app')).toBe('tool');
+  });
+
+  it('follows a later production path through an already selected tool', () => {
+    const root = layout({
+      ...files,
+      'bridge/package.json': manifest('bridge', { '@example/plugin': '*' }),
+      'tool/package.json': manifest('tool', { bridge: '*' }, development),
+    });
+    const graph = dependencyGraph(root, [...projects, 'bridge']);
+    expect(dependentsOf(graph, seeds)).toEqual(
+      new Map([
+        ['tool', 'bridge'],
+        ['bridge', 'plugin'],
+        ['app', 'tool'],
+      ]),
+    );
   });
 });
 
