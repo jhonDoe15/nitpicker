@@ -28,7 +28,7 @@ export function createGoContext({
   policy = {},
   reportRoot,
   spawn,
-  environment,
+  environment = {},
 }: {
   projectRoot: string;
   settings?: GoSettings;
@@ -37,23 +37,25 @@ export function createGoContext({
   spawn?: Spawn | undefined;
   environment?: Environment | undefined;
 }): GoContext {
+  const policyRoot = policy.policyRoot ?? projectRoot;
   return {
     projectRoot,
     reportRoot,
+    quick: policy.quick === true,
     settings,
     spawn,
-    environment: environment ?? {},
+    environment,
     module: readGoModule(projectRoot)?.module ?? '',
     duplicateSkippedFolders: policy.duplicateSkippedFolders,
-    analyzerDeadlineMs: analyzerDeadlineMs(environment ?? {}),
+    analyzerDeadlineMs: analyzerDeadlineMs(environment),
     snapshot: policy.snapshot ?? 'head',
     baselineRoot: policy.baselineRoot,
     baselineMovesFile: policy.baselineMovesFile,
     testSeconds: policy.testSeconds,
     exclude: policy.exclude ?? [],
     toolPrecedence: policy.toolPrecedence,
-    policyRoot: policy.policyRoot ?? projectRoot,
-    formatting: detectFormatters(policy.policyRoot ?? projectRoot, settings.formatters),
+    policyRoot,
+    formatting: detectFormatters(policyRoot, settings.formatters),
   };
 }
 
@@ -105,6 +107,9 @@ function attempt(step: Step, context: GoContext): ToolFailure | undefined {
 export function runGoSteps(context: GoContext, part = 'go'): ToolFailure[] {
   const failures: ToolFailure[] = [];
   for (const step of STEPS[part] ?? []) {
+    if (context.quick === true && step === goTest) {
+      continue;
+    }
     const failure = attempt(step, context);
     appendAll(failures, failure === undefined ? [] : [failure]);
     if (failure !== undefined && PREREQUISITES.has(step)) {
