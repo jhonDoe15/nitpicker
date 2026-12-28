@@ -1234,7 +1234,7 @@ the rules that version reports; in a git checkout of nitpicker they point at `ma
 
 ### Findings cache
 
-The base side of a comparison is cached per analyzer; the head side always runs. The key covers the
+The findings cache stores the base side of a comparison per analyzer. The key covers the
 merge-base commit, project path, analyzer name and version, the analyzer's configuration hash, the
 config-file overrides and the head policy (`exclude`, `layout`, `exceptions`, `thresholds`, `react`, `i18n`, `testConsole`, `protocols`, `history`) with the
 legacy inventory path, so changing any of them is a miss. A content fingerprint of nitpicker's
@@ -1255,7 +1255,10 @@ full run's entries; both the base and the head of a quick comparison run the sam
 run also caches its head side, keyed by the git tree of the captured head (the working tree, or the
 index with `--staged`) on top of the merge base, the configuration hash and the head policy: running
 `nitpicker --quick` again on unchanged files reuses every analyzer, and an edit runs the head again.
-A full run always runs its head.
+`nitpicker --all --quick` also reuses findings for the same captured tree, configuration and head
+policy. It keeps whole-project results separate from comparison results because a comparison can
+limit checks to changed files. Use `--no-cache` to run every selected analyzer again.
+A completed full run leaves no head findings for the next run to reuse.
 
 - `NITPICKER_CACHE_DIR`: local cache directory (relative to the project root). Default:
   `node_modules/.cache/nitpicker` when the project has `node_modules`. A workspace member without a
