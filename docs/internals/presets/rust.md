@@ -24,7 +24,10 @@ Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project)
 - `<hash>/head/mutants-target`: the Cargo target folder of `cargo mutants`. Cargo takes a member of another copy for
   fresh by its file times, which a copy may keep (cargo-mutants 27 sets new ones on Linux), so `cargo clean --workspace` runs first, and a Cargo without that option gets an empty
   folder. `CARGO_BUILD_BUILD_DIR` is set too, so that the clean-up never
-  reaches a `build-dir` of the project. With `CARGO_MUTANTS_JOBS` each copy builds in a folder of its own.
+  reaches a `build-dir` of the project. An explicit `CARGO_MUTANTS_JOBS` bypasses this cache and the
+  listing step. Otherwise `cargo mutants --list` counts the same packages and diff as the test run.
+  At 100 mutants or more (#7072), two jobs build with both Cargo directories set to the relative
+  `target` of each copy, so a project-wide absolute path cannot make the jobs share a build.
 - `<build>-members.json` beside `tests/llvm-cov-target` and `mutants-target`: the packages the last build knew. The
   clean-up knows the current ones only, so when one is gone, or the file cannot be read, the whole build is removed.
   Its `tmp` and `<triple>/tmp` (`CARGO_TARGET_TMPDIR`) are removed before each build.

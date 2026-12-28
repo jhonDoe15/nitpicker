@@ -56,6 +56,9 @@ function fake(result: ProcessResult, outcomes?: string, baselineRoot?: string): 
   const target = temporaryRoot('nitpicker-mutants-target-');
   const calls: (readonly string[])[] = [];
   const spawn: Spawn = (_program, args) => {
+    if (args.includes('--list')) {
+      return reply(0, { stdout: 'src/lib.rs:1:1: replace a with ()\n' });
+    }
     calls.push(args);
     if (outcomes !== undefined) {
       mkdirSync(path.join(target, 'mutants.out'));
@@ -170,7 +173,11 @@ describe('runMutants', () => {
     const { context: given, target } = fake(reply(0));
     const build = path.join(target, 'mutants-target');
     const calls: unknown[] = [];
-    const spawn: Spawn = (_program, [subcommand], options) => {
+    const spawn: Spawn = (_program, args, options) => {
+      if (args.includes('--list')) {
+        return reply(0);
+      }
+      const [subcommand] = args;
       const folders = [options.env?.['CARGO_TARGET_DIR'], options.env?.['CARGO_BUILD_BUILD_DIR']];
       calls.push([subcommand, ...folders, existsSync(build)]);
       writeFiles(build, { 'debug/deps/libserde.rlib': '' });
@@ -209,15 +216,56 @@ describe('runMutants', () => {
     expect(existsSync(build) ? readdirSync(build) : []).toEqual(kept);
   });
 
-  it('leaves the build folder to copies that build at the same time', () => {
+  it.each([
+    [99, undefined],
+    [100, '2'],
+  ])('chooses the job count from the %i mutants in the diff', (count, jobs) => {
+    const { root, baseline } = changedProject({ 'sub/src/lib.rs': 'fn a() { 1; }\n' });
+    const { context, target } = fake(reply(0), undefined, baseline);
+    const calls: (readonly string[])[] = [];
+    const build = jobs === undefined ? path.join(target, 'mutants-target') : 'target';
+    const spawn: Spawn = (_program, args, options) => {
+      calls.push(args);
+      if (args.includes('--list')) {
+        return reply(0, { stdout: 'src/lib.rs:1:1: replace a with ()\n'.repeat(count) });
+      }
+      expect(options.env?.['CARGO_MUTANTS_JOBS']).toBe(jobs);
+      expect(options.env?.['CARGO_TARGET_DIR']).toBe(build);
+      expect(options.env?.['CARGO_BUILD_BUILD_DIR']).toBe(build);
+      return reply(0);
+    };
+    const environment = { CARGO_TARGET_DIR: 'shared', CARGO_BUILD_BUILD_DIR: 'shared' };
+
+    runMutants(
+      { ...context, spawn, environment, projectRoot: root },
+      workspace(path.join(root, 'sub')),
+    );
+
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain('--in-diff');
+    expect(calls[0]).toEqual([...(calls[1] ?? []), '--list']);
+  });
+
+  it('reports a failure to list mutants before starting a build', () => {
+    const { context } = fake(reply(0));
+    const spawn: Spawn = (_program, args) => {
+      expect(args).toContain('--list');
+      return reply(1, { stderr: 'cannot list mutants' });
+    };
+
+    expect(() => runMutants({ ...context, spawn }, workspace(WORK))).toThrow('cannot list mutants');
+  });
+
+  it.each(['1', '4'])('leaves the build folder to cargo-mutants with %s explicit jobs', (jobs) => {
     const { context } = fake(reply(0));
     const folders: unknown[] = [];
     const spawn: Spawn = (_program, _args, options) => {
+      expect(options.env?.['CARGO_MUTANTS_JOBS']).toBe(jobs);
       folders.push(options.env?.['CARGO_TARGET_DIR']);
       return reply(0);
     };
 
-    const environment = { CARGO_MUTANTS_JOBS: '2' };
+    const environment = { CARGO_MUTANTS_JOBS: jobs };
     runMutants({ ...context, spawn, environment }, workspace(WORK));
 
     expect(folders).toEqual([undefined]);

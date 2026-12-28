@@ -396,7 +396,7 @@ describe('the mutation part', () => {
     const { findings } = analyzeRustSnapshot({ projectRoot: root, ...cargo, part: MUTATION_PART });
 
     expect(findings).toEqual([]);
-    expect(cargo.calls.map(({ args }) => args[0])).toEqual(['metadata', 'mutants']);
+    expect(cargo.calls.map(({ args }) => args[0])).toEqual(['metadata', 'mutants', 'mutants']);
   });
 
   it('mutates nothing when the policy turns mutation off', () => {

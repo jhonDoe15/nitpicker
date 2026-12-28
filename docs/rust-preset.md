@@ -436,8 +436,10 @@ error.
 The `mutation` analyzer runs after `rust-tests`, on head only: `cargo mutants --in-diff` with the
 diff from the merge base, so only the lines the change added or edited are mutated (every line
 when there is no base). cargo-mutants copies the project and runs the tests against each mutant.
-The dependencies it built stay in the cache folder for the next run, except with
-`CARGO_MUTANTS_JOBS`, where copies that build at the same time keep their own.
+For fewer than 100 selected mutants, one job runs and keeps dependencies in the cache for the next run.
+At 100 or more, two jobs run in separate copies, each with its own build folder. This can use more disk
+space and build dependencies twice. Set `CARGO_MUTANTS_JOBS` to choose the job count yourself.
+An explicit job count bypasses both the count check and the cached build folder.
 A mutant no test catches is `mutation/mutant-survived`, a mutant whose tests time out is
 `mutation/mutant-timeout` (a note, not a failure), and when the tests already fail without a mutant one
 `mutation/mutation-skipped` note says so. cargo-mutants does not tell an uncovered mutant from a
