@@ -18,17 +18,20 @@ const SHARED_KINDS = new Set([
   'dead-code',
 ]);
 
+function hasSharedKind(args: readonly string[]): boolean {
+  const index = args.indexOf('--kind');
+  return index >= 0 && SHARED_KINDS.has(args[index + 1] ?? '');
+}
+
 export function startPackageTask(invocation: HostedInvocation, stdoutFile: string): RunningTask {
   const address = invocation.env[RUN_HOSTS_VARIABLE];
   const [script = '', ...args] = invocation.args;
-  const index = args.indexOf('--kind');
   if (
     invocation.env[SHARE_CHECKS] !== '1' ||
     !address ||
     address === 'off' ||
     invocation.command !== process.execPath ||
-    index < 0 ||
-    !SHARED_KINDS.has(args[index + 1] ?? '')
+    !hasSharedKind(args)
   ) {
     return startHostedTask(invocation, stdoutFile);
   }
