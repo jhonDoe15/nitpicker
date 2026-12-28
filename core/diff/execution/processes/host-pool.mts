@@ -8,7 +8,13 @@ import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts'
 import { signalChildProcess, trackChild, untrackChild } from './children.mts';
 import { type HostStatus, statusOf } from './host-status.mts';
 import { RUN_ALONE_STATUS } from '../../../../shared/processes/run-hosts/run-host-client.mts';
-import { type IdleHost, forgetIdleHost, shelveHost, takeIdleHost } from './idle-hosts.mts';
+import {
+  type Keeping,
+  type IdleHost,
+  forgetIdleHost,
+  shelveHost,
+  takeIdleHost,
+} from './idle-hosts.mts';
 
 export { endIdleHosts } from './idle-hosts.mts';
 
@@ -32,6 +38,7 @@ export type HostedInvocation = {
 
 export type HostOptions = {
   readonly idleExitMs?: number;
+  readonly pool?: Keeping | undefined;
   /** `any`: a host serves tasks of any folder, since each task names its folder and the host's own does not matter. */
   readonly folders?: 'own' | 'any';
 };
@@ -132,7 +139,12 @@ function finishTask(host: Host, { status, megabytes, retire }: HostStatus): void
   settle?.(status, undefined, hostStderr);
 }
 
-function hostOf(child: ChildProcess, key: string, idleExitMs: number): Host {
+function hostOf(
+  child: ChildProcess,
+  key: string,
+  idleExitMs: number,
+  pool: Keeping | undefined,
+): Host {
   const doneWork = new Set<string>();
   const host: Host = {
     child,
@@ -145,6 +157,7 @@ function hostOf(child: ChildProcess, key: string, idleExitMs: number): Host {
     work: '',
     doneWork,
     idle: {
+      pool,
       key,
       doneWork,
       idleExitMs,
@@ -164,7 +177,7 @@ function hostOf(child: ChildProcess, key: string, idleExitMs: number): Host {
 function startHost(
   invocation: HostedInvocation,
   key: string,
-  { idleExitMs, folders }: Required<HostOptions>,
+  { idleExitMs, folders, pool }: Required<HostOptions>,
 ): Host {
   const child = spawn(invocation.command, [HOST_SCRIPT], {
     cwd: folders === 'any' ? undefined : invocation.cwd,
@@ -173,7 +186,7 @@ function startHost(
     stdio: ['pipe', 'ignore', 'pipe', 'pipe'],
   });
   trackChild(child);
-  const host = hostOf(child, key, idleExitMs);
+  const host = hostOf(child, key, idleExitMs, pool);
   child.stdin?.on('error', () => undefined);
   child.stderr?.on('data', (chunk: Buffer) => {
     collectHostStderr(host, chunk);
@@ -199,14 +212,14 @@ function startHost(
 
 function takeHost(
   invocation: HostedInvocation,
-  { idleExitMs, folders }: Required<HostOptions>,
+  { idleExitMs, folders, pool }: Required<HostOptions>,
 ): Host {
   const key = hostKey(invocation, folders);
   const work = workOf(invocation.args);
-  const idle = takeIdleHost(key, work);
+  const idle = takeIdleHost(key, work, pool);
   const host =
     (idle === undefined ? undefined : hosts.get(idle)) ??
-    startHost(invocation, key, { idleExitMs, folders });
+    startHost(invocation, key, { idleExitMs, folders, pool });
   host.work = work;
   return host;
 }
@@ -246,11 +259,11 @@ function readAndRemove(file: string): string {
 export function startHostedTask(
   invocation: HostedInvocation,
   stdoutFile: string,
-  { idleExitMs = IDLE_EXIT_MS, folders = 'own' }: HostOptions = {},
+  { idleExitMs = IDLE_EXIT_MS, folders = 'own', pool }: HostOptions = {},
 ): RunningTask {
-  const host = takeHost(invocation, { idleExitMs, folders });
   const stderrFile = `${stdoutFile}.stderr`;
   writeFileSync(stderrFile, '');
+  const host = takeHost(invocation, { idleExitMs, folders, pool });
   const events = new EventEmitter();
   const stderr = new EventEmitter();
   host.current = (status, signal, hostStderr) => {

@@ -7,6 +7,8 @@ import {
 } from '../../../../../shared/processes/run-hosts/run-host-client.mts';
 import { type HostedInvocation, type RunningTask, startHostedTask } from '../host-pool.mts';
 
+export const SHARE_CHECKS = 'NITPICKER_SHARE_PACKAGE_CHECKS';
+
 const SHARED_KINDS = new Set([
   'prettier',
   'coding-standards',
@@ -21,6 +23,7 @@ export function startPackageTask(invocation: HostedInvocation, stdoutFile: strin
   const [script = '', ...args] = invocation.args;
   const index = args.indexOf('--kind');
   if (
+    invocation.env[SHARE_CHECKS] !== '1' ||
     !address ||
     address === 'off' ||
     invocation.command !== process.execPath ||
@@ -30,6 +33,7 @@ export function startPackageTask(invocation: HostedInvocation, stdoutFile: strin
     return startHostedTask(invocation, stdoutFile);
   }
   const request = {
+    packageCheck: true,
     script,
     args,
     cwd: invocation.cwd ?? process.cwd(),

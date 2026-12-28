@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { once } from 'node:events';
-import { startPackageTask } from './package-host.mts';
+import { SHARE_CHECKS, startPackageTask } from './package-host.mts';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -12,7 +12,7 @@ import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { executeAnalyzerTask } from '../../process.mts';
 import { task, waitForFile } from '../../test-support/analyzer-task.mts';
 import { startMemoryBroker } from '../../memory/memory-broker.mts';
-import { idleHostCount } from '../idle-hosts.mts';
+import { endIdleHosts, idleHostCount } from '../idle-hosts.mts';
 
 let root: string;
 let hosts: RunHosts;
@@ -41,10 +41,11 @@ export async function hostedRun(args, output, env) {
   return Number(env.STATUS ?? 0);
 }`,
   );
-  hosts = await startRunHosts({});
+  hosts = await startRunHosts({}, undefined, 1, true);
 });
 
 afterEach(async () => {
+  endIdleHosts();
   await hosts.close();
   rmSync(root, { recursive: true, force: true });
 });
@@ -90,6 +91,12 @@ it.each(['off', '', undefined, 'missing'])(
   },
 );
 
+it('keeps package checks local for a small run with shared graph hosts', async () => {
+  const env = { [SHARE_CHECKS]: '0' };
+  const [pid] = await answer('first', 'coupling', env);
+  expect(await answer('second', 'coupling', env)).not.toContain(pid);
+});
+
 it('retries a refusal locally with a clean output file', async () => {
   await answer('first', 'coupling');
   expect(await answer('second', 'coupling', { REFUSE: 'yes' })).toEqual([
@@ -121,12 +128,57 @@ it('keeps the analyzer deadline when the host hangs', async () => {
   await expect(executeAnalyzerTask({ ...hung, timeoutMs: 300 })).rejects.toThrow('timed out');
 });
 
+it('withdraws a queued check at its deadline and releases the occupied slot on abort', async () => {
+  await hosts.close();
+  hosts = await startRunHosts({ NITPICKER_MAX_PARALLEL: '1' }, undefined, 2, true);
+  const stop = new AbortController();
+  const file = path.join(root, 'pid');
+  const running = executeAnalyzerTask(probe('first', 'coupling', { HANG: file }), {
+    signal: stop.signal,
+  });
+  await waitForFile(file);
+  const queued = probe('second', 'duplicates');
+  await expect(executeAnalyzerTask({ ...queued, timeoutMs: 500 })).rejects.toThrow('timed out');
+  stop.abort();
+  await expect(running).rejects.toThrow('stopped');
+  expect(await answer('second', 'duplicates')).toEqual([expect.any(String), '1', 'second']);
+});
+
+it('limits idle package hosts to analyzer parallelism', async () => {
+  await hosts.close();
+  hosts = await startRunHosts({ NITPICKER_MAX_PARALLEL: '2' }, undefined, 2, true);
+  const options = (limit: number) => ({ NODE_OPTIONS: `--stack-trace-limit=${String(limit)}` });
+  const [first] = await answer('first', 'coupling', options(1));
+  const [second] = await answer('first', 'coupling', options(2));
+  await answer('first', 'coupling', options(3));
+  expect(idleHostCount()).toBe(2);
+  expect(await answer('second', 'coupling', options(2))).toContain(second);
+  expect(await answer('second', 'coupling', options(1))).not.toContain(first);
+});
+
+it('returns the idle lease when the next task needs the whole budget', async () => {
+  await hosts.close();
+  const broker = await startMemoryBroker(512);
+  try {
+    hosts = await startRunHosts({}, broker.idle, 1, true);
+    const [pid] = await answer('first', 'duplicates');
+    expect(idleHostCount()).toBe(1);
+    const release = await broker.resident?.acquire(512);
+    expect(idleHostCount()).toBe(0);
+    release?.();
+    expect(await answer('second', 'duplicates')).not.toContain(pid);
+  } finally {
+    await broker.close();
+  }
+});
+
 it('drops the idle host when the run has no memory left', async () => {
   await hosts.close();
   const broker = await startMemoryBroker(256);
   const release = await broker.resident?.acquire(256);
   try {
-    hosts = await startRunHosts(broker.environment);
+    expect(broker.idle).toBeDefined();
+    hosts = await startRunHosts({}, broker.idle, 1, true);
     await answer('first', 'duplicates');
     await vi.waitFor(() => expect(idleHostCount()).toBe(0), { timeout: 5000 });
   } finally {

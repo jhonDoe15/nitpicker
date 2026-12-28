@@ -104,7 +104,7 @@ async function findings(root: string, kind: string, environment: NodeJS.ProcessE
 
 it('reads each package layout and exclusions again for all six shared checks', async () => {
   const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-diff-')));
-  const hosts = await startRunHosts({});
+  const hosts = await startRunHosts({}, undefined, 1, true);
   try {
     expect(hosts.environment['NITPICKER_RUN_HOSTS']).toBeTruthy();
     const base = path.join(directory, 'head');

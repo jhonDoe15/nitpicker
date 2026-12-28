@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
-import { capacityOf } from './capacity.mts';
+import { capacityOf, sharePackageChecks } from './capacity.mts';
 import { monorepoCli } from '../test-support/monorepo-cli.mts';
 import type { ProjectRow } from '../../project-types.mts';
 
@@ -69,4 +69,17 @@ describe('how many projects run at once', () => {
 
     expect([capacity.slots, rows.map((entry) => capacity.weightOf(entry))]).toEqual([1, [1, 1]]);
   });
+});
+
+it('counts only selected TypeScript projects for the shared package checks', () => {
+  const small = Array.from({ length: 12 }, (_, index) => row(String(index)));
+  const other = row('service');
+  expect(
+    sharePackageChecks([
+      ...small,
+      row('ignored', false),
+      { ...other, project: { ...other.project, preset: 'java' } },
+    ]),
+  ).toBe(false);
+  expect(sharePackageChecks([...small, row('more')])).toBe(true);
 });

@@ -12,7 +12,7 @@ import { startRunHosts } from './run-hosts/run-hosts.mts';
 import { withProcessPackage } from '../../../../shared/processes/process-log/process-log.mts';
 import { importScansEnvironment } from '../../../../shared/engine/import-scans/import-scans-folder.mts';
 import { ambientFilesEnvironment } from '../../../../shared/engine/ambient-files/ambient-files-folder.mts';
-import { capacityOf, type Capacity } from './capacity.mts';
+import { capacityOf, sharePackageChecks, type Capacity } from './capacity.mts';
 import { projectHeading } from '../../report/console.mts';
 import { outcomeOf } from '../../report/outcome.mts';
 import type { Finished, Launch, ProjectJob } from './launch.mts';
@@ -177,7 +177,12 @@ async function runRowsInParallel(
   const typedServer = await startTypedServer(context.cli.environment, {
     memory: broker.resident,
   });
-  const runHosts = await startRunHosts({ ...context.cli.environment, ...broker.environment });
+  const runHosts = await startRunHosts(
+    context.cli.environment,
+    broker.idle,
+    capacity.slots,
+    sharePackageChecks(rows),
+  );
   const pool: Pool = {
     context: withJobEnvironment(context, { ...typedServer.environment, ...runHosts.environment }),
     acquire: (row) => semaphore.acquire(capacity.weightOf(row)),

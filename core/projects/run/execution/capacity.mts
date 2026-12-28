@@ -2,6 +2,15 @@ import { availableParallelism } from 'node:os';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import type { MonorepoCli, ProjectRow } from '../../project-types.mts';
 
+const SMALL_TYPESCRIPT_RUN = 12;
+
+export function sharePackageChecks(rows: readonly ProjectRow[]): boolean {
+  return (
+    rows.filter(({ selection, project }) => selection.selected && project.preset === 'typescript')
+      .length > SMALL_TYPESCRIPT_RUN
+  );
+}
+
 const CPUS_PER_PROJECT = 4;
 const SMALL_PROJECT_FILES = 100;
 const MEDIUM_PROJECT_FILES = 500;
