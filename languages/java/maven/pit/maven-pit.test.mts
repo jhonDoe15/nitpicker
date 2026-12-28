@@ -47,6 +47,12 @@ describe('the speed settings of a PIT run', () => {
     expect(valuesOf(tokens, '--jvmArgs')).toEqual([MINION_FLAGS]);
   });
 
+  it('counts a heap limit among the declared minion arguments', () => {
+    const tokens = pitTokens({ pit: { arguments: ['--jvmArgs', `${MINION_FLAGS},-Xmx1024g`] } });
+
+    expect(valuesOf(tokens, '--threads')).toEqual(['2']);
+  });
+
   it('keeps the thread count the build declares', () => {
     const tokens = pitTokens({ pit: { arguments: ['--threads', '1'] } });
 
