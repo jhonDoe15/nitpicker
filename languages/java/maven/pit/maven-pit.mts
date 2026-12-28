@@ -91,9 +91,8 @@ function threadArguments(settings: readonly string[], testJvmArgs: readonly stri
   if (settings.includes('--threads')) {
     return [];
   }
-  const at = settings.indexOf('--jvmArgs');
-  const declared = at === -1 ? [] : (settings[at + 1] ?? '').split(',');
-  return ['--threads', String(mutationThreads(toolSlots(), [...declared, ...testJvmArgs]))];
+  const flags = [...settings.flatMap((value) => value.split(',')), ...testJvmArgs];
+  return ['--threads', String(mutationThreads(toolSlots(), flags))];
 }
 
 function pitArguments(options: PitOptions, { pitDir, targets }: PitRun): string[] {

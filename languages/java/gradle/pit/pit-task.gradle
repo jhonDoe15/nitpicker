@@ -183,8 +183,7 @@ project.ext.nitpickerRegisterPit = { Map spec ->
                 source.jvmArgumentProviders.findAll { it.getClass().name != jacocoArgumentProvider }
                     .collectMany { provider -> provider.asArguments().collect { it.toString() } }
             if (!settings.contains('--threads')) {
-                def declaredAt = settings.indexOf('--jvmArgs')
-                def declared = declaredAt < 0 ? [] : settings[declaredAt + 1].toString().split(',').toList()
+                def declared = settings.collectMany { it.toString().split(',').toList() }
                 args '--threads', project.ext.nitpickerPitThreads(declared + testJvmArgs).toString()
             }
             if (!testJvmArgs.isEmpty()) {
