@@ -11,6 +11,7 @@ import {
 } from './declared-build.mts';
 import { textOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { largest } from '../../../../../shared/lists/items.mjs';
+import { MINION_FLAGS } from '../../../maven/parallel/slots/tool-slots.mts';
 import type {
   ChoiceContext,
   DeclaredBuild,
@@ -32,7 +33,7 @@ const TIMEOUT_CONST = 'timeoutConst';
 type Scalar = string | number;
 type PitValue = number | string[];
 
-const NITPICKER_PIT = { threads: 2, timeoutConst: 4000, timeoutFactor: 1.25 };
+const NITPICKER_PIT = { timeoutConst: 4000, timeoutFactor: 1.25 };
 const LOGGING_CLASSES = [
   ...['java.util.logging', 'org.apache.log4j', 'org.apache.logging.log4j'],
   ...['org.slf4j', 'org.apache.commons.logging', 'org.jboss.logging'],
@@ -193,9 +194,8 @@ function chosenNumbers(declarations: readonly Declaration[], projectWins: boolea
     NITPICKER_PIT.timeoutFactor,
     highest(declarations, 'timeoutFactor') ?? 0,
   );
-  const threads =
-    (projectWins ? highest(declarations, THREADS) : undefined) ?? NITPICKER_PIT.threads;
-  return { threads, timeoutConst, timeoutFactor };
+  const threads = projectWins ? highest(declarations, THREADS) : undefined;
+  return { timeoutConst, timeoutFactor, ...(threads === undefined ? {} : { threads }) };
 }
 
 function lowered(
@@ -244,9 +244,10 @@ export function pitArguments(layers: PitLayers): string[] {
   const lists = {
     ...layers.lists,
     avoidCallsTo: [...LOGGING_CLASSES, ...textsOf(layers.lists['avoidCallsTo'])],
+    [JVM_ARGS]: [...MINION_FLAGS, ...textsOf(layers.lists[JVM_ARGS])],
   };
   return [
-    ...['--threads', String(layers.threads)],
+    ...(layers.threads === undefined ? [] : ['--threads', String(layers.threads)]),
     ...['--timeoutConst', String(layers.timeoutConst)],
     ...['--timeoutFactor', String(layers.timeoutFactor)],
     ...['--mutators', layers.mutators.join(',')],
@@ -257,7 +258,7 @@ export function pitArguments(layers: PitLayers): string[] {
 }
 
 export function nitpickerPitArguments(): string[] {
-  return ['--threads', String(NITPICKER_PIT.threads), '--mutators', readPitMutators().join(',')];
+  return ['--mutators', readPitMutators().join(','), '--jvmArgs', MINION_FLAGS.join(',')];
 }
 
 function pitChoice(build: DeclaredBuild, { layers }: ChoiceContext): ToolChoice {

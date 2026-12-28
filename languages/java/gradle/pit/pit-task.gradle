@@ -22,6 +22,26 @@ project.ext.nitpickerPitConfigurations = { pinned ->
     }
 }
 
+project.ext.nitpickerPitThreads = { List<String> jvmArgs ->
+    def start = project.gradle.startParameter
+    def pitTasks = project.gradle.taskGraph.allTasks.count {
+        it.name.startsWith('nitpickerPit') && it.name != 'nitpickerPit'
+    }
+    def atOnce = start.parallelProjectExecutionEnabled
+        ? Math.max(1, Math.min(start.maxWorkerCount, pitTasks as int)) : 1
+    def cores = Math.min(start.maxWorkerCount, Runtime.runtime.availableProcessors())
+    def threads = cores.intdiv(atOnce)
+    def heaps = jvmArgs.collect { it =~ /(?i)^-Xmx(\d+)([kmgt]?)$/ }.findAll { it.matches() }
+    if (!heaps.isEmpty()) {
+        def heap = heaps.last()
+        def bytes = (heap.group(1) as long) << (10 * ' kmgt'.indexOf(heap.group(2).toLowerCase() ?: ' '))
+        def memory = java.lang.management.ManagementFactory.platformMBeanServer.getAttribute(
+            new javax.management.ObjectName('java.lang:type=OperatingSystem'), 'TotalPhysicalMemorySize') as long
+        threads = Math.min(threads, (memory * 3).intdiv(4 * atOnce * Math.max(1L, bytes)) as int)
+    }
+    Math.max(2, threads)
+}
+
 project.ext.nitpickerSkippedByBuild = { Task task ->
     !task.enabled || (task.state.skipped && task.state.skipMessage == 'SKIPPED')
 }
@@ -129,6 +149,9 @@ project.ext.nitpickerRegisterPit = { Map spec ->
             pitDir.asFile.mkdirs()
             def pitClasspath = (testRuntimeFiles + classDirs)
                 .findAll { it.exists() }.collect { it.absolutePath }.unique()
+            def settings = context.settings('pit',
+                ['--mutators', context.mutators.join(','),
+                 '--jvmArgs', '-XX:TieredStopAtLevel=1,-XX:ReservedCodeCacheSize=240m'])
             args(['--reportDir', pitDir.asFile.absolutePath,
                   '--targetClasses', targets.join(','),
                   '--targetTests', tests.join(','),
@@ -139,7 +162,7 @@ project.ext.nitpickerRegisterPit = { Map spec ->
                   '--timestampedReports', 'false',
                   '--failWhenNoMutations', 'false',
                   '--verbose', 'false'] +
-                context.settings('pit', ['--threads', '2', '--mutators', context.mutators.join(',')]))
+                settings)
             def historyFile = project.layout.buildDirectory
                 .file("nitpicker-pit-history/${source.name}.history").get().asFile
             if (context.historyRecorded) {
@@ -159,6 +182,10 @@ project.ext.nitpickerRegisterPit = { Map spec ->
                  source.maxHeapSize ? "-Xmx${source.maxHeapSize}" : null].findAll { it != null }*.toString() +
                 source.jvmArgumentProviders.findAll { it.getClass().name != jacocoArgumentProvider }
                     .collectMany { provider -> provider.asArguments().collect { it.toString() } }
+            if (!settings.contains('--threads')) {
+                def declared = settings.collectMany { it.toString().split(',').toList() }
+                args '--threads', project.ext.nitpickerPitThreads(declared + testJvmArgs).toString()
+            }
             if (!testJvmArgs.isEmpty()) {
                 def argumentFile = new File(pitDir.asFile, 'jvm-arguments')
                 argumentFile.text = testJvmArgs.collect { argument ->

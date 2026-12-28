@@ -11,6 +11,7 @@ import {
 } from '../../builds/pit-failure/pit-skipped.mts';
 import { baseRetryStopped, writeRetryStopped } from '../../builds/pit-failure/retry-stopped.mts';
 import { classFiles, pitClasspath, pitTests } from '../maven-tests.mts';
+import { mutationThreads, toolSlots } from '../parallel/slots/tool-slots.mts';
 import { type PitScope, pitRunTargets } from './pit-scope.mts';
 import { fieldOf, messageOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { PitHistory } from '../../builds/pit-history/pit-history.mts';
@@ -86,10 +87,19 @@ function existingJoined(entries: readonly string[]): string {
   return [...new Set(entries)].filter((entry) => existsSync(entry)).join(',');
 }
 
+function threadArguments(settings: readonly string[], testJvmArgs: readonly string[]): string[] {
+  if (settings.includes('--threads')) {
+    return [];
+  }
+  const flags = [...settings.flatMap((value) => value.split(',')), ...testJvmArgs];
+  return ['--threads', String(mutationThreads(toolSlots(), flags))];
+}
+
 function pitArguments(options: PitOptions, { pitDir, targets }: PitRun): string[] {
   const { module, classpaths, configs, history, isArchunit } = options;
   const pitConfig = fieldOf(fieldOf(configs, 'pit'), 'arguments');
   const tests = pitTests(module.testOutputDirectory, isArchunit);
+  const settings = textsOf(pitConfig ?? nitpickerPitArguments());
   return [
     ...['--reportDir', pitDir, '--targetClasses', targets.join(',')],
     ...['--targetTests', tests.join(',')],
@@ -97,7 +107,8 @@ function pitArguments(options: PitOptions, { pitDir, targets }: PitRun): string[
     ...['--classPath', existingJoined(classpaths.testRuntime)],
     ...['--mutableCodePaths', module.outputDirectory],
     ...['--outputFormats', 'XML', '--timestampedReports', OFF],
-    ...textsOf(pitConfig ?? nitpickerPitArguments()),
+    ...settings,
+    ...threadArguments(settings, module.testJvmArgs),
     ...['--failWhenNoMutations', OFF, '--verbose', OFF],
     ...pitArgLine(pitDir, module.testJvmArgs),
     ...pitHistoryArguments(history, module.buildDirectory),
