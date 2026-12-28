@@ -11,7 +11,7 @@ import {
 } from '../../builds/pit-failure/pit-skipped.mts';
 import { baseRetryStopped, writeRetryStopped } from '../../builds/pit-failure/retry-stopped.mts';
 import { classFiles, pitClasspath, pitTests } from '../maven-tests.mts';
-import { mutationThreads } from '../parallel/slots/tool-slots.mts';
+import { mutationThreads, toolSlots } from '../parallel/slots/tool-slots.mts';
 import { type PitScope, pitRunTargets } from './pit-scope.mts';
 import { fieldOf, messageOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { PitHistory } from '../../builds/pit-history/pit-history.mts';
@@ -87,6 +87,15 @@ function existingJoined(entries: readonly string[]): string {
   return [...new Set(entries)].filter((entry) => existsSync(entry)).join(',');
 }
 
+function threadArguments(settings: readonly string[], testJvmArgs: readonly string[]): string[] {
+  if (settings.includes('--threads')) {
+    return [];
+  }
+  const at = settings.indexOf('--jvmArgs');
+  const declared = at === -1 ? [] : (settings[at + 1] ?? '').split(',');
+  return ['--threads', String(mutationThreads(toolSlots(), [...declared, ...testJvmArgs]))];
+}
+
 function pitArguments(options: PitOptions, { pitDir, targets }: PitRun): string[] {
   const { module, classpaths, configs, history, isArchunit } = options;
   const pitConfig = fieldOf(fieldOf(configs, 'pit'), 'arguments');
@@ -100,7 +109,7 @@ function pitArguments(options: PitOptions, { pitDir, targets }: PitRun): string[
     ...['--mutableCodePaths', module.outputDirectory],
     ...['--outputFormats', 'XML', '--timestampedReports', OFF],
     ...settings,
-    ...(settings.includes('--threads') ? [] : ['--threads', String(mutationThreads())]),
+    ...threadArguments(settings, module.testJvmArgs),
     ...['--failWhenNoMutations', OFF, '--verbose', OFF],
     ...pitArgLine(pitDir, module.testJvmArgs),
     ...pitHistoryArguments(history, module.buildDirectory),

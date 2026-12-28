@@ -110,8 +110,9 @@ changed test uses, matched by identity, so the base runs PIT only when a test ch
 ## Java and Kotlin mutators
 
 Every PIT run uses one thread per tool slot, at least 2, and its minions compile with the fast
-compiler only (`-XX:TieredStopAtLevel=1`): a minion does not live long enough to repay the optimising
-one. A Gradle build that runs its projects in parallel shares the threads between its PIT tasks. A
+compiler only (`-XX:TieredStopAtLevel=1`, with the usual 240 MB of code cache): a minion does not live long
+enough to repay the optimising one. A test heap limit (`-Xmx`) lowers the threads until the minion heaps fit in
+three quarters of the memory, again never below 2. A Gradle build that runs its projects in parallel shares the threads between its PIT tasks. A
 thread count the build declares replaces nitpicker's when `"project"` comes first in
 `tools.pit.precedence`.
 

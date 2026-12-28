@@ -8,6 +8,8 @@ import { temporaryProjectMaker } from '../../../../core/test-support/temporary-r
 import { mavenModule } from '../test-support/maven-module.mts';
 
 const tree = temporaryProjectMaker('nitpicker-maven-pit-');
+const MINION_FLAGS = '-XX:TieredStopAtLevel=1,-XX:ReservedCodeCacheSize=240m';
+const GIB = 1024 ** 3;
 
 function pitTokens(configs: unknown): string[] {
   const root = tree({ 'classes/demo/A.class': '', 'test-classes/demo/ATest.class': '' });
@@ -38,11 +40,11 @@ function valuesOf(tokens: readonly string[], option: string): (string | undefine
 }
 
 describe('the speed settings of a PIT run', () => {
-  it('runs a thread per core and only the fast compiler in the minions', () => {
+  it('runs a thread per tool slot and only the fast compiler in the minions', () => {
     const tokens = pitTokens({});
 
     expect(valuesOf(tokens, '--threads')).toEqual([String(mutationThreads())]);
-    expect(valuesOf(tokens, '--jvmArgs')).toEqual(['-XX:TieredStopAtLevel=1']);
+    expect(valuesOf(tokens, '--jvmArgs')).toEqual([MINION_FLAGS]);
   });
 
   it('keeps the thread count the build declares', () => {
@@ -59,5 +61,17 @@ describe('mutationThreads', () => {
     [8, 8],
   ])('with %i tool slots is %i', (slots, threads) => {
     expect(mutationThreads(slots)).toBe(threads);
+  });
+
+  it.each([
+    [['-Xmx4g'], 3],
+    [['-Xmx1g', '-Xmx6g'], 2],
+    [['-Xmx2048m'], 6],
+    [['-Xmx1048576k'], 8],
+    [['-Xmx1073741824'], 8],
+    [['-Xmx64g'], 2],
+    [['-Xss1m'], 8],
+  ])('keeps the minion heaps of %j inside three quarters of the memory', (jvmArgs, threads) => {
+    expect(mutationThreads(8, jvmArgs, 16 * GIB)).toBe(threads);
   });
 });

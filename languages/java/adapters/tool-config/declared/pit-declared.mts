@@ -11,7 +11,7 @@ import {
 } from './declared-build.mts';
 import { textOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { largest } from '../../../../../shared/lists/items.mjs';
-import { SHORT_RUN_COMPILER } from '../../../maven/parallel/slots/tool-slots.mts';
+import { MINION_FLAGS } from '../../../maven/parallel/slots/tool-slots.mts';
 import type {
   ChoiceContext,
   DeclaredBuild,
@@ -244,7 +244,7 @@ export function pitArguments(layers: PitLayers): string[] {
   const lists = {
     ...layers.lists,
     avoidCallsTo: [...LOGGING_CLASSES, ...textsOf(layers.lists['avoidCallsTo'])],
-    [JVM_ARGS]: [SHORT_RUN_COMPILER, ...textsOf(layers.lists[JVM_ARGS])],
+    [JVM_ARGS]: [...MINION_FLAGS, ...textsOf(layers.lists[JVM_ARGS])],
   };
   return [
     ...(layers.threads === undefined ? [] : ['--threads', String(layers.threads)]),
@@ -258,7 +258,7 @@ export function pitArguments(layers: PitLayers): string[] {
 }
 
 export function nitpickerPitArguments(): string[] {
-  return ['--mutators', readPitMutators().join(','), '--jvmArgs', SHORT_RUN_COMPILER];
+  return ['--mutators', readPitMutators().join(','), '--jvmArgs', MINION_FLAGS.join(',')];
 }
 
 function pitChoice(build: DeclaredBuild, { layers }: ChoiceContext): ToolChoice {

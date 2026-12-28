@@ -87,7 +87,7 @@ describe('the PIT settings each precedence runs with', () => {
     { setting: 'targetClasses', value: ['com.example.*'], file: 'build.gradle' },
   ];
   const DEFAULTS = readPitMutators().join(',');
-  const FAST = '-XX:TieredStopAtLevel=1';
+  const FAST = '-XX:TieredStopAtLevel=1,-XX:ReservedCodeCacheSize=240m';
   const logging =
     'java.util.logging,org.apache.log4j,org.apache.logging.log4j,org.slf4j,org.apache.commons.logging,org.jboss.logging';
 
@@ -262,7 +262,7 @@ describe('PIT values the build writes another way', () => {
         'org.jboss.logging',
       ].join(','),
       '--jvmArgs',
-      '-XX:TieredStopAtLevel=1',
+      '-XX:TieredStopAtLevel=1,-XX:ReservedCodeCacheSize=240m',
     ]);
     expect(() => choose({})).toThrow('"tools.pit.precedence" lists "project" but PIT settings');
   });
