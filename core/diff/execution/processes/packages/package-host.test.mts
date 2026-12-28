@@ -23,11 +23,12 @@ beforeEach(async () => {
   writeFileSync(
     path.join(root, 'probe.mjs'),
     `
-import { writeFileSync } from 'node:fs';
+import { renameSync, writeFileSync } from 'node:fs';
 let calls = 0;
 export async function hostedRun(args, output, env) {
   if (env.HANG) {
-    writeFileSync(env.HANG, String(process.pid));
+    writeFileSync(env.HANG + '.tmp', String(process.pid));
+    renameSync(env.HANG + '.tmp', env.HANG);
     await new Promise(() => setInterval(() => {}, 1000));
   }
   if (env.REFUSE && process.cwd().endsWith('second') && calls) {
@@ -41,7 +42,7 @@ export async function hostedRun(args, output, env) {
   return Number(env.STATUS ?? 0);
 }`,
   );
-  hosts = await startRunHosts({}, undefined, 1, true);
+  hosts = await startRunHosts({}, { checks: 'parallel' });
 });
 
 afterEach(async () => {
@@ -120,6 +121,7 @@ it('terminates a running check on cancellation', async () => {
   stop.abort();
   await expect(running).rejects.toThrow('stopped');
   const pid = Number(readFileSync(file, 'utf8'));
+  expect(pid).toBeGreaterThan(0);
   await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 5000 });
 });
 
@@ -130,7 +132,7 @@ it('keeps the analyzer deadline when the host hangs', async () => {
 
 it('withdraws a queued check at its deadline and releases the occupied slot on abort', async () => {
   await hosts.close();
-  hosts = await startRunHosts({ NITPICKER_MAX_PARALLEL: '1' }, undefined, 2, true);
+  hosts = await startRunHosts({ NITPICKER_MAX_PARALLEL: '2' }, { workers: 2, checks: 'single' });
   const stop = new AbortController();
   const file = path.join(root, 'pid');
   const running = executeAnalyzerTask(probe('first', 'coupling', { HANG: file }), {
@@ -146,7 +148,7 @@ it('withdraws a queued check at its deadline and releases the occupied slot on a
 
 it('limits idle package hosts to analyzer parallelism', async () => {
   await hosts.close();
-  hosts = await startRunHosts({ NITPICKER_MAX_PARALLEL: '2' }, undefined, 2, true);
+  hosts = await startRunHosts({ NITPICKER_MAX_PARALLEL: '2' }, { workers: 2, checks: 'parallel' });
   const options = (limit: number) => ({ NODE_OPTIONS: `--stack-trace-limit=${String(limit)}` });
   const [first] = await answer('first', 'coupling', options(1));
   const [second] = await answer('first', 'coupling', options(2));
@@ -160,7 +162,7 @@ it('returns the idle lease when the next task needs the whole budget', async () 
   await hosts.close();
   const broker = await startMemoryBroker(512);
   try {
-    hosts = await startRunHosts({}, broker.idle, 1, true);
+    hosts = await startRunHosts({}, { memory: broker.idle, checks: 'parallel' });
     const [pid] = await answer('first', 'duplicates');
     expect(idleHostCount()).toBe(1);
     const release = await broker.resident?.acquire(512);
@@ -178,7 +180,7 @@ it('drops the idle host when the run has no memory left', async () => {
   const release = await broker.resident?.acquire(256);
   try {
     expect(broker.idle).toBeDefined();
-    hosts = await startRunHosts({}, broker.idle, 1, true);
+    hosts = await startRunHosts({}, { memory: broker.idle, checks: 'parallel' });
     await answer('first', 'duplicates');
     await vi.waitFor(() => expect(idleHostCount()).toBe(0), { timeout: 5000 });
   } finally {

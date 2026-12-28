@@ -1,3 +1,4 @@
+import type { PackageChecks } from '../capacity.mts';
 import { createWeightedSemaphore, type Semaphore } from '../../../../diff/execution/capacity.mts';
 import { SHARE_CHECKS } from '../../../../diff/execution/processes/packages/package-host.mts';
 import type { Keeping } from '../../../../diff/execution/processes/idle-hosts.mts';
@@ -27,6 +28,12 @@ import {
 export type RunHosts = {
   readonly environment: Readonly<Record<string, string>>;
   readonly close: () => Promise<void>;
+};
+
+type HostOptions = {
+  readonly memory?: Keeping['memory'];
+  readonly workers?: number;
+  readonly checks?: PackageChecks;
 };
 
 type Pools = {
@@ -186,18 +193,17 @@ async function closeAll(
  */
 export async function startRunHosts(
   environment: Environment,
-  memory?: Keeping['memory'],
-  workers = 0,
-  shareChecks = false,
+  { memory, workers = 1, checks = 'local' }: HostOptions = {},
 ): Promise<RunHosts> {
   if (environment[RUN_HOSTS_VARIABLE] === SWITCH_OFF) {
     return NO_HOSTS;
   }
   const parallel = resolveMaxParallel(environment);
+  const slots = checks === 'single' ? 1 : parallel;
   const pools: Pools = {
-    checks: { maxIdle: parallel, lingerMs: IDLE_EXIT_MS, memory },
+    checks: { maxIdle: slots, lingerMs: IDLE_EXIT_MS, memory },
     tools: { maxIdle: parallel * Math.max(1, workers), lingerMs: IDLE_EXIT_MS, memory },
-    slots: createWeightedSemaphore(parallel),
+    slots: createWeightedSemaphore(slots),
   };
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
@@ -211,7 +217,10 @@ export async function startRunHosts(
   }
   server.unref();
   return {
-    environment: { [RUN_HOSTS_VARIABLE]: chosen.address, [SHARE_CHECKS]: shareChecks ? '1' : '0' },
+    environment: {
+      [RUN_HOSTS_VARIABLE]: chosen.address,
+      [SHARE_CHECKS]: checks === 'local' ? '0' : '1',
+    },
     close: () => closeAll(server, sockets, chosen.folder, pools),
   };
 }
