@@ -64,6 +64,18 @@ describe('selectByLabels', () => {
     ]);
   });
 
+  it('keeps the Go race detector for bug checks without starting tests in other presets', () => {
+    const race = { tool: 'race', analyzers: { go: ['go'] }, labels: ['bug'] };
+    const request = { analyzerNames: [], labelNames: ['bug'], entries: [race] };
+
+    const go = selectByLabels([analyzer('go'), analyzer('mutation')], { ...request, preset: 'go' });
+    const java = selectByLabels([analyzer('java')], { ...request, preset: 'java' });
+
+    expect(go.analyzers[0]?.quick).toBeUndefined();
+    expect(go.skipped).toEqual(['mutation']);
+    expect(java.analyzers[0]?.quick).toBe(true);
+  });
+
   it('runs a JVM build in quick mode when no test-run rule matches', () => {
     const java = [analyzer('java')];
     const request = { analyzerNames: [], preset: 'java', entries };

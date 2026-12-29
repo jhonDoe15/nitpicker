@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SIBLING_IMPORTS_VARIABLE } from '../../../../../../shared/processes/sibling-imports/sibling-imports-folder.mts';
 import { parseJson } from '../../../../../../shared/values/readers.mts';
 import { siblingImportEntries } from './sibling-entries.mts';
 
@@ -61,6 +62,7 @@ function imports(...specifiers: readonly string[]): string {
 }
 
 beforeEach(() => {
+  vi.mocked(spawnSync).mockClear();
   gitAnswers({ status: 128, stdout: '' });
 });
 
@@ -153,5 +155,86 @@ describe('entries imported by sibling workspace packages', () => {
       `src/entry.${ANY}`,
       `src/entry/index.${ANY}`,
     ]);
+  });
+
+  it('run git grep once across all packages when the run folder is shared', () => {
+    const folder = workspaceWith({
+      ...PACKAGES,
+      'packages/core/package.json': { name: '@acme/core' },
+    });
+    const cacheDir = mkdtempSync(path.join(root, 'shared-'));
+    const environment = { [SIBLING_IMPORTS_VARIABLE]: cacheDir };
+    gitAnswers({
+      status: 0,
+      stdout: [
+        `apps/web/page.ts\0import '@acme/lib/found';`,
+        `packages/lib/index.ts\0import '@acme/core/helper';`,
+      ].join('\n'),
+    });
+
+    expect(siblingImportEntries(path.join(folder, 'packages/lib'), LAYOUT, environment)).toEqual([
+      `found.${ANY}`,
+      `found/index.${ANY}`,
+      `src/found.${ANY}`,
+      `src/found/index.${ANY}`,
+    ]);
+    expect(siblingImportEntries(path.join(folder, 'packages/core'), LAYOUT, environment)).toEqual([
+      `helper.${ANY}`,
+      `helper/index.${ANY}`,
+      `src/helper.${ANY}`,
+      `src/helper/index.${ANY}`,
+    ]);
+    expect(siblingImportEntries(path.join(folder, 'apps/web'), LAYOUT, environment)).toEqual([]);
+    expect(vi.mocked(spawnSync)).toHaveBeenCalledTimes(1);
+    const [, gitArgs] = vi.mocked(spawnSync).mock.calls[0] ?? [];
+    expect(gitArgs).toEqual([
+      '--literal-pathspecs',
+      'grep',
+      '--no-color',
+      '--no-full-name',
+      '-I',
+      '-z',
+      '-F',
+      '-f',
+      expect.any(String),
+      '--',
+      'apps/web',
+      'packages/core',
+      'packages/lib',
+    ]);
+  });
+
+  it('fall back to scanning files when git fails even with a shared run folder', () => {
+    const folder = workspaceWith({
+      ...PACKAGES,
+      'apps/web/page.ts': imports('@acme/lib/fallback'),
+    });
+    const cacheDir = mkdtempSync(path.join(root, 'shared-fail-'));
+
+    expect(
+      siblingImportEntries(path.join(folder, 'packages/lib'), LAYOUT, {
+        [SIBLING_IMPORTS_VARIABLE]: cacheDir,
+      }),
+    ).toEqual([
+      `fallback.${ANY}`,
+      `fallback/index.${ANY}`,
+      `src/fallback.${ANY}`,
+      `src/fallback/index.${ANY}`,
+    ]);
+  });
+
+  it('return no entries when a cached workspace file has no entry for the package', () => {
+    const folder = workspaceWith(PACKAGES);
+    const cacheDir = mkdtempSync(path.join(root, 'shared-empty-'));
+    const environment = { [SIBLING_IMPORTS_VARIABLE]: cacheDir };
+    gitAnswers({ status: 0, stdout: '' });
+
+    siblingImportEntries(path.join(folder, 'packages/lib'), LAYOUT, environment);
+    const [cacheFile = ''] = readdirSync(cacheDir).filter((name) => name.endsWith('.json'));
+    writeFileSync(path.join(cacheDir, cacheFile), JSON.stringify({ format: 1, entries: {} }));
+
+    expect(siblingImportEntries(path.join(folder, 'packages/lib'), LAYOUT, environment)).toEqual(
+      [],
+    );
   });
 });

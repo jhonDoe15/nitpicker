@@ -275,3 +275,70 @@ fn files_shown_alike_are_checked_each_by_their_own_text() {
     );
     std::fs::remove_dir_all(&out).expect("removed");
 }
+
+#[test]
+fn shared_xpath_rules_keep_each_modules_include_and_exclude_scopes() {
+    let out = scratch("per-module-scopes");
+    let main_dir = out.join("mod-a").join("src").join("main");
+    let test_dir = out.join("mod-a").join("src").join("test");
+    std::fs::create_dir_all(&main_dir).expect("main");
+    std::fs::create_dir_all(&test_dir).expect("test");
+    std::fs::write(main_dir.join("MainA.java"), "class MainA {}\n").expect("main source");
+    std::fs::write(test_dir.join("TestA.java"), "class TestA {}\n").expect("test source");
+    let test_pattern = format!(
+        "{}.*",
+        regex::escape(&format!("{}{}", text(&test_dir), std::path::MAIN_SEPARATOR))
+    );
+    let rules_exclude_test = out.join("exclude-test.json");
+    let rules_include_test = out.join("include-test.json");
+    let rule = |include: &[&str], exclude: &[&str]| {
+        json!([{
+            "name": "AnyClass",
+            "xpath": "//ClassDeclaration",
+            "message": "class",
+            "port": "",
+            "suppress": "",
+            "properties": {},
+            "include": include,
+            "exclude": exclude,
+            "vouch": false
+        }])
+        .to_string()
+    };
+    std::fs::write(&rules_exclude_test, rule(&[], &[&test_pattern])).expect("rules 1");
+    std::fs::write(&rules_include_test, rule(&[&test_pattern], &[".*"])).expect("rules 2");
+    let root = text(&out.join("mod-a"));
+    let ran = module(
+        &out,
+        &[
+            family(
+                "main-only",
+                &words(&[
+                    &root,
+                    "--rules",
+                    "_XPath",
+                    "--xpath-rules",
+                    &text(&rules_exclude_test),
+                    "--out",
+                    &text(&out.join("main-only.json")),
+                ]),
+            ),
+            family(
+                "test-only",
+                &words(&[
+                    &root,
+                    "--rules",
+                    "_XPath",
+                    "--xpath-rules",
+                    &text(&rules_include_test),
+                    "--out",
+                    &text(&out.join("test-only.json")),
+                ]),
+            ),
+        ],
+    );
+    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+    assert_eq!(found(&out, "main-only.json"), vec!["MainA.java:1 AnyClass".to_string()]);
+    assert_eq!(found(&out, "test-only.json"), vec!["TestA.java:1 AnyClass".to_string()]);
+    let _ = std::fs::remove_dir_all(out);
+}

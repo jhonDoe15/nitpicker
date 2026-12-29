@@ -140,6 +140,12 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   multi-project fixture, a second run after a one-file edit took 20.8 s with the cache against
   21.7 s without (median of 3): most of that time is in the analyzers, so the gain grows with the
   number of unchanged modules and with compile time, Kotlin in particular.
+- **Quick Gradle runs.** For Java and Kotlin, `--quick` puts `-XX:TieredStopAtLevel=1` first in
+  `JAVA_TOOL_OPTIONS` for Gradle, including daemon pre-start and child JVMs. HotSpot spends less
+  time optimizing code that runs briefly. For long builds, set `-XX:TieredStopAtLevel=4` in
+  `JAVA_TOOL_OPTIONS` to restore all tiers. Full runs add no flag. A reused daemon keeps its
+  original compiler settings, even for later builds outside nitpicker. Run `./gradlew --stop`
+  before switching if you need the new setting to take effect immediately.
 - **Gradle task state.** In a temporary checkout nitpicker's own tasks and the Checkstyle tasks do
   not track state: the checkout is new on every run, so Gradle would fingerprint their inputs,
   keep the file records in the daemon's memory and never read them again. Compilation and the

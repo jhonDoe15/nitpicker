@@ -10,6 +10,10 @@ import { tracedWorktrees } from '../../test-support/git-trace.mts';
 const { repository, run, temporaryRoot } = useMonorepoFixtures();
 const HEAD_WORKTREE = /built-in: git worktree add --detach \S+\/head [0-9a-f]{40}$/u;
 
+function emptyCache(): Record<string, string> {
+  return { XDG_CACHE_HOME: temporaryRoot('nitpicker-shared-head-cache-') };
+}
+
 afterEach(() => {
   vi.unstubAllEnvs();
 });
@@ -39,7 +43,10 @@ describe('one head worktree for the projects of a monorepo run', () => {
     const alone = await run(root, ['--all', '--project', 'web'], { withoutBase: true });
     const headWorktrees = traced();
 
-    const shared = await run(root, ['--all', '--jobs', '1'], { withoutBase: true });
+    const shared = await run(root, ['--all', '--jobs', '1'], {
+      withoutBase: true,
+      environment: emptyCache(),
+    });
 
     expect(headWorktrees()).toHaveLength(1);
     expect(shared.json('web/findings.json')).toEqual(alone.json('web/findings.json'));
@@ -53,7 +60,7 @@ describe('one head worktree for the projects of a monorepo run', () => {
     const alone = await run(root, ['--project', 'web']);
     const headWorktrees = traced();
 
-    const shared = await run(root, ['--jobs', '1']);
+    const shared = await run(root, ['--jobs', '1'], { environment: emptyCache() });
 
     expect(headWorktrees()).toHaveLength(1);
     expect(shared.exitCode).toBe(1);

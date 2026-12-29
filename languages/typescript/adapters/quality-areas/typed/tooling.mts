@@ -9,7 +9,6 @@ export {
   relativeProjectPath,
   runDependencyCruiser,
   runNodeTool,
-  spawnNodeTool,
 } from '../runners/tool-process/tooling.mts';
 
 export type PolicyFunction = (...values: readonly unknown[]) => unknown;

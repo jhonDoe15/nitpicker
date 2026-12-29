@@ -54,6 +54,7 @@ export type CargoTarget = {
 };
 
 export type CargoPackage = {
+  readonly dependencyFree?: boolean;
   readonly name: string;
   readonly manifestPath: string;
   readonly edition: string;

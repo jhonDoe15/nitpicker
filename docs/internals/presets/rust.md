@@ -16,7 +16,10 @@ Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project)
 - `<hash>/<folder>.<part>.lock`: held while an analyzer part of one run is in that folder. The clippy build of a
   workspace takes no lock: Cargo has its own. Cargo takes a member for fresh by file times, so a run that waited for
   another checkout to build would get that one's diagnostics. It also compares Clippy's arguments, for members only,
-  so `--cfg nitpicker_checkout` with the SHA-256 of the checkout's workspace folder builds the members again and keeps the dependencies.
+  so `--cfg nitpicker_checkout` with the SHA-256 of the checkout's workspace folder keeps different checkouts (such as
+  `base` vs `head`, or overlapping `head-2` slots) apart while keeping dependencies shared. Because full head checkouts
+  reuse the same path across runs (`core/diff/git/head-checkout/`), `--cfg nitpicker_checkout` stays stable on repeated
+  head runs so unchanged workspace members are not rebuilt.
 - `<hash>/tests.rust-test-build.lock`: held by one crate of one snapshot from `cargo llvm-cov clean --workspace`,
   which removes what the last one built of the workspace, to the coverage report, which reads every object file and
   every count in the folder (`languages/rust/adapters/tests/shared/`). After a tenth of its time limit, or on a disk
@@ -24,7 +27,17 @@ Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project)
 - `<hash>/head/mutants-target`: the Cargo target folder of `cargo mutants`. Cargo takes a member of another copy for
   fresh by its file times, which a copy may keep (cargo-mutants 27 sets new ones on Linux), so `cargo clean --workspace` runs first, and a Cargo without that option gets an empty
   folder. `CARGO_BUILD_BUILD_DIR` is set too, so that the clean-up never
-  reaches a `build-dir` of the project. With `CARGO_MUTANTS_JOBS` each copy builds in a folder of its own.
+  reaches a `build-dir` of the project.
+  An explicit `CARGO_MUTANTS_JOBS` leaves the build folders to cargo-mutants and skips job selection.
+  Automatic parallelism needs four available cores, or two for a single crate whose Cargo metadata reports
+  an empty dependency list. Even build and test dependencies can make a second cold build expensive. Missing
+  dependency data keeps the four-core minimum. Below the minimum, or with `CARGO_BUILD_BUILD_DIR` or
+  `CARGO_BUILD_TARGET_DIR` set, the adapter uses the kept build without listing.
+  Otherwise it counts up to 100 lines of `cargo mutants --list` with the run's package and diff filters.
+  An empty list skips testing without cleaning the kept build. A failed listing or fewer than 100 mutants
+  keeps one job. At 100 mutants it starts two jobs, with `CARGO_TARGET_DIR` and `CARGO_BUILD_BUILD_DIR` set to the relative
+  `target`, so each copy builds in its own folder whatever a Cargo config file names. These cutoffs are heuristics
+  (#7072, #7087). On four cores a second cold build cost time at 23 mutants and paid off at 365 and 574.
 - `<build>-members.json` beside `tests/llvm-cov-target` and `mutants-target`: the packages the last build knew. The
   clean-up knows the current ones only, so when one is gone, or the file cannot be read, the whole build is removed.
   Its `tmp` and `<triple>/tmp` (`CARGO_TARGET_TMPDIR`) are removed before each build.
@@ -39,7 +52,10 @@ A monorepo run names its selected projects and itself in `NITPICKER_RUN_PROJECTS
 (`languages/rust/adapters/lint/shared/`): `cargo tree` puts together the crates that
 get the same features in one build as alone on the workspace crates they build on and on the direct dependencies of
 those, so the same code is linted either way, and one `cargo clippy -p ...` run in the
-workspace folder serves a group. Its output, like that of `cargo tree`, is kept for the run in
+workspace folder serves a group. Workers skip busy single-crate queries until they have tried the other crates,
+then wait for the remaining results. They group crates in the same order regardless of which worker finished first.
+Two different feature lists for the same dependency rule out a group immediately. Otherwise Cargo still checks
+the combined selection. Clippy output, like that of `cargo tree`, is kept for the run in
 `<hash>/checks/nitpicker-shared-runs`. A crate is checked alone when it has its own `.cargo/config` or
 toolchain file or lies outside the workspace folder, or when the shared run did not say it finished all the crate
 needs: a unit of the crate, the library or build script of a workspace crate it builds on, or any package outside

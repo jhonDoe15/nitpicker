@@ -37,11 +37,13 @@ function progressReporter(
 export function runScheduler(
   tasks: readonly object[],
   headPolicyFile: unknown,
-  { progress }: Partial<RunTaskOptions> = {},
+  { progress, environment: runEnvironment }: Partial<RunTaskOptions> = {},
 ): Promise<GraphResult> {
   return withSharedBuildDirectory((sharedEnvironment) => {
+    const cacheHome = runEnvironment?.['XDG_CACHE_HOME'];
     const environment: NodeJS.ProcessEnv = {
       ...process.env,
+      ...(cacheHome === undefined ? {} : { XDG_CACHE_HOME: cacheHome }),
       ...(headPolicyFile === undefined ? {} : headPolicyEnvironment(textOf(headPolicyFile))),
       ...sharedEnvironment,
     };

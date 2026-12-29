@@ -104,6 +104,12 @@ const CHECKS = [
     unchecked: 'Requests to a route that does not exist or refuses the method',
     reads: SCRIPTS,
   },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.skippedMonth,
+    label: 'the check for months added to a day that the next month does not have',
+    unchecked: 'Months added to a day that the next month does not have',
+    reads: SCRIPTS,
+  },
 ];
 
 export function scriptCheckFindings(

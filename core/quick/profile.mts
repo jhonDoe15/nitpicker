@@ -17,6 +17,7 @@ const QUICK_SKIPPED_ANALYZERS = ['coverage', 'crap', 'mutation', 'rust-tests', '
 const JVM_SKIPPED_TOOLS = ['tests', 'jacoco', 'crap', 'pit', 'test-runtime'];
 
 const QUICK_SKIPPED_TOOLS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['go', ['tests', 'race', 'slow-test', 'test-console', 'coverage', 'crap']],
   ['python', ['tests', 'coverage', 'crap', 'test-runtime']],
   ['java', JVM_SKIPPED_TOOLS],
   ['kotlin', JVM_SKIPPED_TOOLS],

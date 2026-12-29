@@ -175,10 +175,7 @@ export function mutationRunnerConfig({
   sourceConfig,
 }: RunnerRequest & { readonly sourceConfig: StrykerConfig }): StrykerConfig {
   const { vitest, ...withoutVitest } = sourceConfig;
-  const plugins = [
-    pluginPath(RUNNER_PLUGINS[runner]),
-    pluginPath('@stryker-mutator/typescript-checker'),
-  ];
+  const plugins = [pluginPath(RUNNER_PLUGINS[runner])];
   if (runner === 'vitest') {
     return { ...withoutVitest, vitest, plugins };
   }

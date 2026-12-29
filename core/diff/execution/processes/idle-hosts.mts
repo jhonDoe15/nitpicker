@@ -2,6 +2,7 @@ import type { ImmediateLease, Release } from '../../../../shared/processes/memor
 
 export type IdleHost = {
   readonly key: string;
+  readonly pool?: Keeping | undefined;
   readonly doneWork: ReadonlySet<string>;
   readonly idleExitMs: number;
   readonly residentMegabytes: () => number;
@@ -63,10 +64,10 @@ function expireAfter(entry: Entry, delayMs: number): void {
 }
 
 function startExpiry(entry: Entry): void {
-  const { keeping } = state;
+  const keeping = entry.host.pool ?? state.keeping;
   if (keeping === undefined) {
     expireAfter(entry, entry.host.idleExitMs);
-  } else if (!state.inJob) {
+  } else if (entry.host.pool !== undefined || !state.inJob) {
     expireAfter(entry, Math.max(keeping.lingerMs, entry.host.idleExitMs));
   }
 }
@@ -115,16 +116,21 @@ async function holdResident(entry: Entry, memory: ImmediateLease): Promise<void>
   }
 }
 
-function makeRoom(maxIdle: number): void {
-  for (const oldest of shelf.slice(0, Math.max(0, shelf.length - maxIdle + 1))) {
+function inPool(pool: Keeping | undefined): Entry[] {
+  return shelf.filter(({ host }) => host.pool === pool);
+}
+
+function makeRoom(maxIdle: number, pool?: Keeping): void {
+  const entries = inPool(pool);
+  for (const oldest of entries.slice(0, Math.max(0, entries.length - maxIdle + 1))) {
     discard(oldest);
   }
 }
 
 export function shelveHost(host: IdleHost): void {
-  const { keeping } = state;
+  const keeping = host.pool ?? state.keeping;
   if (keeping !== undefined) {
-    makeRoom(keeping.maxIdle);
+    makeRoom(keeping.maxIdle, host.pool);
   }
   if (keeping !== undefined && keeping.maxIdle < 1) {
     host.end();
@@ -143,8 +149,8 @@ export function shelveHost(host: IdleHost): void {
  * Takes an idle host with `key`, if any: the one that went idle first among those that have done `work`,
  * or among all when none has.
  */
-export function takeIdleHost(key: string, work: string): IdleHost | undefined {
-  const fitting = shelf.filter(({ host }) => host.key === key);
+export function takeIdleHost(key: string, work: string, pool?: Keeping): IdleHost | undefined {
+  const fitting = shelf.filter(({ host }) => host.pool === pool && host.key === key);
   const entry = fitting.find(({ host }) => host.doneWork.has(work)) ?? fitting[0];
   if (entry === undefined) {
     return undefined;
@@ -165,9 +171,8 @@ export function idleHostCount(): number {
   return shelf.length;
 }
 
-/** Ends every idle host, so a pool that outlives its tasks stops at once. */
-export function endIdleHosts(): void {
-  for (const entry of [...shelf]) {
+export function endIdleHosts(pool?: Keeping): void {
+  for (const entry of inPool(pool)) {
     discard(entry);
   }
 }
@@ -183,7 +188,7 @@ export function keepIdleHosts(keeping: Keeping | undefined): void {
 /** While a job runs its idle hosts wait for it. */
 export function startJob(): void {
   state.inJob = true;
-  for (const entry of shelf) {
+  for (const entry of inPool(undefined)) {
     stopTimer(entry);
   }
 }
@@ -191,7 +196,7 @@ export function startJob(): void {
 /** After a job its idle hosts stay `lingerMs` for the next one. */
 export function endJob(): void {
   state.inJob = false;
-  for (const entry of shelf) {
+  for (const entry of inPool(undefined)) {
     startExpiry(entry);
   }
 }

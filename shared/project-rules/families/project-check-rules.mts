@@ -18,6 +18,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   unroundedCents: 'unrounded-cents',
   ignoredFalsyValue: 'ignored-falsy-value',
   paymentAmountFromRequest: 'payment-amount-from-request',
+  skippedMonth: 'skipped-month',
 };
 
 const SCRIPTS = {
@@ -109,6 +110,12 @@ function changedValueRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEn
       ...IN_SCRIPTS,
       limit:
         'report-only: a `0`, `false` or empty text that a caller can mean and that a truthiness test or `||` treats as not given, so a change or a filter is skipped, the old value or a default is used, or the request is refused; a test for the missing value, fields where the empty value means nothing, numbers and flags that arrive as text, and code that does not show what the field is are left alone',
+    },
+    {
+      id: ids.skippedMonth,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a date moved by months with `setMonth` or `new Date(y, m + 1, d)` that can start on the 29th, 30th or 31st, where the month is read from the result, the day is set afterwards, a calendar view moves, it is a due, renewal or expiry date, or a helper that adds months does it; a day known to be 1 to 28, a result that is checked or corrected, rough limits such as "a month ago", whole years, dates that are shown whole and not otherwise used by these, and code that does not show enough are left alone',
     },
   ];
 }

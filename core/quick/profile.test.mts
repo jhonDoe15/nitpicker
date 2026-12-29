@@ -75,6 +75,22 @@ describe('quick profile analyzer selection per preset', () => {
     ]);
   });
 
+  it('keeps the Go static checks and lists the checks that need a test run', () => {
+    const { analyzers, quick } = quickRun('go');
+
+    expect(analyzers.map(({ name }) => name)).toEqual(['go', 'repository-hygiene']);
+    expect(analyzers[0]?.quick).toBe(true);
+    expect(fieldOf(quick, 'skipped')).toEqual([
+      'mutation',
+      'tests',
+      'race',
+      'slow-test',
+      'test-console',
+      'coverage',
+      'crap',
+    ]);
+  });
+
   it('drops the Rust analyzers that run the tests', () => {
     const { analyzers, quick } = quickRun('rust');
 

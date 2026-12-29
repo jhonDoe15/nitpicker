@@ -20,11 +20,9 @@ export default {
     ...testSupportGlobs.map((glob) => `!${glob}`),
     ...testGlobs.map((glob) => `!${glob}`),
   ],
-  plugins: ['@stryker-mutator/vitest-runner', '@stryker-mutator/typescript-checker'].map((name) =>
-    fileURLToPath(import.meta.resolve(name)),
-  ),
+  plugins: [fileURLToPath(import.meta.resolve('@stryker-mutator/vitest-runner'))],
   testRunner: 'vitest',
-  checkers: ['typescript'],
+  checkers: [],
   tsconfigFile: 'tsconfig.stryker.json',
   disableTypeChecks: false,
   coverageAnalysis: 'perTest',

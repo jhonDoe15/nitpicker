@@ -607,6 +607,8 @@
                         "structure/unrounded-cents",
                         "ignored-falsy-value",
                         "structure/ignored-falsy-value",
+                        "skipped-month",
+                        "structure/skipped-month",
                         "payment-amount-from-request",
                         "structure/payment-amount-from-request"
                       ]
@@ -1882,6 +1884,7 @@
                     "skipped-request-validation",
                     "unrounded-cents",
                     "ignored-falsy-value",
+                    "skipped-month",
                     "payment-amount-from-request"
                   ]
                 }
@@ -2202,6 +2205,7 @@
                     "skipped-request-validation",
                     "unrounded-cents",
                     "ignored-falsy-value",
+                    "skipped-month",
                     "payment-amount-from-request"
                   ]
                 }
@@ -2381,6 +2385,8 @@
                           "structure/unrounded-cents",
                           "ignored-falsy-value",
                           "structure/ignored-falsy-value",
+                          "skipped-month",
+                          "structure/skipped-month",
                           "payment-amount-from-request",
                           "structure/payment-amount-from-request"
                         ]
@@ -2821,6 +2827,8 @@
                           "structure/unrounded-cents",
                           "ignored-falsy-value",
                           "structure/ignored-falsy-value",
+                          "skipped-month",
+                          "structure/skipped-month",
                           "payment-amount-from-request",
                           "structure/payment-amount-from-request"
                         ]
@@ -4414,6 +4422,8 @@
         "structure/unrounded-cents",
         "ignored-falsy-value",
         "structure/ignored-falsy-value",
+        "skipped-month",
+        "structure/skipped-month",
         "payment-amount-from-request",
         "structure/payment-amount-from-request"
       ]

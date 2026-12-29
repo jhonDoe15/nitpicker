@@ -1,6 +1,9 @@
 //! Finds the function of the project that a call runs: in the same file, through imports, or as the method of a class.
+mod asked;
 mod outline;
 mod stopping;
+
+pub use asked::Asked;
 
 use crate::typescript::failures::calls::Called;
 use crate::typescript::failures::calls::view::{View, member_name, view};

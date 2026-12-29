@@ -43,6 +43,18 @@ describe('captureWorkingTree', () => {
       expect(fixtureGit(repository.root, ['show', `${capturedSha}:a.txt`])).toBe('new\n');
     },
   );
+
+  it('produces the same commit SHA for an unchanged dirty working tree', () => {
+    const repository = createGitRepository({ 'a.txt': 'old\n' });
+    const headSha = fixtureGit(repository.root, ['rev-parse', 'HEAD']).trim();
+    writeFileSync(path.join(repository.root, 'a.txt'), 'dirty\n');
+
+    const first = captureWorkingTree(repository.root, headSha);
+    const second = captureWorkingTree(repository.root, headSha);
+
+    expect(first).not.toBe(headSha);
+    expect(second).toBe(first);
+  });
 });
 
 describe('resolveComparison', () => {

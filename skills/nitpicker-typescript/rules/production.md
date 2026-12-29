@@ -137,6 +137,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   (`structure/no-imported-state-change`, report-only).
 - A price becomes whole cents with `Math.round(price * 100)`, never with `Math.floor`, `parseInt` or `| 0` and never
   unrounded in a payment request, a stored value or a comparison (`structure/unrounded-cents`, report-only).
+- A date is moved by months only from a day every month has: set the day first, `date.setDate(1)`, or go back to the
+  last day with `date.setDate(0)` when the day has changed (`structure/skipped-month`, report-only).
 - A value a caller sends is tested for being missing, `!== undefined` or `??`, never for being truthy, where `0`,
   `false` or empty text can be meant (`structure/ignored-falsy-value`, report-only).
 - `JSON.parse` of text read from a file, `localStorage`, a response body or a message runs inside `try { ... } catch {

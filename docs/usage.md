@@ -894,8 +894,8 @@ next comparison upload would close the alerts it opened.
 
 `summary.json` always has a `mode` field: `"full"` or `"quick"`. A `--quick` run also adds a `quick`
 object to `summary.json`, a `Quick run: ...` line to the console summary and the same line to
-`report.txt`. `quick.skipped` lists what the run left out (analyzer names for TypeScript and
-JavaScript, the `mutation` analyzer and tool names for Python, tool names for Java and Kotlin): only
+`report.txt`. `quick.skipped` lists what the run left out (analyzer names for TypeScript,
+JavaScript and Rust, analyzer and check names for Go and Python, tool names for Java and Kotlin): only
 checks that this configuration turns on and, with `--analyzer`, that the selected analyzers would
 run, and an empty list when there is nothing to skip. `quick.message` is the line itself, for example
 `Quick run: skipped coverage, test-console, crap, mutation. Run nitpicker without --quick before you finish.`
@@ -1047,8 +1047,9 @@ nitpicker rules [--preset <name>] [--tool <name>] [--label <label>]... [--fixabl
   `test-console` (`test-runtime` stays: it is a static dependency check of the tests); for Python
   they are the `tests`, `coverage`, `crap` and `test-runtime` tools and the `mutation` analyzer; for
   Java and Kotlin the `tests`, `jacoco`, `crap`, `pit` and `test-runtime` tools; for Rust the
-  `rust-tests` and `mutation` analyzers. The ArchUnit rules
-  still run: Gradle compiles the tests and runs only the `nitpickerArchunit` task, and Maven runs
+  `rust-tests` and `mutation` analyzers. Go skips `mutation`, `tests`, `race`, `slow-test`,
+  `test-console`, `coverage` and `crap`. It still checks test imports without running the tests.
+  The ArchUnit rules still run: Gradle compiles the tests and runs only the `nitpickerArchunit` task, and Maven runs
   `test` with `-Dtest` limited to the ArchUnit classes, so no other test runs. Read the printed list
   rather than assuming it: it names only the checks this configuration turns on. The format check and
   the untyped ESLint rule sets (`prettier-format`, `eslint-errors`, `eslint-logging`,
@@ -1234,7 +1235,7 @@ the rules that version reports; in a git checkout of nitpicker they point at `ma
 
 ### Findings cache
 
-The base side of a comparison is cached per analyzer; the head side always runs. The key covers the
+The findings cache stores the base side of a comparison per analyzer. The key covers the
 merge-base commit, project path, analyzer name and version, the analyzer's configuration hash, the
 config-file overrides and the head policy (`exclude`, `layout`, `exceptions`, `thresholds`, `react`, `i18n`, `testConsole`, `protocols`, `history`) with the
 legacy inventory path, so changing any of them is a miss. A content fingerprint of nitpicker's
@@ -1243,7 +1244,7 @@ the key, so changing rules without a version bump also invalidates old findings.
 reports are stored. When the base is reused, the progress line names the local cache directory
 (or the remote cache when there is no local directory); use `--no-cache` to rerun the analysis.
 
-A quick run uses the same cache. The Python, Java and Kotlin analyzers and the custom analyzers
+A quick run uses the same cache. The Go, Python, Java and Kotlin analyzers and the custom analyzers
 produce different output in quick mode, so their quick entries are keyed apart from full ones: a
 quick run never reads a full entry and a full run never reads a quick one. The file-local analyzers
 that a quick run limits to the changed files are keyed by that list of files as well. The Java and
@@ -1255,7 +1256,13 @@ full run's entries; both the base and the head of a quick comparison run the sam
 run also caches its head side, keyed by the git tree of the captured head (the working tree, or the
 index with `--staged`) on top of the merge base, the configuration hash and the head policy: running
 `nitpicker --quick` again on unchanged files reuses every analyzer, and an edit runs the head again.
-A full run always runs its head.
+`nitpicker --all --quick` also reuses findings for the same captured tree, configuration and head
+policy. It keeps whole-project results separate from comparison results because a comparison can
+limit checks to changed files. Its key also covers the installed `node_modules` and `.venv`
+packages and, with `history.coChange`, the head commit. It does not cover other inputs outside the
+tree, such as a newer advisory database, Cargo or Gradle caches, or files a custom analyzer reads.
+Use `--no-cache` to run every selected analyzer again.
+A completed full run leaves no head findings for the next run to reuse.
 
 - `NITPICKER_CACHE_DIR`: local cache directory (relative to the project root). Default:
   `node_modules/.cache/nitpicker` when the project has `node_modules`. A workspace member without a
@@ -2355,6 +2362,8 @@ remove it. The same rules run on every preset whose column in the
 - `ignored-falsy-value` (TypeScript and JavaScript): a `0`, `false` or empty text that a caller can mean and
   that is treated as not given, as in `if (body.stock)` or `body.price || row.price`, so the request succeeds
   and the old value or a default stays.
+- `skipped-month` (TypeScript and JavaScript): a month added to a day that the next month does not have. One
+  month after 31 January is 3 March, so a chart of months names one twice and a due date skips February.
 
 These five do fail, because they are not a guess:
 
@@ -4915,14 +4924,12 @@ To always type check with the project's own TypeScript, set the engine:
 { "tools": { "typescript": { "engine": "project" } } }
 ```
 
-The engine also picks the compiler Stryker checks mutants with in a comparison. With `native`,
-mutants that do not compile are found with TypeScript 7 (Stryker's native checker), which starts
-much faster; mutation on a small change takes about half as long. It uses nitpicker's own
-TypeScript 7, also on a TypeScript 7 project. It falls back to TypeScript 6 under the same
-conditions as the type check, for a selected project config with `references`, and under Deno,
-where Stryker cannot start TypeScript 7. A full run (`--all`) keeps the TypeScript 6 checker, because it checks related
-mutants together and stays faster once a run has thousands of mutants. Both checkers find the same
-compile errors, so the choice changes how long mutation takes, not its findings.
+The engine also picks the compiler that type-checks surviving and uncovered mutants after Stryker
+finishes (mutants killed by tests are never type-checked). With `native`, surviving mutants are
+checked with nitpicker's own TypeScript 7, in both comparison and full (`--all`) runs, including
+configs with `references` and under Deno. It falls back to incremental TypeScript 6 under the same
+conditions as the type check. Both compilers find the same compile errors, so the choice changes
+how long mutation takes, not its findings.
 
 ### TypeScript compiler
 
@@ -4948,14 +4955,14 @@ With `"compiler": "tsrs"` and no usable tsrs, the type check stops with an error
 install. Without a compiler, here or when no TypeScript 7 compiler is installed, the lint of
 TypeScript files stops with an error that names nitpicker's own rules that need types; the engine's
 other type-aware checks run without types. The type check uses `compiler` only with the `native` engine; the engine's type-aware
-checks use it with either engine. Stryker's mutant checks keep TypeScript 7. The type-aware
-lint rules that oxlint runs follow `"compiler": "tsgo"` too, unless
+checks use it with either engine. Surviving-mutant type checks keep TypeScript 7 (`tsgo`). The
+type-aware lint rules that oxlint runs follow `"compiler": "tsgo"` too, unless
 [a setting of their own](#type-aware-linter) names their linter.
 
 ### TypeScript project config
 
-To use your project's own type scope and compiler options for type checking and Stryker's
-TypeScript checker, explicitly select a config in `nitpicker.config.json`:
+To use your project's own type scope and compiler options for type checking and mutation
+testing's survivor type check, explicitly select a config in `nitpicker.config.json`:
 
 ```json
 { "tools": { "typescript": { "project": "tsconfig.json" } } }

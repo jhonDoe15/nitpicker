@@ -81,6 +81,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     '`19.99 * 100` is `1998.9999999999998`, so the customer pays a cent less, the payment service refuses the request, or a paid order looks unpaid, for some prices only.',
     'Round the product: `Math.round(price * 100)`, or keep prices in whole cents or a decimal type.',
   ],
+  'skipped-month': [
+    'A date moved by months with `setMonth(getMonth() + 1)` or `new Date(y, m + 1, d)` that can start on the 29th, 30th or 31st.',
+    'The extra days carry over, so one month after 31 January is 3 March: a chart names a month twice and leaves one out, and a due date jumps past the end of February.',
+    'Set the day first, `date.setDate(1)`, or go back to the last day with `date.setDate(0)` when the day has changed.',
+  ],
   'ignored-falsy-value': [
     'A `0`, `false` or empty text from a caller that `if (body.stock)`, `body.price || row.price` or `body.active || true` treats as not given.',
     'The request succeeds and the old value or a default stays, so an item cannot be sold out, a flag cannot be switched off and a note cannot be cleared.',
