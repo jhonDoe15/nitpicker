@@ -42,6 +42,10 @@ export function featuresIn(output: string, members: ReadonlySet<string>): Featur
       found.set(name, new Set([...(found.get(name) ?? []), ...features]));
     }
   }
+  return sortedFeatures(found);
+}
+
+export function sortedFeatures(found: ReadonlyMap<string, Set<string>>): Features {
   return new Map([...found].map(([name, own]) => [name, [...own].toSorted().join(',')]));
 }
 
@@ -63,7 +67,7 @@ function conflicting(left: Features, right: Features): boolean {
 export function groupOf(
   mine: string,
   alone: readonly Alone[],
-  featuresOf: (selection: readonly string[]) => Features,
+  featuresOf: ((selection: readonly string[]) => Features) | undefined,
 ): readonly string[] {
   const groups: Alone[][] = [];
   const bySize = alone.toSorted((left, right) => right.features.size - left.features.size);
@@ -71,6 +75,9 @@ export function groupOf(
     const fitting = groups.find((group) => {
       if (group.some((member) => conflicting(member.features, crate.features))) {
         return false;
+      }
+      if (featuresOf === undefined) {
+        return true;
       }
       const members = [...group, crate];
       const together = featuresOf(members.map(({ name }) => name).toSorted());

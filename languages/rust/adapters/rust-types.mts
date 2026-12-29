@@ -55,6 +55,10 @@ export type CargoTarget = {
 
 export type CargoPackage = {
   readonly dependencyFree?: boolean;
+  readonly featureInputs?: {
+    readonly dependencies: readonly unknown[];
+    readonly features: Readonly<Record<string, unknown>>;
+  };
   readonly name: string;
   readonly manifestPath: string;
   readonly edition: string;
