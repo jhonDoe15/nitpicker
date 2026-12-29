@@ -45,7 +45,9 @@ fn read(project: &std::path::Path, names: &[String]) -> (Vec<(String, Module)>, 
             if !crate::context::command::inside(name) {
                 return lost("outside the project");
             }
-            let Some(text) = crate::engine::source::read_text(&path) else { return lost("cannot read") };
+            let Some(text) = crate::engine::source::read_text(&path) else {
+                return lost("cannot read");
+            };
             if is_generated(&text) {
                 return Ok(None);
             }
@@ -68,7 +70,9 @@ fn read(project: &std::path::Path, names: &[String]) -> (Vec<(String, Module)>, 
 
 fn add(findings: &mut Findings, file: &str, place: (usize, usize), wrong: Vec<Wrong>) {
     for each in wrong {
-        findings.entry((file.to_string(), place, each.subject)).or_insert(each.message);
+        findings
+            .entry((file.to_string(), place, each.subject))
+            .or_insert(each.message);
     }
 }
 
@@ -77,7 +81,9 @@ fn helper(modules: &Modules, module: &Rc<Module>, call: &code::Call) -> Option<(
         Client::Function(of, function) => Some((of, function, call.args.clone())),
         Client::Swr => {
             let fetcher = modules.resolve(&At::new(module, call.args.get(1)?), None);
-            let code::Expr::Function(function) = fetcher.value else { return None };
+            let code::Expr::Function(function) = fetcher.value else {
+                return None;
+            };
             Some((fetcher.module, function, vec![call.args[0].clone()]))
         }
         _ => None,
@@ -88,7 +94,9 @@ fn check(reader: &Reader, app: &App, others: &Others, files: &[(String, Rc<Modul
     let mut reported: HashSet<(PathBuf, usize)> = HashSet::new();
     for (name, module) in files {
         for (at, call) in module.calls.iter().enumerate() {
-            let wrong = reader.request(module, call, None).map(|request| judge(app, others, &request));
+            let wrong = reader
+                .request(module, call, None)
+                .map(|request| judge(app, others, &request));
             if let Some(wrong) = wrong.filter(|wrong| !wrong.is_empty()) {
                 reported.insert((module.path.clone(), at));
                 add(findings, name, call.place, wrong);
@@ -98,13 +106,22 @@ fn check(reader: &Reader, app: &App, others: &Others, files: &[(String, Rc<Modul
     let mut helpers = Helpers::default();
     for (name, module) in files {
         for call in &module.calls {
-            let Some((of, function, args)) = helper(reader.modules, module, call) else { continue };
-            let Some(inner) = helpers.inner(reader, &of, function) else { continue };
+            let Some((of, function, args)) = helper(reader.modules, module, call) else {
+                continue;
+            };
+            let Some(inner) = helpers.inner(reader, &of, function) else {
+                continue;
+            };
             let is_known = of.calls.iter().position(|each| std::ptr::eq(each, inner));
             if is_known.is_some_and(|at| reported.contains(&(of.path.clone(), at))) {
                 continue;
             }
-            let env = Env { path: of.path.clone(), function, args, caller: module.clone() };
+            let env = Env {
+                path: of.path.clone(),
+                function,
+                args,
+                caller: module.clone(),
+            };
             if let Some(request) = reader.request(&of, inner, Some(&env)) {
                 add(findings, name, call.place, judge(app, others, &request));
             }
@@ -117,10 +134,16 @@ pub fn run(args: &[String]) {
     let mut findings = Findings::new();
     let disk = Disk::of(&project);
     let has_app = disk.packages.iter().any(|package| disk.is_app(package));
-    let (read, hand_backs) = if has_app { read(&project, &names) } else { (Vec::new(), Vec::new()) };
+    let (read, hand_backs) = if has_app {
+        read(&project, &names)
+    } else {
+        (Vec::new(), Vec::new())
+    };
     let modules = Modules::default();
-    let files: Vec<(String, Rc<Module>)> =
-        read.into_iter().map(|(name, module)| (name, modules.add(module))).collect();
+    let files: Vec<(String, Rc<Module>)> = read
+        .into_iter()
+        .map(|(name, module)| (name, modules.add(module)))
+        .collect();
     let repository = project::read(&modules, disk, &files);
     for (at, app) in repository.apps.iter().enumerate() {
         if !app.can_be_judged {
@@ -139,7 +162,14 @@ pub fn run(args: &[String]) {
         .into_iter()
         .map(|((file, place, subject), message)| {
             let data = Map::from_iter([("subject".to_string(), json!(subject))]);
-            output::finding(&shown(&project.join(&file), &project), COMMAND, place, None, &message, data)
+            output::finding(
+                &shown(&project.join(&file), &project),
+                COMMAND,
+                place,
+                None,
+                &message,
+                data,
+            )
         })
         .collect();
     let report = output::facts(COMMAND, hand_backs, json!({ "findings": findings }));

@@ -54,7 +54,11 @@ fn matcher(source: &str) -> Option<Regex> {
     let flush = |piece: &mut String, found: &mut String| {
         let many = piece.starts_with(':') && (piece.ends_with('*') || piece.ends_with('?'));
         if many {
-            found.push_str(if piece.ends_with('*') { "(?:/.*)?" } else { "(?:/[^/]+)?" });
+            found.push_str(if piece.ends_with('*') {
+                "(?:/.*)?"
+            } else {
+                "(?:/[^/]+)?"
+            });
         } else {
             found.push('/');
             found.push_str(&pattern(piece));
@@ -84,7 +88,9 @@ fn matcher(source: &str) -> Option<Regex> {
 
 fn matchers(modules: &Modules, module: &Rc<Module>) -> Option<Vec<Regex>> {
     let config = modules.resolve(&modules.exported(module, "config", 0)?, None);
-    let Expr::Object(props) = &config.value else { return None };
+    let Expr::Object(props) = &config.value else {
+        return None;
+    };
     let listed = props.iter().find_map(|prop| match prop {
         Prop::Pair(key, value) if key == "matcher" => Some(modules.resolve(&config.with(value), None)),
         _ => None,
@@ -94,13 +100,20 @@ fn matchers(modules: &Modules, module: &Rc<Module>) -> Option<Vec<Regex>> {
         _ => None,
     };
     match &listed.value {
-        Expr::Array(each) => each.iter().map(|value| one(modules.resolve(&listed.with(value), None))).collect(),
+        Expr::Array(each) => each
+            .iter()
+            .map(|value| one(modules.resolve(&listed.with(value), None)))
+            .collect(),
         _ => one(listed).map(|only| vec![only]),
     }
 }
 
 fn read_with_imports(modules: &Modules, entry: Rc<Module>) -> Middleware {
-    let mut found = Middleware { matchers: matchers(modules, &entry), may_answer: false, named: Vec::new() };
+    let mut found = Middleware {
+        matchers: matchers(modules, &entry),
+        may_answer: false,
+        named: Vec::new(),
+    };
     let mut queue = vec![entry];
     let mut seen = HashSet::new();
     while let Some(module) = queue.pop() {
@@ -129,7 +142,11 @@ fn read_with_imports(modules: &Modules, entry: Rc<Module>) -> Middleware {
 pub fn read(modules: &Modules, path: &Path) -> Middleware {
     match modules.load(path) {
         Some(module) => read_with_imports(modules, module),
-        None => Middleware { matchers: None, may_answer: true, named: Vec::new() },
+        None => Middleware {
+            matchers: None,
+            may_answer: true,
+            named: Vec::new(),
+        },
     }
 }
 
@@ -142,9 +159,10 @@ impl Middleware {
                 _ => "/x".to_string(),
             })
             .collect();
-        let runs = self.matchers.as_ref().is_none_or(|all| {
-            all.iter().any(|each| each.is_match(&address).unwrap_or(true))
-        });
+        let runs = self
+            .matchers
+            .as_ref()
+            .is_none_or(|all| all.iter().any(|each| each.is_match(&address).unwrap_or(true)));
         let names = |named: &String| {
             let named = named.trim_end_matches('/');
             let is_folder = named.matches('/').count() > 1;

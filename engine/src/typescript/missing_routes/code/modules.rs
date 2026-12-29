@@ -27,7 +27,11 @@ pub struct Modules {
 
 impl At {
     pub fn new(module: &Rc<Module>, value: &Expr) -> At {
-        At { module: module.clone(), value: value.clone(), through: None }
+        At {
+            module: module.clone(),
+            value: value.clone(),
+            through: None,
+        }
     }
 
     pub fn with(&self, value: &Expr) -> At {
@@ -38,7 +42,9 @@ impl At {
 impl Modules {
     pub fn add(&self, module: Module) -> Rc<Module> {
         let module = Rc::new(module);
-        self.loaded.borrow_mut().insert(module.path.clone(), Some(module.clone()));
+        self.loaded
+            .borrow_mut()
+            .insert(module.path.clone(), Some(module.clone()));
         module
     }
 
@@ -72,7 +78,10 @@ impl Modules {
                 let binding = &at.module.bindings[*index];
                 let known = !binding.is_changed && !matches!(binding.value, Expr::Unknown);
                 let through = Some((at.module.path.clone(), *index));
-                known.then(|| At { through, ..at.with(&binding.value) })
+                known.then(|| At {
+                    through,
+                    ..at.with(&binding.value)
+                })
             }
             Expr::Import(source, name) => {
                 let module = self.followed(source, &at.module)?;

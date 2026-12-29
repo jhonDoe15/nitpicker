@@ -24,7 +24,12 @@ fn is_entered(entry: &DirEntry) -> bool {
 
 impl Package {
     pub fn depends(&self, name: &str, sections: &[&str]) -> bool {
-        sections.iter().any(|section| self.manifest.get(section).and_then(|entries| entries.get(name)).is_some())
+        sections.iter().any(|section| {
+            self.manifest
+                .get(section)
+                .and_then(|entries| entries.get(name))
+                .is_some()
+        })
     }
 
     fn runs_next(&self) -> bool {
@@ -37,25 +42,57 @@ impl Disk {
     pub fn of(project: &Path) -> Disk {
         let is_repository = |folder: &&Path| folder.join(".git").exists();
         let root = project.ancestors().find(is_repository).unwrap_or(project);
-        let inside = project.strip_prefix(root).map(|under| under.to_string_lossy().replace('\\', "/"));
-        let inside = inside.ok().filter(|under| !under.is_empty()).map_or_else(String::new, |under| under + "/");
-        let entries = WalkDir::new(root).sort_by_file_name().into_iter().filter_entry(is_entered);
+        let inside = project
+            .strip_prefix(root)
+            .map(|under| under.to_string_lossy().replace('\\', "/"));
+        let inside = inside
+            .ok()
+            .filter(|under| !under.is_empty())
+            .map_or_else(String::new, |under| under + "/");
+        let entries = WalkDir::new(root)
+            .sort_by_file_name()
+            .into_iter()
+            .filter_entry(is_entered);
         let files: Vec<String> = entries
             .filter_map(Result::ok)
             .filter(|entry| entry.file_type().is_file())
-            .filter_map(|entry| Some(entry.path().strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/")))
+            .filter_map(|entry| {
+                Some(
+                    entry
+                        .path()
+                        .strip_prefix(root)
+                        .ok()?
+                        .to_string_lossy()
+                        .replace('\\', "/"),
+                )
+            })
             .collect();
         let packages = files
             .iter()
             .filter(|file| *file == "package.json" || file.ends_with("/package.json"))
             .filter_map(|file| {
                 let manifest: Value = serde_json::from_str(&std::fs::read_to_string(root.join(file)).ok()?).ok()?;
-                let names = ["name", "dependencies", "devDependencies", "peerDependencies", "scripts", "workspaces"];
+                let names = [
+                    "name",
+                    "dependencies",
+                    "devDependencies",
+                    "peerDependencies",
+                    "scripts",
+                    "workspaces",
+                ];
                 let folder = file.strip_suffix("package.json")?.to_string();
-                names.iter().any(|name| manifest.get(name).is_some()).then_some(Package { folder, manifest })
+                names
+                    .iter()
+                    .any(|name| manifest.get(name).is_some())
+                    .then_some(Package { folder, manifest })
             })
             .collect();
-        Disk { root: root.to_path_buf(), project: inside, files, packages }
+        Disk {
+            root: root.to_path_buf(),
+            project: inside,
+            files,
+            packages,
+        }
     }
 
     pub fn package_of(&self, file: &str) -> Option<&Package> {

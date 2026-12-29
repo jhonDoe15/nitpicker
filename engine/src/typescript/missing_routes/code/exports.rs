@@ -27,20 +27,26 @@ impl<'b> Lowering<'b> {
             Statement::ExportDeclaration(export) => self.declaration(&export.declaration),
             Statement::ExportNamedDeclaration(export) if !export.export_kind.is_type() => {
                 for each in export.specifiers.iter().filter(|each| !each.export_kind.is_type()) {
-                    let ModuleExportName::IdentifierReference(local) = &each.local else { continue };
+                    let ModuleExportName::IdentifierReference(local) = &each.local else {
+                        continue;
+                    };
                     let value = self.identifier(local);
                     self.module.exports.push((each.exported.name().to_string(), value));
                 }
             }
             Statement::ExportFromDeclaration(export) if !export.export_kind.is_type() => {
-                let Some(source) = export.source.value.as_str() else { return };
+                let Some(source) = export.source.value.as_str() else {
+                    return;
+                };
                 for each in export.specifiers.iter().filter(|each| !each.export_kind.is_type()) {
                     let value = Expr::Import(source.to_string(), each.local.name().to_string());
                     self.module.exports.push((each.exported.name().to_string(), value));
                 }
             }
             Statement::ExportAllDeclaration(export) if !export.export_kind.is_type() => {
-                let Some(source) = export.source.value.as_str() else { return };
+                let Some(source) = export.source.value.as_str() else {
+                    return;
+                };
                 match &export.exported {
                     Some(name) => {
                         let value = Expr::Import(source.to_string(), "*".to_string());
@@ -52,7 +58,9 @@ impl<'b> Lowering<'b> {
             Statement::ExportDefaultDeclaration(export) => {
                 let value = match &export.declaration {
                     ExportDefaultDeclarationKind::FunctionDeclaration(function) => self.function_at(function.span),
-                    other => other.as_expression().map_or(Expr::Unknown, |value: &Expression| self.expression(value)),
+                    other => other
+                        .as_expression()
+                        .map_or(Expr::Unknown, |value: &Expression| self.expression(value)),
                 };
                 self.module.exports.push(("default".to_string(), value));
             }

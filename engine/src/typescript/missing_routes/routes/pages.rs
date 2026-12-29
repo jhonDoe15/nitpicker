@@ -1,6 +1,6 @@
-use super::handlers::Accepted;
+use super::handlers::{Accepted, handler};
 use crate::typescript::resolve::with_side_parsed;
-use oxc_ast::ast::{BindingPattern, ExportDefaultDeclarationKind, Expression, FormalParameters, Program};
+use oxc_ast::ast::{BindingPattern, Expression, FormalParameters};
 use oxc_ast::ast::{Statement, UnaryOperator};
 use oxc_syntax::operator::{BinaryOperator, LogicalOperator};
 use std::path::Path;
@@ -23,7 +23,9 @@ impl Method {
     }
 
     fn compared<'a>(&self, test: &'a Expression<'a>, operator: BinaryOperator) -> Option<&'a str> {
-        let Expression::BinaryExpression(binary) = test.get_inner_expression() else { return None };
+        let Expression::BinaryExpression(binary) = test.get_inner_expression() else {
+            return None;
+        };
         if binary.operator != operator {
             return None;
         }
@@ -31,7 +33,9 @@ impl Method {
             true => (&binary.left, &binary.right),
             false => (&binary.right, &binary.left),
         };
-        let Expression::StringLiteral(name) = name.get_inner_expression() else { return None };
+        let Expression::StringLiteral(name) = name.get_inner_expression() else {
+            return None;
+        };
         self.is(method).then(|| name.value.as_str()).flatten()
     }
 
@@ -49,11 +53,21 @@ impl Method {
                 Some(names)
             }
             Expression::UnaryExpression(not) if not.operator == UnaryOperator::LogicalNot => {
-                let Expression::CallExpression(call) = not.argument.get_inner_expression() else { return None };
-                let Expression::StaticMemberExpression(member) = &call.callee else { return None };
-                let Expression::ArrayExpression(list) = member.object.get_inner_expression() else { return None };
+                let Expression::CallExpression(call) = not.argument.get_inner_expression() else {
+                    return None;
+                };
+                let Expression::StaticMemberExpression(member) = &call.callee else {
+                    return None;
+                };
+                let Expression::ArrayExpression(list) = member.object.get_inner_expression() else {
+                    return None;
+                };
                 let asks = member.property.name == "includes"
-                    && call.arguments.first().and_then(|first| first.as_expression()).is_some_and(|it| self.is(it));
+                    && call
+                        .arguments
+                        .first()
+                        .and_then(|first| first.as_expression())
+                        .is_some_and(|it| self.is(it));
                 let names = list.elements.iter().map(|element| match element.as_expression()? {
                     Expression::StringLiteral(name) => name.value.as_str().map(String::from),
                     _ => None,
@@ -66,9 +80,8 @@ impl Method {
 }
 
 fn sends_error(value: &Expression) -> bool {
-    let is_error = |value: Option<&Expression>| {
-        matches!(value, Some(Expression::NumericLiteral(code)) if code.value >= 400.0)
-    };
+    let is_error =
+        |value: Option<&Expression>| matches!(value, Some(Expression::NumericLiteral(code)) if code.value >= 400.0);
     match value.get_inner_expression() {
         Expression::CallExpression(call) => {
             let first = call.arguments.first().and_then(|first| first.as_expression());
@@ -103,7 +116,10 @@ fn body<'s, 'a>(statement: &'s Statement<'a>) -> Vec<&'s Statement<'a>> {
 }
 
 fn returns(statements: &[&Statement]) -> bool {
-    matches!(statements.last(), Some(Statement::ReturnStatement(_) | Statement::ThrowStatement(_)))
+    matches!(
+        statements.last(),
+        Some(Statement::ReturnStatement(_) | Statement::ThrowStatement(_))
+    )
 }
 
 fn is_preparation(statement: &Statement) -> bool {
@@ -118,7 +134,9 @@ fn is_preparation(statement: &Statement) -> bool {
 
 fn guarded(statements: &[Statement], method: &Method) -> Option<Vec<String>> {
     let first = statements.iter().find(|statement| !is_preparation(statement))?;
-    let Statement::IfStatement(check) = first else { return None };
+    let Statement::IfStatement(check) = first else {
+        return None;
+    };
     let refusal = body(&check.consequent);
     let is_guard = check.alternate.is_none() && returns(&refusal) && fails(&refusal);
     method.let_past(&check.test).filter(|_| is_guard)
@@ -126,14 +144,19 @@ fn guarded(statements: &[Statement], method: &Method) -> Option<Vec<String>> {
 
 fn at_the_end(statements: &[Statement], method: &Method) -> Option<Vec<String>> {
     let mut names = Vec::new();
-    let mut rest = statements.iter().filter(|statement| !is_preparation(statement)).peekable();
+    let mut rest = statements
+        .iter()
+        .filter(|statement| !is_preparation(statement))
+        .peekable();
     while let Some(statement) = rest.next() {
         let is_last = rest.peek().is_none();
         match statement {
             Statement::SwitchStatement(choice) if is_last && method.is(&choice.discriminant) => {
                 let default = choice.cases.iter().find(|case| case.test.is_none())?;
                 for case in choice.cases.iter().filter_map(|case| case.test.as_ref()) {
-                    let Expression::StringLiteral(name) = case else { return None };
+                    let Expression::StringLiteral(name) = case else {
+                        return None;
+                    };
                     names.push(name.value.as_str()?.to_string());
                 }
                 let refusal: Vec<&Statement> = default.consequent.iter().flat_map(body).collect();
@@ -162,11 +185,26 @@ fn at_the_end(statements: &[Statement], method: &Method) -> Option<Vec<String>> 
 }
 
 fn method_of<'a>(params: &FormalParameters<'a>, statements: &[Statement<'a>]) -> Method {
-    let mut method = Method { request: String::new(), names: Vec::new() };
+    let mut method = Method {
+        request: String::new(),
+        names: Vec::new(),
+    };
     let from_pattern = |pattern: &BindingPattern, names: &mut Vec<String>| {
-        let BindingPattern::ObjectPattern(object) = pattern else { return };
-        for property in object.properties.iter().filter(|property| property.key.is_specific_static_name("method")) {
-            names.extend(property.value.get_binding_identifiers().iter().map(|name| name.name.to_string()));
+        let BindingPattern::ObjectPattern(object) = pattern else {
+            return;
+        };
+        for property in object
+            .properties
+            .iter()
+            .filter(|property| property.key.is_specific_static_name("method"))
+        {
+            names.extend(
+                property
+                    .value
+                    .get_binding_identifiers()
+                    .iter()
+                    .map(|name| name.name.to_string()),
+            );
         }
     };
     match params.items.first().map(|first| &first.pattern) {
@@ -175,14 +213,22 @@ fn method_of<'a>(params: &FormalParameters<'a>, statements: &[Statement<'a>]) ->
         None => {}
     }
     for statement in statements {
-        let Statement::VariableDeclaration(variables) = statement else { continue };
+        let Statement::VariableDeclaration(variables) = statement else {
+            continue;
+        };
         for declarator in &variables.declarations {
             match declarator.init.as_ref().map(|init| init.get_inner_expression()) {
                 Some(Expression::Identifier(from)) if from.name == method.request.as_str() => {
                     from_pattern(&declarator.id, &mut method.names);
                 }
                 Some(value) if method.is(value) => {
-                    method.names.extend(declarator.id.get_binding_identifiers().iter().map(|it| it.name.to_string()));
+                    method.names.extend(
+                        declarator
+                            .id
+                            .get_binding_identifiers()
+                            .iter()
+                            .map(|it| it.name.to_string()),
+                    );
                 }
                 _ => {}
             }
@@ -191,58 +237,10 @@ fn method_of<'a>(params: &FormalParameters<'a>, statements: &[Statement<'a>]) ->
     method
 }
 
-fn handler<'s, 'a>(program: &'s Program<'a>) -> Option<(&'s FormalParameters<'a>, &'s [Statement<'a>])> {
-    let exported = program.body.iter().find_map(|statement| match statement {
-        Statement::ExportDefaultDeclaration(export) => Some(&export.declaration),
-        _ => None,
-    })?;
-    match exported {
-        ExportDefaultDeclarationKind::FunctionDeclaration(function) => {
-            Some((&function.params, function.body.as_ref()?.statements.as_slice()))
-        }
-        other => match wrapped(other.as_expression()?) {
-            Expression::Identifier(name) => named(program, name.name.as_str()),
-            value => of_value(value),
-        },
-    }
-}
-
-fn wrapped<'s, 'a>(value: &'s Expression<'a>) -> &'s Expression<'a> {
-    let value = value.get_inner_expression();
-    let Expression::CallExpression(call) = value else { return value };
-    match call.arguments.as_slice() {
-        [only] => only.as_expression().map_or(value, wrapped),
-        _ => value,
-    }
-}
-
-fn of_value<'s, 'a>(value: &'s Expression<'a>) -> Option<(&'s FormalParameters<'a>, &'s [Statement<'a>])> {
-    match value {
-        Expression::FunctionExpression(function) => {
-            Some((&function.params, function.body.as_ref()?.statements.as_slice()))
-        }
-        Expression::ArrowFunctionExpression(arrow) => {
-            Some((&arrow.params, arrow.body.as_function_body()?.statements.as_slice()))
-        }
-        _ => None,
-    }
-}
-
-fn named<'s, 'a>(program: &'s Program<'a>, wanted: &str) -> Option<(&'s FormalParameters<'a>, &'s [Statement<'a>])> {
-    program.body.iter().find_map(|statement| match statement {
-        Statement::FunctionDeclaration(function) if function.id.as_ref().is_some_and(|id| id.name == wanted) => {
-            Some((&*function.params, function.body.as_ref()?.statements.as_slice()))
-        }
-        Statement::VariableDeclaration(variables) => variables.declarations.iter().find_map(|declarator| {
-            let is_it = declarator.id.get_binding_identifiers().iter().any(|id| id.name == wanted);
-            is_it.then(|| of_value(declarator.init.as_ref()?.get_inner_expression())).flatten()
-        }),
-        _ => None,
-    })
-}
-
 pub fn of_page_handler(path: &Path) -> Accepted {
-    let Some(text) = crate::engine::source::read_text(path) else { return Accepted::Any };
+    let Some(text) = crate::engine::source::read_text(path) else {
+        return Accepted::Any;
+    };
     let found = with_side_parsed(&path.to_string_lossy(), &text, |parsed| {
         let (params, statements) = handler(parsed.program)?;
         let method = method_of(params, statements);

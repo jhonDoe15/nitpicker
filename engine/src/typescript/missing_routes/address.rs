@@ -42,7 +42,9 @@ pub fn address(alternative: &Alt) -> Option<Address> {
     if parts.first() == Some(&&Part::Origin) {
         parts = &parts[1..];
     }
-    let Some(Part::Text(start)) = parts.first().copied() else { return None };
+    let Some(Part::Text(start)) = parts.first().copied() else {
+        return None;
+    };
     if !start.starts_with('/') || start.starts_with("//") {
         return None;
     }

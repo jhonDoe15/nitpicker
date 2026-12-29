@@ -27,7 +27,10 @@ pub struct Reader<'m> {
 
 impl<'m> Reader<'m> {
     pub fn new(modules: &'m Modules, files: &[Rc<Module>]) -> Reader<'m> {
-        Reader { modules, changed: changes_axios(modules, files) }
+        Reader {
+            modules,
+            changed: changes_axios(modules, files),
+        }
     }
 
     fn texts(&self) -> Texts<'m> {
@@ -48,7 +51,11 @@ impl<'m> Reader<'m> {
                     None => vec![(Method::Named("GET".into()), Vec::new())],
                 };
                 let addresses = self.texts().eval(first, env);
-                Some(Request { addresses, methods: methods.into_iter().map(normalized).collect(), is_fetch: true })
+                Some(Request {
+                    addresses,
+                    methods: methods.into_iter().map(normalized).collect(),
+                    is_fetch: true,
+                })
             }
             Client::Swr => {
                 let fetcher = self.modules.resolve(args.get(1)?, env);
@@ -69,7 +76,11 @@ impl<'m> Reader<'m> {
 
     fn fixed(&self, address: &At, env: Option<&Env>, method: &str) -> Request {
         let methods = vec![(Method::Named(method.to_string()), Vec::new())];
-        Request { addresses: self.texts().eval(address, env), methods, is_fetch: false }
+        Request {
+            addresses: self.texts().eval(address, env),
+            methods,
+            is_fetch: false,
+        }
     }
 
     pub fn arguments(&self, module: &Rc<Module>, call: &Call, env: Option<&Env>) -> Option<Vec<At>> {
@@ -77,7 +88,9 @@ impl<'m> Reader<'m> {
         for argument in &call.args {
             match argument {
                 Expr::Spread(spread) => {
-                    let Expr::Rest(function, from) = &**spread else { return None };
+                    let Expr::Rest(function, from) = &**spread else {
+                        return None;
+                    };
                     let env = env.filter(|env| env.function == *function && env.path == module.path)?;
                     found.extend(env.args.iter().skip(*from).map(|value| At::new(&env.caller, value)));
                 }
@@ -94,7 +107,11 @@ fn normalized((method, conditions): (Method, Conditions)) -> (Method, Conditions
     let method = match method {
         Method::Named(name) => {
             let upper = name.to_ascii_uppercase();
-            Method::Named(if CORRECTED.contains(&upper.as_str()) { upper } else { name })
+            Method::Named(if CORRECTED.contains(&upper.as_str()) {
+                upper
+            } else {
+                name
+            })
         }
         Method::Unknown => Method::Unknown,
     };

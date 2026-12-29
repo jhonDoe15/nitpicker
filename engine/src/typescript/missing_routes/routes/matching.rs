@@ -48,27 +48,46 @@ impl Walk<'_> {
     fn ending<'e>(&self, among: &[&'e Endpoint], depth: usize) -> Vec<Hit<'e>> {
         let ends = |endpoint: &&&Endpoint| {
             endpoint.pattern.len() == depth
-                || endpoint.pattern.len() == depth + 1
-                    && matches!(endpoint.pattern[depth], Node::OptionalCatchAll(_))
+                || endpoint.pattern.len() == depth + 1 && matches!(endpoint.pattern[depth], Node::OptionalCatchAll(_))
         };
-        among.iter().filter(ends).map(|endpoint| Hit { endpoint, is_guessed: false }).collect()
+        among
+            .iter()
+            .filter(ends)
+            .map(|endpoint| Hit {
+                endpoint,
+                is_guessed: false,
+            })
+            .collect()
     }
 
     fn walk<'e>(&self, among: &[&'e Endpoint], depth: usize, at: usize) -> Vec<Hit<'e>> {
         if at == self.segments.len() {
             return self.ending(among, depth);
         }
-        let next: Vec<&'e Endpoint> = among.iter().copied().filter(|each| each.pattern.len() > depth).collect();
+        let next: Vec<&'e Endpoint> = among
+            .iter()
+            .copied()
+            .filter(|each| each.pattern.len() > depth)
+            .collect();
         if next.is_empty() {
             return Vec::new();
         }
         let of = |wanted: &dyn Fn(&Node) -> bool| -> Vec<&'e Endpoint> {
-            next.iter().copied().filter(|each| wanted(&each.pattern[depth])).collect()
+            next.iter()
+                .copied()
+                .filter(|each| wanted(&each.pattern[depth]))
+                .collect()
         };
         let dynamic = of(&|node| matches!(node, Node::Dynamic(_)));
         let catch_all = of(&|node| matches!(node, Node::CatchAll(_) | Node::OptionalCatchAll(_)));
         let rest = |endpoints: &[&'e Endpoint]| -> Vec<Hit<'e>> {
-            endpoints.iter().map(|endpoint| Hit { endpoint, is_guessed: false }).collect()
+            endpoints
+                .iter()
+                .map(|endpoint| Hit {
+                    endpoint,
+                    is_guessed: false,
+                })
+                .collect()
         };
         match &self.segments[at] {
             Segment::Text(text) => {
@@ -105,7 +124,10 @@ impl Walk<'_> {
                     found.extend(self.several(&next, parts, depth, at));
                 }
                 if at + 1 == self.segments.len() && parts.iter().all(Option::is_none) {
-                    found.extend(self.ending(among, depth).into_iter().map(|hit| Hit { is_guessed: true, ..hit }));
+                    found.extend(self.ending(among, depth).into_iter().map(|hit| Hit {
+                        is_guessed: true,
+                        ..hit
+                    }));
                 }
                 found
             }
@@ -114,7 +136,13 @@ impl Walk<'_> {
 
     fn guessed<'e>(&self, next: &[&'e Endpoint], depth: usize, at: usize, is: &dyn Fn(&Node) -> bool) -> Vec<Hit<'e>> {
         let named: Vec<&'e Endpoint> = next.iter().copied().filter(|each| is(&each.pattern[depth])).collect();
-        self.walk(&named, depth + 1, at + 1).into_iter().map(|hit| Hit { is_guessed: true, ..hit }).collect()
+        self.walk(&named, depth + 1, at + 1)
+            .into_iter()
+            .map(|hit| Hit {
+                is_guessed: true,
+                ..hit
+            })
+            .collect()
     }
 
     fn several<'e>(&self, next: &[&'e Endpoint], parts: &[Option<String>], depth: usize, at: usize) -> Vec<Hit<'e>> {
@@ -126,7 +154,10 @@ impl Walk<'_> {
                 .copied()
                 .filter(|each| each.pattern.len() >= end && fits(parts, &joined(&each.pattern[depth..end])))
                 .collect();
-            found.extend(self.walk(&held, end, at + 1).into_iter().map(|hit| Hit { is_guessed: true, ..hit }));
+            found.extend(self.walk(&held, end, at + 1).into_iter().map(|hit| Hit {
+                is_guessed: true,
+                ..hit
+            }));
         }
         found
     }

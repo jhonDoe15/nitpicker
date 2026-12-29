@@ -5,8 +5,30 @@ use super::routes::{Accepted, Endpoint, Kind, Node, Segment, lookup};
 use std::collections::BTreeSet;
 
 const ASSETS: [&str; 24] = [
-    "avif", "css", "csv", "gif", "ico", "jpeg", "jpg", "js", "json", "map", "md", "mp3", "mp4", "otf", "pdf", "png",
-    "svg", "ttf", "txt", "wasm", "webmanifest", "webp", "woff", "woff2",
+    "avif",
+    "css",
+    "csv",
+    "gif",
+    "ico",
+    "jpeg",
+    "jpg",
+    "js",
+    "json",
+    "map",
+    "md",
+    "mp3",
+    "mp4",
+    "otf",
+    "pdf",
+    "png",
+    "svg",
+    "ttf",
+    "txt",
+    "wasm",
+    "webmanifest",
+    "webp",
+    "woff",
+    "woff2",
 ];
 
 pub struct App {
@@ -44,7 +66,9 @@ fn served_by_another(others: &Others, address: &Address) -> bool {
         let below = address.below(&app.config.base_path);
         let whole = std::iter::once(address.segments.as_slice()).chain(below);
         whole.into_iter().any(|segments| {
-            lookup(&app.endpoints, segments).iter().any(|hit| matches!(hit.endpoint.kind, Kind::Route(_)))
+            lookup(&app.endpoints, segments)
+                .iter()
+                .any(|hit| matches!(hit.endpoint.kind, Kind::Route(_)))
         })
     })
 }
@@ -52,11 +76,14 @@ fn served_by_another(others: &Others, address: &Address) -> bool {
 fn value_name<'a>(app: &'a App, before: &[Segment], at: usize) -> &'a str {
     let beside = app.endpoints.iter().filter(|endpoint| {
         endpoint.pattern.len() > at
-            && before.iter().zip(&endpoint.pattern).all(|(segment, node)| match (segment, node) {
-                (Segment::Text(text), Node::Static(name)) => text == name,
-                (Segment::Text(_), _) => false,
-                _ => true,
-            })
+            && before
+                .iter()
+                .zip(&endpoint.pattern)
+                .all(|(segment, node)| match (segment, node) {
+                    (Segment::Text(text), Node::Static(name)) => text == name,
+                    (Segment::Text(_), _) => false,
+                    _ => true,
+                })
     });
     let mut names = beside.filter_map(|endpoint| match &endpoint.pattern[at] {
         Node::Dynamic(name) => Some(name.as_str()),
@@ -66,7 +93,11 @@ fn value_name<'a>(app: &'a App, before: &[Segment], at: usize) -> &'a str {
 }
 
 fn new_route(app: &App, first: &str, segments: &[Segment]) -> Option<String> {
-    let routes: Vec<&Endpoint> = app.endpoints.iter().filter(|each| is_route_under(each, first)).collect();
+    let routes: Vec<&Endpoint> = app
+        .endpoints
+        .iter()
+        .filter(|each| is_route_under(each, first))
+        .collect();
     let inside = |file: &'_ str| {
         let under = file.strip_prefix(&app.folder).unwrap_or(file);
         let source = if under.starts_with("src/") { "src/" } else { "" };
@@ -92,9 +123,13 @@ fn new_route(app: &App, first: &str, segments: &[Segment]) -> Option<String> {
 }
 
 fn missing(app: &App, others: &Others, address: &Address, segments: &[Segment]) -> Option<Wrong> {
-    let Some(Segment::Text(first)) = segments.first() else { return None };
+    let Some(Segment::Text(first)) = segments.first() else {
+        return None;
+    };
     let is_asset = match segments.last() {
-        Some(Segment::Text(last)) => last.rsplit_once('.').is_some_and(|(_, ending)| ASSETS.contains(&ending)),
+        Some(Segment::Text(last)) => last
+            .rsplit_once('.')
+            .is_some_and(|(_, ending)| ASSETS.contains(&ending)),
         _ => false,
     };
     if is_asset || others.has_server || served_by_another(others, address) {
@@ -141,14 +176,26 @@ fn refused(app: &App, address: &Address, segments: &[Segment], method: &str, is_
     } else if accepted.is_empty() {
         format!("`{file}` exports no function named after a method. Export `{method}` from that file.")
     } else {
-        let send = if accepted.len() == 1 { "Send that" } else { "Send one of these" };
-        format!("`{file}` accepts only {}. {send}, or handle `{method}` in that file.", listed(accepted))
+        let send = if accepted.len() == 1 {
+            "Send that"
+        } else {
+            "Send one of these"
+        };
+        format!(
+            "`{file}` accepts only {}. {send}, or handle `{method}` in that file.",
+            listed(accepted)
+        )
     };
-    Some(Wrong { subject, message: start + &rest })
+    Some(Wrong {
+        subject,
+        message: start + &rest,
+    })
 }
 
 fn own<'a>(app: &App, address: &'a Address) -> Option<&'a [Segment]> {
-    let segments = address.below(&app.config.base_path).filter(|segments| !segments.is_empty())?;
+    let segments = address
+        .below(&app.config.base_path)
+        .filter(|segments| !segments.is_empty())?;
     let sent_elsewhere = app.config.sources.iter().any(|source| source.covers(segments))
         || app.hosted.iter().any(|source| source.covers(&address.segments))
         || app.middleware.iter().any(|middleware| middleware.covers(segments));
@@ -160,12 +207,17 @@ fn keys<'a>(conditions: impl Iterator<Item = &'a (String, bool)>) -> BTreeSet<&'
 }
 
 fn agree(left: &Alt, right: &[(String, bool)]) -> bool {
-    left.conditions.iter().all(|(key, holds)| right.iter().all(|(other, so)| other != key || so == holds))
+    left.conditions
+        .iter()
+        .all(|(key, holds)| right.iter().all(|(other, so)| other != key || so == holds))
 }
 
 pub fn judge(app: &App, others: &Others, request: &Request) -> Vec<Wrong> {
-    let addresses: Vec<(&Alt, Address)> =
-        request.addresses.iter().filter_map(|alt| Some((alt, address(alt)?))).collect();
+    let addresses: Vec<(&Alt, Address)> = request
+        .addresses
+        .iter()
+        .filter_map(|alt| Some((alt, address(alt)?)))
+        .collect();
     let mut found = Vec::new();
     let refusals: Vec<Vec<Option<Wrong>>> = addresses
         .iter()
@@ -195,7 +247,9 @@ pub fn judge(app: &App, others: &Others, request: &Request) -> Vec<Wrong> {
         .collect();
     let always_refused = (0..addresses.len()).all(|row| {
         let compatible = |column: &usize| agree(addresses[row].0, &request.methods[*column].1);
-        (0..request.methods.len()).filter(compatible).all(|column| refusals[row][column].is_some())
+        (0..request.methods.len())
+            .filter(compatible)
+            .all(|column| refusals[row][column].is_some())
     });
     for (row, refusal) in refusals.into_iter().enumerate() {
         for (column, wrong) in refusal.into_iter().enumerate() {

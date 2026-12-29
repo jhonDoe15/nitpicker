@@ -25,11 +25,14 @@ impl Case {
             return self.files.push((file.to_string(), String::new()));
         }
         let (file, text) = self.files.last_mut().expect("a case starts with a file");
-        let (code, marked) = line.split_once(MARK).map_or((line, None), |(code, marked)| (code, Some(marked)));
+        let (code, marked) = line
+            .split_once(MARK)
+            .map_or((line, None), |(code, marked)| (code, Some(marked)));
         text.push_str(code.trim_end());
         text.push('\n');
         let number = text.lines().count();
-        self.expected.extend(marked.map(|subject| format!("{file}:{number} {}", subject.trim())));
+        self.expected
+            .extend(marked.map(|subject| format!("{file}:{number} {}", subject.trim())));
     }
 }
 
@@ -39,8 +42,13 @@ impl Case {
 /// the mark. Without a `package.json` of its own, a case is a Next.js app.
 fn read(cases: &str, wanted: &str) -> Case {
     let mut case = Case::default();
-    let of_case = cases.lines().skip_while(|line| line.strip_prefix("=== ") != Some(wanted)).skip(1);
-    of_case.take_while(|line| !line.starts_with("=== ")).for_each(|line| case.add(line));
+    let of_case = cases
+        .lines()
+        .skip_while(|line| line.strip_prefix("=== ") != Some(wanted))
+        .skip(1);
+    of_case
+        .take_while(|line| !line.starts_with("=== "))
+        .for_each(|line| case.add(line));
     assert!(!case.files.is_empty(), "no case `{wanted}`");
     if case.files.iter().all(|(file, _)| file != "package.json") {
         case.files.push(("package.json".to_string(), NEXT.to_string()));
@@ -49,7 +57,10 @@ fn read(cases: &str, wanted: &str) -> Case {
 }
 
 fn is_script(file: &str) -> bool {
-    Path::new(file).extension().and_then(|ending| ending.to_str()).is_some_and(|ending| SCRIPTS.contains(&ending))
+    Path::new(file)
+        .extension()
+        .and_then(|ending| ending.to_str())
+        .is_some_and(|ending| SCRIPTS.contains(&ending))
 }
 
 fn answered(files: &[(String, String)]) -> Value {

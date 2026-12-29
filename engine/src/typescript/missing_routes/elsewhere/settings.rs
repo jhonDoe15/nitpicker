@@ -21,13 +21,21 @@ pub fn hosted(folder: &Path) -> Option<Vec<Source>> {
     }
     if let Some(text) = read("netlify.toml") {
         let settings: toml::Table = toml::from_str(&text).ok()?;
-        for rule in settings.get("redirects").and_then(toml::Value::as_array).into_iter().flatten() {
+        for rule in settings
+            .get("redirects")
+            .and_then(toml::Value::as_array)
+            .into_iter()
+            .flatten()
+        {
             found.push(Source::of(rule.get("from")?.as_str()?)?);
         }
     }
     for name in ["_redirects", "public/_redirects"] {
         let text = read(name).unwrap_or_default();
-        let lines = text.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#'));
+        let lines = text
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#'));
         for line in lines {
             found.push(Source::of(line.split_whitespace().next()?)?);
         }

@@ -2,6 +2,7 @@ mod exports;
 mod expression;
 mod lower;
 mod modules;
+mod symbols;
 
 pub use lower::lower;
 pub use modules::{At, Env, Modules};

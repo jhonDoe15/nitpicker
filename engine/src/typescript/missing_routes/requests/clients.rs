@@ -10,7 +10,10 @@ pub enum Client {
     Fetch,
     Beacon,
     Events,
-    Axios { verb: Option<String>, instance: Option<Instance> },
+    Axios {
+        verb: Option<String>,
+        instance: Option<Instance>,
+    },
     Swr,
     Function(Rc<Module>, usize),
     Other,
@@ -27,13 +30,18 @@ pub fn axios_instance(modules: &Modules, at: &At, env: Option<&Env>) -> Option<O
     match &found.value {
         Expr::Import(source, name) if source == "axios" && matches!(name.as_str(), "default" | "*") => Some(None),
         Expr::Call(callee, args) => {
-            let Expr::Member(of, create) = &**callee else { return None };
+            let Expr::Member(of, create) = &**callee else {
+                return None;
+            };
             if create != "create" || axios_instance(modules, &found.with(of), env).is_none() {
                 return None;
             }
             let kept = found.through.as_ref().filter(|(path, _)| *path == found.module.path);
             let key = kept.cloned().unwrap_or_else(|| (found.module.path.clone(), usize::MAX));
-            Some(Some(Instance { key, settings: found.with(args.first().unwrap_or(&Expr::Nothing)) }))
+            Some(Some(Instance {
+                key,
+                settings: found.with(args.first().unwrap_or(&Expr::Nothing)),
+            }))
         }
         _ => None,
     }
@@ -48,7 +56,10 @@ fn method(modules: &Modules, at: &At, object: &Expr, name: &str, env: Option<&En
         return Client::Beacon;
     }
     match axios_instance(modules, &at.with(object), env) {
-        Some(instance) if VERBS.contains(&name) => Client::Axios { verb: Some(name.to_string()), instance },
+        Some(instance) if VERBS.contains(&name) => Client::Axios {
+            verb: Some(name.to_string()),
+            instance,
+        },
         _ => Client::Other,
     }
 }
@@ -80,9 +91,15 @@ pub fn client_of(modules: &Modules, module: &Rc<Module>, call: &Call, env: Optio
 }
 
 pub fn replaces_fetch(files: &[Rc<Module>]) -> bool {
-    files.iter().flat_map(|module| &module.writes).any(|(object, property, _)| {
-        property == "fetch" && ["window", "globalThis", "global", "self"].iter().any(|name| is_global(object, name))
-    })
+    files
+        .iter()
+        .flat_map(|module| &module.writes)
+        .any(|(object, property, _)| {
+            property == "fetch"
+                && ["window", "globalThis", "global", "self"]
+                    .iter()
+                    .any(|name| is_global(object, name))
+        })
 }
 
 pub fn changes_axios(modules: &Modules, files: &[Rc<Module>]) -> Changed {

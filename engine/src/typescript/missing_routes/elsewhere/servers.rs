@@ -34,7 +34,10 @@ fn starts_a_server(module: &Module, callee: &Expr) -> bool {
 }
 
 pub fn serves(module: &Rc<Module>) -> bool {
-    let framework = module.imports.iter().any(|source| package(source, &FRAMEWORKS).is_some());
+    let framework = module
+        .imports
+        .iter()
+        .any(|source| package(source, &FRAMEWORKS).is_some());
     framework || module.calls.iter().any(|call| starts_a_server(module, &call.callee))
 }
 

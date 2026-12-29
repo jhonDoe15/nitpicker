@@ -22,7 +22,15 @@ pub struct Endpoint {
     pub file: String,
 }
 
-const MADE: [&str; 7] = ["opengraph-image", "twitter-image", "icon", "apple-icon", "sitemap", "robots", "manifest"];
+const MADE: [&str; 7] = [
+    "opengraph-image",
+    "twitter-image",
+    "icon",
+    "apple-icon",
+    "sitemap",
+    "robots",
+    "manifest",
+];
 
 fn node(name: &str) -> Node {
     let inside = |open: &str, close: &str| name.strip_prefix(open).and_then(|rest| rest.strip_suffix(close));
@@ -38,7 +46,10 @@ fn node(name: &str) -> Node {
 }
 
 fn stem<'n>(name: &'n str, extensions: &[String]) -> Option<&'n str> {
-    let longest = extensions.iter().filter(|ending| name.ends_with(&format!(".{ending}"))).max_by_key(|e| e.len());
+    let longest = extensions
+        .iter()
+        .filter(|ending| name.ends_with(&format!(".{ending}")))
+        .max_by_key(|e| e.len());
     longest.map(|ending| &name[..name.len() - ending.len() - 1])
 }
 
@@ -61,7 +72,11 @@ fn app_endpoint(modules: &Modules, disk: &Disk, file: &str, under: &str, extensi
             Kind::Other
         }
     };
-    Some(Endpoint { pattern, kind, file: file.to_string() })
+    Some(Endpoint {
+        pattern,
+        kind,
+        file: file.to_string(),
+    })
 }
 
 fn pages_endpoint(disk: &Disk, file: &str, under: &str, extensions: &[String]) -> Option<Endpoint> {
@@ -78,11 +93,17 @@ fn pages_endpoint(disk: &Disk, file: &str, under: &str, extensions: &[String]) -
         true => Kind::Route(of_page_handler(&disk.root.join(file))),
         false => Kind::Other,
     };
-    Some(Endpoint { pattern: names.into_iter().map(node).collect(), kind, file: file.to_string() })
+    Some(Endpoint {
+        pattern: names.into_iter().map(node).collect(),
+        kind,
+        file: file.to_string(),
+    })
 }
 
 fn files_under<'d>(disk: &'d Disk, folder: &'d str) -> impl Iterator<Item = (&'d str, &'d str)> {
-    disk.files.iter().filter_map(move |file| Some((file.as_str(), file.strip_prefix(folder)?)))
+    disk.files
+        .iter()
+        .filter_map(move |file| Some((file.as_str(), file.strip_prefix(folder)?)))
 }
 
 fn fixed(under: &str) -> Vec<Node> {
@@ -90,7 +111,9 @@ fn fixed(under: &str) -> Vec<Node> {
 }
 
 pub fn endpoints(modules: &Modules, disk: &Disk, app: &str, extensions: &[String]) -> Vec<Endpoint> {
-    let at_root = ["app/", "pages/"].iter().any(|name| disk.has_under(&format!("{app}{name}")));
+    let at_root = ["app/", "pages/"]
+        .iter()
+        .any(|name| disk.has_under(&format!("{app}{name}")));
     let source = if at_root { app.to_string() } else { format!("{app}src/") };
     let mut found = Vec::new();
     for (file, under) in files_under(disk, &format!("{source}app/")) {
@@ -100,13 +123,21 @@ pub fn endpoints(modules: &Modules, disk: &Disk, app: &str, extensions: &[String
         found.extend(pages_endpoint(disk, file, under, extensions));
     }
     for (file, under) in files_under(disk, &format!("{app}public/")) {
-        found.push(Endpoint { pattern: fixed(under), kind: Kind::Other, file: file.to_string() });
+        found.push(Endpoint {
+            pattern: fixed(under),
+            kind: Kind::Other,
+            file: file.to_string(),
+        });
     }
     for (file, under) in files_under(disk, &format!("{app}api/")) {
         let name = under.rsplit_once('.').map_or(under, |(name, _)| name);
         let name = name.strip_suffix("/index").unwrap_or(name);
         let pattern = std::iter::once("api").chain(name.split('/')).map(node).collect();
-        found.push(Endpoint { pattern, kind: Kind::Other, file: file.to_string() });
+        found.push(Endpoint {
+            pattern,
+            kind: Kind::Other,
+            file: file.to_string(),
+        });
     }
     found
 }

@@ -24,13 +24,19 @@ impl Texts<'_> {
             [Part::Text(name)] => Method::Named(name.clone()),
             _ => Method::Unknown,
         };
-        found.into_iter().map(|alt| (name(&alt.parts), alt.conditions)).collect()
+        found
+            .into_iter()
+            .map(|alt| (name(&alt.parts), alt.conditions))
+            .collect()
     }
 
     pub fn methods(&self, init: &At, env: Option<&Env>) -> Vec<(Method, Conditions)> {
         let found = self.settled(init, env, vec![(None, Vec::new())], 0);
         let get = || Method::Named("GET".into());
-        found.into_iter().map(|(method, conditions)| (method.unwrap_or_else(get), conditions)).collect()
+        found
+            .into_iter()
+            .map(|(method, conditions)| (method.unwrap_or_else(get), conditions))
+            .collect()
     }
 
     fn settled(&self, at: &At, env: Option<&Env>, before: Found, depth: usize) -> Found {

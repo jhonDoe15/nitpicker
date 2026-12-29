@@ -14,7 +14,12 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Config {
         let page_extensions = EXTENSIONS.map(String::from).to_vec();
-        Config { base_path: String::new(), page_extensions, sources: Vec::new(), is_silent: false }
+        Config {
+            base_path: String::new(),
+            page_extensions,
+            sources: Vec::new(),
+            is_silent: false,
+        }
     }
 }
 
@@ -52,7 +57,9 @@ impl Reader<'_> {
                 if returns.is_empty() {
                     return None;
                 }
-                returns.iter().try_for_each(|value| self.settings(&found.with(value), depth + 1))
+                returns
+                    .iter()
+                    .try_for_each(|value| self.settings(&found.with(value), depth + 1))
             }
             Expr::Choice(choice) => {
                 self.settings(&found.with(&choice.then), depth + 1)?;
@@ -124,7 +131,11 @@ impl Reader<'_> {
 
     fn rules(&mut self, at: &At, depth: usize) -> Option<()> {
         let found = self.modules.resolve(at, None);
-        let mut all = |values: &[Expr]| values.iter().try_for_each(|each| self.rules(&found.with(each), depth + 1));
+        let mut all = |values: &[Expr]| {
+            values
+                .iter()
+                .try_for_each(|each| self.rules(&found.with(each), depth + 1))
+        };
         match &found.value {
             _ if depth > 8 => None,
             Expr::Nothing => Some(()),
@@ -158,13 +169,19 @@ impl Reader<'_> {
 }
 
 pub fn read(modules: &Modules, path: Option<&Path>) -> Config {
-    let mut reader = Reader { modules, config: Config::default() };
+    let mut reader = Reader {
+        modules,
+        config: Config::default(),
+    };
     let Some(path) = path else { return reader.config };
     let understood = modules.load(path).and_then(|module| {
         let exported = modules.exported(&module, "default", 0)?;
         reader.settings(&exported, 0)?;
         for (_, property, value) in &module.writes {
-            if matches!(property.as_str(), "rewrites" | "redirects" | "basePath" | "output" | "pageExtensions") {
+            if matches!(
+                property.as_str(),
+                "rewrites" | "redirects" | "basePath" | "output" | "pageExtensions"
+            ) {
                 reader.setting(property, &At::new(&module, value))?;
             }
         }

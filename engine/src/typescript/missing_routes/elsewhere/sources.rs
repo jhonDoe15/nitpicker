@@ -90,9 +90,7 @@ impl Source {
 fn covers(pieces: &[Piece], segments: &[Segment]) -> bool {
     match pieces.split_first() {
         None => segments.is_empty(),
-        Some((Piece::Many(least), rest)) => {
-            (*least..=segments.len()).any(|taken| covers(rest, &segments[taken..]))
-        }
+        Some((Piece::Many(least), rest)) => (*least..=segments.len()).any(|taken| covers(rest, &segments[taken..])),
         Some((Piece::One(expected), rest)) => segments.split_first().is_some_and(|(segment, after)| {
             let fits = match segment {
                 Segment::Text(text) => expected.is_match(text).unwrap_or(true),

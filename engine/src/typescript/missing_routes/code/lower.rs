@@ -10,9 +10,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::LazyLock;
 
-static CHANGES_REQUESTS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"baseURL|adapter|\.(?:url|method)\s*=[^=]|\b(?:url|method)\s*:").expect("pattern")
-});
+static CHANGES_REQUESTS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"baseURL|adapter|\.(?:url|method)\s*=[^=]|\b(?:url|method)\s*:").expect("pattern"));
 
 pub(super) struct Lowering<'b> {
     pub nodes: Nodes<'b>,
@@ -28,9 +27,17 @@ pub fn lower(path: &Path) -> Option<Module> {
 }
 
 fn read(parsed: &ParsedFile, path: &Path) -> Module {
-    let module = Module { path: path.to_path_buf(), ..Module::default() };
+    let module = Module {
+        path: path.to_path_buf(),
+        ..Module::default()
+    };
     let nodes = Nodes::of(parsed.program);
-    let mut lowering = Lowering { nodes, bound: HashMap::new(), functions: HashMap::new(), module };
+    let mut lowering = Lowering {
+        nodes,
+        bound: HashMap::new(),
+        functions: HashMap::new(),
+        module,
+    };
     let everything: Vec<(NodeId, AstKind)> = lowering.nodes.within(parsed.program.span).collect();
     for (id, kind) in &everything {
         if matches!(kind, AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)) {
@@ -55,7 +62,11 @@ impl<'b> Lowering<'b> {
             AstKind::ArrowFunctionExpression(arrow) => {
                 let returns = match &arrow.body {
                     ArrowFunctionBody::FunctionBody(_) => Vec::new(),
-                    body => body.as_expression().map(|value| self.expression(value)).into_iter().collect(),
+                    body => body
+                        .as_expression()
+                        .map(|value| self.expression(value))
+                        .into_iter()
+                        .collect(),
                 };
                 self.function(id, &arrow.params, arrow.span, returns);
             }
@@ -86,13 +97,19 @@ impl<'b> Lowering<'b> {
                 self.write(&assignment.left, value);
             }
             AstKind::ImportDeclaration(import) if !import.import_kind.is_type() => {
-                self.module.imports.extend(import.source.value.as_str().map(String::from));
+                self.module
+                    .imports
+                    .extend(import.source.value.as_str().map(String::from));
             }
             AstKind::ExportFromDeclaration(export) if !export.export_kind.is_type() => {
-                self.module.imports.extend(export.source.value.as_str().map(String::from));
+                self.module
+                    .imports
+                    .extend(export.source.value.as_str().map(String::from));
             }
             AstKind::ExportAllDeclaration(export) if !export.export_kind.is_type() => {
-                self.module.imports.extend(export.source.value.as_str().map(String::from));
+                self.module
+                    .imports
+                    .extend(export.source.value.as_str().map(String::from));
             }
             AstKind::ImportExpression(import) => {
                 if let Expression::StringLiteral(source) = &import.source {
@@ -147,7 +164,13 @@ impl<'b> Lowering<'b> {
         let column = parsed.lines.column_utf16(parsed.text, span.start) as usize + 1;
         let place = (parsed.lines.line(span.start) as usize, column);
         let within = self.within(id);
-        self.module.calls.push(Call { callee, args, is_new, within, place });
+        self.module.calls.push(Call {
+            callee,
+            args,
+            is_new,
+            within,
+            place,
+        });
     }
 
     fn changed(&mut self, object: &'b Expression<'b>) {
@@ -168,7 +191,9 @@ impl<'b> Lowering<'b> {
         match target {
             AssignmentTarget::StaticMemberExpression(member) => {
                 let object = self.expression(&member.object);
-                self.module.writes.push((object, member.property.name.to_string(), value));
+                self.module
+                    .writes
+                    .push((object, member.property.name.to_string(), value));
                 self.changed(&member.object);
             }
             AssignmentTarget::ComputedMemberExpression(member) => self.changed(&member.object),

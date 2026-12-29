@@ -28,7 +28,10 @@ pub fn uses(module: &Module, value: &Expr, function: usize, depth: usize) -> boo
 }
 
 fn sends(client: &Client) -> bool {
-    matches!(client, Client::Fetch | Client::Beacon | Client::Events | Client::Axios { .. })
+    matches!(
+        client,
+        Client::Fetch | Client::Beacon | Client::Events | Client::Axios { .. }
+    )
 }
 
 impl Helpers {

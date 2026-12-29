@@ -23,13 +23,22 @@ impl Changed {
     }
 
     pub fn intercepted(&mut self, modules: &Modules, module: &Rc<Module>, call: &Call) {
-        let Expr::Member(request, used) = &call.callee else { return };
-        let Expr::Member(interceptors, side) = &**request else { return };
-        let Expr::Member(instance, name) = &**interceptors else { return };
+        let Expr::Member(request, used) = &call.callee else {
+            return;
+        };
+        let Expr::Member(interceptors, side) = &**request else {
+            return;
+        };
+        let Expr::Member(instance, name) = &**interceptors else {
+            return;
+        };
         if used != "use" || side != "request" || name != "interceptors" {
             return;
         }
-        let change = call.args.first().map(|change| modules.resolve(&At::new(module, change), None));
+        let change = call
+            .args
+            .first()
+            .map(|change| modules.resolve(&At::new(module, change), None));
         let is_harmless = change.is_some_and(|change| match change.value {
             Expr::Function(function) => !change.module.functions[function].changes_requests,
             _ => false,
@@ -79,7 +88,11 @@ impl Reader<'_> {
         verb: Option<&str>,
         instance: Option<Instance>,
     ) -> Option<Request> {
-        if self.changed.everything || instance.as_ref().is_some_and(|it| self.changed.instances.contains(&it.key)) {
+        if self.changed.everything
+            || instance
+                .as_ref()
+                .is_some_and(|it| self.changed.instances.contains(&it.key))
+        {
             return None;
         }
         let mut settings = Settings::default();
@@ -87,8 +100,8 @@ impl Reader<'_> {
             self.settings(&instance.settings, None, &mut settings, 0)?;
         }
         let first = args.first()?;
-        let is_settings = matches!(verb, Some("request") | None)
-            && matches!(self.modules.resolve(first, env).value, Expr::Object(_));
+        let is_settings =
+            matches!(verb, Some("request") | None) && matches!(self.modules.resolve(first, env).value, Expr::Object(_));
         let at = match verb {
             _ if is_settings => 0,
             Some("post" | "put" | "patch") => 2,
@@ -97,7 +110,11 @@ impl Reader<'_> {
         if let Some(given) = args.get(at) {
             self.settings(given, env, &mut settings, 0)?;
         }
-        let address = if is_settings { settings.url.clone()? } else { first.clone() };
+        let address = if is_settings {
+            settings.url.clone()?
+        } else {
+            first.clone()
+        };
         let mut addresses = self.texts().eval(&address, env);
         if let Some(base) = &settings.base {
             addresses = self.texts().joined(base, env, addresses);
@@ -113,7 +130,10 @@ impl Reader<'_> {
             Method::Named(name) => (Method::Named(str::to_ascii_uppercase(&name)), conditions),
             Method::Unknown => (Method::Unknown, conditions),
         };
-        Some(Request { addresses, methods: methods.into_iter().map(upper).collect(), is_fetch: false })
+        Some(Request {
+            addresses,
+            methods: methods.into_iter().map(upper).collect(),
+            is_fetch: false,
+        })
     }
 }
-

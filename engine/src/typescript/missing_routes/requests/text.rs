@@ -22,15 +22,22 @@ pub struct Texts<'m> {
 }
 
 fn one(part: Part) -> Vec<Alt> {
-    vec![Alt { parts: vec![part], conditions: Vec::new() }]
+    vec![Alt {
+        parts: vec![part],
+        conditions: Vec::new(),
+    }]
 }
 
 fn value(name: &str) -> Vec<Alt> {
-    one(Part::Value { name: name.to_string(), is_single: false })
+    one(Part::Value {
+        name: name.to_string(),
+        is_single: false,
+    })
 }
 
 pub fn agree(left: &Conditions, right: &Conditions) -> bool {
-    left.iter().all(|(key, holds)| right.iter().all(|(other, so)| other != key || so == holds))
+    left.iter()
+        .all(|(key, holds)| right.iter().all(|(other, so)| other != key || so == holds))
 }
 
 fn both(left: &Conditions, right: &Conditions) -> Conditions {
@@ -42,10 +49,16 @@ fn both(left: &Conditions, right: &Conditions) -> Conditions {
 fn product(left: Vec<Alt>, right: &[Alt]) -> Vec<Alt> {
     let mut found = Vec::new();
     for first in &left {
-        for second in right.iter().filter(|second| agree(&first.conditions, &second.conditions)) {
+        for second in right
+            .iter()
+            .filter(|second| agree(&first.conditions, &second.conditions))
+        {
             let mut parts = first.parts.clone();
             parts.extend(second.parts.iter().cloned());
-            found.push(Alt { parts, conditions: both(&first.conditions, &second.conditions) });
+            found.push(Alt {
+                parts,
+                conditions: both(&first.conditions, &second.conditions),
+            });
         }
     }
     found
@@ -91,7 +104,10 @@ impl Texts<'_> {
                 }
             }
             Expr::Param(function, index) => {
-                let name = at.module.functions[*function].params.get(*index).map_or("", |param| param.0.as_str());
+                let name = at.module.functions[*function]
+                    .params
+                    .get(*index)
+                    .map_or("", |param| param.0.as_str());
                 match env.filter(|env| env.function == *function && env.path == at.module.path) {
                     Some(env) => match env.args.get(*index) {
                         Some(argument) => self.read(&At::new(&env.caller, argument), None, depth + 1),
@@ -147,7 +163,10 @@ impl Texts<'_> {
         for (branch, condition) in self.branches(at, choice, env) {
             for alt in self.read(&at.with(branch), env, depth + 1) {
                 if agree(&alt.conditions, &condition) {
-                    found.push(Alt { parts: alt.parts, conditions: both(&alt.conditions, &condition) });
+                    found.push(Alt {
+                        parts: alt.parts,
+                        conditions: both(&alt.conditions, &condition),
+                    });
                 }
             }
         }
@@ -157,10 +176,13 @@ impl Texts<'_> {
     /// The branches that may be taken, each with what has to hold for it.
     pub fn branches<'c>(&self, at: &At, choice: &'c Choice, env: Option<&Env>) -> Vec<(&'c Expr, Conditions)> {
         let taken = self.modules.taken(at, choice, env);
-        let by_caller = env.is_some_and(|env| {
-            env.path == at.module.path && uses(&at.module, &choice.tested, env.function, 0)
-        });
-        let key = if by_caller { format!("?{}", choice.test) } else { choice.test.clone() };
+        let by_caller =
+            env.is_some_and(|env| env.path == at.module.path && uses(&at.module, &choice.tested, env.function, 0));
+        let key = if by_caller {
+            format!("?{}", choice.test)
+        } else {
+            choice.test.clone()
+        };
         match taken {
             Some(true) => vec![(&choice.then, Vec::new())],
             Some(false) => vec![(&choice.otherwise, Vec::new())],
@@ -200,7 +222,10 @@ impl Texts<'_> {
                     Some([Part::Text(text)]) => return one(Part::Text(text.clone())),
                     _ => String::new(),
                 };
-                one(Part::Value { name: called, is_single: name == "encodeURIComponent" })
+                one(Part::Value {
+                    name: called,
+                    is_single: name == "encodeURIComponent",
+                })
             }
             _ => value(""),
         }
@@ -213,7 +238,10 @@ impl Texts<'_> {
         }
         let mut found = Vec::new();
         for base in &bases {
-            for address in addresses.iter().filter(|address| agree(&base.conditions, &address.conditions)) {
+            for address in addresses
+                .iter()
+                .filter(|address| agree(&base.conditions, &address.conditions))
+            {
                 let mut address = address.clone();
                 if let Some(Part::Text(text)) = address.parts.first_mut() {
                     if text.contains("://") {
@@ -228,7 +256,10 @@ impl Texts<'_> {
                     _ => parts.push(Part::Text("/".into())),
                 }
                 parts.extend(address.parts);
-                found.push(Alt { parts, conditions: both(&base.conditions, &address.conditions) });
+                found.push(Alt {
+                    parts,
+                    conditions: both(&base.conditions, &address.conditions),
+                });
             }
         }
         found
