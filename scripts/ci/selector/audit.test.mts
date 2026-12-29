@@ -17,7 +17,8 @@ const FILES: Readonly<Record<string, string>> = {
 function checkOf(
   files: Readonly<Record<string, string>>,
   environment: NodeJS.ProcessEnv,
-  related: (changed: readonly string[]) => string[],
+  related: (changed: readonly string[]) => string[] | Promise<string[]>,
+  areas: Areas = AREAS,
 ): { check: OracleCheck; stdout: string[]; stderr: string[]; asked: string[][]; closed: string[] } {
   const stdout: string[] = [];
   const stderr: string[] = [];
@@ -25,8 +26,7 @@ function checkOf(
   const closed: string[] = [];
   const check: OracleCheck = {
     environment,
-    loadModel: () =>
-      createModel(Object.keys(files), { areas: AREAS, read: (file) => files[file] ?? '' }),
+    loadModel: () => createModel(Object.keys(files), { areas, read: (file) => files[file] ?? '' }),
     openOracle: () =>
       Promise.resolve({
         related: (changed) => {
@@ -53,14 +53,7 @@ describe('checkAgainstVitest', () => {
       `MISSED ${GHOST}: Vitest relates it to [${changed}]; our selection leaves it out (our closure of it holds 0 files)\n`;
 
     expect(await checkAgainstVitest(run.check)).toBe(1);
-    expect(run.asked).toEqual([
-      [SOURCE, TEST, SOURCE],
-      [TEST],
-      [TEST],
-      [ORPHAN, TEST],
-      [TEST],
-      [SOURCE, SOURCE, ORPHAN],
-    ]);
+    expect(run.asked).toEqual([[SOURCE, TEST, SOURCE], [TEST], [TEST], [TEST]]);
     expect(run.stdout).toEqual([
       '6 change sets (2 select everything) checked against Vitest in 0s\n',
     ]);
@@ -78,10 +71,26 @@ describe('checkAgainstVitest', () => {
 
     expect(await checkAgainstVitest(run.check)).toBe(0);
     expect({ sets: run.asked.length, stdout: run.stdout, stderr: run.stderr }).toEqual({
-      sets: 25,
+      sets: 17,
       stdout: ['25 change sets (8 select everything) checked against Vitest in 0s\n'],
       stderr: [],
     });
+  });
+
+  it('never asks Vitest about changes that select everything and still closes the oracle', async () => {
+    const run = checkOf(
+      { [ORPHAN]: '', 'spec/a.test.mts': '' },
+      { NITPICKER_VERIFY_SAMPLE: '2', NITPICKER_VERIFY_SEED: '1' },
+      () => [GHOST],
+    );
+
+    expect(await checkAgainstVitest(run.check)).toBe(0);
+    expect(run.asked).toEqual([]);
+    expect(run.stdout).toEqual([
+      '2 change sets (2 select everything) checked against Vitest in 0s\n',
+    ]);
+    expect(run.stderr).toEqual([]);
+    expect(run.closed).toEqual(['closed']);
   });
 
   it('samples an empty path where the sampled tests reach no code', async () => {
@@ -92,7 +101,67 @@ describe('checkAgainstVitest', () => {
     );
 
     expect(await checkAgainstVitest(run.check)).toBe(0);
-    expect(run.asked).toEqual([['', SOURCE], [SOURCE]]);
+    expect(run.asked).toEqual([]);
+    expect(run.stdout).toEqual([
+      '2 change sets (2 select everything) checked against Vitest in 0s\n',
+    ]);
+  });
+
+  it.each([
+    { reason: 'test configuration', source: '', areas: { ...AREAS, runAll: [SOURCE] } },
+    {
+      reason: 'computed imports',
+      source: 'export const load = (name) => import(name);',
+      areas: AREAS,
+    },
+  ])('skips Vitest when $reason forces every test to run', async ({ source, areas }) => {
+    const run = checkOf(
+      { [SOURCE]: source, 'spec/a.test.mts': "import '../core/a.mts';" },
+      { NITPICKER_VERIFY_SAMPLE: '3', NITPICKER_VERIFY_SEED: '3' },
+      () => [GHOST],
+      areas,
+    );
+
+    expect(await checkAgainstVitest(run.check)).toBe(0);
+    expect(run.asked).toEqual([]);
+    expect(run.stdout).toEqual([
+      '3 change sets (3 select everything) checked against Vitest in 0s\n',
+    ]);
+    expect(run.stderr).toEqual([]);
+    expect(run.closed).toEqual(['closed']);
+  });
+
+  it('propagates a rejected Vitest query and closes the oracle exactly once', async () => {
+    const failure = new Error('Vitest could not read its module graph');
+    const run = checkOf(FILES, { NITPICKER_VERIFY_SAMPLE: '6', NITPICKER_VERIFY_SEED: '3' }, () =>
+      Promise.reject(failure),
+    );
+
+    await expect(checkAgainstVitest(run.check)).rejects.toBe(failure);
+    expect(run.asked).toEqual([[SOURCE, TEST, SOURCE]]);
+    expect(run.stdout).toEqual([]);
+    expect(run.stderr).toEqual([]);
+    expect(run.closed).toEqual(['closed']);
+  });
+
+  it('finishes each query before starting the next and closes only after the last answer', async () => {
+    const answer = Promise.withResolvers<string[]>();
+    const started = Promise.withResolvers<undefined>();
+    const run = checkOf(FILES, { NITPICKER_VERIFY_SAMPLE: '2', NITPICKER_VERIFY_SEED: '3' }, () => {
+      started.resolve(undefined);
+      return answer.promise;
+    });
+    const finished = checkAgainstVitest(run.check);
+
+    await started.promise;
+    expect(run.asked).toEqual([[SOURCE, TEST, SOURCE]]);
+    expect(run.closed).toEqual([]);
+    answer.resolve([TEST]);
+
+    expect(await finished).toBe(0);
+    expect(run.asked).toEqual([[SOURCE, TEST, SOURCE], [TEST]]);
+    expect(run.closed).toEqual(['closed']);
+    expect(run.stderr).toEqual([]);
   });
 });
 

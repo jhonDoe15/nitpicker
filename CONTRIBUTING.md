@@ -545,7 +545,9 @@ runs on pushes to `main` and `integration` and on a pull request that changes `s
 `scripts/test-shards/**`, `vitest.config.mts` or `test-areas.json`, not in the unit shards, because
 it needs `npm ci` and takes minutes. Run it by hand with `npm run test:affected:verify`;
 `NITPICKER_VERIFY_SAMPLE` and `NITPICKER_VERIFY_SEED` set the sample size and the seed. When Vitest
-finds an edge the scanner misses, fix the scanner.
+finds an edge the scanner misses, fix the scanner. A change set that already selects every test
+skips the Vitest query and still counts in the summary. The remaining queries share one Vitest
+context and run in sequence; the context closes even if a query fails.
 
 CI splits the test files into shards that run as parallel jobs, and the required `test` check passes
 only when every shard passed. `scripts/test-shards/sequencer.mts` gives each shard about the same
