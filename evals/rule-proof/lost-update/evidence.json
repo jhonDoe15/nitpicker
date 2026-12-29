@@ -1,0 +1,344 @@
+{
+  "id": "lost-update",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 20,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 6,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "bookings",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "f1e469f921bb",
+          "rule": "lost-update",
+          "file": "backend/src/services/bookingService.ts",
+          "line": 25,
+          "message": "`event.seatsAvailable` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: `seatsAvailable: { decrement: … }`. Put the limit into the `where` of an `updateMany` too, and stop when its `count` is 0.",
+          "verdict": "true"
+        },
+        {
+          "key": "5306439f3c33",
+          "rule": "lost-update",
+          "file": "backend/src/services/eventService.ts",
+          "line": 137,
+          "message": "`existing.seatsAvailable` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: `seatsAvailable: { increment: … }`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "cart",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "2c944e14a821",
+          "rule": "lost-update",
+          "file": "src/modules/cart/repositories/cart.repository.ts",
+          "line": 43,
+          "message": "`existing.quantity` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: `$inc: { quantity: … }` in `updateOne`.",
+          "verdict": "true"
+        },
+        {
+          "key": "d724844e1f79",
+          "rule": "lost-update",
+          "file": "src/modules/cart/repositories/cart.repository.ts",
+          "line": 89,
+          "message": "`existing.quantity` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: `$inc: { quantity: … }` in `updateOne`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "wallet",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "0c2a63370a99",
+          "rule": "lost-update",
+          "file": "apps/server/src/services/elo.ts",
+          "line": 46,
+          "message": "`whiteUser.gamesPlayed`, `whiteUser.gamesWon`, `whiteUser.gamesLost` and `whiteUser.gamesDraw` were read earlier and are written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: ``gamesPlayed: sql`${users.gamesPlayed} + …` ``.",
+          "verdict": "true"
+        },
+        {
+          "key": "02c72e5c3075",
+          "rule": "lost-update",
+          "file": "apps/server/src/services/elo.ts",
+          "line": 63,
+          "message": "`blackUser.gamesPlayed`, `blackUser.gamesWon`, `blackUser.gamesLost` and `blackUser.gamesDraw` were read earlier and are written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: ``gamesPlayed: sql`${users.gamesPlayed} + …` ``.",
+          "verdict": "true"
+        },
+        {
+          "key": "77acbf44d8e4",
+          "rule": "lost-update",
+          "file": "apps/server/src/services/wallet.ts",
+          "line": 44,
+          "message": "`user.balance` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: ``balance: sql`${users.balance} + …` ``.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "invoice",
+      "kind": "fix",
+      "total": 3,
+      "findings": [
+        {
+          "key": "1e5e659435c5",
+          "rule": "lost-update",
+          "file": "packages/revenue-backend/src/modules/payments/payments.service.ts",
+          "line": 105,
+          "message": "`invoice.paidAmount` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. At its default isolation level, a PostgreSQL transaction does not prevent this. Let the database do the sum: `paidAmount: { increment: … }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "f8ece98fa7c3",
+          "rule": "lost-update",
+          "file": "packages/revenue-backend/src/modules/payments/payments.service.ts",
+          "line": 205,
+          "message": "`invoice.paidAmount` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: `paidAmount: { increment: … }`.",
+          "verdict": "true"
+        },
+        {
+          "key": "fe770cc14bb4",
+          "rule": "lost-update",
+          "file": "packages/revenue-backend/src/modules/payments/payments.service.ts",
+          "line": 259,
+          "message": "`invoice.paidAmount` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. At its default isolation level, a PostgreSQL transaction does not prevent this. Read the row with `SELECT … FOR UPDATE` in the same transaction, or put the old value into the `where` of an `updateMany` and try again when its `count` is 0.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "supabase",
+      "kind": "fix",
+      "total": 4,
+      "findings": [
+        {
+          "key": "e5ac12ac59e1",
+          "rule": "lost-update",
+          "file": "packages/app/app/api/admin/credits/route.ts",
+          "line": 47,
+          "message": "`user.bonus_balance` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: a database function called with `rpc`.",
+          "verdict": "true"
+        },
+        {
+          "key": "987e6be6784c",
+          "rule": "lost-update",
+          "file": "packages/app/app/api/admin/withdrawals/route.ts",
+          "line": 67,
+          "message": "`userData.tngn_balance` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: a database function called with `rpc`.",
+          "verdict": "true"
+        },
+        {
+          "key": "69b81af19b29",
+          "rule": "lost-update",
+          "file": "packages/app/app/api/squad/verify/route.ts",
+          "line": 112,
+          "message": "`userData.tngn_balance` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: a database function called with `rpc`.",
+          "verdict": "true"
+        },
+        {
+          "key": "a380424b92aa",
+          "rule": "lost-update",
+          "file": "packages/app/app/api/webhooks/squad/route.ts",
+          "line": 150,
+          "message": "`userData.tngn_balance` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: a database function called with `rpc`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "1518b6b40c28",
+          "rule": "nitpicker/naming-convention",
+          "file": "packages/app/app/api/admin/withdrawals/route.ts",
+          "line": 67,
+          "message": "Object Literal Property name `tngn_balance` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "15d8abd68941",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "packages/app/app/api/admin/withdrawals/route.ts",
+          "line": 67,
+          "message": "No magic number: 0. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9fdb3e9115e8",
+          "rule": "nitpicker/naming-convention",
+          "file": "packages/app/app/api/squad/verify/route.ts",
+          "line": 112,
+          "message": "Object Literal Property name `tngn_balance` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "4d39ca67ce1f",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "packages/app/app/api/squad/verify/route.ts",
+          "line": 112,
+          "message": "No magic number: 0. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "2b201be721aa",
+          "rule": "nitpicker/naming-convention",
+          "file": "packages/app/app/api/webhooks/squad/route.ts",
+          "line": 150,
+          "message": "Object Literal Property name `tngn_balance` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "60c00e363ae1",
+          "rule": "nitpicker/no-magic-numbers",
+          "file": "packages/app/app/api/webhooks/squad/route.ts",
+          "line": 150,
+          "message": "No magic number: 0. Name it with a module-level constant: `const SECONDS_PER_DAY = 24 * 60 * 60;` (-1, 0, 1, 2, 10, 100 and 1000, an HTTP status code such as `res.status(404)` and the digits of `toFixed(2)` are allowed). An exception fits only when the number is clear where it is.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "purchase-sample",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a64cc48b23a0",
+          "rule": "lost-update",
+          "file": "src/modules/purchase/services/purchase.service.ts",
+          "line": 31,
+          "message": "`user.balance` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: `balance: { decrement: … }`. Put the limit into the `where` of an `updateMany` too, and stop when its `count` is 0.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "wallet-sample",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "8b851fc956a7",
+          "rule": "lost-update",
+          "file": "silo_digital_wallet/src/wallet/wallet.service.ts",
+          "line": 49,
+          "message": "`wallet.balance` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: `increment(…, 'balance', …)` of the repository.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "users-sample",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "81657c18c9e3",
+          "rule": "lost-update",
+          "file": "backend/src/core/users.core.ts",
+          "line": 86,
+          "message": "`user.credits` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: `$inc: { credits: … }` in `updateOne`.",
+          "verdict": "true"
+        },
+        {
+          "key": "9496df6a3f8d",
+          "rule": "lost-update",
+          "file": "backend/src/core/users.core.ts",
+          "line": 105,
+          "message": "`referrer.credits` was read earlier and is written back here, so when two requests do this at the same moment, one of the two changes is lost. Let the database do the sum: `$inc: { credits: … }` in `updateOne`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "sequelize-sample",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "036de38cf46e",
+          "rule": "lost-update",
+          "file": "src/services/walletService.ts",
+          "line": 141,
+          "message": "`wallet.balance` and `wallet.frozenBalance` were read earlier and are written back here, so when two requests do this at the same moment, one of the two changes is lost. At its default isolation level, a PostgreSQL transaction does not prevent this. Let the database do the sum: `wallet.decrement('balance', …)`.",
+          "verdict": "true"
+        },
+        {
+          "key": "dc25d260bafb",
+          "rule": "lost-update",
+          "file": "src/services/walletService.ts",
+          "line": 172,
+          "message": "`wallet.balance` and `wallet.frozenBalance` were read earlier and are written back here, so when two requests do this at the same moment, one of the two changes is lost. At its default isolation level, a PostgreSQL transaction does not prevent this. Let the database do the sum: `wallet.increment('balance', …)`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}
