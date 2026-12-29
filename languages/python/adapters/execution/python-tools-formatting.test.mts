@@ -111,8 +111,8 @@ describe('lint and format arguments', () => {
       'format.quote-style = "double"',
       '--config',
       'indent-width = 4',
-      '--extend-exclude',
-      'legacy/**',
+      '--config',
+      'extend-exclude = ["legacy/**"]',
       '.',
     ]);
   });
