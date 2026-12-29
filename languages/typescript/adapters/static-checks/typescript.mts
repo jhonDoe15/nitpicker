@@ -68,6 +68,7 @@ type TypeScriptDiagnostics = {
   readonly analyzerName: string;
   readonly configRelativePath: string;
   readonly ts: typeof TypeScript;
+  readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
 };
 
 function scopedConfig(
@@ -172,6 +173,7 @@ export async function runTypecheck(options: TypecheckOptions): Promise<Finding[]
       liveProjectRoot: options.liveProjectRoot,
       analyzerName: options.analyzerName,
       configRelativePath,
+      environment: options.environment,
     });
   } finally {
     try {
@@ -189,8 +191,9 @@ export function normalizeTypeScriptDiagnostics({
   analyzerName,
   configRelativePath,
   ts,
+  environment,
 }: TypeScriptDiagnostics): Finding[] {
-  const roots = { projectRoot, liveProjectRoot };
+  const roots = { projectRoot, liveProjectRoot, environment };
   const occurrences = new Map<string, number>();
   return diagnostics.map((diagnostic) => {
     const { identified, display } = diagnosticMessages(ts, diagnostic, roots);

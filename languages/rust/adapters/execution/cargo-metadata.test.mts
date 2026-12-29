@@ -22,6 +22,7 @@ describe('readWorkspace', () => {
         { id: 'a', name: 'a', manifest_path: '/work/a/Cargo.toml', edition: '', targets: [] },
         {
           id: 'b',
+          dependencies: [],
           name: 'b',
           manifest_path: '/work/b/Cargo.toml',
           edition: '2024',
@@ -33,9 +34,16 @@ describe('readWorkspace', () => {
     expect(readWorkspace(contextReplying(JSON.stringify(metadata)))).toEqual({
       workspaceRoot: '/work',
       packages: [
-        { name: 'a', manifestPath: '/work/a/Cargo.toml', edition: '2015', targets: [] },
+        {
+          name: 'a',
+          dependencyFree: false,
+          manifestPath: '/work/a/Cargo.toml',
+          edition: '2015',
+          targets: [],
+        },
         {
           name: 'b',
+          dependencyFree: true,
           manifestPath: '/work/b/Cargo.toml',
           edition: '2024',
           targets: [{ kinds: ['bin'], srcPath: '/work/b/src/main.rs' }],

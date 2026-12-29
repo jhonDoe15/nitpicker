@@ -3,6 +3,7 @@ import {
   mkdirSync,
   readFileSync,
   readlinkSync,
+  realpathSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -11,6 +12,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { realDirectoryMaker } from '../test-support/temporary-roots.mts';
 import { fieldOf, fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
+import { parseArguments } from './arguments.mts';
 import {
   installPolicyFiles,
   linkDependencies,
@@ -125,5 +127,95 @@ describe('linking the dependencies of the analyzers', () => {
       new Error(`Refusing to replace existing dependencies at ${link}`),
     );
     expect(() => lstatSync(path.join(first, 'node_modules'))).toThrow(/^ENOENT/u);
+  });
+});
+
+describe('parseArguments', () => {
+  it('accepts reusable head checkouts under XDG_CACHE_HOME and resolves optional flags', () => {
+    const cache = temporaryDirectory('nitpicker-eslint-cache-');
+    const reusable = path.join(
+      cache,
+      'nitpicker',
+      'head-checkouts',
+      '0123456789abcdef',
+      'nitpicker-diff-head',
+      'head',
+    );
+    mkdirSync(reusable, { recursive: true });
+    const live = temporaryDirectory('nitpicker-eslint-live-');
+    const eslintCli = path.join(PACKAGE_ROOT, 'node_modules', 'eslint', 'bin', 'eslint.js');
+
+    const withPackagePolicy = parseArguments(
+      [
+        '--analyzer-name',
+        'eslint-lint',
+        '--project-root',
+        reusable,
+        '--policy-root',
+        PACKAGE_ROOT,
+        '--tool-root',
+        PACKAGE_ROOT,
+        '--config',
+        'eslint.config.mjs',
+        '--pattern',
+        'src/**/*.ts',
+      ],
+      { XDG_CACHE_HOME: cache },
+    );
+
+    expect(withPackagePolicy.projectRoot).toBe(realpathSync(reusable));
+    expect(withPackagePolicy.policyRoot).toBe(PACKAGE_ROOT);
+    expect(withPackagePolicy.liveProjectRoot).toBe(PACKAGE_ROOT);
+    expect(withPackagePolicy.eslintCliPath).toBeUndefined();
+
+    const withSnapshotPolicy = parseArguments(
+      [
+        '--analyzer-name',
+        'eslint-lint',
+        '--project-root',
+        reusable,
+        '--policy-root',
+        reusable,
+        '--live-project-root',
+        live,
+        '--tool-root',
+        PACKAGE_ROOT,
+        '--config',
+        'eslint.config.mjs',
+        '--timeout-ms',
+        '30000',
+        '--eslint-cli',
+        eslintCli,
+        '--environment',
+        'NODE_ENV=test',
+        '--policy-file',
+        'tsconfig.json',
+        '--pattern',
+        'src/**/*.ts',
+      ],
+      { XDG_CACHE_HOME: cache },
+    );
+
+    expect(withSnapshotPolicy.policyRoot).toBe(realpathSync(reusable));
+    expect(withSnapshotPolicy.liveProjectRoot).toBe(realpathSync(live));
+    expect(withSnapshotPolicy.timeoutMs).toBe(30_000);
+    expect(withSnapshotPolicy.eslintCliPath).toBe(realpathSync(eslintCli));
+    expect(withSnapshotPolicy.environment).toEqual({ NODE_ENV: 'test' });
+    expect(withSnapshotPolicy.policyFiles).toEqual(['tsconfig.json']);
+
+    expect(() =>
+      parseArguments([
+        '--analyzer-name',
+        'eslint-lint',
+        '--project-root',
+        reusable,
+        '--policy-root',
+        PACKAGE_ROOT,
+        '--tool-root',
+        PACKAGE_ROOT,
+        '--config',
+        'eslint.config.mjs',
+      ]),
+    ).toThrow('ESLint adapter requires at least one --pattern');
   });
 });

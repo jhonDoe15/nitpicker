@@ -232,6 +232,7 @@ function runBaseAnalyzers(
       baselineMovesFile: undefined,
       mutationScope: undefined,
       checkpoints,
+      environment: settings.environment,
       ...analyzerRunOptions({ outputRoot: settings.outputRoot, runTasks: settings.runTasks }),
     }),
   );

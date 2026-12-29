@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { afterEach } from 'vitest';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
 import type {
   CliFixtures,
@@ -23,13 +24,19 @@ const COMPARISON_BASE_REF = 'comparison-base';
 
 export function useCliFixtures(runNitpickerCli: RunNitpickerCli): CliFixtures {
   const git = useGitFixtures();
+  let cacheRoot: string | undefined;
+
+  afterEach(() => {
+    cacheRoot = undefined;
+  });
 
   function runCli(options: CliRunInput) {
+    cacheRoot ??= git.temporaryRoot('nitpicker-cli-cache-');
     return runNitpickerCli({
       runTasks: runTasksInProcess,
       progress: discardedProgress,
-      environment: {},
       ...options,
+      environment: { XDG_CACHE_HOME: cacheRoot, ...options.environment },
     });
   }
 

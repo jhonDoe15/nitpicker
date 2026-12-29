@@ -9,6 +9,7 @@ export function runnerOptions(cli: ComparisonCli): Record<string, unknown> {
     runTasks: cli.runTasks,
     sharedBaseWorktree: cli.sharedBaseWorktree,
     sharedHeadWorktree: cli.sharedHeadWorktree,
+    environment: cli.environment,
     fixRecipes: allRecipes(),
     warn: (message: string) => cli.stderr.write(`nitpicker: ${message}\n`),
   };

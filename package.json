@@ -159,7 +159,6 @@
     "@stryker-mutator/jest-runner": "10.2.0",
     "@stryker-mutator/mocha-runner": "10.2.0",
     "@stryker-mutator/tap-runner": "10.2.0",
-    "@stryker-mutator/typescript-checker": "10.2.0",
     "@stryker-mutator/vitest-runner": "10.2.0",
     "@typescript-eslint/parser": "8.68.0",
     "@typescript-eslint/utils": "8.71.1",

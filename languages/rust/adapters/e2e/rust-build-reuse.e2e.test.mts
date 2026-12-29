@@ -1,7 +1,9 @@
-import { existsSync, globSync, readdirSync, statSync, utimesSync } from 'node:fs';
+import { existsSync, globSync, readdirSync, readFileSync, statSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { temporaryRootMaker, writeFiles } from '../../../../core/test-support/temporary-roots.mts';
+import { runCli } from '../../../../core/cli.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { analyzeRustSnapshot } from '../rust-runner.mts';
 import {
   commitBranch,
@@ -11,7 +13,13 @@ import {
   committedRepository,
 } from '../../../../core/test-support/gate-repository.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
-import { CRATE_FILES, PANICKING_LOOKUP, TESTED_LOOKUP } from './test-support/rust-fixtures.mts';
+import {
+  CRATE_FILES,
+  PANICKING_LOOKUP,
+  TESTED_LOOKUP,
+  UNWRAPPING_MAIN,
+  WORKSPACE_FILES,
+} from './test-support/rust-fixtures.mts';
 
 await loadLanguages(['rust']);
 
@@ -97,6 +105,92 @@ describe.skipIf(!rustE2eEnabled)('two comparison runs of one project', () => {
 
       expect(first).toHaveLength(1);
       expect(folders()).toEqual(first);
+    } finally {
+      removeWorkspace(workspace);
+    }
+  });
+});
+
+function memberFingerprints(cache: string, crate: string): Map<string, number> {
+  const folder = path.join(cache, 'nitpicker', 'cargo-target');
+  const pattern = `**/{.fingerprint/${crate}-*,build/${crate}/*/fingerprint}/invoked.timestamp`;
+  return new Map(
+    globSync(pattern, { cwd: folder }).map((file) => [
+      file,
+      statSync(path.join(folder, file)).mtimeMs,
+    ]),
+  );
+}
+
+async function allQuickFindings(
+  root: string,
+  cache: string,
+  reports: string,
+): Promise<readonly string[]> {
+  const sink = { write: () => undefined };
+  await runCli({
+    arguments_: ['--all', '--quick', '--no-cache', '--output', reports],
+    environment: {
+      ...process.env,
+      XDG_CACHE_HOME: cache,
+      CARGO_TARGET_DIR: undefined,
+      NO_COLOR: '1',
+    },
+    currentProjectRoot: root,
+    stdout: sink,
+    stderr: sink,
+    progress: sink,
+  });
+  const findingsFile = path.join(reports, 'findings.json');
+  const entries = existsSync(findingsFile)
+    ? listOf(parseJson(readFileSync(findingsFile, 'utf8')))
+    : globSync('**/findings.json', { cwd: reports }).flatMap((file) =>
+        listOf(parseJson(readFileSync(path.join(reports, file), 'utf8'))),
+      );
+  return entries
+    .map(
+      (entry) =>
+        `${textOf(fieldOf(entry, 'tool'))}/${textOf(fieldOf(entry, 'rule'))} ${textOf(fieldOf(entry, 'path'))}`,
+    )
+    .toSorted();
+}
+
+describe.skipIf(!rustE2eEnabled)('repeated --all runs of a Rust workspace', () => {
+  it('reuse the head checkout so unchanged workspace members are not compiled again', async () => {
+    const workspace = createWorkspace();
+    try {
+      const repo = committedRepository(workspace, {
+        ...WORKSPACE_FILES,
+        'crates/cli/src/main.rs': UNWRAPPING_MAIN,
+      });
+      const cache = path.join(workspace, 'cache');
+
+      const first = await allQuickFindings(repo, cache, path.join(workspace, 'reports-1'));
+      const coreBuilt = memberFingerprints(cache, 'core-lib');
+      const cliBuilt = memberFingerprints(cache, 'cli');
+      expect(first.some((row) => row.includes('clippy/unwrap_used'))).toBe(true);
+      expect(coreBuilt.size).toBeGreaterThan(0);
+      expect(cliBuilt.size).toBeGreaterThan(0);
+
+      const second = await allQuickFindings(repo, cache, path.join(workspace, 'reports-2'));
+      expect(second).toEqual(first);
+      expect(memberFingerprints(cache, 'core-lib')).toEqual(coreBuilt);
+      expect(memberFingerprints(cache, 'cli')).toEqual(cliBuilt);
+
+      writeFiles(repo, { 'crates/cli/src/main.rs': 'fn main() {\n    println!("clean");\n}\n' });
+      const third = await allQuickFindings(repo, cache, path.join(workspace, 'reports-3'));
+      const cliDirtyBuilt = memberFingerprints(cache, 'cli');
+      expect(third.some((row) => row.includes('clippy/unwrap_used'))).toBe(false);
+      expect(memberFingerprints(cache, 'core-lib')).toEqual(coreBuilt);
+
+      const thirdRepeat = await allQuickFindings(repo, cache, path.join(workspace, 'reports-3b'));
+      expect(thirdRepeat).toEqual(third);
+      expect(memberFingerprints(cache, 'core-lib')).toEqual(coreBuilt);
+      expect(memberFingerprints(cache, 'cli')).toEqual(cliDirtyBuilt);
+
+      writeFiles(repo, { 'crates/cli/src/main.rs': UNWRAPPING_MAIN });
+      const fourth = await allQuickFindings(repo, cache, path.join(workspace, 'reports-4'));
+      expect(fourth).toEqual(first);
     } finally {
       removeWorkspace(workspace);
     }

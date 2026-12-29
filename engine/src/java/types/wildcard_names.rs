@@ -4,15 +4,18 @@
 //! type), an interface method that holds one (the interface's name: a lambda implements it without naming it), or a
 //! type the file writes itself. Members and classes whose declarations name such a class count too, to a fixed point.
 //! These are the sources' names; `ClassFileNames` holds the class files' (see `super_wildcards::class_file_names`).
+mod escapes;
 mod rounds;
 mod words;
 
+pub use escapes::{decoded, spells_wildcard};
 pub use words::has_word;
 
 use super::index::TypeIndex;
 use super::scope::{FileScope, TYPE_DECLARATIONS};
-use super::super_wildcards::{Indexed, harmless_escapes, unsafe_sites};
+use super::super_wildcards::{Indexed, unsafe_sites};
 use crate::engine::source::{SourceFile, children, parent, walk};
+use escapes::escapes_matter;
 use rayon::prelude::*;
 use rounds::settled;
 use std::collections::{HashMap, HashSet};
@@ -199,83 +202,6 @@ fn spelled(
     });
 }
 
-/// The text as javac reads it, its unicode escapes decoded.
-pub fn decoded(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = String::with_capacity(text.len());
-    let mut at = 0;
-    while let Some(found) = text[at..].find("\\u") {
-        let start = at + found;
-        let slashes = bytes[..start].iter().rev().take_while(|byte| **byte == b'\\').count();
-        let mut digits = start + 2;
-        while bytes.get(digits) == Some(&b'u') {
-            digits += 1;
-        }
-        let code = text
-            .get(digits..digits + 4)
-            .and_then(|hex| u32::from_str_radix(hex, 16).ok())
-            .and_then(char::from_u32);
-        match code {
-            Some(character) if slashes % 2 == 0 => {
-                out.push_str(&text[at..start]);
-                out.push(character);
-                at = digits + 4;
-            }
-            _ => {
-                out.push_str(&text[at..start + 2]);
-                at = start + 2;
-            }
-        }
-    }
-    out.push_str(&text[at..]);
-    out
-}
-
-/// Whether the decoded text may hold a `? super` wildcard: a `super` after a `?`, or after a comment.
-pub fn spells_wildcard(text: &str) -> bool {
-    text.match_indices("super").any(|(at, _)| {
-        let before = text[..at].trim_end();
-        before.ends_with('?') || before.ends_with('/')
-    })
-}
-
-/// Whether the text ends in a `super` that may close a wildcard's `?`.
-fn ends_wildcard(text: &str) -> bool {
-    text.strip_suffix("super").is_some_and(|before| {
-        let before = before.trim_end();
-        before.ends_with('?') || before.ends_with('/')
-    })
-}
-
-/// Whether a file's unicode escapes can change what is read: those that are not plainly harmless and that spell a
-/// `? super` wildcard the plain text does not show, sit in a type argument list that writes `super`, or spell one of
-/// the words.
-fn escapes_matter(file: &SourceFile, words: &HashSet<String>) -> bool {
-    if !file.text.contains("\\u") || harmless_escapes(file) {
-        return false;
-    }
-    let text = decoded(&file.text);
-    let count = |text: &str| {
-        text.match_indices("super")
-            .filter(|(at, _)| ends_wildcard(&text[..at + 5]))
-            .count()
-    };
-    if count(&text) != count(&file.text) || words.iter().any(|word| has_word(&text, word)) {
-        return true;
-    }
-    let root = file.tree.root_node();
-    file.text.match_indices("\\u").any(|(at, _)| {
-        let mut node = root.descendant_for_byte_range(at, at + 2);
-        while let Some(current) = node {
-            if current.kind() == "type_arguments" && file.text_of(current).contains("super") {
-                return true;
-            }
-            node = parent(current);
-        }
-        false
-    })
-}
-
 /// The names of a run, or `None` when an unsafe site cannot be placed or a unicode escape can change what is read.
 pub(super) fn collect(files: &[SourceFile], scopes: &[FileScope], index: &TypeIndex) -> Option<WildcardNames> {
     let sites = Indexed::new(index);
@@ -324,22 +250,4 @@ fn naming(files: &[SourceFile], scopes: &[FileScope], dirty: &HashSet<String>) -
         Some(found)
     };
     files.par_iter().zip(scopes).map(one).collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{decoded, spells_wildcard};
-
-    #[test]
-    fn decodes_escapes_as_javac_reads_them() {
-        assert_eq!(decoded(r"a? b\\u003f c\uuu0041"), r"a? b\\u003f cA");
-        assert_eq!(decoded(r"bad \u00g1"), r"bad \u00g1");
-    }
-
-    #[test]
-    fn finds_super_after_a_question_mark_or_a_comment() {
-        assert!(spells_wildcard("List<?  super T>"));
-        assert!(spells_wildcard("List<? /* x */ super T>"));
-        assert!(!spells_wildcard("super(1); super.run();"));
-    }
 }

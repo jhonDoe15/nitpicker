@@ -132,6 +132,24 @@ describe('snapshot root validation', () => {
       '--root must be inside a generated quality-diff worktree',
     );
   });
+
+  it('accepts reusable head checkouts under the configured XDG_CACHE_HOME', () => {
+    const cache = mkdtempSync(path.join(realTemporaryDirectory(), 'nitpicker-arg-cache-'));
+    const reusable = path.join(
+      cache,
+      'nitpicker',
+      'head-checkouts',
+      '0123456789abcdef',
+      'nitpicker-diff-head',
+      'head',
+    );
+    mkdirSync(reusable, { recursive: true });
+    try {
+      expect(validatedWorktreeRoot(reusable, '--root', { XDG_CACHE_HOME: cache })).toBe(reusable);
+    } finally {
+      rmSync(cache, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('relative path helpers', () => {

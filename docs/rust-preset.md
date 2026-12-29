@@ -436,8 +436,11 @@ error.
 The `mutation` analyzer runs after `rust-tests`, on head only: `cargo mutants --in-diff` with the
 diff from the merge base, so only the lines the change added or edited are mutated (every line
 when there is no base). cargo-mutants copies the project and runs the tests against each mutant.
-The dependencies it built stay in the cache folder for the next run, except with
-`CARGO_MUTANTS_JOBS`, where copies that build at the same time keep their own.
+The dependencies it built stay in the cache folder for the next run, except where two copies build at
+once, each in its own folder. That happens with `CARGO_MUTANTS_JOBS`, and by itself at 100 or more
+mutants on four cores (two for one crate without dependencies). The two copies also run the tests at
+once, so tests that share a port, a file or a database can fail for that reason and count a mutant as
+caught. `CARGO_MUTANTS_JOBS=1` keeps one job, without the kept dependencies.
 A mutant no test catches is `mutation/mutant-survived`, a mutant whose tests time out is
 `mutation/mutant-timeout` (a note, not a failure), and when the tests already fail without a mutant one
 `mutation/mutation-skipped` note says so. cargo-mutants does not tell an uncovered mutant from a

@@ -7,18 +7,14 @@ mod scope;
 use super::tree::PmdTree;
 use super::xpath::eval::Machine;
 use super::xpath::vouched::Facts;
-use crate::engine::request::cache::Kept;
 use crate::engine::settings::debug_value;
 use crate::engine::source::{ParentTable, SourceFile};
 use crate::engine::{FileRule, Project, finding::Finding};
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::{FileScope, Resolver};
-use compiled::Compiled;
-use prepared::{Lent, Prepared};
+use prepared::Prepared;
 use running::Ran;
-use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::rc::Rc;
 use std::sync::Mutex;
 
 #[derive(serde::Deserialize, Clone)]
@@ -49,7 +45,7 @@ pub struct Written {
     pub vouch: bool,
 }
 
-#[derive(serde::Deserialize, Clone)]
+#[derive(serde::Deserialize, Clone, PartialEq, Eq, Hash)]
 pub struct Property {
     #[serde(rename = "type", default)]
     pub kind: String,
@@ -57,7 +53,7 @@ pub struct Property {
 }
 
 pub struct XPathRules {
-    prepared: std::sync::Arc<Prepared>,
+    prepared: Prepared,
     /// With `--debug xpath-vouched-out`: where to write what the rules used, and what they have used so far.
     recording: Option<(String, Mutex<Facts>)>,
     /// What each rule came to on all files; its trouble is the first it met.
@@ -67,10 +63,6 @@ pub struct XPathRules {
     custom: Option<std::sync::Arc<crate::custom::java::Active>>,
     /// The comment that suppresses the findings on its line.
     marker: String,
-}
-
-thread_local! {
-    static COPIES: RefCell<Kept<Option<Rc<Lent>>>> = const { RefCell::new(Kept::new()) };
 }
 
 /// The rules of the request's `--xpath-rules` file, none without one.
@@ -105,9 +97,8 @@ impl XPathRules {
         {
             refuse(&format!("--xpath-only names {unknown}, which {path} does not list"));
         }
-        let prepared = prepared::of(&parsed, only);
-        let recording =
-            debug_value("xpath-vouched-out").map(|path| (path.to_string(), Mutex::new(prepared.used.clone())));
+        let prepared = prepared::of(&parsed, only.as_deref());
+        let recording = debug_value("xpath-vouched-out").map(|path| (path.to_string(), Mutex::new(prepared.used())));
         Some(XPathRules::made(prepared, recording, request))
     }
 
@@ -117,7 +108,7 @@ impl XPathRules {
     }
 
     fn made(
-        prepared: std::sync::Arc<Prepared>,
+        prepared: Prepared,
         recording: Option<(String, Mutex<Facts>)>,
         request: &crate::engine::request::Request,
     ) -> XPathRules {
@@ -130,14 +121,6 @@ impl XPathRules {
             custom,
             marker: super::suppress::marker_of(request),
         }
-    }
-
-    /// This thread's copy of the compiled rules.
-    fn copies(&self) -> Rc<Lent> {
-        COPIES.with(|slot| {
-            let mut kept = crate::engine::request::cache::for_request(slot, self.prepared.id);
-            kept.get_or_insert_with(|| Rc::new(self.prepared.lend())).clone()
-        })
     }
 }
 
@@ -193,30 +176,35 @@ impl FileRule for XPathRules {
             return;
         }
         let machine = Machine::new(&tree, file, &resolver);
-        let rules = self.copies();
         crate::custom::java::run(self.custom.as_deref(), &machine, out);
         let is_named = self.named.get().copied().unwrap_or(false);
-        let ran = if is_named {
-            running::run(self, &rules, &machine, out)
-        } else {
-            Vec::new()
-        };
-        warn_when_slow(&file.path, &rules, &ran);
+        if !is_named {
+            return;
+        }
+        let ran = running::run(self, &machine, out);
+        warn_when_slow(&file.path, &self.prepared, &ran);
         if let Ok(mut totals) = self.totals.lock() {
-            for (rule, ran) in rules.iter().zip(ran) {
-                totals.entry(rule.name.clone()).or_default().add(ran, &file.path);
+            for (at, ran) in ran.into_iter().enumerate() {
+                totals
+                    .entry(self.prepared.name(at).to_string())
+                    .or_default()
+                    .add(ran, &file.path);
             }
         }
     }
 }
 
 /// With `--debug slow-xpath`: names a file on which the rules took longer than the limit, and the slowest rule.
-fn warn_when_slow(path: &str, rules: &[Compiled], ran: &[Ran]) {
+fn warn_when_slow(path: &str, prepared: &Prepared, ran: &[Ran]) {
     let limit = debug_value("slow-xpath").and_then(|limit| limit.parse::<u128>().ok());
     let spent: u128 = ran.iter().map(|ran| ran.nanos / 1_000_000).sum();
     if limit.is_some_and(|limit| spent > limit) {
-        let worst = rules.iter().zip(ran).max_by_key(|(_, ran)| ran.nanos);
-        let worst = worst.map_or_default(|(rule, _)| rule.name.as_str());
+        let worst = ran
+            .iter()
+            .enumerate()
+            .max_by_key(|(_, ran)| ran.nanos)
+            .map(|(at, _)| prepared.name(at))
+            .unwrap_or_default();
         eprintln!("slow: {spent} ms {path} (most in {worst})");
     }
 }

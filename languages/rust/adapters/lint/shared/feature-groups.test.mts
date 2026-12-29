@@ -67,13 +67,18 @@ describe('groupOf', () => {
         ['serde', selection.map((name) => own[name]).join('')],
       ]);
 
-    expect(groupOf('a', ['a', 'b'], featuresOf)).toEqual(['a']);
+    const alone = ['a', 'b'].map((name) => ({ name, features: featuresOf([name]) }));
+    const unexpected = () => {
+      throw new Error('a conflicting group cannot fit');
+    };
+    expect(groupOf('a', alone, unexpected)).toEqual(['a']);
   });
 
   it('keeps apart crates that would change the features of one another', () => {
     const names = ['app', 'base', 'cli'];
 
-    expect(names.map((name) => groupOf(name, names, unified))).toEqual([
+    const alone = names.map((name) => ({ name, features: unified([name]) }));
+    expect(names.map((name) => groupOf(name, alone, unified))).toEqual([
       ['app'],
       ['base', 'cli'],
       ['base', 'cli'],

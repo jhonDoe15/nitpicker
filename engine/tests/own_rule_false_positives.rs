@@ -282,12 +282,12 @@ fn existence_checks_and_counts_need_no_order() {
 }
 
 /// An `in` list whose query text is a literal written in the `createQuery` call with no `not` in it is not reported
-/// when it binds a variable whose only declaration in scope is a `Set` of an enum type, or a static method of a member
-/// type of the enclosing class whose methods of that name all return one. A list from an unknown call, an enum method
-/// that returns ids, a qualified enum constant's method, a same-named method on another receiver, a name declared twice
-/// in the method, every caller-capped parameter, every list taken from a page (also with a literal or constant size),
-/// query text held in a variable, any text with `not`, a list filled in a loop and a page list that gets more elements
-/// still are.
+/// when it binds a variable whose only declaration in scope is a `Set` of an enum type, or a static method of a
+/// member type of the enclosing class whose methods of that name all return one. A list from an unknown call, an
+/// enum method that returns ids, a qualified enum constant's method, a same-named method on another receiver, a
+/// name declared twice in the method, every caller-capped parameter of a method that others can call, every list
+/// taken from a page (also with a literal or constant size), query text held in a variable, any text with `not`, a
+/// list filled in a loop and a page list that gets more elements still are.
 #[test]
 fn enum_set_in_lists_are_not_reported() {
     assert_eq!(
@@ -313,7 +313,6 @@ fn enum_set_in_lists_are_not_reported() {
             "Bins.java:247",
             "Bins.java:55",
             "Bins.java:77",
-            "Bins.java:87",
             "Bins.java:95",
             "Crates.java:107",
             "Crates.java:115",
