@@ -24,8 +24,8 @@ off by "disable", so java does not run it on the base or the head`.
   [mutation in a comparison](mutation-in-a-comparison.md) uses: 1.23.0 moved it to a commercial plugin) with the test
   plugins the project's framework needs (`pitest-junit5-plugin` 1.2.1, `pitest-testng-plugin`
   1.0.0, both pinned, added on the conditions below), nitpicker's mutator list (see
-  [Mutators](../mutation-testing.md#java-and-kotlin-mutators)), XML output, two threads, to
-  `pit/mutations.xml` in the report directory. Tests are named class by class (`--targetTests`), and
+  [Mutators](../mutation-testing.md#java-and-kotlin-mutators)), XML output to
+  `pit/mutations.xml` in the report directory, a thread per tool slot and the fast compiler alone in its minions. Tests are named class by class (`--targetTests`), and
   `--mutableCodePaths` limits mutation to the main classes. Every test task the build checks (`test`
   and each task `check` depends on) is a run of its own, `nitpickerPit<Task>`, with that task's test
   classes (its `include` and `exclude` patterns applied), its runtime classpath, so tasks on

@@ -2783,12 +2783,13 @@ t)`, `asyncio.timeout(t)`, `fail_after(t)`, `wait(t)`) inside `pytest.raises` or
   `pytest.raises(..., match=...)` put the message before the check. The Java, Kotlin and TypeScript
   forms are `DroppedCallbackInTest`, `MessageAfterAssertion` and `nitpicker/no-dropped-test-callback`.
 
-- Focused tests: pytest has no `only` marker, and the ways to narrow a run are already blocked.
+- Focused tests: pytest has no `only` marker, and a run that is narrowed another way is reported.
   `-k`, `-m`, `--deselect`, `--ignore`, `--ignore-glob`, `testpaths`, `norecursedirs` and
   `collect_ignore` in the configuration are reported per hidden test by `uncollected-tests`, and
-  the gate's own test runs drop `-k`, `-m`, `--deselect`, `--maxfail`, `-x`, `--sw`, `--co` and
-  rerun options from `addopts` (`adapters/test-runs/pytest-pins.mjs`), so a narrowed
-  configuration neither hides a test from the gate nor from the report.
+  the gate's own test runs keep the `-k`, `-m` and `--deselect` of `addopts` and drop `--maxfail`, `-x`,
+  `--sw`, `--co` and rerun options (`adapters/test-runs/pytest-pins.mjs`), so a narrowed
+  configuration does not run the hidden tests. Each test pytest deselects in the run is in the report
+  (`adapters/test-results/deselected-tests.mts`); `--quick` runs no tests and reports what the source shows.
 
 - `retry-in-test` (Java and Kotlin: `RetryInTest`; TypeScript: `nitpicker/no-test-retry`) reports a
   retry set in test code: the `flaky` mark of pytest-rerunfailures, pytest-retry and the `flaky`

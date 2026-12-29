@@ -44,7 +44,11 @@ impl Ran {
 }
 
 /// Runs each rule that covers the file. The rule that looks at what the others left unsuppressed runs last.
-pub fn run(rules: &XPathRules, copies: &[Compiled], machine: &Machine, out: &mut Vec<Finding>) -> Vec<Ran> {
+pub fn run(rules: &XPathRules, machine: &Machine, out: &mut Vec<Finding>) -> Vec<Ran> {
+    let covering = rules.prepared.scopes.covering(&machine.file.path);
+    if !covering.iter().any(|&is_covered| is_covered) {
+        return vec![Ran::default(); covering.len()];
+    }
     let run = FileRun {
         rules,
         machine,
@@ -52,26 +56,28 @@ pub fn run(rules: &XPathRules, copies: &[Compiled], machine: &Machine, out: &mut
         usages: OnceCell::new(),
         flow: OnceCell::new(),
     };
-    let covering = rules.prepared.scopes.covering(&machine.file.path);
-    let mut all = Vec::with_capacity(copies.len());
-    let mut last = None;
-    for (at, (rule, is_covered)) in copies.iter().zip(covering).enumerate() {
-        if rule.last && is_covered {
-            last = last.or(Some(at));
+    rules.prepared.with_copies(&covering, |copies| {
+        let mut all = Vec::with_capacity(covering.len());
+        let mut last = None;
+        for (at, is_covered) in covering.iter().copied().enumerate() {
+            let rule = is_covered.then(|| copies.at(at));
+            if rule.is_some_and(|rule| rule.last) {
+                last = last.or(Some(at));
+            }
+            all.push(match rule {
+                Some(rule) if !rule.last => run.rule(at, rule, out),
+                _ => Ran::default(),
+            });
         }
-        all.push(if is_covered && !rule.last {
-            run.rule(at, rule, out)
-        } else {
-            Ran::default()
-        });
-    }
-    if let Some(at) = last {
-        all[at] = timed(|| Ran {
-            findings: suppressions::report(&run.ctx(&copies[at]), &run.quiet, &copies[at].name, out),
-            ..Ran::default()
-        });
-    }
-    all
+        if let Some(at) = last {
+            let rule = copies.at(at);
+            all[at] = timed(|| Ran {
+                findings: suppressions::report(&run.ctx(rule), &run.quiet, &rule.name, out),
+                ..Ran::default()
+            });
+        }
+        all
+    })
 }
 
 /// One run of a rule on a file, with its time.
@@ -136,7 +142,7 @@ impl<'a, 't> FileRun<'_, 'a, 't> {
     }
 
     fn query(&self, at: usize, rule: &Compiled, out: &mut Vec<Finding>) -> Ran {
-        let is_vouched = self.rules.prepared.written[at].vouch;
+        let is_vouched = self.rules.prepared.is_vouched(at);
         let before = out.len();
         *self.machine.seen.borrow_mut() = (is_vouched || self.rules.recording.is_some()).then(Seen::default);
         let (ran, reported) = match &rule.query {

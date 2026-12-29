@@ -5,7 +5,9 @@ import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mt
 import { addTemporaryWorktree } from '../../../diff/git/repository/worktree.mts';
 import { captureOutput } from '../../../diff/reporting/test-support/output-capture.mts';
 import type { PlanProject } from '../../project-types.mts';
-import { sharedCheckout, sharedCone } from './shared-head.mts';
+import { monorepoCli } from '../test-support/monorepo-cli.mts';
+import type { RunContext } from './project-rows.mts';
+import { sharedCheckout, sharedCone, withSharedHead } from './shared-head.mts';
 
 const { createGitRepository } = useGitFixtures();
 
@@ -152,5 +154,39 @@ describe('a shared checkout of a run', () => {
       ),
     ).toThrow('no rows');
     expect(existsSync(roots[0] ?? '')).toBe(false);
+  });
+
+  it('reuses the same head checkout folder across full withSharedHead runs', () => {
+    const repository = createGitRepository(REPOSITORY);
+    const cache = createGitRepository({}).root;
+    const output = captureOutput();
+    const sharers = [
+      sharer(repository.root, 'services/orders', { preset: 'java' }),
+      sharer(repository.root, 'web', { preset: 'typescript' }),
+    ];
+    const seen: string[] = [];
+    const context: RunContext = {
+      cli: {
+        ...monorepoCli({ all: true, staged: false }, output.stderr),
+        environment: { XDG_CACHE_HOME: cache },
+      },
+      runProject: () => 0,
+      outputRoot: cache,
+      comparison: { changed: [] },
+      analyzers: new Map(),
+    };
+
+    withSharedHead({ repositoryRoot: repository.root, sharers }, context, (shared) => {
+      seen.push(shared.sharedHead?.worktree.root ?? '');
+      return [];
+    });
+    withSharedHead({ repositoryRoot: repository.root, sharers }, context, (shared) => {
+      seen.push(shared.sharedHead?.worktree.root ?? '');
+      return [];
+    });
+
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).toContain('head-checkouts');
+    expect(seen[1]).toBe(seen[0]);
   });
 });

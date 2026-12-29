@@ -13,6 +13,7 @@ type TaskProgress = { readonly stream: ProgressStream; readonly label: string };
 export type RunTaskOptions = {
   readonly snapshot: string;
   readonly progress?: TaskProgress;
+  readonly environment?: NodeJS.ProcessEnv | undefined;
 };
 
 export type RunTasks = (
@@ -135,9 +136,12 @@ function ignoringLateWriteErrors(stream: ProgressStream): void {
 }
 
 export function reportingProgress(runTasks: RunTasks, stream: ProgressStream): RunTasks {
-  return function runTasksWithProgress(tasks, headPolicyFile, { snapshot }) {
+  return function runTasksWithProgress(tasks, headPolicyFile, options) {
     ignoringLateWriteErrors(stream);
-    writeToStream(stream, startLine({ label: snapshot, total: tasks.length }));
-    return runTasks(tasks, headPolicyFile, { snapshot, progress: { stream, label: snapshot } });
+    writeToStream(stream, startLine({ label: options.snapshot, total: tasks.length }));
+    return runTasks(tasks, headPolicyFile, {
+      ...options,
+      progress: { stream, label: options.snapshot },
+    });
   };
 }

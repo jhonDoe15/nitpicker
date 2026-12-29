@@ -122,8 +122,12 @@ export function parseArguments(
     projectRoot: validatedSnapshotRoot(
       requiredArgument(values, PROJECT_ROOT_OPTION),
       PROJECT_ROOT_OPTION,
+      processEnvironment,
     ),
-    policyRoot: validatedPolicyRoot(requiredArgument(values, POLICY_ROOT_OPTION)),
+    policyRoot: validatedPolicyRoot(
+      requiredArgument(values, POLICY_ROOT_OPTION),
+      processEnvironment,
+    ),
     liveProjectRoot: liveProjectRoot === undefined ? PACKAGE_ROOT : realpathSync(liveProjectRoot),
     toolRoot: validatedToolRoot(requiredArgument(values, '--tool-root')),
     configRelativePath: normalizedRelativePath(
@@ -145,9 +149,14 @@ export function parseArguments(
   };
 }
 
-function validatedPolicyRoot(value: string): string {
+function validatedPolicyRoot(
+  value: string,
+  environment: Readonly<Record<string, string | undefined>>,
+): string {
   const root = realpathSync(path.resolve(value));
-  return root === PACKAGE_ROOT ? root : validatedSnapshotRoot(value, POLICY_ROOT_OPTION);
+  return root === PACKAGE_ROOT
+    ? root
+    : validatedSnapshotRoot(value, POLICY_ROOT_OPTION, environment);
 }
 
 function validatedToolRoot(value: string): string {

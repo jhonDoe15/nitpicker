@@ -23,6 +23,7 @@ import { kotlinStyle } from './conventions/kotlin-style.mts';
 import { jvmNotices } from './adapters/notices/jvm-notices.mts';
 import { startGradleDaemon } from './adapters/gradle-wrapper/prestart/gradle-prestart.mts';
 import { prestartEnvironment } from './adapters/gradle-wrapper/prestart/gradle-prestart-environment.config.mts';
+import { shortRunEnvironment } from './maven/parallel/slots/tool-slots.mts';
 import { javaDoctor } from './doctor/java-doctor.mts';
 
 const KOTLIN = 'kotlin';
@@ -52,7 +53,10 @@ export const entry: LanguageEntry = {
   headFacts: (projectRoot, config, host) => {
     startGradleDaemon(projectRoot, {
       buildTool: optionalText(fieldOf(config.java, 'buildTool')),
-      environment: prestartEnvironment(),
+      environment:
+        fieldOf(host, 'quick') === true
+          ? shortRunEnvironment(prestartEnvironment(), 'JAVA_TOOL_OPTIONS')
+          : prestartEnvironment(),
     });
     return javaHeadFacts(projectRoot, config, host);
   },

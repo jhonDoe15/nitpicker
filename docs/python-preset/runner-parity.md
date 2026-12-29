@@ -86,7 +86,7 @@ What the Python preset does the way the TypeScript and Java presets do (`parity/
   pytest `addopts` (read from the first of `pytest.toml`, `.pytest.toml`, `pytest.ini`,
   `.pytest.ini`, `pyproject.toml`, `tox.ini`, `setup.cfg`, as pytest does) with `-o addopts=...`,
   and out of `PYTEST_ADDOPTS`: `-x`/`--exitfirst` (also inside `-vx`), `--maxfail`, `--sw`,
-  `--stepwise`, `--collect-only`, `--setup-only`, `--setup-plan`, `-k`, `-m`, `--deselect`,
+  `--stepwise`, `--collect-only`, `--setup-only`, `--setup-plan`,
   `--reruns`, `--only-rerun` and the other rerun and retry options, and `-p no:` for the
   plugins that collect or report results (also the `flaky` plugin's `--force-flaky`, `--max-runs`
   and `--min-passes`); with pytest-rerunfailures installed `-o reruns=0` is added. A test that
@@ -95,6 +95,9 @@ What the Python preset does the way the TypeScript and Java presets do (`parity/
   `"project"`, the `reruns` or `retries` of the pytest config is applied instead and only a `flaky`
   mark still counts as failed. A run that collects no test is
   `python/no-tests-ran`, as before.
+- **Test selection.** `-k`, `-m` and `--deselect` in that `addopts` are kept, so tests the project turns off by
+  default are not run and give no coverage. `uncollected-tests` reports each test they hide, from what pytest
+  itself deselects in the run (and from the source under `--quick`), so a change that hides one fails. The same three in `PYTEST_ADDOPTS` are taken out, as they are not part of the project.
 - **Size.** `folder-depth-limit` (a package more than 4 levels below the root package, as for Java:
   the common package prefix of the production modules, on the base when there is one, after
   the leading namespace folders without `__init__.py` of each top-level tree, up to its shallowest

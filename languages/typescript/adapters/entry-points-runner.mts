@@ -7,10 +7,10 @@ import { type AdapterOutput, writeAdapterFindings } from './typed/output/adapter
 import { isInvokedModule } from './typed/output/invoked-module.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import type { Finding } from './static-checks/shared.mts';
-import { PACKAGE_ROOT, SNAPSHOT_DIRECTORY_NAMES } from '../../../core/tooling/tool-resolution.mts';
+import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import type { Layout } from './typed/head-policy.mts';
 import { loadProjectModules } from './dependency-graph/shared-graph/project-modules.mts';
-import { realTemporaryDirectory } from '../../../core/tooling/temporary-files.mts';
+import { snapshotWorktreeFolder } from '../../../core/tooling/cache-folder/snapshot-worktree.mts';
 import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import { toEntryPointDiffFindings } from './entry-points.mts';
 import { existingRoots } from '../preset/layout.mts';
@@ -30,16 +30,16 @@ type EntryPointOptions = {
 const TRUSTED_TOOL_ROOT = PACKAGE_ROOT;
 const ARGUMENT_NAMES = [PROJECT_ROOT_OPTION, POLICY_ROOT_OPTION, '--tool-root', '--source-root'];
 
-export function hostedRun(args: readonly string[], output: AdapterOutput): Promise<number> {
+export function hostedRun(
+  args: readonly string[],
+  output: AdapterOutput,
+  environment: Readonly<Record<string, string | undefined>> = {},
+): Promise<number> {
   return writeAdapterFindings(
     'Entry-point differential adapter failed',
-    () => entryPointFindings(parseArguments(args)),
+    () => entryPointFindings(parseArguments(args, environment)),
     output,
   );
-}
-
-if (isInvokedModule(import.meta.url)) {
-  process.exitCode = await hostedRun(process.argv.slice(2), process);
 }
 
 async function entryPointFindings(options: EntryPointOptions): Promise<Finding[]> {
@@ -121,7 +121,10 @@ function collectArguments(argumentList: readonly string[]) {
   return { values, sourceRoots };
 }
 
-function parseArguments(argumentList: readonly string[]): EntryPointOptions {
+function parseArguments(
+  argumentList: readonly string[],
+  environment: Readonly<Record<string, string | undefined>>,
+): EntryPointOptions {
   const { values, sourceRoots } = collectArguments(argumentList);
   if (sourceRoots.length === 0) {
     throw new Error('--source-root is required');
@@ -133,24 +136,28 @@ function parseArguments(argumentList: readonly string[]): EntryPointOptions {
   }
 
   return {
-    projectRoot: validatedRoot(requiredValue(values, PROJECT_ROOT_OPTION), PROJECT_ROOT_OPTION),
-    policyRoot: validatedRoot(requiredValue(values, POLICY_ROOT_OPTION), POLICY_ROOT_OPTION),
+    projectRoot: validatedRoot(
+      requiredValue(values, PROJECT_ROOT_OPTION),
+      PROJECT_ROOT_OPTION,
+      environment,
+    ),
+    policyRoot: validatedRoot(
+      requiredValue(values, POLICY_ROOT_OPTION),
+      POLICY_ROOT_OPTION,
+      environment,
+    ),
     toolRoot,
     sourceRoots,
   };
 }
 
-function validatedRoot(value: string, name: string): string {
+function validatedRoot(
+  value: string,
+  name: string,
+  environment: Readonly<Record<string, string | undefined>>,
+): string {
   const root = realpathSync(value);
-  if (root === PACKAGE_ROOT) {
-    return root;
-  }
-  const segments = path.relative(realTemporaryDirectory(), root).split(path.sep);
-  if (
-    segments.length >= 2 &&
-    (segments[0] ?? '').startsWith('nitpicker-diff-') &&
-    SNAPSHOT_DIRECTORY_NAMES.includes(segments[1] ?? '')
-  ) {
+  if (root === PACKAGE_ROOT || snapshotWorktreeFolder(root, environment) !== undefined) {
     return root;
   }
   throw new Error(
@@ -177,4 +184,8 @@ function relativePath(value: string, name: string): string {
     throw new Error(`${name} must stay within the analyzed snapshot`);
   }
   return normalized.replace(/^\.\//, '').replace(/\/$/, '');
+}
+
+if (isInvokedModule(import.meta.url)) {
+  process.exitCode = await hostedRun(process.argv.slice(2), process, process.env);
 }

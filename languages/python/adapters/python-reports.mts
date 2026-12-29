@@ -42,6 +42,7 @@ import { readSlowTestFindings } from './test-runs/slow-tests.mts';
 import { readPythonCrapFindings } from './mutation/python-crap.mts';
 import { readDependencyFindings } from './dependencies/dependency-findings.mts';
 import { readConsoleFindings } from './test-results/console-output.mts';
+import { withDeselectedTests } from './test-results/deselected-tests.mts';
 import { pythonPersistence } from './persistence/python-persistence.mts';
 import { pythonFeatureAnalysis } from './imports/python-feature-facts.mts';
 import { ingestSarif, prepareSarif } from '../../../shared/ingest/sarif.mts';
@@ -135,7 +136,10 @@ export function readPythonFindings({
       ...readRuffFindings({ reportRoot, roots, projectRoot, exceptions }),
       ...formatFindings(readReport(reportRoot, FORMAT_REPORT), { roots, manifest }),
       ...typeFindings(readTypesReport(readReport(reportRoot, TYPES_REPORT)), roots),
-      ...ingestRulesReport(readReport(reportRoot, RULES_REPORT), libraries),
+      ...ingestRulesReport(
+        withDeselectedTests(readReport(reportRoot, RULES_REPORT), { reportRoot, projectRoot }),
+        libraries,
+      ),
       ...ingestRulesReport(readRegexSites(reportRoot), libraries),
       ...readPythonStructureFindings(reportRoot, projectRoot),
       ...pythonFileLimitFindings(projectRoot, policy),

@@ -183,6 +183,7 @@ export type Spawn = (
   options: SpawnSyncOptionsWithStringEncoding,
 ) => ProcessResult;
 export type GoPolicy = {
+  readonly quick?: boolean;
   readonly exceptions?: readonly ExceptionEntry[] | undefined;
   readonly fileLimits?:
     { readonly folderDepth?: number; readonly [field: string]: unknown } | undefined;
@@ -211,6 +212,7 @@ export type GoFormatting = {
   readonly from: string | undefined;
 };
 export type GoContext = {
+  readonly quick?: boolean;
   readonly projectRoot: string;
   readonly reportRoot: string;
   readonly baselineRoot?: string | undefined;

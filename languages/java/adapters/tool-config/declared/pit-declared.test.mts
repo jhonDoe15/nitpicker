@@ -87,6 +87,7 @@ describe('the PIT settings each precedence runs with', () => {
     { setting: 'targetClasses', value: ['com.example.*'], file: 'build.gradle' },
   ];
   const DEFAULTS = readPitMutators().join(',');
+  const FAST = '-XX:TieredStopAtLevel=1,-XX:ReservedCodeCacheSize=240m';
   const logging =
     'java.util.logging,org.apache.log4j,org.apache.logging.log4j,org.slf4j,org.apache.commons.logging,org.jboss.logging';
 
@@ -94,12 +95,12 @@ describe('the PIT settings each precedence runs with', () => {
     expect(pitArguments(pitLayers(declarations, { projectWins: true }))).toEqual([
       ...['--threads', '4', '--timeoutConst', '10000', '--timeoutFactor', '1.25'],
       ...['--mutators', `${DEFAULTS},STRONGER`, '--excludedMethods', 'toString'],
-      ...['--avoidCallsTo', logging],
+      ...['--avoidCallsTo', logging, '--jvmArgs', FAST],
     ]);
     expect(pitArguments(pitLayers(declarations, { projectWins: false }))).toEqual([
-      ...['--threads', '2', '--timeoutConst', '10000', '--timeoutFactor', '1.25'],
+      ...['--timeoutConst', '10000', '--timeoutFactor', '1.25'],
       ...['--mutators', DEFAULTS, '--excludedMethods', 'toString'],
-      ...['--avoidCallsTo', logging],
+      ...['--avoidCallsTo', logging, '--jvmArgs', FAST],
     ]);
   });
 
@@ -165,10 +166,10 @@ describe('the PIT settings each precedence runs with', () => {
     expect([layered.timeoutConst, layered.timeoutFactor, layered.threads]).toEqual([
       10000,
       expect.closeTo(2.5, 4),
-      2,
+      undefined,
     ]);
     expect(layered.notApplied.map(({ setting }) => setting)).toEqual(['threads']);
-    expect([fractional.threads, fractional.notApplied.length]).toEqual([2, 1]);
+    expect([fractional.threads, fractional.notApplied.length]).toEqual([undefined, 1]);
   });
 
   it('names what an opted-in run leaves out, and fails when the build declares nothing', () => {
@@ -260,6 +261,8 @@ describe('PIT values the build writes another way', () => {
         'org.apache.commons.logging',
         'org.jboss.logging',
       ].join(','),
+      '--jvmArgs',
+      '-XX:TieredStopAtLevel=1,-XX:ReservedCodeCacheSize=240m',
     ]);
     expect(() => choose({})).toThrow('"tools.pit.precedence" lists "project" but PIT settings');
   });

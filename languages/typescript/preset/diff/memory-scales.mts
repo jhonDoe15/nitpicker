@@ -11,17 +11,7 @@ const TYPECHECK = 'typescript-typecheck';
 const OTHER_COMPILER: Compilers = 'other';
 const PROGRAM_ROOTS = new Map<string, ProgramRoots>([[TYPECHECK, typecheckProgramRoots]]);
 
-type Served = {
-  readonly served: (projectRoot: string) => boolean;
-  readonly keptMegabytes?: number;
-};
-
 const HANDED_BACK_DESIGN_MEGABYTES = 1000;
-const SERVED_PROGRAM_CHECKS = new Map<string, Served>([
-  ['structure', { served: () => false, keptMegabytes: HANDED_BACK_DESIGN_MEGABYTES }],
-  [TYPECHECK, { served: typecheckServed }],
-]);
-
 const COMPILED_IN_RUNNER = new Set(['structure', TYPECHECK]);
 
 type MemoryScale = {
@@ -54,47 +44,19 @@ export function withSizeScales<
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
-function programNeed(
-  served: Served | undefined,
-  environment: Environment,
-  megabytes: number,
-): Pick<MemoryScale, 'programMegabytes' | 'holdsProgram'> {
-  const server = sharedTypedServer(environment) === undefined ? undefined : served;
+function programScale(analyzerName: string, sizing: Sizing, shared: boolean): Partial<MemoryScale> {
+  if (sizing.program === undefined) {
+    return {};
+  }
+  const handedBack = shared && analyzerName === 'structure';
   return {
-    programMegabytes: Math.min(server?.keptMegabytes ?? megabytes, megabytes),
-    holdsProgram: (projectRoot) =>
-      holdsProgram(projectRoot) && !(server?.served(projectRoot) ?? false),
+    roots: programReachRoots,
+    holdsProgram,
+    programMegabytes: handedBack
+      ? Math.min(HANDED_BACK_DESIGN_MEGABYTES, sizing.program)
+      : sizing.program,
+    ...(sizing.programInChildren === undefined ? {} : { programInChildren: true }),
   };
-}
-
-function programScale(
-  analyzerName: string,
-  sizing: Sizing,
-  environment: Environment,
-): Partial<MemoryScale> {
-  return sizing.program === undefined
-    ? {}
-    : {
-        roots: programReachRoots,
-        ...(sizing.programInChildren === undefined ? {} : { programInChildren: true }),
-        ...programNeed(SERVED_PROGRAM_CHECKS.get(analyzerName), environment, sizing.program),
-      };
-}
-
-function sizedByProject(
-  analyzerName: string,
-  environment: Environment,
-  scale: MemoryScale,
-): MemoryScale {
-  return COMPILED_IN_RUNNER.has(analyzerName)
-    ? {
-        ...scale,
-        inProject: (projectRoot) =>
-          compiledInRunner(projectRoot)
-            ? memoryScaleOf(analyzerName, environment, OTHER_COMPILER)
-            : scale,
-      }
-    : scale;
 }
 
 export function memoryScaleOf(
@@ -106,13 +68,25 @@ export function memoryScaleOf(
   if (sizing === undefined) {
     return undefined;
   }
-  const scale = {
+  const local = {
     perThousandFilesMegabytes: sizing.perThousandFiles,
     baseMegabytes: sizing.base,
     extensions: codeExtensionNames,
-    ...programScale(analyzerName, sizing, environment),
   };
-  return compilers === OTHER_COMPILER ? scale : sizedByProject(analyzerName, environment, scale);
+  const shared = sharedTypedServer(environment) !== undefined;
+  const scale = { ...local, ...programScale(analyzerName, sizing, shared) };
+  if (!COMPILED_IN_RUNNER.has(analyzerName)) {
+    return scale;
+  }
+  return {
+    ...scale,
+    inProject(projectRoot) {
+      if (compilers !== OTHER_COMPILER && compiledInRunner(projectRoot)) {
+        return memoryScaleOf(analyzerName, environment, OTHER_COMPILER);
+      }
+      return shared && analyzerName === TYPECHECK && typecheckServed(projectRoot) ? local : scale;
+    },
+  };
 }
 
 function typechecksOwnProgram(settings: unknown): boolean {

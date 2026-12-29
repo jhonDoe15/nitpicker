@@ -43,7 +43,7 @@ export async function hostedRun(
   environment: Environment,
 ): Promise<number> {
   try {
-    const options = parseArguments(args);
+    const options = parseArguments(args, environment);
     const findings = await runStaticCheck(options, environment);
     writePieces(compactJsonLines({ findings }), (text) => output.stdout.write(text));
     output.stdout.write('\n');

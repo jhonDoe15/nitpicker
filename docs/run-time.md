@@ -205,10 +205,11 @@ nearly all of the time.
 | `dtolnay/semver` | Rust       |         285 | 264 (cargo-mutants)    |
 | `itsdangerous`   | Python     |          45 | 36 (mutmut)            |
 
-Speed-ups that keep the findings are filed: #7071 (Java), #7072 (Rust) and #7073 (TypeScript). #7074 is about
-Python projects that leave slow tests out by marker.
+The Java speed-up (#7071) is built: PIT runs a thread per tool slot and its minions use the fast compiler only,
+so the Java rows above are from before it. Speed-ups that keep the findings are filed for Rust (#7072) and
+TypeScript (#7073). #7074 is about Python projects that leave slow tests out by marker.
 
-Projected saving on Spring Boot and Backstage: none, for the filed speed-ups and the ideas below alike, because
+Projected saving on Spring Boot and Backstage: none, for these speed-ups and the ideas below alike, because
 both reference runs use `--quick`, which leaves these steps out.
 
 ### Tried and not worth it

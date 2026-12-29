@@ -9,7 +9,8 @@ import { HEAD_POLICY_ENV } from '../../../../../../../shared/head-policy.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../../../shared/values/readers.mts';
 import { typescriptApi } from '../../../../typed/typescript-program.mts';
 import { parseArguments } from '../../../arguments.mts';
-import { createdFilesTracker, installStrykerTsconfig } from '../stryker-config.mts';
+import { openMutationChecker } from '../../../../mutation-checker/survivors/check-survivors.mts';
+import { createdFilesTracker, writeStrykerTsconfig } from '../stryker-config.mts';
 import { olderReferences } from './older-references.mts';
 
 const { temporaryRoot } = useGitFixtures();
@@ -144,10 +145,14 @@ describe('the mutation config of a project that selects a config with references
       const run = ['--analyzer-name', 'mutation', '--kind', 'mutation', '--snapshot', 'head'];
       const createdFiles = createdFilesTracker();
 
-      const { tsconfigPath } = await installStrykerTsconfig(
-        parseArguments([...run, ...roots, '--tool-root', PACKAGE_ROOT], process.env),
-        { sourceRelativePath: 'tsconfig.stryker.json', createdFiles, engine: 'project' },
-      );
+      const options = parseArguments([...run, ...roots, '--tool-root', PACKAGE_ROOT], process.env);
+      const tsconfig = writeStrykerTsconfig(options, {
+        sourceRelativePath: 'tsconfig.stryker.json',
+        createdFiles,
+      });
+      const prepared = await openMutationChecker({ options, tsconfig, engine: 'project' });
+      await prepared.checker.close();
+      const { tsconfigPath } = prepared;
 
       const references = referencesOf(tsconfigPath, readFileSync(tsconfigPath, 'utf8'));
       expect(references).not.toEqual([path.join(root, 'sub')]);

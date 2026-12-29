@@ -73,8 +73,9 @@ without `--label`.
    run: leave that code alone.
 
 4. Never suppress: no `# noqa`, `# type: ignore`, `# pragma: no mutate`, `do_not_mutate`, config
-   `exclude`/`disable`/`exceptions`, legacy entries, or weakened tests (`-x`, `-k`, `--deselect` and
-   reruns in `addopts` are ignored anyway). If a finding seems wrong, stop and ask.
+   `exclude`/`disable`/`exceptions`, legacy entries, or weakened tests (`-x` and reruns in `addopts`
+   are ignored; a test that `-k`, `-m` or `--deselect` hides is reported). If a finding seems wrong,
+   stop and ask.
 5. Code that is right despite a rule: in the full report, a finding message may end with the
    `exceptions` entry that would accept it
    (`If this is intended, add {...} to "exceptions" in nitpicker.config.json.`). That entry is for a

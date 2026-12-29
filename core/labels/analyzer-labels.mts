@@ -84,7 +84,11 @@ export function selectByLabels(
     analyzers.filter((analyzer) => keeps(analyzer, context)).map(({ name }) => name),
   );
   const dropped = analyzers.filter((analyzer) => !kept.includes(analyzer)).map(({ name }) => name);
-  if (testRun) {
+  const race = rules.some(
+    ({ tool, labels, analyzers }) =>
+      tool === 'race' && analyzers.includes(request.preset) && matchesFilter(labels, filter),
+  );
+  if (testRun || race) {
     return { analyzers: kept, filter, skipped: dropped };
   }
   const trimmed = withoutTestRun(kept);
