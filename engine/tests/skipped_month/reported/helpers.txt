@@ -1,0 +1,57 @@
+=== a helper that promises to add months
+--- src/dates.ts
+export function addMonths(date: Date, months: number): Date {
+  const result = new Date(date);
+  «result.setMonth(result.getMonth() + months)»;
+  return result;
+}
+export const subMonths = (date: Date, months: number): Date => {
+  const result = new Date(date.getTime());
+  «result.setMonth(result.getMonth() - months)»;
+  return result;
+};
+export function addInterval(date: Date, unit: 'day' | 'month', count: number) {
+  const next = new Date(date);
+  if (unit === 'day') next.setUTCDate(next.getUTCDate() + count);
+  else «next.setUTCMonth(next.getUTCMonth() + count)»;
+  return next;
+}
+=== the month is read into a variable first
+--- src/dates.js
+export const addMonth = (iso) => {
+  const date = new Date(iso);
+  const month = date.getMonth();
+  «date.setMonth(month + 1)»;
+  return date.toISOString();
+};
+export const addTwoMonths = (iso) => {
+  const date = new Date(iso);
+  const target = date.getMonth() + 2;
+  «date.setMonth(target)»;
+  return date.toISOString();
+};
+=== the copy, the change and the answer are one expression
+--- src/short.ts
+export const addMonth = (date: Date) => new Date(«new Date(date).setMonth(date.getMonth() + 1)»);
+export const plusMonths = (date: Date, n: number) =>
+  new Date(«Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + n, date.getUTCDate())»);
+=== the day is handed over again
+--- src/again.ts
+export function addMonths(date: Date, months: number) {
+  const result = new Date(date);
+  «result.setMonth(result.getMonth() + months, result.getDate())»;
+  return result;
+}
+=== one caller hands over any day
+--- src/dates.ts
+export function addMonths(date: Date, months: number) {
+  const result = new Date(date);
+  «result.setMonth(result.getMonth() + months)»;
+  return result;
+}
+--- src/chart.ts
+import { addMonths } from './dates';
+export const nextStart = (year: number, month: number) => addMonths(new Date(year, month, 1), 1);
+--- src/trial.ts
+import { addMonths } from './dates';
+export const trialEnd = () => addMonths(new Date(), 1);

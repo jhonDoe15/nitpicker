@@ -1,0 +1,59 @@
+=== a billing service with right and wrong dates
+--- src/billing/periods.ts
+export type Cycle = 'monthly' | 'quarterly' | 'yearly';
+const MONTHS: Record<Cycle, number> = { monthly: 1, quarterly: 3, yearly: 12 };
+
+export function periodEnd(startedAt: Date, cycle: Cycle): Date {
+  const end = new Date(startedAt);
+  «end.setMonth(end.getMonth() + MONTHS[cycle])»;
+  return end;
+}
+
+export function anchored(anchor: Date, cycles: number): Date {
+  const date = new Date(anchor);
+  date.setDate(1);
+  date.setMonth(date.getMonth() + cycles);
+  const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  date.setDate(Math.min(anchor.getDate(), last));
+  return date;
+}
+--- src/billing/service.ts
+import { prisma } from '../db';
+import { anchored } from './periods';
+
+export async function renew(id: string) {
+  const subscription = await prisma.subscription.findUniqueOrThrow({ where: { id } });
+  const nextBillingAt = anchored(subscription.startedAt, subscription.cycles + 1);
+  await prisma.subscription.update({ where: { id }, data: { nextBillingAt } });
+}
+
+export async function startTrial(userId: string) {
+  const now = new Date();
+  const trialEndsAt = new Date(now);
+  trialEndsAt.setDate(trialEndsAt.getDate() + 14);
+  const nextBillingAt = new Date(trialEndsAt);
+  «nextBillingAt.setMonth(nextBillingAt.getMonth() + 1)»;
+  await prisma.subscription.create({ data: { userId, startedAt: now, trialEndsAt, nextBillingAt } });
+}
+
+export async function usageThisMonth(userId: string) {
+  const start = new Date();
+  start.setDate(1);
+  start.setHours(0, 0, 0, 0);
+  const periodEnd = new Date(start);
+  periodEnd.setMonth(periodEnd.getMonth() + 1);
+  return prisma.usage.count({ where: { userId, at: { gte: start, lt: periodEnd } } });
+}
+
+export async function staleCarts() {
+  const cutoff = new Date();
+  cutoff.setMonth(cutoff.getMonth() - 1);
+  return prisma.cart.findMany({ where: { updatedAt: { lt: cutoff } } });
+}
+
+export function resetsAt() {
+  const reset = new Date();
+  «reset.setMonth(reset.getMonth() + 1)»;
+  reset.setDate(1);
+  return reset;
+}

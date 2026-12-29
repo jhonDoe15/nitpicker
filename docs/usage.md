@@ -2359,6 +2359,8 @@ remove it. The same rules run on every preset whose column in the
 - `ignored-falsy-value` (TypeScript and JavaScript): a `0`, `false` or empty text that a caller can mean and
   that is treated as not given, as in `if (body.stock)` or `body.price || row.price`, so the request succeeds
   and the old value or a default stays.
+- `skipped-month` (TypeScript and JavaScript): a month added to a day that the next month does not have. One
+  month after 31 January is 3 March, so a chart of months names one twice and a due date skips February.
 
 These five do fail, because they are not a guess:
 

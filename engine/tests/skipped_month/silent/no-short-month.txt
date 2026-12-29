@@ -1,0 +1,59 @@
+=== whole years pass through no shorter month
+--- src/years.ts
+export function nextRenewal(from: Date, years: number) {
+  const next = new Date(from);
+  next.setMonth(next.getMonth() + 12);
+  next.setMonth(next.getMonth() + 12 * years);
+  return next;
+}
+=== the 29th of February is left out of this rule
+--- src/leap.ts
+export function nextRenewal(from: Date) {
+  const next = new Date(from);
+  next.setFullYear(next.getFullYear() + 1);
+  return next;
+}
+export const nextPayment = (from: Date) => new Date(from.getFullYear() + 1, from.getMonth(), from.getDate());
+=== a month that is set and not counted on
+--- src/set.ts
+export function nextDue(year: number, month: number, day: number) {
+  const due = new Date(0);
+  due.setFullYear(year, month - 1, day);
+  return due;
+}
+export function dueIn(month: number) {
+  const dueDate = new Date();
+  dueDate.setMonth(month);
+  return dueDate;
+}
+=== the libraries keep the last day of the month
+--- src/libraries.ts
+import { addMonths } from 'date-fns';
+import dayjs from 'dayjs';
+import moment from 'moment';
+import { DateTime } from 'luxon';
+export const nextPayment = (from: Date) => addMonths(from, 1);
+export const nextDue = (from: Date) => dayjs(from).add(1, 'month').toDate();
+export const nextRun = (from: DateTime) => from.plus({ months: 1 });
+export function nextInvoice(from: Date) {
+  const next = moment(from);
+  next.month(next.month() + 1);
+  return next.toDate();
+}
+=== an object of the project has a method of the same name
+--- src/plain.ts
+class PlainMonth {
+  constructor(private year: number, private month: number) {}
+  getMonth() {
+    return this.month;
+  }
+  setMonth(month: number) {
+    this.year += Math.floor(month / 12);
+    this.month = month % 12;
+  }
+}
+export function nextPeriod(year: number, month: number) {
+  const next = new PlainMonth(year, month);
+  next.setMonth(next.getMonth() + 1);
+  return next;
+}
