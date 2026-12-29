@@ -237,9 +237,9 @@ describe('runMutants', () => {
         return reply(0, { stdout: ONE_MUTANT.repeat(count) });
       }
       expect(options.env?.['CARGO_MUTANTS_JOBS']).toBe(jobs);
-      expect(options.env?.['CARGO_TARGET_DIR']).toBe(
-        jobs === undefined ? path.join(target, 'mutants-target') : undefined,
-      );
+      const folder = jobs === undefined ? path.join(target, 'mutants-target') : 'target';
+      expect(options.env?.['CARGO_TARGET_DIR']).toBe(folder);
+      expect(options.env?.['CARGO_BUILD_BUILD_DIR']).toBe(folder);
       return reply(0);
     };
 

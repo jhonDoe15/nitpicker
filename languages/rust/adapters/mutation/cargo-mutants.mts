@@ -38,6 +38,7 @@ const OUTPUT_FOLDER = 'mutants.out';
 const BUILD_FOLDER = 'mutants-target';
 const CLEAN_COMMAND = ['cargo', 'clean', '--workspace'];
 const PARALLEL_COPIES = 'CARGO_MUTANTS_JOBS';
+const OWN_BUILD_OF_EACH_COPY = 'target';
 const CORES_WITH_DEPENDENCIES = 4;
 const MIN_PARALLEL_MUTANTS = 100;
 const DIFF_FILE = 'mutants.diff';
@@ -156,8 +157,16 @@ function executeMutants(
   if (count === undefined || count < MIN_PARALLEL_MUTANTS) {
     return executeKeepingBuild(context, workspace, command);
   }
-  const parallel = { ...context, environment: { ...environment, [PARALLEL_COPIES]: '2' } };
-  return execute(parallel, command, { targetDirectory: 'own' });
+  const parallel = {
+    ...context,
+    targetDirectory: OWN_BUILD_OF_EACH_COPY,
+    environment: {
+      ...environment,
+      [PARALLEL_COPIES]: '2',
+      CARGO_BUILD_BUILD_DIR: OWN_BUILD_OF_EACH_COPY,
+    },
+  };
+  return execute(parallel, command);
 }
 
 function executeKeepingBuild(

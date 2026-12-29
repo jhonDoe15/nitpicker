@@ -32,7 +32,8 @@ Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project)
   `CARGO_BUILD_TARGET_DIR` set, the adapter uses the kept build without listing.
   Otherwise it counts up to 100 lines of `cargo mutants --list` with the run's package and diff filters.
   An empty list skips testing without cleaning the kept build. A failed listing or fewer than 100 mutants
-  keeps one job. At 100 mutants it starts two jobs with separate build folders. These cutoffs are heuristics
+  keeps one job. At 100 mutants it starts two jobs, with `CARGO_TARGET_DIR` and `CARGO_BUILD_BUILD_DIR` set to the relative
+  `target`, so each copy builds in its own folder whatever a Cargo config file names. These cutoffs are heuristics
   (#7072, #7087). On four cores a second cold build cost time at 23 mutants and paid off at 365 and 574.
 - `<build>-members.json` beside `tests/llvm-cov-target` and `mutants-target`: the packages the last build knew. The
   clean-up knows the current ones only, so when one is gone, or the file cannot be read, the whole build is removed.
