@@ -7866,7 +7866,7 @@ return
     </properties>
   </rule>
   <rule name="UnorderedQuery" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This query takes a page of rows (setMaxResults, setFirstResult, an unsorted PageRequest passed to findAll, or SQL LIMIT, OFFSET or FETCH) or builds an array_agg, json_agg or jsonb_agg list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key, or add a tie-breaker after a non-unique key: order by a.createdAt desc, a.id in the query text, criteria.orderBy(...), PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;, &quot;id&quot;)), or json_agg(t.name order by t.name). Offset paging without an order skips or repeats rows between pages. setMaxResults(1) or LIMIT 1 is fine when the query selects only a constant or a count; setMaxResults(1) or (2) is fine when the result is only tested with isEmpty(), size(), stream().count(), findAny().isPresent() or findFirst().isPresent(), setMaxResults is fine when the whole where clause matches the id of the one entity or table read and a JPQL query selects the entity itself, setMaxResults(2) is fine when the next statement throws on size() &gt; 1, and an SQL limit is fine when its rows are only counted in literal query text with a single select (no subquery). An exception fits only a query whose rows come back in one order anyway, or a nested list that is a set whose callers never depend on its order.">
+        message="This query takes a page of rows (setMaxResults, setFirstResult, an unsorted PageRequest passed to findAll, or SQL LIMIT, OFFSET or FETCH) or builds an array_agg, json_agg or jsonb_agg list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key, or add a tie-breaker after a non-unique key: order by a.createdAt desc, a.id in the query text, criteria.orderBy(...), PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;, &quot;id&quot;)), query.with(Sort.by(&quot;id&quot;)) on a MongoDB query, or json_agg(t.name order by t.name). Offset paging without an order skips or repeats rows between pages. setMaxResults(1) or LIMIT 1 is fine when the query selects only a constant or a count; setMaxResults(1) or (2) is fine when the result is only tested with isEmpty(), size(), stream().count(), findAny().isPresent() or findFirst().isPresent(), setMaxResults is fine when the whole where clause matches the id of the one entity or table read and a JPQL query selects the entity itself, setMaxResults(2) is fine when the next statement throws on size() &gt; 1, and an SQL limit is fine when its rows are only counted in literal query text with a single select (no subquery). An exception fits only a query whose rows come back in one order anyway, or a nested list that is a set whose callers never depend on its order.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
@@ -7899,6 +7899,44 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
               return if ($leaf/self::VariableAccess and exists($initial($leaf))) then $text1($initial($leaf))
                      else $literal($leaf), '')
 },
+    $receiver := function($call) { ($call/*[1]/descendant-or-self::*[self::VariableAccess or self::ConstructorCall])[1] },
+    $builder := function($node) {
+  exists($node/self::ConstructorCall[ClassType[@SimpleName = ('StringBuilder', 'StringBuffer')]])
+},
+    $chained := function($node) {
+  exists($node/parent::MethodCall[@MethodName = ('append', 'toString')][*[1] is $node])
+},
+    $spine := function($node) {
+  $node/descendant-or-self::*[empty(ancestor-or-self::*[ancestor::*[. is $node]][preceding-sibling::*])]
+},
+    $built := function($argument) {
+  let $name := $argument/self::MethodCall[@MethodName = 'toString']/*[1]/self::VariableAccess/@Name,
+      $scope := if (exists($name))
+                then $argument/ancestor::*[LocalVariableDeclaration/VariableDeclarator/VariableId/@Name = $name][1]
+                else $argument,
+      $held := if (exists($name))
+               then $scope/LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $name]/*[2]
+               else $argument/self::MethodCall[@MethodName = 'toString']/*[1],
+      $creation := $spine($held)[$builder(.)],
+      $appends := ($spine($held)[self::MethodCall[@MethodName = 'append']],
+                   $scope//MethodCall[@MethodName = 'append'][$receiver(.)/self::VariableAccess[@Name = $name]]),
+      $parts := $scope/descendant-or-self::*/ArgumentList
+                  [some $owner in ($creation, $appends) satisfies $owner is parent::*]
+                  /*[not(self::NumericLiteral and parent::ArgumentList/parent::ConstructorCall)]
+  return if (exists($creation)
+             and (every $use in $scope//VariableAccess[@Name = $name] satisfies $chained($use))
+             and (every $append in $appends satisfies
+                    (count($append/ArgumentList/*) = 1
+                     and ($chained($append) or exists($append/parent::ExpressionStatement)
+                          or exists($append/parent::VariableDeclarator)))))
+         then string-join(for $part in $parts
+                          return if ($part/self::CharLiteral) then ' '
+                                 else string-join(for $leaf in $leaves($part) return $literal($leaf), ''), '')
+         else '&#xa4;'
+},
+    $queryText := function($argument) {
+  if (exists($argument/self::MethodCall[@MethodName = 'toString'])) then $built($argument) else $text($argument)
+},
     $dynamic := function($text) { contains($text, '&#xa4;') },
     $ordered := function($text) { matches($text, '(^|\W)order\s+by\s', 'i') },
     $countOrConstant := function($text) {
@@ -7906,9 +7944,9 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
 },
     $unorderedSql := function($text) {
   matches($text, '^\s*\(?\s*(select\s|with\s+(recursive\s+)?\w+(\s*\([^)]*\))?\s+as\s*\()', 'i')
-  and not($dynamic($text)) and not($ordered($text))
+  and not($dynamic($text)) and not($ordered($text)) and not(matches($text, '\$\{[^}]*(order|sort)', 'i'))
   and ((matches($text, '(^|\W)from\s', 'i')
-        and matches($text, '(^|[^\w:.])(limit|offset)\s+(\d|\?|:\w|\$\d|%s)|(^|\W)fetch\s+(first|next)\s', 'i')
+        and matches($text, '(^|[^\w:.])(limit|offset)\s+(\d|\?|:\w|#\{|\$\d|%s)|(^|\W)fetch\s+(first|next)\s', 'i')
         and not($countOrConstant($text)
                 and matches($text, '(^|\W)limit\s+1(\W|$)|(^|\W)fetch\s+first\s+(1\s+)?rows?\s+only', 'i')
                 and not(matches($text, '(^|\W)offset(\W|$)', 'i'))))
@@ -7989,7 +8027,7 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
     $unorderedPage := function($call) {
   let $query := $created($call),
       $argument := $query/ArgumentList/*[1],
-      $text := $text($argument),
+      $text := $queryText($argument),
       $criteria := $argument/self::VariableAccess[exists($initial(.)/self::MethodCall[@MethodName = 'createQuery'][ArgumentList/ClassLiteral])],
       $single := $call/@MethodName = 'setMaxResults' and $call/ArgumentList/NumericLiteral/@Image = '1'
   return exists($query) and not($probed($call))
@@ -8005,6 +8043,26 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
   exists($page/parent::ArgumentList/parent::MethodCall[@MethodName = 'findAll'])
   or (let $name := $page/parent::VariableDeclarator/VariableId/@Name
       return exists($page/ancestor::MethodDeclaration[1]//MethodCall[@MethodName = 'findAll']/ArgumentList/VariableAccess[@Name = $name]))
+},
+    $query := function($node) {
+  exists($node[self::ConstructorCall or self::MethodCall[@MethodName = 'query']]
+    [pmd-java:typeIs('org.springframework.data.mongodb.core.query.Query')])
+},
+    $mongo := function($call) {
+  let $chain := $spine($call/*[1]),
+      $name := $chain[self::VariableAccess]/@Name,
+      $scope := $call/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1],
+      $values := ($scope//VariableDeclarator[VariableId/@Name = $name]/*[2],
+                  $scope//AssignmentExpression[*[1][self::VariableAccess[@Name = $name]]]/*[2]),
+      $creations := ($chain, for $value in $values return $spine($value)),
+      $held := ($name, $call/ancestor::VariableDeclarator[1]/VariableId/@Name)
+  return exists($call/*[1][pmd-java:typeIs('org.springframework.data.mongodb.core.query.Query')])
+    and (some $node in $creations satisfies $query($node))
+    and not($call/ArgumentList/NumericLiteral/@Image = ('0', '0L'))
+    and empty($creations[self::MethodCall[@MethodName = 'with']])
+    and empty($call/ancestor::MethodCall[@MethodName = 'with'])
+    and empty($scope//MethodCall[@MethodName = 'with'][$receiver(.)/self::VariableAccess[@Name = $held]])
+    and empty($scope//MethodCall[matches(@MethodName, 'sort|order', 'i')]/ArgumentList/VariableAccess[@Name = $held])
 }
 return (
   //StringLiteral[not(parent::InfixExpression[@Operator = '+'])][$unorderedSql(string(@ConstValue))][not($countedSql(.))]
@@ -8015,6 +8073,15 @@ return (
       [*[1][self::TypeExpression/ClassType[@SimpleName = 'PageRequest']]][$toFindAll(.)]
   | //MethodCall[@MethodName = 'ofSize']
       [*[1][self::TypeExpression/ClassType[@SimpleName = ('PageRequest', 'Pageable')]]][$toFindAll(.)]
+  | //MethodCall[@MethodName = 'toString'][count(ArgumentList/*) = 0]
+      [$unorderedSql($built(.))][not(some $text in //StringLiteral satisfies
+         ($text/ancestor::MethodDeclaration is ancestor::MethodDeclaration and $unorderedSql(string($text/@ConstValue))))]
+  | //MethodCall[@MethodName = 'skip'][$mongo(.)]
+      /ancestor::*[self::ExpressionStatement or self::ReturnStatement or self::LocalVariableDeclaration][1]
+  | //Annotation[@SimpleName = 'Select']//ElementValueArrayInitializer[count(StringLiteral) > 1]
+      [every $part in * satisfies exists($part/self::StringLiteral)]
+      [$unorderedSql(string-join(StringLiteral/@ConstValue, ' '))]
+      [empty(StringLiteral[$unorderedSql(string(@ConstValue))])]
 )
 ]]></value>
       </property>
