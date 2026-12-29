@@ -894,8 +894,8 @@ next comparison upload would close the alerts it opened.
 
 `summary.json` always has a `mode` field: `"full"` or `"quick"`. A `--quick` run also adds a `quick`
 object to `summary.json`, a `Quick run: ...` line to the console summary and the same line to
-`report.txt`. `quick.skipped` lists what the run left out (analyzer names for TypeScript and
-JavaScript, the `mutation` analyzer and tool names for Python, tool names for Java and Kotlin): only
+`report.txt`. `quick.skipped` lists what the run left out (analyzer names for TypeScript,
+JavaScript and Rust, analyzer and check names for Go and Python, tool names for Java and Kotlin): only
 checks that this configuration turns on and, with `--analyzer`, that the selected analyzers would
 run, and an empty list when there is nothing to skip. `quick.message` is the line itself, for example
 `Quick run: skipped coverage, test-console, crap, mutation. Run nitpicker without --quick before you finish.`
@@ -1047,8 +1047,9 @@ nitpicker rules [--preset <name>] [--tool <name>] [--label <label>]... [--fixabl
   `test-console` (`test-runtime` stays: it is a static dependency check of the tests); for Python
   they are the `tests`, `coverage`, `crap` and `test-runtime` tools and the `mutation` analyzer; for
   Java and Kotlin the `tests`, `jacoco`, `crap`, `pit` and `test-runtime` tools; for Rust the
-  `rust-tests` and `mutation` analyzers. The ArchUnit rules
-  still run: Gradle compiles the tests and runs only the `nitpickerArchunit` task, and Maven runs
+  `rust-tests` and `mutation` analyzers. Go skips `mutation`, `tests`, `race`, `slow-test`,
+  `test-console`, `coverage` and `crap`. It still checks test imports without running the tests.
+  The ArchUnit rules still run: Gradle compiles the tests and runs only the `nitpickerArchunit` task, and Maven runs
   `test` with `-Dtest` limited to the ArchUnit classes, so no other test runs. Read the printed list
   rather than assuming it: it names only the checks this configuration turns on. The format check and
   the untyped ESLint rule sets (`prettier-format`, `eslint-errors`, `eslint-logging`,
@@ -1243,7 +1244,7 @@ the key, so changing rules without a version bump also invalidates old findings.
 reports are stored. When the base is reused, the progress line names the local cache directory
 (or the remote cache when there is no local directory); use `--no-cache` to rerun the analysis.
 
-A quick run uses the same cache. The Python, Java and Kotlin analyzers and the custom analyzers
+A quick run uses the same cache. The Go, Python, Java and Kotlin analyzers and the custom analyzers
 produce different output in quick mode, so their quick entries are keyed apart from full ones: a
 quick run never reads a full entry and a full run never reads a quick one. The file-local analyzers
 that a quick run limits to the changed files are keyed by that list of files as well. The Java and

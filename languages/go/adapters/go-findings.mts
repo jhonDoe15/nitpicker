@@ -1,7 +1,9 @@
 import { UNUSED_API_RULE_IDS } from '../../../shared/unused-api/unused-api-policy.mts';
 import { goCouplingFindings } from './coupling/go-coupling.mts';
 import { goDomainFindings } from './domain/go-domain.mts';
-import { goFactFindings, readGoBaseline, readGoFacts } from './facts/go-fact-findings.mts';
+import { goFactFindings, readGoBaseline } from './facts/go-fact-findings.mts';
+import { goFacts } from './facts/go-facts.mts';
+import { goUnitFacts } from './near-duplicates/go-unit-facts.mts';
 import { GO_LINT_TOOLS } from '../catalog/go-config.mts';
 import { goStructureFindings } from './structure/go-structure.mts';
 import { goSlowTestFindings } from './tests/go-slow-tests.mts';
@@ -19,7 +21,7 @@ import { readFormatReport } from './go-steps.mts';
 import { readGoDuplicateFindings } from './duplicates/go-duplicates.mts';
 import { readTidyFindings } from './dead-code/go-mod-tidy.mts';
 import { sharedRouteRule } from '../../../shared/exceptions/routes.mts';
-import type { FindingRow, GoContext, GoFacts, GoPolicy } from './go-types.mts';
+import type { FindingRow, GoContext, GoFacts, GoPolicy, InspectReport } from './go-types.mts';
 
 const UNUSED_LINT_RULE = 'U1000';
 
@@ -67,21 +69,39 @@ function deadCodeFindings(
   ];
 }
 
+function testReports(context: GoContext, report: InspectReport, policy: GoPolicy) {
+  if (context.quick === true) {
+    return { facts: {}, findings: [], coverage: [] };
+  }
+  const testRun = readTestRun(context.reportRoot);
+  return {
+    facts: { testRun },
+    findings: [
+      ...testRunFindings(withoutRaceOnlyFailures(testRun, context.reportRoot), context.snapshot),
+      ...raceCheckFindings(context, testRun),
+      ...goSlowTestFindings(context, testRun, report),
+    ],
+    coverage: goCoverageFindings(context, { report, testRun }, policy),
+  };
+}
+
 export function readGoFindings(context: GoContext, policy: GoPolicy = {}): FindingRow[] {
   const report = readInspect(context.reportRoot);
-  const testRun = readTestRun(context.reportRoot);
+  const tests = testReports(context, report, policy);
   const formatReport = readFormatReport(context.reportRoot);
   const lint = withoutGofumptOverlap(lintFindings(context), formatReport);
-  const facts = readGoFacts(context);
+  const facts = goFacts(report, {
+    module: context.module,
+    ...tests.facts,
+    units: goUnitFacts(context.projectRoot, report),
+  });
   return [
     ...formatterFindings(context, formatReport),
     ...readVetFindings(context),
     ...lint,
-    ...testRunFindings(withoutRaceOnlyFailures(testRun, context.reportRoot), context.snapshot),
-    ...raceCheckFindings(context, testRun),
-    ...goSlowTestFindings(context, testRun, report),
+    ...tests.findings,
     ...goStructureFindings(report, context.projectRoot, policy),
-    ...goCoverageFindings(context, { report, testRun }, policy),
+    ...tests.coverage,
     ...readGoDuplicateFindings(context.reportRoot, context.projectRoot),
     ...goCouplingFindings(report, context.module),
     ...goDomainFindings(report, context.module),

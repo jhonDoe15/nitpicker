@@ -1,9 +1,7 @@
 import { RULE_IDS } from '../../../../shared/policy.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { PUBLIC_FACES } from '../../../../shared/rules/features/feature-roles.mts';
-import { inspectBaseline, readInspect } from '../structure/go-inspect.mts';
-import { readTestRun } from '../tests/go-test.mts';
-import { goUnitFacts } from '../near-duplicates/go-unit-facts.mts';
+import { inspectBaseline } from '../structure/go-inspect.mts';
 import { goFacts } from './go-facts.mts';
 import { registeredFactRules } from '../../../../shared/project-rules/fact-rules.mts';
 import type { FindingRow, GoFacts, InspectContext } from '../go-types.mts';
@@ -52,15 +50,6 @@ function copyFacts({ constrained = [], ...facts }: FactsLike) {
       ({ kind, file }) => kind === COPIED_KIND && !variants.has(file),
     ),
   };
-}
-
-export function readGoFacts(context: ReadContext): GoFacts {
-  const report = readInspect(context.reportRoot);
-  return goFacts(report, {
-    module: context.module,
-    testRun: readTestRun(context.reportRoot),
-    units: goUnitFacts(context.projectRoot, report),
-  });
 }
 
 export function readGoBaseline(context: ReadContext): Baseline | undefined {
