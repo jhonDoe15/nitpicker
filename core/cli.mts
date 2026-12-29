@@ -7,7 +7,11 @@ import { missingPathHint, parseArguments } from './command/arguments.mts';
 import { SUBCOMMANDS } from './command/subcommands/subcommands.mts';
 import { resolveRunTarget } from './scope/run-target.mts';
 import { realpathSync } from 'node:fs';
-import { describeDisableCascade, loadConfig } from './configuration/config.mts';
+import {
+  describeConfigOverrides,
+  describeDisableCascade,
+  loadConfig,
+} from './configuration/config.mts';
 import { configuredWithTestFiles } from './command/comparison/test-file-policy.mts';
 import { withRepositoryChecks } from './configuration/preset-analyzers.mts';
 import { assertProjectPeers } from './init/preflight/project-peers.mts';
@@ -231,6 +235,7 @@ async function runSnapshot(cli: ConfiguredCli, run: ConfiguredRun): Promise<unkn
     currentFolder: cli.currentFolder,
     ...run.setup,
     headPolicy: snapshotHeadPolicy,
+    configOverrides: describeConfigOverrides(config),
     stdout: cli.stdout,
     jsonOutput: cli.jsonOutput,
     stderr: cli.stderr,

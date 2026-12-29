@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
 import {
   finding,
@@ -27,20 +27,37 @@ function setup() {
   return async (flags: readonly string[]) => {
     const output = captureOutput();
     const outputRoot = makeOutputRoot();
+    const all = flags.includes('--all');
+    const analyzer = fakeAnalyzer('structure');
+    const createInvocation = vi.fn(analyzer.createInvocation);
     const exitCode = await runCli({
-      arguments_: ['--base', repository.baseRef, '--output', outputRoot, ...flags],
+      arguments_: [
+        ...(all ? [] : ['--base', repository.baseRef]),
+        '--output',
+        outputRoot,
+        ...flags,
+      ],
       environment: { NITPICKER_CACHE_DIR: cacheDirectory, NO_COLOR: '1' },
       currentProjectRoot: repository.root,
-      analyzers: [{ ...fakeAnalyzer('structure'), reportedTools: ['fake-quality-analyzer'] }],
+      analyzers: [
+        {
+          ...analyzer,
+          reportedTools: ['fake-quality-analyzer'],
+          createInvocation,
+        },
+      ],
       stdout: output.stdout,
       stderr: output.stderr,
       progress: output.stderr,
     });
     const newFindings = listOf(
-      parseJson(readFileSync(path.join(outputRoot, 'new-findings.json'), 'utf8')),
+      parseJson(
+        readFileSync(path.join(outputRoot, all ? 'findings.json' : 'new-findings.json'), 'utf8'),
+      ),
     );
     return {
       exitCode,
+      calls: createInvocation.mock.calls.length,
       progress: output.stderrText
         .split('\n')
         .filter(Boolean)
@@ -77,6 +94,29 @@ describe('the head side of a quick run in the findings cache', () => {
       'added-finding',
       'other-finding',
     ]);
+  });
+
+  it('reuses a quick snapshot only for the same tree and leaves full runs independent', async () => {
+    const run = setup();
+    const flags = ['--all', '--quick'];
+    const first = await run(flags);
+    const repeated = await run(flags);
+
+    expect(first.calls).toBeGreaterThan(0);
+    expect(repeated.calls).toBe(0);
+    expect(repeated.progress).toContain('nitpicker: head 1 analyzer cached');
+    expect([repeated.exitCode, repeated.newFindings]).toEqual([1, ['added-finding']]);
+    expect((await run([...flags, '--no-cache'])).calls).toBeGreaterThan(0);
+    expect((await run(['--all'])).calls).toBeGreaterThan(0);
+    expect((await run(['--all'])).calls).toBeGreaterThan(0);
+    expect((await run(flags)).calls).toBe(0);
+
+    repeated.writeHead({
+      'src/main/added.ts': findingLine(finding({ identity: 'changed-finding' })),
+    });
+    const changed = await run(flags);
+    expect(changed.calls).toBeGreaterThan(0);
+    expect(changed.newFindings).toEqual(['changed-finding']);
   });
 
   it('never caches the head of a full run', async () => {

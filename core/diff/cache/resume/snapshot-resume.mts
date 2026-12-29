@@ -1,8 +1,10 @@
 import path from 'node:path';
 import { resolveCacheStore } from '../cache-stores.mts';
 import { runBaseWithCache } from '../entries/run-with-cache.mts';
-import { type ResumeCache, createResumeCache, finishResume } from './resume-cache.mts';
-import { resumedLine } from '../../execution/progress.mts';
+import { type FindingsCache, createFindingsCache } from '../findings-cache.mts';
+import { createResumeCache, finishResume } from './resume-cache.mts';
+import { outsideTreeState } from './outside-tree.mts';
+import { cachedLine, resumedLine } from '../../execution/progress.mts';
 import {
   type AnalyzerRequest,
   type AnalyzerRun,
@@ -11,7 +13,11 @@ import {
 import { runGit } from '../../git/repository/command.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 
-export type SnapshotResume = ResumeCache & { readonly report: (line: string) => unknown };
+type SnapshotResume = {
+  readonly cache: FindingsCache;
+  readonly resumeDirectory?: string;
+  readonly onCached: (count: number) => unknown;
+};
 
 type ResumeRequest = {
   readonly options: { readonly cache: boolean };
@@ -20,6 +26,8 @@ type ResumeRequest = {
   readonly repositoryRoot: string;
   readonly relativeProjectPath: string;
   readonly capturedSha: string;
+  readonly quick: unknown;
+  readonly configOverrides: readonly string[];
   readonly headPolicy: unknown;
   readonly scope: unknown;
   readonly labels?: unknown;
@@ -42,27 +50,58 @@ function cacheStoreOf({ options, currentProjectRoot, environment, stderr }: Resu
 }
 
 export function snapshotResume(request: ResumeRequest): SnapshotResume | undefined {
+  const store = cacheStoreOf(request);
+  if (store === undefined) {
+    return undefined;
+  }
   const treeSha = runGit(request.repositoryRoot, ['rev-parse', `${request.capturedSha}^{tree}`]);
-  const resume = createResumeCache({
-    cacheStore: cacheStoreOf(request),
-    kind: 'snapshot',
+  const treeKey = `snapshot-tree:${treeSha.trim()}`;
+  const key = {
     projectRelativePath: request.relativeProjectPath.split(path.sep).join('/') || '.',
-    treeKey: `snapshot-tree:${treeSha.trim()}`,
-    analyzers: request.analyzers,
-    configOverrides: [{ mutationScope: fieldOf(request.scope, 'paths'), labels: request.labels }],
+    configOverrides: [
+      ...request.configOverrides,
+      { mutationScope: fieldOf(request.scope, 'paths'), labels: request.labels },
+    ],
     headPolicy: request.headPolicy,
+  };
+  if (request.quick !== undefined) {
+    const configOverrides = [...key.configOverrides, outsideTreeState(request)];
+    return {
+      cache: createFindingsCache({
+        ...key,
+        configOverrides,
+        store,
+        directory: undefined,
+        mergeBaseSha: treeKey,
+      }),
+      onCached: (count) =>
+        request.stderr.write(cachedLine({ label: 'head', count, directory: store.directory })),
+    };
+  }
+  const resume = createResumeCache({
+    cacheStore: store,
+    kind: 'snapshot',
+    treeKey,
+    analyzers: request.analyzers,
+    ...key,
   });
-  return resume === undefined
-    ? undefined
-    : { ...resume, report: (line: string) => request.stderr.write(line) };
+  if (resume === undefined) {
+    return undefined;
+  }
+  return {
+    cache: resume.cache,
+    resumeDirectory: resume.directory,
+    onCached: (count) =>
+      request.stderr.write(resumedLine({ label: 'head', count, directory: resume.directory })),
+  };
 }
 
 export function finishSnapshotResume(resume: unknown, toolErrors: readonly unknown[]): void {
-  finishResume(isResume(resume) ? resume.directory : undefined, toolErrors);
+  finishResume(isResume(resume) ? resume.resumeDirectory : undefined, toolErrors);
 }
 
 function isResume(value: unknown): value is SnapshotResume {
-  return typeof fieldOf(value, 'directory') === 'string' && fieldOf(value, 'cache') !== undefined;
+  return typeof fieldOf(value, 'onCached') === 'function' && fieldOf(value, 'cache') !== undefined;
 }
 
 export async function resumedAnalyzerRun(
@@ -76,8 +115,7 @@ export async function resumedAnalyzerRun(
     cache: resume.cache,
     analyzers: request.analyzers,
     run: (analyzers, checkpoints) => runAnalyzers({ ...request, analyzers, checkpoints }),
-    onCached: (count) =>
-      resume.report(resumedLine({ label: 'head', count, directory: resume.directory })),
+    onCached: resume.onCached,
     resolveContext: { liveProjectRoot: request.liveProjectRoot, policyRoot: request.policyRoot },
   });
   return {

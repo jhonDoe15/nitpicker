@@ -47,6 +47,7 @@ type SnapshotCli = {
   readonly currentFolder?: string | undefined;
   readonly analyzers: readonly ProfiledAnalyzer[];
   readonly quick: unknown;
+  readonly configOverrides: readonly string[];
   readonly captureHead?: unknown;
   readonly headPolicy: unknown;
   readonly stdout: TextOutput;
