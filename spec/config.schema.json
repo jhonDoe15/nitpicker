@@ -611,6 +611,7 @@
                         "structure/skipped-month",
                         "payment-amount-from-request",
                         "structure/payment-amount-from-request",
+                        "unverified-token-trusted",
                         "lost-update",
                         "structure/lost-update",
                         "row-change-without-effect"
@@ -1889,6 +1890,7 @@
                     "ignored-falsy-value",
                     "skipped-month",
                     "payment-amount-from-request",
+                    "unverified-token-trusted",
                     "lost-update",
                     "row-change-without-effect"
                   ]
@@ -2212,6 +2214,7 @@
                     "ignored-falsy-value",
                     "skipped-month",
                     "payment-amount-from-request",
+                    "unverified-token-trusted",
                     "lost-update",
                     "row-change-without-effect"
                   ]
@@ -2396,6 +2399,7 @@
                           "structure/skipped-month",
                           "payment-amount-from-request",
                           "structure/payment-amount-from-request",
+                          "unverified-token-trusted",
                           "lost-update",
                           "structure/lost-update",
                           "row-change-without-effect"
@@ -2841,6 +2845,7 @@
                           "structure/skipped-month",
                           "payment-amount-from-request",
                           "structure/payment-amount-from-request",
+                          "unverified-token-trusted",
                           "lost-update",
                           "structure/lost-update",
                           "row-change-without-effect"
@@ -4439,6 +4444,7 @@
         "structure/skipped-month",
         "payment-amount-from-request",
         "structure/payment-amount-from-request",
+        "unverified-token-trusted",
         "lost-update",
         "structure/lost-update",
         "row-change-without-effect"

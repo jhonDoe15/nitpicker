@@ -59,6 +59,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   (`structure/payment-amount-from-request`, report-only).
 - A Mongoose document or Sequelize instance keeps its data inside: change `user.toObject()` or `user.toJSON()`, not the
   row, to leave a field out or to add one to an answer (`structure/row-change-without-effect`, report-only).
+- Never trust a token that was only decoded (`jwt.decode`, `decodeJwt`, `jwtDecode`, splitting it by hand): verify it
+  with the key of whoever signed it and use what the check returns (`structure/unverified-token-trusted`,
+  report-only).
 - Run programs with `execFile(command, [args])`, never a command string.
 - In an `async` function or a request handler, use the promise APIs (`readFile` from
   `node:fs/promises`, `access` or `stat` instead of `existsSync`, `promisify(execFile)`,

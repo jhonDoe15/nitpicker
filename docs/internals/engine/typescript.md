@@ -693,6 +693,24 @@ runs a function with values of the rule's choosing, follows calls between files 
 number of steps, and keeps for each value where in the request it came from and whether the server stored it. A rule
 implements `Rules` to see calls, comparisons, unreadable calls and the names that are read.
 
+## Tokens that are trusted without a check (`engine/src/typescript/unverified_tokens/`)
+
+`nitpicker-engine unverified-token-trusted --out <file> --project <folder> --files <list>` reads nothing further unless a
+listed file that is not a test may decode a token. It finds every way into the project (`entries/`) with what runs
+before the handler, and runs each through the value flow that payment amounts use (`run.rs`): the gates first, then the
+handler. A decoding call hands out claims that are marked with its number, and a verifying call, a lookup of the token
+or a hand-over to unreadable code marks the token as checked (`judge/`). Claims that reach a refusal, a choice, a
+record query, a new token or the user of the request are a finding unless the token was checked on that way. A function
+that only hands back what it decoded of its argument is reported where it is called.
+
+Ways in: Express, Fastify and Hono routes with what is registered before them, mounted routers, socket servers, NestJS
+handlers with global, class and method guards and interceptors, Next.js route handlers, pages, server actions and
+middleware, SvelteKit, workers, and functions given as `context`, `createContext`, `authorize` or `fetch`. A guard that
+lets open or unmarked handlers pass is left out for those. tRPC procedures are not entries: their context is.
+
+Not followed: pages that rely only on a middleware that picks the page, CQRS handlers, and whether a `verify` accepts
+`none` or ignores the expiry.
+
 ## Rules that ask about types (`engine/src/typescript/rules/typed/`)
 
 A rule asks the compiler through `Types`, which is in one of three states:
