@@ -98,6 +98,12 @@ const CHECKS = [
     unchecked: 'Payment amounts that come from the request',
     reads: SCRIPTS,
   },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.rowChangeWithoutEffect,
+    label: 'the check for changes to stored rows that have no effect',
+    unchecked: 'Changes to Mongoose documents and Sequelize instances that are dropped',
+    reads: SCRIPTS,
+  },
 ];
 
 export function scriptCheckFindings(

@@ -133,5 +133,59 @@
     "otherwise": "not checked",
     "source": "run on 0.7.4 and 0.10.1 with PostgreSQL 16",
     "rules": ["rust-rules/no-ignored-failure-in-transaction"]
+  },
+  "mongoose/delete-keeps-field": {
+    "ecosystem": "npm",
+    "library": "mongoose",
+    "versions": ">=4.0.0 <10.0.0",
+    "behaviour": "delete on a field of a row that the model stores removes nothing",
+    "otherwise": "versions that were not tried are not judged",
+    "source": "run on 3.9.7, 4.0.0, 4.13.21, 5.0.0, 5.13.23, 6.0.0, 6.13.15, 7.0.0, 7.8.17, 8.0.0, 8.24.15, 9.0.0 and 9.13.6 with a row made from stored values",
+    "rules": ["structure/row-change-without-effect"]
+  },
+  "mongoose/unknown-field-dropped": {
+    "ecosystem": "npm",
+    "library": "mongoose",
+    "versions": ">=4.0.0 <10.0.0",
+    "behaviour": "a value given to a row under a name the model does not have is neither sent nor saved",
+    "otherwise": "versions that were not tried are not judged",
+    "source": "run on 3.9.7, 4.0.0, 4.13.21, 5.0.0, 5.13.23, 6.0.0, 6.13.15, 7.0.0, 7.8.17, 8.0.0, 8.24.15, 9.0.0 and 9.13.6 with a row made from stored values",
+    "rules": ["structure/row-change-without-effect"]
+  },
+  "sequelize/delete-keeps-field": {
+    "ecosystem": "npm",
+    "library": "sequelize",
+    "versions": ">=4.0.0 <7.0.0",
+    "behaviour": "delete on a field of a row that the model stores removes nothing",
+    "otherwise": "versions that were not tried are not judged",
+    "source": "run on 3.35.1, 4.0.0, 4.44.4, 5.1.0, 5.22.5, 6.1.0 and 6.37.8 with a row made from stored values",
+    "rules": ["structure/row-change-without-effect"]
+  },
+  "sequelize/unknown-field-dropped": {
+    "ecosystem": "npm",
+    "library": "sequelize",
+    "versions": ">=4.0.0 <7.0.0",
+    "behaviour": "a value given to a row under a name the model does not have is neither sent nor saved",
+    "otherwise": "versions that were not tried are not judged",
+    "source": "run on 3.35.1, 4.0.0, 4.44.4, 5.1.0, 5.22.5, 6.1.0 and 6.37.8 with a row made from stored values",
+    "rules": ["structure/row-change-without-effect"]
+  },
+  "sequelize-core/delete-keeps-field": {
+    "ecosystem": "npm",
+    "library": "@sequelize/core",
+    "versions": ">=7.0.0 <8.0.0",
+    "behaviour": "delete on a field of a row that the model stores removes nothing",
+    "otherwise": "versions that were not tried are not judged",
+    "source": "run on 7.0.0-alpha.48 with a row made from stored values",
+    "rules": ["structure/row-change-without-effect"]
+  },
+  "sequelize-core/unknown-field-dropped": {
+    "ecosystem": "npm",
+    "library": "@sequelize/core",
+    "versions": ">=7.0.0 <8.0.0",
+    "behaviour": "a value given to a row under a name the model does not have is neither sent nor saved",
+    "otherwise": "versions that were not tried are not judged",
+    "source": "run on 7.0.0-alpha.48 with a row made from stored values",
+    "rules": ["structure/row-change-without-effect"]
   }
 }

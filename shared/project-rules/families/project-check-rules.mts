@@ -17,6 +17,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   unroundedCents: 'unrounded-cents',
   ignoredFalsyValue: 'ignored-falsy-value',
   paymentAmountFromRequest: 'payment-amount-from-request',
+  rowChangeWithoutEffect: 'row-change-without-effect',
 };
 
 const SCRIPTS = {
@@ -130,6 +131,15 @@ function paymentAmountRule(id: string): RuleEntry {
   };
 }
 
+function rowChangeRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a `delete` of a field that a Mongoose or Sequelize model stores, or a value given to a row under a name its model does not have and only sent or saved afterwards; plain copies and lean or raw rows, fields a query or the model leaves out, values that any code may read, models a plugin or unreadable code can extend, other libraries, library versions that were not tried, and test files are left alone',
+  };
+}
+
 export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
   return [
     {
@@ -173,5 +183,6 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
     },
     ...changedValueRules(ids),
     paymentAmountRule(ids.paymentAmountFromRequest),
+    rowChangeRule(ids.rowChangeWithoutEffect),
   ];
 }

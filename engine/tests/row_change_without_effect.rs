@@ -8,7 +8,10 @@ macro_rules! cases {
     ($name:ident, $file:literal) => {
         #[test]
         fn $name() {
-            assert_cases(stringify!($name), include_str!(concat!("row_change/", $file, ".txt")));
+            assert_cases(
+                stringify!($name),
+                include_str!(concat!("row_change/", $file, ".txt")),
+            );
         }
     };
 }
@@ -21,11 +24,26 @@ cases!(a_value_that_the_schema_does_not_name_is_lost, "reported/unknown-fields")
 
 cases!(a_plain_copy_of_the_row_can_be_changed, "silent/copies");
 cases!(a_delete_that_works_or_hides_nothing_is_silent, "silent/deletes");
-cases!(a_value_that_is_read_or_may_be_in_the_schema_is_silent, "silent/unknown-fields");
-cases!(a_model_that_can_do_more_than_its_schema_shows_is_silent, "silent/models");
-cases!(rows_of_other_libraries_and_plain_objects_are_silent, "silent/other-objects");
+cases!(
+    a_value_that_is_read_or_may_be_in_the_schema_is_silent,
+    "silent/unknown-fields"
+);
+cases!(
+    a_model_that_can_do_more_than_its_schema_shows_is_silent,
+    "silent/models"
+);
+cases!(
+    rows_of_other_libraries_and_plain_objects_are_silent,
+    "silent/other-objects"
+);
 cases!(code_that_does_not_show_enough_is_silent, "silent/unclear");
 
-cases!(right_and_wrong_changes_of_an_express_app_are_told_apart, "mixed/express-app");
+cases!(
+    right_and_wrong_changes_of_an_express_app_are_told_apart,
+    "mixed/express-app"
+);
 cases!(right_and_wrong_changes_of_a_nest_app_are_told_apart, "mixed/nest-app");
-cases!(right_and_wrong_changes_of_a_sequelize_app_are_told_apart, "mixed/sequelize-app");
+cases!(
+    right_and_wrong_changes_of_a_sequelize_app_are_told_apart,
+    "mixed/sequelize-app"
+);

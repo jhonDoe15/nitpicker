@@ -39,6 +39,7 @@ describe('scriptCheckFindings', () => {
     'unrounded-cents',
     'ignored-falsy-value',
     'payment-amount-from-request',
+    'row-change-without-effect',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
@@ -109,6 +110,7 @@ describe('scriptCheckFindings', () => {
         'unrounded-cents',
         'ignored-falsy-value',
         'payment-amount-from-request',
+        'row-change-without-effect',
       ],
     ],
     [
@@ -127,6 +129,7 @@ describe('scriptCheckFindings', () => {
         'unrounded-cents',
         'ignored-falsy-value',
         'payment-amount-from-request',
+        'row-change-without-effect',
       ],
     ],
     [
@@ -146,6 +149,7 @@ describe('scriptCheckFindings', () => {
         'unrounded-cents',
         'ignored-falsy-value',
         'payment-amount-from-request',
+        'row-change-without-effect',
       ],
     ],
   ])('starts the engine for %j only with the checks that read them', (files, commands) => {

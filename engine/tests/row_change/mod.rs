@@ -26,7 +26,11 @@ fn shared(name: &str) -> String {
     let file = |line: &&str| line.strip_prefix("--- ") == Some(name);
     let lines: Vec<&str> = SHARED.lines().skip_while(|line| !file(line)).skip(1).collect();
     assert!(!lines.is_empty(), "no shared file {name}");
-    lines.into_iter().take_while(|line| !line.starts_with("--- ")).map(|line| format!("{line}\n")).collect()
+    lines
+        .into_iter()
+        .take_while(|line| !line.starts_with("--- "))
+        .map(|line| format!("{line}\n"))
+        .collect()
 }
 
 /// `=== <name>` starts a case, `--- <path>` a file of it, and `--- <path> < <name>` is a file with a shared text.
@@ -36,7 +40,10 @@ fn cases(text: &str) -> Vec<Case> {
     let mut cases: Vec<Case> = Vec::new();
     for line in text.lines() {
         if let Some(name) = line.strip_prefix("=== ") {
-            cases.push(Case { name: name.to_string(), files: Vec::new() });
+            cases.push(Case {
+                name: name.to_string(),
+                files: Vec::new(),
+            });
             continue;
         }
         let case = cases.last_mut().expect("a case starts with ===");
@@ -84,9 +91,17 @@ fn install(package: &Path, versions: &str) {
     for (name, version) in pairs {
         declared.insert(name.to_string(), json!(version));
         let manifest = json!({ "name": name, "version": version });
-        write(package, &format!("node_modules/{name}/package.json"), &manifest.to_string());
+        write(
+            package,
+            &format!("node_modules/{name}/package.json"),
+            &manifest.to_string(),
+        );
     }
-    write(package, "package.json", &json!({ "name": "app", "dependencies": declared }).to_string());
+    write(
+        package,
+        "package.json",
+        &json!({ "name": "app", "dependencies": declared }).to_string(),
+    );
 }
 
 fn answered(group: &str, index: usize, files: &[(String, String)]) -> Value {
@@ -122,7 +137,11 @@ fn answered(group: &str, index: usize, files: &[(String, String)]) -> Value {
 
 fn place_of(row: &Value) -> Place {
     let number = |name: &str| row[name].as_u64().expect("number") as usize;
-    (row["file"].as_str().expect("file").to_string(), number("line"), number("column"))
+    (
+        row["file"].as_str().expect("file").to_string(),
+        number("line"),
+        number("column"),
+    )
 }
 
 fn rows(output: &Value) -> &Vec<Value> {
@@ -155,9 +174,18 @@ fn problem(group: &str, index: usize, case: &Case) -> Option<String> {
 pub fn assert_cases(group: &str, text: &str) {
     let cases = cases(text);
     assert!(!cases.is_empty());
-    let problems: Vec<String> =
-        cases.iter().enumerate().filter_map(|(index, case)| problem(group, index, case)).collect();
-    assert!(problems.is_empty(), "{} of {} cases:\n{}", problems.len(), cases.len(), problems.join("\n"));
+    let problems: Vec<String> = cases
+        .iter()
+        .enumerate()
+        .filter_map(|(index, case)| problem(group, index, case))
+        .collect();
+    assert!(
+        problems.is_empty(),
+        "{} of {} cases:\n{}",
+        problems.len(),
+        cases.len(),
+        problems.join("\n")
+    );
 }
 
 /// The findings for some files, written like a case.
