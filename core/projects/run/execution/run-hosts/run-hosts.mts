@@ -1,3 +1,8 @@
+import type { PackageChecks } from '../capacity.mts';
+import { createWeightedSemaphore, type Semaphore } from '../../../../diff/execution/capacity.mts';
+import { SHARE_CHECKS } from '../../../../diff/execution/processes/packages/package-host.mts';
+import type { Keeping } from '../../../../diff/execution/processes/idle-hosts.mts';
+import { resolveMaxParallel } from '../../../../../shared/processes/machine-capacity.mts';
 import { type Server, type Socket, createServer } from 'node:net';
 import {
   boundSocket,
@@ -25,7 +30,20 @@ export type RunHosts = {
   readonly close: () => Promise<void>;
 };
 
+type HostOptions = {
+  readonly memory?: Keeping['memory'];
+  readonly workers?: number;
+  readonly checks?: PackageChecks;
+};
+
+type Pools = {
+  readonly checks: Keeping;
+  readonly tools: Keeping;
+  readonly slots: Semaphore;
+};
+
 type Request = {
+  readonly packageCheck: boolean;
   readonly script: string;
   readonly args: readonly string[];
   readonly cwd: string;
@@ -53,6 +71,7 @@ function requestOf(line: string): Request | undefined {
     return undefined;
   }
   return {
+    packageCheck: fieldOf(value, 'packageCheck') === true,
     script,
     args: textsOf(fieldOf(value, 'args')),
     cwd: textOf(fieldOf(value, 'cwd')),
@@ -71,7 +90,7 @@ function answer(socket: Socket, reply: Answer): void {
   socket.end(`${JSON.stringify(reply)}\n`);
 }
 
-function started(request: Request): RunningTask | { readonly failed: string } {
+function started(request: Request, pool: Keeping): RunningTask | { readonly failed: string } {
   try {
     return startHostedTask(
       {
@@ -81,20 +100,44 @@ function started(request: Request): RunningTask | { readonly failed: string } {
         env: request.env,
       },
       request.stdoutFile,
-      { idleExitMs: IDLE_EXIT_MS, folders: 'any' },
+      { idleExitMs: IDLE_EXIT_MS, folders: 'any', pool },
     );
   } catch (error) {
     return { failed: String(error) };
   }
 }
 
-function serve(socket: Socket, line: string): void {
+function serve(socket: Socket, line: string, pools: Pools): void {
   const request = requestOf(line);
   if (request === undefined) {
     answer(socket, { stderr: 'the request names no script or output file' });
     return;
   }
-  const run = started(request);
+  if (!request.packageCheck) {
+    launch(socket, request, pools.tools);
+    return;
+  }
+  withPackageSlot(socket, pools.slots, () => launch(socket, request, pools.checks));
+}
+
+export function withPackageSlot(socket: Socket, slots: Semaphore, launchCheck: () => void): void {
+  const stop = new AbortController();
+  socket.once('close', () => stop.abort());
+  void slots.acquire(1, stop.signal).then(
+    (release) => {
+      if (socket.destroyed) {
+        release();
+        return;
+      }
+      socket.once('close', release);
+      launchCheck();
+    },
+    () => undefined,
+  );
+}
+
+function launch(socket: Socket, request: Request, pool: Keeping): void {
+  const run = started(request, pool);
   if ('failed' in run) {
     answer(socket, { stderr: run.failed });
     return;
@@ -117,7 +160,7 @@ function serve(socket: Socket, line: string): void {
   });
 }
 
-function accept(socket: Socket): void {
+function accept(socket: Socket, pools: Pools): void {
   const received: string[] = [];
   socket.setEncoding('utf8');
   socket.on('error', () => undefined);
@@ -128,13 +171,19 @@ function accept(socket: Socket): void {
       return;
     }
     socket.removeAllListeners('data');
-    serve(socket, [...received, chunk.slice(0, end)].join(''));
+    serve(socket, [...received, chunk.slice(0, end)].join(''), pools);
   });
 }
 
-async function closeAll(server: Server, sockets: ReadonlySet<Socket>, folder: string | undefined) {
-  endIdleHosts();
+async function closeAll(
+  server: Server,
+  sockets: ReadonlySet<Socket>,
+  folder: string | undefined,
+  pools: Pools,
+) {
   await closeServer(server, sockets);
+  endIdleHosts(pools.checks);
+  endIdleHosts(pools.tools);
   await removeSocketFolder(folder);
 }
 
@@ -142,15 +191,25 @@ async function closeAll(server: Server, sockets: ReadonlySet<Socket>, folder: st
  * Starts the run's shared hosts: long-lived Node processes that run hostable scripts (`hostedRun`) for every
  * package in turn, so a script's module graph loads once per host instead of once per package.
  */
-export async function startRunHosts(environment: Environment): Promise<RunHosts> {
+export async function startRunHosts(
+  environment: Environment,
+  { memory, workers = 1, checks = 'local' }: HostOptions = {},
+): Promise<RunHosts> {
   if (environment[RUN_HOSTS_VARIABLE] === SWITCH_OFF) {
     return NO_HOSTS;
   }
+  const parallel = resolveMaxParallel(environment);
+  const slots = checks === 'single' ? 1 : parallel;
+  const pools: Pools = {
+    checks: { maxIdle: slots, lingerMs: IDLE_EXIT_MS, memory },
+    tools: { maxIdle: parallel * Math.max(1, workers), lingerMs: IDLE_EXIT_MS, memory },
+    slots: createWeightedSemaphore(slots),
+  };
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
-    accept(socket);
+    accept(socket, pools);
   });
   const chosen = await boundSocket(server, { pipe: 'hosts', folder: 'hosts' });
   if ('failed' in chosen) {
@@ -158,7 +217,10 @@ export async function startRunHosts(environment: Environment): Promise<RunHosts>
   }
   server.unref();
   return {
-    environment: { [RUN_HOSTS_VARIABLE]: chosen.address },
-    close: () => closeAll(server, sockets, chosen.folder),
+    environment: {
+      [RUN_HOSTS_VARIABLE]: chosen.address,
+      [SHARE_CHECKS]: checks === 'local' ? '0' : '1',
+    },
+    close: () => closeAll(server, sockets, chosen.folder, pools),
   };
 }

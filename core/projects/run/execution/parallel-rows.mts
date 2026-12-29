@@ -13,7 +13,7 @@ import { withProcessPackage } from '../../../../shared/processes/process-log/pro
 import { importScansEnvironment } from '../../../../shared/engine/import-scans/import-scans-folder.mts';
 import { ambientFilesEnvironment } from '../../../../shared/engine/ambient-files/ambient-files-folder.mts';
 import { siblingImportsEnvironment } from '../../../../shared/processes/sibling-imports/sibling-imports-folder.mts';
-import { capacityOf, type Capacity } from './capacity.mts';
+import { capacityOf, packageChecksOf, type Capacity } from './capacity.mts';
 import { projectHeading } from '../../report/console.mts';
 import { outcomeOf } from '../../report/outcome.mts';
 import type { Finished, Launch, ProjectJob } from './launch.mts';
@@ -172,15 +172,20 @@ async function runRowsInParallel(
   rows: readonly ProjectRow[],
   { context, capacity, stop }: Parallel,
 ): Promise<readonly ProjectRow[]> {
+  const checks = packageChecksOf(rows, capacity, context.cli);
   const semaphore = createWeightedSemaphore(capacity.slots);
   const resultsRoot = await mkdtemp(path.join(tmpdir(), 'nitpicker-projects-'));
   const broker = await startMemoryBroker(runMemoryMegabytes());
   const typedServer = await startTypedServer(context.cli.environment, {
     memory: broker.resident,
   });
-  const runHosts = await startRunHosts(context.cli.environment);
+  const runHosts = await startRunHosts(context.cli.environment, {
+    memory: broker.idle,
+    workers: capacity.slots,
+    checks,
+  });
   const pool: Pool = {
-    context: withJobEnvironment(context, typedServer.environment),
+    context: withJobEnvironment(context, { ...typedServer.environment, ...runHosts.environment }),
     acquire: (row) => semaphore.acquire(capacity.weightOf(row)),
     ordered: inOrder(),
     resultsRoot,
