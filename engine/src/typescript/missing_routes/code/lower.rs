@@ -87,6 +87,7 @@ impl<'b> Lowering<'b> {
                     self.changed(&member.object);
                 }
             }
+            AstKind::ExpressionStatement(statement) => self.handed_over(&statement.expression),
             AstKind::NewExpression(new) => {
                 let callee = self.expression(&new.callee);
                 let args = self.arguments(&new.arguments);
@@ -183,6 +184,27 @@ impl<'b> Lowering<'b> {
             && !self.nodes.semantic.scoping().symbol_flags(symbol).is_import()
         {
             let index = self.binding(symbol);
+            self.module.bindings[index].is_changed = true;
+        }
+    }
+
+    fn handed_over(&mut self, statement: &'b Expression<'b>) {
+        let Expression::CallExpression(call) = statement.get_inner_expression() else {
+            return;
+        };
+        if matches!(&call.callee, Expression::Identifier(name) if name.name == "fetch") {
+            return;
+        }
+        let first = call.arguments.first().and_then(|first| first.as_expression());
+        let Some(Expression::Identifier(name)) = first.map(|first| first.get_inner_expression()) else {
+            return;
+        };
+        let Some(symbol) = self.nodes.symbol(name) else { return };
+        if self.nodes.semantic.scoping().symbol_flags(symbol).is_import() {
+            return;
+        }
+        let index = self.binding(symbol);
+        if matches!(self.module.bindings[index].value, super::Expr::Object(_)) {
             self.module.bindings[index].is_changed = true;
         }
     }

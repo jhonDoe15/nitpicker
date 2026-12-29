@@ -143,7 +143,6 @@ impl Modules {
         self.resolve_at(at, env, 0)
     }
 
-    /// Whether `then` is the branch that is taken, when what is tested settles it.
     pub fn taken(&self, at: &At, choice: &Choice, env: Option<&Env>) -> Option<bool> {
         let found = self.resolve(&at.with(&choice.tested), env);
         let holds = match &found.value {

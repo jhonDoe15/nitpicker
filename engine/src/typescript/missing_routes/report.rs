@@ -1,6 +1,6 @@
 use super::address::{Address, address};
 use super::elsewhere::{Config, Middleware, Source};
-use super::requests::{Alt, Method, Request};
+use super::requests::{Alt, Method, Request, agree};
 use super::routes::{Accepted, Endpoint, Kind, Node, Segment, lookup};
 use std::collections::BTreeSet;
 
@@ -206,12 +206,6 @@ fn keys<'a>(conditions: impl Iterator<Item = &'a (String, bool)>) -> BTreeSet<&'
     conditions.map(|(key, _)| key.as_str()).collect()
 }
 
-fn agree(left: &Alt, right: &[(String, bool)]) -> bool {
-    left.conditions
-        .iter()
-        .all(|(key, holds)| right.iter().all(|(other, so)| other != key || so == holds))
-}
-
 pub fn judge(app: &App, others: &Others, request: &Request) -> Vec<Wrong> {
     let addresses: Vec<(&Alt, Address)> = request
         .addresses
@@ -224,7 +218,7 @@ pub fn judge(app: &App, others: &Others, request: &Request) -> Vec<Wrong> {
         .map(|(alt, address)| {
             let segments = own(app, address);
             let of_method = |(method, conditions): &(Method, Vec<(String, bool)>)| match method {
-                Method::Named(method) if agree(alt, conditions) => {
+                Method::Named(method) if agree(&alt.conditions, conditions) => {
                     refused(app, address, segments?, method, request.is_fetch)
                 }
                 _ => None,
@@ -237,7 +231,7 @@ pub fn judge(app: &App, others: &Others, request: &Request) -> Vec<Wrong> {
     let is_by_caller = of_addresses.iter().chain(&of_methods).any(|key| key.starts_with('?'));
     let are_unrelated = !of_addresses.is_subset(&of_methods) && !of_methods.is_subset(&of_addresses);
     let always = |row: usize, column: usize| {
-        let compatible = |at: usize, method: usize| agree(addresses[at].0, &request.methods[method].1);
+        let compatible = |at: usize, method: usize| agree(&addresses[at].0.conditions, &request.methods[method].1);
         let is_wrong = |at: usize, method: usize| !compatible(at, method) || refusals[at][method].is_some();
         (0..addresses.len()).all(|at| is_wrong(at, column)) || (0..request.methods.len()).all(|m| is_wrong(row, m))
     };
@@ -246,7 +240,7 @@ pub fn judge(app: &App, others: &Others, request: &Request) -> Vec<Wrong> {
         .filter(|&(row, column)| refusals[row][column].is_some() && (!are_unrelated || always(row, column)))
         .collect();
     let always_refused = (0..addresses.len()).all(|row| {
-        let compatible = |column: &usize| agree(addresses[row].0, &request.methods[*column].1);
+        let compatible = |column: &usize| agree(&addresses[row].0.conditions, &request.methods[*column].1);
         (0..request.methods.len())
             .filter(compatible)
             .all(|column| refusals[row][column].is_some())

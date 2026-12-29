@@ -4,6 +4,8 @@ mod helpers;
 mod method;
 mod text;
 
+pub use text::agree;
+
 pub use clients::{Client, changes_axios, client_of, replaces_fetch};
 pub use helpers::{Helpers, uses};
 pub use method::Method;

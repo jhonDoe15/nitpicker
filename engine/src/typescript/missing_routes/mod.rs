@@ -8,7 +8,7 @@ mod routes;
 
 use crate::cli::typescript::{ListedProject, shown};
 use crate::engine::report::{self as output, Reason};
-use crate::stated::facts::{is_generated, is_test};
+use crate::stated::facts::is_generated;
 use crate::stated::settings::is_test_or_story;
 use crate::typescript::EXTENSIONS;
 use crate::typescript::support::each_file::has_extension;
@@ -32,7 +32,7 @@ fn considered(relative: &str) -> bool {
     let is_support = relative.split('/').any(|folder| ONLY_TESTS.contains(&folder));
     let name = relative.rsplit('/').next().unwrap_or(relative);
     let is_setup = TEST_SETUP.iter().any(|stem| name.starts_with(stem));
-    let is_test_code = is_support || is_setup || is_test(relative) || is_test_or_story(relative);
+    let is_test_code = is_support || is_setup || is_test_or_story(relative);
     has_extension(relative, EXTENSIONS) && !is_test_code
 }
 

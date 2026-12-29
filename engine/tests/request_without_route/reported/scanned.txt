@@ -62,3 +62,22 @@ export default withSession(handler);
 --- lib/invoices.js
 export const pay = (invoice) => fetch(`/api/invoices/${invoice.id}`, { method: 'POST' }); //~ POST /api/invoices/*
 export const read = (invoice) => fetch(`/api/invoices/${invoice.id}`);
+=== a_branch_after_a_connection_still_refuses
+--- pages/api/a.ts
+export default async function handler(req, res) {
+  await connect();
+  switch (req.method) {
+    case 'GET':
+      return res.json([]);
+    default:
+      res.setHeader('Allow', ['GET']);
+      return res.status(405).end();
+  }
+}
+--- lib/a.ts
+fetch('/api/a', { method: 'DELETE' }); //~ DELETE /api/a
+=== the_page_as_the_base_of_a_url
+--- app/api/a/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/a.ts
+fetch(new URL('/api/teams', window.location.href)); //~ /api/teams

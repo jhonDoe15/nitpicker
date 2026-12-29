@@ -1,9 +1,9 @@
-use crate::typescript::missing_routes::code::Modules;
+use crate::typescript::missing_routes::code::{At, Expr, Module, Modules};
 use oxc_ast::ast::{ExportDefaultDeclarationKind, Expression, FormalParameters, Program, Statement};
 use std::path::Path;
 use std::rc::Rc;
 
-pub use super::pages::of_page_handler;
+use super::pages::of_page_handler;
 
 const METHODS: [&str; 7] = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"];
 
@@ -47,6 +47,41 @@ pub fn of_route(modules: &Modules, path: &Path) -> Accepted {
                 .collect(),
         ),
         None => Accepted::Any,
+    }
+}
+
+fn reads_the_method(modules: &Modules, module: &Rc<Module>, depth: usize) -> bool {
+    let text = crate::engine::source::read_text(&module.path);
+    text.is_none_or(|text| text.contains("method"))
+        || depth < 2
+            && module
+                .imports
+                .iter()
+                .filter_map(|source| modules.followed(source, module))
+                .any(|imported| reads_the_method(modules, &imported, depth + 1))
+}
+
+fn only_passes_on(modules: &Modules, at: &At, depth: usize) -> bool {
+    let found = modules.resolve(at, None);
+    let Expr::Call(callee, args) = &found.value else {
+        return true;
+    };
+    let wrapper = modules.resolve(&found.with(callee), None);
+    let is_read = matches!(wrapper.value, Expr::Function(_)) && !reads_the_method(modules, &wrapper.module, 0);
+    let inner = args
+        .first()
+        .is_none_or(|inner| depth < 4 && only_passes_on(modules, &found.with(inner), depth + 1));
+    is_read && inner
+}
+
+pub fn of_page(modules: &Modules, path: &Path) -> Accepted {
+    let Some(module) = modules.load(path) else {
+        return Accepted::Any;
+    };
+    let exported = module.exports.iter().find(|(name, _)| name == "default");
+    match exported {
+        Some((_, value)) if !only_passes_on(modules, &At::new(&module, value), 0) => Accepted::Any,
+        _ => of_page_handler(path),
     }
 }
 

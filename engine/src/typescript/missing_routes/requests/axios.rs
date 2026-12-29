@@ -44,7 +44,9 @@ impl Changed {
             _ => false,
         });
         if !is_harmless {
-            self.add(axios_instance(modules, &At::new(module, instance), None));
+            let at = At::new(module, instance);
+            self.everything |= matches!(modules.resolve(&at, None).value, Expr::Param(..));
+            self.add(axios_instance(modules, &at, None));
         }
     }
 }

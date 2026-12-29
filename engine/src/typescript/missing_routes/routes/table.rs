@@ -1,5 +1,5 @@
 use super::disk::Disk;
-use super::handlers::{Accepted, of_page_handler, of_route};
+use super::handlers::{Accepted, of_page, of_route};
 use crate::typescript::missing_routes::code::Modules;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -79,7 +79,7 @@ fn app_endpoint(modules: &Modules, disk: &Disk, file: &str, under: &str, extensi
     })
 }
 
-fn pages_endpoint(disk: &Disk, file: &str, under: &str, extensions: &[String]) -> Option<Endpoint> {
+fn pages_endpoint(modules: &Modules, disk: &Disk, file: &str, under: &str, extensions: &[String]) -> Option<Endpoint> {
     let under = stem(under, extensions).filter(|_| !file.ends_with(".d.ts"))?;
     let mut names: Vec<&str> = under.split('/').collect();
     if matches!(names.as_slice(), [only] if ["_app", "_document", "_error"].contains(only)) {
@@ -90,7 +90,7 @@ fn pages_endpoint(disk: &Disk, file: &str, under: &str, extensions: &[String]) -
         names.pop();
     }
     let kind = match is_api {
-        true => Kind::Route(of_page_handler(&disk.root.join(file))),
+        true => Kind::Route(of_page(modules, &disk.root.join(file))),
         false => Kind::Other,
     };
     Some(Endpoint {
@@ -120,7 +120,7 @@ pub fn endpoints(modules: &Modules, disk: &Disk, app: &str, extensions: &[String
         found.extend(app_endpoint(modules, disk, file, under, extensions));
     }
     for (file, under) in files_under(disk, &format!("{source}pages/")) {
-        found.extend(pages_endpoint(disk, file, under, extensions));
+        found.extend(pages_endpoint(modules, disk, file, under, extensions));
     }
     for (file, under) in files_under(disk, &format!("{app}public/")) {
         found.push(Endpoint {

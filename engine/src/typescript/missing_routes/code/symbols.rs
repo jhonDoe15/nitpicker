@@ -5,6 +5,10 @@ use oxc_ast::AstKind;
 use oxc_ast::ast::{BindingPattern, ImportDeclarationSpecifier, VariableDeclarator};
 use oxc_semantic::{NodeId, SymbolId};
 
+fn declares(pattern: &BindingPattern, symbol: SymbolId) -> bool {
+    matches!(pattern, BindingPattern::BindingIdentifier(name) if name.symbol_id.get() == Some(symbol))
+}
+
 impl<'b> Lowering<'b> {
     pub(super) fn symbol(&mut self, symbol: SymbolId) -> Expr {
         let declared = self.nodes.semantic.scoping().symbol_declaration(symbol);
@@ -32,7 +36,7 @@ impl<'b> Lowering<'b> {
             return Expr::Unknown;
         }
         let function = self.functions[&owner];
-        let is_it = |pattern: &BindingPattern| matches!(pattern, BindingPattern::BindingIdentifier(name) if name.symbol_id.get() == Some(symbol));
+        let is_it = |pattern: &BindingPattern| declares(pattern, symbol);
         match is_rest {
             true => Expr::Rest(function, params.items.len()),
             false => match params.items.iter().position(|param| is_it(&param.pattern)) {

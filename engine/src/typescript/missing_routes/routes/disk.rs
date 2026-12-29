@@ -18,7 +18,7 @@ pub struct Disk {
 
 fn is_entered(entry: &DirEntry) -> bool {
     let name = entry.file_name().to_string_lossy();
-    let is_hidden = name.starts_with('.') && entry.depth() > 0;
+    let is_hidden = name.starts_with('.') && name != ".well-known" && entry.depth() > 0;
     !(entry.file_type().is_dir() && (is_hidden || name == "node_modules"))
 }
 
@@ -55,7 +55,7 @@ impl Disk {
             .filter_entry(is_entered);
         let files: Vec<String> = entries
             .filter_map(Result::ok)
-            .filter(|entry| entry.file_type().is_file())
+            .filter(|entry| entry.file_type().is_file() || entry.path_is_symlink() && entry.path().is_file())
             .filter_map(|entry| {
                 Some(
                     entry

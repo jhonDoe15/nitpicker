@@ -18,3 +18,125 @@ protocol.createServer(app.getRequestHandler()).listen(3000);
 export async function GET() { return Response.json({}); }
 --- lib/users.ts
 export const users = () => fetch('/api/users');
+=== a_branch_that_answers_before_it_fails
+--- pages/api/a.ts
+export default async function handler(req, res) {
+  if (req.method === 'POST') {
+    return res.status(201).json({});
+  }
+  if (req.method === 'GET') {
+    const item = await find(req.query.id);
+    if (item) return res.status(200).json(item);
+    return res.status(404).json({});
+  }
+  return res.status(405).end();
+}
+--- lib/a.ts
+fetch('/api/a');
+=== a_guard_that_lets_one_more_method_in
+--- pages/api/a.ts
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    if (req.method === 'GET') return res.status(200).json([]);
+    return res.status(405).end();
+  }
+  res.end();
+}
+--- lib/a.ts
+fetch('/api/a');
+=== a_wrapper_that_answers_a_method_itself
+--- pages/api/a.ts
+function withDelete(next) {
+  return async (req, res) => (req.method === 'DELETE' ? res.status(204).end() : next(req, res));
+}
+async function handler(req, res) {
+  if (req.method !== 'GET') return res.status(405).end();
+  res.json({});
+}
+export default withDelete(handler);
+--- lib/a.ts
+fetch('/api/a', { method: 'DELETE' });
+=== a_wrapper_from_a_package
+--- pages/api/a.ts
+import { withDelete } from 'some-kit';
+async function handler(req, res) {
+  if (req.method !== 'GET') return res.status(405).end();
+  res.json({});
+}
+export default withDelete(handler);
+--- lib/a.ts
+fetch('/api/a', { method: 'DELETE' });
+=== options_that_are_filled_in_later
+--- app/api/a/route.ts
+export async function POST() { return Response.json([]); }
+--- lib/a.ts
+const init = {};
+Object.assign(init, { method: 'POST' });
+fetch('/api/a', init);
+const other = {};
+addBody(other, 1);
+fetch('/api/a', other);
+=== a_route_in_a_well_known_folder
+--- app/.well-known/verify/route.ts
+export async function POST() { return Response.json([]); }
+--- app/.well-known/other/route.ts
+export async function POST() { return Response.json([]); }
+--- app/[...slug]/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/a.ts
+fetch('/.well-known/verify', { method: 'POST' });
+=== the_pages_of_an_auth_library
+--- lib/auth0.ts
+import { Auth0Client } from '@auth0/nextjs-auth0/server';
+export const auth0 = new Auth0Client();
+--- middleware.ts
+import { auth0 } from './lib/auth0';
+export const middleware = (request) => auth0.middleware(request);
+--- app/auth/extra/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/a.ts
+fetch('/auth/access-token');
+=== a_server_of_another_runtime
+--- app/api/a/route.ts
+export async function GET() { return Response.json([]); }
+--- server/main.ts
+Bun.serve({ fetch: () => new Response() });
+--- lib/a.ts
+fetch('/api/teams');
+=== a_function_that_netlify_serves
+--- app/api/a/route.ts
+export async function GET() { return Response.json([]); }
+--- netlify/functions/teams.mts
+export default () => new Response();
+--- lib/a.ts
+fetch('/api/teams');
+=== a_middleware_that_answers_by_itself
+--- app/api/a/route.ts
+export async function GET() { return Response.json([]); }
+--- middleware.ts
+import { NextResponse } from 'next/server';
+export function middleware(request) {
+  if (request.nextUrl.pathname.startsWith('/api')) return NextResponse.json({ demo: true });
+}
+--- lib/a.ts
+fetch('/api/teams');
+=== an_interceptor_that_a_helper_attaches
+--- app/api/a/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/a.ts
+import axios from 'axios';
+const api = axios.create();
+function attach(client) {
+  client.interceptors.request.use((c) => {
+    c.method = 'get';
+    return c;
+  });
+}
+attach(api);
+export const save = () => api.post('/api/a');
+=== an_address_that_climbs_or_starts_at_the_page
+--- app/api/b/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/a.ts
+fetch('/api/a/../b');
+fetch(`${window.location.href}/data`);

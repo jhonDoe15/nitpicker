@@ -38,6 +38,7 @@ pub struct Middleware {
     matchers: Option<Vec<Regex>>,
     may_answer: bool,
     named: Vec<String>,
+    signs_in: bool,
 }
 
 fn is_known(source: &str) -> bool {
@@ -113,6 +114,7 @@ fn read_with_imports(modules: &Modules, entry: Rc<Module>) -> Middleware {
         matchers: matchers(modules, &entry),
         may_answer: false,
         named: Vec::new(),
+        signs_in: false,
     };
     let mut queue = vec![entry];
     let mut seen = HashSet::new();
@@ -126,6 +128,16 @@ fn read_with_imports(modules: &Modules, entry: Rc<Module>) -> Middleware {
             Expr::Import(_, name) => name == "rewrite",
             _ => false,
         });
+        let is_response = |of: &Expr| {
+            let of = modules.resolve(&At::new(&module, of), None).value;
+            matches!(of, Expr::Import(_, name) if name == "NextResponse")
+        };
+        let responds = module.calls.iter().any(|call| match &call.callee {
+            Expr::Member(of, name) => name == "json" && call.args.len() == 1 && is_response(of),
+            _ => false,
+        });
+        found.signs_in |= module.imports.iter().any(|source| source.starts_with("@auth0/"));
+        found.may_answer |= responds;
         found.may_answer |= answers || seen.len() > MAX_FILES;
         let names = module.strings.iter().filter(|text| text.starts_with('/'));
         found.named.extend(names.cloned());
@@ -146,6 +158,7 @@ pub fn read(modules: &Modules, path: &Path) -> Middleware {
             matchers: None,
             may_answer: true,
             named: Vec::new(),
+            signs_in: false,
         },
     }
 }
@@ -168,6 +181,7 @@ impl Middleware {
             let is_folder = named.matches('/').count() > 1;
             address == named || is_folder && address.starts_with(&format!("{named}/"))
         };
-        runs && (self.may_answer || self.named.iter().any(names))
+        let is_sign_in = self.signs_in && (address == "/auth" || address.starts_with("/auth/"));
+        runs && (self.may_answer || is_sign_in || self.named.iter().any(names))
     }
 }

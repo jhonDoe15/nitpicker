@@ -100,12 +100,12 @@ fn sends_error(value: &Expression) -> bool {
 }
 
 fn fails(statements: &[&Statement]) -> bool {
-    statements.iter().any(|statement| match statement {
-        Statement::ThrowStatement(_) => true,
-        Statement::ExpressionStatement(expression) => sends_error(&expression.expression),
-        Statement::ReturnStatement(done) => done.argument.as_ref().is_some_and(sends_error),
+    match statements.iter().find(|statement| !is_preparation(statement)) {
+        Some(Statement::ThrowStatement(_)) => true,
+        Some(Statement::ExpressionStatement(expression)) => sends_error(&expression.expression),
+        Some(Statement::ReturnStatement(done)) => done.argument.as_ref().is_some_and(sends_error),
         _ => false,
-    })
+    }
 }
 
 fn body<'s, 'a>(statement: &'s Statement<'a>) -> Vec<&'s Statement<'a>> {
@@ -125,9 +125,24 @@ fn returns(statements: &[&Statement]) -> bool {
 fn is_preparation(statement: &Statement) -> bool {
     match statement {
         Statement::VariableDeclaration(_) => true,
-        Statement::ExpressionStatement(expression) => matches!(&expression.expression,
-            Expression::CallExpression(call) if matches!(&call.callee,
-                Expression::StaticMemberExpression(member) if member.property.name == "setHeader")),
+        Statement::ExpressionStatement(expression) => match expression.expression.get_inner_expression() {
+            Expression::AwaitExpression(wait) => is_apart(&wait.argument),
+            other => is_apart(other),
+        },
+        _ => false,
+    }
+}
+
+fn is_apart(value: &Expression) -> bool {
+    let Expression::CallExpression(call) = value.get_inner_expression() else {
+        return false;
+    };
+    match &call.callee {
+        Expression::Identifier(_) => call.arguments.is_empty(),
+        Expression::StaticMemberExpression(member) => {
+            member.property.name == "setHeader"
+                || matches!(&member.object, Expression::Identifier(object) if object.name == "console")
+        }
         _ => false,
     }
 }

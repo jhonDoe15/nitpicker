@@ -72,6 +72,10 @@ pub fn address(alternative: &Alt) -> Option<Address> {
             Part::Origin => return None,
         }
     }
+    let is_relative = |piece: &Piece| matches!(piece.parts.as_slice(), [Some(text)] if text == "." || text == "..");
+    if pieces.iter().any(is_relative) {
+        return None;
+    }
     let (segments, shown): (Vec<Segment>, Vec<String>) = pieces.iter().filter_map(Piece::segment).unzip();
     matches!(segments.first(), Some(Segment::Text(_))).then_some(Address { segments, shown })
 }

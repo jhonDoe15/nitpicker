@@ -1,5 +1,5 @@
 use super::code::{Module, Modules};
-use super::elsewhere::{DEPENDENCIES, Middleware, hosted, mocks, read_config, read_middleware, serves};
+use super::elsewhere::{FRAMEWORKS, Middleware, hosted, mocks, read_config, read_middleware, serves};
 use super::report::{App, Others};
 use super::routes::{Disk, Package, endpoints};
 use crate::stated::settings::is_test_or_story;
@@ -8,7 +8,7 @@ use crate::typescript::support::each_file::has_extension;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-const SIGNS: [&str; 7] = [
+const SIGNS: [&str; 11] = [
     "express",
     "fastify",
     "koa",
@@ -16,7 +16,12 @@ const SIGNS: [&str; 7] = [
     "@nestjs/core",
     "createServer",
     "createSecureServer",
+    "elysia",
+    "h3",
+    "Bun.serve",
+    "Deno.serve",
 ];
+const FUNCTIONS: [&str; 2] = ["netlify/functions/", "netlify/edge-functions/"];
 const MAX_SCRIPT: u64 = 256 * 1024;
 const MAX_REACHED: usize = 4000;
 
@@ -78,7 +83,7 @@ fn unlisted_servers<'d>(modules: &Modules, disk: &'d Disk, files: &Files) -> Vec
 }
 
 fn serving(modules: &Modules, disk: &Disk, files: &Files) -> Vec<String> {
-    let depends = |package: &&Package| DEPENDENCIES.iter().any(|name| package.depends(name, &["dependencies"]));
+    let depends = |package: &&Package| FRAMEWORKS.iter().any(|name| package.depends(name, &["dependencies"]));
     let mut found: Vec<String> = disk
         .packages
         .iter()
@@ -93,6 +98,8 @@ fn serving(modules: &Modules, disk: &Disk, files: &Files) -> Vec<String> {
             .filter_map(|name| disk.package_of(&name))
             .map(|package| package.folder.clone()),
     );
+    let is_function = |file: &String| FUNCTIONS.iter().any(|folder| file.contains(folder));
+    found.extend(disk.files.iter().any(is_function).then(|| "netlify/".to_string()));
     found
 }
 

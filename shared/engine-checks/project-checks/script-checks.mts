@@ -98,6 +98,12 @@ const CHECKS = [
     unchecked: 'Payment amounts that come from the request',
     reads: SCRIPTS,
   },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.requestWithoutRoute,
+    label: 'the check for requests that no route answers',
+    unchecked: 'Requests to a route that does not exist or refuses the method',
+    reads: SCRIPTS,
+  },
 ];
 
 export function scriptCheckFindings(

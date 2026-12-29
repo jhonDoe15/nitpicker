@@ -99,13 +99,18 @@ also name a fixed route or hold several segments. A method and an address that d
 
 It stays silent when something else may answer: a rewrite or redirect of the Next.js, Vercel or Netlify settings
 that covers the address or cannot be read, a page, public file or static file name, a static export, a mock server,
-a Vercel function in `api/`, a middleware that rewrites, names the address or imports a package other than a few
+a Vercel function in `api/` or a Netlify function, a middleware that rewrites, names the address or imports a package other than a few
 that only let through or refuse, and another JavaScript server or Next.js app with the route. A server or app in
 another package silences only a missing route. It is silent too for an address, method or `fetch` it cannot read for
 certain.
 
 It does not follow objects of helper methods, forms, chat hooks or `Request` objects, other frameworks with file
 routes, or addresses that lack the `basePath`.
+
+A middleware also silences the addresses its matcher covers when it calls `fetch`, answers with `NextResponse.json`
+and no status, or reaches more than 8 files, and an Auth0 middleware silences `/auth/`. A `pages/api` handler behind
+wrappers is judged only when every wrapper is a function of the repository whose file and local imports never say
+`method`.
 
 ## Server actions without a sign-in check (`engine/src/typescript/server_actions/`)
 

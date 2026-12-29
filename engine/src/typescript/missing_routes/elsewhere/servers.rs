@@ -1,8 +1,17 @@
 use crate::typescript::missing_routes::code::{Expr, Module};
 use std::rc::Rc;
 
-const FRAMEWORKS: [&str; 6] = ["express", "fastify", "koa", "hono", "@hono/node-server", "@nestjs/core"];
-pub const DEPENDENCIES: [&str; 6] = FRAMEWORKS;
+pub const FRAMEWORKS: [&str; 8] = [
+    "express",
+    "fastify",
+    "koa",
+    "hono",
+    "@hono/node-server",
+    "@nestjs/core",
+    "elysia",
+    "h3",
+];
+const RUNTIMES: [&str; 2] = ["Bun", "Deno"];
 const HTTP: [&str; 3] = ["http", "https", "http2"];
 const CREATE: [&str; 2] = ["createServer", "createSecureServer"];
 const MOCKS: [&str; 4] = ["msw", "miragejs", "axios-mock-adapter", "fetch-mock"];
@@ -38,7 +47,15 @@ pub fn serves(module: &Rc<Module>) -> bool {
         .imports
         .iter()
         .any(|source| package(source, &FRAMEWORKS).is_some());
-    framework || module.calls.iter().any(|call| starts_a_server(module, &call.callee))
+    let is_runtime = |callee: &Expr| {
+        let Expr::Member(of, name) = callee else { return false };
+        name == "serve" && matches!(&**of, Expr::Global(global) if RUNTIMES.contains(&global.as_str()))
+    };
+    framework
+        || module
+            .calls
+            .iter()
+            .any(|call| is_runtime(&call.callee) || starts_a_server(module, &call.callee))
 }
 
 pub fn mocks(module: &Rc<Module>) -> bool {

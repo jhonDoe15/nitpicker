@@ -132,7 +132,7 @@ impl Texts<'_> {
                 let base = args.get(1).map(|base| next(&at.with(base)));
                 let is_own = |alt: &Alt| alt.parts.first() == Some(&Part::Origin);
                 match base {
-                    Some(base) if base.iter().all(is_own) && !base.is_empty() => {
+                    Some(base) if base.iter().all(is_own) && !base.is_empty() || self.is_page(at, args.get(1)) => {
                         args.first().map_or_else(Vec::new, |address| next(&at.with(address)))
                     }
                     _ => value(""),
@@ -141,6 +141,17 @@ impl Texts<'_> {
             Expr::Global(name) => value(name),
             _ => value(""),
         }
+    }
+
+    fn is_page(&self, at: &At, base: Option<&Expr>) -> bool {
+        let found = base.map(|base| self.modules.resolve(&at.with(base), None));
+        let Some(Expr::Member(of, name)) = found.as_ref().map(|found| &found.value) else {
+            return false;
+        };
+        let is = |value: &Expr, global: &str| matches!(value, Expr::Global(found) if found == global);
+        name == "href"
+            && (is(of, "location")
+                || matches!(&**of, Expr::Member(window, l) if l == "location" && is(window, "window")))
     }
 
     fn join(&self, at: &At, parts: &[Expr], env: Option<&Env>, depth: usize) -> Vec<Alt> {
@@ -173,7 +184,6 @@ impl Texts<'_> {
         found
     }
 
-    /// The branches that may be taken, each with what has to hold for it.
     pub fn branches<'c>(&self, at: &At, choice: &'c Choice, env: Option<&Env>) -> Vec<(&'c Expr, Conditions)> {
         let taken = self.modules.taken(at, choice, env);
         let by_caller =
@@ -200,7 +210,7 @@ impl Texts<'_> {
             || matches!(&of.value, Expr::Member(window, location)
                 if location == "location" && is(window, "window"));
         match name {
-            "origin" | "href" if is_location => return one(Part::Origin),
+            "origin" if is_location => return one(Part::Origin),
             "href" if matches!(of.value, Expr::New(..)) => return self.read(&of, env, depth + 1),
             _ => {}
         }
