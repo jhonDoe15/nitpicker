@@ -70,17 +70,53 @@ async function answer(folder: string, kind: string, extra?: NodeJS.ProcessEnv) {
   return String(fieldOf(result.findings[0], 'message')).split('/');
 }
 
-it.each(['prettier', 'coding-standards', 'coupling', 'test-runtime', 'duplicates', 'dead-code'])(
-  'shares %s across folders with the current environment',
-  async (kind) => {
-    const [pid] = await answer('first', kind);
-    expect(await answer('second', kind)).toEqual([pid, '2', 'second']);
+it.each([
+  'prettier',
+  'coding-standards',
+  'coupling',
+  'test-runtime',
+  'duplicates',
+  'dead-code',
+  'typecheck',
+])('shares %s across folders with the current environment', async (kind) => {
+  const [pid] = await answer('first', kind);
+  expect(await answer('second', kind)).toEqual([pid, '2', 'second']);
+});
+
+it.each(['entry-points-runner.mjs', 'entry-points-runner.mts'])(
+  'shares %s across folders without a --kind flag',
+  async (scriptName) => {
+    const script = path.join(root, scriptName);
+    writeFileSync(script, readFileSync(path.join(root, 'probe.mjs'), 'utf8'));
+    const run = async (folder: string) => {
+      const check = probe(folder, 'unused');
+      const result = await executeAnalyzerTask({
+        ...check,
+        invocation: { ...check.invocation, args: [script] },
+      });
+      return String(fieldOf(result.findings[0], 'message')).split('/');
+    };
+    const [pid] = await run('first');
+    expect(await run('second')).toEqual([pid, '2', 'second']);
   },
 );
 
-it.each(['structure', 'typecheck'])('keeps %s in the project pool', async (kind) => {
+it.each(['structure', 'architecture'])('keeps %s in the project pool', async (kind) => {
   const [pid] = await answer('first', kind);
   expect(await answer('second', kind)).not.toContain(pid);
+});
+
+it('keeps other scripts without a --kind flag in the project pool', async () => {
+  const run = async (folder: string) => {
+    const check = probe(folder, 'unused');
+    const result = await executeAnalyzerTask({
+      ...check,
+      invocation: { ...check.invocation, args: [path.join(root, 'probe.mjs')] },
+    });
+    return String(fieldOf(result.findings[0], 'message')).split('/');
+  };
+  const [pid] = await run('first');
+  expect(await run('second')).not.toContain(pid);
 });
 
 it.each(['off', '', undefined, 'missing'])(

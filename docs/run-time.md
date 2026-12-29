@@ -108,13 +108,13 @@ optimised again in each short-lived process.
 | lint runner                                   |            176 to 191 |                                 139 | #7054, #7052 |
 | dead code                                     |            126 to 135 |                                  56 | #7052, #2431 |
 | knip (already on the run's hosts)             |             91 to 100 |                        not replayed | #2431        |
-| type check                                    |              75 to 79 |                        not replayed |              |
+| type check                                    |              75 to 79 |                        not replayed | #7069        |
 | coding standards                              |              73 to 78 |                                  14 | #7052        |
 | duplicates                                    |              48 to 56 |                                  20 | #7052        |
 | dependency graph (already on the run's hosts) |              48 to 52 |                        not replayed | #3046        |
 | lint planner (already on the run's hosts)     |              42 to 45 |                        not replayed |              |
 | test runtime                                  |                    35 |                                  25 | #7052        |
-| entry points                                  |              30 to 31 |                        not replayed |              |
+| entry points                                  |              30 to 31 |                        not replayed | #7069        |
 | coupling                                      |                    26 |                                  11 | #7052        |
 
 The replay sent every third package's recorded requests to one host, without the run's shared services, and
@@ -133,9 +133,10 @@ The samples are small: the later type check median comes from 5 requests, and an
 first two on long-lived hosts is #7069, the planner's repeated work is #7070.
 
 - **Longer-lived processes.** Parallel runs with more than 12 selected TypeScript projects share hosts
-  for Prettier, coding standards, coupling, test runtime, duplicates and dead code. Smaller runs keep these
+  for Prettier, coding standards, coupling, test runtime, duplicates, dead code, type check and entry points
+  (#7052, #7069). Smaller runs keep these
   checks on project workers because sharing slowed both initial 12-package trials.
-  On machines with at most two CPUs, the six checks use one shared host when every selected TypeScript
+  On machines with at most two CPUs, these checks use one shared host when every selected TypeScript
   project has at most 100 files. Nested tools run separately. The initial Backstage trial measured two pairs of
   runs: wall -2 to -11%, all CPU -3 to -11%, Node CPU -11 to -19%, peak memory +0.3 to +1.0 GB, same findings
   (#7052).
