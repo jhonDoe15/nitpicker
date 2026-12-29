@@ -98,6 +98,12 @@ const CHECKS = [
     unchecked: 'Payment amounts that come from the request',
     reads: SCRIPTS,
   },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.skippedMonth,
+    label: 'the check for months added to a day that the next month does not have',
+    unchecked: 'Months added to a day that the next month does not have',
+    reads: SCRIPTS,
+  },
 ];
 
 export function scriptCheckFindings(

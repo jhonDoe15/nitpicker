@@ -454,6 +454,18 @@ It does not see a factor that depends on the currency, a helper in another file 
 client that a file hands on through another module. A whole-number field declared by a schema counts for every value of
 that name in the files that see the schema.
 
+## Months added to a day the next month does not have (`engine/src/typescript/skipped_month/`)
+
+`nitpicker-engine skipped-month --out <file> --project <folder> --files <list>` starts at each step by months:
+`setMonth(getMonth() + n)`, also `UTC`, and `new Date(year, month + n, day)` or `Date.UTC` with the day of the same
+date. It needs no types. `start/` answers which day the date can be: today, any day, 1 to 28, or not shown. It follows
+variables, state, signals, fields and functions of the file. `after/` follows the result: whether the month or the whole
+date is shown, the day is compared or set, the date filters a query, or it is saved. `judge/` names the use.
+
+A due date, an expiry date and a helper that adds months are known by their names only, so these are the weakest uses.
+A parameter that every caller of the project hands a day from 1 to 28 is silent. A year added to 29 February, a chosen
+month set on today's date, and a step through a date library are not reported.
+
 ## Given values that are ignored as missing (`engine/src/typescript/ignored_falsy/`)
 
 `nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <list>` finds a truthiness test or `||` on

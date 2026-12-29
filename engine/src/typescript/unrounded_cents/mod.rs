@@ -1,5 +1,5 @@
 mod flow;
-mod known;
+pub(crate) mod known;
 mod message;
 mod product;
 mod value;
