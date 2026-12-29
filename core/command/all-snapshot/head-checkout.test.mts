@@ -53,24 +53,27 @@ function probe(script: string): FixtureAnalyzer {
 async function snapshotOf(
   files: Readonly<Record<string, string>>,
   script = STOPS_WITHOUT_SHARED_FOLDER,
+  environment: NodeJS.ProcessEnv = { XDG_CACHE_HOME: makeOutputRoot() },
 ) {
   const repository = createRepository({ ...SHARED_FILES, ...files });
   const output = captureOutput();
   const sharedFolderSeen: boolean[] = [];
+  const roots: string[] = [];
   const exitCode = await runCli({
     arguments_: ['--all', '--output', makeOutputRoot()],
-    environment: {},
+    environment,
     currentProjectRoot: path.join(repository.root, 'ledger'),
     snapshotAnalyzers: [probe(script)],
     stdout: output.stdout,
     stderr: output.stderr,
     runTasks: (tasks, ...rest) => {
       const projectRoot = textOf(listOf(fieldOf(fieldOf(tasks[0], 'invocation'), 'args'))[2]);
+      roots.push(projectRoot);
       sharedFolderSeen.push(existsSync(path.join(projectRoot, '..', 'shared')));
       return runTasksInProcess(tasks, ...rest);
     },
   });
-  return { exitCode, sharedFolderSeen, stderr: output.stderrText };
+  return { exitCode, sharedFolderSeen, stderr: output.stderrText, repository, roots };
 }
 
 describe('the head checkout of an --all snapshot', () => {
@@ -146,6 +149,33 @@ describe('the head checkout of an --all snapshot', () => {
     });
 
     expect(sharedFolderSeen).toEqual([true]);
+  });
+
+  it('reuses the same head checkout folder across repeated full --all runs', async () => {
+    const cache = makeOutputRoot();
+    const { repository, roots: firstRoots } = await snapshotOf(
+      { 'ledger/pom.xml': '<project/>\n' },
+      FINDS_NOTHING,
+      { XDG_CACHE_HOME: cache },
+    );
+    const secondRoots: string[] = [];
+    const output = captureOutput();
+
+    const exitCode = await runCli({
+      arguments_: ['--all', '--output', makeOutputRoot()],
+      environment: { XDG_CACHE_HOME: cache },
+      currentProjectRoot: path.join(repository.root, 'ledger'),
+      snapshotAnalyzers: [probe(FINDS_NOTHING)],
+      stdout: output.stdout,
+      stderr: output.stderr,
+      runTasks: (tasks, ...rest) => {
+        secondRoots.push(textOf(listOf(fieldOf(fieldOf(tasks[0], 'invocation'), 'args'))[2]));
+        return runTasksInProcess(tasks, ...rest);
+      },
+    });
+
+    expect(exitCode).toBe(0);
+    expect(secondRoots).toEqual(firstRoots);
   });
 });
 

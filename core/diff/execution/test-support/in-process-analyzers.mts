@@ -55,7 +55,7 @@ const inProcessScripts = new Map<string, Script>([
 export function runTasksInProcess(
   taskList: readonly object[],
   headPolicyFile: unknown,
-  { progress, spawn }: InProcessOptions = {},
+  { progress, spawn, environment: runEnvironment }: InProcessOptions = {},
 ): GraphResult {
   const tasksByName = indexTasks(taskList);
   const tasks = [...tasksByName.values()];
@@ -68,8 +68,11 @@ export function runTasksInProcess(
           total: tasks.length,
         });
   const outcomes = new Map<string, Outcome>();
-  const environment =
-    headPolicyFile === undefined ? {} : headPolicyEnvironment(textOf(headPolicyFile));
+  const cacheHome = runEnvironment?.['XDG_CACHE_HOME'];
+  const environment = {
+    ...(cacheHome === undefined ? {} : { XDG_CACHE_HOME: cacheHome }),
+    ...(headPolicyFile === undefined ? {} : headPolicyEnvironment(textOf(headPolicyFile))),
+  };
   withPolicyFile(headPolicyFile, () => {
     for (const task of dependencyOrder(tasks, tasksByName)) {
       const outcome = settleTask(task, { tasksByName, outcomes, spawn, environment });
@@ -191,7 +194,7 @@ function dependentOutcome(task: AnalyzerTask, failedDependency: Outcome): Outcom
 function executeTask(task: AnalyzerTask, run: RunContext): Outcome {
   const startedAt = Date.now();
   try {
-    const output = inProcessOutput(task, run) ?? spawnedOutput(task);
+    const output = inProcessOutput(task, run) ?? spawnedOutput(task, run);
     return {
       name: task.name,
       report: reportFromAnalyzerOutput(task, output),
@@ -215,10 +218,10 @@ function inProcessOutput(task: AnalyzerTask, run: RunContext): ScriptOutput | un
   return script(args.slice(1), run);
 }
 
-function spawnedOutput(task: AnalyzerTask): ScriptOutput {
+function spawnedOutput(task: AnalyzerTask, run: RunContext): ScriptOutput {
   const result = spawnSync(task.invocation.command, task.invocation.args, {
     cwd: task.invocation.cwd,
-    env: task.invocation.env ?? process.env,
+    env: { ...process.env, ...run.environment, ...task.invocation.env },
     encoding: 'utf8',
     timeout: task.timeoutMs,
     killSignal: 'SIGKILL',

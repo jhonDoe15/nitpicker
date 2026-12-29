@@ -1,25 +1,23 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { realTemporaryDirectory } from '../../../../../core/tooling/temporary-files.mts';
-import { SNAPSHOT_DIRECTORY_NAMES } from '../../../../../core/tooling/tool-resolution.mts';
+import { snapshotWorktreeFolder } from '../../../../../core/tooling/cache-folder/snapshot-worktree.mts';
 import { repositoryDirectories } from '../../../../../shared/filesystem.mts';
 import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
-const WORKTREE_PREFIX = 'nitpicker-diff-';
-
-function snapshotFolderOf(projectRoot: string): string | undefined {
-  const [worktree = '', snapshot = ''] = path
-    .relative(realTemporaryDirectory(), projectRoot)
-    .split(path.sep);
-  return worktree.startsWith(WORKTREE_PREFIX) && SNAPSHOT_DIRECTORY_NAMES.includes(snapshot)
-    ? path.join(realTemporaryDirectory(), worktree, snapshot)
-    : undefined;
+function snapshotFolderOf(
+  projectRoot: string,
+  environment: Readonly<Record<string, string | undefined>> | undefined,
+): string | undefined {
+  return snapshotWorktreeFolder(projectRoot, environment);
 }
 
 type Place = { readonly folder: string; readonly projectRoot: string };
 
-function snapshotPlaces(projectRoot: string): Place[] {
-  const folder = snapshotFolderOf(projectRoot);
+function snapshotPlaces(
+  projectRoot: string,
+  environment: Readonly<Record<string, string | undefined>> | undefined,
+): Place[] {
+  const folder = snapshotFolderOf(projectRoot, environment);
   return folder === undefined ? [] : [{ folder, projectRoot }];
 }
 
@@ -48,13 +46,14 @@ function withoutFolder(message: string, { folder, projectRoot }: Place): string 
 export type MessageRoots = {
   readonly projectRoot: string;
   readonly liveProjectRoot: string;
+  readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
 };
 
 export function withRelativePaths(
   message: string,
-  { projectRoot, liveProjectRoot }: MessageRoots,
+  { projectRoot, liveProjectRoot, environment }: MessageRoots,
 ): string {
-  return [...snapshotPlaces(projectRoot), ...checkoutPlaces(liveProjectRoot)].reduce(
+  return [...snapshotPlaces(projectRoot, environment), ...checkoutPlaces(liveProjectRoot)].reduce(
     withoutFolder,
     message,
   );

@@ -15,5 +15,6 @@ export type Runner = (argv: readonly string[], options: RunnerOptions) => unknow
 export type InProcessOptions = {
   readonly progress?: { readonly stream: ProgressStream; readonly label: string };
   readonly spawn?: unknown;
+  readonly environment?: Environment | undefined;
 };
 export type TaskMap = ReadonlyMap<string, AnalyzerTask>;

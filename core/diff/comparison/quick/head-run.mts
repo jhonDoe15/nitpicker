@@ -171,6 +171,7 @@ export function runHeadAnalyzers(
         baselineMovesFile,
         mutationScope: fieldOf(settings.scope, 'paths'),
         checkpoints,
+        environment: settings.environment,
         ...analyzerRunOptions({ outputRoot: settings.outputRoot, runTasks: settings.runTasks }),
       }),
     ),
