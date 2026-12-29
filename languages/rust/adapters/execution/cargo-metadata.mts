@@ -14,7 +14,9 @@ function targetOf(value: unknown): CargoTarget {
 
 function packageOf(value: unknown): CargoPackage {
   const edition = fieldOf(value, 'edition');
+  const dependencies = fieldOf(value, 'dependencies');
   return {
+    dependencyFree: Array.isArray(dependencies) && dependencies.length === 0,
     name: textOf(fieldOf(value, 'name')),
     manifestPath: textOf(fieldOf(value, 'manifest_path')),
     edition: typeof edition === 'string' && edition !== '' ? edition : DEFAULT_EDITION,

@@ -24,7 +24,17 @@ Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project)
 - `<hash>/head/mutants-target`: the Cargo target folder of `cargo mutants`. Cargo takes a member of another copy for
   fresh by its file times, which a copy may keep (cargo-mutants 27 sets new ones on Linux), so `cargo clean --workspace` runs first, and a Cargo without that option gets an empty
   folder. `CARGO_BUILD_BUILD_DIR` is set too, so that the clean-up never
-  reaches a `build-dir` of the project. With `CARGO_MUTANTS_JOBS` each copy builds in a folder of its own.
+  reaches a `build-dir` of the project.
+  An explicit `CARGO_MUTANTS_JOBS` leaves the build folders to cargo-mutants and skips job selection.
+  Automatic parallelism needs four available cores, or two for a single crate whose Cargo metadata reports
+  an empty dependency list. Even build and test dependencies can make a second cold build expensive. Missing
+  dependency data keeps the four-core minimum. Below the minimum, or with `CARGO_BUILD_BUILD_DIR` or
+  `CARGO_BUILD_TARGET_DIR` set, the adapter uses the kept build without listing.
+  Otherwise it counts up to 100 lines of `cargo mutants --list` with the run's package and diff filters.
+  An empty list skips testing without cleaning the kept build. A failed listing or fewer than 100 mutants
+  keeps one job. At 100 mutants it starts two jobs, with `CARGO_TARGET_DIR` and `CARGO_BUILD_BUILD_DIR` set to the relative
+  `target`, so each copy builds in its own folder whatever a Cargo config file names. These cutoffs are heuristics
+  (#7072, #7087). On four cores a second cold build cost time at 23 mutants and paid off at 365 and 574.
 - `<build>-members.json` beside `tests/llvm-cov-target` and `mutants-target`: the packages the last build knew. The
   clean-up knows the current ones only, so when one is gone, or the file cannot be read, the whole build is removed.
   Its `tmp` and `<triple>/tmp` (`CARGO_TARGET_TMPDIR`) are removed before each build.
