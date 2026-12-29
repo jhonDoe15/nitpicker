@@ -20,7 +20,7 @@ function currentHost(): EngineHost {
   return { platform: process.platform, arch: process.arch, root: PACKAGE_ROOT, exists: existsSync };
 }
 
-export function engineCandidates({ platform, arch, root }: EngineHost): string[] {
+export function engineCandidates({ platform, arch, root }: EngineHost): [string, string] {
   const name = platform === 'win32' ? 'nitpicker-engine.exe' : 'nitpicker-engine';
   return [
     path.join(root, 'engine', 'bin', `${platform}-${arch}`, name),

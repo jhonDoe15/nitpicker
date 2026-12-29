@@ -6,7 +6,7 @@ import {
   type EngineHost,
 } from '../../shared/engine/engine-binary.mts';
 
-const BUILD = '(cd engine && CARGO_PROFILE_RELEASE_LTO=false cargo build --release)';
+const BUILD = 'npm run build:engine';
 const INPUT_SEPARATOR = /(?<!\\) /u;
 
 type Environment = Readonly<Record<string, string | undefined>>;
