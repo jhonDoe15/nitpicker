@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +24,18 @@ describe('optional engine test restoration', () => {
     expect(stderr.mock.calls.some(([text]) => String(text).includes('npm run build:engine'))).toBe(
       true,
     );
+    expect(existsSync(path.join(root, 'engine/target'))).toBe(false);
+  });
+
+  it('leaves a cache miss to the existing warning without starting a build', () => {
+    const root = project({ 'engine/src/main.rs': 'source' });
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    setup({ config: { root } });
+    const messages = stderr.mock.calls.map(([text]) => String(text)).join('');
+    expect(messages).toContain('npm run build:engine');
+    expect(messages).not.toContain('cache unavailable');
+    expect(existsSync(path.join(root, '.git/nitpicker-engine'))).toBe(false);
     expect(existsSync(path.join(root, 'engine/target'))).toBe(false);
   });
 
