@@ -131,9 +131,6 @@ type Comparison = {
 };
 
 function missesFor({ model, changeSet, selection, vitestTests }: Comparison): Miss[] {
-  if (selection.mode === 'all') {
-    return [];
-  }
   const selected = new Set(selection.unit);
   return vitestTests
     .filter((test) => !selected.has(test))
@@ -153,9 +150,12 @@ async function compareAll(
   let everything = 0;
   try {
     for (const changeSet of changes) {
-      const vitestTests = await oracle.related(changeSet);
       const selection = selectIn(model, changeSet);
-      everything += selection.mode === 'all' ? 1 : 0;
+      if (selection.mode === 'all') {
+        everything += 1;
+        continue;
+      }
+      const vitestTests = await oracle.related(changeSet);
       for (const miss of missesFor({ model, changeSet, selection, vitestTests })) {
         misses.push(miss);
       }
