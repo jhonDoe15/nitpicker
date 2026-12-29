@@ -98,6 +98,12 @@ const CHECKS = [
     unchecked: 'Payment amounts that come from the request',
     reads: SCRIPTS,
   },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.lostStoredUpdate,
+    label: 'the check for stored numbers that two requests overwrite',
+    unchecked: 'Stored numbers that are read, changed and written back',
+    reads: SCRIPTS,
+  },
 ];
 
 export function scriptCheckFindings(

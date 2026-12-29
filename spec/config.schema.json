@@ -606,7 +606,9 @@
                         "ignored-falsy-value",
                         "structure/ignored-falsy-value",
                         "payment-amount-from-request",
-                        "structure/payment-amount-from-request"
+                        "structure/payment-amount-from-request",
+                        "lost-update",
+                        "structure/lost-update"
                       ]
                     }
                   }
@@ -1879,7 +1881,8 @@
                     "skipped-request-validation",
                     "unrounded-cents",
                     "ignored-falsy-value",
-                    "payment-amount-from-request"
+                    "payment-amount-from-request",
+                    "lost-update"
                   ]
                 }
               }
@@ -2198,7 +2201,8 @@
                     "skipped-request-validation",
                     "unrounded-cents",
                     "ignored-falsy-value",
-                    "payment-amount-from-request"
+                    "payment-amount-from-request",
+                    "lost-update"
                   ]
                 }
               }
@@ -2376,7 +2380,9 @@
                           "ignored-falsy-value",
                           "structure/ignored-falsy-value",
                           "payment-amount-from-request",
-                          "structure/payment-amount-from-request"
+                          "structure/payment-amount-from-request",
+                          "lost-update",
+                          "structure/lost-update"
                         ]
                       },
                       "anyOf": [
@@ -2814,7 +2820,9 @@
                           "ignored-falsy-value",
                           "structure/ignored-falsy-value",
                           "payment-amount-from-request",
-                          "structure/payment-amount-from-request"
+                          "structure/payment-amount-from-request",
+                          "lost-update",
+                          "structure/lost-update"
                         ]
                       },
                       "anyOf": [
@@ -4405,7 +4413,9 @@
         "ignored-falsy-value",
         "structure/ignored-falsy-value",
         "payment-amount-from-request",
-        "structure/payment-amount-from-request"
+        "structure/payment-amount-from-request",
+        "lost-update",
+        "structure/lost-update"
       ]
     }
   }
