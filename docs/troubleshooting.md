@@ -313,10 +313,10 @@ a crash such as a `RangeError` (Maximum call stack size exceeded) followed by `a
 worker), and each analyzer is its own child process. Each analyzer that finishes writes its report to
 the cache folder at once, so when the run crashes, runs out of memory, passes its deadline or is stopped
 with Ctrl-C (or its terminal closes), the run still reports the findings of the analyzers that finished and lists the scheduler failure as a
-tool error (exit code 2). The head side of a full comparison and an `--all` run keep these reports in
-`resume/` inside the cache folder until a run finishes, so the next run on the same working tree only
-runs the analyzers that did not finish. A crash with `at` lines is a defect in nitpicker itself, not in
-the project: the lines say where it happened.
+tool error (exit code 2). The head side of a full comparison and a full `--all` run keep these
+reports in `resume/` inside the cache folder until a run finishes, so the next run on the same
+working tree only runs the analyzers that did not finish. A crash with `at` lines is a defect in
+nitpicker itself, not in the project: the lines say where it happened.
 
 **Fix.**
 
@@ -333,9 +333,10 @@ machines disagree about the base, or a result looks like the old configuration. 
 `NITPICKER_CACHE_AUTH_HEADER ignored: expected "Name: value".`
 
 **Cause.** The base side of a comparison is cached per analyzer, keyed by the merge-base commit, the
-project path, the analyzer name and version, the analyzer's configuration hash and the head policy. The
-head side runs every time, except that the analyzers an interrupted run finished are reused by a rerun
-on the same tree (see [A run crashes or stops partway](#a-run-crashes-or-stops-partway)). The key does not cover everything the base result depends on: project files that
+project path, the analyzer name and version, the analyzer's configuration hash and the head policy.
+Quick runs (`--quick` and `--all --quick`) also cache their head side by the captured git tree. Full
+runs always run their head, except that the analyzers an interrupted run finished are reused by a
+rerun on the same tree (see [A run crashes or stops partway](#a-run-crashes-or-stops-partway)). The key does not cover everything the base result depends on: project files that
 only feed the head policy (for example a `tsconfig.json` changed on the head branch) and the versions of
 the dependencies the project installed are not part of it. A cache directory shared between checkouts
 with different dependencies, or a remote cache written by a job with another toolchain, can therefore

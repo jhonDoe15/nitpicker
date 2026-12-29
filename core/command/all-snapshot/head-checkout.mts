@@ -1,4 +1,8 @@
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
+import { assertHasCommit } from '../../diff/git/repository/base-ref.mts';
+import { runGit } from '../../diff/git/repository/command.mts';
+import { captureWorkingTree } from '../../diff/git/repository/git.mts';
 import {
   isSparseWorktree,
   withNamedTemporaryWorktreeAsync,
@@ -24,6 +28,7 @@ type HeadCheckout = {
 type InSnapshot = (
   worktreeRoot: string,
   head: SharedWorktree | undefined,
+  sparse: boolean,
 ) => Promise<QualitySnapshot>;
 type CheckedOutReport = { readonly report: QualitySnapshot; readonly sparse: boolean };
 
@@ -51,10 +56,8 @@ async function firstRun(
   inSnapshot: InSnapshot,
 ): Promise<CheckedOutReport> {
   if (sharedHead !== undefined) {
-    return {
-      report: await inSnapshot(sharedHead.root, sharedHead),
-      sparse: isSparseWorktree(sharedHead.root),
-    };
+    const sparse = isSparseWorktree(sharedHead.root);
+    return { report: await inSnapshot(sharedHead.root, sharedHead, sparse), sparse };
   }
   const head = { repositoryRoot, commitSha: snapshot.commitSha };
   const { cone, note } = gradleHeadCone(head, posixFolder(relativeProjectPath), build);
@@ -62,17 +65,12 @@ async function firstRun(
     snapshot.warn(note);
   }
   const request = { ...snapshot, cone: cone === undefined ? undefined : [cone] };
-  return await withNamedTemporaryWorktreeAsync(repositoryRoot, request, async (root) => ({
-    report: await inSnapshot(root, undefined),
-    sparse: isSparseWorktree(root),
-  }));
+  return await withNamedTemporaryWorktreeAsync(repositoryRoot, request, async (root) => {
+    const sparse = isSparseWorktree(root);
+    return { report: await inSnapshot(root, undefined, sparse), sparse };
+  });
 }
 
-/**
- * Runs the analyzers in the head checkout, sparse when the build allows it, and once more in a
- * full checkout when a tool stopped on a missing path (a compiler error is not one), since the
- * sparse checkout may have left out a file the build reads.
- */
 export async function headReport(
   checkout: HeadCheckout,
   inSnapshot: InSnapshot,
@@ -85,6 +83,38 @@ export async function headReport(
     `a tool stopped on a missing path in the sparse head checkout of ${posixFolder(checkout.relativeProjectPath)}; ran it again in a full checkout`,
   );
   return await withNamedTemporaryWorktreeAsync(checkout.repositoryRoot, checkout.snapshot, (root) =>
-    inSnapshot(root, undefined),
+    inSnapshot(root, undefined, false),
   );
+}
+
+type Capture = (repositoryRoot: string, headSha: string) => unknown;
+
+function isCapture(value: unknown): value is Capture {
+  return typeof value === 'function';
+}
+
+export function capturedHead({
+  currentProjectRoot,
+  captureHead,
+  warn,
+}: {
+  readonly currentProjectRoot: string;
+  readonly captureHead?: unknown;
+  readonly warn: (message: string) => void;
+}) {
+  const repositoryRoot = realpathSync(
+    runGit(currentProjectRoot, ['rev-parse', '--show-toplevel']).trim(),
+  );
+  const relativeProjectPath = path.relative(repositoryRoot, currentProjectRoot) || '.';
+  assertHasCommit(repositoryRoot);
+  const headSha = runGit(repositoryRoot, ['rev-parse', 'HEAD^{commit}']).trim();
+  const capture = isCapture(captureHead) ? captureHead : captureWorkingTree;
+  const capturedSha = capture(repositoryRoot, headSha);
+  return {
+    repositoryRoot,
+    relativeProjectPath,
+    headSha,
+    capturedSha,
+    snapshot: { commitSha: textOf(capturedSha), directoryName: 'head', warn },
+  };
 }

@@ -65,6 +65,7 @@ describe('a findings cache folder that cannot be written', () => {
       environment: { NITPICKER_CACHE_DIR: path.join(file, CACHE) },
       repositoryRoot: process.cwd(),
       relativeProjectPath: '',
+      headSha: 'HEAD',
       capturedSha: 'HEAD',
       headPolicy: {},
       scope: {},

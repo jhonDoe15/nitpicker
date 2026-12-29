@@ -147,6 +147,37 @@ describe('the head checkout of an --all snapshot', () => {
 
     expect(sharedFolderSeen).toEqual([true]);
   });
+
+  it('does not reuse sparse-checkout cache entries when --all --quick retries in a full checkout', async () => {
+    const repository = createRepository({ ...SHARED_FILES, ...LEDGER_SETTINGS });
+    const cacheDirectory = path.join(makeOutputRoot(), 'cache');
+    const output = captureOutput();
+    const siblingRuns: boolean[] = [];
+    const siblingProbe: FixtureAnalyzer = {
+      ...probe(FINDS_NOTHING),
+      name: 'sibling-probe',
+    };
+    const exitCode = await runCli({
+      arguments_: ['--all', '--quick', '--output', makeOutputRoot()],
+      environment: { NITPICKER_CACHE_DIR: cacheDirectory },
+      currentProjectRoot: path.join(repository.root, 'ledger'),
+      snapshotAnalyzers: [probe(STOPS_WITHOUT_SHARED_FOLDER), siblingProbe],
+      stdout: output.stdout,
+      stderr: output.stderr,
+      runTasks: (tasks, ...rest) => {
+        for (const task of tasks) {
+          if (fieldOf(task, 'name') === 'sibling-probe') {
+            const projectRoot = textOf(listOf(fieldOf(fieldOf(task, 'invocation'), 'args'))[2]);
+            siblingRuns.push(existsSync(path.join(projectRoot, '..', 'shared')));
+          }
+        }
+        return runTasksInProcess(tasks, ...rest);
+      },
+    });
+
+    expect(exitCode).toBe(0);
+    expect(siblingRuns).toEqual([false, true]);
+  });
 });
 
 function stoppedReport(messages: readonly string[]): QualitySnapshot {

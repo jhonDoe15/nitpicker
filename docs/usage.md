@@ -1234,14 +1234,16 @@ the rules that version reports; in a git checkout of nitpicker they point at `ma
 
 ### Findings cache
 
-The base side of a comparison is cached per analyzer; the head side always runs. The key covers the
-merge-base commit, project path, analyzer name and version, the analyzer's configuration hash, the
-config-file overrides and the head policy (`exclude`, `layout`, `exceptions`, `thresholds`, `react`, `i18n`, `testConsole`, `protocols`, `history`) with the
-legacy inventory path, so changing any of them is a miss. A content fingerprint of nitpicker's
-package manifest and shipped code and tool configs is computed once per process and included in
-the key, so changing rules without a version bump also invalidates old findings. Only clean
-reports are stored. When the base is reused, the progress line names the local cache directory
-(or the remote cache when there is no local directory); use `--no-cache` to rerun the analysis.
+The base side of a comparison is cached per analyzer; the head side runs on every full run and is
+cached on quick runs. The key covers the merge-base commit (or the captured head tree for a quick
+head), project path, analyzer name and version, the analyzer's configuration hash, the config-file
+overrides and the head policy (`exclude`, `layout`, `exceptions`, `thresholds`, `react`, `i18n`,
+`testConsole`, `protocols`, `history`) with the legacy inventory path, so changing any of them is a
+miss. A content fingerprint of nitpicker's package manifest and shipped code and tool configs is
+computed once per process and included in the key, so changing rules without a version bump also
+invalidates old findings. Only clean reports are stored. When cached findings are reused, the
+progress line names the local cache directory (or the remote cache when there is no local
+directory); use `--no-cache` to rerun the analysis.
 
 A quick run uses the same cache. The Python, Java and Kotlin analyzers and the custom analyzers
 produce different output in quick mode, so their quick entries are keyed apart from full ones: a
@@ -1253,9 +1255,10 @@ they do not share entries with `nitpicker cache publish`, which mutates every cl
 TypeScript and JavaScript analyzers produce the same findings as in a full run, so they share the
 full run's entries; both the base and the head of a quick comparison run the same quick set. A quick
 run also caches its head side, keyed by the git tree of the captured head (the working tree, or the
-index with `--staged`) on top of the merge base, the configuration hash and the head policy: running
-`nitpicker --quick` again on unchanged files reuses every analyzer, and an edit runs the head again.
-A full run always runs its head.
+index with `--staged`) — on top of the merge base in a comparison, or on its own for `--all --quick` —
+together with the configuration overrides, the configuration hash and the head policy: running
+`nitpicker --quick` or `nitpicker --all --quick` again on unchanged files reuses every analyzer, and
+an edit runs the head again. A full run always runs its head.
 
 - `NITPICKER_CACHE_DIR`: local cache directory (relative to the project root). Default:
   `node_modules/.cache/nitpicker` when the project has `node_modules`. A workspace member without a
@@ -1269,7 +1272,7 @@ A full run always runs its head.
   JDKs is a miss. A Gradle or Maven version that is not pinned in the repository (no wrapper) is not
   in the key; use `--no-cache` after changing it.
 - `NITPICKER_CACHE_URL`: remote cache prefix; an entry is `GET`/`PUT` at `<url>/<key>.json`.
-  Optional `NITPICKER_CACHE_AUTH_HEADER` and `NITPICKER_CACHE_TIMEOUT_MS`. Comparison runs only
+  Optional `NITPICKER_CACHE_AUTH_HEADER` and `NITPICKER_CACHE_TIMEOUT_MS`. Comparison and `--all --quick` runs only
   read the remote; give write credentials only to the job that runs `cache publish` on `main`.
 - `NITPICKER_SPOTBUGS_JVM`: any non-blank value keeps SpotBugs running beside nitpicker's engine on Java modules the
   engine covers, for the SpotBugs detectors the engine has not rebuilt. By default no SpotBugs JVM starts there

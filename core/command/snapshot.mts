@@ -6,19 +6,15 @@ import {
   renderRuleFilterSection as renderSnapshotRuleFilterSection,
 } from '../snapshot/reporters.mts';
 import { analyzerRunOptions, selectAnalyzers } from '../diff/execution/run-analyzers.mts';
-import { headReport } from './all-snapshot/head-checkout.mts';
+import { capturedHead, headReport } from './all-snapshot/head-checkout.mts';
 import { prepareShared } from '../diff/comparison/snapshots/dependencies.mts';
 import type { SharedWorktree } from '../diff/comparison/snapshots/run-types.mts';
 import { PACKAGE_ROOT } from '../tooling/tool-resolution.mts';
 import { type QualitySnapshot, runQualitySnapshot } from '../snapshot/run-snapshot.mts';
 import { colorEnabled, displayPath } from '../../shared/messages/terminal/terminal-text.mts';
-import { realpathSync } from 'node:fs';
-import { runGit } from '../diff/git/repository/command.mts';
 import { writeGithubOutput } from '../diff/reporting/github/emit.mts';
-import { captureWorkingTree } from '../diff/git/repository/git.mts';
 import { runProfileSummary } from '../quick/summary.mts';
 import { outputRootFor } from '../diff/reporting/reporters.mts';
-import { assertHasCommit } from '../diff/git/repository/base-ref.mts';
 import { runStamp } from '../diff/reporting/run-stamp/run-stamp.mts';
 import { partialRunField, partialRunOf } from '../diff/reporting/partial-run/partial-run.mts';
 import { failingHeadTests as failingTestsOf } from '../diff/reporting/failing-tests/failing-tests.mts';
@@ -28,7 +24,11 @@ import type { ProfiledAnalyzer } from '../../shared/values/analyzers.mts';
 import { appendAll } from '../../shared/lists/lists.mts';
 import { fieldOf, numberOr, objectOf, textOf } from '../../shared/values/readers.mts';
 import { projectHeader } from './comparison/outcome.mts';
-import { finishSnapshotResume, snapshotResume } from '../diff/cache/resume/snapshot-resume.mts';
+import {
+  type SnapshotResume,
+  finishSnapshotResume,
+  snapshotResume,
+} from '../diff/cache/resume/snapshot-resume.mts';
 import type { Scope } from '../scope/scope-findings.mts';
 import type { LabelFilter } from '../labels/taxonomy.mts';
 import type { HeadBuild } from '../languages/descriptors.mts';
@@ -48,9 +48,11 @@ type SnapshotCli = {
   readonly analyzers: readonly ProfiledAnalyzer[];
   readonly quick: unknown;
   readonly captureHead?: unknown;
+  readonly configOverrides?: readonly string[] | undefined;
   readonly headPolicy: unknown;
   readonly stdout: TextOutput;
   readonly stderr: TextOutput;
+  readonly progress?: TextOutput | undefined;
   readonly jsonOutput?: TextOutput | undefined;
   readonly environment: NodeJS.ProcessEnv;
   readonly runTasks: unknown;
@@ -64,8 +66,6 @@ type SnapshotCli = {
 
 type SnapshotReport = QualitySnapshot;
 
-type Capture = (repositoryRoot: string, headSha: string) => unknown;
-
 type WorktreeRun = {
   readonly snapshotRoot: string;
   readonly selectedAnalyzers: readonly unknown[];
@@ -76,10 +76,6 @@ type WorktreeRun = {
   readonly sharedHead?: SharedWorktree | undefined;
 };
 
-function isCapture(value: unknown): value is Capture {
-  return typeof value === 'function';
-}
-
 function stderrWarning(stderr: TextOutput): (message: string) => void {
   return (message) => {
     stderr.write(`nitpicker: ${message}\n`);
@@ -87,7 +83,7 @@ function stderrWarning(stderr: TextOutput): (message: string) => void {
 }
 
 export async function runSnapshotCli(cli: SnapshotCli): Promise<number> {
-  const { options, currentProjectRoot, analyzers, headPolicy, runTasks, scope, setupErrors } = cli;
+  const { options, currentProjectRoot, analyzers } = cli;
   const outputRoot = textOf(outputRootFor(currentProjectRoot, options.outputRoot, 'snapshot'));
   const selectedAnalyzers = selectAnalyzers(analyzers, options.analyzerNames);
   if (selectedAnalyzers.length === 0) {
@@ -95,68 +91,75 @@ export async function runSnapshotCli(cli: SnapshotCli): Promise<number> {
   }
   clearSnapshotReports(outputRoot);
   const stamp = runStamp({ projectRoot: currentProjectRoot, outputRoot });
-
-  const { repositoryRoot, relativeProjectPath, capturedSha, snapshot, resume } = capturedRun(
-    cli,
+  const captured = capturedHead({
+    currentProjectRoot,
+    captureHead: cli.captureHead,
+    warn: stderrWarning(cli.stderr),
+  });
+  const { report, resume } = await runCapturedHead(cli, {
+    captured,
     selectedAnalyzers,
-  );
-  const sharedHead =
-    cli.sharedHeadWorktree?.commitSha === capturedSha ? cli.sharedHeadWorktree : undefined;
-  function inSnapshot(
-    worktreeRoot: string,
-    head: SharedWorktree | undefined,
-  ): Promise<SnapshotReport> {
-    return runInSnapshotWorktree(
-      {
-        snapshotRoot: path.join(worktreeRoot, relativeProjectPath),
-        selectedAnalyzers,
-        currentProjectRoot,
-        headPolicy,
-        scope,
-        setupErrors,
-        sharedHead: head,
-      },
-      { ...analyzerRunOptions({ outputRoot, runTasks }), labels: cli.labels, resume },
-    );
-  }
-  const report = await headReport(
-    { repositoryRoot, relativeProjectPath, snapshot, sharedHead, build: cli.build },
-    inSnapshot,
-  );
+    outputRoot,
+  });
   addToolErrors(report, cli.additionalToolErrors);
   Object.assign(
     report.summary,
-    { headSha: capturedSha },
+    { headSha: captured.capturedSha },
     stamp,
     partialRunField(partialRunOf(options.analyzerNames, analyzers, selectedAnalyzers)),
     runProfileSummary({ quick: cli.quick, staged: options.staged }),
-    { projectPath: relativeProjectPath.split(path.sep).join('/') },
+    { projectPath: captured.relativeProjectPath.split(path.sep).join('/') },
   );
+  const { relativeProjectPath, repositoryRoot } = captured;
   writeAndFinish(report, { outputRoot, relativeProjectPath, repositoryRoot, resume });
   return writeSnapshotOutcome(cli, report, outputRoot);
 }
 
-function capturedRun(cli: SnapshotCli, selectedAnalyzers: readonly unknown[]) {
-  const captured = captureSnapshot(
-    cli.currentProjectRoot,
-    isCapture(cli.captureHead) ? cli.captureHead : captureWorkingTree,
-  );
-  const { repositoryRoot, relativeProjectPath, capturedSha } = captured;
-  return {
-    ...captured,
-    snapshot: {
-      commitSha: textOf(capturedSha),
-      directoryName: 'head',
-      warn: stderrWarning(cli.stderr),
+async function runCapturedHead(
+  cli: SnapshotCli,
+  {
+    captured,
+    selectedAnalyzers,
+    outputRoot,
+  }: {
+    readonly captured: ReturnType<typeof capturedHead>;
+    readonly selectedAnalyzers: readonly unknown[];
+    readonly outputRoot: string;
+  },
+): Promise<{ readonly report: SnapshotReport; readonly resume: SnapshotResume | undefined }> {
+  const { repositoryRoot, relativeProjectPath, headSha, capturedSha, snapshot } = captured;
+  const sharedHead =
+    cli.sharedHeadWorktree?.commitSha === capturedSha ? cli.sharedHeadWorktree : undefined;
+  let resume: SnapshotResume | undefined;
+  const execution = analyzerRunOptions({ outputRoot, runTasks: cli.runTasks });
+  const report = await headReport(
+    { repositoryRoot, relativeProjectPath, snapshot, sharedHead, build: cli.build },
+    (worktreeRoot, head, sparse) => {
+      finishSnapshotResume(resume, []);
+      resume = snapshotResume({
+        ...cli,
+        repositoryRoot,
+        relativeProjectPath,
+        headSha,
+        capturedSha: textOf(capturedSha),
+        sparse,
+        analyzers: selectedAnalyzers,
+      });
+      return runInSnapshotWorktree(
+        {
+          snapshotRoot: path.join(worktreeRoot, relativeProjectPath),
+          selectedAnalyzers,
+          currentProjectRoot: cli.currentProjectRoot,
+          headPolicy: cli.headPolicy,
+          scope: cli.scope,
+          setupErrors: cli.setupErrors,
+          sharedHead: head,
+        },
+        { ...execution, labels: cli.labels, resume },
+      );
     },
-    resume: snapshotResume({
-      ...cli,
-      repositoryRoot,
-      relativeProjectPath,
-      capturedSha: textOf(capturedSha),
-      analyzers: selectedAnalyzers,
-    }),
-  };
+  );
+  return { report, resume };
 }
 
 function writeAndFinish(
@@ -263,22 +266,4 @@ async function runInSnapshotWorktree(
   } finally {
     typescriptRuntime.removeSnapshotDependencies(dependencies);
   }
-}
-
-function captureSnapshot(
-  currentProjectRoot: string,
-  capture: Capture,
-): {
-  readonly repositoryRoot: string;
-  readonly relativeProjectPath: string;
-  readonly capturedSha: unknown;
-} {
-  const repositoryRoot = realpathSync(
-    runGit(currentProjectRoot, ['rev-parse', '--show-toplevel']).trim(),
-  );
-  const relativeProjectPath = path.relative(repositoryRoot, currentProjectRoot) || '.';
-  assertHasCommit(repositoryRoot);
-  const headSha = runGit(repositoryRoot, ['rev-parse', 'HEAD^{commit}']).trim();
-  const capturedSha = capture(repositoryRoot, headSha);
-  return { repositoryRoot, relativeProjectPath, capturedSha };
 }
