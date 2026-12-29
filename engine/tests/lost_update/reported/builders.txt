@@ -1,0 +1,93 @@
+=== drizzle_select_and_set @drizzle
+export async function spend(userId: number, amount: number) {
+  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (!user || user.credits < amount) return { error: 'Not enough credits' };
+  await db.update(users).set({ «credits: user.credits - amount }).where(eq(users.id, userId));
+  return { ok: true };
+}
+=== drizzle_relational_query_in_a_transaction @drizzle
+export const spend = (userId: number, amount: number) =>
+  db.transaction(async (tx) => {
+    const user = await tx.query.users.findFirst({ where: eq(users.id, userId) });
+    await tx.update(users).set({ «credits: user!.credits - amount, seen: true }).where(eq(users.id, user!.id));
+  });
+=== drizzle_selected_column_under_another_name @drizzle
+export async function earn(userId: number, amount: number) {
+  const rows = await db.select({ current: users.credits }).from(users).where(eq(users.id, userId));
+  const current = rows[0]?.current ?? 0;
+  await db.update(users).set({ «credits: current + amount }).where(eq(users.id, userId));
+}
+=== drizzle_upsert_with_the_old_number @drizzle
+export async function count(userId: number) {
+  const [row] = await db.select().from(usage).where(eq(usage.userId, userId));
+  await db
+    .insert(usage)
+    .values({ userId, count: 1 })
+    .onConflictDoUpdate({ target: usage.userId, set: { «count: (row?.count ?? 0) + 1 } });
+}
+=== knex_first_and_update @knex
+export async function withdraw(id: number, amount: number) {
+  const account = await knex('accounts').where({ id }).first();
+  if (account.balance < amount) throw new Error('Too little');
+  await knex('accounts').where({ id }).update({ «balance: account.balance - amount });
+}
+=== knex_column_and_value_as_arguments @knex
+export const deposit = (id: number, amount: number) =>
+  knex.transaction(async (trx) => {
+    const [account] = await trx('accounts').where('id', id).select('balance');
+    await «trx('accounts').where('id', id).update('balance', account.balance + amount);
+  });
+=== knex_builders_that_take_the_transaction @knex
+export const deposit = (id: number, amount: number) =>
+  knex.transaction(async (trx) => {
+    const account = await knex('accounts').where({ id }).first().transacting(trx);
+    await knex('accounts').where({ id }).update({ «balance: account.balance + amount }).transacting(trx);
+  });
+=== kysely_select_and_set @kysely
+export async function redeem(id: string) {
+  const coupon = await db.selectFrom('coupon').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
+  if (coupon.used >= coupon.maximum) throw new Error('Used up');
+  await db.updateTable('coupon').set({ «used: coupon.used + 1 }).where('id', '=', id).execute();
+}
+=== kysely_set_with_a_column_name @kysely
+export async function redeem(id: string) {
+  const { used } = await db.selectFrom('coupon').select('used').where('id', '=', id).executeTakeFirstOrThrow();
+  await «db.updateTable('coupon').set('used', used + 1).where('id', '=', id).execute();
+}
+=== sql_text_with_numbered_values @pg
+export async function withdraw(id: string, amount: number) {
+  const { rows } = await pool.query('SELECT balance FROM accounts WHERE id = $1', [id]);
+  const newBalance = rows[0].balance - amount;
+  await «pool.query('UPDATE accounts SET balance = $1, changed_at = now() WHERE id = $2', [newBalance, id]);
+}
+=== sql_text_with_question_marks
+import mysql from 'mysql2/promise';
+const pool = mysql.createPool(process.env.DATABASE_URL!);
+export async function sell(id: number, quantity: number) {
+  const [rows] = await pool.query('SELECT id, stock FROM products WHERE id = ?', [id]);
+  const product = rows[0];
+  if (product.stock < quantity) throw new Error('Sold out');
+  await «pool.execute('UPDATE products SET stock = ? WHERE id = ?', [product.stock - quantity, id]);
+}
+=== sql_text_between_begin_and_commit @pg
+export async function deposit(id: string, amount: number) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const found = await client.query('SELECT * FROM accounts WHERE id = $1', [id]);
+    await «client.query('UPDATE accounts SET balance = $2 WHERE id = $1', [id, found.rows[0].balance + amount]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+=== sql_as_a_template
+import postgres from 'postgres';
+const sql = postgres(process.env.DATABASE_URL!);
+export async function vote(id: string) {
+  const [poll] = await sql`SELECT votes FROM polls WHERE id = ${id}`;
+  await «sql`UPDATE polls SET votes = ${poll.votes + 1} WHERE id = ${id}`;
+}

@@ -1,0 +1,50 @@
+=== the_next_number_goes_into_a_new_row @prisma
+export async function publish(documentId: string, text: string) {
+  const last = await prisma.revision.findFirst({ where: { documentId }, orderBy: { count: 'desc' } });
+  await prisma.revision.create({ data: { documentId, text, count: (last?.count ?? 0) + 1 } });
+}
+=== a_child_gets_a_number_from_its_parent @prisma
+export async function reply(parentId: string, childId: string) {
+  const parent = await prisma.comment.findUniqueOrThrow({ where: { id: parentId } });
+  await prisma.comment.update({ where: { id: childId }, data: { score: parent.score + 1 } });
+}
+=== a_row_that_nobody_else_knows_yet @prisma
+export async function open(userId: string, bonus: number) {
+  const wallet = await prisma.wallet.create({ data: { userId, balance: 0 } });
+  await prisma.wallet.update({ where: { id: wallet.id }, data: { balance: wallet.balance + bonus } });
+}
+=== the_number_of_another_table @prisma
+export async function copy(id: string) {
+  const cart = await prisma.cart.findUniqueOrThrow({ where: { id } });
+  await prisma.order.update({ where: { id: cart.orderId }, data: { total: cart.total + cart.shipping } });
+}
+=== a_new_entity_with_the_last_number @typeorm
+import { Invoice } from './invoice';
+const invoices = dataSource.getRepository(Invoice);
+export async function bill() {
+  const last = await invoices.findOne({ order: { number: 'DESC' } });
+  await invoices.save(invoices.create({ number: last!.number + 1 }));
+}
+--- src/invoice.ts
+import { Column, Entity, PrimaryColumn } from 'typeorm';
+@Entity() export class Invoice { @PrimaryColumn() id: string; @Column() number: number; }
+=== a_row_that_is_changed_but_never_saved @typeorm
+export async function preview(id: string, amount: number) {
+  const wallet = await wallets.findOneByOrFail({ id });
+  wallet.balance -= amount;
+  return wallet;
+}
+=== a_plain_object_of_lean_is_never_saved @mongoose
+export async function preview(userId, amount) {
+  const user = await User.findById(userId).lean();
+  user.balance -= amount;
+  return user;
+}
+=== another_row_is_saved @mongoose
+export async function preview(userId, amount) {
+  const user = await User.findById(userId).lean();
+  const payment = new Payment({ userId, amount });
+  user.balance -= amount;
+  await payment.save();
+  return user;
+}

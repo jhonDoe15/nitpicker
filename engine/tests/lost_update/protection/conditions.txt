@@ -1,0 +1,72 @@
+=== the_old_number_in_the_condition @prisma
+export async function pay(id: string, amount: number) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  const { count } = await prisma.wallet.updateMany({
+    where: { id, balance: wallet.balance },
+    data: { balance: wallet.balance - amount },
+  });
+  if (count === 0) throw new Error('Try again');
+}
+=== a_version_that_the_code_compares_itself @prisma
+export async function pay(id: string, amount: number) {
+  const { balance, version } = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  await prisma.wallet.update({
+    where: { id, version },
+    data: { balance: balance - amount, version: { increment: 1 } },
+  });
+}
+=== the_date_of_the_last_change_in_the_condition @drizzle
+import { and } from 'drizzle-orm';
+export async function spend(userId: number, amount: number) {
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  const changed = await db
+    .update(users)
+    .set({ credits: user.credits - amount, updatedAt: new Date() })
+    .where(and(eq(users.id, userId), eq(users.updatedAt, user.updatedAt)))
+    .returning();
+  if (changed.length === 0) throw new Error('Try again');
+}
+=== the_old_number_in_a_supabase_filter @supabase
+export async function allow(key: string, limit: number) {
+  const { data: row } = await supabase.from('rate_limits').select('*').eq('key', key).single();
+  if (row.count >= limit) return false;
+  const { data } = await supabase
+    .from('rate_limits')
+    .update({ count: row.count + 1 })
+    .eq('key', key)
+    .eq('count', row.count)
+    .select();
+  return data.length > 0;
+}
+=== the_old_number_in_an_sql_condition @pg
+export async function pay(id: string, amount: number) {
+  const { rows } = await pool.query('SELECT balance FROM accounts WHERE id = $1', [id]);
+  const old = rows[0].balance;
+  const sql = 'UPDATE accounts SET balance = $1 WHERE id = $2 AND balance = $3';
+  const { rowCount } = await pool.query(sql, [old - amount, id, old]);
+  if (rowCount === 0) throw new Error('Try again');
+}
+=== a_state_that_the_same_write_leaves @prisma
+export async function refund(id: string) {
+  const order = await prisma.order.findUniqueOrThrow({ where: { id } });
+  await prisma.order.update({
+    where: { id, status: 'PAID' },
+    data: { status: 'REFUNDED', balance: order.balance - order.total },
+  });
+}
+=== the_row_itself_was_claimed_before @prisma
+export async function settle(id: string) {
+  const claimed = await prisma.account.updateMany({ where: { id, busy: false }, data: { busy: true } });
+  if (claimed.count === 0) return;
+  const account = await prisma.account.findUniqueOrThrow({ where: { id } });
+  await prisma.account.update({ where: { id }, data: { balance: account.balance + account.open, busy: false } });
+}
+=== a_mongoose_filter_with_the_old_number @mongoose
+export async function pay(userId, amount) {
+  const user = await User.findById(userId);
+  const done = await User.findOneAndUpdate(
+    { _id: userId, balance: user.balance },
+    { $set: { balance: user.balance - amount } },
+  );
+  if (!done) throw new Error('Try again');
+}
