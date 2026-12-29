@@ -18,6 +18,32 @@ pub fn key_name(key: &PropertyKey) -> Option<String> {
     }
 }
 
+/// `.session(s)` after a Mongoose update is the session of that update.
+fn called(callee: Box<Node>, mut arguments: Vec<Node>, at: u32) -> Kind {
+    if arguments.len() != 1 || !of_an_update(&callee) {
+        return Kind::Call(callee, arguments);
+    }
+    let Kind::Member(inner, _) = callee.kind else {
+        return Kind::Unknown;
+    };
+    let Kind::Call(update, mut given) = inner.kind else {
+        return Kind::Unknown;
+    };
+    let session = arguments.remove(0);
+    given.truncate(2);
+    let entry = Entry { at, key: Some("session".to_string()), value: session };
+    given.push(Node { at, kind: Kind::Object(vec![entry]) });
+    Kind::Call(update, given)
+}
+
+fn of_an_update(callee: &Node) -> bool {
+    const UPDATES: [&str; 4] = ["updateOne", "updateMany", "findOneAndUpdate", "findByIdAndUpdate"];
+    let Kind::Member(inner, method) = &callee.kind else { return false };
+    let Kind::Call(update, given) = &inner.kind else { return false };
+    let Kind::Member(_, name) = &update.kind else { return false };
+    method == "session" && UPDATES.contains(&name.as_str()) && given.len() >= 2
+}
+
 fn argument(argument: &Argument) -> Node {
     match argument {
         Argument::SpreadElement(spread) => Node { at: spread.span.start, kind: Kind::Spread(boxed(&spread.argument)) },
@@ -76,7 +102,7 @@ fn target(target: &AssignmentTarget) -> Option<Node> {
 fn chained(element: &ChainElement) -> Kind {
     match element {
         ChainElement::CallExpression(call) => {
-            Kind::Call(boxed(&call.callee), call.arguments.iter().map(argument).collect())
+            called(boxed(&call.callee), call.arguments.iter().map(argument).collect(), call.span.start)
         }
         ChainElement::TSNonNullExpression(inner) => node(&inner.expression).kind,
         ChainElement::StaticMemberExpression(member) => {
@@ -103,7 +129,7 @@ pub fn node(expression: &Expression) -> Node {
         }
         Expression::ComputedMemberExpression(member) => Kind::Index(boxed(&member.object), boxed(&member.expression)),
         Expression::CallExpression(call) => {
-            Kind::Call(boxed(&call.callee), call.arguments.iter().map(argument).collect())
+            called(boxed(&call.callee), call.arguments.iter().map(argument).collect(), call.span.start)
         }
         Expression::NewExpression(new) => Kind::New(boxed(&new.callee), new.arguments.iter().map(argument).collect()),
         Expression::ChainExpression(chain) => chained(&chain.expression),

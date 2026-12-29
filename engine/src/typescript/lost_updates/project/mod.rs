@@ -29,7 +29,11 @@ pub struct Project {
 fn serves(relative: &str) -> bool {
     let (folders, name) = relative.rsplit_once('/').unwrap_or(("", relative));
     let offline = |folder: &str| matches!(folder, "scripts" | "migrations" | "seeds" | "seeders" | "seed");
-    !is_test(relative) && !folders.split('/').any(offline) && !name.starts_with("seed.")
+    !is_test(relative)
+        && !folders.split('/').any(offline)
+        && ![".", "-", "_"].iter().any(|end| {
+            name.strip_prefix("seed").or_else(|| name.strip_prefix("fix")).is_some_and(|rest| rest.starts_with(end))
+        })
 }
 
 fn read(root: &Path, relative: &str) -> Option<(Source, Module)> {

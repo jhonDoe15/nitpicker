@@ -79,7 +79,10 @@ fn read_file(settings: &mut Settings, file: &Path) {
     };
     if name.ends_with(".prisma") {
         if let Some(found) = DATASOURCE.captures(&text) {
-            settings.prisma = provider(&found[1]);
+            settings.prisma = match provider(&found[1]) {
+                Database::MySql => Database::MySqlDriver,
+                other => other,
+            };
         }
         let fields = NUMBER_FIELD.captures_iter(&text);
         settings.numbers.extend(fields.map(|found| found[1].to_string()));

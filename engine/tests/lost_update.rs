@@ -299,6 +299,7 @@ case_files! {
     a_wallet_service_mixes_right_and_wrong_methods "realistic/wallet"
     a_shop_mixes_right_and_wrong_routes "realistic/shop"
     a_paid_app_mixes_right_and_wrong_actions "realistic/credits"
+    shapes_that_public_projects_showed_to_be_safe "from_public_code/silent"
 }
 
 /// The messages of the cases of a text file, in the order of the code.
