@@ -5,10 +5,10 @@ import {
   STRYKER_CONFIG_PATH,
   createdFilesTracker,
   installMutationCompanion,
-  installStrykerTsconfig,
   mutatePatterns,
   rebaseMutationConfig,
   strykerRunConfig,
+  writeStrykerTsconfig,
   writeTemporaryFile,
 } from './stryker/stryker-config.mts';
 import {
@@ -45,10 +45,9 @@ import { runnableTestFiles } from '../../test-runners/test-run.mts';
 import { projectTestRunner } from '../../test-runners/typed/runner-tools.mts';
 import type { RunnerCommand, TestRunner } from '../../test-runners/typed/runner-types.mts';
 import {
-  mutationCheckerConfig,
-  strykerNativePreviewLoads,
-  mutationCheckerEngine,
-} from '../../mutation-checker/native-checker.mts';
+  type MutationTsconfig,
+  checkSurvivingMutants,
+} from '../../mutation-checker/survivors/check-survivors.mts';
 import {
   type MutationOutcome,
   type MutationReport,
@@ -123,7 +122,7 @@ async function strykerReport(
   const configPath = path.join(options.projectRoot, '.nitpicker-diff-stryker.config.mjs');
   const createdFiles = createdFilesTracker();
   try {
-    const written = await writeStrykerConfig({
+    const written = writeStrykerConfig({
       options,
       sourceConfig,
       targets,
@@ -135,14 +134,16 @@ async function strykerReport(
     if (run.skipped !== undefined) {
       return { skipped: run.skipped };
     }
+    const rawReport = withoutProjectIgnoredMutants(
+      readMutationReport(options.projectRoot, fieldOf(run.config, 'coverageAnalysis')),
+      run.config,
+    );
+    const report =
+      options.snapshot === 'base'
+        ? rawReport
+        : await checkSurvivingMutants(rawReport, { options, tsconfig: written.tsconfig });
     return {
-      report: withMutationSourceHashes(
-        withoutProjectIgnoredMutants(
-          readMutationReport(options.projectRoot, fieldOf(run.config, 'coverageAnalysis')),
-          run.config,
-        ),
-        options.projectRoot,
-      ),
+      report: withMutationSourceHashes(report, options.projectRoot),
       notes: run.notes,
     };
   } finally {
@@ -150,40 +151,35 @@ async function strykerReport(
   }
 }
 
-async function runnerConfig({
+function runnerConfig({
   options,
   sourceConfig,
-  targets,
   createdFiles,
   testRunner,
-}: StrykerRun): Promise<StrykerConfig> {
-  const { tsconfigPath, baselineErrors, native } = await installStrykerTsconfig(options, {
+}: Omit<StrykerRun, 'targets'>): {
+  readonly config: StrykerConfig;
+  readonly tsconfig: MutationTsconfig;
+} {
+  const tsconfig = writeStrykerTsconfig(options, {
     sourceRelativePath: optionalText(fieldOf(sourceConfig, 'tsconfigFile')),
     createdFiles,
-    engine: mutationCheckerEngine(targets),
   });
-  function withChecker(config: StrykerConfig): StrykerConfig {
-    return mutationCheckerConfig(config, {
-      baselineErrors,
-      native,
-      previewLoads: strykerNativePreviewLoads(),
-    });
-  }
-  const tsconfigFile = relativeProjectPath(options.projectRoot, tsconfigPath);
+  const tsconfigFile = relativeProjectPath(options.projectRoot, tsconfig.tsconfigPath);
   if (testRunner.command.launcher === 'craco') {
     const cracoConfigPath = path.join(options.projectRoot, CRACO_JEST_CONFIG);
     writeTemporaryFile(cracoConfigPath, cracoJestConfigText(), createdFiles);
   }
   if (testRunner.runner !== 'vitest') {
-    return withChecker(
-      mutationRunnerConfig({
+    return {
+      tsconfig,
+      config: mutationRunnerConfig({
         options,
         runner: testRunner.runner,
         command: testRunner.command,
         testFiles: runnableTestFiles(options),
         sourceConfig: { ...sourceConfig, tsconfigFile },
       }),
-    );
+    };
   }
   const vitestConfigPath = installMutationCompanion(
     options,
@@ -193,40 +189,37 @@ async function runnerConfig({
     ],
     createdFiles,
   );
-  return withChecker(
-    rebaseMutationConfig(sourceConfig, {
+  return {
+    tsconfig,
+    config: rebaseMutationConfig(sourceConfig, {
       tsconfigFile,
       vitestConfigFile: relativeProjectPath(options.projectRoot, vitestConfigPath),
     }),
-  );
+  };
 }
 
-async function writeStrykerConfig({
+function writeStrykerConfig({
   options,
   sourceConfig,
   targets,
   configPath,
   createdFiles,
   testRunner,
-}: StrykerRun & { readonly configPath: string }): Promise<{
+}: StrykerRun & { readonly configPath: string }): {
   readonly command: RunnerCommand;
   readonly config: StrykerConfig;
-}> {
+  readonly tsconfig: MutationTsconfig;
+} {
+  const prepared = runnerConfig({ options, sourceConfig, createdFiles, testRunner });
   const config = keepingProjectTypeScriptInTests(
-    strykerRunConfig(
-      layeredStrykerConfig(
-        await runnerConfig({ options, sourceConfig, targets, createdFiles, testRunner }),
-        options.environment,
-      ),
-      { snapshot: options.snapshot, targets },
-    ),
+    strykerRunConfig(layeredStrykerConfig(prepared.config, options.environment), { targets }),
   );
   writeTemporaryFile(
     configPath,
     `export default ${JSON.stringify(config, null, 2)};\n`,
     createdFiles,
   );
-  return { command: testRunner.command, config };
+  return { command: testRunner.command, config, tsconfig: prepared.tsconfig };
 }
 
 type StrykerOutcome =

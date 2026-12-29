@@ -432,13 +432,11 @@ describe('the mutation run of a change', () => {
     expect(stryker.calls).toEqual([]);
   });
 
-  it('runs the base without the type checker, whose head run already accepted the mutants', () => {
+  it('runs Stryker without checkers so surviving head mutants are type-checked after the run', () => {
     const sourceConfig = { checkers: ['typescript'], vitest: { configFile: 'v.ts' } };
     const files = { tsconfigFile: undefined, vitestConfigFile: '.v.ts' };
 
-    expect(
-      strykerRunConfig(sourceConfig, { snapshot: 'base', targets: ['src/a.ts:1-1'], ...files }),
-    ).toEqual({
+    expect(strykerRunConfig(sourceConfig, { targets: ['src/a.ts:1-1'], ...files })).toEqual({
       checkers: [],
       tsconfigFile: undefined,
       vitest: { configFile: '.v.ts' },
@@ -446,10 +444,8 @@ describe('the mutation run of a change', () => {
       reporters: ['json'],
       jsonReporter: { fileName: 'reports/quality/mutation/mutation.json' },
     });
-    expect(
-      strykerRunConfig(sourceConfig, { snapshot: 'head', targets: undefined, ...files })[
-        'checkers'
-      ],
-    ).toEqual(['typescript']);
+    expect(strykerRunConfig(sourceConfig, { targets: undefined, ...files })['checkers']).toEqual(
+      [],
+    );
   });
 });

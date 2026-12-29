@@ -4,16 +4,9 @@ import { typescriptApi } from '../typed/typescript-program.mts';
 import { parsedByOlderApi } from '../../typescript-api/older-config/older-config.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
-type Position = { readonly line: number; readonly column: number };
-
-export type Mutant = {
-  readonly id: string;
-  readonly fileName: string;
-  readonly replacement: string;
-  readonly location: { readonly start: Position; readonly end: Position };
-};
-
 const ts = typescriptApi();
+
+const NO_INPUT_CODES = new Set([18002, 18003]);
 
 function readCompilerConfig(configPath: string): TypeScript.ParsedCommandLine {
   const file = path.resolve(configPath);
@@ -26,11 +19,13 @@ function readCompilerConfig(configPath: string): TypeScript.ParsedCommandLine {
     configPath: file,
     added: { noCheck: false, noEmit: true },
   });
-  if (config.errors.length > 0) {
+  const errors =
+    config.fileNames.length === 0
+      ? config.errors.filter(({ code }) => !NO_INPUT_CODES.has(code))
+      : config.errors;
+  if (errors.length > 0) {
     throw new Error(
-      config.errors
-        .map((error) => ts.flattenDiagnosticMessageText(error.messageText, '\n'))
-        .join('\n'),
+      errors.map((error) => ts.flattenDiagnosticMessageText(error.messageText, '\n')).join('\n'),
     );
   }
   return config;
@@ -48,43 +43,4 @@ export function readCompilerConfigs(configPath: string): TypeScript.ParsedComman
     appendAll(pending, (config.projectReferences ?? []).map(ts.resolveProjectReferencePath));
   }
   return [...configs.values()];
-}
-
-function mutatedText(source: TypeScript.SourceFile, mutant: Mutant): string {
-  const start = source.getPositionOfLineAndCharacter(
-    mutant.location.start.line,
-    mutant.location.start.column,
-  );
-  const end = source.getPositionOfLineAndCharacter(
-    mutant.location.end.line,
-    mutant.location.end.column,
-  );
-  return source.text.slice(0, start) + mutant.replacement + source.text.slice(end);
-}
-
-export function compile(
-  config: TypeScript.ParsedCommandLine,
-  mutant?: Mutant,
-): readonly TypeScript.Diagnostic[] {
-  const host = ts.createCompilerHost(config.options, true);
-  const readSource = host.getSourceFile.bind(host);
-  Object.assign(host, { useSourceOfProjectReferenceRedirect: () => true });
-  host.getSourceFile = (...sourceArguments) => {
-    const [file, languageVersion] = sourceArguments;
-    const source = readSource(...sourceArguments);
-    return source === undefined ||
-      mutant === undefined ||
-      path.resolve(file) !== path.resolve(mutant.fileName)
-      ? source
-      : ts.createSourceFile(file, mutatedText(source, mutant), languageVersion, true);
-  };
-  const program = ts.createProgram({
-    rootNames: config.fileNames,
-    options: config.options,
-    ...(config.projectReferences === undefined
-      ? {}
-      : { projectReferences: config.projectReferences }),
-    host,
-  });
-  return ts.getPreEmitDiagnostics(program);
 }

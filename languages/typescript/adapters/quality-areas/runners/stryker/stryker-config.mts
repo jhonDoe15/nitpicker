@@ -8,14 +8,10 @@ import { trackTemporaryPath } from '../../../../../../core/tooling/temporary-fil
 import { policyFile } from '../../typed/tooling.mts';
 import { layoutTransformFor } from '../../typed/mutation.mts';
 import type { StrykerConfig } from '../../../../preset/project-configs/project-config-types.mts';
-import { mutationTypecheck } from '../../../mutation-checker/native-checker.mts';
 import { forOlderCompilers } from '../../../typecheck/removed-options/inherited-config.mts';
-import {
-  acceptOlderOptions,
-  checksWithNewerTypeScript,
-} from '../../../typecheck/removed-options/older-checker.mts';
-import { olderReferences, type RewrittenConfig } from './references/older-references.mts';
+import { olderReferences } from './references/older-references.mts';
 import { configuredTargets, MUTATION_REPORT_PATH } from '../scope/mutation-scope.mts';
+import type { MutationTsconfig } from '../../../mutation-checker/survivors/check-survivors.mts';
 
 export type CompanionTarget = readonly [string | undefined, string];
 
@@ -31,11 +27,9 @@ export function mutatePatterns(config: StrykerConfig): string[] | undefined {
 export function strykerRunConfig(
   sourceConfig: StrykerConfig,
   {
-    snapshot,
     targets,
     ...files
   }: {
-    readonly snapshot: 'base' | 'head';
     readonly targets: readonly string[] | undefined;
     readonly tsconfigFile?: string | undefined;
     readonly vitestConfigFile?: string | undefined;
@@ -51,7 +45,7 @@ export function strykerRunConfig(
     ...(targets === undefined
       ? {}
       : { mutate: configuredTargets(targets, mutatePatterns(sourceConfig)) }),
-    ...(snapshot === 'base' ? { checkers: [] } : {}),
+    checkers: [],
     reporters: ['json'],
     jsonReporter: { fileName: MUTATION_REPORT_PATH },
   };
@@ -74,22 +68,16 @@ export function rebaseMutationConfig(
   };
 }
 
-export async function installStrykerTsconfig(
+export function writeStrykerTsconfig(
   options: QualityAreaOptions,
   {
     sourceRelativePath,
     createdFiles,
-    engine,
   }: {
     readonly sourceRelativePath: string | undefined;
     readonly createdFiles: CreatedFiles;
-    readonly engine: string;
   },
-): Promise<{
-  readonly tsconfigPath: string;
-  readonly baselineErrors: boolean;
-  readonly native: boolean;
-}> {
+): MutationTsconfig {
   const target: CompanionTarget = [sourceRelativePath, STRYKER_TSCONFIG_TARGET];
   const tsconfigPath = path.join(options.projectRoot, target[1]);
   const rewritten = olderReferences((file, text) => {
@@ -100,34 +88,13 @@ export async function installStrykerTsconfig(
     rewritten(mutationCompanionText(options, target), tsconfigPath),
     createdFiles,
   );
-  const checked = await checkedCompanion({ options, target, tsconfigPath, engine, rewritten });
-  if (!checked.native && checksWithNewerTypeScript(options.projectRoot)) {
-    await acceptOlderOptions(tsconfigPath);
-  }
-  return { tsconfigPath, ...checked };
-}
-
-async function checkedCompanion({
-  options,
-  target,
-  tsconfigPath,
-  engine,
-  rewritten,
-}: {
-  readonly options: QualityAreaOptions;
-  readonly target: CompanionTarget;
-  readonly tsconfigPath: string;
-  readonly engine: string;
-  readonly rewritten: RewrittenConfig;
-}): Promise<{ readonly baselineErrors: boolean; readonly native: boolean }> {
-  const strict = await mutationTypecheck({ options, tsconfigPath, engine });
-  if (strict.clean) {
-    return { baselineErrors: false, native: strict.native };
-  }
-  const relaxedText = mutationCompanionText(options, target, { strictMutants: false });
-  await writeFile(tsconfigPath, rewritten(relaxedText, tsconfigPath));
-  const relaxed = await mutationTypecheck({ options, tsconfigPath, engine });
-  return { baselineErrors: !relaxed.clean, native: relaxed.native };
+  return {
+    tsconfigPath,
+    writeRelaxed: async () => {
+      const relaxedText = mutationCompanionText(options, target, { strictMutants: false });
+      await writeFile(tsconfigPath, rewritten(relaxedText, tsconfigPath));
+    },
+  };
 }
 
 export function installMutationCompanion(
