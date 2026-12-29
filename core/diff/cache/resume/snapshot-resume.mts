@@ -3,6 +3,7 @@ import { resolveCacheStore } from '../cache-stores.mts';
 import { runBaseWithCache } from '../entries/run-with-cache.mts';
 import { type FindingsCache, createFindingsCache } from '../findings-cache.mts';
 import { createResumeCache, finishResume } from './resume-cache.mts';
+import { outsideTreeState } from './outside-tree.mts';
 import { cachedLine, resumedLine } from '../../execution/progress.mts';
 import {
   type AnalyzerRequest,
@@ -64,8 +65,15 @@ export function snapshotResume(request: ResumeRequest): SnapshotResume | undefin
     headPolicy: request.headPolicy,
   };
   if (request.quick !== undefined) {
+    const configOverrides = [...key.configOverrides, outsideTreeState(request)];
     return {
-      cache: createFindingsCache({ store, directory: undefined, mergeBaseSha: treeKey, ...key }),
+      cache: createFindingsCache({
+        ...key,
+        configOverrides,
+        store,
+        directory: undefined,
+        mergeBaseSha: treeKey,
+      }),
       onCached: (count) =>
         request.stderr.write(cachedLine({ label: 'head', count, directory: store.directory })),
     };

@@ -5,6 +5,8 @@ import { useSelfSignalsSwallowed } from '../../execution/test-support/signals/se
 import { snapshotResume, resumedAnalyzerRun } from './snapshot-resume.mts';
 import { scriptAnalyzer as analyzer } from '../../execution/test-support/analyzer-task.mts';
 import { useGitFixtures } from '../../git/test-support/git-repository.mts';
+import { runGit } from '../../git/repository/command.mts';
+import { writeFiles } from '../../git/test-support/fixture-files.mts';
 
 const fixtures = useGitFixtures();
 
@@ -124,5 +126,56 @@ describe('quick snapshot cache keys', () => {
     const excluded = snapshotResume({ ...request, headPolicy: { exclude: ['a.ts'] } });
     expect(configured?.cache.read(fast)).toBeUndefined();
     expect(excluded?.cache.read(fast)).toBeUndefined();
+  });
+});
+
+function quickRequest(root: string, headPolicy: unknown = {}) {
+  return {
+    options: { cache: true },
+    currentProjectRoot: path.join(root, 'app'),
+    repositoryRoot: root,
+    relativeProjectPath: 'app',
+    capturedSha: 'HEAD',
+    environment: { NITPICKER_CACHE_DIR: path.join(root, 'cache') },
+    analyzers: [analyzer('fast', '')],
+    quick: {},
+    scope: undefined,
+    configOverrides: [],
+    headPolicy,
+    stderr: process.stderr,
+  };
+}
+
+function cachedAfter(root: string, change: () => unknown, headPolicy?: unknown): unknown {
+  const fast = analyzer('fast', '');
+  snapshotResume(quickRequest(root, headPolicy))?.cache.write(fast, { findings: [FINDING] });
+  change();
+  return snapshotResume(quickRequest(root, headPolicy))?.cache.read(fast)?.findings;
+}
+
+describe('a quick snapshot on an unchanged tree', () => {
+  it.each([
+    'node_modules/dep/package.json',
+    'node_modules/@scope/dep/package.json',
+    'app/node_modules/.modules.yaml',
+    'app/.venv/lib/python3.12/site-packages/dep.pth',
+  ])('runs again after %s is installed', (installed) => {
+    const { root } = fixtures.createGitRepository({ 'app/a.ts': '' });
+
+    expect(cachedAfter(root, () => writeFiles(root, { [installed]: '{}' }))).toBeUndefined();
+  });
+
+  it('keeps its findings when nothing was installed', () => {
+    const { root } = fixtures.createGitRepository({ 'app/a.ts': '' });
+
+    expect(cachedAfter(root, () => {})).toEqual([FINDING]);
+  });
+
+  it('runs again after a new commit only when co-change reads the log', () => {
+    const { root } = fixtures.createGitRepository({ 'app/a.ts': '', '.gitignore': 'cache/' });
+    const committed = () => runGit(root, ['commit', '-q', '--allow-empty', '-m', 'same tree']);
+
+    expect(cachedAfter(root, committed)).toEqual([FINDING]);
+    expect(cachedAfter(root, committed, { history: { coChange: true } })).toBeUndefined();
   });
 });
