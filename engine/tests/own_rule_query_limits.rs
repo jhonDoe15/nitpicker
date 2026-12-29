@@ -1,4 +1,4 @@
-//! Which pages of rows need an order.
+//! Where a list in a query gets its limit, and which pages of rows need an order.
 use std::path::Path;
 use std::process::Command;
 
@@ -32,6 +32,25 @@ fn locations(rule: &str, fixture: &str) -> Vec<String> {
         .collect();
     found.sort_unstable();
     found
+}
+
+/// `@Size(max = ...)`, a page of a repository and a private method that only gets parts give the list a limit.
+/// Criteria conditions, named parameters in a map and repeated placeholders bind one value per element as well.
+#[test]
+fn a_list_in_a_query_is_limited_where_it_comes_from() {
+    let expected = [
+        "Edges.java:41",
+        "Edges.java:59",
+        "Edges.java:63",
+        "Edges.java:69",
+        "Edges.java:96",
+        "Lookups.java:79",
+        "Lookups.java:84",
+        "Lookups.java:88",
+        "Lookups.java:92",
+        "Lookups.java:96",
+    ];
+    assert_eq!(locations("UnboundedQueryArray", "list-sources"), expected);
 }
 
 /// MongoDB queries, MyBatis placeholders and a query text built from literals are read too.
