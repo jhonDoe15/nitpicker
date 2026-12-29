@@ -39,6 +39,7 @@ describe('scriptCheckFindings', () => {
     'unrounded-cents',
     'ignored-falsy-value',
     'payment-amount-from-request',
+    'request-without-route',
     'skipped-month',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
@@ -110,6 +111,7 @@ describe('scriptCheckFindings', () => {
         'unrounded-cents',
         'ignored-falsy-value',
         'payment-amount-from-request',
+        'request-without-route',
         'skipped-month',
       ],
     ],
@@ -129,6 +131,7 @@ describe('scriptCheckFindings', () => {
         'unrounded-cents',
         'ignored-falsy-value',
         'payment-amount-from-request',
+        'request-without-route',
         'skipped-month',
       ],
     ],
@@ -149,6 +152,7 @@ describe('scriptCheckFindings', () => {
         'unrounded-cents',
         'ignored-falsy-value',
         'payment-amount-from-request',
+        'request-without-route',
         'skipped-month',
       ],
     ],

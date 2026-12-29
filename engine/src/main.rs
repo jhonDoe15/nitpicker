@@ -90,6 +90,7 @@ fn run(command: &str, rest: &[String]) {
         "list-item-fetch" => typescript::row_fetches::run(rest),
         "undefined-client-env" => typescript::client_env::run(rest),
         "work-outlives-timeout" => typescript::outlived_timeout::run(rest),
+        "request-without-route" => typescript::missing_routes::run(rest),
         "server-action-without-auth" => typescript::server_actions::run(rest),
         "stale-prop-copy" => typescript::stale_copy::run(rest),
         "no-imported-state-change" => typescript::imported_state::run(rest),

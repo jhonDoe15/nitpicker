@@ -1,0 +1,215 @@
+=== rewrites_send_the_address_to_another_server
+--- next.config.js
+module.exports = {
+  async rewrites() {
+    return { fallback: [{ source: '/api/:path*', destination: `${process.env.BACKEND}/api/:path*` }] };
+  },
+};
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/users.ts
+export const users = () => fetch('/api/users');
+=== rewrites_come_before_a_dynamic_route
+--- next.config.js
+module.exports = { rewrites: async () => [{ source: '/api/:service/run', destination: 'https://run.example.com' }] };
+--- app/api/[service]/run/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/run.ts
+export const run = () => fetch('/api/mail/run', { method: 'POST' });
+=== a_redirect_answers_an_old_address
+--- next.config.js
+module.exports = {
+  redirects: async () => [{ source: '/api/members', destination: '/api/users', permanent: true }],
+};
+--- app/api/users/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/users.ts
+export const members = () => fetch('/api/members');
+=== rewrites_that_the_config_does_not_show
+--- next.config.js
+const { rules } = require('./rules');
+module.exports = { rewrites: async () => rules };
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/users.ts
+export const users = () => fetch('/api/users');
+=== rewrites_with_an_address_that_is_worked_out
+--- next.config.js
+const prefix = process.env.PREFIX;
+module.exports = {
+  rewrites: async () => [{ source: `${prefix}/:path*`, destination: 'https://api.example.com/:path*' }],
+};
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/users.ts
+export const users = () => fetch('/api/users');
+=== a_config_that_another_file_of_the_project_builds
+--- next.config.js
+const base = require('../shared/next.config.js');
+module.exports = { ...base, reactStrictMode: true };
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/users.ts
+export const users = () => fetch('/api/users');
+=== the_hosting_settings_send_the_address_elsewhere
+--- vercel.json
+{ "rewrites": [{ "source": "/api/users/(.*)", "destination": "https://api.example.com/users/$1" }] }
+--- netlify.toml
+[[redirects]]
+  from = "/api/teams/*"
+  to = "https://api.example.com/teams/:splat"
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/users.ts
+export const all = (id: string) => [fetch(`/api/users/${id}`), fetch(`/api/teams/${id}`)];
+=== a_middleware_that_rewrites_addresses_of_the_api
+--- lib/proxy-to-backend.ts
+import { NextResponse } from 'next/server';
+export const toBackend = (request) => NextResponse.rewrite(new URL(request.nextUrl.pathname, process.env.BACKEND));
+--- proxy.ts
+import { toBackend } from './lib/proxy-to-backend';
+export default function proxy(request) { return toBackend(request); }
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/users.ts
+export const users = () => fetch('/api/users');
+=== a_middleware_that_answers_the_address_itself
+--- middleware.ts
+import { NextResponse } from 'next/server';
+export function middleware(request) {
+  if (request.nextUrl.pathname === '/api/geo') return NextResponse.json({ country: 'NL' });
+  return NextResponse.next();
+}
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/geo.ts
+export const geo = () => fetch('/api/geo');
+=== an_app_without_an_api_of_its_own_uses_another_server
+--- app/page.tsx
+export default function Page() { return <p>shop</p>; }
+--- app/auth/callback/route.ts
+export async function GET() { return new Response(); }
+--- lib/users.ts
+export const users = () => fetch('/api/users');
+=== a_server_in_the_same_package
+--- server/index.ts
+import express from 'express';
+import next from 'next';
+const server = express();
+server.use('/api', (await import('./users')).default);
+server.all('*', next({}).getRequestHandler());
+server.listen(3000);
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/users.ts
+export const users = () => fetch('/api/users');
+export const health = () => fetch('/api/health', { method: 'POST' });
+=== a_server_in_another_package_of_the_repository
+--- package.json
+{ "private": true, "workspaces": ["apps/*"] }
+--- apps/server/package.json
+{ "name": "server", "dependencies": { "@nestjs/core": "11.0.0" } }
+--- apps/server/src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+const app = await NestFactory.create(AppModule);
+await app.listen(4000);
+--- apps/web/package.json
+{ "name": "web", "dependencies": { "next": "16.0.0" } }
+--- apps/web/app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- apps/web/lib/users.ts
+export const users = () => fetch('/api/users');
+=== a_route_of_another_next_app_of_the_repository
+--- package.json
+{ "private": true, "workspaces": ["apps/*"] }
+--- apps/account/package.json
+{ "name": "account", "dependencies": { "next": "16.0.0" } }
+--- apps/account/app/api/account/route.ts
+export async function GET() { return Response.json({}); }
+--- apps/web/package.json
+{ "name": "web", "dependencies": { "next": "16.0.0" } }
+--- apps/web/app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- apps/web/lib/account.ts
+export const account = () => fetch('/api/account');
+=== a_shared_package_does_not_say_which_app_it_runs_in
+--- package.json
+{ "private": true, "workspaces": ["apps/*", "packages/*"] }
+--- packages/ui/package.json
+{ "name": "@acme/ui", "peerDependencies": { "next": "16.0.0" } }
+--- packages/ui/src/button.tsx
+export const Button = () => <button onClick={() => fetch('/api/clear', { method: 'POST' })}>clear</button>;
+--- apps/web/package.json
+{ "name": "web", "dependencies": { "next": "16.0.0", "@acme/ui": "workspace:*" } }
+--- apps/web/app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+=== a_static_export_has_no_server_of_its_own
+--- next.config.js
+module.exports = { output: 'export' };
+--- app/api/icons/route.ts
+export const dynamic = 'force-static';
+export async function GET() { return Response.json([]); }
+--- lib/users.ts
+export const users = () => fetch('/api/users');
+=== a_mock_server_answers_in_the_browser
+--- mocks/browser.ts
+import { http, HttpResponse } from 'msw';
+import { setupWorker } from 'msw/browser';
+export const worker = setupWorker(http.get('/api/users', () => HttpResponse.json([])));
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- lib/users.ts
+export const users = () => fetch('/api/users');
+=== a_project_without_next
+--- package.json
+{ "dependencies": { "react": "19.0.0", "vite": "8.0.0" } }
+--- app/api/health/route.ts
+export async function GET() { return Response.json({}); }
+--- src/users.ts
+export const users = () => [fetch('/api/users'), fetch('/api/health', { method: 'POST' })];
+=== a_fixed_route_that_a_rewrite_also_covers_is_left_alone
+--- next.config.js
+module.exports = { rewrites: async () => [{ source: '/api/:path*', destination: 'https://x.example.com/:path*' }] };
+--- app/api/tasks/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/tasks.ts
+export const add = () => fetch('/api/tasks', { method: 'POST' });
+=== a_hono_server_in_the_same_package
+--- src/server/index.ts
+import { serve } from '@hono/node-server';
+import { app } from './app';
+serve({ fetch: app.fetch, port: 3000 });
+--- src/server/app.ts
+import { Hono } from 'hono';
+export const app = new Hono().get('/api/v1/push/target', (context) => context.json({}));
+--- app/api/health/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/push.ts
+export const target = () => fetch('/api/v1/push/target');
+=== a_plain_node_server_in_the_same_package
+--- server.js
+const { createServer } = require('node:http');
+const next = require('next');
+const app = next({});
+createServer((req, res) => answer(req, res) || app.getRequestHandler()(req, res)).listen(3000);
+--- app/api/health/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams');
+=== a_static_export_that_only_some_builds_make
+--- next.config.ts
+const isStatic = process.env.STATIC === '1';
+export default { output: isStatic ? 'export' : undefined };
+--- app/api/health/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams');
+=== a_middleware_of_a_package_that_rewrites_or_is_not_known
+--- middleware.ts
+import { createGateway } from '@acme/gateway';
+export default createGateway();
+--- app/api/health/route.ts
+export async function GET() { return Response.json([]); }
+--- lib/teams.ts
+export const teams = () => fetch('/api/teams');
