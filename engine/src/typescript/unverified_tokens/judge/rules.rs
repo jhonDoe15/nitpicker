@@ -1,0 +1,144 @@
+use super::calls::call;
+use super::opaque;
+use super::{Judge, Kind, VERIFIED, claims_in, is_ignored, tokens_in};
+use crate::typescript::value_flow::{Call, Rules, Shape, Value};
+
+const REFUSALS: [&str; 13] = [
+    "throw ",
+    "401",
+    "403",
+    "redirect",
+    "return false",
+    "return null",
+    "return;",
+    "disconnect",
+    "next(new",
+    "next(err",
+    "Unauthorized",
+    "Forbidden",
+    "status(4",
+];
+
+impl Judge {
+    /// Every claim of a value is trusted with `kind`, apart from those that say nothing about the caller.
+    pub fn trusted(&mut self, value: &Value, kind: Kind) {
+        for (id, field) in claims_in(value) {
+            if !field.as_deref().is_some_and(is_ignored) {
+                self.trust(id, kind, field);
+            }
+        }
+    }
+
+    /// The claims that a refusal or a choice depends on.
+    fn decides(&mut self, test: &Value, refuses: bool) {
+        for (id, field) in claims_in(test) {
+            match field {
+                Some(field) if !is_ignored(&field) => self.trust(id, Kind::LetsIn, Some(field)),
+                None if refuses => self.trust(id, Kind::Readable, None),
+                _ => {}
+            }
+        }
+    }
+}
+
+impl<'a> Rules<'a> for Judge {
+    fn call(&mut self, site: &Call<'_, 'a>) -> Option<Value<'a>> {
+        call(self, site)
+    }
+
+    fn returned(&mut self, site: &Call<'_, 'a>, found: Value<'a>) -> Value<'a> {
+        opaque::returned(self, site, found)
+    }
+
+    fn opaque(&mut self, _name: &str, _arguments: &[Value<'a>]) {}
+
+    fn compare(&mut self, equality: bool, left: &Value<'a>, right: &Value<'a>) {
+        if !equality {
+            return;
+        }
+        for (one, other) in [(left, right), (right, left)] {
+            if other.is_only_stored() {
+                self.verify(tokens_in(one));
+            }
+            if other.reaching().iter().any(|origin| origin.path.starts_with(VERIFIED)) {
+                for (id, _) in claims_in(one) {
+                    let found = self.candidates.get(id).map(|one| one.tokens.clone());
+                    self.verify(found.unwrap_or_default());
+                }
+            }
+        }
+    }
+
+    fn read(&mut self, _key: &str, _from_caller: bool) {}
+
+    fn limit(&mut self) {}
+
+    fn decided(&mut self, inputs: &[&Value<'a>]) -> Value<'a> {
+        let mut origins = Vec::new();
+        for origin in inputs.iter().flat_map(|input| input.reaching()) {
+            if super::claim(&origin.path).is_some() && !origins.contains(&origin) {
+                origins.push(origin);
+            }
+        }
+        Value::scalar(origins, false, false)
+    }
+
+    fn condition(&mut self, test: &Value<'a>, text: &'a str, arms: Option<&'a str>) {
+        let development = text.contains("development") && text.contains("===");
+        self.expect_development(development);
+        match arms {
+            Some(arms) => {
+                if REFUSALS.iter().any(|word| arms.contains(word)) {
+                    self.decides(test, true);
+                }
+            }
+            None => self.decides(test, false),
+        }
+    }
+
+    fn open(&mut self) {
+        self.open_branch();
+    }
+
+    fn close(&mut self, exits: bool) {
+        self.close_arm(exits);
+    }
+
+    fn merge(&mut self) {
+        self.merge_branch();
+    }
+
+    fn caught(&mut self, handler: &'a str) {
+        if REFUSALS.iter().chain(&[".send("]).any(|word| handler.contains(word)) {
+            self.refuses();
+        }
+        if handler.contains("Expired") || handler.contains("ERR_JWT_EXPIRED") {
+            self.keep_first_arm();
+        }
+    }
+
+    fn stored(&mut self, base: &Value<'a>, object: &'a str, _key: &str, value: &Value<'a>) -> bool {
+        let of_request = matches!(base.shape, Shape::Caller) && claims_in(base).is_empty();
+        let kept = object.contains("locals") || object.contains("session");
+        if !(of_request || kept) || claims_in(value).is_empty() {
+            return false;
+        }
+        let kind = if object.contains("session") {
+            Kind::Token
+        } else {
+            Kind::User
+        };
+        self.trusted(value, kind);
+        true
+    }
+
+    fn constructed(&mut self, function: &Value<'a>, arguments: &[Value<'a>]) {
+        if let Shape::Foreign { name, .. } = &function.shape
+            && name.ends_with("SignJWT")
+        {
+            for argument in arguments {
+                self.trusted(argument, Kind::Token);
+            }
+        }
+    }
+}

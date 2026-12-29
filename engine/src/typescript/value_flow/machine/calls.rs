@@ -81,6 +81,8 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             receiver: receiver.as_ref(),
             arguments: &arguments,
             written: &written,
+            function: &function,
+            text: self.project.modules[self.module].text,
         };
         if let Some(found) = self.rules.call(&site) {
             self.callbacks(&arguments);
@@ -91,10 +93,12 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             .unwrap_or_default()
             .to_string();
         let handed = self.handed(call, &arguments, &written);
-        let Some(receiver) = receiver else {
-            return self.plain_call(&function, &name, call, &arguments, &handed);
+        let Some(receiver) = receiver.as_ref() else {
+            let found = self.plain_call(&function, &name, call, &arguments, &handed);
+            return self.rules.returned(&site, found);
         };
-        let mut found = self.method(callee, &receiver, &name, &arguments, &handed);
+        let found = self.method(callee, receiver, &name, &arguments, &handed);
+        let mut found = self.rules.returned(&site, found);
         if self.written(call.span).is_some() && reshapes(&name, call) && !receiver.reaching().is_empty() {
             found.rename_throughout(self.text(call.span));
         }
@@ -178,6 +182,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         segments(&new.callee, &mut names);
         let function = self.evaluate(&new.callee);
         let (arguments, _) = self.arguments(&new.arguments);
+        self.rules.constructed(&function, &arguments);
         match &function.shape {
             Shape::Class(module, class) => Value::shaped(Shape::Instance(*module, class)),
             Shape::Foreign { source, .. } if is_decimal(source, &names) => union(&arguments),

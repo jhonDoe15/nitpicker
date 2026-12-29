@@ -25,7 +25,10 @@ fn cases(text: &str) -> Vec<Case> {
     let mut cases: Vec<Case> = Vec::new();
     for line in text.lines() {
         if let Some(name) = line.strip_prefix("=== ") {
-            cases.push(Case { name: name.to_string(), files: Vec::new() });
+            cases.push(Case {
+                name: name.to_string(),
+                files: Vec::new(),
+            });
             continue;
         }
         let case = cases.last_mut().expect("a case starts with ===");
@@ -49,7 +52,12 @@ fn unmarked(file: &str, text: &str) -> (String, Vec<Place>) {
         for part in parts {
             let (marked, after) = part.split_once(CLOSE).expect("a mark ends on its line");
             let column = kept.encode_utf16().count() + 1;
-            places.push(Place { file: file.to_string(), line: index + 1, column, marked: marked.to_string() });
+            places.push(Place {
+                file: file.to_string(),
+                line: index + 1,
+                column,
+                marked: marked.to_string(),
+            });
             kept.push_str(marked);
             kept.push_str(after);
         }
@@ -93,7 +101,10 @@ fn answered(group: &str, index: usize, files: &[(String, String)]) -> Value {
 fn fits(message: &str, marked: &str) -> bool {
     match marked.starts_with("JSON.parse(") {
         true => message.starts_with("The token is parsed by hand"),
-        false => message.split('`').nth(1).is_some_and(|name| !name.is_empty() && marked.starts_with(name)),
+        false => message
+            .split('`')
+            .nth(1)
+            .is_some_and(|name| !name.is_empty() && marked.starts_with(name)),
     }
 }
 
@@ -102,7 +113,14 @@ fn found(output: &Value) -> Vec<(String, usize, usize, String)> {
     let text = |value: &Value| value.as_str().expect("text").to_string();
     let rows = output["findings"].as_array().expect("findings").iter();
     let mut found: Vec<_> = rows
-        .map(|row| (text(&row["file"]), number(&row["line"]), number(&row["column"]), text(&row["message"])))
+        .map(|row| {
+            (
+                text(&row["file"]),
+                number(&row["line"]),
+                number(&row["column"]),
+                text(&row["message"]),
+            )
+        })
         .collect();
     found.sort();
     found
@@ -123,9 +141,12 @@ fn problem(group: &str, index: usize, case: &Case) -> Option<String> {
     }
     let found = found(&output);
     let is_same = found.len() == expected.len()
-        && found.iter().zip(&expected).all(|((file, line, column, message), place)| {
-            (file, line, column) == (&place.file, &place.line, &place.column) && fits(message, &place.marked)
-        });
+        && found
+            .iter()
+            .zip(&expected)
+            .all(|((file, line, column, message), place)| {
+                (file, line, column) == (&place.file, &place.line, &place.column) && fits(message, &place.marked)
+            });
     (!is_same).then(|| format!("{}\n    expected {expected:?}\n    found    {found:?}", case.name))
 }
 
@@ -133,14 +154,30 @@ fn problem(group: &str, index: usize, case: &Case) -> Option<String> {
 pub fn assert_cases(group: &str, text: &str) {
     let cases = cases(text);
     assert!(!cases.is_empty());
-    let problems: Vec<String> =
-        cases.iter().enumerate().filter_map(|(index, case)| problem(group, index, case)).collect();
-    assert!(problems.is_empty(), "{} of {} cases:\n{}", problems.len(), cases.len(), problems.join("\n"));
+    let problems: Vec<String> = cases
+        .iter()
+        .enumerate()
+        .filter_map(|(index, case)| problem(group, index, case))
+        .collect();
+    assert!(
+        problems.is_empty(),
+        "{} of {} cases:\n{}",
+        problems.len(),
+        cases.len(),
+        problems.join("\n")
+    );
 }
 
 /// What the engine reports for a case that is written out in the test, its marks left out.
 pub fn findings(group: &str, text: &str) -> Vec<Value> {
     let case = cases(&format!("=== {group}\n{text}")).remove(0);
-    let files: Vec<_> = case.files.iter().map(|(file, text)| (file.clone(), unmarked(file, text).0)).collect();
-    answered(group, 0, &files)["findings"].as_array().expect("findings").clone()
+    let files: Vec<_> = case
+        .files
+        .iter()
+        .map(|(file, text)| (file.clone(), unmarked(file, text).0))
+        .collect();
+    answered(group, 0, &files)["findings"]
+        .as_array()
+        .expect("findings")
+        .clone()
 }
