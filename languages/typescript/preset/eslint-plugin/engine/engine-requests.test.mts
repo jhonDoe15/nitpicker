@@ -158,7 +158,8 @@ describe('requests for plugin rules on the engine', () => {
     };
 
     expect(engineSettings({ ...request, chosen: new Set(Object.keys(request.rules)) })).toEqual([
-      'no-production-console.streams-allowed=false',
+      expect.stringMatching(/^project=/u),
+      'facts:no-production-console=[]',
     ]);
     expect(engineSettings({ ...request, chosen: new Set() })).toEqual([]);
   });
@@ -172,8 +173,9 @@ describe('requests for plugin rules on the engine', () => {
     });
 
     expect(settings).toEqual([
-      'no-production-console.streams-allowed=false',
-      expect.stringMatching(/^no-io-in-loop\.test-sources=.+test-sources\.tsv$/u),
+      expect.stringMatching(/^project=/u),
+      'facts:no-production-console=[]',
+      'facts:no-io-in-loop=[]',
     ]);
   });
 

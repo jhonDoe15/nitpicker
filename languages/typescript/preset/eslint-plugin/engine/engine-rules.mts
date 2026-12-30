@@ -1,23 +1,14 @@
 import type { EngineRule } from './typed/rule-facts.mts';
-import { loggerShapesFact } from './library-facts/logger-shapes-fact.mts';
-import { validationPhraseFact } from './library-facts/validation-phrase-fact.mts';
 import { COMPOSITION_ROOT_RULES } from './composition-root-rules.mts';
 import { MODULE_ENGINE_RULES } from './module-rules/module-rule-facts.mts';
 import { REACT_ENGINE_RULES } from './react-rules/react-engine-rules.mts';
 import { RUNTIME_ENGINE_RULES } from './runtime-rules.mts';
-import { jsonFacts, optionFacts, testRootOf } from './fact-builders.mts';
+import { ASKS_SHARED, jsonFacts, optionFacts, testRootOf } from './fact-builders.mts';
 import { loadsProductionModule } from '../test-isolation/production-source.mts';
 import { stylesheetSpecifier } from '../../layout.mts';
 import { isBrowserTestModule } from '../rules/analysis/test-code-analysis.mts';
-import {
-  isExemptPath,
-  reachesProduction,
-} from '../rules/test-runtime/assertions/test-must-use-production-runtime.mts';
+import { reachesProduction } from '../rules/test-runtime/assertions/test-must-use-production-runtime.mts';
 import { readLayout } from '../../head-policy.mts';
-import path from 'node:path';
-import { featureOf } from './facts/contract-feature.mts';
-import { TEST_SOURCES } from './facts/test-sources-fact.mts';
-import { joinsFact } from './facts/joins-fact.mts';
 import { hasGlobalTrimmer } from '../rules/request-text/global-trimmer.mts';
 import { projectSourceMatches } from '../rules/react/support/package-facts.mts';
 import { centralHandler } from './react-rules/react-project-facts.mts';
@@ -28,7 +19,7 @@ import { LOGIC_ENGINE_RULES } from './logic-rules/logic-engine-rules.mts';
 import { ATOMIC_UPDATES } from './logic-rules/atomic-updates.mts';
 
 const TYPED = { needs: 'types' } as const;
-const EFFECTS: EngineRule = { ...TYPED, ...TEST_SOURCES };
+const EFFECTS: EngineRule = { ...TYPED, ...ASKS_SHARED };
 
 function isProductionSource(relative: string): boolean {
   const layout = readLayout();
@@ -41,10 +32,7 @@ function isProductionSource(relative: string): boolean {
 }
 
 export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<string, EngineRule>([
-  [
-    'contract-infrastructure-type',
-    { ...TYPED, facts: (filename) => ({ feature: featureOf(filename) }) },
-  ],
+  ['contract-infrastructure-type', { ...TYPED, asks: true }],
   ['exhaustive-union-predicate', TYPED],
   ['handler-entity-type', TYPED],
   ['hover-test-needs-keyboard', {}],
@@ -104,7 +92,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     'no-interval-polling-in-tests',
     {
       settings: runnerWords('pollInstead'),
-      facts: (filename) => ({ fixture: String(readLayout().isTestFixture(filename)) }),
+      asks: true,
     },
   ],
   ['no-listen-on-all-interfaces', {}],
@@ -118,7 +106,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-lookup-per-element', EFFECTS],
   ['no-lossy-json-stringify', TYPED],
   ['no-many-to-many-cascade-remove', {}],
-  ['no-multiple-collection-joins', { ...TYPED, facts: joinsFact }],
+  ['no-multiple-collection-joins', { ...TYPED, asks: true }],
   ['no-mutating-method-in-domain', TYPED],
   ['no-node-process-per-test', {}],
   ['no-non-latin1-header-value', {}],
@@ -164,7 +152,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
         colocated: String(Reflect.get(Object(options[0]), 'colocated') === true),
         'test-root': testRootOf(options),
       }),
-      facts: (filename, _options, { root }) => ({ path: path.relative(root, filename) }),
+      asks: true,
     },
   ],
   ['no-switched-off-tests', {}],
@@ -183,9 +171,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
       settings: (options) => ({
         jsdoc: String(Reflect.get(Object(options[0]), 'jsdoc') === true),
       }),
-      facts: (filename, _options, project) => ({
-        phrase: validationPhraseFact(filename, project),
-      }),
+      asks: true,
     },
   ],
   ['no-unmapped-exception', TYPED],
@@ -204,7 +190,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
   ['no-uncoerced-request-input', { settings: optionFacts('castsOnly') }],
   [
     'no-untrimmed-request-text',
-    { facts: (filename) => ({ 'global-trimmer': String(hasGlobalTrimmer(filename)) }) },
+    { conditions: { 'no-global-trimmer': (_value, filename) => !hasGlobalTrimmer(filename) } },
   ],
   ['no-slash-only-redirect-guard', {}],
   ['no-route-without-auth', { settings: jsonFacts('entries') }],
@@ -257,21 +243,12 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     'strict-boolean-expressions',
     { ...TYPED, settings: (options) => ({ options: JSON.stringify(options[0] ?? {}) }) },
   ],
-  [
-    'structured-catch-logging',
-    {
-      facts: (filename, _options, project) => ({
-        'logger-shapes': loggerShapesFact(filename, project),
-      }),
-    },
-  ],
+  ['structured-catch-logging', { asks: true }],
   [
     'test-must-use-production-runtime',
     {
       settings: runnerWords('helperFile'),
-      facts: (filename, options, { root }) => ({
-        exempt: String(isExemptPath({ cwd: root, options }, filename.replaceAll('\\', '/'))),
-      }),
+      asks: true,
       conditions: {
         'not-production-runtime': (value, filename) =>
           !reachesProduction(filename.replaceAll('\\', '/'), value),

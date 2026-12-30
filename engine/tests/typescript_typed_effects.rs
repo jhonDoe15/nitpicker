@@ -106,13 +106,21 @@ fn project(name: &str, tag: &str) -> (PathBuf, Vec<String>) {
     (root, files)
 }
 
+/// The description of the project that nitpicker hands to a lint, which tells which files are test sources.
 fn test_sources(root: &Path, files: &[String]) -> PathBuf {
-    let path = root.join("test-sources.tsv");
-    let lines: Vec<String> = files
-        .iter()
-        .map(|file| format!("{}\t{}", u8::from(file.contains(".test.")), posix(&root.join(file))))
-        .collect();
-    std::fs::write(&path, format!("{}\n{}\n", posix(root), lines.join("\n"))).expect("test sources");
+    let listing = root.join("listing.txt");
+    let listed: Vec<String> = files.iter().map(|file| posix(&root.join(file))).collect();
+    std::fs::write(&listing, listed.join("\n")).expect("listing");
+    let limits = serde_json::json!({"test": 1, "hook": 1});
+    let project = serde_json::json!({
+        "root": root,
+        "listing": listing,
+        "setupFiles": [],
+        "timeouts": {"tiers": {"unit": limits, "integration": limits}, "parts": []},
+        "libraries": {"validation": [], "logger": []},
+    });
+    let path = root.join("project.json");
+    std::fs::write(&path, project.to_string()).expect("test sources");
     path
 }
 

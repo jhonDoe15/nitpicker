@@ -1,6 +1,6 @@
 //! `no-untrimmed-request-text`: request text that reaches a search, filter or lookup without being trimmed, unless
-//! the project trims request text in one place (the setting `global-trimmer`, which the caller reads from the project
-//! files). Like the plugin rule it reads the TypeScript compiler's syntax tree. A field of a request object is
+//! the project trims request text in one place (the condition `no-global-trimmer`, which the caller answers from the
+//! project files). Like the plugin rule it reads the TypeScript compiler's syntax tree. A field of a request object is
 //! followed to its declaration where types are known.
 mod bindings;
 mod fields;
@@ -80,9 +80,6 @@ fn used_field<'v>(
 }
 
 pub fn check(context: &mut Context) {
-    if context.setting(&format!("{RULE}.global-trimmer")) == Some("true") {
-        return;
-    }
     let files = Files::default();
     let Some(tree) = Tree::of(context, &files) else { return };
     let mut known = HashMap::new();
@@ -124,7 +121,8 @@ pub fn check(context: &mut Context) {
     for (start, end, name) in found {
         if !reported.contains(&start) {
             reported.push(start);
-            context.report_range(RULE, start, Some(end), message(&name));
+            let conditions = vec![("no-global-trimmer".to_string(), String::new())];
+            context.report_when(RULE, start, Some(end), message(&name), conditions);
         }
     }
 }

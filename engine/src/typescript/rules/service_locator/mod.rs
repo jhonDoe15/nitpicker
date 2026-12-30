@@ -258,7 +258,12 @@ pub fn check(context: &mut Context) {
     }
     types.put_store(state);
     drop(types);
+    let entry_points = context
+        .setting(&format!("{RULE}.entry-points"))
+        .unwrap_or("[]")
+        .to_string();
     for (node, text) in found {
-        context.report_range(RULE, node.start(), Some(node.end()), text);
+        let conditions = vec![("not-entry-point".to_string(), entry_points.clone())];
+        context.report_when(RULE, node.start(), Some(node.end()), text, conditions);
     }
 }

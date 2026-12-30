@@ -1,5 +1,4 @@
-import { compositionRootFacts, jsonFacts, optionFacts } from './fact-builders.mts';
-import { TEST_SOURCES } from './facts/test-sources-fact.mts';
+import { ASKS_SHARED, jsonFacts, optionFacts } from './fact-builders.mts';
 import type { EngineRule } from './typed/rule-facts.mts';
 
 const TYPED = { needs: 'types' } as const;
@@ -40,13 +39,13 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-wall-clock-elapsed', {}],
   ['no-wrapper-only-timeout', {}],
   ['promise-wait-deadline', {}],
-  ['release-listeners-on-close', { facts: compositionRootFacts }],
+  ['release-listeners-on-close', { asks: true }],
   ['require-abort-signal-forwarding', {}],
   ['require-go-collector-setting', {}],
   ['require-jvm-heap-goal', {}],
   ['require-process-timeout', {}],
   ['require-promise-reject', {}],
   ['timeout-abandons-operation', { settings: optionFacts('fetch', 'nodeFetchTimeout') }],
-  ['unbounded-fan-out', TEST_SOURCES],
+  ['unbounded-fan-out', ASKS_SHARED],
   ['unbounded-reactive-fan-out', {}],
 ];

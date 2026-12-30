@@ -1,5 +1,6 @@
 import { latestOnly } from '../../../../../shared/values/caching/latest-only.mts';
 import type { EngineRule, FactProject, FileFacts } from './typed/rule-facts.mts';
+import { projectDescription } from './project-description.mts';
 import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
 import { TYPED_REACT_X_RULES } from '../../eslint-config/react/rules/react-x/react-x-engine.mts';
 import { isTypedFunctionalRule, optionsOf } from '../type-identity/functional-engine.mts';
@@ -105,7 +106,8 @@ export function isTypedOnEngine(ruleId: string): boolean {
 
 function toldRule(ruleId: string): EngineRule | undefined {
   const rule = ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '');
-  return rule?.facts === undefined && rule?.settings === undefined ? undefined : rule;
+  const isTold = rule?.facts !== undefined || rule?.settings !== undefined || rule?.asks === true;
+  return isTold ? rule : undefined;
 }
 
 export function runsOnEngine([ruleId, setting]: readonly [string, unknown]): boolean {
@@ -169,30 +171,43 @@ function ruleRequests({ rules, chosen, project }: GroupRequest): RuleRequest[] {
             name,
             facts: rule.facts,
             options,
-            settings: named(name, rule.settings?.(options, project)),
+            settings: [
+              ...named(name, rule.settings?.(options, project)),
+              ...(rule.asks === true ? [`facts:${name}=${JSON.stringify(options)}`] : []),
+            ],
           },
         ];
   });
 }
 
+function askedAbout(project: FactProject, requests: readonly RuleRequest[]): string[] {
+  const asks = requests.some(({ settings }) => settings.some((text) => text.startsWith('facts:')));
+  return asks ? [`project=${projectDescription(project)}`] : [];
+}
+
 const latestGroup = latestOnly(
-  (group: GroupRequest) => ({
-    core: coreSettings(group.rules, group.chosen),
-    requests: ruleRequests(group),
-  }),
+  (group: GroupRequest) => {
+    const requests = ruleRequests(group);
+    return {
+      shared: [
+        ...coreSettings(group.rules, group.chosen),
+        ...askedAbout(group.project, requests),
+        ...requests.flatMap(({ settings }) => settings),
+      ],
+      perFile: requests.filter(({ facts }) => facts !== undefined),
+    };
+  },
   (left, right) =>
     left.rules === right.rules && left.chosen === right.chosen && left.project === right.project,
 );
 
 /** The settings of a file. What a rule is told about every file is worked out once for the calls that share it. */
 export function engineSettings({ filename, ...group }: SettingsRequest): string[] {
-  const { core, requests } = latestGroup(group);
+  const { shared, perFile } = latestGroup(group);
   return [
-    ...core,
-    ...requests.flatMap(({ name, facts, options, settings }) =>
-      facts === undefined
-        ? settings
-        : [...settings, ...named(name, facts(filename, options, group.project))],
+    ...shared,
+    ...perFile.flatMap(({ name, facts, options }) =>
+      named(name, facts?.(filename, options, group.project)),
     ),
   ];
 }

@@ -78,6 +78,29 @@ that are on, and drops what a function that serves several rules still reports f
 turns on (`typed::PROBES`) and rows that start with `!` or `_` are not touched. A file without the setting gets every
 rule of the call. Settings are shared strings (`Setting`), because thousands of files have the same lines.
 
+## What a rule is told about a file (`engine/src/typescript/lint_facts/`)
+
+Some rules need more than the text of a file: its place in the layout, the manifests and libraries around it, or the
+names beside it. The settings of the file then hold `project=<file>` and one line `facts:<rule>=<options as JSON>` for
+each such rule. The engine replaces each of these lines by its answers, one setting `<rule>.<fact>=<answer>` each, before
+the rules run. Files share the lines, so each is read once.
+
+The file of `project=` is JSON that nitpicker writes once in a run (`preset/eslint-plugin/engine/project-description.mts`):
+
+- `root`, and `base` when the reported paths start in another folder
+- `policy`: the resolved policy, if there is one
+- `listing`: a file with the absolute path of each file of the repository around the project, one on each line. Rules
+  that follow calls through the program read from it which files are test sources
+- `setupFiles`: the files the test runner loads before the tests
+- `timeouts`: the limits for unit and integration tests, and those of each part of the tests with limits of its own
+- `libraries`: the tables of validation and logger libraries
+
+A rule the engine knows no facts for, or a project it cannot read, is a tool error. Three answers cost too much for
+every file, so Node gives them once a finding asks (`data.conditions`): `not-collected` (whether another runner collects
+the test, or a test imports the file), `not-entry-point` (whether the options name the file as an entry point) and
+`no-global-trimmer` (whether the project trims all request text in one place). Only `no-ui-framework-in-domain` is still
+told its fact by Node, because it follows imports with TypeScript's own resolution.
+
 ## Lint plan (`engine/src/typescript/lint_config/`)
 
 `nitpicker-engine typescript-lint-plan` reads a request from stdin. Its first line is `{"root", "patterns"}`, which is

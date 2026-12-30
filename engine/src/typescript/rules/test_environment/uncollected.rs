@@ -1,5 +1,6 @@
-//! `no-uncollected-tests`: the first top-level test call of a file the test runner never collects. Whether the
-//! runner collects the file depends on its configuration, so the caller gives it as the `collected` setting.
+//! `no-uncollected-tests`: the first top-level test call of a file the test runner never collects. The setting
+//! `collected` says whether the project's own runner takes the file by its path; the caller is asked about the others,
+//! which a nested runner may take or a collected test may import.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::test_quality::runner_words::runner_word;
 use crate::typescript::rules::test_quality::test_calls::is_test_function_chain;
@@ -23,5 +24,7 @@ pub fn check(context: &mut Context) {
     let message = format!(
         "This file defines tests but the test runner does not collect it, so they never run. {collect_it} An exception fits only when another test file runs it on purpose."
     );
-    context.report_range(RULE, first.start(), Some(first.end()), message);
+    let runner = context.setting(&format!("{RULE}.runner")).unwrap_or("").to_string();
+    let conditions = vec![("not-collected".to_string(), runner)];
+    context.report_when(RULE, first.start(), Some(first.end()), message, conditions);
 }

@@ -3,7 +3,7 @@
 //! steps that run side by side and the files each of them walks share the same workers.
 #![allow(dead_code, reason = "the runners that use this move here one by one")]
 pub mod command;
-mod known;
+pub mod known;
 pub mod layout;
 pub mod manifest;
 pub mod policy;

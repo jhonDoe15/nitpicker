@@ -1,5 +1,7 @@
-import { isCompositionRootFile } from '../rules/boundaries/composition/composition-root-files.mts';
-import type { GroupSettings } from './typed/rule-facts.mts';
+import type { EngineRule, GroupSettings } from './typed/rule-facts.mts';
+
+/** A rule whose facts the rules of other files use too, so that the engine works them out for every file. */
+export const ASKS_SHARED: EngineRule = { asks: true, sharedFacts: true };
 
 export function kebab(word: string): string {
   return word.replaceAll(/[A-Z]/gu, (upper) => `-${upper.toLowerCase()}`);
@@ -27,11 +29,4 @@ export function jsonFacts(...names: readonly string[]): GroupSettings {
         JSON.stringify(Reflect.get(Object(options[0]), name) ?? []),
       ]),
     );
-}
-
-export function compositionRootFacts(
-  filename: string,
-  options: readonly unknown[],
-): Record<string, string> {
-  return { 'composition-root': String(isCompositionRootFile({ filename, options })) };
 }
