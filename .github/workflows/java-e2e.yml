@@ -201,7 +201,7 @@ jobs:
   # Lists the suite without starting a JVM build: test:java must select every case its E2E flag enables,
   # and the timing profile and the matrix above must split those files with none missing or repeated.
   java-shard-plan:
-    needs: changes
+    needs: [changes, engine]
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -213,6 +213,11 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: java-e2e-engine
+          path: engine/target/release
+      - run: chmod +x engine/target/release/nitpicker-engine
       - name: Verify the shard plan of the selection
         env:
           FILES: ${{ needs.changes.outputs.files }}

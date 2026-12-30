@@ -27,6 +27,10 @@ runs:
       shell: bash
       run: |
         node -e "const fs = require('node:fs'); const file = 'nitpicker.config.json'; const config = JSON.parse(fs.readFileSync(file, 'utf8')); config.analyzerTimeoutMinutes = { ...config.analyzerTimeoutMinutes, 'coding-standards': 50, 'eslint-lint': 50, structure: 50 }; fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\\n');"
+    # The repository of oxfmt, which cargo checks out whole, has paths longer than Windows allows by default.
+    - if: runner.os == 'Windows'
+      shell: bash
+      run: git config --global core.longpaths true
     - name: Build
       shell: bash
       env:

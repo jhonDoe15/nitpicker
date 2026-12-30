@@ -55,6 +55,10 @@ runs:
           ~/.cargo/git
           engine/target
         key: ${{ steps.keys.outputs.crates }}
+    # The repository of oxfmt, which cargo checks out whole, has paths longer than Windows allows by default.
+    - if: steps.found.outputs.build == 'true' && runner.os == 'Windows'
+      shell: bash
+      run: git config --global core.longpaths true
     - if: steps.found.outputs.build == 'true'
       shell: bash
       working-directory: engine
