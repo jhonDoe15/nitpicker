@@ -123,79 +123,110 @@ pub(super) struct Analysed {
     pub facts: BTreeMap<PathBuf, Rc<Facts>>,
     /// The inputs of the scripts that `child_process` calls run.
     pub script_inputs: Vec<Value>,
-    pub globber: Globber,
-    pub plugins: Value,
-    pub resolver: Resolver,
+    pub globber: Rc<Globber>,
+    pub plugins: Rc<Value>,
+    pub resolver: Rc<Resolver>,
+}
+
+/// What a workspace holds whatever the `entry` globs of the config are, for configs that differ in nothing else.
+pub(super) struct Workspace {
+    cwd: String,
+    manifest: Value,
+    plugins: Rc<Value>,
+    globber: Rc<Globber>,
+    resolver: Rc<Resolver>,
+}
+
+impl Workspace {
+    pub(super) fn read(dir: &Path, config: &Value, values: &Value) -> Result<Workspace, Hand> {
+        let plugins = super::workspace_plugins(dir, config, values, false);
+        incomplete(&plugins)?;
+        let manifest = manifest_of(dir);
+        unsupported(dir, config, &manifest, &plugins)?;
+        let Ok(real) = std::fs::canonicalize(dir) else {
+            return hand("workspace folder");
+        };
+        let cwd = real.to_string_lossy().into_owned();
+        let Some(globber) = Globber::of(&cwd) else {
+            return hand("gitignore");
+        };
+        let resolver = Resolver::new(&cwd, &manifest)?;
+        Ok(Workspace {
+            cwd,
+            manifest,
+            plugins: Rc::new(plugins),
+            globber,
+            resolver: Rc::new(resolver),
+        })
+    }
+
+    pub(super) fn analysed(&self, config: &Value) -> Result<Analysed, Hand> {
+        let Workspace {
+            manifest,
+            plugins,
+            resolver,
+            ..
+        } = self;
+        let tree = Tree {
+            ignored: ignored_packages(config),
+            cwd: self.cwd.clone(),
+            globber: self.globber.clone(),
+        };
+        let sorted = sort_inputs(
+            &tree,
+            manifest,
+            plugins["inputs"].as_array().map_or(&[][..], Vec::as_slice),
+        )?;
+        let enabled = names(&plugins["enabled"]);
+        let (mut plugin_configs, plugin_project) = plugin_patterns(config, &enabled)?;
+        plugin_configs.extend(declarations::entries(&tree.cwd)?);
+        let mut entries = entry_files(&tree, config, manifest, &sorted, plugin_configs)?;
+        let mut skip_exports: BTreeSet<String> = sorted.files.iter().cloned().collect();
+        for patterns in sorted.skipped.values() {
+            skip_exports.extend(tree.plugin_glob(patterns)?.into_iter().filter(|file| accepted(file)));
+        }
+        let mut project = entries.clone();
+        let patterns = project_patterns(config, &sorted, plugin_project);
+        project.extend(
+            tree.glob(&tree.outside_packages(patterns), true)?
+                .into_iter()
+                .filter(|file| accepted(file)),
+        );
+        let start = Start {
+            entries: &entries,
+            project: &project,
+            skip_exports: &skip_exports,
+            knex: enabled.iter().any(|name| name == "knex"),
+            globs: enabled.iter().any(|name| GLOB_PLUGINS.contains(&name.as_str())),
+            resolver,
+        };
+        let walked = walk(&tree, manifest, &start)?;
+        entries.extend(walked.added.iter().cloned());
+        project.extend(walked.added);
+        let (reached, facts) = (walked.reached, walked.facts);
+        let Tree { cwd, globber, .. } = tree;
+        Ok(Analysed {
+            cwd,
+            entries,
+            project,
+            reached,
+            facts,
+            script_inputs: walked.script_inputs,
+            globber,
+            plugins: plugins.clone(),
+            resolver: resolver.clone(),
+        })
+    }
 }
 
 pub(super) fn analysed(dir: &Path, config: &Value, values: &Value) -> Result<Analysed, Hand> {
-    let plugins = super::workspace_plugins(dir, config, values, false);
-    incomplete(&plugins)?;
-    let manifest = manifest_of(dir);
-    unsupported(dir, config, &manifest, &plugins)?;
-    let Ok(real) = std::fs::canonicalize(dir) else {
-        return hand("workspace folder");
-    };
-    let cwd = real.to_string_lossy().into_owned();
-    let Some(globber) = Globber::new(&cwd) else {
-        return hand("gitignore");
-    };
-    let resolver = Resolver::new(&cwd, &manifest)?;
-    let tree = Tree {
-        ignored: ignored_packages(config),
-        cwd,
-        globber,
-    };
-    let sorted = sort_inputs(
-        &tree,
-        &manifest,
-        plugins["inputs"].as_array().map_or(&[][..], Vec::as_slice),
-    )?;
-    let enabled = names(&plugins["enabled"]);
-    let (mut plugin_configs, plugin_project) = plugin_patterns(config, &enabled)?;
-    plugin_configs.extend(declarations::entries(&tree.cwd)?);
-    let mut entries = entry_files(&tree, config, &manifest, &sorted, plugin_configs)?;
-    let mut skip_exports: BTreeSet<String> = sorted.files.iter().cloned().collect();
-    for patterns in sorted.skipped.values() {
-        skip_exports.extend(tree.plugin_glob(patterns)?.into_iter().filter(|file| accepted(file)));
-    }
-    let mut project = entries.clone();
-    let patterns = project_patterns(config, &sorted, plugin_project);
-    project.extend(
-        tree.glob(&tree.outside_packages(patterns), true)?
-            .into_iter()
-            .filter(|file| accepted(file)),
-    );
-    let start = Start {
-        entries: &entries,
-        project: &project,
-        skip_exports: &skip_exports,
-        knex: enabled.iter().any(|name| name == "knex"),
-        globs: enabled.iter().any(|name| GLOB_PLUGINS.contains(&name.as_str())),
-        resolver: &resolver,
-    };
-    let walked = walk(&tree, &manifest, &start)?;
-    entries.extend(walked.added.iter().cloned());
-    project.extend(walked.added);
-    let (reached, facts) = (walked.reached, walked.facts);
-    let Tree { cwd, globber, .. } = tree;
-    Ok(Analysed {
-        cwd,
-        entries,
-        project,
-        reached,
-        facts,
-        script_inputs: walked.script_inputs,
-        globber,
-        plugins,
-        resolver,
-    })
+    Workspace::read(dir, config, values)?.analysed(config)
 }
 
 /// The workspace folder as the globs see it, its gitignore files and the folders of `ignoreWorkspaces`.
 struct Tree {
     cwd: String,
-    globber: Globber,
+    globber: Rc<Globber>,
     ignored: Vec<String>,
 }
 
