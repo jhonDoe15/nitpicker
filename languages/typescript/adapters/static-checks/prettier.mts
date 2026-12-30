@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import type * as Prettier from 'prettier';
 import type { StaticCheckOptions } from './arguments.mts';
 import { type Finding, runNodeTool, projectFile, policyFile } from './shared.mts';
+import type { Environment } from '../../../../shared/processes/environment.mts';
 import { describeProcessEnd } from '../../../../shared/processes/process-failure.mts';
 import { toolBinaryPath } from '../typed/tooling.mts';
 import { prettierPrecedence, usesLayeredPrettier, readLayout } from '../../preset/head-policy.mts';
@@ -26,6 +27,8 @@ import { checkedFindings, configNotLoaded } from '../prettier/formatting-finding
 const PRETTIER_ERROR_STATUS = 2;
 const FEW_FILES = 200;
 
+type PrettierRequest = StaticCheckOptions & { readonly environment: Environment };
+
 type InstalledPolicy = {
   readonly configPath: string;
   readonly ignorePath: string;
@@ -40,7 +43,7 @@ type PolicyLinks = {
 };
 
 export async function runPrettier(
-  options: StaticCheckOptions,
+  options: PrettierRequest,
   runTool: typeof runNodeTool = runNodeTool,
 ): Promise<Finding[]> {
   if (options.patterns.length === 0) {
@@ -72,7 +75,7 @@ function unformattedFilesIn(
     installedPolicy,
     runTool,
   }: {
-    readonly options: StaticCheckOptions;
+    readonly options: PrettierRequest;
     readonly installedPolicy: InstalledPolicy;
     readonly runTool: typeof runNodeTool;
   },
@@ -87,7 +90,7 @@ function unformattedFilesIn(
 }
 
 function unsettledPatterns(
-  options: StaticCheckOptions,
+  options: PrettierRequest,
   { configPath }: InstalledPolicy,
   files: readonly string[],
 ): StaticCheckOptions['patterns'] {

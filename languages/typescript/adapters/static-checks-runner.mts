@@ -52,7 +52,7 @@ export async function runStaticCheck(
   switch (options.kind) {
     case 'prettier': {
       const { runPrettier } = await import('./static-checks/prettier.mts');
-      return runPrettier(options);
+      return runPrettier({ ...options, environment });
     }
     case 'typecheck': {
       const { runTypecheck } = await import('./static-checks/typescript.mts');

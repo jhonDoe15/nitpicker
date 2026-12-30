@@ -136,7 +136,7 @@ function hasCaseVariant(projectRoot: string, segments: readonly string[]): boole
   return false;
 }
 
-export function unformattedFilesOf(result: SpawnSyncReturns<string>): string[] | undefined {
+function unformattedFilesOf(result: SpawnSyncReturns<string>): string[] | undefined {
   if (result.error !== undefined || result.stderr.trim().length > 0) {
     return undefined;
   }

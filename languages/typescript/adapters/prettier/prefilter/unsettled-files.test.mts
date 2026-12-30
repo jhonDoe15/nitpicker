@@ -3,7 +3,6 @@ import { check, type Options } from 'prettier';
 import { describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
-import { argumentSlices } from './argument-slices.mts';
 import { unsettledFiles } from './unsettled-files.mts';
 
 const project = scratchTrees('nitpicker-prettier-prefilter-');
@@ -17,6 +16,7 @@ function unsettled(files: Readonly<Record<string, string>>, config = POLICY) {
     projectRoot,
     liveProjectRoot: PACKAGE_ROOT,
     configPath: path.join(projectRoot, CONFIG),
+    environment: process.env,
     files: Object.keys(files).filter((file) => !path.basename(file).startsWith('.')),
   });
 }
@@ -32,6 +32,7 @@ async function rejectedByPrettier(files: Readonly<Record<string, string>>): Prom
 }
 
 const FORMATTED = "const a = { b: 'c' };\n";
+const NEGATED = `if (\n  !(\n    ${'a'.repeat(50)} &&\n    ${'b'.repeat(50)}\n  )\n) {\n  c();\n}\n`;
 const scripts = {
   'formatted.ts': FORMATTED,
   'ignored.ts': 'const a  = 1\n',
@@ -43,6 +44,7 @@ const scripts = {
   'html.ts': 'const h = html`<div   class="x"><p>a</p></div>`;\n',
   'no-last-line.ts': 'const a = 1;',
   'windows.ts': 'const a = 1;\r\n',
+  'negated.ts': NEGATED,
   'quotes.mts': 'const a = "b";\n',
   'commas.cts': 'f(a,b);\n',
   'short-union.ts':
@@ -54,7 +56,7 @@ const scripts = {
   'class-element.tsx': 'class K {\n  x = <p id="x" />;\n}\n',
 };
 
-describe('the files oxfmt leaves to Prettier', () => {
+describe('the files left to Prettier', () => {
   it('hold every script that Prettier would change', async () => {
     const listed = unsettled({
       ...scripts,
@@ -65,7 +67,7 @@ describe('the files oxfmt leaves to Prettier', () => {
     });
     const rejected = await rejectedByPrettier(scripts);
 
-    expect(rejected).toHaveLength(16);
+    expect(rejected).toHaveLength(17);
     expect(rejected.filter((file) => listed?.includes(file) !== true)).toEqual([]);
     expect(listed).not.toContain('formatted.ts');
     expect(listed).not.toContain('long-union.ts');
@@ -81,6 +83,10 @@ describe('the files oxfmt leaves to Prettier', () => {
     expect(listed).toEqual(['b.yaml', 'package-lock.json']);
   });
 
+  it('hold a script that does not parse', () => {
+    expect(unsettled({ 'a.ts': 'const = ;\n', 'b.ts': FORMATTED })).toEqual(['a.ts']);
+  });
+
   it('hold JSON only when Prettier would change it', () => {
     const files = {
       'a.json': '{ "a": 1 }\n',
@@ -93,21 +99,9 @@ describe('the files oxfmt leaves to Prettier', () => {
   });
 
   it.each([
-    ['a script does not parse', { 'a.ts': 'const = ;\n' }, POLICY],
-    [
-      'the policy has an option oxfmt may read in another way',
-      { 'a.ts': FORMATTED },
-      '{"plugins":[]}',
-    ],
+    ['the policy has an option the engine may not know', { 'a.ts': FORMATTED }, '{"plugins":[]}'],
     ['a file name reads as an option', { '-a.ts': FORMATTED }, POLICY],
   ])('are not known when %s', (_name, files, config) => {
     expect(unsettled(files, config)).toBeUndefined();
-  });
-});
-
-describe('the file lists of one oxfmt call', () => {
-  it('stay below the size limit and keep every file', () => {
-    expect(argumentSlices(['aaa', 'bbb', 'ccc'], 8)).toEqual([['aaa', 'bbb'], ['ccc']]);
-    expect(argumentSlices([])).toEqual([]);
   });
 });
