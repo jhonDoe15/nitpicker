@@ -52,6 +52,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Let oxfmt settle scripts and give Prettier only what may differ                                              | Prettier files 111 to 46                                                                                       |
 | Correct the memory estimates that decide which checks may overlap                                            | checks run side by side instead of one after another                                                           |
 | Start the lint engine before its questions are known                                                         | it opens the project while the plan is still being made                                                        |
+| Build the rule reference's ESLint inventory in one child process                                             | a cold build 11 to 7 CPU s, same files; wall time unchanged; fresh clones and CI only                          |
 
 ## What did not work or was dropped
 
@@ -67,6 +68,13 @@ The biggest savings came from work nobody needed, not from faster code.
 | Port Prettier's YAML and remaining JSON handling                   | Not worth it for about 1.2 CPU s                                                                                                                           |
 | Update jscpd from 5.0.16 to 5.5.0 while linking it                 | Ruled out. It changes findings, here from 3 to 21. The crates of 5.0.16 are linked instead                                                                 |
 | Link oxlint 1.88 into the engine                                   | Dropped. Saves about 0.1 CPU s per call for about 90 more crates and 15 MB. Version 1.98 also loses 26 and adds 102 of about 15,700 findings on other code |
+| Cut the largest structure command (`typescript-runner`)            | Dropped. 13.6 of 23 CPU s, about 45 % of it typed checks, no large waste. No symbols ahead: no gain. Facts in memory: 0.5 s at most                        |
+| Give structure's memory back once its engine call has ended        | Not done. The check ends about 1 s after its engine call since the structure checks became one call                                                        |
+| Lower what the small checks reserve                                | Not done. No gain measured here, and on other projects some of them use close to what they reserve                                                         |
+| Load fewer modules at start                                        | Not done. The shipped build imports the main program's 885 modules in about 0.2 s, so dropping the 250 unused ones would save about 0.05 s                 |
+| Hash the configuration in a worker                                 | Not done. The hash costs 0.1 to 0.2 s, and starting a worker takes back part of that                                                                       |
+| Make convention checks cheaper by reusing each file's code lines   | Not done. About 0.1 of the 1.1 s that convention detection takes here                                                                                      |
+| Parse each file once in the copied-code step                       | Not done. All 23,207 TypeScript files here parse in 0.21 s on one core, so it saves 0.1 CPU s at most                                                      |
 
 ## What rounds five to seven showed
 
@@ -82,8 +90,8 @@ The biggest savings came from work nobody needed, not from faster code.
 | Structure checks of TypeScript read and parse each file once               | 113 to 98 G for eleven former engine calls, which are now one                                                                                                                                      |
 
 Two bugs came to light on the way: a hanging check crashed its host on Node 26 instead of stopping at its deadline
-(fixed), and the cache key of findings does not hold the engine, so a rebuilt engine of the same version can reuse old
-findings (open).
+(fixed), and the cache key of findings did not hold the engine, so a rebuilt engine of the same version could reuse old
+findings (fixed: the key holds a build id the engine reports).
 
 ## Unfinished work
 
@@ -102,8 +110,6 @@ and languages, not only this repository.
 
 | Area        | Idea                                                                            | Evidence                                                                                             |
 | ----------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Memory      | Structure gives its memory back once its engine call has ended                  | 2.1 GB for the last 27 s, counted                                                                    |
-| Memory      | Measure what the small checks reserve on several projects                       | eight reserve 6.4 GB together, no process used more than 0.7 GB, counted here only                   |
 | Memory      | Estimates for Java, Kotlin, Rust, Go and Python checks                          | they reserve nothing today                                                                           |
 | Memory      | Less memory per type checker                                                    | 1.8 GB at its peak, counted; what fills it is unknown                                                |
 | Unused code | Index exclude patterns by their first folder                                    | the crawl is 8.2 of 22.8 G, sampled                                                                  |
@@ -112,19 +118,16 @@ and languages, not only this repository.
 | Lint        | Ask questions about single reports in a smaller program                         | 4.5 to 5.3 CPU s, 2.7 s of them in sequence, counted                                                 |
 | Lint        | One oxlint process instead of two                                               | 1.3 CPU s, counted                                                                                   |
 | Lint        | Profile the Node runner, the largest Node process left                          | 30.7 G, counted                                                                                      |
-| Start       | Load fewer modules: 975 of our own, about 250 for commands the run does not use | 1.65 s, counted on a busy machine                                                                    |
-| Start       | Cheaper convention checks, configuration hash in a worker                       | 2.0 s and 1.0 s, counted on a busy machine                                                           |
+| Start       | Load fewer modules: 975 of our own, about 250 for commands the run does not use | Measured again and not done, see the dropped attempts above                                          |
+| Start       | Cheaper convention checks, configuration hash in a worker                       | Measured again and not done, see the dropped attempts above                                          |
 | Git         | The cheap file listing also for diffs and runs of many packages                 | guess                                                                                                |
 | Node        | Share a host between the 14 Node processes                                      | not split up yet                                                                                     |
 | End of run  | Start the search for loaded packages and Knip earlier                           | both run alone at the end                                                                            |
-| Fresh clone | Build the rule reference in one process instead of five                         | 47 G, about 20 CPU s, counted. Clones and CI only, the package ships it                              |
 | Rust        | `no-unused-public-item` reads every file once per root                          | read in the code                                                                                     |
 | Python      | The rule script stays at three worker processes on any machine                  | read in the code                                                                                     |
 | Structure   | One pass over the files for Rust, as TypeScript has now                         | about six calls parse the same files; the first three cost 31, 50 and 84 G on 864,000 lines, counted |
 | Structure   | One pass over the files for Java                                                | 21, 34 and 13 G on 10,093 test files, counted; about 10 G per saved parse, estimated                 |
-| Structure   | Split the largest structure command by part                                     | 64.5 G, counted; what is in it is unknown                                                            |
 | Structure   | Judge near duplicates in the engine for all languages                           | guess                                                                                                |
-| Cache       | Put the engine into the cache key of findings                                   | a hash of the engine costs 0.65 CPU s per process, counted; a build id would be cheaper              |
 
 ## Where the work of a full run is now
 
