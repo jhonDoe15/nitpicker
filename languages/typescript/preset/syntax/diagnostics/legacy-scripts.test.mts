@@ -9,7 +9,6 @@ import { blockingParseDiagnostics } from './legacy-scripts.mts';
 const ts = typescriptApi();
 const LEGACY_SCRIPT =
   "var fs = require('fs');\n\nfunction makeExecutable(path) {\n  fs.chmodSync(path, 0755);\n}\n";
-const policyRoot = path.resolve(import.meta.dirname, '../../../../..');
 
 function codes(filename: string, source: string): number[] {
   const file = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
@@ -34,7 +33,7 @@ describe('legacy script syntax', () => {
       mkdirSync(path.join(root, 'src/main'), { recursive: true });
       writeFileSync(path.join(root, 'src/main/mode.js'), LEGACY_SCRIPT);
       writeFileSync(path.join(root, 'src/main/broken.ts'), 'export function (\n');
-      const signals = await collectSignals(root, policyRoot);
+      const signals = await collectSignals(root);
       expect(signals).toEqual([
         {
           file: 'src/main/broken.ts',

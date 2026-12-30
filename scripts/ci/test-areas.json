@@ -429,13 +429,6 @@
       "reason": "Code under test held in a string literal; the test runs no import."
     },
     {
-      "file": "languages/typescript/preset/coding-standards/lint/policy-lint.mts",
-      "kind": "repo-files",
-      "calls": ["import(pathToFileURL(policyConfigPath(policyRoot)).href)"],
-      "loads": ["languages/typescript/preset/eslint-config/policies/coding-standards.config.m?s"],
-      "reason": "Loads POLICY_CONFIG under the policy root."
-    },
-    {
       "file": "languages/typescript/preset/defaults/vitest.quality.config.ts",
       "kind": "package",
       "calls": ["import(pathToFileURL(path.join(viteRoot, 'dist/node/index.js')).href)"],

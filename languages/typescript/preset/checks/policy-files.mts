@@ -26,7 +26,6 @@ export const POLICY_FILES = [
   JAVASCRIPT_PRESET_FILE,
   'languages/javascript/preset/eslint-dialect.mjs',
   'languages/typescript/preset/eslint-config/exceptions.mjs',
-  'languages/typescript/preset/eslint-config/policies/error-wrapping-policy.mjs',
   'languages/typescript/preset/eslint-config/policy/naming/naming-convention.mjs',
   'languages/typescript/preset/eslint-config/policy/production-policy.mjs',
   'languages/typescript/preset/eslint-config/policy/security-facts.mjs',

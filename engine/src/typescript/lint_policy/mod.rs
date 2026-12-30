@@ -21,6 +21,8 @@ use template::Values;
 use template::condition::holds;
 
 const POLICY: &str = include_str!("policy.json");
+/// The few rules of the coding-standards check, which no comment turns off.
+const CODING_STANDARDS: &str = include_str!("coding-standards.json");
 /// The tsconfig file of the preset, which the typed entries name.
 const TSCONFIG: &str = "tsconfig.quality.json";
 
@@ -29,16 +31,24 @@ const TSCONFIG: &str = "tsconfig.quality.json";
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Asked {
     policy: Option<PathBuf>,
+    #[serde(default)]
     values: Ordered<Json>,
     exceptions: Vec<Lifted>,
+    #[serde(default)]
     emits_decorator_metadata: bool,
+    /// Whether it is about the coding-standards check instead of the lint. That needs no values from Node.
+    #[serde(default)]
+    coding_standards: bool,
 }
 
 #[derive(Deserialize)]
 struct Policy {
+    #[serde(default)]
     lists: Ordered<Json>,
+    #[serde(default)]
     globals: Ordered<Ordered<Json>>,
     /// The conditions whose rules an exception may name in a project without them.
+    #[serde(default)]
     scopes: Vec<String>,
     entries: Vec<Written>,
 }
@@ -86,6 +96,13 @@ struct Entry {
     no_inline_config: Option<bool>,
     projects: Option<[&'static str; 1]>,
     tsconfig_root: Option<&'static str>,
+}
+
+impl Entry {
+    /// Whether it can be for a file at all: one with an empty list of files is for none.
+    fn takes_files(&self) -> bool {
+        self.scope.files.as_ref().is_none_or(|files| !files.is_empty())
+    }
 }
 
 #[derive(Serialize)]
@@ -189,9 +206,27 @@ fn unread(problem: serde_json::Error) -> String {
     format!("the lint policy of the engine does not read: {problem}")
 }
 
+/// The coding standards of a project: the entries, then its exceptions for their rules.
+fn standards_of(root: &Path, asked: Asked) -> Result<Config, String> {
+    let policy: Policy = serde_json::from_str(CODING_STANDARDS).map_err(unread)?;
+    let project = values::project(root, asked.policy.as_deref())?;
+    let mut entries = policy.entries(&project.values)?;
+    entries.extend(exceptions::of_rules(asked.exceptions, &entries));
+    entries.retain(Entry::takes_files);
+    Ok(Config {
+        entries,
+        accepted: Ordered::default(),
+        rules: rules_for(None).map_err(unread)?,
+        metadata_projects: Vec::new(),
+    })
+}
+
 fn config_of(root: &Path, asked: &str) -> Result<Config, String> {
     let bad = |problem: serde_json::Error| format!("the engine is older than this nitpicker: bad request: {problem}");
     let asked: Asked = serde_json::from_str(asked).map_err(bad)?;
+    if asked.coding_standards {
+        return standards_of(root, asked);
+    }
     let policy: Policy = serde_json::from_str(POLICY).map_err(unread)?;
     let project = values::project(root, asked.policy.as_deref())?;
     let rules = rules_for(project.runner.as_deref()).map_err(unread)?;
@@ -208,7 +243,7 @@ fn config_of(root: &Path, asked: &str) -> Result<Config, String> {
     let scopes = policy.scopes(&values)?;
     let lifted = scopes.lifted(asked.exceptions, &entries, known)?;
     entries.extend(lifted);
-    entries.retain(|entry| entry.scope.files.as_ref().is_none_or(|files| !files.is_empty()));
+    entries.retain(Entry::takes_files);
     Ok(Config {
         entries,
         accepted: Ordered::default(),

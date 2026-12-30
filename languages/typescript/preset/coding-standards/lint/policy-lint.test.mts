@@ -6,8 +6,6 @@ import { withEngineNotices } from '../../../../../shared/engine/notices/notice-s
 import { headPolicyEnvironment } from '../../../../../shared/head-policy.mts';
 import { lintPolicy } from './policy-lint.mts';
 
-const policyRoot = path.resolve(import.meta.dirname, '../../../../..');
-
 const WRAPPED =
   "try { return read(); } catch (error) { throw new Error('failed: ' + String(error)); }";
 
@@ -50,7 +48,6 @@ type Project = { readonly root: string; readonly files: readonly string[] };
 async function reported({ root, files }: Project, environment: NodeJS.ProcessEnv = process.env) {
   const results = await lintPolicy({
     root,
-    policyRoot,
     files,
     environment,
   });
@@ -121,9 +118,7 @@ describe('coding-standards policy lint', () => {
   });
 
   it('lints nothing for a project without code files', async () => {
-    expect(await lintPolicy({ root: policyRoot, policyRoot, files: [], environment: {} })).toEqual(
-      [],
-    );
+    expect(await lintPolicy({ root: '/nowhere', files: [], environment: {} })).toEqual([]);
   });
 });
 

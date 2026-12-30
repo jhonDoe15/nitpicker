@@ -184,16 +184,21 @@ describe('package-owned child configs', () => {
       policy,
       selectFilesAndIgnores,
     );
-    expect(sortedUnique(config[0]?.ignores ?? [])).toEqual([
+    const ignores = config.flatMap((entry) =>
+      entry.files === undefined ? (entry.ignores ?? []) : [],
+    );
+    expect(sortedUnique(ignores)).toEqual([
       '**/*.test/{actual,expected}.*',
       '**/*.{actual,expected}.*',
       '**/*.{bundle,min}.{js,cjs,mjs}',
       '**/__fixtures__/**/*',
       '**/__testfixtures__/**/*',
       '**/fixtures/**/*',
+      '**/node_modules/',
       '**/node_modules/**',
       '**/test-cases/**/*',
       '**/testdata/**/*',
+      '.git/',
       'build/**',
       'coverage/**',
       'dist/**',

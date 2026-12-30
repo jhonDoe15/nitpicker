@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { collectSignals, compareSignals, readLegacyInventory } from './check.mts';
 
-const policyRoot = path.resolve(import.meta.dirname, '../../../..');
 const legacy = { file: 'src/main/legacy.ts', rule: 'internal-mock', source: 'vi.mock(helper)' };
 describe('coding standards gate', () => {
   it('runs the actual configured rules against a new module and accepts its repaired behavior', async () => {
@@ -20,7 +19,7 @@ describe('coding standards gate', () => {
         subject,
         "import { vi, it } from 'vitest'; vi.mock('../helper.js'); it('polls', async () => { vi.useFakeTimers(); await vi.waitFor(() => {}); });",
       );
-      const signals = await collectSignals(root, policyRoot);
+      const signals = await collectSignals(root);
       expect(signals.map((item) => item.rule).sort()).toEqual([
         'nitpicker/no-internal-module-mocks',
         'nitpicker/no-wait-for-with-fake-timers',
@@ -30,7 +29,7 @@ describe('coding standards gate', () => {
         subject,
         "import { vi, it, expect } from 'vitest'; import { value } from '../helper.js'; it('completes', async () => { vi.useFakeTimers(); await vi.advanceTimersByTimeAsync(1); expect(value).toBe(1); });",
       );
-      expect(await collectSignals(root, policyRoot)).toEqual([]);
+      expect(await collectSignals(root)).toEqual([]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

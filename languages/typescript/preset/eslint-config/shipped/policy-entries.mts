@@ -70,11 +70,12 @@ function eslintEntry(entry: PolicyEntry, plugins: Plugins, folder: string): Lint
 export async function policyEntries(
   root: string,
   { environment, folder }: { readonly environment: Environment; readonly folder: string },
+  asked: (root: string, environment: Environment) => Promise<string> | string = policyRequest,
 ): Promise<Linter.Config[]> {
   const answer = await engineAnswer(environment, {
     command: 'typescript-lint-policy',
     about: root,
-    told: await policyRequest(root, environment),
+    told: await asked(root, environment),
   });
   if (!Array.isArray(answer) || !answer.every(isPolicyEntry)) {
     throw new TypeError('The engine did not answer with the entries of the lint policy');

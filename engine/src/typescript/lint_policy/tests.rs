@@ -207,3 +207,19 @@ fn a_project_without_a_policy_file_gets_the_entries_of_its_test_runner() {
     let unknown = super::entries(Path::new("/nowhere"), &asked.replace("vitest", "ava"));
     assert_eq!(unknown.err().as_deref(), Some("Unknown test runner: ava"));
 }
+
+#[test]
+fn the_coding_standards_follow_the_layout_and_only_their_own_exceptions() {
+    let asked = r#"{"codingStandards":true,"exceptions":[
+        {"rule":"nitpicker/preserve-error-cause","paths":["src/old.ts"]},{"rule":"eqeqeq","paths":["src/a.ts"]}]}"#;
+    let entries = super::entries(Path::new("/nowhere"), asked).expect("they fit every project");
+    let found: Vec<serde_json::Value> = serde_json::from_str(&entries).expect("JSON");
+    let last = found.last().expect("an entry");
+    assert_eq!(last["scope"]["files"], serde_json::json!(["src/old.ts"]));
+    assert_eq!(
+        last["rules"],
+        serde_json::json!({"nitpicker/preserve-error-cause":"off"})
+    );
+    assert_eq!(found.len(), 6, "{entries}");
+    assert!(!entries.contains("...$") && !entries.contains("eqeqeq"));
+}

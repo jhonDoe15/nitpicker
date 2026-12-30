@@ -148,6 +148,9 @@ config from Node. `typescript-lint-policy` answers with the same entries for ESL
 - `scopes` names the conditions whose rules an exception may name in a project without them, such as a React rule
 - `rules.generated.json` holds the message texts of each rule and whether it needs types
 
+`coding-standards.json` holds the entries of the `coding-standards` check in the same form. A request with
+`"codingStandards": true` asks about them. They need no value from Node, only the globs of the project's layout.
+
 The values come from the project's policy file, `package.json` and layout (`values/`). `policy-request.mts` adds what only
 Node works out so far, such as the installed React version, setup files and HTTP clients with a timeout for the project.
 
