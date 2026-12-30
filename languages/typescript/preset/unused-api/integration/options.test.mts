@@ -186,23 +186,17 @@ describe('a project whose config sets baseUrl', () => {
     include: ['src'],
   });
   const FILES = {
+    'tsconfig.json': CONFIG,
     'src/api.ts': 'export function show(options: { a?: string; b?: string }) { return options; }\n',
     'src/app.ts': "import { show } from 'src/api';\nexport const shown = show({ a: '1' });\n",
   };
 
-  it('resolves imports through baseUrl, which only the compiler in this process still does', () => {
-    const root = createProject(FILES);
-    try {
-      expect(summarize(analyzeProject(root, {}, { configSource: CONFIG }))).toEqual([
-        'unused-option src/api.ts show.b',
-      ]);
-    } finally {
-      removeProject(root);
-    }
+  it('resolves imports through baseUrl, which TypeScript 7 itself no longer does', () => {
+    expect(summarize(analyzeFiles(FILES))).toEqual(['unused-option src/api.ts show.b']);
   });
 });
 
-describe('sources the two compilers read differently', () => {
+describe('sources that TypeScript 6 and 7 read differently', () => {
   const lines = (files: Readonly<Record<string, string>>) =>
     analyzeFiles(files).map(
       ({ symbol, location }) => `${String(symbol)}:${String(location?.line)}`,

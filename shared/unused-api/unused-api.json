@@ -1,0 +1,18 @@
+{
+  "unusedProp": {
+    "rule": "unused-prop",
+    "found": "Prop {name} is never passed. ⟦Remove it, or pass it from a real caller ({scope}).⟧"
+  },
+  "unreadProp": {
+    "rule": "unused-prop",
+    "found": "No code in `{component}` reads the prop `{prop}`, but callers pass it. ⟦Remove it from the props type and from the callers, or use it.⟧"
+  },
+  "unusedOption": {
+    "rule": "unused-option",
+    "found": "Option {name} is never set. ⟦Remove it, or set it from a real call ({scope}).⟧"
+  },
+  "scopes": {
+    "private": "tests and stories do not count",
+    "published": "tests, stories and examples of this package count"
+  }
+}

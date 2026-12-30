@@ -128,7 +128,7 @@ it('records the TypeScript version imported by structure instead of the consumer
   });
   const structureModule = path.join(
     PACKAGE_ROOT,
-    'languages/typescript/preset/unused-api/analyze.mjs',
+    'languages/typescript/preset/unused-api/findings.mjs',
   );
   const structureRequire = createRequire(structureModule);
   const importedTypeScriptVersion = fieldOf(

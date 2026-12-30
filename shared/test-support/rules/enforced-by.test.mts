@@ -161,8 +161,8 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'skipped-request-validation': HANDLERS_READ_ONLY_IN_TYPESCRIPT,
     'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
     'unused-prop': {
-      file: 'languages/typescript/preset/unused-api/analyze.mts',
-      evidence: /!layout\.javascript\s*&&\s*isReactProject/u,
+      file: 'engine/src/typescript/structure/typed/mod.rs',
+      evidence: /!project\.layout\.javascript\s*&&\s*uses_react/u,
     },
     'javascript-in-typescript-project': {
       file: 'engine/src/typescript/structure/limits/sizes.rs',

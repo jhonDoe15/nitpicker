@@ -23,7 +23,7 @@ export function isJavascriptFile(file: string): boolean {
   return JAVASCRIPT_EXTENSIONS.has(path.extname(file));
 }
 
-export function isAnalyzedFile(file: string, layout: ContextLayout): boolean {
+function isAnalyzedFile(file: string, layout: ContextLayout): boolean {
   return isTypeScriptFile(file) || (layout.javascript && isJavascriptFile(file));
 }
 
@@ -36,11 +36,11 @@ function isSupportPath(relative: string, layout: ContextLayout): boolean {
   );
 }
 
-export function isGenerated(sourceFile: TypeScript.SourceFile): boolean {
+function isGenerated(sourceFile: TypeScript.SourceFile): boolean {
   return GENERATED_MARKER.test(sourceFile.text.slice(0, HEADER_LENGTH));
 }
 
-export function fileEntry({
+function fileEntry({
   fileName,
   projectRoot,
   packagesInfo,
@@ -61,10 +61,7 @@ export function fileEntry({
   };
 }
 
-export function isOwnablePath(
-  entry: FileInfo | undefined,
-  layout: ContextLayout,
-): entry is FileInfo {
+function isOwnablePath(entry: FileInfo | undefined, layout: ContextLayout): entry is FileInfo {
   return (
     entry !== undefined &&
     entry.insideProject &&

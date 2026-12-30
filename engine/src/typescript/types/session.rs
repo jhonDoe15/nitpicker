@@ -5,6 +5,7 @@ mod signatures;
 use super::ahead::likely_nodes;
 use super::compiler;
 use super::direct::{Answer, Made};
+use super::forgotten::is_forgotten;
 use super::kept_types::Kept;
 use super::nodes::{NodeTable, parse_handle};
 use super::server::{Project, Server, Symbol, Type};
@@ -105,6 +106,16 @@ fn tsconfig_folder(tsconfig: &str) -> Result<String, String> {
         .ok_or_else(|| "the tsconfig has no folder".to_string())
 }
 
+/// What the config has at the place of a problem, which is a word on one line.
+fn written_at(problem: &serde_json::Value) -> String {
+    let at = |place: &str| usize::try_from(problem[place]["character"].as_u64()?).ok();
+    let line = problem["sourceLines"][0]["text"].as_str().unwrap_or_default();
+    let units: Vec<u16> = line.encode_utf16().collect();
+    let written = at("startPosition").zip(at("endPosition"));
+    let units = written.and_then(|(start, end)| units.get(start..end));
+    String::from_utf16_lossy(units.unwrap_or_default())
+}
+
 /// Opens the project and checks its options: the project, the tsconfig's folder and the program's files.
 fn load(server: &mut Server, tsconfig: &str) -> Result<(Project, String, Vec<String>), String> {
     let absolute = std::path::absolute(tsconfig).map_err(|error| format!("{tsconfig}: {error}"))?;
@@ -118,7 +129,11 @@ fn load(server: &mut Server, tsconfig: &str) -> Result<(Project, String, Vec<Str
     }
     let project = server.open(&tsconfig)?;
     let problems = server.raw(&project, "getConfigFileParsingDiagnostics", serde_json::json!({}))?;
-    if let Some(first) = problems.as_array().and_then(|problems| problems.first()) {
+    let is_real = |problem: &&serde_json::Value| {
+        let text = problem["text"].as_str().unwrap_or_default();
+        !is_forgotten(problem["code"].as_i64().unwrap_or_default(), text, &written_at(problem))
+    };
+    if let Some(first) = problems.as_array().and_then(|problems| problems.iter().find(is_real)) {
         return Err(format!(
             "{tsconfig} has configuration errors: {}",
             first["text"].as_str().unwrap_or("unknown")

@@ -11,7 +11,6 @@ import {
 import { globMatcher } from '../../layout.mts';
 import { isPackageReportFolder } from '../../layout/code-files/report-folders.mts';
 import { pnpmPackagePatterns } from './pnpm-workspace.mts';
-import { sharedWithin } from '../inputs/shared-inputs.mts';
 import type { PackagesInfo, ProgramLayout, PublishableEntry } from './workspace-types.mts';
 import { matchesPathGlob } from '../../../../../shared/paths/path-glob/path-glob.mts';
 
@@ -120,7 +119,7 @@ function packageLookup(
   };
 }
 
-function workspacePackages(projectRoot: string, layout: PackageLayout): PackagesInfo {
+export function loadPackages(projectRoot: string, layout: PackageLayout): PackagesInfo {
   const root = workspaceRootOf(projectRoot);
   const members = root === undefined ? [] : memberDirectories(root, layout);
   const directories = [
@@ -132,6 +131,3 @@ function workspacePackages(projectRoot: string, layout: PackageLayout): Packages
   const longestFirst = packages.toSorted((left, right) => right.dir.length - left.dir.length);
   return { packages, packageOf: packageLookup(longestFirst) };
 }
-
-export const loadPackages: (projectRoot: string, layout: PackageLayout) => PackagesInfo =
-  sharedWithin(workspacePackages, (projectRoot, layout) => [projectRoot, layout]);

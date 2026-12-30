@@ -60,6 +60,8 @@ pub struct Project {
     pub root: PathBuf,
     /// The project the checkout was made from, which findings and settings name.
     pub live_root: PathBuf,
+    /// The folder of the request, for what a runner hands to another process.
+    pub work: PathBuf,
     live: Option<Box<Project>>,
     pub policy: Arc<Policy>,
     pub layout: Arc<Layout>,
@@ -94,6 +96,7 @@ impl Project {
             layout: Arc::new(Layout::resolve(&policy, &request.project_root)?),
             root: request.project_root,
             live_root: request.live_project_root,
+            work: request.files.parent().map(Path::to_path_buf).unwrap_or_default(),
             live: None,
             policy: Arc::new(policy),
             files: Vec::new(),
@@ -122,6 +125,7 @@ impl Project {
         Ok(Project {
             root: root.to_path_buf(),
             live_root: self.live_root.clone(),
+            work: self.work.clone(),
             live: None,
             policy: self.policy.clone(),
             layout: self.layout.clone(),

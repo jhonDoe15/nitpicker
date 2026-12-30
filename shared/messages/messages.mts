@@ -1,4 +1,5 @@
 import LIMITS from '../limits/limits.json' with { type: 'json' };
+import UNUSED_API from '../unused-api/unused-api.json' with { type: 'json' };
 import { sizeTexts } from '../project-rules/size-rules.mts';
 import { sourceRuleMessages } from '../project-rules/source-rules.mts';
 import { textOf } from '../values/readers.mts';
@@ -25,13 +26,15 @@ export function allowedForm(text: string): string {
   return `${ALLOWED_OPEN}${text}${ALLOWED_CLOSE}`;
 }
 
-export const NESTING_FIX = [...functions.maxControlNesting.found.matchAll(ALLOWED_SPAN)]
-  .map(([, text = '']) => text)
-  .join('');
+function allowedTextOf(message: string): string {
+  return [...message.matchAll(ALLOWED_SPAN)].map(([, text = '']) => text).join('');
+}
 
-export const UNUSED_OPTION_FIX = 'Remove it, or set it from a real call ({scope}).';
+export const NESTING_FIX: string = allowedTextOf(functions.maxControlNesting.found);
 
-export const UNUSED_OPTION_TEXT = `Option {name} is never set. ${allowedForm(UNUSED_OPTION_FIX)}`;
+export const UNUSED_OPTION_FIX: string = allowedTextOf(UNUSED_API.unusedOption.found);
+
+export const UNUSED_OPTION_TEXT: string = UNUSED_API.unusedOption.found;
 
 const SHARED_IMPORTS_FEATURE_FORM =
   'Move what it needs into a shared root, pass it in from the composition root, or move {importer} into {feature}.';
@@ -47,8 +50,8 @@ export const BASE_MESSAGES = {
   crapCoverageUnknownJava: `{name} has unknown coverage and no CRAP score: JaCoCo has no data for it, so no test runs it or it is annotated @Generated. ${allowedForm('Add a test that calls it, and remove @Generated from hand-written code.')}`,
   crapCoverageUnknownPlain: `{name} has unknown coverage and no CRAP score: no test runs it. ${allowedForm('Add a test that calls it.')}`,
   changedBranchCoverage: 'Branch coverage is {percent}%; minimum is {minimum}%',
-  unusedProp: `Prop {name} is never passed. ${allowedForm('Remove it, or pass it from a real caller ({scope}).')} ${EXCEPTION_HINT}`,
-  unreadProp: `No code in \`{component}\` reads the prop \`{prop}\`, but callers pass it. ${allowedForm('Remove it from the props type and from the callers, or use it.')} ${EXCEPTION_HINT}`,
+  unusedProp: `${UNUSED_API.unusedProp.found} ${EXCEPTION_HINT}`,
+  unreadProp: `${UNUSED_API.unreadProp.found} ${EXCEPTION_HINT}`,
   unusedOption: `${UNUSED_OPTION_TEXT} ${EXCEPTION_HINT}`,
   testOnlyExport: `Export {name} is only imported by tests. ${allowedForm('Remove `export`, or import it from production code.')} ${EXCEPTION_HINT}`,
   testOnlyReexport: `Export {name} is only imported by tests, and {reexporter} re-exports it, which is not a use. ${allowedForm('Remove the re-export and `export`, or import it from production code. If a host or tool loads {reexporter} instead of importing it, list it in "layout.entryPoints".')} ${EXCEPTION_HINT}`,

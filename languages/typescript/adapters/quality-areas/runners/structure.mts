@@ -2,10 +2,11 @@ import { baselinePathsOf } from '../../../../../shared/rules/facts/baseline.mts'
 import { structureFindings } from '../../../preset/structure/structure-findings.mts';
 import type { Finding } from '../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../typed/area-types.mts';
-import { runTypedStructure } from './program/typed-structure.mts';
+import { withTypedFacts } from './program/typed-facts.mts';
 
-export async function runStructure(options: QualityAreaOptions): Promise<Finding[]> {
-  const typed = await runTypedStructure(options);
-  const request = { ...options, baselinePaths: baselinePathsOf(options) };
-  return [...structureFindings(request, options.environment), ...typed];
+export function runStructure(options: QualityAreaOptions): Finding[] {
+  const baselinePaths = baselinePathsOf(options);
+  return withTypedFacts(options, (typed) =>
+    structureFindings({ ...options, baselinePaths, typed }, options.environment),
+  );
 }

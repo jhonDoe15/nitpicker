@@ -249,13 +249,6 @@ const CALLABLES = [
   },
 ];
 
-const MODULES = [
-  { file: 'src/cart.ts', role: 'production' },
-  { file: 'src/priced.ts', role: 'production' },
-  { file: 'src/state.ts', role: 'production' },
-  { file: 'src/status.ts', role: 'production' },
-];
-
 describe('the types of a fixture project', () => {
   let facts: ProjectFacts;
 
@@ -267,16 +260,6 @@ describe('the types of a fixture project', () => {
     expect(() => {
       validateFacts(facts);
     }).not.toThrow();
-  });
-
-  it('lists the production modules', () => {
-    expect(facts.modules).toEqual(MODULES);
-  });
-
-  it('publishes nothing of a private project', () => {
-    expect(
-      [...facts.types, ...facts.callables].filter(({ published }) => published !== undefined),
-    ).toEqual([]);
   });
 
   it.each(TYPES)('describes the type $id', (expected) => {

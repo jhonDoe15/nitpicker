@@ -119,7 +119,6 @@ fn run(command: &str, rest: &[String]) {
         "typescript-import-extract" => typescript::imports::run(rest),
         "typescript-import-graph" => typescript::import_graph::run(rest),
         "typescript-import-scan" => typescript::import_scan::run(rest),
-        "typescript-sibling-files" => typescript::sibling_files::run(rest),
         "typescript-typed" => cli::typescript::typed(rest),
         "typescript-typed-serve" => cli::typescript::typed_serve(rest),
         "cpd" => java::cpd::run(rest),

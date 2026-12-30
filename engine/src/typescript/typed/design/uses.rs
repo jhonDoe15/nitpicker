@@ -13,7 +13,7 @@ use super::types::entry_of_symbol;
 use super::{At, Cx, Found};
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::kind as K;
-use crate::typescript::types::tables::type_flags;
+use crate::typescript::types::tables::{symbol_flags, type_flags};
 use serde_json::{Value, json};
 use std::rc::Rc;
 
@@ -599,6 +599,20 @@ struct ReadValue {
     line: u32,
 }
 
+/// Whether an access names a method. Its answer is computed, so a condition on it reads no state, even when a
+/// field of another type has the same name.
+fn is_method(cx: &mut Cx, scope: &Scope, access: u32) -> Found<bool> {
+    let table = cx.table(scope.file);
+    if table.kind(access) != K::PROPERTY_ACCESS_EXPRESSION {
+        return Ok(false);
+    }
+    let Some(node) = name_of(&table, access) else {
+        return Ok(false);
+    };
+    let symbol = cx.symbol(At { file: scope.file, node })?;
+    Ok(symbol.is_some_and(|symbol| symbol.flags & symbol_flags::METHOD != 0))
+}
+
 fn read_of(cx: &mut Cx, scope: &Scope, node: u32) -> Found<Option<(Key, String, String, bool, u32)>> {
     let table = cx.table(scope.file);
     let t = &*table;
@@ -670,7 +684,7 @@ fn read_of(cx: &mut Cx, scope: &Scope, node: u32) -> Found<Option<(Key, String, 
     let Some(entry) = entry.filter(|entry| matches!(cx.registry.entries[*entry].kind, "class" | "data")) else {
         return Ok(None);
     };
-    let decided = is_decided(t, node) && !is_asked_collaborator(cx, scope, node)?;
+    let decided = is_decided(t, node) && !is_method(cx, scope, node)? && !is_asked_collaborator(cx, scope, node)?;
     Ok(Some((
         key,
         cx.registry.entries[entry].id.clone(),

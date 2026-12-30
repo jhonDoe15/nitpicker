@@ -49,12 +49,9 @@ function argumentsOfLastCall(): string[] {
   return Array.isArray(parsed) ? parsed.map(String) : [];
 }
 
-function run(
-  extra: Record<string, string> = {},
-  project: string | ((folder: string) => string) = 'p.json',
-) {
+function run(extra: Record<string, string> = {}) {
   return runTypedChecks({
-    project,
+    project: 'p.json',
     checks: ['one'],
     inputs: { one: { value: 1 } },
     environment: { NITPICKER_ENGINE: stub, TSRS_BINARY: path.join(folder, 'no-tsrs'), ...extra },
@@ -77,13 +74,6 @@ describe('typed checks through the engine', () => {
       'p.json',
     ]);
     expect(argumentsOfLastCall().includes('--server')).toBe(false);
-  });
-
-  it('asks a project written by a function for its config path', () => {
-    engine({ out: ANSWER });
-    run({}, (directory) => path.join(directory, 'tsconfig.json'));
-
-    expect(argumentsOfLastCall()[4]?.endsWith('tsconfig.json')).toBe(true);
   });
 
   it.each(['', 'off'])('does not use a shared server set to %j', (address) => {

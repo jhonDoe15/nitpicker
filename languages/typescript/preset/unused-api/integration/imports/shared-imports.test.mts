@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { withJavascriptOracle } from '../../../../../../shared/engine/notices/javascript-oracle.mts';
 import { analyzeFiles, summarize } from '../../test-support/project.mts';
 
 const API = `export function run(options: { a?: number; b?: number; c?: number; d?: number }) {
@@ -27,16 +26,13 @@ const found = () =>
 
 describe('imports of the same module and name in many files', () => {
   it('count for the module each file names, as the compiler counts them', () => {
-    const engine = found();
-
-    expect(engine).toEqual([
+    expect(found()).toEqual([
       'unused-option src/one/api.ts main.f',
       'unused-option src/two/api.ts main.e',
       'unused-option src/two/api.ts run.a',
       'unused-option src/two/api.ts run.b',
       'unused-option src/two/api.ts run.c',
     ]);
-    expect(engine).toEqual(withJavascriptOracle(found));
   });
 
   it('tell a folder from the file beside it', () => {
@@ -68,9 +64,7 @@ describe('imports of the same module and name in many files', () => {
       'src/two/node_modules/kit/index.ts': own.replace('../../../src', '../../..'),
       'src/two/use.ts': "import { run as go } from 'kit';\ngo({ a: 1, b: 1, c: 1, d: 1 });\n",
     };
-    const summary = () => summarize(analyzeFiles(files));
 
-    expect(summary()).toEqual([]);
-    expect(withJavascriptOracle(summary)).toEqual([]);
+    expect(summarize(analyzeFiles(files))).toEqual([]);
   });
 });
