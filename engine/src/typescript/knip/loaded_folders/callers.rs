@@ -3,13 +3,13 @@ use super::exported::{Exports, Place};
 use super::loads::{Helpers, all_called};
 use super::{Project, Source};
 use rayon::prelude::*;
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::path::PathBuf;
 
 #[derive(Default)]
 pub struct Callers {
     exports: Exports,
-    called: HashMap<PathBuf, HashSet<Place>>,
+    called: FxHashMap<PathBuf, FxHashSet<Place>>,
 }
 
 impl Callers {
@@ -33,7 +33,7 @@ impl Callers {
                 .collect();
             (file, places)
         });
-        let placed: Vec<(PathBuf, HashSet<Place>)> = placed.collect();
+        let placed: Vec<(PathBuf, FxHashSet<Place>)> = placed.collect();
         self.called.extend(placed);
     }
 

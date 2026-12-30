@@ -117,26 +117,39 @@ proven. Its second commit, parsed files shared between config folders, was not m
 "Counted" was measured, "sampled" comes from a profile, "guess" has no evidence yet. Each has to help other projects
 and languages, not only this repository.
 
-| Area        | Idea                                                                            | Evidence                                                                                             |
-| ----------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Memory      | Estimates for Java, Kotlin, Rust, Go and Python checks                          | they reserve nothing today                                                                           |
-| Memory      | Less memory per type checker                                                    | 1.8 GB at its peak, counted; what fills it is unknown                                                |
-| Unused code | Index exclude patterns by their first folder                                    | the crawl is 8.2 of 22.8 G, sampled                                                                  |
-| Unused code | Parse each file once when looking for loaded packages                           | about 7,000 of 10,500 parses are repeats of two stages, counted                                      |
-| Unused code | One engine call instead of four                                                 | saves 1.2 G and up to three starts, counted; more in workspaces                                      |
-| Lint        | Ask questions about single reports in a smaller program                         | 4.5 to 5.3 CPU s, 2.7 s of them in sequence, counted                                                 |
-| Lint        | One oxlint process instead of two                                               | 1.3 CPU s, counted                                                                                   |
-| Lint        | Profile the Node runner, the largest Node process left                          | 30.7 G, counted                                                                                      |
-| Start       | Load fewer modules: 975 of our own, about 250 for commands the run does not use | Measured again and not done, see the dropped attempts above                                          |
-| Start       | Cheaper convention checks, configuration hash in a worker                       | Measured again and not done, see the dropped attempts above                                          |
-| Git         | The cheap file listing also for diffs and runs of many packages                 | guess                                                                                                |
-| Node        | Share a host between the 14 Node processes                                      | not split up yet                                                                                     |
-| End of run  | Start the search for loaded packages and Knip earlier                           | both run alone at the end                                                                            |
-| Rust        | `no-unused-public-item` reads every file once per root                          | read in the code                                                                                     |
-| Python      | The rule script stays at three worker processes on any machine                  | read in the code                                                                                     |
-| Structure   | One pass over the files for Rust, as TypeScript has now                         | about six calls parse the same files; the first three cost 31, 50 and 84 G on 864,000 lines, counted |
-| Structure   | One pass over the files for Java                                                | 21, 34 and 13 G on 10,093 test files, counted; about 10 G per saved parse, estimated                 |
-| Structure   | Judge near duplicates in the engine for all languages                           | guess                                                                                                |
+| Area       | Idea                                                                            | Evidence                                                                                             |
+| ---------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Memory     | Estimates for Java, Kotlin, Rust, Go and Python checks                          | they reserve nothing today                                                                           |
+| Memory     | Less memory per type checker                                                    | 1.8 GB at its peak, counted; what fills it is unknown                                                |
+| Lint       | Ask questions about single reports in a smaller program                         | 4.5 to 5.3 CPU s, 2.7 s of them in sequence, counted                                                 |
+| Lint       | One oxlint process instead of two                                               | 1.3 CPU s, counted                                                                                   |
+| Lint       | Profile the Node runner, the largest Node process left                          | 30.7 G, counted                                                                                      |
+| Start      | Load fewer modules: 975 of our own, about 250 for commands the run does not use | Measured again and not done, see the dropped attempts above                                          |
+| Start      | Cheaper convention checks, configuration hash in a worker                       | Measured again and not done, see the dropped attempts above                                          |
+| Git        | The cheap file listing also for diffs and runs of many packages                 | guess                                                                                                |
+| Node       | Share a host between the 14 Node processes                                      | not split up yet                                                                                     |
+| End of run | Start the search for loaded packages and Knip earlier                           | both run alone at the end                                                                            |
+| Rust       | `no-unused-public-item` reads every file once per root                          | read in the code                                                                                     |
+| Python     | The rule script stays at three worker processes on any machine                  | read in the code                                                                                     |
+| Structure  | One pass over the files for Rust, as TypeScript has now                         | about six calls parse the same files; the first three cost 31, 50 and 84 G on 864,000 lines, counted |
+| Structure  | One pass over the files for Java                                                | 21, 34 and 13 G on 10,093 test files, counted; about 10 G per saved parse, estimated                 |
+| Structure  | Judge near duplicates in the engine for all languages                           | guess                                                                                                |
+
+## Repeated work in the unused code check
+
+Counted on this repository with callgrind, both builds `--profile dist`.
+
+- Kept: globs are grouped by the folder they start with, each path's gitignore answer is kept for the process, and the
+  loaded folders and packages search hashes with Fx. The report went from 17.5 to 15.2 G and the search for packages
+  from 9.7 to 9.3 G. Reports on 1,274 package folders and the findings of the full check are the same. Three alternating
+  full runs show no difference outside their noise.
+- Dropped: parsing each file once in the search for packages. All parsing there is 2.5 G, and keeping trees from one
+  stage to the next needs trees that own their memory and stay on one thread.
+- Dropped: one engine call instead of four. The calls repeat at most about 1.2 G of work, and joining them needs a new
+  protocol between the engine and Node, which loads config files that are code.
+- Already done: a file's facts are read once for all configs of one call. A second config still costs about half of the
+  first one.
+- Open: paths of 128 characters or more fall back to the JavaScript matcher, 2.2 G here (#7162).
 
 ## Where the work of a full run is now
 
