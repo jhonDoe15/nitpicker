@@ -40,6 +40,9 @@ struct Job {
 /// What each checked file gives away, by its name.
 type ByFile = FxHashMap<String, Found>;
 
+/// The files whose types a session's checker knows, by the compiler's names.
+pub type Checked = FxHashSet<String>;
+
 pub struct TypeCheck {
     arguments: Vec<String>,
     call: Call,
@@ -76,8 +79,9 @@ fn values(diagnostics: &[P<Diagnostic>]) -> Result<Vec<Value>, String> {
 }
 
 impl Share<'_> {
-    /// Checks the share on the session's own checker; `false` when that left the session unusable.
-    pub fn check(mut self, types: &mut Types) -> bool {
+    /// Checks the share on the session's own checker, and says which files it holds; `None` when that left the session
+    /// unusable.
+    pub fn check(mut self, types: &mut Types) -> Option<Checked> {
         let session = &mut types.session;
         if let Some(facts) = self.facts.take()
             && let Some(told) = alike::facts(session)
@@ -90,11 +94,17 @@ impl Share<'_> {
             .server
             .lent(|program, checker| self.found(program, checker, &files, declares));
         let Some(found) = found else {
-            return true;
+            return Some(Checked::default());
         };
-        let is_usable = found.is_ok();
+        let checked = found.is_ok().then(|| self.files(&files).cloned().collect());
         let _ = self.found.send(found.and_then(|found| found));
-        is_usable
+        checked
+    }
+
+    /// The files of this share among all that the check reports on.
+    fn files<'f>(&self, files: &'f [String]) -> impl Iterator<Item = &'f String> + use<'f> {
+        let runs = files.chunks(FILES_AT_ONCE).skip(self.index);
+        runs.step_by(self.count).flatten()
     }
 
     fn found(
@@ -105,9 +115,8 @@ impl Share<'_> {
         declares: bool,
     ) -> Result<ByFile, String> {
         let context = with_checker_lifetime(&Context::background(), CheckerLifetime::API);
-        let own = files.chunks(FILES_AT_ONCE).skip(self.index).step_by(self.count);
         let mut sources = Vec::new();
-        for name in own.flatten() {
+        for name in self.files(files) {
             let file = program.get_source_file(name);
             sources.push((name, file.ok_or_else(|| format!("{name} is not in the program"))?));
         }
