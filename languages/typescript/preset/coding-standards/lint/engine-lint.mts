@@ -24,6 +24,7 @@ import {
   engineSettings,
   runsOnEngine,
 } from '../../eslint-plugin/engine/engine-requests.mts';
+import type { BesideLint } from '../../../adapters/eslint/carried/standards/beside-lint.mts';
 import type { LintMessage, LintResult } from '../../../adapters/oxlint/plan/oxlint-shapes.mts';
 import { assertKnownOptions } from '../../../adapters/oxlint/run/requests/engine-requests.mts';
 import {
@@ -38,6 +39,7 @@ export type EngineLint = {
   readonly root: string;
   readonly environment: Environment;
   readonly trace?: Trace | undefined;
+  readonly beside?: BesideLint | undefined;
 };
 type UnparsedFile = { readonly file: string; readonly reason: string };
 export type EngineLinted = {
@@ -132,6 +134,21 @@ function lintedFrom(
   };
 }
 
+async function askedAlone(
+  request: EngineLint,
+  binary: string,
+  call: readonly string[],
+): Promise<boolean> {
+  const run = await runEngine(
+    ['typescript-lint', ...call, ...traceArguments(request.environment)],
+    { binary, cwd: request.root },
+  );
+  if (run.status !== 0) {
+    noteFailedEngine(STANDARDS_STEP, 'typescript-lint', run);
+  }
+  return run.status === 0;
+}
+
 async function runPlanned(
   request: EngineLint,
   binary: string,
@@ -145,17 +162,10 @@ async function runPlanned(
     const list = await writtenList(request, plans, { directory, chosen });
     const out = path.join(directory, 'findings.json');
     const rules = [...chosen].map(engineRuleName).sort().join(',');
-    const run = await runEngine(
-      ['typescript-lint', '--files', list, '--rules', rules, '--out', out].concat(
-        traceArguments(request.environment),
-      ),
-      { binary, cwd: request.root },
-    );
-    if (run.status === 0) {
-      return lintedFrom(out, plans, request.trace);
-    }
-    noteFailedEngine(STANDARDS_STEP, 'typescript-lint', run);
-    return NOTHING_LINTED;
+    const call = ['--files', list, '--rules', rules, '--out', out];
+    const isAnswered =
+      (await request.beside?.answered(call, out)) || (await askedAlone(request, binary, call));
+    return isAnswered ? lintedFrom(out, plans, request.trace) : NOTHING_LINTED;
   } finally {
     await rm(directory, { recursive: true, force: true });
     untrackTemporaryPath(directory);

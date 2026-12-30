@@ -8,6 +8,8 @@ use std::path::PathBuf;
 
 /// Says that the caller writes the rest of the arguments to stdin, one on each line, once it knows them.
 pub const REST_ON_STDIN: &str = "--rest-on-stdin";
+/// The arguments after this one are those of a second lint, which the call answers on the same parse.
+const BESIDE: &str = "--beside";
 
 /// The arguments of a call.
 pub struct Asked {
@@ -21,6 +23,8 @@ pub struct Asked {
     pub sessions: usize,
     pub type_check: Option<TypeCheck>,
     pub custom_paths: Vec<PathBuf>,
+    /// The second lint that the caller asks for beside this one.
+    pub beside: Option<Box<Asked>>,
 }
 
 /// Reads the options that say how the rules for Testing Library work.
@@ -46,7 +50,24 @@ fn shared_setting(shared: &[Setting], number: &str) -> Setting {
 }
 
 impl Asked {
+    /// The arguments of a call, with those of the lint beside it.
     pub fn read(rest: &[String]) -> Asked {
+        let Some(at) = rest.iter().position(|argument| argument == BESIDE) else {
+            return Asked::one(rest);
+        };
+        let beside = Asked::one(&rest[at + 1..]);
+        if beside.compiler.is_some() || beside.custom() {
+            args::fail(&format!(
+                "typescript-lint: the lint after {BESIDE} takes no compiler and no custom rules"
+            ));
+        }
+        Asked {
+            beside: Some(Box::new(beside)),
+            ..Asked::one(&rest[..at])
+        }
+    }
+
+    fn one(rest: &[String]) -> Asked {
         let mut arguments = Args::new("typescript-lint", rest);
         let (mut list, mut out, mut only) = (None, None, None::<Vec<String>>);
         let (mut compiler, mut project, mut server, mut sessions) = (None, None, None, 1);
@@ -91,6 +112,7 @@ impl Asked {
             sessions,
             type_check,
             custom_paths,
+            beside: None,
         }
     }
 

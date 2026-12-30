@@ -1,8 +1,7 @@
 import { textAt } from '../../../reuse/source/jvm-members.mts';
-import type { BackwardStep, BareSource, ForwardStep, Span } from '../sum-types.mts';
+import type { BareSource, ForwardStep, Span } from '../sum-types.mts';
 import { partnerAt } from './positions.mts';
 
-const CLOSERS_ONLY = new Set([')', ']', '}']);
 const ANGLE_STEPS = new Map([
   ['<', 1],
   ['>', -1],
@@ -17,20 +16,6 @@ export function* forward(source: BareSource, from: number): Generator<ForwardSte
       const end = group ? partner + 1 : index + 1;
       yield { index, end, group };
       positions.push(end);
-    }
-  }
-}
-
-export function* backward(source: BareSource, last: number): Generator<BackwardStep> {
-  const positions = [last];
-  for (const index of positions) {
-    if (index >= 0) {
-      const partner = partnerAt(source, index);
-      const group =
-        CLOSERS_ONLY.has(textAt(source.tokens, index)) && partner >= 0 && partner < index;
-      const start = group ? partner : index;
-      yield { index, start, group };
-      positions.push(start - 1);
     }
   }
 }

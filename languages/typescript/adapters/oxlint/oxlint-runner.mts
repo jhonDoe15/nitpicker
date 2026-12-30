@@ -5,6 +5,7 @@ import {
   trackTemporaryPath,
   untrackTemporaryPath,
 } from '../../../../core/tooling/temporary-files.mts';
+import type { TakeBeside } from '../eslint/carried/standards/beside-lint.mts';
 import type { LintEngineOptions, RunEslintCli } from '../lint-engine/typed/tools.mts';
 import type { LintResult, OxlintPlan } from './plan/oxlint-shapes.mts';
 import { finishedPlan, type StartedPlan, startedPlan } from './plan/planned-lint.mts';
@@ -49,6 +50,7 @@ type StagedLint = {
   readonly parityOracle?: 'original-plugins' | undefined;
   readonly onFirstReports?: FirstReportsListener | undefined;
   readonly plan?: StartedPlan | undefined;
+  readonly takeBeside?: TakeBeside | undefined;
 };
 
 type StartedLint = StagedLint & {
@@ -130,7 +132,7 @@ async function onStage<Result>(
 }
 
 function enginePassOf(request: PlannedLint): Parameters<typeof withEngineLint>[0] {
-  const { options, environment, projectConfigPath, trace, parityOracle, waiting } = request;
+  const { options, environment, projectConfigPath, trace, parityOracle } = request;
   return {
     plan: request.oxlintPlan,
     projectRoot: options.projectRoot,
@@ -139,7 +141,8 @@ function enginePassOf(request: PlannedLint): Parameters<typeof withEngineLint>[0
     timeoutMs: options.timeoutMs,
     trace,
     parityOracle,
-    waiting,
+    waiting: request.waiting,
+    takeBeside: request.takeBeside,
     loadRequests: () => Promise.resolve(request.requests),
   };
 }

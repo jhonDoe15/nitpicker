@@ -22,7 +22,7 @@ function typeToken(token: Token | undefined): boolean {
   return token?.kind === 'identifier' || '.<>,?'.includes(String(token?.text));
 }
 
-export function newBefore(tokens: readonly Token[], paren: number): boolean {
+function newBefore(tokens: readonly Token[], paren: number): boolean {
   function inType(step: number): boolean {
     return tokens[step]?.text !== 'new' && typeToken(tokens[step]);
   }
