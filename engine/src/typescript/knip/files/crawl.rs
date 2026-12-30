@@ -34,7 +34,11 @@ impl Ignorer {
             return Some(known);
         }
         let ignorer = Rc::new(Ignorer {
-            globs: key.0.iter().map(|glob| Matcher::new(glob, opts)).collect::<Option<_>>()?,
+            globs: key
+                .0
+                .iter()
+                .map(|glob| Matcher::new(glob, opts))
+                .collect::<Option<_>>()?,
             answers: RefCell::default(),
         });
         KNOWN.with_borrow_mut(|known| known.ignored.insert(key, ignorer.clone()));

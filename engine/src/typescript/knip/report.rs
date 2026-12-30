@@ -116,7 +116,11 @@ fn last_round(dir: &Path, config: &Value, values: &Value, loaders: &Value) -> Re
 fn with_entries(config: &Value, loaders: &[&Value]) -> Value {
     let mut config = config.clone();
     let mut entries = config["entry"].as_array().cloned().unwrap_or_default();
-    for entry in loaders.iter().filter_map(|loader| loader["entries"].as_array()).flatten() {
+    for entry in loaders
+        .iter()
+        .filter_map(|loader| loader["entries"].as_array())
+        .flatten()
+    {
         if !entries.contains(entry) {
             entries.push(entry.clone());
         }

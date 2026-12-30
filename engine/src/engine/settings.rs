@@ -166,7 +166,10 @@ pub const DEBUG: &[Debug] = &[
         "rule-gates",
         "=check: run the TypeScript rules on files without their words too and name each finding that would be lost",
     ),
-    debug("rule-times", "typescript-lint writes the time each rule took, longest first"),
+    debug(
+        "rule-times",
+        "typescript-lint writes the time each rule took, longest first",
+    ),
     debug(
         "effects-sizes",
         "effects also writes how the size of each looped collection was answered",

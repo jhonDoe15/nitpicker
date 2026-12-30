@@ -383,7 +383,10 @@ fn the_files_of_used_loaders_are_entries() {
     std::fs::remove_dir_all(&dir).expect("clean");
     assert_eq!(
         lines(&found["reports"][0]),
-        ["src/other/lost.ts files src/other/lost.ts", "src/spare.ts files src/spare.ts"]
+        [
+            "src/other/lost.ts files src/other/lost.ts",
+            "src/spare.ts files src/spare.ts"
+        ]
     );
     assert_eq!(found["loaded"], json!(["src/index.ts", "src/jobs/clean.ts"]));
     assert_eq!(lines(&without["reports"][0]).len(), 5);

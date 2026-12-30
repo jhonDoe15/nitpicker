@@ -89,7 +89,11 @@ fn names_in(root: &At, names: &Names) -> Vec<At> {
         .collect();
     wanted.push(names.own.clone());
     let named = |node: &At| node.identifier().is_some_and(|text| wanted.contains(&text));
-    descendants_of(root, &[k::IDENTIFIER]).into_iter().filter(named).map(reference_of).collect()
+    descendants_of(root, &[k::IDENTIFIER])
+        .into_iter()
+        .filter(named)
+        .map(reference_of)
+        .collect()
 }
 
 /// The files of the program whose text holds a word, looked up once for the run.

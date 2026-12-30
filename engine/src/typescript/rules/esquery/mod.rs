@@ -213,11 +213,7 @@ impl Selectors {
 
     /// Calls `found` with each node oxlint calls a visitor for and the place of its selector, in the order of oxlint's
     /// walk: parents before children, by the visitor keys.
-    pub fn each_match<'v>(
-        &self,
-        program: Node<'v>,
-        found: &mut dyn FnMut(Node<'v>, usize),
-    ) -> Result<(), Unanswered> {
+    pub fn each_match<'v>(&self, program: Node<'v>, found: &mut dyn FnMut(Node<'v>, usize)) -> Result<(), Unanswered> {
         let mut ancestors: Vec<Node> = Vec::new();
         let mut pending = vec![(program, 0)];
         let mut under = Vec::new();

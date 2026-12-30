@@ -268,9 +268,7 @@ pub fn is_pure_node(node: Node) -> bool {
             is_modeled(node) && node.text("operator").as_deref().is_some_and(is_pure_operator) && all()
         }
         "LogicalExpression" | "ConditionalExpression" => all(),
-        "MemberExpression" => {
-            is_modeled(node) && (node.flag("computed") || node.node("object").is_some()) && all()
-        }
+        "MemberExpression" => is_modeled(node) && (node.flag("computed") || node.node("object").is_some()) && all(),
         "CallExpression" => is_modeled(node) && is_pure_callee(node.node("callee")) && all(),
         _ => false,
     }

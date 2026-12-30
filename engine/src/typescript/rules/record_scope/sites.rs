@@ -153,7 +153,10 @@ fn site_of(node: &At) -> Option<Site> {
 
 /// `sitesIn`.
 pub fn sites_in(root: &At) -> Vec<Site> {
-    descendants_of(root, &[k::CALL_EXPRESSION]).iter().filter_map(site_of).collect()
+    descendants_of(root, &[k::CALL_EXPRESSION])
+        .iter()
+        .filter_map(site_of)
+        .collect()
 }
 
 /// The owner fields seen on each model's queries: the spelling first seen and how many queries carry it.

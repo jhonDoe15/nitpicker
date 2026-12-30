@@ -78,14 +78,21 @@ impl Direct {
             "getTypeAtLocation" => Found::Type(Some(checker.get_type_at_location(self.asked_node(question)?))),
             "getTypeAtLocations" => {
                 let nodes = self.asked_nodes(question)?;
-                Found::Types(nodes.into_iter().map(|node| checker.get_type_at_location(node)).collect())
+                Found::Types(
+                    nodes
+                        .into_iter()
+                        .map(|node| checker.get_type_at_location(node))
+                        .collect(),
+                )
             }
-            "getSymbolAtLocation" => {
-                Found::Symbol(checker.get_symbol_at_location_exported(self.asked_node(question)?))
-            }
+            "getSymbolAtLocation" => Found::Symbol(checker.get_symbol_at_location_exported(self.asked_node(question)?)),
             "getSymbolsAtLocations" => {
                 let nodes = self.asked_nodes(question)?.into_iter();
-                Found::Symbols(nodes.map(|node| checker.get_symbol_at_location_exported(node)).collect())
+                Found::Symbols(
+                    nodes
+                        .map(|node| checker.get_symbol_at_location_exported(node))
+                        .collect(),
+                )
             }
             #[cfg(test)]
             "getSymbolsAtPositions" => {
@@ -106,9 +113,9 @@ impl Direct {
             "getContextualType" => {
                 Found::Type(checker.get_contextual_type_exported(self.asked_node(question)?, ContextFlags::None))
             }
-            "getTypeFromTypeNode" => {
-                Found::Type(Some(checker.get_type_from_type_node_exported(self.asked_node(question)?)))
-            }
+            "getTypeFromTypeNode" => Found::Type(Some(
+                checker.get_type_from_type_node_exported(self.asked_node(question)?),
+            )),
             "getResolvedSignature" => {
                 Found::Signature(checker.get_resolved_signature_exported(self.asked_node(question)?))
             }
@@ -126,17 +133,12 @@ impl Direct {
         }))
     }
 
-    fn about_symbol(
-        &mut self,
-        checker: &mut Checker,
-        method: &str,
-        question: &Value,
-    ) -> Result<Option<Found>, String> {
+    fn about_symbol(&mut self, checker: &mut Checker, method: &str, question: &Value) -> Result<Option<Found>, String> {
         Ok(Some(match method {
             "getTypeOfSymbol" => Found::Type(Some(checker.get_type_of_symbol_exported(self.asked_symbol(question)?))),
-            "getDeclaredTypeOfSymbol" => {
-                Found::Type(Some(checker.get_declared_type_of_symbol_exported(self.asked_symbol(question)?)))
-            }
+            "getDeclaredTypeOfSymbol" => Found::Type(Some(
+                checker.get_declared_type_of_symbol_exported(self.asked_symbol(question)?),
+            )),
             "getTypeOfSymbolAtLocation" => {
                 let symbol = self.asked_symbol(question)?;
                 Found::Type(checker.get_type_of_symbol_at_location(symbol, Some(self.asked_node(question)?)))
@@ -149,7 +151,11 @@ impl Direct {
             }
             "getJsDocTags" => {
                 let tags = tsrs_ls::get_symbol_jsdoc_tags(Some(self.asked_symbol(question)?));
-                Found::Value(tags.into_iter().map(|tag| json!({ "name": tag.name, "text": tag.text })).collect())
+                Found::Value(
+                    tags.into_iter()
+                        .map(|tag| json!({ "name": tag.name, "text": tag.text }))
+                        .collect(),
+                )
             }
             "resolveName" => {
                 let meaning = SymbolFlags::from_bits_retain(flags(question, "meaning"));
@@ -266,7 +272,10 @@ impl Direct {
                 if !kind.flags().intersects(TypeFlags::Conditional) {
                     return Err("the type is not conditional".to_string());
                 }
-                let root = kind.as_conditional_type().root().ok_or("a conditional type has no root")?;
+                let root = kind
+                    .as_conditional_type()
+                    .root()
+                    .ok_or("a conditional type has no root")?;
                 let check = self.value(checker, Found::Type(root.check_type()))?;
                 let extends = self.value(checker, Found::Type(root.extends_type()))?;
                 Found::Value(json!({ "checkType": check, "extendsType": extends }))
@@ -274,19 +283,25 @@ impl Direct {
             "isArrayType" => Found::Value(Value::from(checker.is_array_type_exported(by_type(self)?))),
             "isArrayLikeType" => Found::Value(Value::from(checker.is_array_like_type_exported(by_type(self)?))),
             "isTypeAssignableTo" => {
-                let (source, target) = (self.asked_type(question, "source")?, self.asked_type(question, "target")?);
+                let (source, target) = (
+                    self.asked_type(question, "source")?,
+                    self.asked_type(question, "target")?,
+                );
                 Found::Value(Value::from(checker.is_type_assignable_to_exported(source, target)))
             }
             "typeToString" => {
                 let kind = by_type(self)?;
-                let place = question["location"].as_str().map(|handle| self.node(handle)).transpose()?;
+                let place = question["location"]
+                    .as_str()
+                    .map(|handle| self.node(handle))
+                    .transpose()?;
                 let format = match flags(question, "flags") {
-                    0 => {
-                        TypeFormatFlags::AllowUniqueESSymbolType | TypeFormatFlags::UseAliasDefinedOutsideCurrentScope
-                    }
+                    0 => TypeFormatFlags::AllowUniqueESSymbolType | TypeFormatFlags::UseAliasDefinedOutsideCurrentScope,
                     given => TypeFormatFlags::from_bits_retain(given),
                 };
-                Found::Value(Value::from(checker.type_to_string_ex_exported(kind, place, format, None)))
+                Found::Value(Value::from(
+                    checker.type_to_string_ex_exported(kind, place, format, None),
+                ))
             }
             "getStringLiteralType" => {
                 Found::Type(Some(checker.get_string_literal_type_exported(text(question, "value")?)))
