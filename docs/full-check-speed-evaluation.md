@@ -82,6 +82,8 @@ The biggest savings came from work nobody needed, not from faster code.
 | Put the checkout into `/dev/shm`                                        | Dropped. 40.8 s against 40.7 s with four workers on disk, about 300 MB more memory and some 600 lines                                                               |
 | Keep Java syntax trees from one engine request to the next              | Not done. Kafka: 7,264 files, 24,929 parses, about 28 of 1,740 CPU s to save, partial run. All trees would stay in memory                                           |
 | Share parses between the steps of the import graph and structure checks | Not done yet (#7189, #7190). Time spent reading files again here: about 0.25 s in the import graph and 0.7 s in the structure checks, besides `ignored-falsy-value` |
+| Cut the encoding of file trees for type lookups                         | Not done. Trees are already shared between the type checkers, 0.5 CPU s                                                                                             |
+| Faster selector matching for `no-restricted-syntax`                     | Not done. All of it is 1.4 CPU s of the lint call, so a part of that would be saved                                                                                 |
 
 ## What rounds five to seven showed
 
