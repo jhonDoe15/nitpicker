@@ -201,8 +201,8 @@ nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --f
 nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <list>"),
     internal("unrounded-cents", "prices turned into cents without rounding", "\
 nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>"),
-    internal("script-checks", "several of the checks that read one script at a time, in one run", "\
-nitpicker-engine script-checks --rules <rule,rule> --out <file> --project <folder> --files <list>"),
+    internal("project-checks", "several commands in one run, which reads each file once for all of them", "\
+nitpicker-engine project-checks --steps <file> --out <file>"),
     internal("payment-amount-from-request", "payments whose amount the caller of a route sets", "\
 nitpicker-engine payment-amount-from-request --out <file> --project <folder> --files <list>"),
     internal("request-without-route", "requests to an own route that does not exist or refuses the method", "\

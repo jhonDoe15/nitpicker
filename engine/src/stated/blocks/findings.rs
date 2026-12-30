@@ -131,7 +131,7 @@ fn read(project: &Path, stated: &Stated, file: usize, wanted: &Wanted) -> Vec<Pl
         let source = Source::script(parsed);
         let copied = copies::script(parsed);
         judged(&stated.file, file, (&source, &copied), wanted, |blocks| {
-            names::script::meaning(parsed, &source, blocks)
+            names::script::meaning(&stated.file, parsed, &source, blocks)
         })
     })
 }

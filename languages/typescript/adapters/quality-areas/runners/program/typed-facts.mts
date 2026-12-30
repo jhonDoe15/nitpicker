@@ -17,8 +17,8 @@ const LINK_NAME = '.nitpicker-diff-typed-structure-tsconfig.json';
 
 type Options = Pick<QualityAreaOptions, 'projectRoot' | 'policyRoot' | 'environment'>;
 
-/** What the engine's typed checks need to know, or null when they are off. */
-export type TypedFacts = Readonly<Record<string, unknown>> | null;
+/** What the engine's typed checks need to know, or undefined when they are off. */
+export type TypedFacts = Readonly<Record<string, unknown>> | undefined;
 
 function repositoryAround(projectRoot: string): unknown {
   const repository = repositoryListing(projectRoot);
@@ -34,7 +34,7 @@ export function withTypedFacts<T>(options: Options, check: (typed: TypedFacts) =
   const { projectRoot, policyRoot, environment } = options;
   const compiler = typedCompiler(environment);
   if (compiler === undefined) {
-    return check(null);
+    return check(undefined);
   }
   const url = troubleshootingUrl(TROUBLESHOOTING_ANCHORS.typescriptConfigUnreadable);
   const installed = linkPolicyFile(

@@ -1,12 +1,4 @@
-import {
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readdirSync,
-  rmSync,
-  writeSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { textReportLines } from './text.mts';
 import { renderJunitReport } from './junit.mts';
@@ -21,8 +13,8 @@ import {
 import {
   prettyJsonItems,
   prettyJsonPieces,
-  writePieces,
 } from '../../../shared/values/json/pieces/json-pieces.mts';
+import { writePiecesFile } from '../../../shared/values/json/pieces/pieces-file.mts';
 import type { ReportData } from '../../../shared/values/findings.mts';
 import type { ReferenceLinks } from '../../../shared/reference/typed/entry-types.mts';
 
@@ -130,14 +122,7 @@ export function writeReports<R>(
 }
 
 function writeReportFile(file: string, contents: string | Iterable<string>): void {
-  const descriptor = openSync(file, 'w');
-  try {
-    writePieces(typeof contents === 'string' ? [contents] : contents, (text) => {
-      writeSync(descriptor, text);
-    });
-  } finally {
-    closeSync(descriptor);
-  }
+  writePiecesFile(file, typeof contents === 'string' ? [contents] : contents);
 }
 
 export const LOG_DIRECTORY = 'logs';

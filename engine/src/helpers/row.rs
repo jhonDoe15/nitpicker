@@ -88,7 +88,9 @@ fn resolved(node: &TreeNode, source: &Source, scope: Option<&str>) -> TreeNode {
     let mut out = node.clone();
     let written = node.text.as_ref().or(node.value.as_ref());
     let found = match node.kind {
-        "name" if node.binding == Some("free") => written.and_then(|name| names::path(source, scope, name)),
+        "name" if node.binding == Some("free") => {
+            written.and_then(|name| names::path(source, scope, name).or_else(|| source.imported.get(name).cloned()))
+        }
         "member" => node.value.as_deref().and_then(|name| names::member(source, name)),
         _ => None,
     };

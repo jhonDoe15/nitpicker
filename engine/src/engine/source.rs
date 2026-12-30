@@ -82,6 +82,14 @@ pub fn read_text(path: &std::path::Path) -> Option<String> {
     read_source(path, None).map(|(text, _)| text)
 }
 
+/// The text of a file with these bytes, as `read_text` gives it.
+pub fn text_of(bytes: &[u8]) -> String {
+    normalize(&super::encoding::decode_utf8(
+        bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes),
+    ))
+    .0
+}
+
 /// A source file's text in a character set other than UTF-8, as javac reads it: a byte order mark stays.
 pub fn read_text_in(path: &std::path::Path, set: Option<super::encoding::Charset>) -> Option<String> {
     read_source(path, set).map(|(text, _)| text)

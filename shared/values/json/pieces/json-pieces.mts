@@ -1,4 +1,3 @@
-import { closeSync, openSync, writeFileSync } from 'node:fs';
 import { appendAll } from '../../../lists/lists.mts';
 import { flattened } from './piece-frames.mts';
 import { fieldsOf } from '../../readers.mts';
@@ -202,16 +201,5 @@ export function writePieces(pieces: Iterable<string>, write: (text: string) => v
   }
   if (batch.length > 0) {
     write(batch.join(''));
-  }
-}
-
-export function writePiecesTo(file: string, pieces: Iterable<string>): void {
-  const descriptor = openSync(file, 'w');
-  try {
-    writePieces(pieces, (text) => {
-      writeFileSync(descriptor, text);
-    });
-  } finally {
-    closeSync(descriptor);
   }
 }

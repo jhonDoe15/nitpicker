@@ -10,7 +10,9 @@ pub mod policy;
 #[cfg(test)]
 mod tests;
 
+use crate::pass::Opened;
 use crate::project::exceptions::Exceptions;
+use crate::project::rows::Report;
 use known::Known;
 use layout::Layout;
 use layout::roots::PROJECT_ROOT;
@@ -22,6 +24,16 @@ use serde_json::{Map, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
+
+/// A check of a whole project that starts by reading its files one at a time.
+pub trait Runner: Sync {
+    /// Where the files are that it reads.
+    fn files(&self) -> Vec<PathBuf>;
+    /// Reads the file at this place of `files`, on any thread.
+    fn read(&self, at: usize, file: &Opened);
+    /// Adds what it finds, once every file is read.
+    fn finish(self: Box<Self>, report: &mut Report) -> Result<(), String>;
+}
 
 /// The project's files as nitpicker lists them, without installed packages: relative to the project, sorted by code
 /// units.
@@ -211,6 +223,11 @@ impl Project {
 
     pub fn exceptions(&self) -> Result<Exceptions, String> {
         Exceptions::read(self.policy.at(&["exceptions"]))
+    }
+
+    /// `fact` for a value that is only given to a run it is for.
+    pub fn given_fact<Fact: DeserializeOwned>(&self, name: &str) -> Result<Option<Fact>, String> {
+        self.facts.contains_key(name).then(|| self.fact(name)).transpose()
     }
 
     /// A value only Node can work out, such as an evaluated config, by its name in the request.

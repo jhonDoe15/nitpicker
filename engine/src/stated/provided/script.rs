@@ -1,14 +1,13 @@
 use super::Copy;
 use super::catalogue::{CATALOGUE, Entry, Parameter, script_key};
 use super::sizes::Sizes;
-use crate::typescript::ParsedFile;
+use crate::typescript::{ParsedFile, SharedFile};
 use oxc_ast::ast::{
     ArrowFunctionBody, ArrowFunctionExpression, BindingPattern, ExportDeclaration, ExportDefaultDeclaration,
     Expression, FormalParameters, Function, MethodDefinition, MethodDefinitionKind, PropertyKey, TSAccessibility,
     VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
-use oxc_semantic::SemanticBuilder;
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::symbol::SymbolId;
 
@@ -197,23 +196,16 @@ impl<'a> Visit<'a> for Reader<'_, 'a> {
     }
 }
 
-pub fn read(path: &str, source: &str, place: &dyn Fn(u32) -> (usize, usize), copies: &mut Vec<Copy>) {
-    if !CATALOGUE.script.iter().any(|entry| entry.hinted(source)) {
+pub fn read(file: &SharedFile, place: &dyn Fn(u32) -> (usize, usize), copies: &mut Vec<Copy>) {
+    if !CATALOGUE.script.iter().any(|entry| entry.hinted(file.text)) {
         return;
     }
-    crate::typescript::with_tokens(path, source, |file| {
-        let semantic = SemanticBuilder::new()
-            .with_build_nodes(true)
-            .build(file.program)
-            .semantic;
-        let sizes = Sizes::of(&semantic, file.program);
-        let mut reader = Reader {
-            file,
-            sizes,
-            place,
-            exported: false,
-            copies,
-        };
-        reader.visit_program(file.program);
-    });
+    let mut reader = Reader {
+        file,
+        sizes: Sizes::of(&file.nodes().semantic, file.program),
+        place,
+        exported: false,
+        copies,
+    };
+    reader.visit_program(file.program);
 }

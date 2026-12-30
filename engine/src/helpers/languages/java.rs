@@ -178,8 +178,8 @@ pub fn read(_: &Listing, name: &str, text: &str) -> Result<Source, String> {
     for unit in units {
         let found = unit.start.and_then(|start| starts.get(&start));
         match found.and_then(|method| file.declared(*method, unit.name.clone(), &source.space)) {
-            Some(declared) => source.units.push((unit, declared)),
-            None => source.others.push(unit),
+            Some(declared) => source.units.push((unit.into(), declared)),
+            None => source.others.push(unit.into()),
         }
     }
     Ok(source)

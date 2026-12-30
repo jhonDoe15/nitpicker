@@ -4,39 +4,37 @@ mod typescript;
 
 use super::{Index, Modules, Source};
 use crate::engine::report::{self, Reason};
-use rayon::prelude::*;
+use crate::pass::Opened;
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::PathBuf;
 
-pub struct Listing<'a> {
-    pub project: &'a Path,
-    pub files: HashSet<&'a str>,
-    pub modules: &'a Modules,
+/// The files of one language in the project, for what a file imports from another.
+pub struct Listing {
+    pub project: PathBuf,
+    pub language: String,
+    pub files: HashSet<String>,
+    pub modules: Modules,
 }
 
-type Read = Result<Source, String>;
+pub type Read = Result<Source, String>;
 
-pub fn sources(project: &Path, language: &str, names: &[String], modules: &Modules) -> Index {
-    let listing = Listing {
-        project,
-        files: names.iter().map(String::as_str).collect(),
-        modules,
+fn text<'a>(file: &Opened<'a>) -> Result<&'a str, String> {
+    let bytes = file.bytes().map_err(ToString::to_string)?;
+    std::str::from_utf8(bytes).map_err(|_| "stream did not contain valid UTF-8".to_string())
+}
+
+pub fn read(listing: &Listing, name: &str, file: &Opened) -> Read {
+    let text = text(file)?;
+    let one = || match listing.language.as_str() {
+        "typescript" => file.script(text, |parsed| typescript::read(listing, name, parsed)),
+        "rust" => rust::read(listing, name, text),
+        _ => java::read(listing, name, text),
     };
-    let read: Vec<(&String, Read)> = names
-        .par_iter()
-        .map(|name| {
-            let text = std::fs::read_to_string(project.join(name)).map_err(|problem| problem.to_string());
-            let source = text.and_then(|text| {
-                let one = || match language {
-                    "typescript" => typescript::read(&listing, name, &text),
-                    "rust" => rust::read(&listing, name, &text),
-                    _ => java::read(&listing, name, &text),
-                };
-                crate::engine::guard::file("helpers", name, one).and_then(|source| source)
-            });
-            (name, source)
-        })
-        .collect();
+    crate::engine::guard::file("helpers", name, one).and_then(|source| source)
+}
+
+/// The index of the files, by their names and what was read of them.
+pub fn index(language: &str, read: impl Iterator<Item = (String, Read)>) -> Index {
     let mut index = Index {
         language: language.to_string(),
         sources: Vec::new(),
@@ -47,7 +45,7 @@ pub fn sources(project: &Path, language: &str, names: &[String], modules: &Modul
             Ok(source) => index.sources.push(source),
             Err(reason) => index
                 .hand_backs
-                .push(report::fact_hand_back(name, Reason::Unparsed, Some(&reason))),
+                .push(report::fact_hand_back(&name, Reason::Unparsed, Some(&reason))),
         }
     }
     if language == "java" {

@@ -1,7 +1,7 @@
 //! The packages that the project itself holds, for an import such as `@shop/db` whose package is not installed or
 //! leads to a build that is not there.
 use serde_json::Value as Json;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 const ENDINGS: [&str; 8] = ["", ".ts", ".tsx", ".mts", ".js", ".mjs", "/index.ts", "/index.js"];
@@ -52,7 +52,15 @@ fn readable(folder: &Path, target: &str) -> Option<PathBuf> {
 
 impl Workspace {
     pub fn of(files: &[PathBuf]) -> Workspace {
-        let folders: BTreeSet<&Path> = files.iter().flat_map(|file| file.ancestors().skip(1)).collect();
+        let mut folders: HashSet<&Path> = HashSet::new();
+        for file in files {
+            // The folders above one that is known are known too.
+            let _ = file
+                .ancestors()
+                .skip(1)
+                .take_while(|folder| folders.insert(*folder))
+                .count();
+        }
         let mut found = Workspace::default();
         for folder in folders {
             let name = manifest(folder).and_then(|manifest| manifest.get("name")?.as_str().map(str::to_string));

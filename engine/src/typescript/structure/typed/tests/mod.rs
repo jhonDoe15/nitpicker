@@ -1,6 +1,7 @@
 //! Projects written to disk, for the tests of what the typed checks work out before and after the compiler answers.
 mod config;
 mod model;
+mod unavailable;
 mod unused;
 mod workspace;
 
@@ -27,7 +28,7 @@ impl Drop for Case {
     }
 }
 
-/// The project in `folder`, which may be empty for the whole of what is written.
+/// The project in `folder`, which may be empty for the whole of what is written. The run has no compiler.
 fn case(folder: &str, files: &[(&str, &str)], policy: &Value) -> Case {
     let number = FOLDERS.fetch_add(1, Ordering::Relaxed);
     let top = std::env::temp_dir().join(format!("nitpicker-typed-{}-{number}", std::process::id()));
@@ -64,6 +65,7 @@ fn case(folder: &str, files: &[(&str, &str)], policy: &Value) -> Case {
         "liveProjectRoot": root,
         "policy": write(".git/policy.json", &policy.to_string()),
         "files": write(".git/files.json", &listing.to_string()),
+        "facts": { "typed": { "config": "tsconfig.json", "unavailable": "no compiler" } },
     });
     let request = Request::read(&write(".git/request.json", &request.to_string())).expect("a request");
     Case {

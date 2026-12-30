@@ -6,8 +6,8 @@ mod judge;
 mod search;
 mod world;
 
-use crate::typescript::support::each_file::{Check, Told, each_file, has_extension};
-use crate::typescript::{EXTENSIONS, ParsedFile};
+use crate::typescript::support::each_file::{Check, Told, has_extension};
+use crate::typescript::{EXTENSIONS, ParsedFile, SharedFile};
 use flow::Flow;
 use judge::Repeated;
 use serde_json::{Map, json};
@@ -48,7 +48,7 @@ fn told(parsed: &ParsedFile, code: &code::Module, found: &Repeated) -> Told {
     }
 }
 
-fn found(parsed: &ParsedFile) -> BTreeMap<u32, Told> {
+fn found(parsed: &SharedFile) -> BTreeMap<u32, Told> {
     let flow = Flow::new(World::of(parsed));
     let code = flow.world.module(0);
     let rows = judge::repeated(&flow);
@@ -63,10 +63,6 @@ pub fn check() -> Check<Told> {
         command: COMMAND,
         considered,
         concerned,
-        found: |file| Some(found(file.parsed)),
+        found: |file| Some(found(file)),
     }
-}
-
-pub fn run(args: &[String]) {
-    each_file(args, &check());
 }

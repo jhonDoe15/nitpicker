@@ -8,10 +8,11 @@ use crate::near::search::{self, Listed, Prepared};
 use crate::near::text::compare_text;
 use crate::near::tree::Tree;
 use crate::near::{judge, kept, search::list_pairs};
-use crate::typescript::structure::project::links::Links;
+use crate::pass::{Kept, Opened, Step};
 use rayon::prelude::*;
 use read::Function;
 use std::io::Write;
+use std::path::PathBuf;
 
 const COMMAND: &str = "typescript-functions";
 
@@ -20,12 +21,6 @@ struct Searched {
     function: usize,
     is_variant: bool,
     tree: Tree,
-}
-
-fn read_functions(files: &[String], links: &Links) -> Vec<Function> {
-    let read: Result<Vec<Vec<Function>>, String> = files.par_iter().map(|file| read::functions(file, links)).collect();
-    let read = read.unwrap_or_else(|problem| crate::cli::fail(&format!("{COMMAND}: {problem}")));
-    read.into_iter().flatten().collect()
 }
 
 /// The functions by their id, then their variants in the same order.
@@ -88,13 +83,11 @@ fn places(written: &[bool]) -> Vec<Option<usize>> {
         .collect()
 }
 
-/// Reads its arguments as `ProjectModules` does. The output has a line for each kept function, in the order of the
+/// The output has a line for each kept function, in the order of the
 /// files, then one for each tree the search read of those that may be copies, with the place of its function, then the
 /// two lists of the search over those trees.
-pub fn run(args: &[String]) {
-    let ProjectModules { links, files, out } = ProjectModules::read(COMMAND, args);
-    let functions = read_functions(&files, &links);
-    let searched = searched(&functions);
+fn answer(functions: &[Function], out: &str) {
+    let searched = searched(functions);
     let mut prepared: Vec<Prepared> = searched
         .par_iter()
         .map(|entry| search::prepare(entry.tree.clone()))
@@ -131,9 +124,40 @@ pub fn run(args: &[String]) {
         .collect();
     let of_tree = places(&is_read);
     let list_lines = found.iter().map(|list| written_list(list, &of_tree));
-    let mut sink = crate::cli::args::sink(Some(&out));
+    let mut sink = crate::cli::args::sink(Some(out));
     for line in kept_lines.into_iter().chain(read_lines).chain(list_lines) {
         writeln!(sink, "{line}").expect("write");
     }
     sink.flush().expect("write");
+}
+
+struct Functions {
+    modules: ProjectModules,
+    read: Kept<Result<Vec<Function>, String>>,
+}
+
+impl Step for Functions {
+    fn files(&self) -> Vec<PathBuf> {
+        let ProjectModules { links, files, .. } = &self.modules;
+        files.iter().map(|file| links.path(file)).collect()
+    }
+
+    fn read(&self, at: usize, file: &Opened) {
+        let ProjectModules { links, files, .. } = &self.modules;
+        self.read.keep(at, read::functions(&files[at], links, file));
+    }
+
+    fn finish(self: Box<Self>) {
+        let read: Result<Vec<Vec<Function>>, String> = self.read.into_files().collect();
+        let read = read.unwrap_or_else(|problem| crate::cli::fail(&format!("{COMMAND}: {problem}")));
+        let functions: Vec<Function> = read.into_iter().flatten().collect();
+        answer(&functions, &self.modules.out);
+    }
+}
+
+/// Reads its arguments as `ProjectModules` does.
+pub fn step(args: &[String]) -> Box<dyn Step> {
+    let modules = ProjectModules::read(COMMAND, args);
+    let read = Kept::of(modules.files.len());
+    Box::new(Functions { modules, read })
 }

@@ -5,10 +5,11 @@ mod surface;
 
 use crate::context::command::Model;
 use crate::engine::report::{self, Reason};
+use crate::pass::{Opened, opened};
 use rayon::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 const PASS: &str = "context";
@@ -23,7 +24,8 @@ pub struct Package {
     pub unmapped: bool,
 }
 
-type Read = Result<module::Module, (Value, String)>;
+/// The declarations of a file, or the line that hands it back, with its name.
+pub type Read = Result<module::Module, (Value, String)>;
 
 fn under(file: &str, dir: &str) -> bool {
     dir.is_empty() || file.strip_prefix(dir).is_some_and(|rest| rest.starts_with('/'))
@@ -59,7 +61,7 @@ fn published<'p>(packages: &'p [Package], modules: &[module::Module], lost: &[St
         .collect()
 }
 
-fn read(project: &Path, relative: &str) -> Read {
+pub fn read(relative: &str, opened: &Opened) -> Read {
     let lost = |detail: &str| {
         Err((
             report::fact_hand_back(relative, Reason::Unparsed, Some(detail)),
@@ -69,12 +71,12 @@ fn read(project: &Path, relative: &str) -> Read {
     if !crate::context::command::inside(relative) {
         return lost("outside the project");
     }
-    let path = project.join(relative);
-    let Ok(text) = crate::engine::encoding::read_typescript(&path) else {
+    let bytes = opened.bytes().ok();
+    let Some(text) = bytes.and_then(|bytes| crate::engine::encoding::typescript_text(bytes).ok()) else {
         return lost("cannot read");
     };
     let parsed = crate::engine::guard::file(PASS, relative, || {
-        super::with_parsed(&path.to_string_lossy(), &text, |file| {
+        opened.script(&text, |file| {
             if file.panicked || !file.errors.is_empty() {
                 return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
             }
@@ -87,8 +89,16 @@ fn read(project: &Path, relative: &str) -> Read {
     }
 }
 
-pub fn model(project: &Path, names: &[String], packages: &[Package]) -> Model {
-    let read: Vec<Read> = names.par_iter().map(|relative| read(project, relative)).collect();
+/// Reads the files that `known` has no reading of.
+pub fn read_all(project: &Path, names: &[String], known: &mut HashMap<String, Read>) -> Vec<Read> {
+    let known: Vec<Option<Read>> = names.iter().map(|relative| known.remove(relative)).collect();
+    let files = names.par_iter().zip(known);
+    let read = files
+        .map(|(relative, known)| known.unwrap_or_else(|| opened(&project.join(relative), |file| read(relative, file))));
+    read.collect()
+}
+
+pub fn model(project: &Path, read: Vec<Read>, packages: &[Package]) -> Model {
     let mut modules = Vec::new();
     let mut hand_backs = Vec::new();
     let mut lost = Vec::new();

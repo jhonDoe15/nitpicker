@@ -69,19 +69,12 @@ fn calls(file: &Path, text: &str) -> Option<(nest::applications::Calls, bool)> {
 /// What one listed file adds: what it says about the application, and the handlers it declares.
 fn read(file: &Path, relative: &str) -> Result<(File, Option<FileFacts>), String> {
     let text = crate::engine::source::read_text(file).ok_or("cannot read")?;
-    let empty = File {
+    let mut found = File {
         signs: Signs::default(),
         calls: Default::default(),
         serves: false,
     };
-    if is_generated(&text) {
-        return Ok((empty, None));
-    }
-    let mut found = File {
-        signs: Signs::of(&text, file),
-        ..empty
-    };
-    if !TYPED.contains(&extension(relative)) || is_example(relative) {
+    if is_generated(&text) || !TYPED.contains(&extension(relative)) || is_example(relative) {
         return Ok((found, None));
     }
     match calls(file, &text) {
@@ -99,6 +92,16 @@ fn row(file: &str, why: &str) -> Value {
     answer::fact_hand_back(file, Reason::Unparsed, Some(why))
 }
 
+/// What the text of each file says about validation.
+fn add_signs(files: &mut BTreeMap<PathBuf, File>) {
+    files.par_iter_mut().for_each(|(path, file)| {
+        let text = crate::engine::source::read_text(path).filter(|text| !is_generated(text));
+        if let Some(text) = text {
+            file.signs.add(&Signs::of(&text, path));
+        }
+    });
+}
+
 /// The findings and the files that were needed and could not be read.
 fn checked(project: &Path, names: &[String]) -> (Findings, Vec<Value>) {
     let answers: Vec<_> = names
@@ -110,7 +113,6 @@ fn checked(project: &Path, names: &[String]) -> (Findings, Vec<Value>) {
     for (name, answer) in names.iter().zip(answers) {
         match answer {
             Ok((found, facts)) => {
-                all.add(&found.signs);
                 files.insert(project.join(name), found);
                 bound.extend(facts);
             }
@@ -119,6 +121,11 @@ fn checked(project: &Path, names: &[String]) -> (Findings, Vec<Value>) {
     }
     if !hand_backs.is_empty() {
         return (Findings::new(), hand_backs);
+    }
+    // Nothing is asked of a project without handlers, and most projects have none.
+    if !bound.is_empty() {
+        add_signs(&mut files);
+        files.values().for_each(|file| all.add(&file.signs));
     }
     take_unread();
     let listed: HashSet<PathBuf> = files.keys().cloned().collect();

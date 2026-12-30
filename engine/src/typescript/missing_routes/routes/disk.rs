@@ -116,10 +116,12 @@ impl Disk {
 
     pub fn is_app(&self, package: &Package) -> bool {
         let folder = &package.folder;
-        let has_folder = ["app/", "pages/", "src/app/", "src/pages/"]
-            .iter()
-            .any(|name| self.has_under(&format!("{folder}{name}")));
+        let has_folder = || {
+            ["app/", "pages/", "src/app/", "src/pages/"]
+                .iter()
+                .any(|name| self.has_under(&format!("{folder}{name}")))
+        };
         package.depends("next", &["dependencies", "devDependencies"])
-            && (self.config_of(folder, "next.config").is_some() || package.runs_next() || has_folder)
+            && (package.runs_next() || self.config_of(folder, "next.config").is_some() || has_folder())
     }
 }

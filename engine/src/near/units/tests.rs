@@ -141,6 +141,13 @@ fn a_label_that_comes_again_is_numbered() {
 fn tokens_count_words_strings_and_marks() {
     assert_eq!(super::token_count("f(\"a b\", 'c') `d e`", &['"', '\'']), 10);
     assert_eq!(super::token_count("f(\"a b\", 'c') `d e`", &['"', '\'', '`']), 7);
+    let quotes = ['"', '\''];
+    assert_eq!(
+        super::token_count("'\u{e9}\\\u{4e2d}x' \u{e9}\u{a0}\u{4e2d} $a_1", &quotes),
+        4
+    );
+    assert_eq!(super::token_count("'a\\\u{2028}b'", &quotes), 5);
+    assert_eq!(super::token_count("it's \\", &quotes), 4);
 }
 
 #[test]

@@ -77,6 +77,11 @@ impl ListedProject {
         names.dedup();
         ListedProject { out, project, names }
     }
+
+    /// Where the files are.
+    pub fn paths(&self) -> Vec<PathBuf> {
+        self.names.iter().map(|name| self.project.join(name)).collect()
+    }
 }
 
 /// How a file is reported: relative to the project, with forward slashes.

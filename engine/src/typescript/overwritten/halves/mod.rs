@@ -6,7 +6,7 @@ mod spreads;
 mod terms;
 
 use crate::typescript::overwritten::inputs::{Inputs, Part};
-use crate::typescript::support::each_file::{Check, each_file, has_extension};
+use crate::typescript::support::each_file::{Check, has_extension};
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
 use oxc_ast::ast::ObjectExpression;
@@ -119,8 +119,4 @@ pub fn check() -> Check<String> {
         concerned,
         found: |file| Some(rows(file.nodes())),
     }
-}
-
-pub fn run(args: &[String]) {
-    each_file(args, &check());
 }

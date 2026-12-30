@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
-import { engineFunctions, type ProjectFunctions } from './engine-functions.mts';
+import { engineAnswers } from '../../../../../shared/engine/model/engine-answers.mts';
+import { functionsIn, functionsQuestion, type ProjectFunctions } from './engine-functions.mts';
 
 const { projectWith } = useTemporaryProjects('nitpicker-engine-functions-');
 const hasEngine = findEngine(process.env) !== undefined;
@@ -51,10 +51,12 @@ function pairNames(functions: ProjectFunctions): string[] {
 }
 
 function functionsOf(files: Readonly<Record<string, string>>): ProjectFunctions {
-  return engineFunctions(Object.keys(files), {
+  const question = functionsQuestion({
     projectRoot: projectWith(files),
-    environment: process.env,
+    files: Object.keys(files),
   });
+  const [answer] = engineAnswers([question], process.env);
+  return functionsIn(answer?.value, process.env);
 }
 
 describe.runIf(hasEngine)('the functions the engine compares', () => {
@@ -81,23 +83,5 @@ describe.runIf(hasEngine)('the functions the engine compares', () => {
     });
 
     expect(functions.units.map(({ name }) => name)).toEqual(['wide']);
-  });
-});
-
-describe('the functions without the engine', () => {
-  it('says that the checks did not run', async () => {
-    const { value, runNotes } = await withEngineNotices(() =>
-      Promise.resolve(
-        engineFunctions(['a.ts'], {
-          projectRoot: '/nowhere',
-          environment: { NITPICKER_ENGINE: 'off' },
-        }),
-      ),
-    );
-
-    expect([value, runNotes.map(({ message }) => message.split(':')[0])]).toEqual([
-      { units: [] },
-      ['The near-duplicate, duplicate-branch and result-slip checks did not run'],
-    ]);
   });
 });

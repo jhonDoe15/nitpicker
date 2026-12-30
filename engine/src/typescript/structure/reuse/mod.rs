@@ -15,6 +15,7 @@ use crate::typescript::{ParsedFile, with_tokens};
 use definitions::Definition;
 use rayon::prelude::*;
 use serde::Serialize;
+use std::collections::HashMap;
 
 #[derive(Serialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]
@@ -31,19 +32,10 @@ pub struct FileFacts {
     pub near_duplicate_units: Vec<crate::near::units::Unit>,
 }
 
-/// Everything but the definitions: `definitions_of` reads those from a file parsed with its tokens kept.
-pub fn file_facts(file: &ParsedFile, display: &str) -> FileFacts {
-    if !file.has_tree {
-        return FileFacts {
-            path: display.to_string(),
-            unparsed: Some(file.errors.join("; ")),
-            ..FileFacts::default()
-        };
-    }
-    let tree = Tree::of(file.program);
-    let imports = modules::imports(file);
-    let mut imported = std::collections::HashMap::new();
-    for import in &imports {
+/// What each name that the imports bring in stands for: the specifier and the name it is exported as.
+pub fn imported_names(imports: &[modules::Import]) -> HashMap<String, String> {
+    let mut imported = HashMap::new();
+    for import in imports {
         let entries = import
             .default_name
             .iter()
@@ -54,15 +46,25 @@ pub fn file_facts(file: &ParsedFile, display: &str) -> FileFacts {
             imported.insert(local.clone(), format!("{}#{name}", import.specifier));
         }
     }
+    imported
+}
+
+/// Everything but the definitions, which `definitions_of` reads from a file parsed with its tokens kept, and the units.
+pub fn file_facts(file: &ParsedFile, tree: &Tree, display: &str) -> FileFacts {
+    if !file.has_tree {
+        return FileFacts {
+            path: display.to_string(),
+            unparsed: Some(file.errors.join("; ")),
+            ..FileFacts::default()
+        };
+    }
     FileFacts {
         path: display.to_string(),
-        unparsed: None,
-        definitions: Vec::new(),
-        near_duplicate_units: units::units(file, &tree, display, &imported),
-        imports,
-        dynamic_imports: modules::dynamic_imports(file.halves, &tree),
+        imports: modules::imports(file),
+        dynamic_imports: modules::dynamic_imports(file.halves, tree),
         exports: modules::exports(file),
-        jsx_tags: modules::jsx_tags(file, &tree),
+        jsx_tags: modules::jsx_tags(file, tree),
+        ..FileFacts::default()
     }
 }
 
@@ -100,11 +102,14 @@ pub fn write_facts(files: &[(String, String)], out: &mut dyn std::io::Write) -> 
                     let text = String::from_utf8_lossy(&bytes);
                     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
                     with_tokens(path, text, |file| {
-                        let mut facts = file_facts(file, display);
+                        let tree = Tree::of(file.program);
+                        let mut facts = file_facts(file, &tree, display);
                         if let Some(reason) = facts.unparsed.take() {
                             return Err(reason);
                         }
-                        facts.definitions = definitions_of(file, &Tree::of(file.program), Form::Compared);
+                        let imported = imported_names(&facts.imports);
+                        facts.near_duplicate_units = units::units(file, &tree, display, &imported);
+                        facts.definitions = definitions_of(file, &tree, Form::Compared);
                         Ok(file.halves.json(serde_json::to_string(&facts).expect("json")))
                     })
                 };

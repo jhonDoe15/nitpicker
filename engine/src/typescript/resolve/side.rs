@@ -3,7 +3,7 @@
 //! read, and what it exports is unknown to the rule. Its own row says that it was not checked. A JavaScript file is
 //! read as TSX when only that parses, as the compiler parses TypeScript syntax in JavaScript files.
 use crate::typescript::rules::support::early_errors;
-use crate::typescript::{ParsedFile, parsed_in, source_type_of, with_parsed_as};
+use crate::typescript::{ParsedFile, SharedFile, parsed_in, source_type_of, with_parsed_as};
 use oxc_allocator::Allocator;
 use oxc_parser::Parser;
 use oxc_span::{SourceType, Span};
@@ -40,6 +40,37 @@ pub fn with_side_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile)
         read_as(path, text, SourceType::tsx(), &mut run)
     } else {
         found
+    }
+}
+
+/// How `with_side_parsed` reads a file that is parsed already.
+pub enum Side<'a> {
+    /// As it is parsed.
+    Same,
+    /// Another way than it is parsed.
+    Own(Box<SharedFile<'a>>),
+    /// Not at all: it does not parse cleanly.
+    Unread,
+}
+
+impl<'a> Side<'a> {
+    /// The reading of a file that `typescript::tokens_in` parsed from this path and text.
+    pub fn of(allocator: &'a Allocator, (path, text): (&'a str, &'a str), parsed: &ParsedFile<'a>) -> Side<'a> {
+        let extension = std::path::Path::new(path)
+            .extension()
+            .and_then(|extension| extension.to_str());
+        let own = |text, source_type| parsed_in(allocator, (path, text), false, source_type);
+        if !extension.is_some_and(|extension| crate::typescript::EXTENSIONS.contains(&extension)) {
+            return Side::Own(Box::new(own("", source_type_of(path)).into()));
+        }
+        if parsed.source_type == source_type_of(path) && clean(parsed) {
+            return Side::Same;
+        }
+        if is_typescript(path) {
+            return Side::Unread;
+        }
+        let read = Some(own(text, SourceType::tsx())).filter(clean);
+        read.map_or(Side::Unread, |read| Side::Own(Box::new(read.into())))
     }
 }
 

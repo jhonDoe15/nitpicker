@@ -6,7 +6,7 @@ use oxc_ast::ast::{ImportDeclarationSpecifier, Statement, VariableDeclaration, V
 use oxc_span::GetSpan;
 use std::collections::{HashMap, HashSet};
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Export {
     Local {
         exported: String,

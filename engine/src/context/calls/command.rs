@@ -6,6 +6,7 @@ use crate::typescript::calls::{self, Request};
 use crate::typescript::context::Package;
 use crate::{context::calls::Facts, java, rust};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::path::Path;
 
 const PASS: &str = "call-sites";
@@ -91,14 +92,16 @@ fn typescript_facts(project: &Path, files: Vec<String>, given: Given) -> (Facts,
         let request = crate::cli::args::read(&file);
         serde_json::from_str(&request).unwrap_or_else(|problem| usage(&format!("{file}: {problem}")))
     });
-    calls::facts(&Request {
+    let request = Request {
         project,
         files,
         packages,
         tests: given.tests,
         entries: given.entries,
         callers: given.callers,
-    })
+    };
+    let read = calls::read_all(&request, &mut HashMap::new());
+    calls::facts(&request, read)
 }
 
 pub fn run(args: &[String]) {

@@ -89,7 +89,7 @@ describe('the TypeScript program', () => {
       ['design-signals', 'tool-error'],
     ]);
     expect(broken[0]?.message).toMatch(
-      /^unused-api could not run: The TypeScript config could not be read: .* See https:.*#the-typescript-config-cannot-be-read$/u,
+      /^unused-api could not run: The TypeScript config could not be read: .*#the-typescript-config-cannot-be-read$/u,
     );
   });
 

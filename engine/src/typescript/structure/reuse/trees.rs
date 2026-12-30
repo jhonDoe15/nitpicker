@@ -17,44 +17,33 @@ use oxc_span::GetSpan;
 use oxc_syntax::number::ToJsString;
 use std::collections::{HashMap, HashSet};
 
-/// The text with white space runs folded, cut after `limit` UTF-16 code units; `None` past the end.
-fn flat_start(text: &str, limit: usize) -> (String, bool) {
-    let mut out = String::new();
-    let mut units = 0;
-    let mut spaced = false;
+/// The text with white space runs folded, cut to `SNIPPET_LENGTH` UTF-16 code units with an ellipsis. Nothing past the
+/// cut is read, as most texts are far longer.
+fn short(halves: Halves, text: &str) -> String {
+    const KEPT: usize = SNIPPET_LENGTH - 3;
+    let mut out = String::with_capacity(text.len().min(SNIPPET_LENGTH));
+    let (mut units, mut spaced) = (0, false);
+    // Where the text ends once it has to be cut, and the character that only half fits before that.
+    let mut cut = (0, None);
     for character in text.chars() {
         let character = if is_space(character) { ' ' } else { character };
         if character == ' ' && spaced {
             continue;
         }
         spaced = character == ' ';
-        if units >= limit {
-            return (out, true);
+        let before = units;
+        units += character.len_utf16();
+        if before <= KEPT && units > KEPT {
+            cut = (out.len(), (before < KEPT).then_some(character));
         }
-        units += character.len_utf16();
-        out.push(character);
-    }
-    (out, false)
-}
-
-fn short(halves: Halves, text: &str) -> String {
-    let (start, longer) = flat_start(text, SNIPPET_LENGTH + 1);
-    if !longer && start.encode_utf16().count() <= SNIPPET_LENGTH {
-        return start;
-    }
-    let mut out = String::new();
-    let mut units = 0;
-    for character in start.chars() {
-        units += character.len_utf16();
-        if units > SNIPPET_LENGTH - 3 {
-            if units - character.len_utf16() < SNIPPET_LENGTH - 3 {
-                out.push(halves.first_half(character));
-            }
-            break;
+        if units > SNIPPET_LENGTH {
+            out.truncate(cut.0);
+            out.extend(cut.1.map(|character| halves.first_half(character)));
+            out.push_str("...");
+            return out;
         }
         out.push(character);
     }
-    out.push_str("...");
     out
 }
 
