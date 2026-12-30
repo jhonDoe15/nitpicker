@@ -89,7 +89,7 @@ const LIBRARY_COPIES_NEED_WRITTEN_TYPES = {
 
 const BLOCKS_NOT_READ_IN_RUST = {
   file: 'engine/src/stated/mod.rs',
-  evidence: /Family::Rust => read_tree\(&path, &crate::rust::Rust, true, false,/u,
+  evidence: /Family::Rust => read_tree\(&path\(\), &crate::rust::Rust, true, false,/u,
 };
 
 const JSON_TYPES_ONLY_IN_TYPESCRIPT = {
