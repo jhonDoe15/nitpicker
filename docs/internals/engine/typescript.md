@@ -59,8 +59,13 @@ the report files.
 - **Order.** Violations keep dependency-cruiser's order. Findings are sorted by the project's fixed collation
   (`engine/src/engine/collation.rs`), which does not change with the language of the machine. That is a known
   difference: the TypeScript these checks replaced sorted by the machine's own language.
-- **A name nobody can place.** The test runtime check reads the module names of test files itself. When a tsconfig of
-  the project cannot be read as the compiler reads it, the check fails and names that tsconfig: it does not guess.
+- **Module names of tests.** The test runtime check reads them itself, from the tree of the file. A script with a syntax
+  error is read by the tokens of `import_scan/scanner.rs`, because TypeScript's parser goes on after an error and
+  oxc's keeps nothing. A component (`.vue`, `.svelte`) is read by its `<script>` parts. Known difference: after a
+  half-written `import {` or `function (`, TypeScript loses the next import, and the check still counts it.
+- **Which extensions are followed.** Known upstream bug: dependency-cruiser decides it once per process, at the first
+  import it resolves. When that import is `./a.js` for a file `a.ts`, only `.ts`, `.tsx` and `.d.ts` files count as
+  followable for the whole run. The engine always uses the whole list.
 
 ## Checks that read one script at a time (`engine/src/typescript/script_checks.rs`)
 
