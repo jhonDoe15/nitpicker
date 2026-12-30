@@ -3,7 +3,12 @@
 //! The verdict is a combination over every import, so the engine lists them all as questions for the caller: the file
 //! is reported only when none of its runtime imports reaches production code (one `not-production-runtime` question
 //! each) and none of its module sources is a browser test library (one `not-browser-test-module` question each).
+//! A file with an import that names production code by its text alone (`named`) needs no question.
 //! Whether the file is exempt by its path or the `exemptPattern` option arrives as the `exempt` setting.
+mod named;
+#[cfg(test)]
+mod tests;
+
 use crate::typescript::hashbang;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
@@ -118,8 +123,12 @@ pub fn check(context: &mut Context) {
     if context.setting(&format!("{RULE}.exempt")) == Some("true") {
         return;
     }
+    let imported = runtime_sources(context);
+    if named::reaches_production(context, &imported) {
+        return;
+    }
     let mut conditions: Vec<(String, String)> = Vec::new();
-    let asked = runtime_sources(context).into_iter().map(|source| (PRODUCTION, source));
+    let asked = imported.into_iter().map(|source| (PRODUCTION, source));
     let browsers = statement_sources(view.program())
         .into_iter()
         .map(|source| (BROWSER, source));

@@ -1,12 +1,13 @@
-use super::answer;
+use super::{Project, answer, project_at};
 use crate::typescript::rules::Listed;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static PROJECTS: AtomicUsize = AtomicUsize::new(0);
 
 /// A project on disk with its description, gone when the test ends.
-struct Placed(PathBuf);
+pub struct Placed(PathBuf);
 
 impl Drop for Placed {
     fn drop(&mut self) {
@@ -22,16 +23,24 @@ const TIMEOUTS: &str = r#"{"tiers":{"unit":{"test":10,"hook":20},"integration":{
   "parts":[{"name":"slow","include":["test/slow/**"],
     "tiers":{"unit":{"test":77,"hook":78},"integration":{"test":79,"hook":80}}}]}"#;
 
-fn project(policy: &str, files: &[(&str, &str)]) -> Placed {
+/// A project in the folder `app` with these files, all of them listed.
+pub fn project(policy: &str, files: &[(&str, &str)]) -> Placed {
     let number = PROJECTS.fetch_add(1, Ordering::Relaxed);
     let folder = std::env::temp_dir().join(format!("nitpicker-lint-facts-{}-{number}", std::process::id()));
     let placed = Placed(folder.canonicalize().unwrap_or(folder));
     let described = format!(
-        r#"{{"root":{root:?},"policy":{policy:?},"listing":"/none","setupFiles":["src/init.ts"],"timeouts":{TIMEOUTS},"libraries":{LIBRARIES}}}"#,
+        r#"{{"root":{root:?},"policy":{policy:?},"listing":{listing:?},"setupFiles":["src/init.ts"],"timeouts":{TIMEOUTS},"libraries":{LIBRARIES}}}"#,
         root = placed.0.join("app"),
         policy = placed.0.join("policy.json"),
+        listing = placed.0.join("files.txt"),
     );
-    let own = [("policy.json", policy), ("project.json", &described)];
+    let app = placed.0.join("app").display().to_string();
+    let listing: String = files.iter().map(|(name, _)| format!("{app}/{name}\n")).collect();
+    let own = [
+        ("policy.json", policy),
+        ("project.json", &described),
+        ("files.txt", &listing),
+    ];
     let inside = files.iter().map(|(name, text)| (format!("app/{name}"), *text));
     for (name, text) in own
         .map(|(name, text)| (name.to_string(), text))
@@ -46,6 +55,10 @@ fn project(policy: &str, files: &[(&str, &str)]) -> Placed {
 }
 
 impl Placed {
+    pub fn read(&self) -> Arc<Project> {
+        project_at(&self.0.join("project.json").to_string_lossy()).unwrap()
+    }
+
     fn told(&self, rule: &str, options: &str, file: &str) -> Result<Vec<String>, String> {
         let project = format!("project={}", self.0.join("project.json").display());
         let mut files = [Listed {
