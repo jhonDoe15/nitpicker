@@ -207,30 +207,6 @@ shorter.
 - Every file is read when the project sets `ignoreCase` or `ignorePattern`. A file with a byte order mark after its
   start is always read, because jscpd takes the mark for a token when it does not parse the file.
 
-## Formatted scripts (`engine/src/typescript/settled/`)
-
-`nitpicker-engine settled-scripts --files <list> --options <json> --out <file>` lists the scripts that Prettier would leave
-as they are, so that it only has to read the others. A script is settled when oxfmt's formatter prints it as it stands.
-`adapters/prettier/prefilter/settled-scripts.mts` is the only caller.
-
-- The formatter is `oxc_formatter` 0.78.0, unmodified, from the oxc release whose parser the engine uses
-  (`crates_v0.159.0`). It is not on crates.io, so Cargo takes it from that tag; `[patch]` in `Cargo.toml` gives it the
-  engine's own oxc crates. An oxc update moves the tag along.
-- Prettier's options come in complete. An option or a value the formatter does not have settles nothing.
-- Prettier formats the CSS, GraphQL, HTML and Markdown in a template, the formatter here does not. A script with such a
-  template is left to Prettier (`embedded.rs`). Templates without a tag are found by their marks (`/* HTML */`, `css={`,
-  `@Component`, ...) in the spelling of Prettier's own print, since a script that spells them otherwise is not formatted.
-- Some forms are kept by the formatter and printed in another way by Prettier (`apart.rs`): a broken union that fits on
-  one line, JSX as the value of a class field, a cast comment before a bracket, `(infer X)`, a dotted base after type
-  parameters on lines of their own, a comment after `&`, and a negated group that starts a line (`if (` and `!(` on two
-  lines). A script with one of them is left to Prettier. The last lines of a union whose earlier member spans several
-  lines are not such a form: that union can never fit on one line.
-- A union that is too long for the line it starts on and fits on the next one stays on that line in Prettier and gets a
-  line per member in the formatter. A script whose only differences are such unions (`unions.rs`: the joined members are
-  the line, which fits, would not fit behind the line before it, and holds no comment and no wide character) is settled.
-- Look for more such forms after an update by fuzzing: print scripts of real projects with one of the two at widths of
-  40 to 100, and compare what the other makes of them.
-
 ## List rows that fetch (`engine/src/typescript/row_fetches/`)
 
 `nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>` reads the listed `.tsx` and
