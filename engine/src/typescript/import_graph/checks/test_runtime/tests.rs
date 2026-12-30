@@ -257,6 +257,43 @@ fn reads_which_names_load_a_module() {
     assert_eq!(written, [("a", false), ("b", true)]);
 }
 
+/// The names that load a module, then those that name only its types.
+fn told_apart(path: &str, text: &str) -> [Vec<String>; 2] {
+    let (loaded, typed): (Vec<Reference>, Vec<Reference>) =
+        references(path, text).into_iter().partition(|named| named.runtime);
+    [loaded, typed].map(|named| named.into_iter().map(|named| named.specifier).collect())
+}
+
+#[test]
+fn reads_a_test_that_does_not_parse_as_the_compiler_does() {
+    let text = "const = ;
+        import type { A } from 't1'; import { type B, type C as D } from 't2'; export {} from 't3';
+        export type * from 't4'; import type e = require('t5'); import { type F } from 't6';
+        type G = import('none').G; vi.importActual<typeof import('none')>('none'); // import 'none'
+        const s = \"import 'none'\"; const r = /['\"]/; o.require('none'); from('none');
+        import h, { type I } from 'a'; import {} from 'b'; import { type } from 'c'; import { type as j } from 'd';
+        import type from 'e'; export * as k from 'f'; import l = require('g'); require(`h`);
+        const m = `${`${require('i')}`} import 'none'`; import('j').then(); import 'k'; import { n from 'l';";
+    let loaded = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
+    let typed = ["t1", "t2", "t3", "t4", "t5", "t6"];
+    assert_eq!(told_apart("a.test.ts", text), [loaded.to_vec(), typed.to_vec()]);
+}
+
+#[test]
+fn reads_the_scripts_of_a_component_and_not_its_markup() {
+    let component = "<template>don't import 'none'</template>
+        <script lang=\"ts\">import type { A } from 't1'; type B = import('none').B;</script>
+        <script setup>import c from 'a';</script>";
+    assert_eq!(told_apart("a.vue", component), [["a"], ["t1"]]);
+    assert_eq!(
+        told_apart(
+            "a.astro",
+            "---\nimport type d from 't1'; import e from 'a';\n---\n<p />"
+        ),
+        [["a"], ["t1"]]
+    );
+}
+
 #[test]
 fn keeps_the_hash_of_a_file_that_moves_with_what_it_imports() {
     assert_eq!(

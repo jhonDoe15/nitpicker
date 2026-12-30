@@ -9,6 +9,7 @@ pub const NON_TEXT_FILE_MARKER: Kind = 8;
 pub const NUMERIC_LITERAL: Kind = 9;
 pub const BIG_INT_LITERAL: Kind = 10;
 pub const STRING_LITERAL: Kind = 11;
+pub const REGULAR_EXPRESSION: Kind = 14;
 pub const NO_SUBSTITUTION_TEMPLATE: Kind = 15;
 pub const TEMPLATE_HEAD: Kind = 16;
 pub const TEMPLATE_MIDDLE: Kind = 17;
@@ -16,12 +17,16 @@ pub const TEMPLATE_TAIL: Kind = 18;
 pub const OPEN_BRACE: Kind = 19;
 pub const CLOSE_BRACE: Kind = 20;
 pub const OPEN_PAREN: Kind = 21;
+pub const CLOSE_PAREN: Kind = 22;
 pub const OPEN_BRACKET: Kind = 23;
 pub const CLOSE_BRACKET: Kind = 24;
 pub const DOT: Kind = 25;
 pub const COMMA: Kind = 28;
+pub const LESS_THAN: Kind = 30;
 pub const ASTERISK: Kind = 42;
+pub const SLASH: Kind = 44;
 pub const EQUALS: Kind = 64;
+pub const SLASH_EQUALS: Kind = 69;
 pub const IDENTIFIER: Kind = 80;
 pub const PRIVATE_IDENTIFIER: Kind = 81;
 
@@ -277,8 +282,8 @@ impl<'t> Scanner<'t> {
                 self.state.pos = if at < self.end { at + 2 } else { self.end };
                 None
             }
-            61 => Some(self.punctuation(2, 69)),
-            _ => Some(self.punctuation(1, 44)),
+            61 => Some(self.punctuation(2, SLASH_EQUALS)),
+            _ => Some(self.punctuation(1, SLASH)),
         }
     }
 
@@ -330,6 +335,28 @@ impl<'t> Scanner<'t> {
         let token = self.scan();
         self.state = saved;
         token
+    }
+
+    /// `reScanSlashToken()` at a `/` that starts a regular expression. One that does not end on its line stays a `/`.
+    pub fn rescan_slash(&mut self) -> Kind {
+        let mut pos = self.state.token_start + 1;
+        let mut in_class = false;
+        while pos < self.end && !is_line_break(self.at(pos)) {
+            match self.at(pos) {
+                92 => pos += 1,
+                91 => in_class = true,
+                93 => in_class = false,
+                47 if !in_class => {
+                    let is_after = |at: &usize| !super::identifiers::is_identifier_part(self.at(*at));
+                    self.state.pos = (pos + 1..self.end).find(is_after).unwrap_or(self.end);
+                    self.state.token = REGULAR_EXPRESSION;
+                    break;
+                }
+                _ => {}
+            }
+            pos += 1;
+        }
+        self.state.token
     }
 
     /// `reScanTemplateToken(false)` at a `}`.

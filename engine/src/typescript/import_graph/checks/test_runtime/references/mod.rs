@@ -1,4 +1,6 @@
 //! The modules a file names, and whether each name is there when the file runs.
+mod written;
+
 use crate::typescript::EXTENSIONS;
 use crate::typescript::ParsedFile;
 use crate::typescript::resolve::with_side_parsed;
@@ -11,6 +13,7 @@ use oxc_str::JSStr;
 use regex::Regex;
 use std::path::Path;
 use std::sync::LazyLock;
+use written::written;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reference {
@@ -105,42 +108,34 @@ impl<'a> Visit<'a> for Named {
     }
 }
 
-static WRITTEN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"\b(?:from|import|require)\s*(\(?)\s*(?:"([^"\\\n]*)"|'([^'\\\n]*)'|`([^`$\\\n]*)`)"#)
-        .expect("a module name in a text")
-});
-
-/// The names in a text no parser reads as a whole. Each counts as loaded, so that a broken test is not called one that
-/// runs no production code.
-fn written(text: &str) -> Vec<Reference> {
-    WRITTEN
-        .captures_iter(text)
-        .filter_map(|found| {
-            let specifier = (2..=4).find_map(|group| found.get(group))?;
-            Some(Reference {
-                specifier: specifier.as_str().to_string(),
-                runtime: true,
-                dynamic: found[0].starts_with("import") && !found[1].is_empty(),
-            })
-        })
-        .collect()
-}
+static SCRIPT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?is)<script\b[^>]*>(.*?)</script>").expect("a script of a component"));
 
 fn is_script(path: &str) -> bool {
     let extension = Path::new(path).extension().and_then(|extension| extension.to_str());
     extension.is_some_and(|extension| EXTENSIONS.contains(&extension))
 }
 
-/// Every module the file names, in source order: imports, re-exports, `require` and `import()`. In a file that holds
-/// a script among other text, such as a Vue component, they are what the text looks to name.
-pub fn references(path: &str, text: &str) -> Vec<Reference> {
-    if !is_script(path) {
-        return written(text);
-    }
+/// A script with a syntax error is read by its tokens, as nothing of it may be left in the tree.
+fn of_script(path: &str, text: &str) -> Vec<Reference> {
     let named = |parsed: &ParsedFile| {
         let mut named = Named::default();
         named.visit_program(parsed.program);
         named.0
     };
     with_side_parsed(path, text, named).unwrap_or_else(|| written(text))
+}
+
+/// Every module the file names, in source order: imports, re-exports, `require` and `import()`. A component, such as a
+/// Vue file, names those of its scripts. Any other file that is no script is read by its tokens.
+pub fn references(path: &str, text: &str) -> Vec<Reference> {
+    if is_script(path) {
+        return of_script(path, text);
+    }
+    let mut scripts = SCRIPT.captures_iter(text).peekable();
+    if scripts.peek().is_none() {
+        return written(text);
+    }
+    let as_script = format!("{path}.ts");
+    scripts.flat_map(|script| of_script(&as_script, &script[1])).collect()
 }

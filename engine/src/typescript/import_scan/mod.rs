@@ -5,11 +5,11 @@
 //! and `mtime` (nanoseconds, as a string) are the file's stamp when it was read; `{file, missing: true}` for a file
 //! that does not exist and `{file, unread}` with the reason for one that cannot be read or scanned here, which the
 //! caller scans itself.
-mod identifiers;
+pub mod identifiers;
 mod literals;
 mod patterns;
 mod preprocess;
-mod scanner;
+pub mod scanner;
 
 use rayon::prelude::*;
 use serde_json::{Value, json};
