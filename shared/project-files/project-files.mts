@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../filesystem.mts';
@@ -5,6 +6,7 @@ import type {
   ListingOptions,
   Repository,
   SkipDirectory,
+  TreeListing,
   TreeSources,
 } from './project-files-types.mts';
 import { trackedTree } from './ahead/tracked-tree.mts';
@@ -110,6 +112,20 @@ export async function listTreeForRun(top: string): Promise<void> {
   if (asTracked === undefined) {
     await withGitAnswers(top, TREE_QUERIES, () => storeFreshListing(top, GIT_SOURCES, startedAt));
   }
+}
+
+type TreeForRun = { readonly tree: TreeListing | undefined; readonly store: () => void };
+
+/** The files of a repository as soon as git named them. `store` stamps them for the other processes of the run. */
+export async function treeForRun(top: string): Promise<TreeForRun> {
+  const startedAt = settledTime(top);
+  return withGitAnswers(top, TREE_QUERIES, () => {
+    const tree = loadTree(top);
+    const store = AsyncLocalStorage.bind(() => {
+      storeFreshListing(top, { ...GIT_SOURCES, load: () => tree }, startedAt);
+    });
+    return { tree, store };
+  });
 }
 
 /** Starts listing the repository around `directory`. The first question about its files waits for the listing. */

@@ -27,6 +27,10 @@ export function withFrozenProject<T>(read: () => T): T {
   return withFrozenListings(() => withFrozenReads(read));
 }
 
+export function isFrozen(): boolean {
+  return frozen.checked !== undefined;
+}
+
 export function frozenTree(top: string, scope: string): TreeListing | undefined {
   return frozen.checked?.get(top)?.find((checked) => coversScope(checked.scope, scope))?.tree;
 }

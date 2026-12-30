@@ -1,7 +1,7 @@
 import type { Dirent } from 'node:fs';
 import { textOf } from '../values/readers.mts';
 import { byText } from '../text-order/by-text.mts';
-import { listingsAhead } from './ahead/started-listing.mts';
+import { frozenTreeAhead, listingsAhead } from './ahead/started-listing.mts';
 import type { TreeListing, TreeSources } from './project-files-types.mts';
 import { seededTree } from './seeded/seeded-trees.mts';
 import { filesUnderFolder, foldersOf } from './folders/files-under.mts';
@@ -279,7 +279,7 @@ export function cachedTree(
   if (seeded !== undefined) {
     return seeded;
   }
-  const held = frozenTree(top, scope);
+  const held = frozenTree(top, scope) ?? frozenTreeAhead(top);
   if (held !== undefined) {
     return held;
   }
