@@ -521,3 +521,22 @@ only.
 - `helper-copy` is one finding per group of equal rows in different files that are neither tests or fixtures, generated, wired, platform variants nor `equals`, `hashCode` or `toString`, and that do two operations or reads and hold a literal or a free name. Wired covers decorated, overloaded and `use client` or `use server` code. A TypeScript parameter needs a written type, and a type guard needs a built-in type that its body really checks. JavaScript is never told to call TypeScript, and a file that runs code on import is never a target. It names the row the most others may call without pointing into a layer they do not use: a target in another folder of the same package needs an import that already runs into the target's folder from the caller's folder, not counting files inside the target folder, and, unless the target folder is named `shared`, `common`, `core`, `util`, `utils`, `lib` or `helpers`, none that runs back. Packages with a declared dependency need no such evidence. `--rules helper-copy` skips the inline lookup.
 - The presets run `helper-copy` for TypeScript and JavaScript only. The engine also answers it for Java and Rust, where a call can change behaviour in ways the index does not read yet: trait imports, build and example targets, file-level `cfg`, Java source sets and inherited nested types.
 - `evals/rule-proof/helper-index/oracle.mts <project> <list> <facts>` checks a TypeScript index against the TypeScript compiler: equal bodies it did not group, and suggested imports that do not compile.
+
+## Local engine builds (`scripts/build-engine/`)
+
+`npm run build:engine` stores host binaries in `<git-common-dir>/nitpicker-engine/binaries/<key>/` and
+Cargo artifacts in the sibling `target/`. Linked worktrees share both. The SHA-256 key hashes relative
+input paths and file contents from the CI engine action's `SOURCES` patterns, plus the local builder,
+Cargo configuration files and `engine/build.rs` when present. It includes platform, architecture,
+`rustc -vV`, `cargo -V` and the effective Cargo, Rust and native-compiler environment variables.
+The fixed build uses `--release --locked --target <compiler host>`, cross-crate LTO disabled and
+16 codegen units; other profile overrides remain part of the key.
+
+The existing file-lock helper serializes misses across keys, so parallel worktrees cannot compile
+engines simultaneously through this command. The builder rechecks the key after acquiring the lock
+and after compilation. A miss cleans only the engine package before compilation, retaining dependencies;
+Cargo freshness alone cannot distinguish worktrees or older-mtime embedded files. A failed build or changed inputs publish nothing. Successful binaries are
+copied through temporary files and renamed into the cache and each worktree's release directory;
+these are independent copies, using reflinks where supported. The installed `.d` file lists the
+current worktree's inputs for the test runner's stale-binary warning. Test setup restores cache hits
+only; it does not compile on a miss. CI keeps its existing engine action and cache.

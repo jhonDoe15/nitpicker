@@ -15,7 +15,7 @@ const ENGINE_OVERRIDE = 'NITPICKER_ENGINE';
 const ENGINE_OFF = 'off';
 
 /** The command that builds the engine in a checkout, without the slow optimizations of a release. */
-export const ENGINE_BUILD = '(cd engine && CARGO_PROFILE_RELEASE_LTO=false cargo build --release)';
+export const ENGINE_BUILD = 'npm run build:engine';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -24,7 +24,7 @@ export function currentHost(): EngineHost {
   return { platform: process.platform, arch: process.arch, root: PACKAGE_ROOT, exists: existsSync };
 }
 
-export function engineCandidates({ platform, arch, root }: EngineHost): string[] {
+export function engineCandidates({ platform, arch, root }: EngineHost): [string, string] {
   const name = platform === 'win32' ? 'nitpicker-engine.exe' : 'nitpicker-engine';
   return [
     path.join(root, 'engine', 'bin', `${platform}-${arch}`, name),

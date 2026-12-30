@@ -45,7 +45,7 @@ the guard lets through a kind the entry does not list.
 ## Run
 
 ```
-cargo build --release
+npm --prefix .. run build:engine
 JAVA_HOME=<jdk 21> target/release/nitpicker-engine <source dir> --xpath-rules tests/rules/all.json \
   --rules _XPath --classpath <file with one jar or class folder per line, absolute paths> --out report.json
 ```

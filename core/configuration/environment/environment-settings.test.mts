@@ -111,7 +111,7 @@ describe('an engine that is missing on a platform nitpicker ships one for', () =
       assertEngine({}, { ...host, exists: (place) => place === sources });
     }).toThrow(
       `${missing}This is a checkout of nitpicker, so build the engine in it: ` +
-        '(cd engine && CARGO_PROFILE_RELEASE_LTO=false cargo build --release). See https://',
+        'npm run build:engine. See https://',
     );
   });
 

@@ -323,14 +323,23 @@ before it is merged:
 
 ```sh
 npm ci
-(cd engine && CARGO_PROFILE_RELEASE_LTO=false cargo build --release)
+npm run build:engine
 git fetch origin main
 npm run check
 ```
 
+`npm run build:engine` reuses a matching engine binary across linked Git worktrees. It hashes the working-tree
+contents of the CI engine action's inputs, the compiler identity, Cargo configuration and build settings, then
+stores binaries and Cargo artifacts under `nitpicker-engine/` in the shared Git directory. Only a cache miss
+builds, cleaning just the engine package first to prevent Cargo from reusing another worktree’s outputs, with cross-crate LTO disabled and 16 codegen units, matching the CI engine action. Concurrent requests
+share one build. A successful build whose inputs still match is copied into `engine/target/release/`;
+the cache stays separate from later Cargo writes. Failed builds are retried on the next request.
+Test startup restores a matching cached binary only when no binary is installed and no explicit engine override is set.
+It never starts a cold build or installs a missing toolchain; unavailable cache tooling leaves a note. Run the command above
+when no matching binary is available. Delete `nitpicker-engine/` inside the shared Git directory to clear the cache.
+
 The tests and the self-gate need the engine binary in `engine/target/release/` (or `NITPICKER_ENGINE` set to its
-path), built with the Rust toolchain that `engine/rust-toolchain.toml` names (turning off link-time optimisation, as
-above, builds it several times faster than the release profile does): without it, nitpicker
+path), built with the Rust toolchain that `engine/rust-toolchain.toml` names: without it, nitpicker
 [stops with exit code 2](docs/troubleshooting.md#the-engine-is-missing) before any check, and the tests that expect
 the engine's findings fail or skip. Many tests pass
 their own environment and look only in `engine/bin/<platform>-<arch>/` and `engine/target/release/`, so

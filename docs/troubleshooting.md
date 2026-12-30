@@ -1179,7 +1179,7 @@ holds the engine; only a release does.
 
 **Fix.** Install nitpicker again from a release on the machine that runs it, and copy the whole package folder where an
 image or a cache copies it. In a checkout of nitpicker, build the engine:
-`(cd engine && CARGO_PROFILE_RELEASE_LTO=false cargo build --release)`. `NITPICKER_ENGINE` can also name the file of an
+`npm run build:engine`. `NITPICKER_ENGINE` can also name the file of an
 engine elsewhere.
 
 ### Windows and WSL

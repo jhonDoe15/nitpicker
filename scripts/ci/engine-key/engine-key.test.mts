@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { fieldAt } from '../../json/fields.mts';
+import { engineInputPatterns } from './inputs.mts';
 import { matchesPaths } from '../affected-jobs.mts';
 import { listOf } from '../../../shared/values/readers.mts';
 
@@ -10,13 +11,6 @@ const root = path.resolve(import.meta.dirname, '../../..');
 
 function yamlAt(file: string): unknown {
   return parse(readFileSync(path.join(root, file), 'utf8'));
-}
-
-const action = yamlAt('.github/actions/engine/key/action.yml');
-
-function hashedPatterns(key: string): string[] {
-  const expression = String(fieldAt(action, 'runs', 'steps', 0, 'env', key));
-  return [...expression.matchAll(/'([^']+)'/g)].map(([, pattern = '']) => pattern);
 }
 
 function embeddedFiles(): string[] {
@@ -59,14 +53,14 @@ function copiedIntoEngineImage(): string[] {
 describe('the key the engine binary is stored under', () => {
   it('covers every file the engine embeds', () => {
     const embedded = embeddedFiles();
-    const patterns = hashedPatterns('SOURCES');
+    const patterns = engineInputPatterns(root);
 
     expect(embedded.includes('languages/java/gradle/errorprone/checks.json')).toBe(true);
     expect(embedded.filter((file) => !matchesPaths(file, patterns))).toEqual([]);
   });
 
   it('covers the sources, the crates, the toolchain and the build steps themselves', () => {
-    const patterns = hashedPatterns('SOURCES');
+    const patterns = engineInputPatterns(root);
     const built = [
       'engine/src/main.rs',
       'engine/stubs/mimalloc-safe/Cargo.toml',
@@ -83,7 +77,7 @@ describe('the key the engine binary is stored under', () => {
   it("is built anew with a release's optimizations when any of those files changes", () => {
     const workflow = yamlAt('.github/workflows/optimized-engine.yml');
     const paths = new Set(listOf(fieldAt(workflow, 'on', 'push', 'paths')));
-    const needed = [...hashedPatterns('SOURCES'), '.github/actions/optimized-engine/**'];
+    const needed = [...engineInputPatterns(root), '.github/actions/optimized-engine/**'];
 
     expect(needed.filter((pattern) => !paths.has(pattern))).toEqual([]);
   });
