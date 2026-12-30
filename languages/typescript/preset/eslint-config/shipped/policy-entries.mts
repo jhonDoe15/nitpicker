@@ -32,7 +32,10 @@ function isPolicyEntry(value: unknown): value is PolicyEntry {
   return hasFields(value, ['scope', 'rules', 'globals']);
 }
 
-function pluginsOf({ rules }: PolicyEntry, plugins: Plugins): Linter.Config['plugins'] {
+function pluginsOf(
+  { rules }: PolicyEntry,
+  plugins: Plugins,
+): NonNullable<Linter.Config['plugins']> {
   const namespaces = new Set(Object.keys(rules).map((ruleId) => splitRuleId(ruleId)[0]));
   return Object.fromEntries([...plugins].filter(([namespace]) => namespaces.has(namespace)));
 }

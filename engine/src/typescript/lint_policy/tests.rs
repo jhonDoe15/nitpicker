@@ -163,10 +163,17 @@ fn lifted(rule: &str, is_all_known: bool) -> Result<Vec<String>, String> {
 
 #[test]
 fn an_exception_turns_a_known_rule_off_for_its_paths() {
-    assert_eq!(lifted("eqeqeq", true), Ok(vec![r#"[["a.ts"],{"eqeqeq":"off"}]"#.to_string()]));
+    assert_eq!(
+        lifted("eqeqeq", true),
+        Ok(vec![r#"[["a.ts"],{"eqeqeq":"off"}]"#.to_string()])
+    );
     let of_a_plugin = r#"[["a.ts"],{"vitest/no-focused-tests":"off"}]"#.to_string();
     assert_eq!(lifted("vitest/no-focused-tests", true), Ok(vec![of_a_plugin]));
-    assert_eq!(lifted("react-x/purity", true), Ok(Vec::new()), "a rule for React projects");
+    assert_eq!(
+        lifted("react-x/purity", true),
+        Ok(Vec::new()),
+        "a rule for React projects"
+    );
     let problem = lifted("eqeqeqeq", true).expect_err("no such rule");
     assert!(problem.contains("name unknown rules: eqeqeqeq."), "{problem}");
 }
@@ -175,7 +182,11 @@ fn an_exception_turns_a_known_rule_off_for_its_paths() {
 fn an_exception_can_be_for_a_rule_that_the_projects_own_config_adds() {
     let of_the_project = r#"[["a.ts"],{"no-alert":"off"}]"#.to_string();
     assert_eq!(lifted("no-alert", false), Ok(vec![of_the_project]));
-    assert_eq!(lifted("react-x/purity", false), Ok(Vec::new()), "a rule for React projects");
+    assert_eq!(
+        lifted("react-x/purity", false),
+        Ok(Vec::new()),
+        "a rule for React projects"
+    );
 }
 
 #[test]
