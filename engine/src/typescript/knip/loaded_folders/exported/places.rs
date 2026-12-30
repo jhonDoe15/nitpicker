@@ -3,7 +3,8 @@ use super::super::read_module;
 use super::{Origin, Place, exported};
 use crate::typescript::resolve::{Modules, take_unread};
 use rayon::prelude::*;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use rustc_hash::FxHashMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -15,7 +16,7 @@ type Asked = (PathBuf, String, Option<String>);
 /// What names of modules were found to stand for, so that a module is not read again for a name.
 #[derive(Default)]
 pub struct Exports {
-    origins: Mutex<HashMap<Asked, Option<Origin>>>,
+    origins: Mutex<FxHashMap<Asked, Option<Origin>>>,
 }
 
 fn asked(source: &str, name: &str, member: Option<&String>, containing: &Path) -> Option<Asked> {

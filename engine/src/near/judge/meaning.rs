@@ -22,7 +22,7 @@ fn is_module(segment: &str) -> bool {
             .all(|character| character.is_ascii_alphanumeric() || character == '_')
 }
 
-fn own_name<'n>(node: &'n Node) -> &'n str {
+pub(crate) fn own_name<'n>(node: &'n Node) -> &'n str {
     let mut name = node.value.as_deref().unwrap_or("");
     let after_module = |name: &'n str| name.split_once("::").filter(|(module, _)| is_module(module));
     while let Some((_, rest)) = after_module(name).filter(|_| node.is("name")) {
