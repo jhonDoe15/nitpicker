@@ -3,7 +3,6 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { cachedValue } from '../../../../../shared/values/caching/cached-value.mts';
 import { latestOnly } from '../../../../../shared/values/caching/latest-only.mts';
 import { fieldOf, isPlainObject } from '../../../../../shared/values/readers.mts';
-import { childrenOf } from '../../../preset/eslint-plugin/rules/loops/shapes/loop-shapes.mts';
 import { isNode, type VisitorKeys } from '../../../preset/eslint-plugin/rules/typed/node-views.mts';
 
 export type ParsedProgram = { readonly ast: TSESTree.Program; readonly visitorKeys: VisitorKeys };
@@ -86,15 +85,4 @@ export function programOf(estree: Estree, { text, file }: ParseInput): ParsedPro
     throw new TypeError('the parser returned no program');
   }
   return { ast, visitorKeys };
-}
-
-export function withParents({ ast, visitorKeys }: ParsedProgram): TSESTree.Node[] {
-  const nodes: TSESTree.Node[] = [ast];
-  for (const node of nodes) {
-    for (const child of childrenOf(node, visitorKeys)) {
-      Reflect.set(child, 'parent', node);
-      nodes.push(child);
-    }
-  }
-  return nodes;
 }

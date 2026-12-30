@@ -19,7 +19,7 @@ const STEP = {
     'The size limits, the checks across all modules of the project and those that need its types',
 };
 
-type StructureRequest = {
+export type StructureRequest = {
   readonly projectRoot: string;
   readonly liveProjectRoot?: string | undefined;
   readonly analyzerName: string;

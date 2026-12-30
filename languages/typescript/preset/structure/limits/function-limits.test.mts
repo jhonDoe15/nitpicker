@@ -55,11 +55,11 @@ describe('what a function over a limit is told', () => {
       `{\n  function handler(${name}, b, c, d) {\n    return ${name};\n  }\n}\n`;
     const identities = (text: string) =>
       limitsOf({ 'src/a.ts': text }).map(({ identity }) => identity);
-    const [last] = identities(handler('z'));
+    const last = 'function:handler:occurrence:1:source:17e4968f43bf20b7bd295d1f';
 
-    expect(last).toMatch(/^function:handler:occurrence:1:source:/u);
+    expect(identities(handler('z'))).toEqual([last]);
     expect(identities(handler('y') + handler('z'))).toEqual([
-      expect.not.stringMatching(String(last)),
+      'function:handler:occurrence:1:source:a9055e6180f638b52125b610',
       last,
     ]);
   });

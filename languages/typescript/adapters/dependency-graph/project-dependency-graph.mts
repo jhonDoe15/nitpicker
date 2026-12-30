@@ -59,7 +59,7 @@ export type CruiseSummary = {
 
 export type CruiseReport = { readonly summary?: CruiseSummary; readonly modules?: unknown };
 
-type DependencyGraphRequest = {
+export type DependencyGraphRequest = {
   readonly projectRoot: string;
   readonly policyRoot: string;
   readonly liveProjectRoot?: string;

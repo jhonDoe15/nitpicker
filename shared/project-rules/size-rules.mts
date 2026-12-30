@@ -47,8 +47,20 @@ export const GO_SIZE_RULES: string[] = [
 
 export const JAVA_LINE_LENGTH = 100;
 
+type SizeTextName =
+  | 'fileLines'
+  | 'lineLength'
+  | 'folderFiles'
+  | 'folderDepth'
+  | 'classMethods'
+  | 'classFields'
+  | 'recordComponents'
+  | 'typeMethods'
+  | 'structFields'
+  | 'inheritanceDepth';
+
 /** The texts of the size limits by what they say: `found` over the limit, `grew` since the base, or `held` at it. */
-export function sizeTexts(said: 'found' | 'grew' | 'held', end = '') {
+export function sizeTexts(said: 'found' | 'grew' | 'held', end = ''): Record<SizeTextName, string> {
   return {
     fileLines: sizes.fileLines[said] + end,
     lineLength: sizes.lineLength[said] + end,

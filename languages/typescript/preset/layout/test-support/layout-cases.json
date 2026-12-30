@@ -188,9 +188,7 @@
         "graphIncludeOnly": "^(src|test|tests|__tests__|e2e)(?:/|$)",
         "hiddenGlobs": [],
         "executedTestRoots": ["test", "tests", "__tests__"],
-        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
-        "excludePattern": null,
-        "generatedFilePattern": null
+        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"]
       },
       "answers": [
         "000000010011000 - -",
@@ -383,9 +381,7 @@
         "graphIncludeOnly": "^(src|test|tests|__tests__|e2e)(?:/|$)",
         "hiddenGlobs": [],
         "executedTestRoots": ["test", "tests", "__tests__"],
-        "endToEndGlobs": ["e2e/**/*.{ts,mts,cts,js,mjs,cjs,jsx}"],
-        "excludePattern": null,
-        "generatedFilePattern": null
+        "endToEndGlobs": ["e2e/**/*.{ts,mts,cts,js,mjs,cjs,jsx}"]
       },
       "answers": [
         "000000010011000 - -",
@@ -580,9 +576,7 @@
         "graphIncludeOnly": "^(src|test|tests|__tests__|e2e)(?:/|$)",
         "hiddenGlobs": [],
         "executedTestRoots": ["test", "tests", "__tests__"],
-        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
-        "excludePattern": null,
-        "generatedFilePattern": null
+        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"]
       },
       "answers": [
         "000000010011000 - -",
@@ -777,9 +771,7 @@
         "graphIncludeOnly": "^(src|test|tests|__tests__|e2e)(?:/|$)",
         "hiddenGlobs": [],
         "executedTestRoots": ["test", "tests", "__tests__"],
-        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
-        "excludePattern": null,
-        "generatedFilePattern": null
+        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"]
       },
       "answers": [
         "000000010011000 - -",
@@ -1069,8 +1061,7 @@
         ],
         "executedTestRoots": ["tests"],
         "endToEndGlobs": [],
-        "excludePattern": "^(?:dist|build|generated|coverage|reports/quality|target|out|public|storybook-static|tmp|temp|\\.git|examples|example|bench|benchmark|benchmarks|docs)/|(?:^|/)(?:node_modules|legacy)/|^(?:(?:|.*/)\\.[^/]*/.*)$|^(?:[^/]*\\.config\\.(?:js|cjs|mjs|ts|cts|mts))$|^(?:[^/]*\\.conf\\.(?:js|cjs))$|^(?:\\.[^/]*rc\\.(?:js|cjs|mjs|ts|json))$|^(?:Gruntfile\\.(?:js|cjs|mjs|ts))$|^(?:Gulpfile\\.(?:js|cjs|mjs|ts))$|^(?:gruntfile\\.(?:js|cjs|mjs|ts))$|^(?:gulpfile\\.(?:js|cjs|mjs|ts))$|^(?:babel\\.config\\.[^/]*)$|^(?:jest\\.setup\\.[^/]*)$|^(?:vitest\\.setup\\.[^/]*)$",
-        "generatedFilePattern": null
+        "excludePattern": "^(?:dist|build|generated|coverage|reports/quality|target|out|public|storybook-static|tmp|temp|\\.git|examples|example|bench|benchmark|benchmarks|docs)/|(?:^|/)(?:node_modules|legacy)/|^(?:(?:|.*/)\\.[^/]*/.*)$|^(?:[^/]*\\.config\\.(?:js|cjs|mjs|ts|cts|mts))$|^(?:[^/]*\\.conf\\.(?:js|cjs))$|^(?:\\.[^/]*rc\\.(?:js|cjs|mjs|ts|json))$|^(?:Gruntfile\\.(?:js|cjs|mjs|ts))$|^(?:Gulpfile\\.(?:js|cjs|mjs|ts))$|^(?:gruntfile\\.(?:js|cjs|mjs|ts))$|^(?:gulpfile\\.(?:js|cjs|mjs|ts))$|^(?:babel\\.config\\.[^/]*)$|^(?:jest\\.setup\\.[^/]*)$|^(?:vitest\\.setup\\.[^/]*)$"
       },
       "answers": [
         "000000010011000 - -",
@@ -1254,9 +1245,7 @@
         "graphIncludeOnly": "^",
         "hiddenGlobs": [],
         "executedTestRoots": ["."],
-        "endToEndGlobs": [],
-        "excludePattern": null,
-        "generatedFilePattern": null
+        "endToEndGlobs": []
       },
       "answers": [
         "000110000000000 - -",
@@ -1483,9 +1472,7 @@
         "graphIncludeOnly": "^(packages/a/src|lib|src/\\(group\\)|src/\\[id\\]|spec|packages/a/test|a\\+b)(?:/|$)",
         "hiddenGlobs": [],
         "executedTestRoots": ["spec", "packages/a/test", "a+b"],
-        "endToEndGlobs": [],
-        "excludePattern": null,
-        "generatedFilePattern": null
+        "endToEndGlobs": []
       },
       "answers": [
         "000000000011000 - -",
@@ -1662,9 +1649,7 @@
         "graphIncludeOnly": "^()(?:/|$)",
         "hiddenGlobs": [],
         "executedTestRoots": [],
-        "endToEndGlobs": [],
-        "excludePattern": null,
-        "generatedFilePattern": null
+        "endToEndGlobs": []
       },
       "answers": [
         "000000010011000 - -",
@@ -1897,8 +1882,7 @@
         ],
         "executedTestRoots": ["test", "tests", "__tests__"],
         "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
-        "excludePattern": "^(?:out|src/legacy|src/legacy)/|(?:^|/)(?:legacy)/|(?:^|/)[^/]*(?:\\.gen\\.ts)$|^[^/]*(?:\\.config\\.js)$|(?:^|/)(?:b\\.ts)$|^(?:src/(?:x|deep)/.*)$|^(?:src/\\[id\\]/.*)$",
-        "generatedFilePattern": null
+        "excludePattern": "^(?:out|src/legacy|src/legacy)/|(?:^|/)(?:legacy)/|(?:^|/)[^/]*(?:\\.gen\\.ts)$|^[^/]*(?:\\.config\\.js)$|(?:^|/)(?:b\\.ts)$|^(?:src/(?:x|deep)/.*)$|^(?:src/\\[id\\]/.*)$"
       },
       "answers": [
         "000000010011000 - -",
@@ -2095,7 +2079,6 @@
         "hiddenGlobs": [],
         "executedTestRoots": ["test", "tests", "__tests__"],
         "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
-        "excludePattern": null,
         "generatedFilePattern": "^(?:src/gen/kept\\.ts|src/\\[id\\]/a\\.ts|src/a\\{b\\}!\\.ts)$"
       },
       "answers": [
@@ -2307,9 +2290,7 @@
         "graphIncludeOnly": "^(src|test|tests|__tests__|e2e)(?:/|$)",
         "hiddenGlobs": [],
         "executedTestRoots": ["test", "tests", "__tests__"],
-        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
-        "excludePattern": null,
-        "generatedFilePattern": null
+        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"]
       },
       "answers": [
         "000000010011000 - -",
@@ -2536,9 +2517,7 @@
         "graphIncludeOnly": "^(src|test|src/test)(?:/|$)",
         "hiddenGlobs": [],
         "executedTestRoots": ["test", "src/test"],
-        "endToEndGlobs": [],
-        "excludePattern": null,
-        "generatedFilePattern": null
+        "endToEndGlobs": []
       },
       "answers": [
         "000000010011000 - -",
@@ -2730,9 +2709,7 @@
         "graphIncludeOnly": "^(src|test|tests|__tests__|e2e)(?:/|$)",
         "hiddenGlobs": [],
         "executedTestRoots": ["test", "tests", "__tests__"],
-        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
-        "excludePattern": null,
-        "generatedFilePattern": null
+        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"]
       },
       "answers": [
         "000000010011000 - -",
@@ -2929,9 +2906,7 @@
         "graphIncludeOnly": "^(src|test|tests|__tests__|e2e)(?:/|$)",
         "hiddenGlobs": [],
         "executedTestRoots": ["test", "tests", "__tests__"],
-        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
-        "excludePattern": null,
-        "generatedFilePattern": null
+        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"]
       },
       "answers": [
         "000000010011000 - -",
@@ -3168,9 +3143,7 @@
         "graphIncludeOnly": "^(src|lib|spec)(?:/|$)",
         "hiddenGlobs": [],
         "executedTestRoots": ["spec"],
-        "endToEndGlobs": [],
-        "excludePattern": null,
-        "generatedFilePattern": null
+        "endToEndGlobs": []
       },
       "answers": [
         "000000010011000 - -",
@@ -3376,9 +3349,7 @@
         "graphIncludeOnly": "^(src|test|tests|__tests__|e2e)(?:/|$)",
         "hiddenGlobs": [],
         "executedTestRoots": ["test", "tests", "__tests__"],
-        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
-        "excludePattern": null,
-        "generatedFilePattern": null
+        "endToEndGlobs": ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"]
       },
       "answers": [
         "000000010011000 - -",

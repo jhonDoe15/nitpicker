@@ -160,7 +160,7 @@ export function featureRoleContract(
   return withPublicFace(featureRoles(featureLayout(objectOf(layout))), publicFace);
 }
 
-export function withPublicFace<Role extends RoleLike>(
+function withPublicFace<Role extends RoleLike>(
   roleOf: (file: string) => Role,
   publicFace: PublicFace,
 ): (file: string) => Role | (Role & { readonly isPublic: boolean; readonly face: string }) {
