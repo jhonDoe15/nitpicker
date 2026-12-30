@@ -1,10 +1,10 @@
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
-import type { SpawnResult } from '../../adapters/typed/java-values.mts';
+import type { JavaSpawn, SpawnResult } from '../../adapters/typed/java-values.mts';
 import { mavenModule } from '../test-support/maven-module.mts';
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readPinnedTools } from '../../catalog/java-build.mts';
 import { runMavenPreset } from '../maven-build.mts';
 import { toolDependencies } from '../maven-tools.mts';
@@ -15,6 +15,7 @@ const roots: string[] = [];
 const pinned = readPinnedTools();
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
   }
@@ -52,20 +53,26 @@ function projectWithFakeMaven({ timesOut = false, archunit = true } = {}) {
     '<project><groupId>demo</groupId><artifactId>shop</artifactId></project>',
   );
   const buildCalls: (readonly string[])[] = [];
-  function spawn(_command: string, args: readonly string[]): SpawnResult {
+  const buildOptions: (string | undefined)[] = [];
+  function spawn(
+    _command: string,
+    args: readonly string[],
+    { env }: Parameters<JavaSpawn>[2],
+  ): SpawnResult {
     const output = args.find((argument: string) => argument.startsWith('-Doutput='));
     if (output !== undefined) {
       writeFileSync(output.slice('-Doutput='.length), effectivePom(root));
       return { status: 0, stdout: '', stderr: '' };
     }
     buildCalls.push(args);
+    buildOptions.push(env?.['MAVEN_OPTS']);
     if (timesOut && buildCalls.length === 1) {
       const error = Object.assign(new Error('spawnSync mvn ETIMEDOUT'), { code: 'ETIMEDOUT' });
       return spawnResult({ error });
     }
     return { status: 1, stdout: '', stderr: '[ERROR] stop after the build goals' };
   }
-  return { root, spawn, buildCalls };
+  return { root, spawn, buildCalls, buildOptions };
 }
 
 function buildArguments(quick: boolean, project = {}) {
@@ -115,6 +122,19 @@ describe('the Maven build in a quick run', () => {
     ]);
     expect(args.some((argument: string) => argument.includes('jacoco'))).toBe(false);
     expect(args.some((argument: string) => argument.includes('dependency-plugin'))).toBe(true);
+  });
+
+  it.each([
+    { mode: 'the fast compiler alone, before the options of the project,', quick: true },
+    { mode: 'only the options of the project', quick: false },
+  ])('compiles with $mode when quick is $quick', ({ quick }) => {
+    vi.stubEnv('MAVEN_OPTS', '-Xmx1g');
+    const { root, spawn, buildOptions } = projectWithFakeMaven();
+
+    expect(() =>
+      runMavenPreset(root, { maven: 'mvn', spawn, policy: quick ? { quick } : {} }),
+    ).toThrow('stop after the build goals');
+    expect(buildOptions).toEqual([quick ? '-XX:TieredStopAtLevel=1 -Xmx1g' : '-Xmx1g']);
   });
 
   it('runs the tests under the JaCoCo agent in a full run', () => {
