@@ -140,7 +140,8 @@ answered with the files in groups that have the same rules, globals and settings
   `import type` is off then, because a type that metadata names has to stay an import
 
 Globs are matched as minimatch matches them for ESLint, and listed as `globSync` of Node lists them
-(`engine/src/typescript/minimatch/`). That is another dialect than picomatch, which the project's own globs use.
+(`engine/src/typescript/minimatch/`), except that a link to a missing file is left out, because every listed file is
+read. That is another dialect than picomatch, which the project's own globs use.
 
 ## Lint policy (`engine/src/typescript/lint_policy/`)
 

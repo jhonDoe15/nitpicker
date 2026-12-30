@@ -122,3 +122,13 @@ fn only_a_folder_that_is_named_is_followed_through_a_link() {
     assert_eq!(found(&tree, &["linked/*.ts"]), ["linked/d.ts"]);
     assert!(found(&tree, &["l*/*.ts"]).is_empty());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_link_is_found_only_when_its_file_is_there() {
+    let tree = Tree::new("lost-links");
+    std::os::unix::fs::symlink(tree.0.join("a.ts"), tree.0.join("src/there.ts")).expect("link");
+    std::os::unix::fs::symlink("gone", tree.0.join("src/lost.ts")).expect("link");
+    assert_eq!(found(&tree, &["src/{there,lost}.ts"]), ["src/there.ts"]);
+    assert_eq!(found(&tree, &["src/*re.ts", "src/lo*.ts"]), ["src/there.ts"]);
+}

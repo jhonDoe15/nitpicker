@@ -1,7 +1,8 @@
 //! The files some globs name, as node's `globSync` finds them. It compares names as minimatch does without `dot`:
 //! a name that starts with a dot is only taken by a segment that starts with one. `**` follows no links and enters a
 //! hidden folder only where the segment after it takes the folder's name; a segment without a wildcard follows links.
-//! A backslash is a slash there, not an escape.
+//! A backslash is a slash there, not an escape. Unlike `globSync`, a link to a file that is not there is left out,
+//! since every file found here is read.
 use super::{Segment, braces, segments_of, tidied};
 use crate::project::by_code_units;
 use std::fs::{self, DirEntry};
@@ -45,6 +46,7 @@ struct Walk<'a> {
 struct Child<'a> {
     name: &'a str,
     is_folder: bool,
+    is_link: bool,
 }
 
 fn steps_of(glob: &str) -> Option<Vec<Step>> {
@@ -125,6 +127,7 @@ impl Walk<'_> {
                         &Child {
                             name,
                             is_folder: metadata.is_dir(),
+                            is_link: metadata.is_symlink(),
                         },
                         &places,
                     )
@@ -138,12 +141,13 @@ impl Walk<'_> {
             .collect();
         entries.iter().try_for_each(|entry| {
             let name = entry.file_name();
-            let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
+            let kind = entry.file_type().ok();
             self.child(
                 folder,
                 &Child {
                     name: &name.to_string_lossy(),
-                    is_folder,
+                    is_folder: kind.is_some_and(|kind| kind.is_dir()),
+                    is_link: kind.is_some_and(|kind| kind.is_symlink()),
                 },
                 &places,
             )
@@ -161,10 +165,14 @@ impl Walk<'_> {
             next.dedup();
             self.folder(&path, next)?;
         }
-        if is_found {
+        if is_found && !(child.is_link && self.leads_nowhere(&path)) {
             self.found.push(path);
         }
         Some(())
+    }
+
+    fn leads_nowhere(&self, path: &str) -> bool {
+        fs::metadata(self.root.join(path)).is_err()
     }
 
     fn can_enter(&self, path: &str, child: &Child) -> bool {
