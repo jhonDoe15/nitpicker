@@ -6,7 +6,7 @@ import { normalizeEslintResults } from '../../../adapters/eslint/normalize.mts';
 import { lintWithOxlint } from '../../../adapters/oxlint/oxlint-runner.mts';
 import { createProject } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
 
-type PolicyKind = 'logic' | 'production-policy' | 'production-layout';
+type PolicyPart = 'logic' | 'production-policy' | 'layout';
 
 type Findings = ReturnType<typeof normalizeEslintResults>;
 
@@ -17,31 +17,9 @@ type ParityOptions = {
   itTitle: string;
   rule: string;
   prefix: string;
-  policy: PolicyKind;
+  policy: PolicyPart;
   environment: NodeJS.ProcessEnv;
   cases: ParityCase[];
-};
-
-const FACTORIES: Record<PolicyKind, { module: string; factory: string; body: string }> = {
-  logic: {
-    module: '../../eslint-config/logic/logic-rules.mjs',
-    factory: 'logicConfigFor',
-    body: [
-      'const files = [...layout.sourceGlobs, ...layout.testGlobs];',
-      "const parserOptions = { project: './tsconfig.json', tsconfigRootDir: import.meta.dirname };",
-      'const config = logicConfigFor(files, parserOptions);',
-    ].join('\n'),
-  },
-  'production-policy': {
-    module: '../../eslint-config/policy/production-policy.mjs',
-    factory: 'productionPolicyConfigFor',
-    body: 'const config = [...productionPolicyConfigFor(layout), testFiles];',
-  },
-  'production-layout': {
-    module: '../../eslint-config/policy/production-policy.mjs',
-    factory: 'productionLayoutConfigFor',
-    body: 'const config = [...productionLayoutConfigFor(layout), testFiles];',
-  },
 };
 
 const TSCONFIG = JSON.stringify({
@@ -51,21 +29,15 @@ const TSCONFIG = JSON.stringify({
 
 const PATTERNS = ['src/**/*.{ts,mjs}', 'test/**/*.{ts,mjs}'];
 
-function policySource(kind: PolicyKind, javascript: boolean): string {
-  const { module, factory, body } = FACTORIES[kind];
-  const factoryModule = checkoutModuleUrl(new URL(module, import.meta.url)).href;
-  const layoutModule = checkoutModuleUrl(new URL('../../layout.mjs', import.meta.url)).href;
-  const dialect = import.meta.resolve('../../../../javascript/preset/eslint-dialect.mts');
-  return `import { ${factory} } from ${JSON.stringify(factoryModule)};
-import { resolveLayout } from ${JSON.stringify(layoutModule)};
-import { applyJavascriptDialect } from ${JSON.stringify(dialect)};
+function policySource(part: PolicyPart, javascript: boolean): string {
+  const helper = checkoutModuleUrl(new URL('../../test-support/policy-part.mjs', import.meta.url));
+  const policy = { preset: javascript ? 'javascript' : 'typescript' };
+  return `import { policyPart } from ${JSON.stringify(helper.href)};
 
-const layout = resolveLayout({}, [], { javascript: ${String(javascript)} });
-const testFiles = { files: layout.testGlobs, rules: {} };
-${body}
-export default applyJavascriptDialect(config, {
-  preset: ${javascript ? "'javascript'" : "'typescript'"},
-});
+const parserOptions = { project: './tsconfig.json', tsconfigRootDir: import.meta.dirname };
+const project = { policy: ${JSON.stringify(policy)}, parserOptions };
+const testFiles = { files: ['test/**'], rules: {} };
+export default [...(await policyPart(['${part}'], project)), testFiles];
 `;
 }
 

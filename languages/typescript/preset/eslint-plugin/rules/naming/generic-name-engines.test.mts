@@ -33,7 +33,7 @@ describeEngineParity({
   itTitle: 'reports files, folders and types in production code only',
   rule: 'nitpicker/no-generic-name',
   prefix: 'nitpicker-generic-name-',
-  policy: 'production-layout',
+  policy: 'layout',
   environment: process.env,
   cases: [caseFor(false, 'ts'), caseFor(true, 'mjs')],
 });

@@ -37,8 +37,6 @@ export const reactWebApiHints = {
 
 export const REACT_PLATFORM_SETTING = 'nitpickerReactPlatform';
 
-export const typedReactXRules = ['no-leaked-conditional-rendering'];
-
 function ids(prefix: string, hints: Readonly<Record<string, string>>): string[] {
   return Object.keys(hints).map((name) => `${prefix}/${name}`);
 }

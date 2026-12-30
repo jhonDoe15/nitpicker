@@ -1,14 +1,12 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { ESLint, type Linter } from 'eslint';
 import accessibility from 'eslint-plugin-jsx-a11y-x';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterEach, describe, expect, it } from 'vitest';
-import { resolveLayout } from '../../layout.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ruleNamed } from '../typed/rule-views.mts';
-import { storyGlobs } from '../scope-support.mts';
-import { installReact, manifestWith, temporaryProjects } from './test-support/react-projects.mts';
+import { reactPolicy, reactSyntaxConfig } from './test-support/react-policy.mts';
+import { temporaryProjects } from './test-support/react-projects.mts';
 import { extraAccessibilityRuleNames } from './rules/accessibility/accessibility-rules.mts';
 import {
   accessibilityRuleNames,
@@ -16,14 +14,11 @@ import {
   reactTestRuleIds,
   testingLibraryHintsFor,
 } from './react-rules.mts';
-import { reactScopeConfigFor, reactSyntaxConfigFor } from './react-scope.mts';
 import { bridged } from './react-plugins.mts';
 import { fileURLToPath } from 'node:url';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { runnerVocabulary } from '../../test-runner/vocabulary/runner-vocabulary.mts';
 import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
-
-const layout = resolveLayout();
 
 function rulesOf(
   entry: Linter.Config | undefined,
@@ -48,22 +43,20 @@ async function calculatedRules(
 
 describe('the React scope config', () => {
   it.each([
-    ['a React 18 range', { dependencies: { react: '^18.2.0' } }, [], '18.0.0'],
-    ['an installed React 18', { dependencies: { react: '*' } }, ['18.3.1'], '18.0.0'],
+    ['a React 18 range', { dependencies: { react: '^18.2.0' } }, undefined, '18.0.0'],
+    ['an installed React 18', { dependencies: { react: '*' } }, '18.3.1', '18.0.0'],
     [
       'an installed React 18 under a React 19 range',
       { dependencies: { react: '^19.0.0' } },
-      ['18.3.1'],
+      '18.3.1',
       '18.0.0',
     ],
-    ['React 19', { dependencies: { react: '19.0.0' } }, [], '19.0.0'],
-    ['an unreadable version', { dependencies: { react: 'latest' } }, [], undefined],
-  ])('reads the React version for %s: %s', async (_name, fields, installed, version) => {
-    const projectRoot = projectWith(manifestWith(fields));
-    for (const each of installed) {
-      installReact(projectRoot, each);
-    }
-    const [production] = await reactScopeConfigFor(layout, {}, projectRoot);
+    ['React 19', { dependencies: { react: '19.0.0' } }, undefined, '19.0.0'],
+    ['an unreadable version', { dependencies: { react: 'latest' } }, undefined, undefined],
+  ])('reads the React version for %s: %s', async (_name, manifest, installed, version) => {
+    const react = JSON.stringify({ name: 'react', version: installed });
+    const files = installed === undefined ? {} : { 'node_modules/react/package.json': react };
+    const [, production] = await reactPolicy({ manifest, files });
     const react19 = ['react-x/no-forward-ref', 'react-x/no-context-provider'];
 
     expect(react19.filter((id) => id in rulesOf(production))).toEqual(react19);
@@ -71,7 +64,7 @@ describe('the React scope config', () => {
   });
 
   it('configures exactly the listed React rule ids', async () => {
-    const [production, tests, , typed] = await reactScopeConfigFor(layout);
+    const [, production, tests, , typed] = await reactPolicy();
     const typedReactRules = Object.keys(rulesOf(typed)).filter((id) => id.startsWith('react-x/'));
 
     expect([...Object.keys(rulesOf(production)), ...typedReactRules].toSorted()).toEqual(
@@ -81,7 +74,7 @@ describe('the React scope config', () => {
   });
 
   it('registers an implementation for every plugin rule it configures', async () => {
-    const entries = await reactScopeConfigFor(layout);
+    const entries = await reactPolicy();
     const registered = entries.flatMap((entry) =>
       Object.keys(rulesOf(entry))
         .filter((ruleId) => ruleId.includes('/'))
@@ -98,9 +91,9 @@ describe('the React scope config', () => {
   });
 
   it('runs every rule as an error, except the ones story files switch off', async () => {
-    const entries = await reactScopeConfigFor(layout, { autoCleanup: true });
+    const entries = await reactPolicy({ policy: { react: { autoCleanup: true } } });
     const severities = entries
-      .filter(({ files }) => files !== storyGlobs)
+      .filter(({ files }) => !JSON.stringify(files ?? []).includes('stories'))
       .flatMap((entry) =>
         Object.entries(rulesOf(entry)).map(([id, setting]) => [id, listOf(setting)[0] ?? setting]),
       );
@@ -147,9 +140,9 @@ describe('the React scope config', () => {
   });
 
   it('defaults to class names and passes the configured styling approach to the rule', async () => {
-    const [fallback] = await reactSyntaxConfigFor(layout);
-    const [configured] = await reactSyntaxConfigFor(layout, { styling: 'inline-style' });
-    const [explicit] = await reactSyntaxConfigFor(layout, { enabled: true });
+    const [, fallback] = reactSyntaxConfig;
+    const [, configured] = await reactPolicy({ policy: { react: { styling: 'inline-style' } } });
+    const [, explicit] = await reactPolicy({ policy: { react: { enabled: true } } });
 
     expect(rulesOf(fallback)['nitpicker/react-single-styling-approach']).toEqual([
       'error',
@@ -166,13 +159,9 @@ describe('the React scope config', () => {
   });
 
   it('allows an error boundary, which React supports only as a class, and flags other classes', async () => {
-    const config = [
-      { languageOptions: { parser: tseslint.parser } },
-      ...(await reactSyntaxConfigFor(layout)),
-    ];
     const rulesFlaggedIn = (body: string) =>
       lintFixture({
-        config,
+        config: reactSyntaxConfig,
         filename: 'src/main/ui/boundary.tsx',
         code: `import { Component } from 'react'; export class Boundary extends Component { ${body} render() { return <div />; } }`,
       }).map(({ ruleId }) => ruleId);
@@ -184,10 +173,13 @@ describe('the React scope config', () => {
     expect(rulesFlaggedIn('')).toEqual(['react-x/no-class-component']);
   });
 
-  it('keeps the accessibility rule options of the plugin', async () => {
-    const [entry] = await reactSyntaxConfigFor(layout);
+  it('keeps the accessibility rule options of the plugin', () => {
+    const [, entry] = reactSyntaxConfig;
 
-    expect(rulesOf(entry)['jsx-a11y/alt-text']).toEqual(['error']);
+    expect(rulesOf(entry)['jsx-a11y/alt-text']).toEqual([
+      'error',
+      { elements: ['img', 'object', 'area', 'input[type="image"]'] },
+    ]);
     expect(rulesOf(entry)['jsx-a11y/no-noninteractive-tabindex']).toEqual([
       'error',
       { tags: [], roles: ['tabpanel'], allowExpressionValues: true },
@@ -195,7 +187,7 @@ describe('the React scope config', () => {
   });
 
   it('applies to production source only, not to tests', async () => {
-    const entries = await reactScopeConfigFor(layout);
+    const entries = await reactPolicy();
 
     const production = ['src/ui/panel.tsx', 'src/hooks/use-panel.ts'];
     const tests = [
@@ -218,7 +210,7 @@ describe('the React scope config', () => {
   });
 
   it('checks colors in every production source file, but not in tests or stories', async () => {
-    const entries = await reactScopeConfigFor(layout);
+    const entries = await reactPolicy();
     const severityOf = async (file: string) =>
       listOf((await calculatedRules(entries, file))['nitpicker/react-no-hardcoded-colors'])[0];
 
@@ -237,7 +229,7 @@ describe('the React scope config', () => {
   });
 
   it('applies the test rules to test files only, not to production source', async () => {
-    const entries = await reactScopeConfigFor(layout);
+    const entries = await reactPolicy();
 
     const tests = [
       'src/ui/panel.test.tsx',
@@ -277,12 +269,9 @@ describe('the React scope config', () => {
       "import { helper } from './helpers'; fireEvent.click(helper()); screen.getByTestId('a');",
     ],
   ])('reports nothing in %s that imports no React test module', async (_name, code) => {
-    const config = [
-      { languageOptions: { parser: tseslint.parser } },
-      ...(await reactSyntaxConfigFor(layout)),
-    ];
-
-    expect(lintFixture({ config, filename: 'test/ui/a.test.ts', code })).toEqual([]);
+    expect(lintFixture({ config: reactSyntaxConfig, filename: 'test/ui/a.test.ts', code })).toEqual(
+      [],
+    );
   });
 
   it.each([
@@ -292,13 +281,8 @@ describe('the React scope config', () => {
     ['enzyme', "import { mount } from 'enzyme';"],
     ['react-test-renderer', "import renderer from 'react-test-renderer';"],
   ])('reports in a test that imports %s', async (_name, importLine) => {
-    const config = [
-      { languageOptions: { parser: tseslint.parser } },
-      ...(await reactSyntaxConfigFor(layout)),
-    ];
-
     const rules = lintFixture({
-      config,
+      config: reactSyntaxConfig,
       filename: 'test/ui/a.test.ts',
       code: `${importLine} wrapper.instance();`,
     }).map(({ ruleId }) => ruleId);
@@ -318,13 +302,8 @@ describe('the React scope config', () => {
     ['a within query', "render(<A />); within(screen.getByRole('list')).getByRole('listitem');", 0],
     ['an unrelated render result use', 'const { rerender } = render(<A />); rerender(<A />);', 0],
   ])('prefers screen queries: %s', async (_name, code, count) => {
-    const config = [
-      { languageOptions: { parser: tseslint.parser } },
-      ...(await reactSyntaxConfigFor(layout)),
-    ];
-
     const rules = lintFixture({
-      config,
+      config: reactSyntaxConfig,
       filename: 'test/ui/a.test.tsx',
       code: `import { render, screen, within } from '@testing-library/react'; ${code}`,
     }).filter(({ ruleId }) => ruleId === 'testing-library/prefer-screen-queries');
@@ -346,14 +325,9 @@ describe('the React scope config', () => {
       'const { asFragment } = render(<A />); expect(asFragment()).toMatchSnapshot();',
     ],
   ])('allows a snapshot-only test: %s', async (_name, body) => {
-    const config = [
-      { languageOptions: { parser: tseslint.parser } },
-      ...(await reactSyntaxConfigFor(layout)),
-    ];
-
     expect(
       lintFixture({
-        config,
+        config: reactSyntaxConfig,
         filename: 'test/ui/a.test.tsx',
         code: `import { render, screen } from '@testing-library/react'; it('renders', () => { ${body} });`,
       }),
@@ -361,13 +335,8 @@ describe('the React scope config', () => {
   });
 
   it('reaches container queries made through a project test-utils wrapper', async () => {
-    const config = [
-      { languageOptions: { parser: tseslint.parser } },
-      ...(await reactSyntaxConfigFor(layout)),
-    ];
-
     const rules = lintFixture({
-      config,
+      config: reactSyntaxConfig,
       filename: 'test/ui/a.test.tsx',
       code: "import { renderWithProviders } from '../utils/test-utils'; const { container } = renderWithProviders(<A />); container.querySelector('a');",
     }).map(({ ruleId }) => ruleId);
@@ -376,15 +345,9 @@ describe('the React scope config', () => {
   });
 
   it('keeps the test-id rule for web projects and switches it off for React Native', async () => {
-    const web = projectWith(manifestWith({ dependencies: { react: '19.0.0' } }));
-    const native = projectWith(
-      manifestWith({
-        dependencies: { react: '19.0.0' },
-        devDependencies: { '@testing-library/react-native': '13.0.0' },
-      }),
-    );
-    const testRules = async (projectRoot: string) =>
-      rulesOf((await reactScopeConfigFor(layout, {}, projectRoot))[1]);
+    const web = { dependencies: { react: '19.0.0' } };
+    const native = { ...web, devDependencies: { '@testing-library/react-native': '13.0.0' } };
+    const testRules = async (manifest: object) => rulesOf((await reactPolicy({ manifest }))[2]);
 
     expect((await testRules(web))['testing-library/no-test-id-queries']).toBe('error');
     expect((await testRules(native))['testing-library/no-test-id-queries']).toBe('off');
@@ -406,10 +369,9 @@ describe('the React scope config', () => {
               tsconfigRootDir: root,
             },
           },
-          plugins: { '@typescript-eslint': tseslint.plugin },
           rules: { '@typescript-eslint/require-await': 'error' },
         },
-        ...(await reactSyntaxConfigFor(layout)),
+        ...reactSyntaxConfig,
       ],
     });
     const code = [
@@ -437,7 +399,7 @@ describe('the React scope config', () => {
   });
 
   it('follows a custom layout', async () => {
-    const entries = await reactScopeConfigFor(resolveLayout({ sourceRoots: ['lib'] }));
+    const entries = await reactPolicy({ policy: { layout: { sourceRoots: ['lib'] } } });
 
     expect(await calculatedRules(entries, 'lib/panel.tsx')).toHaveProperty(
       'react-hooks/rules-of-hooks',
@@ -448,7 +410,7 @@ describe('the React scope config', () => {
   });
 
   it('follows a custom test root', async () => {
-    const entries = await reactScopeConfigFor(resolveLayout({ testRoots: ['spec'] }));
+    const entries = await reactPolicy({ policy: { layout: { testRoots: ['spec'] } } });
 
     expect(await calculatedRules(entries, 'spec/panel.tsx')).toHaveProperty(
       'testing-library/no-test-id-queries',
@@ -456,23 +418,6 @@ describe('the React scope config', () => {
     expect(await calculatedRules(entries, 'test/panel.tsx')).not.toHaveProperty(
       'testing-library/no-test-id-queries',
     );
-  });
-});
-
-describe('the React scope of a layout that cannot list its files', () => {
-  it('reads the styling approach with the default layout', async () => {
-    const projectRoot = projectWith(manifestWith({ dependencies: { react: '19.0.0' } }));
-    mkdirSync(path.join(projectRoot, 'src'));
-    writeFileSync(path.join(projectRoot, 'src/a.tsx'), 'export const a = <p style={{ x: 1 }} />;');
-    const unlisting = { ...resolveLayout({ sourceRoots: ['elsewhere'] }) };
-    Reflect.deleteProperty(unlisting, 'projectCodeFiles');
-
-    const [entry] = await reactScopeConfigFor(unlisting, {}, projectRoot);
-
-    expect(entry?.rules?.['nitpicker/react-single-styling-approach']).toEqual([
-      'error',
-      { approach: 'inline-style' },
-    ]);
   });
 });
 

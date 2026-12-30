@@ -2,8 +2,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { resolveLayout } from '../../layout.mts';
-import { reactScopeConfigFor } from './react-scope.mts';
 import { stylingApproachFor } from './react-styling.mts';
+import { reactPolicy } from './test-support/react-policy.mts';
 import { manifestWith, temporaryProjects } from './test-support/react-projects.mts';
 
 const layout = resolveLayout();
@@ -81,11 +81,8 @@ describe('the styling approach', () => {
   });
 
   it('reaches the styling rule through the scope config', async () => {
-    const projectRoot = projectWith(
-      manifestWith({ dependencies: { '@emotion/styled': '11.0.0' } }),
-    );
-
-    const [entry] = await reactScopeConfigFor(layout, {}, projectRoot);
+    const dependencies = { react: '19.0.0', '@emotion/styled': '11.0.0' };
+    const [, entry] = await reactPolicy({ manifest: { dependencies } });
 
     expect(entry?.rules?.['nitpicker/react-single-styling-approach']).toEqual([
       'error',

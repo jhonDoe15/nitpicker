@@ -3,7 +3,9 @@ import { failureMessagesFor } from '../../failure-messages/test-support/harness.
 import { resolveLayout } from '../../layout.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 import type { Environments } from '../typed/environment-types.mts';
-import { domProductionConfigFor, domTestedProductionFiles } from './dom-code.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
+import { TEST_ENVIRONMENTS_VARIABLE } from '../files/environments.mts';
+import { domTestedProductionFiles } from './dom-code.mts';
 import { hasDomDirective, hasDomDirectiveTests, projectText } from './directives/dom-tests.mts';
 
 const layout = resolveLayout({ sourceRoots: ['src'], testRoots: ['tests'] }, [], {
@@ -24,16 +26,20 @@ const browserProject = {
   'tests/render.test.js': DOM_TEST,
 };
 
-function productionMessages(
-  root: string,
-  environments: Environments,
+async function domPolicy(files: Readonly<Record<string, string>>, environments: Environments) {
+  return policyPart(['browser-globals'], {
+    files,
+    policy: { preset: 'javascript', layout: { sourceRoots: ['src'], testRoots: ['tests'] } },
+    variables: { [TEST_ENVIRONMENTS_VARIABLE]: JSON.stringify(environments) },
+  });
+}
+
+function messagesUnder(
+  policy: Awaited<ReturnType<typeof domPolicy>>,
   filename: string,
   code: string,
 ): string[] {
-  const config = [
-    { rules: { 'no-undef': 'error' } },
-    ...domProductionConfigFor(layout, environments, root),
-  ];
+  const config = [{ rules: { 'no-undef': 'error' } }, ...policy];
   return failureMessagesFor({ config, filename, code });
 }
 
@@ -49,11 +55,11 @@ describe('the browser globals of production code in a DOM-tested project', () =>
     ]);
   });
 
-  it('lets that code use the browser globals and still flags them in Node-only code', () => {
-    const root = projectWith(browserProject);
+  it('lets that code use the browser globals and still flags them in Node-only code', async () => {
+    const policy = await domPolicy(browserProject, jsdom);
 
-    expect(productionMessages(root, jsdom, 'src/ui/label.js', RENDER)).toEqual([]);
-    expect(productionMessages(root, jsdom, 'src/server/serve.js', SERVER)).toEqual([
+    expect(messagesUnder(policy, 'src/ui/label.js', RENDER)).toEqual([]);
+    expect(messagesUnder(policy, 'src/server/serve.js', SERVER)).toEqual([
       "'document' is not defined.",
     ]);
   });
@@ -78,35 +84,28 @@ describe('the browser globals of production code in a DOM-tested project', () =>
     ]);
   });
 
-  it('gives no production code the browser globals when no test runs in a DOM', () => {
-    const root = projectWith(browserProject);
+  it('gives no production code the browser globals when no test runs in a DOM', async () => {
+    const policy = await domPolicy(browserProject, { environment: 'node', scopes: [] });
 
-    expect(domProductionConfigFor(layout, { environment: 'node', scopes: [] }, root)).toEqual([]);
-    expect(
-      productionMessages(root, { environment: 'node', scopes: [] }, 'src/ui/label.js', RENDER),
-    ).toEqual(["'document' is not defined."]);
+    expect(policy).toHaveLength(1);
+    expect(messagesUnder(policy, 'src/ui/label.js', RENDER)).toEqual([
+      "'document' is not defined.",
+    ]);
   });
 
-  it('restricts the confusing browser globals outside domain/', () => {
-    const root = projectWith({
+  it('restricts the confusing browser globals outside domain/', async () => {
+    const files = {
       ...browserProject,
       'src/main/features/a/domain/b.js': 'export const value = 1;\n',
       'tests/b.test.js': "import '../src/main/features/a/domain/b.js';\n",
-    });
+    };
+    const policy = await domPolicy(files, jsdom);
 
-    expect(
-      productionMessages(root, jsdom, 'src/ui/label.js', 'export const value = name;'),
-    ).toEqual([
+    expect(messagesUnder(policy, 'src/ui/label.js', 'export const value = name;')).toEqual([
       "Unexpected use of 'name'. `name` here is the browser global, not a local value. Write `window.name` when you mean the global; otherwise take the value as a parameter (`onClick={(event) => ...}`) or declare it.",
     ]);
-    expect(
-      productionMessages(
-        root,
-        jsdom,
-        'src/main/features/a/domain/b.js',
-        'export const value = name;',
-      ),
-    ).toEqual([]);
+    const domain = 'src/main/features/a/domain/b.js';
+    expect(messagesUnder(policy, domain, 'export const value = name;')).toEqual([]);
   });
 });
 

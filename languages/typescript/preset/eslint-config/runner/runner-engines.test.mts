@@ -6,51 +6,31 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { lintWithOxlint } from '../../../adapters/oxlint/oxlint-runner.mts';
 import { oxlintOptions } from '../../../adapters/oxlint/test-support/oxlint-runs.mts';
 import tseslint from 'typescript-eslint';
-import { nitpickerRules } from '../../eslint-plugin/index.mts';
-import { linterConfigs } from '../typed/config-types.mts';
-import { testRunnerLintConfig } from './runner-rules.mts';
+import { RUNNER_RULES, runnerPolicy } from './test-support/runner-policy.mts';
 import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const RUNNERS = ['vitest', 'jest', 'node', 'mocha'];
 
-const POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
-import { nitpickerRules } from ${JSON.stringify(import.meta.resolve('../../eslint-plugin/index.mts'))};
-import { testRunnerLintConfig } from ${JSON.stringify(import.meta.resolve('./runner-rules.mts'))};
+const RULES = new RegExp(
+  `${RUNNER_RULES.source}|/no-fixed-sleep-synchronization$|/no-interval-polling-in-tests$`,
+  'u',
+);
 
-function blockFor(runner) {
-  const config = testRunnerLintConfig(runner);
-  return {
-    files: ['src/' + runner + '/**/*.test.mjs'],
-    plugins: { ...config.plugins, nitpicker: nitpickerRules },
-    settings: config.settings,
-    languageOptions: { globals: config.globals },
-    rules: {
-      ...config.rules,
-      'nitpicker/no-fixed-sleep-synchronization': ['error', { runner }],
-      'nitpicker/no-interval-polling-in-tests': ['error', { runner }],
-    },
-  };
+const POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
+import { runnerPolicy } from ${JSON.stringify(import.meta.resolve('./test-support/runner-policy.mts'))};
+
+async function blockFor(runner) {
+  return { ...(await runnerPolicy(runner, ${String(RULES)})), files: ['src/' + runner + '/**/*.test.mjs'] };
 }
 
 export default [
   { languageOptions: { parser: tseslint.parser } },
-  ...${JSON.stringify(RUNNERS)}.map(blockFor),
+  ...(await Promise.all(${JSON.stringify(RUNNERS)}.map(blockFor))),
 ];
 `;
 
-function blockFor(runner: string) {
-  const { plugins, settings, globals, rules } = testRunnerLintConfig(runner);
-  return {
-    files: [`src/${runner}/**/*.test.mjs`],
-    plugins: { ...plugins, nitpicker: nitpickerRules },
-    settings,
-    languageOptions: { globals },
-    rules: {
-      ...rules,
-      'nitpicker/no-fixed-sleep-synchronization': ['error', { runner }],
-      'nitpicker/no-interval-polling-in-tests': ['error', { runner }],
-    },
-  };
+async function blockFor(runner: string) {
+  return { ...(await runnerPolicy(runner, RULES)), files: [`src/${runner}/**/*.test.mjs`] };
 }
 
 const NODE_HEAD = ["import test from 'node:test';", "import assert from 'node:assert';"];
@@ -166,10 +146,10 @@ beforeAll(async () => {
   const eslint = new ESLint({
     cwd: root,
     overrideConfigFile: true,
-    overrideConfig: linterConfigs([
+    overrideConfig: [
       { languageOptions: { parser: tseslint.parser } },
-      ...RUNNERS.map((runner) => blockFor(runner)),
-    ]),
+      ...(await Promise.all(RUNNERS.map(blockFor))),
+    ],
   });
   const results = [];
   for (const [name, lines] of Object.entries(FILES)) {

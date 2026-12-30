@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { eslintMessageWithHint } from '../../../adapters/hints/test-support/hint-input.mts';
-import { defaultResolvedLayout } from '../../layout.mts';
 import { isTypescriptStrictRule } from '../../strict-rules.mts';
-import { productionPolicyConfigFor } from '../policy/production-policy.mts';
-import { regexpRuleIds } from '../typed/hints/regexp-views.mts';
-import { regexpRuleHints, regexpRules } from './regexp-rules.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
+import { regexpRuleHints } from './regexp-rules.mts';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { regexpRuleCases } from './test-support/regexp-cases.mts';
 
-const config = productionPolicyConfigFor(defaultResolvedLayout);
+const config = await policyPart(['production-policy']);
+const regexpRuleIds = Object.keys(config[1]?.rules ?? {})
+  .filter((rule) => rule.startsWith('regexp/'))
+  .toSorted();
 const FILES = {
   typescript: 'src/main/features/a/adapters/x.ts',
   javascript: 'src/main/features/a/adapters/x.mjs',
@@ -37,8 +38,7 @@ describe('regular expression rules', () => {
     expect(covered).toEqual(regexpRuleIds);
   });
 
-  it('enables every rule in the production policy and marks it strict', () => {
-    expect(Object.keys(regexpRules())).toEqual(regexpRuleIds);
+  it('marks every rule of the production policy strict', () => {
     expect(regexpRuleIds.filter((rule) => !isTypescriptStrictRule(rule))).toEqual([]);
   });
 

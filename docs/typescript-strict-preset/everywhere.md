@@ -1940,7 +1940,7 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
 - `===` and `!==` only (`eqeqeq`). Braces on every `if`, `else` and loop body (`curly`). One import
   statement per module (`no-duplicate-imports`; a separate `import type` is fine).
 - Logic mistakes the bundled rules catch, in production code and tests of both presets
-  (`eslint-config/logic/logic-rules.mjs`): a `map`, `filter`, `find` or `reduce` callback with a
+  (the `nitpicker/logic` entries of the lint policy): a `map`, `filter`, `find` or `reduce` callback with a
   path that returns nothing (`array-callback-return`; `forEach` is banned anyway); `sort()` or
   `toSorted()` on numbers without a compare function, which sorts them as strings
   (`@typescript-eslint/require-array-sort-compare`, type-aware; a string array is fine, and an

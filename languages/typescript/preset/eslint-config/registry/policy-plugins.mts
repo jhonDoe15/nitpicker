@@ -150,15 +150,6 @@ function policyConfig(key: string): Linter.Config[] {
   return listOf(sharedConfig(key)).map((entry) => fieldsOf(entry));
 }
 
-/** A shared configuration object a plugin package exports, such as `@vitest/eslint-plugin/recommended`. */
-export function policySharedConfig(key: string): Linter.Config {
-  const config = sharedConfig(key);
-  if (typeof config !== 'object' || config === null || Array.isArray(config)) {
-    throw new TypeError(`The shared configuration ${key} is not one configuration object`);
-  }
-  return fieldsOf(config);
-}
-
 /** The rule `name` of the lint policy's plugin `key`; a name the plugin lacks is an error. */
 export function policyRule(key: string, name: string): Rule.RuleModule {
   const rule = policyPlugin(key).rules[name];

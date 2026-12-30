@@ -1,7 +1,6 @@
 import { ESLint } from 'eslint';
 import { afterAll, describe, expect, it } from 'vitest';
-import { strictPresetConfig } from '../../../eslint-config/strict.mts';
-import { defaultResolvedLayout } from '../../../layout.mts';
+import { strictPresetConfig } from '../../../eslint-config/test-support/strict-scopes.mts';
 import {
   MAIL,
   createLocatorProject,
@@ -218,7 +217,7 @@ describe('the scope of no-service-locator', () => {
   it('runs on production sources only, not on tests', async () => {
     const eslint = new ESLint({
       overrideConfigFile: true,
-      overrideConfig: strictPresetConfig(defaultResolvedLayout, {}),
+      overrideConfig: await strictPresetConfig(),
     });
     const severity = async (file: string) => severityOf(await eslint.calculateConfigForFile(file));
 

@@ -1,11 +1,13 @@
 import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import loggingConfig from '../../eslint-config/policies/logging.config.mts';
-import { defaultResolvedLayout } from '../../layout.mts';
-import { strictPresetConfig, strictSyntaxConfig } from '../../eslint-config/strict.mts';
 import type { FailureMessageCase } from './typed/case-types.mts';
 import { domainFailureMessageCases } from './domain-cases.mts';
-import { strictDomainConfig } from '../../eslint-config/test-support/strict-scopes.mts';
+import {
+  strictDomainConfig,
+  strictPresetConfig,
+  strictSyntaxConfig,
+} from '../../eslint-config/test-support/strict-scopes.mts';
 import { adapterFailureMessageCases, adapterSyntaxFailureMessageCases } from './adapter-cases.mts';
 import { productionPolicyConfig } from '../../eslint-config/policies/base.mts';
 import { i18nFailureMessageCases } from '../../eslint-config/i18n/test-support/i18n-cases.mts';
@@ -40,15 +42,17 @@ function strictCase([
   allowed = '',
   filename = 'src/fixture.ts',
 ]: string[]): FailureMessageCase {
-  return { name, config: strictSyntaxConfig(), filename, banned, allowed };
+  return { name, config: strictSyntaxConfig, filename, banned, allowed };
 }
 
 const typedFixture = 'src/fixture.ts';
 
-const typedStrictConfig = strictPresetConfig(defaultResolvedLayout, {
-  project: 'tsconfig.json',
-  tsconfigRootDir: FIXTURE_ROOT,
-  disallowAutomaticSingleRunInference: true,
+const typedStrictConfig = await strictPresetConfig({
+  parserOptions: {
+    project: 'tsconfig.json',
+    tsconfigRootDir: FIXTURE_ROOT,
+    disallowAutomaticSingleRunInference: true,
+  },
 });
 
 const failureMessageCases: FailureMessageCase[] = [
@@ -219,14 +223,14 @@ const failureMessageCases: FailureMessageCase[] = [
   ...domainFailureMessageCases,
   {
     name: 'domain recursion names flatMap',
-    config: strictSyntaxConfig(),
+    config: strictSyntaxConfig,
     filename: 'src/main/features/billing/domain/total.ts',
     banned: 'function total(items) { return items.length === 0 ? 0 : 1 + total(items.slice(1)); }',
     allowed: 'flatMap',
   },
   {
     name: 'domain arrow recursion names flatMap',
-    config: strictSyntaxConfig(),
+    config: strictSyntaxConfig,
     filename: 'src/main/features/billing/domain/walk.ts',
     banned: 'const walk = (node) => node.children.flatMap((child) => walk(child));',
     allowed: 'flatMap',

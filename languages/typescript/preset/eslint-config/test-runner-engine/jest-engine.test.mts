@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import jest from 'eslint-plugin-jest';
 import { describe, expect, it } from 'vitest';
-import { testRunnerLintConfig } from '../runner/runner-rules.mts';
+import { RUNNER_RULES, runnerPolicy } from '../runner/test-support/runner-policy.mts';
 import { ENGINE_JEST_RULES, jestRulesOnEngine, jestSettings } from './jest-engine.mts';
 
 const EXPECT_EXPECT = 'jest/expect-expect';
@@ -85,8 +85,8 @@ describe('the jest rules on the engine', () => {
   it.each([
     ['node', 'NODE_TEST_RULES'],
     ['mocha', 'MOCHA_RULES'],
-  ])('runs every rule the %s runner config gives on the engine', (runner, list) => {
-    const { rules, settings } = testRunnerLintConfig(runner);
+  ])('runs every rule the %s runner config gives on the engine', async (runner, list) => {
+    const { rules = {}, settings } = await runnerPolicy(runner, RUNNER_RULES);
     const engineRules = engineList(list);
 
     expect(engineRules).toHaveLength(11);

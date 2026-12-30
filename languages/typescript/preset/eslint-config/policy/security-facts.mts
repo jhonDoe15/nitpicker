@@ -5,35 +5,18 @@ import { pathInside } from '../../../../../shared/filesystem.mts';
 import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import BROWSER_FRAMEWORKS from '../../../../../shared/library-behaviours/browser-frameworks.json' with { type: 'json' };
 import { SQL_LIBRARIES } from '../../eslint-plugin/rules/security/sql/sql-libraries.mts';
-import { codeExtensionNames, codeExtensions } from '../../layout.mts';
+import { codeExtensionNames } from '../../layout.mts';
 import { underRoot } from '../../layout/source-root/root-paths.mts';
-import { nonProductionFolders } from '../../structure/reuse/reuse-paths.mts';
-import { packageMajorOf, readDependencyNames, storyGlobs } from '../scope-support.mts';
+import { packageMajorOf, readDependencyNames } from '../scope-support.mts';
 import { GIT_TIMEOUT_MS } from '../../../../../shared/processes/deadlines.mts';
 
-export type SecurityFacts = {
+type SecurityFacts = {
   readonly browser: boolean;
   readonly sqlLibrary: string | undefined;
   readonly yamlMajor: number | undefined;
   readonly nodeFetchTimeout: boolean;
   readonly httpDefaults: readonly string[];
 };
-
-export type SecurityScope = {
-  readonly react: boolean;
-  readonly security?: Partial<SecurityFacts> | undefined;
-};
-
-export const SECURITY_RULES = [
-  'nitpicker/no-disabled-tls-verification',
-  'nitpicker/no-sql-string-building',
-  'nitpicker/no-unsafe-deserialization',
-  'nitpicker/no-weak-hash',
-  'nitpicker/require-http-timeout',
-];
-
-const SUPPORT_FOLDERS = [...nonProductionFolders(), 'test-support', '.storybook', 'mocks'];
-const SUPPORT_FILES = ['setupTests', 'setup-tests', 'test-setup', 'vitest.setup', 'jest.setup'];
 const DEFAULTS_TEXTS = ['defaults.timeout', 'setGlobalDispatcher'];
 const FIRST_NODE_FETCH_WITHOUT_TIMEOUT = 3;
 const GLOB_CHARACTERS = /[*?[\\\]]/gu;
@@ -47,14 +30,6 @@ const DISPATCHER_TIMEOUT = new RegExp(
   `\\b(?:headers|body|connect)Timeout\\s*:\\s*${NOT_ZERO}`,
   'u',
 );
-
-export function securitySupportGlobs(): string[] {
-  return [
-    ...SUPPORT_FOLDERS.map((folder) => `**/${folder}/**`),
-    ...SUPPORT_FILES.map((name) => `**/${name}.${codeExtensions}`),
-    ...storyGlobs,
-  ];
-}
 
 type SourceFiles = {
   readonly sourceRoots: readonly string[];
@@ -141,30 +116,5 @@ export async function securityFactsFor(
     yamlMajor: names.includes('js-yaml') ? packageMajorOf(projectRoot, 'js-yaml') : undefined,
     nodeFetchTimeout: nodeFetch === undefined || nodeFetch < FIRST_NODE_FETCH_WITHOUT_TIMEOUT,
     httpDefaults: await httpDefaults,
-  };
-}
-
-export function httpClientOptions({ react, security = {} }: SecurityScope): {
-  fetch: true | 'server-code';
-  nodeFetchTimeout: boolean;
-} {
-  return {
-    fetch: react || security.browser === true ? 'server-code' : true,
-    nodeFetchTimeout: security.nodeFetchTimeout !== false,
-  };
-}
-
-export function securityRules({ react, security = {} }: SecurityScope): Record<string, unknown> {
-  const sql = security.sqlLibrary === undefined ? {} : { sqlLibrary: security.sqlLibrary };
-  const yaml = security.yamlMajor === undefined ? {} : { yamlMajor: security.yamlMajor };
-  return {
-    'nitpicker/no-disabled-tls-verification': 'error',
-    'nitpicker/no-sql-string-building': ['error', sql],
-    'nitpicker/no-unsafe-deserialization': ['error', yaml],
-    'nitpicker/no-weak-hash': 'error',
-    'nitpicker/require-http-timeout': [
-      'error',
-      { ...httpClientOptions({ react, security }), projectDefaults: security.httpDefaults ?? [] },
-    ],
   };
 }

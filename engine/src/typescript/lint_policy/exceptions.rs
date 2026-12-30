@@ -37,32 +37,32 @@ impl Scopes {
     }
 
     /// The entries for the exceptions. One for a rule that this project's lint does not have is a mistake, unless
-    /// the rule is for another kind of project.
+    /// the rule is for another kind of project. `known` holds the rules of the plugins; without it, the project's
+    /// own lint config can add any rule, which its reader checks.
     pub fn lifted(
         &self,
         exceptions: Vec<Lifted>,
         entries: &[Entry],
-        known: &FxHashSet<&str>,
+        known: Option<&FxHashSet<&str>>,
     ) -> Result<Vec<Entry>, String> {
         let configured: FxHashSet<&str> = entries
             .iter()
             .flat_map(|entry| entry.rules.0.iter().map(|(rule, _)| rule.as_str()))
             .collect();
         let plugins: FxHashSet<&str> = configured.iter().filter_map(|rule| plugin_of(rule)).collect();
-        let has_rule = |rule: &str| {
+        let has_rule = |rule: &str, known: &FxHashSet<&str>| {
             configured.contains(rule)
                 || known.contains(rule) && plugin_of(rule).is_some_and(|plugin| plugins.contains(plugin))
         };
-        let (found, missing): (Vec<_>, Vec<_>) = exceptions.into_iter().partition(|lifted| has_rule(&lifted.rule));
-        let missing: Vec<String> = missing
+        let (lifted, others): (Vec<_>, Vec<_>) = exceptions
             .into_iter()
-            .map(|lifted| lifted.rule)
-            .filter(|rule| !self.0.contains(rule))
-            .collect();
-        if !missing.is_empty() {
+            .filter(|lifted| configured.contains(lifted.rule.as_str()) || !self.0.contains(&lifted.rule))
+            .partition(|lifted| known.is_none_or(|known| has_rule(&lifted.rule, known)));
+        if !others.is_empty() {
+            let missing: Vec<String> = others.into_iter().map(|lifted| lifted.rule).collect();
             return Err(unknown(&missing));
         }
-        Ok(found.into_iter().map(entry).collect())
+        Ok(lifted.into_iter().map(entry).collect())
     }
 }
 

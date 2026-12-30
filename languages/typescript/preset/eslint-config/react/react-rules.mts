@@ -90,10 +90,6 @@ export const reactTestRuleIds = [
   ...testingLibraryRuleIds,
 ];
 
-export const reactNativeTestingPackage = '@testing-library/react-native';
-
-export const testingLibrarySettings = { 'testing-library/utils-module': 'test-utils' };
-
 const confusingBrowserGlobals = [
   'addEventListener',
   'blur',

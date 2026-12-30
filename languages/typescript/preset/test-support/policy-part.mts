@@ -6,36 +6,42 @@ import { writeFiles } from '../../../../core/test-support/temporary-roots.mts';
 import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
 import { policyEntries } from '../eslint-config/shipped/policy-entries.mts';
 
-type Project = {
+/** A project to ask nitpicker's lint policy for. */
+export type PolicyProject = {
   /** The project's `package.json`. */
   readonly manifest?: object;
   /** What the project sets in its policy. */
   readonly policy?: object;
   /** Its other files, by path. */
   readonly files?: Readonly<Record<string, string>>;
+  /** The folder of a project that is there already, instead of one with the files above. */
+  readonly root?: string;
+  /** The variables a run sets for its lint. */
+  readonly variables?: Readonly<Record<string, string>>;
   /** What the parser gets for the entries that need types; without it they are parsed without. */
   readonly parserOptions?: Linter.ParserOptions;
 };
 
 function withParserOptions(entry: Linter.Config, parserOptions: Linter.ParserOptions = {}) {
-  return entry.languageOptions?.parserOptions === undefined
+  return entry.languageOptions?.['parserOptions'] === undefined
     ? entry
     : { ...entry, languageOptions: { ...entry.languageOptions, parserOptions } };
 }
 
 /** All entries of nitpicker's lint policy for a project. */
-export async function wholePolicy(project: Project = {}): Promise<Linter.Config[]> {
-  const { manifest = {}, policy = {}, files = {}, parserOptions } = project;
-  const root = await mkdtemp(path.join(tmpdir(), 'nitpicker-policy-part-'));
+export async function wholePolicy(project: PolicyProject = {}): Promise<Linter.Config[]> {
+  const { manifest = {}, policy = {}, files = {}, variables = {}, parserOptions } = project;
+  const folder = await mkdtemp(path.join(tmpdir(), 'nitpicker-policy-part-'));
   try {
     const written = { 'package.json': manifest, 'policy.json': policy };
     const texts = Object.entries(written).map(([file, value]) => [file, JSON.stringify(value)]);
-    writeFiles(root, { ...Object.fromEntries(texts), ...files });
-    const environment = { ...process.env, [HEAD_POLICY_ENV]: path.join(root, 'policy.json') };
-    const entries = await policyEntries(root, { environment, folder: root });
+    writeFiles(folder, { ...Object.fromEntries(texts), ...files });
+    const policyFile = { [HEAD_POLICY_ENV]: path.join(folder, 'policy.json') };
+    const environment = { ...process.env, ...policyFile, ...variables };
+    const entries = await policyEntries(project.root ?? folder, { environment, folder });
     return entries.map((entry) => withParserOptions(entry, parserOptions));
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true });
   }
 }
 
@@ -45,7 +51,7 @@ export async function wholePolicy(project: Project = {}): Promise<Linter.Config[
  */
 export async function policyPart(
   parts: readonly string[],
-  project: Project = {},
+  project: PolicyProject = {},
 ): Promise<Linter.Config[]> {
   const [parser, ...entries] = await wholePolicy(project);
   const wanted = new Set(parts.map((part) => `nitpicker/${part}`));

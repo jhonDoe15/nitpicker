@@ -7,7 +7,6 @@ import { importedFiles } from '../../../../../shared/import-closure.mts';
 import {
   policyPlugin,
   policyRule,
-  policySharedConfig,
   preloadPolicyEntries,
   preloadUnlessMetadataOnly,
   tseslint,
@@ -92,9 +91,6 @@ describe('the lint policy registry', () => {
     expect(base?.languageOptions?.['parser']).toBe(tseslint.parser);
     expect(tseslint.parser.meta?.name).toBe('typescript-eslint/parser');
     expect(typeof tseslint.parser.meta?.version).toBe('string');
-    expect(policySharedConfig('@vitest/eslint-plugin/recommended').plugins?.['vitest']).toBe(
-      policyPlugin('@vitest/eslint-plugin'),
-    );
   });
 
   it('refuses a plugin, a config or a rule the registry data does not hold', () => {
@@ -168,17 +164,6 @@ describe('preloading for the wrapper module', () => {
     ]);
     await expect(preloadUnlessMetadataOnly(entries, `${plain}?metadata-only=`)).resolves.toEqual(
       [],
-    );
-  });
-});
-
-describe('shared configurations of the registry', () => {
-  it('refuses a key that holds no configuration and one that is not a single object', () => {
-    expect(() => policySharedConfig('eslint-plugin-unknown/recommended')).toThrow(
-      'npm run gen:rules',
-    );
-    expect(() => policySharedConfig('typescript-eslint/strictTypeChecked')).toThrow(
-      'The shared configuration typescript-eslint/strictTypeChecked is not one configuration object',
     );
   });
 });

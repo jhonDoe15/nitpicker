@@ -147,7 +147,7 @@ fn plain_javascript_gets_an_entry_of_its_own_where_its_rules_differ() {
     );
 }
 
-fn lifted(rule: &str) -> Result<Vec<String>, String> {
+fn lifted(rule: &str, is_all_known: bool) -> Result<Vec<String>, String> {
     let entries = [entry("[]", r#"{"vitest/expect-expect":"error","eqeqeq":"error"}"#)];
     let known: FxHashSet<&str> = ["vitest/expect-expect", "vitest/no-focused-tests", "react-x/purity"]
         .into_iter()
@@ -157,18 +157,25 @@ fn lifted(rule: &str) -> Result<Vec<String>, String> {
     let exception = serde_json::from_value(serde_json::json!({ "rule": rule, "paths": ["a.ts"] }));
     let exceptions = vec![exception.expect("an exception")];
     scopes
-        .lifted(exceptions, &entries, &known)
+        .lifted(exceptions, &entries, is_all_known.then_some(&known))
         .map(|entries| shown(&entries))
 }
 
 #[test]
 fn an_exception_turns_a_known_rule_off_for_its_paths() {
-    assert_eq!(lifted("eqeqeq"), Ok(vec![r#"[["a.ts"],{"eqeqeq":"off"}]"#.to_string()]));
+    assert_eq!(lifted("eqeqeq", true), Ok(vec![r#"[["a.ts"],{"eqeqeq":"off"}]"#.to_string()]));
     let of_a_plugin = r#"[["a.ts"],{"vitest/no-focused-tests":"off"}]"#.to_string();
-    assert_eq!(lifted("vitest/no-focused-tests"), Ok(vec![of_a_plugin]));
-    assert_eq!(lifted("react-x/purity"), Ok(Vec::new()), "a rule for React projects");
-    let problem = lifted("eqeqeqeq").expect_err("no such rule");
+    assert_eq!(lifted("vitest/no-focused-tests", true), Ok(vec![of_a_plugin]));
+    assert_eq!(lifted("react-x/purity", true), Ok(Vec::new()), "a rule for React projects");
+    let problem = lifted("eqeqeqeq", true).expect_err("no such rule");
     assert!(problem.contains("name unknown rules: eqeqeqeq."), "{problem}");
+}
+
+#[test]
+fn an_exception_can_be_for_a_rule_that_the_projects_own_config_adds() {
+    let of_the_project = r#"[["a.ts"],{"no-alert":"off"}]"#.to_string();
+    assert_eq!(lifted("no-alert", false), Ok(vec![of_the_project]));
+    assert_eq!(lifted("react-x/purity", false), Ok(Vec::new()), "a rule for React projects");
 }
 
 #[test]
@@ -186,4 +193,6 @@ fn a_project_without_a_policy_file_gets_the_entries_of_its_test_runner() {
         !config.contains(r#""$"#) && !config.contains("...$"),
         "every name of the policy is filled in"
     );
+    let unknown = super::entries(Path::new("/nowhere"), &asked.replace("vitest", "ava"));
+    assert_eq!(unknown.err().as_deref(), Some("Unknown test runner: ava"));
 }

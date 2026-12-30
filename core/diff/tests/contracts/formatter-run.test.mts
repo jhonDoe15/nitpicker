@@ -4,7 +4,7 @@ import path from 'node:path';
 import { format } from 'prettier';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { normalizeEslintResults } from '../../../../languages/typescript/adapters/eslint/normalize.mts';
-import { strictSyntaxConfig } from '../../../../languages/typescript/preset/eslint-config/strict.mts';
+import { strictSyntaxConfig } from '../../../../languages/typescript/preset/eslint-config/test-support/strict-scopes.mts';
 import { lintFixture } from '../../../../languages/typescript/preset/failure-messages/test-support/harness.mts';
 import { isStrictRule } from '../../comparison/snapshots/strict-rules.mts';
 import { compareFindings } from '../../comparison/test-support/typed-compare.mts';
@@ -83,7 +83,7 @@ function lint(root: string, files: Files) {
       value: [
         {
           filePath: path.join(root, file),
-          messages: lintFixture({ config: strictSyntaxConfig(), filename: file, code }),
+          messages: lintFixture({ config: strictSyntaxConfig, filename: file, code }),
         },
       ],
       projectRoot: root,

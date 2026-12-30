@@ -10,12 +10,12 @@ import { policyRequest } from './policy-request.mts';
 type PolicyEntry = {
   readonly name: string | null;
   readonly scope: {
-    readonly files: Linter.Config['files'] | null;
-    readonly ignores: Linter.Config['ignores'] | null;
+    readonly files: NonNullable<Linter.Config['files']> | null;
+    readonly ignores: NonNullable<Linter.Config['ignores']> | null;
     readonly onlyIgnores: boolean;
   };
   readonly rules: Linter.RulesRecord;
-  readonly settings: Linter.Config['settings'] | null;
+  readonly settings: NonNullable<Linter.Config['settings']> | null;
   readonly globals: Linter.Globals;
   readonly noInlineConfig: boolean | null;
   readonly projects: readonly string[] | null;

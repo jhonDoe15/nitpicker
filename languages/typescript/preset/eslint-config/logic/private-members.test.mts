@@ -8,17 +8,16 @@ import {
   createProject,
   lintProject,
 } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
-import { linterConfigs } from '../typed/config-types.mts';
-import { logicConfigFor } from './logic-rules.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
 import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const PATTERNS = ['src/**/*.ts'];
 const FILE = 'src/shop.ts';
-const RULES = JSON.stringify(checkoutModuleUrl(new URL('./logic-rules.mjs', import.meta.url)).href);
-const CONFIG = `import { logicConfigFor } from ${RULES};
+const HELPER = checkoutModuleUrl(new URL('../../test-support/policy-part.mjs', import.meta.url));
+const CONFIG = `import { policyPart } from ${JSON.stringify(HELPER.href)};
 
 const parserOptions = { project: './tsconfig.json', tsconfigRootDir: import.meta.dirname };
-export default logicConfigFor(['src/**/*.ts'], parserOptions);
+export default await policyPart(['logic'], { parserOptions });
 `;
 const TSCONFIG = JSON.stringify({
   compilerOptions: {
@@ -108,9 +107,9 @@ async function byTheOriginal(source: string): Promise<number[]> {
   const eslint = new ESLint({
     cwd: root,
     overrideConfigFile: true,
-    overrideConfig: linterConfigs(
-      logicConfigFor(PATTERNS, { project: './tsconfig.json', tsconfigRootDir: root }),
-    ),
+    overrideConfig: await policyPart(['logic'], {
+      parserOptions: { project: './tsconfig.json', tsconfigRootDir: root },
+    }),
   });
   const filename = path.join(root, FILE);
   const messages = await lintTextOnEngine(eslint, { cwd: root, code: source, filename });

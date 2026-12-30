@@ -11,18 +11,17 @@ import { oxlintOptions } from '../test-support/oxlint-runs.mts';
 const presetRoot = path.join(import.meta.dirname, '../../../preset');
 const moduleUrl = (relativePath: string) =>
   JSON.stringify(checkoutModulePath(path.join(presetRoot, relativePath)));
-const POLICY = `import { policyPlugin, tseslint } from ${moduleUrl('eslint-config/registry/policy-plugins.mjs')};
-import { resolveLayout } from ${moduleUrl('layout.mjs')};
-import { strictTestConfigFor } from ${moduleUrl('eslint-config/strict-tests.mjs')};
-import { testHonestyConfigFor } from ${moduleUrl('eslint-config/test-honesty/index.mjs')};
+const POLICY = `import { policyPlugin } from ${moduleUrl('eslint-config/registry/policy-plugins.mjs')};
+import { policyPart } from ${moduleUrl('test-support/policy-part.mjs')};
 
-const layout = resolveLayout();
+const files = {
+  'vitest.config.ts': "export default { test: { setupFiles: ['test/setup.ts'] } };",
+  'test/setup.ts': '',
+};
 const vitest = policyPlugin('@vitest/eslint-plugin');
 export default [
-  { languageOptions: { parser: tseslint.parser } },
   { files: ['**/*.test.ts'], plugins: { vitest }, rules: { 'vitest/no-disabled-tests': 'error' } },
-  ...strictTestConfigFor(layout),
-  ...testHonestyConfigFor(layout, { setupFiles: ['test/setup.ts'] }),
+  ...(await policyPart(['tests', 'test-honesty'], { files })),
 ];
 `;
 const SOURCES = {

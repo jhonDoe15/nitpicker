@@ -2,7 +2,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repositoryDirectories, readTextIfExists } from '../../../../shared/filesystem.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
-import type { ResolvedLayout } from '../typed/layout-types.mts';
 import { codeExtensions } from '../layout.mts';
 import type { MayHold } from '../../../../shared/engine/words/files-with-words.mts';
 import { projectConfigFile } from '../test-environment/files/config-files.mts';
@@ -265,13 +264,4 @@ export function isReactProject({
 }): boolean {
   const enabled = react['enabled'];
   return typeof enabled === 'boolean' ? enabled : hasScopePackage(projectRoot, REACT_PACKAGE);
-}
-
-export function productionScope(
-  layout: Pick<ResolvedLayout, 'sourceGlobs' | 'testGlobs' | 'sourceTestDirectoryGlobs'>,
-): { files: string[]; ignores: string[] } {
-  return {
-    files: layout.sourceGlobs,
-    ignores: [...layout.testGlobs, ...layout.sourceTestDirectoryGlobs],
-  };
 }

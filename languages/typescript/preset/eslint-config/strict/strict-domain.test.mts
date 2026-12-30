@@ -9,7 +9,7 @@ import { functionalPlugin } from '../../eslint-plugin/type-identity/functional-p
 import { linterConfigs } from '../typed/config-types.mts';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { strictDomainConfig } from '../test-support/strict-scopes.mts';
-import { domainTypeAwareFunctionalRules } from './strict-domain.mts';
+import { typedDomainRules } from '../test-support/typed-domain-rules.mts';
 import {
   lintTextOnEngine,
   verifyOnEngine,
@@ -255,7 +255,7 @@ beforeAll(() => {
           },
         },
         plugins: { functional: functionalPlugin, nitpicker: nitpickerRules },
-        rules: domainTypeAwareFunctionalRules,
+        rules: typedDomainRules,
       },
     ]),
   });

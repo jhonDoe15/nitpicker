@@ -14,6 +14,7 @@ use super::lint_config::Ordered;
 use exceptions::{Lifted, Scopes};
 use json::Json;
 use rules::{Rules, rules_for};
+use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use template::Values;
@@ -202,9 +203,10 @@ fn config_of(root: &Path, asked: &str) -> Result<Config, String> {
     if project.is_javascript {
         entries = entries.into_iter().flat_map(dialect::entries).collect();
     }
-    let known = rules.0.iter().map(|(rule, _)| rule.as_str()).collect();
+    let known: FxHashSet<&str> = rules.0.iter().map(|(rule, _)| rule.as_str()).collect();
+    let known = (!project.adds_rules).then_some(&known);
     let scopes = policy.scopes(&values)?;
-    let lifted = scopes.lifted(asked.exceptions, &entries, &known)?;
+    let lifted = scopes.lifted(asked.exceptions, &entries, known)?;
     entries.extend(lifted);
     entries.retain(|entry| entry.scope.files.as_ref().is_none_or(|files| !files.is_empty()));
     Ok(Config {

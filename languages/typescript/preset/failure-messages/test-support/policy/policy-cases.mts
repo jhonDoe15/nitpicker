@@ -1,39 +1,27 @@
 import type { FailureMessageCase } from '../typed/case-types.mts';
-import {
-  productionLayoutConfigFor,
-  productionPolicyConfigFor,
-} from '../../../eslint-config/policy/production-policy.mts';
-import { strictSyntaxConfigFor } from '../../../eslint-config/strict.mts';
-import { defaultResolvedLayout } from '../../../layout.mts';
+import { policyPart } from '../../../test-support/policy-part.mts';
 
 const NEST_MODULE = '@nestjs/common';
 
-const config = [
-  ...productionPolicyConfigFor(defaultResolvedLayout),
-  ...productionLayoutConfigFor(defaultResolvedLayout),
-  ...strictSyntaxConfigFor(defaultResolvedLayout),
-];
+const PARTS = ['production-policy', 'layout'];
 
-const databaseConfig = [
-  ...productionPolicyConfigFor(defaultResolvedLayout, {
-    databaseWrites: { orms: ['typeorm'], opensTransactions: true },
-  }),
-  ...productionLayoutConfigFor(defaultResolvedLayout),
-];
+const config = await policyPart([...PARTS, 'syntax']);
 
-const routeAuthConfig = [
-  ...productionPolicyConfigFor(defaultResolvedLayout, {
-    routeAuth: { entries: ['nest__Authenticated__permission'] },
-  }),
-  ...productionLayoutConfigFor(defaultResolvedLayout),
-];
+const databaseConfig = await policyPart(PARTS, {
+  manifest: { dependencies: { typeorm: '0.3.0' } },
+  policy: { conventions: { 'typescript.transactions': 'used' } },
+});
 
-const softDeleteConfig = [
-  ...productionPolicyConfigFor(defaultResolvedLayout, {
-    softDeleteFilters: { orms: ['kysely'], filters: ['asset__helper__withDefaultVisibility'] },
-  }),
-  ...productionLayoutConfigFor(defaultResolvedLayout),
-];
+const routeAuthConfig = await policyPart(PARTS, {
+  policy: { conventions: { 'typescript.routeAuth': ['nest__Authenticated__permission'] } },
+});
+
+const softDeleteConfig = await policyPart(PARTS, {
+  manifest: { dependencies: { kysely: '0.28.0' } },
+  policy: {
+    conventions: { 'typescript.softDeleteFilters': ['asset__helper__withDefaultVisibility'] },
+  },
+});
 
 function casesIn(filename: string) {
   return function policyCase(name: string, banned: string, allowed: string): FailureMessageCase {

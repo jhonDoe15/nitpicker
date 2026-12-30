@@ -7,7 +7,7 @@ import {
   reportedRows,
   ruleOrParseError,
 } from '../../test-support/engine-stub.mts';
-import { forEachSelectors } from '../../../../preset/eslint-config/strict/strict-control-flow.mts';
+import { syntaxBans } from '../../../../preset/eslint-config/test-support/strict-scopes.mts';
 
 const FIXTURES = new URL(
   '../../../../../../engine/tests/fixtures/typescript-core-rules/',
@@ -18,7 +18,7 @@ const CORE_RULES = new Set(['no-restricted-syntax', 'preserve-caught-error']);
 const restricted = [
   { selector: 'ForStatement', message: 'for...of is the only loop.' },
   { selector: 'TSEnumDeclaration', message: 'Do not declare an `enum`.' },
-  ...forEachSelectors,
+  ...syntaxBans(/^Use a for\.\.\.of loop instead of forEach/u),
 ];
 
 const codemod = [

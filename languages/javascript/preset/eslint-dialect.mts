@@ -123,7 +123,3 @@ export function applyJavascriptDialect(
 ): Linter.Config[] {
   return isJavascriptPolicy(policy) ? entries.flatMap(dialectEntries) : entries;
 }
-
-export function scriptRuleEntries(files: readonly string[]): Linter.Config[] {
-  return [{ files: [...files], rules: JAVASCRIPT_ONLY_RULES }];
-}

@@ -1,13 +1,7 @@
-import { listOf } from '../../../../../shared/values/readers.mts';
 import { describe, expect, it } from 'vitest';
-import {
-  declarationSelectorsFor,
-  moduleSurfaceSelectors,
-  typeDefinitionSelectors,
-} from './strict-declarations.mts';
-import { restrictedSyntaxFor, strictSyntaxConfig } from '../strict.mts';
+import { restrictedSyntaxOf, strictSyntaxConfig } from '../test-support/strict-scopes.mts';
 
-const commonBans = [
+const escapeHatchBans = [
   {
     selector: "TSAsExpression:not([typeAnnotation.typeName.name='const'])",
     message:
@@ -28,9 +22,6 @@ const commonBans = [
     message:
       'Do not use the non-null assertion `!`. Check for `undefined` and return early, or make the type non-optional at its source.',
   },
-  ...declarationSelectorsFor(),
-  ...typeDefinitionSelectors,
-  ...moduleSurfaceSelectors,
 ];
 
 const loopBans = [
@@ -207,7 +198,12 @@ const adaptersOnlyBans = [
 
 describe('no-restricted-syntax lists per scope', () => {
   it('gives every scope the complete list of the scopes it is nested in', () => {
-    const { source, domain, adapters } = restrictedSyntaxFor();
+    const [source = [], , domain = [], adapters = []] = restrictedSyntaxOf(strictSyntaxConfig);
+    const declarationBans = source.slice(
+      escapeHatchBans.length,
+      -(loopBans.length + promiseMisuseBans.length),
+    );
+    const commonBans = [...escapeHatchBans, ...declarationBans];
 
     expect(domain).toEqual([...commonBans, ...promiseMisuseBans, ...domainOnlyBans]);
     expect(adapters).toEqual([
@@ -222,9 +218,7 @@ describe('no-restricted-syntax lists per scope', () => {
   });
 
   it('configures exactly one duplicate-free list per scope', () => {
-    const lists = strictSyntaxConfig()
-      .filter((entry) => entry.rules?.['no-restricted-syntax'] !== undefined)
-      .map((entry) => listOf(entry.rules?.['no-restricted-syntax']).slice(1));
+    const lists = restrictedSyntaxOf(strictSyntaxConfig);
 
     expect(lists).toHaveLength(4);
     expect(lists.map((selectors) => new Set(selectors).size)).toEqual(

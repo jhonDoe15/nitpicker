@@ -3,7 +3,7 @@ import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { FlatEntry } from './typed/flat-config.mts';
 import { layeredPolicy, projectLayerValue, PROJECT_LAYER_VARIABLE } from './project-layer.mts';
-import { applyRuleExceptions } from '../../preset/eslint-config/exceptions.mts';
+import { RULE_EXCEPTION_ENTRY } from '../../preset/eslint-config/exceptions.mts';
 import { temporaryProjects } from './test-support/layered-project.mts';
 
 const projects = temporaryProjects();
@@ -202,12 +202,10 @@ describe('the rest of a project entry', () => {
 });
 
 describe('an exception for a rule only the project adds', () => {
-  const exceptions = [{ rule: 'no-alert', paths: ['src/legacy/**'], reason: 'Legacy' }];
-  const policy = applyRuleExceptions(
-    [{ files: ['**/*.ts'], rules: { 'no-console': 'error' } }],
-    exceptions,
-    { projectRules: true },
-  ).map((entry) => ({ ...entry }));
+  const policy = [
+    { files: ['**/*.ts'], rules: { 'no-console': 'error' } },
+    { name: RULE_EXCEPTION_ENTRY, files: ['src/legacy/**'], rules: { 'no-alert': 'off' } },
+  ];
 
   it('lifts the rule once the project config adds it', async () => {
     const { rules } = await layered(

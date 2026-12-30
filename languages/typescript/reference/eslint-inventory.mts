@@ -207,7 +207,7 @@ async function liveInventoryOf(variant: string): Promise<VariantInventory> {
   try {
     await run(process.execPath, [fileURLToPath(import.meta.url), variant, root], {
       cwd: root,
-      env: variantEnvironment(root),
+      env: { ...variantEnvironment(root), NITPICKER_ENGINE: process.env['NITPICKER_ENGINE'] },
       timeout: TOOL_TIMEOUT_MS,
     });
     const inventory = jsonFile(path.join(root, INVENTORY_OUTPUT));

@@ -17,6 +17,8 @@ pub struct Project {
     /// The test runner the policy names, whose words the rules use.
     pub runner: Option<String>,
     pub is_javascript: bool,
+    /// Whether the project's own ESLint config is part of its lint, which can add rules.
+    pub adds_rules: bool,
 }
 
 fn texts(value: &Value) -> Vec<String> {
@@ -168,6 +170,7 @@ pub fn project(root: &Path, policy_file: Option<&Path>) -> Result<Project, Strin
         values,
         runner: named_runner(&policy).map(ToString::to_string),
         is_javascript: layout.javascript,
+        adds_rules: texts(policy.at(&["tools", "eslint", "precedence"])).contains(&"project".to_string()),
     })
 }
 
@@ -182,6 +185,9 @@ const CARRIED: [(&str, &str); 3] = [
 /// The values that follow from those of the project and those Node tells.
 pub fn derive(values: &mut Values) -> Result<(), String> {
     let runner = values.of("runner")?.text().unwrap_or_default().to_string();
+    if !RUNNERS.contains(&runner.as_str()) {
+        return Err(format!("Unknown test runner: {runner}"));
+    }
     for known in RUNNERS {
         values.set(known, known == runner);
     }

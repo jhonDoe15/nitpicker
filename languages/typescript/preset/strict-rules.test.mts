@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fieldOf, listOf, textOf, textsOf } from '../../../shared/values/readers.mts';
 import { strictBoundaryRules } from './architecture/strict-boundary-rules.mts';
 import { reactRuleIds as untypedReactRuleIds } from './eslint-config/react/react-rules.mts';
-import { strictPresetConfig } from './eslint-config/strict.mts';
-import { defaultResolvedLayout } from './layout.mts';
+import { strictPresetConfig } from './eslint-config/test-support/strict-scopes.mts';
 import { strictEslintRuleIds } from './eslint-config/policy/strict-rule-ids.mts';
 import { isTypescriptStrictRule } from './strict-rules.mts';
 
@@ -11,8 +10,8 @@ const reactRuleIds = textsOf(untypedReactRuleIds);
 const PARAMETER_ONLY_RULE = '@typescript-eslint/no-unused-vars';
 
 describe('strict rule ids', () => {
-  it('list exactly the rules of the real strict preset config', () => {
-    const fromConfig = strictPresetConfig(defaultResolvedLayout, {})
+  it('list exactly the rules of the real strict preset config', async () => {
+    const fromConfig = (await strictPresetConfig())
       .flatMap((entry) => Object.keys(entry.rules ?? {}))
       .filter((rule) => rule !== PARAMETER_ONLY_RULE);
     expect(

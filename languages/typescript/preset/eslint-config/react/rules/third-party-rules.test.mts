@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
-import { resolveLayout } from '../../../layout.mts';
-import { reactScopeConfigFor } from '../react-scope.mts';
+import { reactPolicy } from '../test-support/react-policy.mts';
 import { lintTextOnEngine } from '../../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-react-third-party-'));
@@ -44,7 +43,7 @@ const eslint = new ESLint({
         },
       },
     },
-    ...(await reactScopeConfigFor(resolveLayout(), {}, root)),
+    ...(await reactPolicy()),
   ],
 });
 

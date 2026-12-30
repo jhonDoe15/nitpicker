@@ -10,7 +10,7 @@ import {
 import { PACKAGE_EXCEPTION_RULES } from '../../../../shared/project-rules/hygiene-rules.mts';
 import { STRICT_BOUNDARY_RULE_NAMES } from '../architecture/strict-boundary-rules.mts';
 
-export type ExceptionRule = {
+type ExceptionRule = {
   readonly rule: string;
   readonly paths: readonly string[];
   readonly reason?: string;
@@ -65,34 +65,22 @@ export function lintExceptions(allExceptions: readonly ExceptionRule[]): Excepti
   );
 }
 
-export function applyRuleExceptions(
+/** The entries, with the exceptions for the rules they configure after them. */
+export function applyMatchingRuleExceptions(
   configEntries: readonly Linter.Config[],
-  allExceptions: readonly ExceptionRule[] = [],
-  { projectRules }: { readonly projectRules?: true } = {},
+  exceptions: readonly ExceptionRule[] = [],
 ): Linter.Config[] {
-  const exceptions = lintExceptions(allExceptions);
-  const unknown = exceptions.filter(({ rule }) => !isKnownRule(configEntries, rule));
-  if (!projectRules && unknown.length > 0) {
-    throw unknownRulesError(unknown.map(({ rule }) => rule));
-  }
+  const matching = lintExceptions(exceptions).filter(({ rule }) =>
+    isConfiguredRule(configEntries, rule),
+  );
   return withoutEmptyFileBlocks([
     ...configEntries,
-    ...exceptions.map(({ rule, paths }) => ({
+    ...matching.map(({ rule, paths }) => ({
       name: RULE_EXCEPTION_ENTRY,
       files: [...paths],
       rules: { [rule]: 'off' as const },
     })),
   ]);
-}
-
-export function applyMatchingRuleExceptions(
-  configEntries: readonly Linter.Config[],
-  exceptions: readonly ExceptionRule[] = [],
-): Linter.Config[] {
-  return applyRuleExceptions(
-    configEntries,
-    exceptions.filter(({ rule }) => isConfiguredRule(configEntries, rule)),
-  );
 }
 
 function isConfiguredRule(configEntries: readonly Linter.Config[], rule: string): boolean {

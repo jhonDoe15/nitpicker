@@ -970,10 +970,7 @@
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
-      "paths": [
-        "languages/typescript/preset/head-policy.mts",
-        "languages/typescript/preset/eslint-config/react/react-scope.mts"
-      ],
+      "paths": ["languages/typescript/preset/head-policy.mts"],
       "reason": "Config loaders called from presets that the analyzed tool imports, with no composition root above them; the environment is a default parameter, so callers and tests pass their own."
     },
     {

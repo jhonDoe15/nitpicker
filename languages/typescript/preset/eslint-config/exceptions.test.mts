@@ -1,19 +1,28 @@
 import { ESLint, type Linter } from 'eslint';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import presetConfig from '../defaults/eslint.config.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import errorsConfig from './policies/errors.config.mts';
 import {
   RULE_EXCEPTION_ENTRY,
   applyMatchingRuleExceptions,
-  applyRuleExceptions,
   checkExceptionRules,
 } from './exceptions.mts';
 import { resolveHeadPolicy } from '../head-policy.mts';
+import { policyPart, wholePolicy } from '../test-support/policy-part.mts';
 
 const rule = 'nitpicker/preserve-error-cause';
 const exception = { rule, paths: ['src/legacy/**'], reason: 'Legacy rewrite' };
+
+const presetConfig = await wholePolicy();
+
+async function presetWith(...exceptions: readonly object[]) {
+  return wholePolicy({ policy: { exceptions } });
+}
+
+async function liftedBy(...exceptions: readonly object[]) {
+  return (await policyPart(['rule-exception'], { policy: { exceptions } })).slice(1);
+}
 
 async function ruleSeverity(config: Linter.Config[], file: string, name = rule) {
   const eslint = new ESLint({
@@ -26,64 +35,57 @@ async function ruleSeverity(config: Linter.Config[], file: string, name = rule) 
 }
 
 describe('strict rule exceptions', () => {
-  it('leaves out a config block whose files list is empty, which ESLint rejects', () => {
-    const scoped = { files: ['src/**/*.ts'], rules: { [rule]: 'error' as const } };
-    const global = { rules: { [rule]: 'error' as const } };
-
-    const config = applyRuleExceptions([scoped, { ...scoped, files: [] }, global], []);
-
-    expect(config).toEqual([scoped, global]);
-  });
-
   it('turns the rule off only for the configured paths', async () => {
-    const config = applyRuleExceptions(presetConfig, [exception]);
+    const config = await presetWith(exception);
     await expect(ruleSeverity(config, 'src/legacy/old.ts')).resolves.toBe(0);
     await expect(ruleSeverity(config, 'src/fresh/new.ts')).resolves.toBe(2);
   });
 
-  it('leaves the config untouched without exceptions', () => {
-    expect(applyRuleExceptions(presetConfig, [])).toEqual(presetConfig);
+  it('adds nothing without exceptions', async () => {
+    expect(await liftedBy()).toEqual([]);
   });
 
-  it('leaves exceptions for the shared file limits to the structure check', () => {
+  it('leaves exceptions for the shared file limits to the structure check', async () => {
     const fileLimit = {
       rule: 'file-lines-limit',
       paths: ['src/big/**'],
       reason: 'Generated tables',
     };
-    expect(applyRuleExceptions(presetConfig, [fileLimit])).toEqual(presetConfig);
+    expect(await liftedBy(fileLimit)).toEqual([]);
   });
 
-  it('leaves exceptions for mutants hidden by an ignore comment to the mutation check', () => {
+  it('leaves exceptions for mutants hidden by an ignore comment to the mutation check', async () => {
     const ignoredMutant = { rule: 'mutant-ignored', paths: ['src/gen/**'], reason: 'Generated' };
-    expect(applyRuleExceptions(presetConfig, [ignoredMutant])).toEqual(presetConfig);
+    expect(await liftedBy(ignoredMutant)).toEqual([]);
   });
 
-  it('leaves exceptions for the hygiene and package checks to their own analyzers', () => {
+  it('leaves exceptions for the hygiene and package checks to their own analyzers', async () => {
     const rules = ['committed-env-file', 'large-file', 'unused-dependency'];
     const lifted = rules.map((name) => ({ rule: name, paths: ['config/**'], reason: 'Fixture' }));
-    expect(applyRuleExceptions(presetConfig, lifted)).toEqual(presetConfig);
+    expect(await liftedBy(...lifted)).toEqual([]);
   });
 
   it('lifts the dev dependency rule for the configured paths', async () => {
     const devDependency = 'nitpicker/no-dev-dependency-in-production';
-    const config = applyRuleExceptions(presetConfig, [
-      { rule: devDependency, paths: ['src/bundled/**'], reason: 'Bundled into one file' },
-    ]);
+    const config = await presetWith({
+      rule: devDependency,
+      paths: ['src/bundled/**'],
+      reason: 'Bundled into one file',
+    });
     await expect(ruleSeverity(config, 'src/bundled/a.ts', devDependency)).resolves.toBe(0);
     await expect(ruleSeverity(config, 'src/main/a.ts', devDependency)).resolves.toBe(2);
   });
 
-  it('leaves exceptions for a dependency boundary rule to the architecture check', () => {
+  it('leaves exceptions for a dependency boundary rule to the architecture check', async () => {
     const boundary = {
       rule: 'domain-does-not-import-node-io',
       paths: ['src/legacy/**'],
       reason: 'Legacy rewrite',
     };
-    expect(applyRuleExceptions(presetConfig, [boundary])).toEqual(presetConfig);
+    expect(await liftedBy(boundary)).toEqual([]);
   });
 
-  it('leaves exceptions for the reuse rules to the structure and coupling checks', () => {
+  it('leaves exceptions for the reuse rules to the structure and coupling checks', async () => {
     const reuseRules = [
       'shared-used-by-one-feature',
       'duplicate-definition',
@@ -93,25 +95,26 @@ describe('strict rule exceptions', () => {
       'new-icon-asset',
     ];
     const exceptions = reuseRules.map((name) => ({ ...exception, rule: name }));
-    expect(applyRuleExceptions(presetConfig, exceptions)).toEqual(presetConfig);
+    expect(await liftedBy(...exceptions)).toEqual([]);
   });
 
-  it('leaves exceptions for the component story check to the structure check', () => {
+  it('leaves exceptions for the component story check to the structure check', async () => {
     const story = { rule: 'component-story-missing', paths: ['src/ui/Badge.tsx'], reason: 'None' };
-    expect(applyRuleExceptions(presetConfig, [story])).toEqual(presetConfig);
+    expect(await liftedBy(story)).toEqual([]);
   });
 
-  it('fails for a rule the preset does not define', () => {
-    expect(() =>
-      applyRuleExceptions(presetConfig, [{ ...exception, rule: 'nitpicker/nope' }]),
-    ).toThrow(/unknown rules: nitpicker\/nope/);
+  it('fails for a rule the preset does not define', async () => {
+    await expect(presetWith({ ...exception, rule: 'nitpicker/nope' })).rejects.toThrow(
+      /unknown rules: nitpicker\/nope/,
+    );
   });
 
-  it('leaves a rule it does not know to the project layer when the project config may add it', () => {
-    const unknown = { ...exception, rule: 'no-alert' };
-    const config = applyRuleExceptions(presetConfig, [unknown], { projectRules: true });
+  it('leaves a rule it does not know to the project layer when the project config may add it', async () => {
+    const exceptions = [{ ...exception, rule: 'no-alert' }];
+    const tools = { eslint: { precedence: ['nitpicker', 'project'] } };
+    const config = await wholePolicy({ policy: { exceptions, tools } });
 
-    expect(config.at(-1)).toEqual({
+    expect(config.at(-1)).toMatchObject({
       name: RULE_EXCEPTION_ENTRY,
       files: ['src/legacy/**'],
       rules: { 'no-alert': 'off' },
@@ -122,7 +125,7 @@ describe('strict rule exceptions', () => {
   });
 
   it('leaves the function-scoped nitpicker rules to the analyzers that report them', async () => {
-    const config = applyRuleExceptions(presetConfig, [
+    const config = await presetWith(
       { rule: 'function-lines-limit', paths: ['src/legacy/**'], function: 'big', reason: 'Legacy' },
       {
         rule: 'changed-branch-coverage',
@@ -131,7 +134,7 @@ describe('strict rule exceptions', () => {
         reason: 'Legacy',
       },
       exception,
-    ]);
+    );
     await expect(ruleSeverity(config, 'src/legacy/old.ts')).resolves.toBe(0);
     await expect(ruleSeverity(config, 'src/fresh/new.ts')).resolves.toBe(2);
   });
@@ -170,9 +173,11 @@ describe('strict rule exceptions', () => {
     'nitpicker/no-promise-chain',
     'nitpicker/no-ui-framework-in-domain',
   ])('keeps %s on under a no-restricted-syntax exception', async (name) => {
-    const config = applyRuleExceptions(presetConfig, [
-      { rule: 'no-restricted-syntax', paths: ['src/main/**'], reason: 'Legacy rewrite' },
-    ]);
+    const config = await presetWith({
+      rule: 'no-restricted-syntax',
+      paths: ['src/main/**'],
+      reason: 'Legacy rewrite',
+    });
     const file = 'src/main/features/billing/domain/invoice.ts';
     await expect(ruleSeverity(config, file, 'no-restricted-syntax')).resolves.toBe(0);
     await expect(ruleSeverity(config, file, name)).resolves.toBe(2);

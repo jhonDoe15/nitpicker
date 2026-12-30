@@ -18,10 +18,6 @@ const SELF_EXPLAINING_RULES = [
   'regexp/no-useless-dollar-replacements',
 ];
 
-const RULE_OPTIONS = new Map<string, object>([
-  ['regexp/no-useless-flag', { ignore: ['i', 'm', 's'] }],
-]);
-
 export function regexpRuleHints(): [string, string][] {
   return [...patternRuleHints(), ...JAVASCRIPT_HINTS];
 }
@@ -31,12 +27,3 @@ export const regexpRuleIds = [
   ...JAVASCRIPT_HINTS.keys(),
   ...SELF_EXPLAINING_RULES,
 ].toSorted();
-
-export function regexpRules(): Record<string, 'error' | ['error', object]> {
-  return Object.fromEntries(
-    regexpRuleIds.map((rule) => {
-      const options = RULE_OPTIONS.get(rule);
-      return [rule, options === undefined ? 'error' : ['error', options]];
-    }),
-  );
-}

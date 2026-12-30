@@ -1,4 +1,3 @@
-import type { Linter } from 'eslint';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import type TypeScript from 'typescript';
@@ -35,23 +34,6 @@ export function loadTypeScript(apiFile: string = selectTypeScriptApi().file): ty
   }
   return loaded;
 }
-
-export const UNSAFE_ANY_RULES = [
-  '@typescript-eslint/no-unsafe-member-access',
-  '@typescript-eslint/no-unsafe-assignment',
-  '@typescript-eslint/no-unsafe-call',
-  '@typescript-eslint/no-unsafe-argument',
-  '@typescript-eslint/no-unsafe-return',
-  '@typescript-eslint/restrict-template-expressions',
-  '@typescript-eslint/restrict-plus-operands',
-];
-
-export const UNTYPED_JAVASCRIPT_RULES = [
-  ...UNSAFE_ANY_RULES,
-  '@typescript-eslint/no-unnecessary-condition',
-];
-
-const JAVASCRIPT_FILES = ['**/*.{js,mjs,cjs,jsx}'];
 const JAVASCRIPT_FILE = /\.(?:jsx?|[cm]js)$/u;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git']);
 const GLOB_CHARACTER = /[!*?{}[\]()+@\\]/gu;
@@ -129,8 +111,7 @@ export function checkedJavascript({
   layout,
   projectRoot = path.dirname(tsconfigFile),
 }: Omit<JavascriptOptions, 'projectRoot'> & { readonly projectRoot?: string }):
-  | string[]
-  | undefined {
+  string[] | undefined {
   if (layout.javascript) {
     return undefined;
   }
@@ -140,20 +121,4 @@ export function checkedJavascript({
     );
   }
   return checksJavascript(tsconfigFile) ? undefined : [];
-}
-
-export function untypedJavascriptConfig(
-  options: Omit<JavascriptOptions, 'projectRoot'> & { readonly projectRoot?: string },
-): Linter.Config[] {
-  const ignores = checkedJavascript(options);
-  if (ignores === undefined) {
-    return [];
-  }
-  return [
-    {
-      files: JAVASCRIPT_FILES,
-      ...(ignores.length === 0 ? {} : { ignores }),
-      rules: Object.fromEntries(UNTYPED_JAVASCRIPT_RULES.map((rule) => [rule, 'off'])),
-    },
-  ];
 }

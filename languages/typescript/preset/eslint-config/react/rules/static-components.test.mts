@@ -1,17 +1,10 @@
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { defaultResolvedLayout } from '../../../layout.mts';
 import { lintFixture } from '../../../failure-messages/test-support/harness.mts';
-import { reactSyntaxConfigFor } from '../react-scope.mts';
-
-const config = [
-  { languageOptions: { parser: tseslint.parser } },
-  ...(await reactSyntaxConfigFor(defaultResolvedLayout)),
-];
+import { reactSyntaxConfig } from '../test-support/react-policy.mts';
 
 function ruleIdsFor(body: string) {
   const code = `import { withTheme } from 'theme';\nexport function Panel() { ${body} }`;
-  return lintFixture({ config, filename: 'src/main/ui/panel.tsx', code }).map(
+  return lintFixture({ config: reactSyntaxConfig, filename: 'src/main/ui/panel.tsx', code }).map(
     ({ ruleId }) => ruleId,
   );
 }

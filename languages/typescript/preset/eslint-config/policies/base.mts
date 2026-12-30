@@ -5,7 +5,7 @@ import { productionLayout } from '../typed/policy-views.mts';
 import { applyMatchingRuleExceptions } from '../exceptions.mts';
 import { readHeadPolicy } from '../../head-policy.mts';
 import { linterConfigs } from '../typed/config-types.mts';
-import { carriedPolicyNames, productionPolicy } from '../production/carried-policies.mts';
+import { productionPolicy } from '../production/carried-policies.mts';
 import { tseslint } from '../registry/policy-plugins.mts';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
 
@@ -49,24 +49,4 @@ export function productionPolicyConfig(
   ]);
   const policy = readHeadPolicy();
   return applyMatchingRuleExceptions(applyJavascriptDialect(config, policy), policy.exceptions);
-}
-
-export function carriedPolicyConfigFor(
-  environment: Readonly<Record<string, string | undefined>>,
-): Linter.Config[] {
-  const { sourceGlobs, entryPoints, testIgnores } = productionLayout();
-  return carriedPolicyNames(environment).flatMap((name) => {
-    const { rules, entryPointRules } = productionPolicy(name);
-    return linterConfigs([
-      { files: sourceGlobs, ignores: testIgnores, plugins: { nitpicker: nitpickerRules }, rules },
-      ...entryPointEntries(
-        entryPoints,
-        {
-          ...(Object.hasOwn(rules, MODULE_EFFECTS) ? { [MODULE_EFFECTS]: 'off' } : {}),
-          ...entryPointRules,
-        },
-        { ignores: testIgnores },
-      ),
-    ]);
-  });
 }

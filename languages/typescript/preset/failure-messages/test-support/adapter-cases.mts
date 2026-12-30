@@ -1,6 +1,8 @@
 import type { FailureMessageCase } from './typed/case-types.mts';
-import { strictAdaptersConfig } from '../../eslint-config/test-support/strict-scopes.mts';
-import { strictSyntaxConfig } from '../../eslint-config/strict.mts';
+import {
+  strictAdaptersConfig,
+  strictSyntaxConfig,
+} from '../../eslint-config/test-support/strict-scopes.mts';
 
 const STORE_FILENAME = 'src/main/features/billing/adapters/store.ts';
 const FOR_OF = 'for...of';
@@ -67,14 +69,14 @@ export const adapterSyntaxFailureMessageCases: FailureMessageCase[] = [
   },
   {
     name: 'adapter then chain names async/await',
-    config: strictSyntaxConfig(),
+    config: strictSyntaxConfig,
     filename: STORE_FILENAME,
     banned: 'fetchOne().then((value) => use(value));',
     allowed: 'async/await',
   },
   {
     name: 'adapter catch chain names async/await',
-    config: strictSyntaxConfig(),
+    config: strictSyntaxConfig,
     filename: STORE_FILENAME,
     banned: 'fetchOne().catch((error) => use(error));',
     allowed: 'try/catch',
@@ -109,21 +111,21 @@ export const adapterSyntaxFailureMessageCases: FailureMessageCase[] = [
   },
   {
     name: 'adapter self-recursion names a for...of loop for retries',
-    config: strictSyntaxConfig(),
+    config: strictSyntaxConfig,
     filename: 'src/main/features/billing/adapters/http.ts',
     banned: 'async function fetchWithRetry(n) { return n > 0 ? fetchWithRetry(n - 1) : 0; }',
     allowed: FOR_OF,
   },
   {
     name: 'adapter tree-walk recursion names a worklist',
-    config: strictSyntaxConfig(),
+    config: strictSyntaxConfig,
     filename: 'src/main/features/billing/adapters/walk.ts',
     banned: 'function walk(node) { return node.children.flatMap((child) => walk(child)); }',
     allowed: 'worklist',
   },
   {
     name: 'composition-root self-recursion names a for...of loop for retries',
-    config: strictSyntaxConfig(),
+    config: strictSyntaxConfig,
     filename: 'src/main/composition-root.ts',
     banned: 'function poll(n) { return n > 0 ? poll(n - 1) : 0; }',
     allowed: FOR_OF,

@@ -1,36 +1,29 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { resolveLayout } from '../../../layout.mts';
 import { useTemporaryProjects } from '../../../test-support/temporary-projects.mts';
-import { testHonestyConfigFor } from '../index.mts';
+import { policyPart } from '../../../test-support/policy-part.mts';
 import { setupFilesBesideTestsIn, setupFilesIn } from '../setup-files.mts';
 import { stubRestoresIn } from '../stub-restores.mts';
 
-const layout = resolveLayout();
 const { projectWith } = useTemporaryProjects('nitpicker-test-honesty-');
 
-const matcherRulesOf = (runner: string) =>
-  Object.keys(testHonestyConfigFor(layout, { runner })[0]?.rules ?? {}).filter((id) =>
-    id.startsWith(`${runner}/`),
-  );
+async function matcherRulesOf(runner: string) {
+  const policy = { tools: { tests: { runner } } };
+  const entries = await policyPart(['test-honesty'], { policy });
+  return entries
+    .flatMap(({ rules }) => Object.keys(rules ?? {}))
+    .filter((id) => id.startsWith(`${runner}/`));
+}
 
 describe('the test honesty config', () => {
-  it('adds matcher rules only for runners that have a matcher plugin', () => {
-    const matchers = (runner: string) =>
-      matcherRulesOf(runner).filter((id) => id.endsWith('/prefer-called-with'));
+  it('adds matcher rules only for runners that have a matcher plugin', async () => {
+    const matchers = await matcherRulesOf('vitest');
 
-    expect([matchers('vitest'), matcherRulesOf('node')]).toEqual([
-      ['vitest/prefer-called-with'],
-      [],
+    expect(matchers.filter((id) => id.endsWith('/prefer-called-with'))).toEqual([
+      'vitest/prefer-called-with',
     ]);
-  });
-
-  it('checks unit tests of a layout without runner source test globs', () => {
-    const plain = { ...layout };
-    Reflect.deleteProperty(plain, 'runnerSourceTestGlobs');
-
-    expect(testHonestyConfigFor(plain)[1]?.files).toEqual(testHonestyConfigFor(layout)[1]?.files);
+    expect(await matcherRulesOf('node')).toEqual([]);
   });
 });
 
@@ -122,11 +115,10 @@ describe('setup files whose code counts as covered by the tests', () => {
     expect(setupFilesBesideTestsIn(projectWith(files), runner)).toEqual(expected);
   });
 
-  it('are the only ones that may not import production code', () => {
-    const config = testHonestyConfigFor(layout, {
-      setupFiles: ['a.ts', 'b.ts'],
-      setupFilesBesideTests: ['a.ts'],
-    });
+  it('are the only ones that may not import production code', async () => {
+    const vitest = "export default { test: { setupFiles: ['./a.ts'], globalSetup: ['./b.ts'] } };";
+    const files = { 'vitest.config.ts': vitest, 'a.ts': '', 'b.ts': '' };
+    const config = await policyPart(['test-honesty'], { files });
     const filesOf = (rule: string) =>
       config.filter(({ rules }) => rules?.[rule] !== undefined).at(-1)?.files;
 

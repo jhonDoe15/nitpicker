@@ -9,14 +9,15 @@ import { oxlintOptions } from '../../../adapters/oxlint/test-support/oxlint-runs
 const TYPES_ROOT = path.join(import.meta.dirname, '../../../../../node_modules/@types');
 
 const POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
-import { testRunnerLintConfig } from ${JSON.stringify(import.meta.resolve('./runner-rules.mts'))};
+import { runnerPolicy } from ${JSON.stringify(import.meta.resolve('./test-support/runner-policy.mts'))};
 
-function blockFor(runner) {
+async function blockFor(runner) {
+  const { rules } = await runnerPolicy(runner, /no-floating-promises$/u);
   return {
     files: ['src/' + runner + '/**/*.ts'],
     rules: {
       '@typescript-eslint/no-floating-promises': 'error',
-      ...testRunnerLintConfig(runner).typedRules,
+      ...rules,
     },
   };
 }
@@ -30,7 +31,7 @@ export default [
     },
     plugins: { '@typescript-eslint': tseslint.plugin },
   },
-  ...['node', 'mocha'].map(blockFor),
+  ...(await Promise.all(['node', 'mocha'].map(blockFor))),
 ];
 `;
 
