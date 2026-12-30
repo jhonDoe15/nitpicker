@@ -95,7 +95,6 @@ async function findings(root: string, kind: string, environment: NodeJS.ProcessE
         ...process.env,
         ...environment,
         NITPICKER_POLICY: path.join(root, 'policy.json'),
-        NITPICKER_ENGINE: 'off',
       },
     },
   });
