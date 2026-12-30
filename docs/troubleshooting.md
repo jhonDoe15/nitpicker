@@ -700,14 +700,18 @@ ESLint major in the message, then reinstall.
 `error TS5083: Cannot read file '.../tsconfig.json'` or `error TS5057`, or `oxlint rejected the
 tsconfig nitpicker derives from the project tsconfig, so it ran no type-aware lint rule: ...`.
 
-**Cause.** The `tsconfig.json` (or the file `tools.typescript.project` names, or one of the files it
-`extends`) is missing, is not valid JSON with comments, or names an option TypeScript rejects. The
+**Cause.** The `tsconfig.json` (or the file `tools.typescript.project` names) is missing, is not valid JSON with comments, or names an option TypeScript rejects. The
 type-aware lint rules run on TypeScript 7, which rejects some options older TypeScript versions
 accept; nitpicker adjusts the ones it knows (`rootDir`, `isolatedDeclarations`, removed options,
 `types` that are not installed), and any other error stops the lint analyzer rather than letting it
 report without its type-aware rules. Options only TypeScript 7 knows, such as `checkers`, are left
 out of the config for the tools that still use TypeScript 6, and `es2026` in `target` or `lib`
 becomes `esnext` there.
+
+A tsconfig in the `extends` chain that does not exist yet, such as the one SvelteKit or Nuxt
+generates, does not stop the oxlint lint (ESLint, `"engine": "eslint"`, still stops): the rules that need no types run, and the run is reported as
+incomplete with the missing file. The analyzers that resolve imports or check types still
+fail on it, and say the same. Generate it (`svelte-kit sync`, `nuxt prepare`) and run again.
 
 **Fix.** Fix the config the diagnostic names. `npx tsc --noEmit -p <config>` shows the same error.
 If you set `tools.typescript.project`, the path is relative to the project root and must be a JSON
