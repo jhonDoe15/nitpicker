@@ -90,8 +90,12 @@ function checkedFiles(
   if (files.length === 0) {
     return [];
   }
+  const candidates = configFiles(projectRoot, tsconfigFile, layout);
+  if (!candidates.some(checksJavascript)) {
+    return [];
+  }
   const typescript = loadTypeScript();
-  const configs = configFiles(projectRoot, tsconfigFile, layout)
+  const configs = candidates
     .map((file) => configCoverage(file, typescript))
     .toSorted((left, right) => right.directory.length - left.directory.length);
   return files.filter(
