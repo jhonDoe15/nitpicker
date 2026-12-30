@@ -6,11 +6,11 @@
 mod print;
 mod read;
 
-use super::options::JsonLayout;
+use super::options::DataLayout;
 
 const PRINTED_LIKE_STRINGIFY: [&str; 3] = ["package.json", "package-lock.json", "composer.json"];
 
-pub fn is_settled(file: &str, text: &str, layout: &JsonLayout) -> bool {
+pub fn is_settled(file: &str, text: &str, layout: &DataLayout) -> bool {
     let is_stringified = std::path::Path::new(file)
         .file_name()
         .is_some_and(|name| PRINTED_LIKE_STRINGIFY.iter().any(|known| name == *known));
@@ -26,14 +26,15 @@ pub fn is_settled(file: &str, text: &str, layout: &JsonLayout) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{JsonLayout, is_settled};
+    use super::{DataLayout, is_settled};
 
     fn kept(file: &str, text: &str) -> bool {
         is_settled(
             file,
             text,
-            &JsonLayout {
+            &DataLayout {
                 width: 30,
+                single_quote: false,
                 is_plain: true,
             },
         )

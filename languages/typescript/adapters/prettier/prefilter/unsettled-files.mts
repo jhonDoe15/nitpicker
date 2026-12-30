@@ -13,7 +13,7 @@ type PrefilterRequest = {
   readonly files: readonly string[];
 };
 
-const JUDGED_BY_ENGINE = /\.(?:[cm]?[jt]sx?|json)$/u;
+const JUDGED_BY_ENGINE = /\.(?:[cm]?[jt]sx?|json|ya?ml)$/u;
 const OPTION_LIKE = /^[!-]/u;
 
 function isBundledPrettier(liveProjectRoot: string): boolean {

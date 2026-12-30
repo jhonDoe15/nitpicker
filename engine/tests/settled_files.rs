@@ -1,4 +1,4 @@
-//! `settled-files` on small scripts and JSON files: only what Prettier would keep is settled.
+//! `settled-files` on small scripts, JSON and YAML files: only what Prettier would keep is settled.
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -102,4 +102,10 @@ fn json_is_settled_as_prettier_prints_it() {
         ("package.json", "{\n  \"a\": 1\n}\n"),
     ];
     assert_eq!(settled("json", &files, OPTIONS), ["plain.json", "package.json"]);
+}
+
+#[test]
+fn block_style_yaml_is_settled() {
+    let files = [("plain.yaml", "a:\n  - b\n"), ("flow.yml", "a: {b: 1}\n")];
+    assert_eq!(settled("yaml", &files, OPTIONS), ["plain.yaml"]);
 }

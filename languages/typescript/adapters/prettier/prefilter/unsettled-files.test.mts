@@ -73,14 +73,16 @@ describe('the files left to Prettier', () => {
     expect(listed).not.toContain('long-union.ts');
   });
 
-  it('hold a file that is neither a script nor JSON, and the JSON Prettier prints another way', () => {
+  it('hold a file that is of another kind, and the data Prettier prints another way', () => {
     const listed = unsettled({
       'a.ts': FORMATTED,
       'package-lock.json': '{ "a":1}\n',
-      'b.yaml': 'a: 1\n',
+      'b.yaml': 'a:  1\n',
+      'c.yml': 'a: 1\n',
+      'd.md': '# a\n',
     });
 
-    expect(listed).toEqual(['b.yaml', 'package-lock.json']);
+    expect(listed).toEqual(['b.yaml', 'd.md', 'package-lock.json']);
   });
 
   it('hold a script that does not parse', () => {

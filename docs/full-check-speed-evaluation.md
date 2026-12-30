@@ -244,6 +244,7 @@ give that much.
   takes 9 s instead of 19 s on one, 53 s instead of 66 s on Backstage, and as long as before where many files are not
   formatted.
 - Follow-up: the engine now judges JSON too, so one command settles everything that does not go to Prettier.
+  Plain block-style YAML is settled there too: 33 of 53 YAML files on Backstage that used to reach Prettier.
 - Run `--debug rule-gates=check` on real projects of other styles.
 - Run the full test suite, `npm run check:coverage`, `npm run check:engine` and two reviews.
 - Get the changed workflows green. Their first run in CI found four causes: the wait left over from the merge, Rust code

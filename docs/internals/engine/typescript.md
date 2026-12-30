@@ -279,14 +279,19 @@ shorter.
 
 ## Formatted scripts (`engine/src/typescript/settled/`)
 
-`nitpicker-engine settled-files --files <list> --options <json> --out <file>` lists the scripts and JSON files that
-Prettier would leave as they are, so that it only has to read the others. A script is settled when oxfmt's formatter
+`nitpicker-engine settled-files --files <list> --options <json> --out <file>` lists the scripts, JSON and YAML
+files that Prettier would leave as they are, so that it only has to read the others. A script is settled when oxfmt's formatter
 prints it as it stands. `adapters/prettier/prefilter/settled-files.mts` is the only caller.
 
 - JSON is not judged with the formatter, because oxfmt keeps arrays that Prettier joins. `json/` prints it as Prettier's
   `json` printer does, and `package.json`, `package-lock.json` and `composer.json` as `JSON.stringify` does. Anything
   else in the file (a comment, a number written another way, a wide character near the line end, an array index as a key
   of a package file, more than 200 levels) leaves it to Prettier.
+- YAML is judged in `yaml/`, which knows one strict block style: mappings and sequences indented by two, keys and
+  scalars of one line in the quotes Prettier gives them, `|` block scalars and comments on lines of their own, no line
+  over the width, and a text that parses. Anything else (flow collections other than `[]` and `{}`, `>`, anchors, tags,
+  `---`, a comment after a value) leaves it to Prettier. Check a change to it against Prettier on real YAML files with
+  random edits.
 
 - The formatter is `oxc_formatter` 0.83.0, unmodified. It is not on crates.io, so Cargo takes it from the tag
   `oxfmt_v0.83.0`; `[patch]` in `Cargo.toml` gives it the published crates of its release, oxc 0.163.0. The engine's rules
