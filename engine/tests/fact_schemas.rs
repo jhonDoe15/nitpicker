@@ -42,6 +42,20 @@ fn java_list(folder: &Path) -> PathBuf {
     list
 }
 
+/// A request of `java-review` for one file with an overflowing sum.
+fn java_review_request(folder: &Path) -> PathBuf {
+    let source = folder.join("Sum.java");
+    std::fs::write(
+        &source,
+        "class Sum { int f(int from) { return Math.min(from + Integer.MAX_VALUE, 3); } }\n",
+    )
+    .expect("java");
+    let file = serde_json::json!({ "path": path(&source), "display": "Sum.java", "test": false });
+    let request = folder.join("review.jsonl");
+    std::fs::write(&request, format!("{{\"checks\":[\"MaxValueOverflow\"]}}\n{file}\n")).expect("request");
+    request
+}
+
 /// A file list of the custom-rule TypeScript sources and one file no parser reads.
 fn typescript_list(folder: &Path) -> PathBuf {
     let sources = Path::new(ROOT).join("tests/fixtures/custom-rules/typescript/src");
@@ -84,6 +98,11 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
             "java-reuse",
             true,
             engine(&["java-reuse", "--files", path(&java_list(folder))]),
+        ),
+        (
+            "java-review",
+            true,
+            engine(&["java-review", "--in", path(&java_review_request(folder))]),
         ),
         (
             "typescript-imports",

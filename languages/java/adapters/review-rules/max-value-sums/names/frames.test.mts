@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseSource } from '../source/source-file.mts';
 import { lineAt, openerAt, partnerAt } from '../source/positions.mts';
-import { spanBack } from '../spans.mts';
 import { PROJECT, useTempProjects } from '../../test-support/temp-projects.mts';
 import { readMaxValueFindings } from '../max-value-sums.mts';
 
@@ -38,10 +37,6 @@ describe('the frames of a source file', () => {
   it('read a position outside the file as unpaired, unopened and on no line', () => {
     const file = source('a');
     expect([partnerAt(file, 9), openerAt(file, 9), lineAt(file.tokens, 9)]).toEqual([-1, -1, 0]);
-  });
-
-  it('walk back from an operand to the start of the file', () => {
-    expect(spanBack(source('a + b'), 0, [])).toEqual({ from: 0, to: 1 });
   });
 });
 

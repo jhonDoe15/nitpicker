@@ -124,6 +124,9 @@ nitpicker-engine cpd <folder>... --report <file> [--tokens <n>]"),
 nitpicker-engine java-structure --structure <out> --classes <out> --project <folder> <folder>..."),
     public("java-reuse", "near-duplicate units, definitions and imports per listed Java file, as JSON lines", "\
 nitpicker-engine java-reuse --files <list> [--out <file>]"),
+    public("java-review", "the source rules of Java and Kotlin that need no build, as JSON lines", "\
+nitpicker-engine java-review --in <file> [--out <file>]
+  {checks: [<rule>, ...]} on the first line of the input, then one line per file: {path, display, test}"),
     public("java-module", "every rule family of one Java source set in one process", "\
 nitpicker-engine [settings] java-module [--session <inbox>] <request.json>
   {handBack: <file>, families: [{name, command: java|cpd|java-structure|java-reuse|java-design-facts|spring-arch,

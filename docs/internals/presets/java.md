@@ -96,7 +96,8 @@ the init script writes `spotbugs-left-plan.json` (`reportDir`, `cause`, `detail`
 `spotbugs-left` writer of `write-rules.mts` on it.
 
 A Java check that runs in the analyzer's own process (`shallow-module`, `near-duplicate-search`, `stated-values`,
-`java-repeats`) writes no file: `buildFindings` opens the scope described below with `withEngineNoticesSync` and adds
+`java-repeats`, and `java-review` when it does not run in the process started ahead, which hands its notices back with
+its result) writes no file: `buildFindings` opens the scope described below with `withEngineNoticesSync` and adds
 its notices to the same run notes and findings.
 
 The TypeScript steps run in the analyzer's own process, so they hand their notice back without a file:
