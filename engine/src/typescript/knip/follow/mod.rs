@@ -10,7 +10,6 @@ mod tests;
 use super::files::Globber;
 use handle::{Handled, handle};
 use serde_json::Value;
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub struct Store<'a> {
@@ -22,7 +21,6 @@ pub struct Store<'a> {
     pub pending: Vec<String>,
     /// Every config input given to `handleInput`, for the packages they name.
     pub handled: Vec<Value>,
-    globber: OnceCell<Option<Globber>>,
 }
 
 impl<'a> Store<'a> {
@@ -36,7 +34,6 @@ impl<'a> Store<'a> {
             seen,
             pending,
             handled,
-            globber: OnceCell::new(),
         }
     }
 
@@ -56,10 +53,10 @@ impl<'a> Store<'a> {
             return;
         };
         self.handled.push(input.clone());
-        let Some(globber) = self.globber.get_or_init(|| Globber::new(&self.cwd)) else {
+        let Some(globber) = Globber::of(&self.cwd) else {
             return self.pending.push("gitignore".to_string());
         };
-        let file = match handle(input, &self.cwd, self.manifest, globber) {
+        let file = match handle(input, &self.cwd, self.manifest, &globber) {
             Handled::File(file) => file,
             Handled::Nothing => return,
             Handled::Pending(reason) => return self.pending.push(reason.to_string()),

@@ -45,7 +45,7 @@ fn project_glob_leaves_gitignored_folders_out() {
         ("sub/e.ts", ""),
     ];
     let cwd = tree("project", &files);
-    let globber = Globber::new(&cwd).expect("gitignores");
+    let globber = Globber::of(&cwd).expect("gitignores");
     let patterns = vec!["**/*.{ts,js,log}".to_string()];
     let found = globber.glob(&cwd, &patterns, true).expect("glob");
     assert_eq!(names(&cwd, &found), ["keep.log", "src/a.ts", "sub/e.ts"]);
@@ -75,7 +75,7 @@ fn gitignores_in_ignored_folders_are_not_read() {
         ("app/c.ts", ""),
     ];
     let cwd = tree("order", &files);
-    let globber = Globber::new(&cwd).expect("gitignores");
+    let globber = Globber::of(&cwd).expect("gitignores");
     let found = globber.glob(&cwd, &["**/*.ts".to_string()], true).expect("glob");
     assert_eq!(names(&cwd, &found), ["app/c.ts"]);
     std::fs::remove_dir_all(&cwd).expect("clean");

@@ -78,7 +78,12 @@ fn the_quick_expression_answers_as_the_javascript_one() {
         "src/[!a].ts",
         "*.[cm]ts",
         "[._]a",
+        "!**/.next",
+        "!**/*.ts",
+        "!a/*/b/**",
+        "**/{a,b}/**/*.ts",
     ];
+    let longest = format!("{}a.ts", "x/a".repeat(41));
     let paths = [
         "a",
         "b",
@@ -114,6 +119,9 @@ fn the_quick_expression_answers_as_the_javascript_one() {
         "..",
         "src/",
         "a//b",
+        "a/c/b/d.ts",
+        "x/.next/y",
+        longest.as_str(),
     ];
     let mut quick = 0;
     for dot in [false, true] {

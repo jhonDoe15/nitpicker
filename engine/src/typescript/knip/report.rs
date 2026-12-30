@@ -2,7 +2,7 @@
 //! dependency issues. Every file is read once. A run needs knip as soon as one part of one config does, so the first
 //! part that goes back sends the whole request back.
 use super::inputs::VALUE_OF;
-use super::unused_files::{Hand, analysed, hand, unused};
+use super::unused_files::{Analysed, Hand, Workspace, analysed, hand, unused};
 use super::{dependencies, table, unused_exports};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashSet};
@@ -86,16 +86,28 @@ fn handed_back(reasons: &Hand) -> Value {
 
 /// The report of `config` with the files that its used loaders load as entries.
 pub fn with_loaded(dir: &Path, config: &Value, values: &Value, loaders: &Value) -> Value {
+    last_round(dir, config, values, loaders).unwrap_or_else(|reasons| handed_back(&reasons))
+}
+
+/// Only the unused files say which loaders are used, so the other issues are collected once, in the round after which
+/// no further loader is used.
+fn last_round(dir: &Path, config: &Value, values: &Value, loaders: &Value) -> Result<Value, Hand> {
+    readable(config)?;
+    other_issues(dir)?;
+    let workspace = Workspace::read(dir, config, values)?;
     let mut used: Vec<&Value> = Vec::new();
     loop {
-        let found = match report(dir, &with_entries(config, &used), values) {
-            Ok(found) => found,
-            Err(reasons) => return handed_back(&reasons),
-        };
-        let next = used_loaders(&found, loaders);
+        let config = with_entries(config, &used);
+        readable(&config)?;
+        let analysed = workspace.analysed(&config)?;
+        let files = unused(&analysed, &config);
+        let next = files
+            .as_ref()
+            .map_or_else(|_| Vec::new(), |files| used_loaders(files, loaders));
         if next.len() <= used.len() {
+            let found = issues(dir, &config, &analysed, files)?;
             let names: Vec<&Value> = used.iter().map(|loader| &loader["by"]).collect();
-            return json!({ "reports": [found], "loaded": names, "handBack": null });
+            return Ok(json!({ "reports": [found], "loaded": names, "handBack": null }));
         }
         used = next;
     }
@@ -115,13 +127,9 @@ fn with_entries(config: &Value, loaders: &[&Value]) -> Value {
     config
 }
 
-/// The loaders that `report` does not list among its unused files.
-fn used_loaders<'l>(report: &Value, loaders: &'l Value) -> Vec<&'l Value> {
-    let rows = report["issues"].as_array().into_iter().flatten();
-    let unused: HashSet<&str> = rows
-        .filter(|row| row["files"].is_array())
-        .filter_map(|row| row["file"].as_str())
-        .collect();
+/// The loaders that are not among the unused files.
+fn used_loaders<'l>(unused: &[String], loaders: &'l Value) -> Vec<&'l Value> {
+    let unused: HashSet<&str> = unused.iter().map(String::as_str).collect();
     let all = loaders.as_array().into_iter().flatten();
     all.filter(|loader| !loader["by"].as_str().is_some_and(|by| unused.contains(by)))
         .collect()
@@ -131,10 +139,14 @@ fn report(dir: &Path, config: &Value, values: &Value) -> Result<Value, Hand> {
     readable(config)?;
     other_issues(dir)?;
     let analysed = analysed(dir, config, values)?;
+    issues(dir, config, &analysed, unused(&analysed, config))
+}
+
+/// The rows of the unused files, the export issues and the dependency issues.
+fn issues(dir: &Path, config: &Value, analysed: &Analysed, files: Result<Vec<String>, Hand>) -> Result<Value, Hand> {
     let mut rows: BTreeMap<String, Map<String, Value>> = BTreeMap::new();
-    let files = unused(&analysed, config);
-    let exports = unused_exports::issues_in(&analysed, config);
-    let dependencies = dependencies::issues_in(dir, &analysed, config);
+    let exports = unused_exports::issues_in(analysed, config);
+    let dependencies = dependencies::issues_in(dir, analysed, config);
     let (files, exports, dependencies) = match (files, exports, dependencies) {
         (Ok(files), Ok(exports), Ok(dependencies)) => (files, exports, dependencies),
         (files, exports, dependencies) => {
