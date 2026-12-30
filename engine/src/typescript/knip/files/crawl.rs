@@ -3,7 +3,7 @@
 //! files a glob matches and no ignore glob does.
 use super::paths::{join, normalize, posix_relative};
 use crate::typescript::knip::picomatch::scan::scan;
-use crate::typescript::knip::picomatch::{Matcher, Options};
+use crate::typescript::knip::picomatch::{Globs, Matcher, Options};
 use rustc_hash::FxHashMap;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -23,7 +23,7 @@ struct Entry {
 }
 
 struct Ignorer {
-    globs: Vec<Matcher>,
+    globs: Globs,
     answers: RefCell<FxHashMap<String, bool>>,
 }
 
@@ -38,7 +38,7 @@ impl Ignorer {
                 .0
                 .iter()
                 .map(|glob| Matcher::new(glob, opts))
-                .collect::<Option<_>>()?,
+                .collect::<Option<Globs>>()?,
             answers: RefCell::default(),
         });
         KNOWN.with_borrow_mut(|known| known.ignored.insert(key, ignorer.clone()));
@@ -49,7 +49,7 @@ impl Ignorer {
         if let Some(answer) = self.answers.borrow().get(relative) {
             return Some(*answer);
         }
-        let answer = any(&self.globs, relative)?;
+        let answer = self.globs.any(relative)?;
         self.answers.borrow_mut().insert(relative.to_string(), answer);
         Some(answer)
     }
@@ -118,7 +118,7 @@ pub fn glob(cwd: &str, patterns: &[String], ignore: &[String], dot: bool) -> Opt
         }
     }
     let opts = Options::new(dot, true);
-    let matcher: Vec<Matcher> = matches.iter().map(|p| Matcher::new(p, opts)).collect::<Option<_>>()?;
+    let matcher: Globs = matches.iter().map(|p| Matcher::new(p, opts)).collect::<Option<_>>()?;
     let ignorer = Ignorer::of(ignores, opts)?;
     let partial: Vec<Partial> = matches.iter().map(|p| partial(p, opts)).collect::<Option<_>>()?;
     let crawl_root = root.path.replace('\\', "");
@@ -221,7 +221,7 @@ fn partial(pattern: &str, opts: Options) -> Option<Partial> {
 
 struct Crawler<'a> {
     start: usize,
-    matcher: &'a [Matcher],
+    matcher: &'a Globs,
     ignorer: &'a Ignorer,
     partial: &'a [Partial],
 }
@@ -237,7 +237,7 @@ impl Crawler<'_> {
                 if !skipped {
                     folders.push(path);
                 }
-            } else if any(self.matcher, relative)? && !self.ignorer.is_match(relative)? {
+            } else if self.matcher.any(relative)? && !self.ignorer.is_match(relative)? {
                 found.push(path.clone());
             }
         }
@@ -272,13 +272,4 @@ impl Crawler<'_> {
         }
         Some(false)
     }
-}
-
-fn any(matchers: &[Matcher], path: &str) -> Option<bool> {
-    for matcher in matchers {
-        if matcher.is_match(path)? {
-            return Some(true);
-        }
-    }
-    Some(false)
 }
