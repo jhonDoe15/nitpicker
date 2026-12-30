@@ -4,6 +4,7 @@ import { repositoryDirectories, readTextIfExists } from '../../../../shared/file
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import type { ResolvedLayout } from '../typed/layout-types.mts';
 import { codeExtensions } from '../layout.mts';
+import type { MayHold } from '../../../../shared/engine/words/files-with-words.mts';
 import { projectConfigFile } from '../test-environment/files/config-files.mts';
 import { nestEntryPoints } from './nest/nest-project.mts';
 import { startedFiles } from './started-files/started-files.mts';
@@ -152,14 +153,17 @@ function detectedFrameworks(
   };
 }
 
-export function frameworkConventions(projectRoot: string): FrameworkConventions {
+export function frameworkConventions(
+  projectRoot: string,
+  mayStart?: MayHold,
+): FrameworkConventions {
   const names = readDependencyNames(projectRoot);
   const { next, storybook, vite, reactRouter } = detectedFrameworks(
     projectRoot,
     names,
     directoryEntries(projectRoot),
   );
-  const started = startedFiles(projectRoot);
+  const started = startedFiles(projectRoot, mayStart);
   return {
     defaultExports: [
       ...started.defaultExports,

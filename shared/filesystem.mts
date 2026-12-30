@@ -102,7 +102,6 @@ export function repositoryDirectories(directory: string): string[] {
 type Frame = { readonly absolute: string; readonly entry?: Dirent };
 type FilesUnderOptions = {
   readonly skipDirectory?: (absolute: string, entry: Dirent) => boolean;
-  readonly includeLinks?: true;
 };
 
 function skipNoDirectory(_absolute: string, _entry: Dirent): boolean {
@@ -126,7 +125,7 @@ function entriesOf(frame: Frame): Dirent[] {
 
 export function* filesUnder(
   root: string,
-  { skipDirectory = skipNoDirectory, includeLinks }: FilesUnderOptions = {},
+  { skipDirectory = skipNoDirectory }: FilesUnderOptions = {},
 ): Generator<string, void, undefined> {
   function children(frame: Frame): Frame[] {
     if (frame.entry && (!frame.entry.isDirectory() || skipDirectory(frame.absolute, frame.entry))) {
@@ -138,7 +137,7 @@ export function* filesUnder(
     }));
   }
   for (const frame of depthFirst({ absolute: root }, children)) {
-    if (frame.entry?.isFile() || (includeLinks && frame.entry?.isSymbolicLink())) {
+    if (frame.entry?.isFile()) {
       yield frame.absolute;
     }
   }

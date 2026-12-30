@@ -17,7 +17,7 @@ import {
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { messageIdResolver } from '../../../adapters/oxlint/oxlint-translation.mts';
 import { writtenReplay } from '../../../adapters/oxlint/run/replay/node-replay.mts';
-import { LINT_COMMAND } from '../../../adapters/oxlint/run/requests/lint-step.mts';
+import { LINT_COMMAND } from '../../../adapters/oxlint/run/typed-sessions/lint-step.mts';
 import { typesSource } from '../../../adapters/oxlint/run/typed-sessions/types-source.mts';
 import { withTypescript7Config } from '../../../adapters/typecheck/removed-options/typescript7-config.mts';
 import {

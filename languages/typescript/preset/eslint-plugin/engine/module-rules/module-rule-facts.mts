@@ -78,7 +78,7 @@ function devDependencyFacts(
   };
 }
 
-export function jsdocFacts(_filename: string, options: readonly unknown[]): Record<string, string> {
+export function jsdocFacts(options: readonly unknown[]): Record<string, string> {
   return { jsdoc: optionFlag(options, 'jsdoc') };
 }
 
@@ -97,7 +97,7 @@ function boundaryGuardFacts(
   };
 }
 
-function commentFacts(_filename: string, options: readonly unknown[]): Record<string, string> {
+function commentFacts(options: readonly unknown[]): Record<string, string> {
   return {
     'jsdoc-types': optionFlag(options, 'jsdocTypes'),
     'suppressions-only': optionFlag(options, 'suppressionsOnly'),
@@ -105,7 +105,7 @@ function commentFacts(_filename: string, options: readonly unknown[]): Record<st
   };
 }
 
-function mainFolderFacts(_filename: string, options: readonly unknown[]): Record<string, string> {
+function mainFolderFacts(options: readonly unknown[]): Record<string, string> {
   return {
     'source-roots': JSON.stringify(Reflect.get(Object(options[0]), 'sourceRoots') ?? null),
     react: optionFlag(options, 'react'),
@@ -128,22 +128,22 @@ function placeholderFacts(
   return { production: String(!isNonProductionPath(path.relative(root, filename))) };
 }
 
-const SYNTAX_BAN: EngineRule = { facts: syntaxBanFacts, supports: knownSelectors };
+const SYNTAX_BAN: EngineRule = { settings: syntaxBanFacts, supports: knownSelectors };
 
 export const MODULE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
-  ['no-comments', { facts: commentFacts }],
+  ['no-comments', { settings: commentFacts }],
   ['file-name-casing', { facts: fileNameCasingFacts }],
   ['no-generic-name', {}],
   ['no-dev-dependency-in-production', { facts: devDependencyFacts }],
-  ['no-tri-state-boolean', { facts: jsdocFacts }],
-  ['no-compatibility-shim', { facts: jsdocFacts }],
+  ['no-tri-state-boolean', { settings: jsdocFacts }],
+  ['no-compatibility-shim', { settings: jsdocFacts }],
   ['no-singular-and-plural-prop', {}],
   ['no-handwritten-boundary-guard', { facts: boundaryGuardFacts }],
   ['no-unvalidated-schema-field', {}],
   ['no-module-level-mutable-state', { facts: compositionRootFacts }],
   ['no-repeated-string-literal', {}],
   ['no-undefined-only-env-check', { facts: compositionRootFacts }],
-  ['no-unknown-main-folder', { facts: mainFolderFacts }],
+  ['no-unknown-main-folder', { settings: mainFolderFacts }],
   ['no-single-folder-config-lookup', {}],
   ['no-falsy-error-check', {}],
   ['no-dropped-log-arguments', { facts: loggerFacts }],

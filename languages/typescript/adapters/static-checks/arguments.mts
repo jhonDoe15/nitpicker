@@ -2,8 +2,8 @@ import { realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { snapshotWorktreeFolder } from '../../../../core/tooling/cache-folder/snapshot-worktree.mts';
-import { textOf } from '../../../../shared/values/readers.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
+import type { BesideAnswerer } from '../typecheck/served/beside-answerer.mts';
 import { DRIVE_ROOT } from '../../../../shared/patterns/file-patterns.mts';
 
 export const PROJECT_ROOT_OPTION = '--project-root';
@@ -13,7 +13,10 @@ const CONFIG_OPTION = '--config';
 const IGNORE_PATH_OPTION = '--ignore-path';
 
 const TRUSTED_TOOL_ROOT = PACKAGE_ROOT;
-export type TypecheckOptions = StaticCheckOptions & { readonly environment: Environment };
+export type TypecheckOptions = StaticCheckOptions & {
+  readonly environment: Environment;
+  readonly beside?: BesideAnswerer | undefined;
+};
 const SUPPORTED_KINDS: ReadonlySet<string> = new Set(['prettier', 'typecheck', 'architecture']);
 
 export type StaticCheckOptions = {

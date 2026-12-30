@@ -23,11 +23,14 @@ impl Got<'_> {
     }
 }
 
-pub fn nodes_at<'v>(node: Node<'v>, key: &str) -> Vec<Node<'v>> {
-    match step(&Got::Node(node), key) {
-        Got::Node(found) if !found.kind().is_empty() => vec![found],
-        Got::List(view, items) => items.iter().filter_map(|item| typed(view, *item)).collect(),
-        _ => Vec::new(),
+/// The nodes under one of the node's visitor keys, added to `found`.
+pub fn push_nodes<'v>(node: Node<'v>, key: &str, found: &mut Vec<Node<'v>>) {
+    match node.get(key) {
+        list @ Value::List(..) => {
+            let items = node.view.items(list).iter();
+            found.extend(items.filter_map(|item| typed(node.view, *item)));
+        }
+        value => found.extend(typed(node.view, value)),
     }
 }
 

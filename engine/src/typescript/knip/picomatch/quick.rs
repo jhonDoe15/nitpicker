@@ -11,7 +11,8 @@ enum Piece {
     Byte(u8),
     /// `.`, on a path of one line.
     Any,
-    Except(&'static [u8]),
+    /// A class such as `[^/]` or `[jt]`, as the bits of the ASCII characters it takes.
+    Of(u128),
     Start,
     End,
     Group(Choices),
@@ -23,6 +24,8 @@ enum Piece {
 
 pub(super) struct Quick {
     pieces: Vec<Piece>,
+    /// Text that every match starts with.
+    prefix: String,
     /// Text that every match holds.
     needed: String,
 }
@@ -43,16 +46,34 @@ impl Quick {
         }
         let mut needed = String::new();
         longest_text(&pieces, &mut needed);
-        Some(Quick { pieces, needed })
+        let mut prefix = String::new();
+        first_text(&pieces, &mut prefix);
+        Some(Quick { pieces, prefix, needed })
     }
 
     /// Whether `path` matches, `None` for a path that JavaScript may read otherwise or that is too long for `Places`.
     pub(super) fn is_match(&self, path: &str) -> Option<bool> {
+        if !path.starts_with(&self.prefix) || !path.contains(&self.needed) {
+            return Some(false);
+        }
         if !path.is_ascii() || path.contains(['\n', '\r']) || path.len() >= Places::BITS as usize {
             return None;
         }
-        Some(path.contains(&self.needed) && all(&self.pieces, 1, path.as_bytes()) != 0)
+        Some(all(&self.pieces, 1, path.as_bytes()) != 0)
     }
+}
+
+/// The plain text that the pieces start with, into the groups of one choice; whether it goes on behind them.
+fn first_text(pieces: &[Piece], text: &mut String) -> bool {
+    pieces.iter().all(|piece| match piece {
+        Piece::Start => true,
+        Piece::Byte(byte) => {
+            text.push(char::from(*byte));
+            true
+        }
+        Piece::Group(choices) => matches!(choices.as_slice(), [only] if first_text(only, text)),
+        _ => false,
+    })
 }
 
 /// The longest run of plain text in the pieces, and in the groups of one choice among them.
@@ -95,7 +116,7 @@ fn one(piece: &Piece, from: Places, path: &[u8]) -> Places {
     match piece {
         Piece::Byte(byte) => after(from, path, |next| next == *byte),
         Piece::Any => after(from, path, |_| true),
-        Piece::Except(bytes) => after(from, path, |next| !bytes.contains(&next)),
+        Piece::Of(taken) => after(from, path, |next| taken & (1 << next) != 0),
         Piece::Start => from & 1,
         Piece::End => from & (1 << path.len()),
         Piece::Group(choices) => any(choices, from, path),
@@ -171,11 +192,6 @@ impl Reader<'_> {
     }
 
     fn piece(&mut self) -> Option<Piece> {
-        for (text, bytes) in [("[^/]", &b"/"[..]), ("[^\\/]", b"/"), ("[^.\\/]", b"./")] {
-            if self.takes(text) {
-                return Some(Piece::Except(bytes));
-            }
-        }
         for (text, wanted) in [("(?=", true), ("(?!", false)] {
             if self.takes(text) {
                 return Some(Piece::Ahead(self.group()?, wanted));
@@ -196,10 +212,45 @@ impl Reader<'_> {
                 self.at += 1;
                 Some(Piece::Byte(escaped))
             }
-            b'(' | b'[' | b']' | b'{' | b'}' | b'*' | b'+' | b'?' => None,
+            b'[' => self.class().map(Piece::Of),
+            b'(' | b']' | b'{' | b'}' | b'*' | b'+' | b'?' => None,
             plain if plain.is_ascii() => Some(Piece::Byte(plain)),
             _ => None,
         }
+    }
+
+    /// The class whose `[` is read, of plain characters and ranges of letters or digits.
+    fn class(&mut self) -> Option<u128> {
+        let is_negated = self.takes("^");
+        let mut taken = 0;
+        while !self.takes("]") {
+            let first = self.class_character()?;
+            let last = if self.source.get(self.at) == Some(&b'-') {
+                self.at += 1;
+                self.class_character()?
+            } else {
+                first
+            };
+            if first > last || (first != last && !(first.is_ascii_alphanumeric() && last.is_ascii_alphanumeric())) {
+                return None;
+            }
+            for byte in first..=last {
+                taken |= 1 << byte;
+            }
+        }
+        (taken != 0).then_some(if is_negated { !taken } else { taken })
+    }
+
+    fn class_character(&mut self) -> Option<u8> {
+        let is_escaped = self.takes("\\");
+        let byte = *self.source.get(self.at)?;
+        self.at += 1;
+        let is_plain = if is_escaped {
+            byte.is_ascii_punctuation()
+        } else {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'/')
+        };
+        is_plain.then_some(byte)
     }
 
     /// The piece with the quantifier behind it; whether that is lazy changes no answer.

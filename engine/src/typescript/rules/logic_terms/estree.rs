@@ -1,4 +1,5 @@
 //! An ESTree node as a term, its unmodeled parts kept as source text.
+use super::purity::{is_pure_method, is_pure_operator};
 use super::{Term, json_units};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::support::numbers::js_number;
@@ -225,6 +226,53 @@ pub fn shape(node: Node, source: &str) -> Term {
         composite(node, Vec::new())
     } else {
         leaf(node, source)
+    }
+}
+
+/// The node `to_term` reads in place of this one: the expression inside its type wrappers.
+fn unwrapped(node: Node<'_>) -> Option<Node<'_>> {
+    let mut inner = node;
+    while is_transparent(inner) {
+        inner = inner.node("expression")?;
+    }
+    Some(inner)
+}
+
+fn is_pure_callee(callee: Option<Node>) -> bool {
+    let Some(callee) = callee
+        .and_then(unwrapped)
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed") && is_modeled(*callee))
+    else {
+        return false;
+    };
+    let method = callee
+        .node("property")
+        .filter(|property| !property.is("PrivateIdentifier"))
+        .and_then(|property| property.name());
+    let receiver = callee
+        .node("object")
+        .and_then(unwrapped)
+        .filter(|object| object.is("Identifier"))
+        .and_then(|object| object.name());
+    is_pure_method(receiver.as_deref(), method.as_deref().unwrap_or("#"))
+}
+
+/// `is_side_effect_free(&to_term(node, source), false)`, without building the term.
+pub fn is_pure_node(node: Node) -> bool {
+    let Some(node) = unwrapped(node) else { return false };
+    let all = || parts(node).into_iter().all(is_pure_node);
+    match node.kind() {
+        "Literal" | "TemplateLiteral" => is_modeled(node),
+        "Identifier" | "ThisExpression" => true,
+        "UnaryExpression" | "BinaryExpression" => {
+            is_modeled(node) && node.text("operator").as_deref().is_some_and(is_pure_operator) && all()
+        }
+        "LogicalExpression" | "ConditionalExpression" => all(),
+        "MemberExpression" => {
+            is_modeled(node) && (node.flag("computed") || node.node("object").is_some()) && all()
+        }
+        "CallExpression" => is_modeled(node) && is_pure_callee(node.node("callee")) && all(),
+        _ => false,
     }
 }
 

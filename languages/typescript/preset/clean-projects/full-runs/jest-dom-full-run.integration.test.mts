@@ -19,6 +19,7 @@ describe('a full run of a Jest and React Testing Library project with __tests__ 
     async () => {
       const { exitCode, stderrText, summary, toolErrors, findings } = await runSnapshot(
         projects.createProject({ fixtureRoot, name: 'jest-dom' }),
+        ['--metrics'],
       );
 
       expect(stderrText).toBe('');

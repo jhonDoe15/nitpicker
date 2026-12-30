@@ -236,7 +236,7 @@ pub fn check(context: &mut Context) {
         source: context.file.text,
     };
     let mut found: Vec<(Node, String, Fixes)> = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         for Timeout { node, hook } in timeout_nodes(env, call) {
             let limit = if hook { hook_ceiling } else { test_ceiling };
             let kind = if hook { "hook" } else { "test" };

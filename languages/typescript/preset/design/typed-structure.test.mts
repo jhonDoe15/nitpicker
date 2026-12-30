@@ -215,20 +215,6 @@ it.runIf(process.platform !== 'win32')('reads the design facts the engine answer
   expect(outcome['design-signals']).toEqual([]);
 });
 
-it.runIf(process.platform !== 'win32')(
-  'falls back to Node when the engine hands the design facts back',
-  () => {
-    const root = shownProject();
-    const stub = stubEngine(root, '{ handedBack: true }');
-
-    const outcome = typedStructureOf(root, { NITPICKER_ENGINE: stub });
-
-    expect(outcome['design-signals']).toEqual(
-      withJavascriptOracle(() => typedStructureOf(root, {}))['design-signals'],
-    );
-  },
-);
-
 it('finishes the design-signals scan when a folder vanishes after its parent listed it', () => {
   const root = createProject({
     manifest: { name: 'fixture', private: true, workspaces: ['packages/*'] },

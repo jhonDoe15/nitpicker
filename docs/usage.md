@@ -616,7 +616,7 @@ settle everything that is said about a function. Each line ends with the rule, f
   the function helps with all of them.
 - A rule's advice is printed at its first finding. The later ones leave out what was already said.
 - Code outside a function comes directly under the file. nitpicker finds the functions of TypeScript,
-  JavaScript, Java and Rust files; in other languages, and without the engine, findings are listed
+  JavaScript, Java and Rust files; in other languages, and with the engine off, findings are listed
   under their file by line.
 - The `exceptions` entry that accepts a finding is only in `report.txt`, after "If this is intended".
 
@@ -782,16 +782,16 @@ in its header (`Project: e2e`), and when it is not the folder the run started in
 prints `Project: <path from the current folder>` first, in comparison, `--all` and `--fix` runs.
 
 `--all` has no baseline, so it writes `reports/quality/snapshot/` with `report.txt`, `summary.json`,
-`findings.json` (every finding in the checkout), `tool-errors.json`, `report.junit.xml`,
-`report.sarif` and `codequality.json`. Its `report.txt` has the same layout: enforceable findings
-first, then the descriptive ones with their metric values, and the same per-tool table. The console
-prints the same summary layout as a comparison run: findings by file and function, at most ten design
-notes, the tool errors, one line for each analyzer with findings and a count of the analyzers that
-ran clean, and the path of `report.txt`, which keeps the full list. The one difference: the `style`
-rules fold into one line after the others, such as `style: 412 findings from 23 rules, folded (list
-them with --label style or --details)`, so a first survey shows what is worth fixing; `--details`, a
-`--label` run and a snapshot with only style findings list them in full. The exit codes do not
-change.
+`findings.json` (every finding in the checkout; the plain metrics only with
+[`--metrics`](#command-line)), `tool-errors.json`, `report.junit.xml`, `report.sarif` and
+`codequality.json`. Its `report.txt` has the same layout: enforceable findings first, then the
+descriptive ones, and the same per-tool table. The console prints the same summary layout as a
+comparison run: findings by file and function, at most ten design notes, the tool errors, one line
+for each analyzer with findings and a count of the analyzers that ran clean, and the path of
+`report.txt`, which keeps the full list. The one difference: the `style` rules fold into one line
+after the others, such as `style: 412 findings from 23 rules, folded (list them with --label style
+or --details)`, so a first survey shows what is worth fixing; `--details`, a `--label` run and a
+snapshot with only style findings list them in full. The exit codes do not change.
 
 The summary records every config override, a policy hash and any `notices`. A notice is information that never fails the run, and
 `report.txt` lists the same notices. Changed code files that lie outside the roots the preset checks
@@ -984,7 +984,7 @@ A run also needs a writable checkout and `TMPDIR` with room; see
 ```text
 nitpicker [<path>...] [--base <ref>] [--output <dir>] [--all [--fix --rule <tool/rule>] | --fix [--dry-run] [--verify narrow|full]]
           [--analyzer <name>]... [--rule <substring>]... [--label <label>]... [--project <path>]...
-          [--jobs <n>] [--details] [--json] [--quick] [--staged]
+          [--jobs <n>] [--details] [--json] [--metrics] [--quick] [--staged]
           [--shard-count <n> --shard-index <i>] [--defer-exit] [--no-cache]
           [--help] [--version]
 nitpicker init [--agents-md] [--ci github] [--help]
@@ -1064,6 +1064,12 @@ nitpicker rules [--preset <name>] [--tool <name>] [--label <label>]... [--fixabl
   without `--quick` before you finish. `--quick` works with `--base`, `--all`, `--analyzer` (a name
   that quick mode skips is refused) and `--fix`: the fixers run in full on the changed files, then the
   quick comparison runs. Cannot be combined with sharding.
+- `--metrics`: with `--all`, also report the plain metrics: descriptive findings that only state a
+  number, such as the lines of every function, the fan-in of every module or the line coverage of
+  every file. A large project has hundreds of thousands, so `--all` leaves them out. No other
+  finding, limit, count of enforceable findings or exit code depends on it. It is refused without
+  `--all`: a comparison always compares the metrics and lists the ones that moved in
+  `changed-metrics.json`.
 - `--staged`: judge the git index (what the next commit would contain) instead of the working tree.
   Unstaged edits and untracked files are ignored, and the base is still the merge base with the base
   ref. Inside a hook it honours the `GIT_INDEX_FILE` that Git sets. It works with every preset and
@@ -1794,7 +1800,7 @@ tarball a `package.json` installs with a `file:` spec. Lock files (`package-lock
 LFS is sized by its pointer.
 
 `migration-changed` and `migration-not-null` run on the engine and also need the
-comparison; without an engine binary they report nothing. What `migration-changed` counts depends on the runner:
+comparison; with `NITPICKER_ENGINE=off` they report nothing. What `migration-changed` counts depends on the runner:
 
 - Flyway: any edit of a SQL migration but line endings and empty lines, and a rename or delete. A Java or Kotlin
   migration may be edited, because Flyway keeps no checksum for it. `validateOnMigrate=false` and

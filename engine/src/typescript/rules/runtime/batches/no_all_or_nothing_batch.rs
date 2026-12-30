@@ -57,7 +57,7 @@ fn is_inside_try(node: Node) -> bool {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         if !node
             .node("callee")
             .is_some_and(|callee| is_named_member(callee, "Promise", "all"))

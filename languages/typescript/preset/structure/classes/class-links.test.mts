@@ -24,7 +24,7 @@ function baseOf(files: Record<string, string>): string | undefined {
     facts.set(file, read.facts);
   }
   const child = measures.find(({ name }) => name === 'Child');
-  const base = child === undefined ? undefined : resolveBase(child, facts);
+  const base = child === undefined ? undefined : resolveBase(child, (file) => facts.get(file));
   return base === undefined ? undefined : `${path.basename(base.source)}:${base.name}`;
 }
 

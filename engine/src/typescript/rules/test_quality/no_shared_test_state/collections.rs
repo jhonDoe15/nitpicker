@@ -64,7 +64,7 @@ fn kind_of(init: Node) -> Option<Kind> {
 
 fn callbacks<'s>(view: &'s View, scopes: &Scopes<'_, 's>) -> Callbacks {
     let mut found = Callbacks::default();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         if let Some(test) = test_callback(scopes, call) {
             found.tests.insert(test.start());
             continue;
@@ -322,7 +322,7 @@ pub fn shared_constants<'s>(
 ) -> Vec<(Node<'s>, String)> {
     let callbacks = callbacks(view, scopes);
     let mut kinds = HashMap::new();
-    for node in view.nodes().filter(|node| node.is("VariableDeclaration")) {
+    for node in view.of_kind("VariableDeclaration") {
         if node.text("kind").as_deref() != Some("const") || !is_top_level_or_suite_level(node) {
             continue;
         }

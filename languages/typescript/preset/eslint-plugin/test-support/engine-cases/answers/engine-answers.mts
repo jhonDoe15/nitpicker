@@ -49,7 +49,7 @@ function environmentWith(policy: Fields, scratch: string): Environment {
 }
 
 function asksOnlyTestSources(name: string): boolean {
-  return ENGINE_PLUGIN_RULES.get(name)?.facts === TEST_SOURCES.facts;
+  return ENGINE_PLUGIN_RULES.get(name)?.settings === TEST_SOURCES.settings;
 }
 
 function folderListing(root: string, scratch: string): string {

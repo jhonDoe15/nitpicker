@@ -269,7 +269,7 @@ impl Names {
     ) -> Result<Vec<Place>, String> {
         let table = analysis.table(path)?;
         let named = self.named_in(&table, path, name);
-        symbols_ahead(analysis, path, &table, named);
+        symbols_ahead(analysis, path, named);
         let mut found = Vec::new();
         for node in named {
             let place = Place {

@@ -30,6 +30,7 @@ import { exportedNameCollisionFindings } from '../reuse/name-collisions.mts';
 import { uniqueFindings } from '../reuse/reuse-finding.mts';
 import { siblingCopyEditFindings } from '../reuse/sibling-copy-edits.mts';
 import { nearDuplicateFindings } from '../near-duplicates/near-duplicates.mts';
+import type { SearchedSets } from '../../near-duplicates/engine-search.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
 import { decidedConditionFindings } from '../decided/decided-conditions.mts';
 import { resultSlipFindings } from '../slips/slip-findings.mts';
@@ -74,6 +75,10 @@ function fixForOf(value: unknown): ((importer: string) => string | undefined) | 
   return isFixFor(value) ? value : undefined;
 }
 
+function isSearched(value: unknown): value is SearchedSets {
+  return fieldOf(value, 'variants') instanceof Map;
+}
+
 function unitsOf({ nearDuplicateUnits }: Facts): readonly FactUnit[] {
   return [nearDuplicateUnits].flat().filter((unit) => unit !== undefined);
 }
@@ -114,6 +119,7 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
     nearDuplicateFindings(unitsOf(facts), context, {
       withoutEngine: options.withoutEngine === 'notice' ? 'notice' : 'javascript',
       exactCopies: options.exactCopies === 'reported' ? 'reported' : 'left-to-duplicate-clone',
+      searched: isSearched(options.nearDuplicates) ? options.nearDuplicates : undefined,
     }),
   'decided-condition': (input) => solverFindings(decidedConditionFindings, input),
   'duplicate-branch': ({ facts, context }) => duplicateBranchFindings(unitsOf(facts), context),

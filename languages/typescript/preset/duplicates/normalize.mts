@@ -1,8 +1,10 @@
 import { optionalText } from '../../../../shared/values/readers.mts';
 import type { Finding } from '../../adapters/static-checks/shared.mts';
-import { sharesOnlyRowShape } from './rows/row-shapes.mts';
+import { withoutRowShapes } from './rows/row-shapes.mts';
 import { sourceRoot, type JscpdClone } from './typed.mts';
 import { readLayout } from '../head-policy.mts';
+import { engineEnvironment } from '../../../../shared/engine/engine-environment.config.mts';
+import type { Environment } from '../../../../shared/engine/engine-files.mts';
 import { evaluateDuplicates } from '../../../../shared/rules/duplicates.mts';
 import { jscpdClones } from '../../../../core/tooling/jscpd/jscpd-clones.mts';
 import {
@@ -46,11 +48,13 @@ export function normalizeDuplicates(
     isTestFile = readLayout().isTestFile,
     renamedReport,
     projectRoot = process.cwd(),
+    environment = engineEnvironment(),
   }: {
     readonly configuredPaths?: string[];
     readonly isTestFile?: (file: string) => boolean;
     readonly renamedReport?: unknown;
     readonly projectRoot?: string;
+    readonly environment?: Environment;
   } = {},
 ): Finding[] {
   const plain = withoutImportOnlyClones(
@@ -59,12 +63,15 @@ export function normalizeDuplicates(
     ),
     'typescript',
   );
-  const isRowShape = sharesOnlyRowShape(projectRoot);
   const renamed =
     renamedReport === undefined
       ? []
-      : renamedClones(jscpdClones(renamedReport, []), { projectRoot, syntax: 'typescript' }).filter(
-          (clone) => !(isRepeatedTestData(clone, isTestFile, clone.original) || isRowShape(clone)),
+      : withoutRowShapes(
+          renamedClones(jscpdClones(renamedReport, []), {
+            projectRoot,
+            syntax: 'typescript',
+          }).filter((clone) => !isRepeatedTestData(clone, isTestFile, clone.original)),
+          { projectRoot, environment },
         );
   return [
     ...evaluateDuplicates(withoutRenamedCopies(plain, renamed), analyzerName),

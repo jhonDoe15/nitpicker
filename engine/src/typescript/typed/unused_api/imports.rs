@@ -7,7 +7,8 @@ use super::syntax::text;
 use crate::typescript::types::nodes::{NodeTable, ROOT};
 use crate::typescript::types::server::Symbol;
 use crate::typescript::types::tables::kind as K;
-use std::collections::{HashMap, HashSet};
+use rustc_hash::FxHashSet;
+use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -50,14 +51,14 @@ struct Binding {
 /// The local names that imports of a file declare, and the names of its namespace imports.
 #[derive(Default)]
 pub struct ImportedNames {
-    pub targets: HashSet<String>,
-    pub namespaces: HashSet<String>,
+    pub targets: FxHashSet<String>,
+    pub namespaces: FxHashSet<String>,
 }
 
 struct Statements {
     bindings: Vec<Binding>,
     specifiers: Vec<(Place, u32)>,
-    namespaces: HashSet<String>,
+    namespaces: FxHashSet<String>,
 }
 
 fn starts_scope(folder: &str) -> bool {
@@ -120,7 +121,7 @@ fn statements_of(imports: &mut Imports, path: &str, table: &NodeTable) -> Statem
     let mut found = Statements {
         bindings: Vec::new(),
         specifiers: Vec::new(),
-        namespaces: HashSet::new(),
+        namespaces: FxHashSet::default(),
     };
     for statement in table
         .listed(ROOT, "statements")
@@ -168,24 +169,19 @@ fn statements_of(imports: &mut Imports, path: &str, table: &NodeTable) -> Statem
 }
 
 /// Asks in one go for the modules of the specifiers no earlier file had.
-fn learn_modules(
-    analysis: &mut Analysis,
-    path: &str,
-    table: &NodeTable,
-    specifiers: Vec<(Place, u32)>,
-) -> Result<(), String> {
-    let mut missing: Vec<(Place, String)> = Vec::new();
+fn learn_modules(analysis: &mut Analysis, path: &str, specifiers: Vec<(Place, u32)>) -> Result<(), String> {
+    let mut missing: Vec<(Place, u32)> = Vec::new();
     for (place, node) in specifiers {
         if !analysis.imports.modules.contains_key(&place) && !missing.iter().any(|(known, _)| *known == place) {
-            missing.push((place, table.handle(node, path)));
+            missing.push((place, node));
         }
     }
-    let handles: Vec<String> = missing.iter().map(|(_, handle)| handle.clone()).collect();
-    if analysis.session.symbols_ahead(&handles).is_err() {
+    let nodes: Vec<u32> = missing.iter().map(|(_, node)| *node).collect();
+    if analysis.session.symbols_of_ahead(path, &nodes).is_err() {
         return Ok(());
     }
-    for (place, handle) in missing {
-        let module = analysis.session.symbol_at(&handle)?.map(|module| module.id);
+    for (place, node) in missing {
+        let module = analysis.session.symbol_of(path, node)?.map(|module| module.id);
         analysis.imports.modules.insert(place, module);
     }
     Ok(())
@@ -206,14 +202,13 @@ fn source_of(imports: &Imports, binding: &Binding) -> Option<Source> {
 }
 
 /// Asks in one go for the symbols of these identifiers and for what the aliases among them stand for.
-pub fn symbols_ahead(analysis: &mut Analysis, path: &str, table: &NodeTable, identifiers: &[u32]) {
-    let handles: Vec<String> = identifiers.iter().map(|node| table.handle(*node, path)).collect();
-    if analysis.session.symbols_ahead(&handles).is_err() {
+pub fn symbols_ahead(analysis: &mut Analysis, path: &str, identifiers: &[u32]) {
+    if analysis.session.symbols_of_ahead(path, identifiers).is_err() {
         return;
     }
-    let found: Vec<Rc<Symbol>> = handles
+    let found: Vec<Rc<Symbol>> = identifiers
         .iter()
-        .filter_map(|handle| analysis.session.known_symbol_at(handle).flatten())
+        .filter_map(|node| analysis.session.known_symbol_of(path, *node).flatten())
         .collect();
     let _ = analysis.session.aliased_ahead(found.iter().map(|symbol| &**symbol));
 }
@@ -230,10 +225,10 @@ pub fn imported_names(analysis: &mut Analysis, path: &str, table: &NodeTable) ->
         namespaces,
     } = statements_of(&mut analysis.imports, path, table);
     let mut names = ImportedNames {
-        targets: HashSet::new(),
+        targets: FxHashSet::default(),
         namespaces,
     };
-    learn_modules(analysis, path, table, specifiers)?;
+    learn_modules(analysis, path, specifiers)?;
     let sources: Vec<Option<Source>> = bindings
         .iter()
         .map(|binding| source_of(&analysis.imports, binding))
@@ -249,7 +244,7 @@ pub fn imported_names(analysis: &mut Analysis, path: &str, table: &NodeTable) ->
         .filter(|(_, source)| !is_known(analysis, source))
         .map(|(binding, _)| binding.local)
         .collect();
-    symbols_ahead(analysis, path, table, &unknown);
+    symbols_ahead(analysis, path, &unknown);
     for (binding, source) in bindings.iter().zip(sources) {
         let known = source
             .as_ref()

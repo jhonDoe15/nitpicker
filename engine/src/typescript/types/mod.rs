@@ -3,7 +3,9 @@
 pub mod ahead;
 pub mod channel;
 pub mod compiler;
+pub mod direct;
 mod kept_types;
+mod linked;
 pub mod nodes;
 pub mod protocol;
 pub mod server;

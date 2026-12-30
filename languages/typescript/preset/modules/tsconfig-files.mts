@@ -1,9 +1,10 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
 import { parsedByOlderApi } from '../../typescript-api/older-config/older-config.mts';
 import { writtenLibs } from '../../adapters/typecheck/removed-options/inherited-config.mts';
+import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { DEPENDENCY_FOLDER_PATH } from '../../../../shared/patterns/file-patterns.mts';
 
@@ -17,7 +18,12 @@ export function typescriptVersion(): string {
   return typescriptCompiler().version;
 }
 
+/** Plain JSON is read without the compiler, which takes long to load. */
 export function readJsonc(file: string): unknown {
+  const plain = attempt((): unknown => JSON.parse(readFileSync(file, 'utf8')));
+  if (plain.ok) {
+    return plain.value;
+  }
   const typescript = typescriptCompiler();
   const result = typescript.readConfigFile(file, (name) => typescript.sys.readFile(name));
   const config: unknown = result.config;

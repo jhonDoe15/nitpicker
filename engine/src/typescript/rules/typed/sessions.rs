@@ -1,11 +1,14 @@
 //! The typed rules of one call on several compilers at once. A compiler answers one question at a time, so on a large
 //! project one session leaves every other core idle. Each session loads the whole project and lints the next run of
 //! neighbouring files until none is left; a file's findings do not depend on the session that linted it.
+use super::effects::store::Common;
+use super::type_check::{Share, TypeCheck};
 use super::types::Types;
 use crate::engine::guard;
-use crate::typescript::rules::{Listed, Reported, Selection, lint_typed, without_types};
+use crate::typescript::rules::{Listed, Reported, Selection, lint_typed};
 use std::cell::RefCell;
 use std::num::NonZeroUsize;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::Path;
 use std::sync::PoisonError;
 use std::sync::{Mutex, OnceLock};
@@ -19,6 +22,9 @@ pub const NOT_OPENED: &str = "the TypeScript 7 compiler did not open the project
 
 /// The files no session has taken yet, in their order.
 struct Waiting<'f, 'l>(Mutex<std::slice::Chunks<'f, &'l Listed>>);
+
+/// Files, and the rules to lint them with.
+pub type Work<'w> = (&'w [&'w Listed], &'w Selection);
 
 impl<'f, 'l> Waiting<'f, 'l> {
     fn of(files: &'f [&'l Listed]) -> Waiting<'f, 'l> {
@@ -49,10 +55,10 @@ fn findings_until_failure(
     let mut failed: Option<String> = None;
     for file in files {
         if let Some(reason) = &failed {
-            findings.extend(without_types(&[file], &selection.names, reason));
+            findings.extend(selection.without_types(&[file], reason));
             continue;
         }
-        let typed = || lint_typed(file, &selection.names, &selection.typed, types);
+        let typed = || lint_typed(file, selection, types);
         let linted = guard::file("typescript-lint types", &file.display, typed);
         let answered = types
             .try_borrow_mut()
@@ -66,7 +72,7 @@ fn findings_until_failure(
         }) {
             Ok(found) => findings.extend(found),
             Err(reason) => {
-                findings.extend(without_types(&[file], &selection.names, &reason));
+                findings.extend(selection.without_types(&[file], &reason));
                 failed = Some(format!("the compiler session was left unusable on {}", file.display));
             }
         }
@@ -108,45 +114,104 @@ pub fn count(given: &str) -> Result<usize, &'static str> {
         .map_err(|_| "--typed-sessions needs a number above zero")
 }
 
-/// The typed rules' findings from up to `sessions` compilers. A session that does not open, or that a file breaks,
-/// leaves its share to the others; files that no session is left for get a `!types` row that says why.
-pub fn findings(
-    files: &[&Listed],
-    selection: &Selection,
-    (compiler, project): (&Path, &str),
+/// A session that has checked its share of the files, when the call type checks the project too. A check that breaks
+/// off leaves the checker half way through a file, so the rules get a new one.
+fn opened((compiler, project): (&Path, &str), share: Option<Share>) -> Result<Types, String> {
+    let mut types = Types::open(compiler, project)?;
+    if share.is_none_or(|share| share.check(&mut types)) {
+        return Ok(types);
+    }
+    drop(types);
+    Types::open(compiler, project)
+}
+
+/// Tells the sessions that wait on `known` what `work` found. When it panics they hear of no work, because nothing else
+/// would end their wait, and the panic goes on.
+fn announce<Work>(known: &OnceLock<Option<Work>>, work: impl FnOnce() -> Option<Work>) {
+    let found = catch_unwind(AssertUnwindSafe(work));
+    let (work, panic) = found.map_or_else(|payload| (None, Some(payload)), |work| (work, None));
+    let _ = known.set(work);
+    if let Some(payload) = panic {
+        resume_unwind(payload);
+    }
+}
+
+/// How many of the allowed sessions a number of files keeps busy.
+pub fn useful(sessions: usize, files: usize) -> usize {
+    sessions.clamp(1, files.div_ceil(FILES_AT_ONCE).max(1))
+}
+
+/// The typed rules' findings from `sessions` compilers. A session that does not open, or that a file breaks, leaves
+/// its share to the others; files that no session is left for get a `!types` row that says why. The sessions open the
+/// project, and check their shares of it, while `work` is still finding out what to lint.
+pub fn findings<'w>(
+    work: impl FnOnce() -> Option<Work<'w>> + Send,
+    program: (&Path, &str),
     sessions: usize,
+    type_check: Option<&TypeCheck>,
 ) -> Vec<Reported> {
-    let (waiting, failure) = (Waiting::of(files), OnceLock::new());
-    let session = || match Types::open(compiler, project) {
-        Ok(types) => worked(&waiting, selection, types, &failure),
+    let known: OnceLock<Option<(Waiting, &Selection)>> = OnceLock::new();
+    let failure = OnceLock::new();
+    let common = Common::default();
+    let session = |share: Option<Share>| match opened(program, share) {
+        Ok(types) => match known.wait() {
+            Some((waiting, selection)) => worked(waiting, selection, types.sharing(&common), &failure),
+            None => Vec::new(),
+        },
         Err(reason) => {
             eprintln!("types unavailable: {reason}");
             Vec::new()
         }
     };
-    let useful = sessions.clamp(1, files.len().div_ceil(FILES_AT_ONCE).max(1));
+    let (shares, shared) = type_check.map(|check| (check, check.shares(sessions))).map_or_else(
+        || (Vec::new(), None),
+        |(check, (shares, shared))| (shares, Some((check, shared))),
+    );
+    let mut shares = shares.into_iter();
+    let first = shares.next();
+    let (session, known) = (&session, &known);
     let mut findings = std::thread::scope(|scope| {
-        let others: Vec<_> = (1..useful)
+        let thread = || std::thread::Builder::new().stack_size(guard::STACK);
+        let listed = || {
+            announce(known, || {
+                work().map(|(files, selection)| (Waiting::of(files), selection))
+            })
+        };
+        let listing = thread().spawn_scoped(scope, listed);
+        listing.expect("a thread that reads what to lint");
+        let others: Vec<_> = (1..sessions)
             .filter_map(|_| {
-                std::thread::Builder::new()
-                    .stack_size(guard::STACK)
-                    .spawn_scoped(scope, session)
-                    .ok()
+                let share = shares.next();
+                thread().spawn_scoped(scope, move || session(share)).ok()
             })
             .collect();
-        let mut findings = session();
+        if let Some((check, shared)) = shared {
+            let _ = thread().spawn_scoped(scope, move || check.answer(shared));
+        }
+        let mut findings = session(first);
         for other in others {
-            findings.extend(
-                other
-                    .join()
-                    .unwrap_or_else(|payload| std::panic::resume_unwind(payload)),
-            );
+            findings.extend(other.join().unwrap_or_else(|payload| resume_unwind(payload)));
         }
         findings
     });
     let reason = failure.get().map_or(NOT_OPENED, String::as_str);
-    while let Some(left) = waiting.next() {
-        findings.extend(without_types(left, &selection.names, reason));
+    if let Some((waiting, selection)) = known.wait() {
+        while let Some(left) = waiting.next() {
+            findings.extend(selection.without_types(left, reason));
+        }
     }
     findings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sessions_stop_waiting_when_finding_the_work_panics() {
+        let known: OnceLock<Option<u8>> = OnceLock::new();
+        let announced = catch_unwind(AssertUnwindSafe(|| announce(&known, || panic!("no work"))));
+        assert!(announced.is_err());
+        assert_eq!(known.get(), Some(&None));
+    }
 }

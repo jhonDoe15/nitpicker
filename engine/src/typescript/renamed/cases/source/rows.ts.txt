@@ -1,0 +1,11 @@
+run([
+  { name: 'a', code: `${head} a()`, errors: found('a') },
+  [found(1, `x${y}`), found?.(2)],
+  { ...rest },
+]);
+const one = found('a'); const list = [found('a')]; const deep = [{ a: { b: found(1) } }];
+const templates = [`${head} select`, `${load(b)} c`];
+const built = [{ code: `x`, errors: list('b', 2) }, ['c', at.line(3)]];
+const logic = [{ code: list('b') }, { run: () => stop(1) }];
+const computed = [{ b: load(c + 1) }, { b: load(() => c) }];
+const plain = [-1, 2, a?.b, (c)!, null];

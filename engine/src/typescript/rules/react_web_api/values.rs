@@ -298,8 +298,14 @@ fn static_equal(scopes: &Scopes, one: Node, other: Node) -> bool {
     match (&a, &b) {
         (Js::Function(x), Js::Function(y)) => x == y,
         (Js::Regex(_), Js::Regex(_)) => give_up(false),
-        (Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_), _)
-        | (_, Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_)) => false,
+        (
+            Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_) | Js::Set(_) | Js::Map(_) | Js::Iterator(_),
+            _,
+        )
+        | (
+            _,
+            Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_) | Js::Set(_) | Js::Map(_) | Js::Iterator(_),
+        ) => false,
         (Js::Num(x), Js::Num(y)) => x == y,
         _ => a == b,
     }

@@ -78,10 +78,7 @@ pub fn check(context: &mut Context) {
     let env = Env { scopes, source: text };
     forget_references();
     let mut found = Vec::new();
-    for block in view
-        .nodes()
-        .filter(|node| node.is("BlockStatement") && !guarded_by_try(*node))
-    {
+    for block in view.of_kind("BlockStatement").filter(|node| !guarded_by_try(*node)) {
         for early in early_waits(env, block) {
             let task = &text[early.handle.start() as usize..early.handle.end() as usize];
             if words_of(task).iter().any(|word| SYNCHRONIZING.contains(&word.as_str())) {

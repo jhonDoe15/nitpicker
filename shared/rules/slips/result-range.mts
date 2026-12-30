@@ -263,6 +263,9 @@ function searchFindings(
 export function resultRangeSlips(tree: TreeNode, file: string): ResultRangeSlip[] {
   const language = languageOf(file);
   const found = comparisons(tree);
+  if (found.length === 0) {
+    return [];
+  }
   const types = declaredTypes(tree);
   return [
     ...signOnlyFindings(found, { language, types }),

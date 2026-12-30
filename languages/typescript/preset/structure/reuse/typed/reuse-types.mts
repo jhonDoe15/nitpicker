@@ -12,7 +12,7 @@ export type ReuseFact = {
   readonly dynamicImports: readonly string[];
   readonly exports: ExportFacts;
   readonly jsxTags: ReadonlySet<string>;
-  readonly nearDuplicateUnits: readonly UnitFact[];
+  readonly nearDuplicateUnits?: readonly UnitFact[];
 };
 
 export type Resolve = (specifier: string, from: string) => ModuleResolution;
@@ -53,8 +53,8 @@ export type NeutralDefinition = {
   readonly exported: boolean;
   readonly exportNames: readonly string[];
   readonly tokens: readonly string[];
-  readonly untypedTokens: readonly string[];
-  readonly text: string;
+  readonly untypedTokens?: readonly string[] | undefined;
+  readonly text?: string | undefined;
   readonly key: string;
   readonly size: number;
   readonly literal: boolean;

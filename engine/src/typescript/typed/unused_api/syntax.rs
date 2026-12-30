@@ -50,6 +50,11 @@ pub fn text(table: &NodeTable, node: u32) -> String {
     table.text(node).map_or_default(Cow::into_owned)
 }
 
+/// The same for a question about the text, which needs no copy of it.
+pub fn written(table: &NodeTable, node: u32) -> Cow<'_, str> {
+    table.text(node).unwrap_or_default()
+}
+
 pub fn is_function_expression(table: &NodeTable, node: u32) -> bool {
     matches!(table.kind(node), K::ARROW_FUNCTION | K::FUNCTION_EXPRESSION)
 }
@@ -80,9 +85,13 @@ pub fn unwrap_expression(table: &NodeTable, mut node: u32) -> u32 {
 }
 
 pub fn callee_name(table: &NodeTable, callee: u32) -> Option<String> {
+    called_name(table, callee).map(Cow::into_owned)
+}
+
+pub fn called_name(table: &NodeTable, callee: u32) -> Option<Cow<'_, str>> {
     match table.kind(callee) {
-        K::IDENTIFIER => Some(text(table, callee)),
-        K::PROPERTY_ACCESS_EXPRESSION => table.child(callee, "name").map(|name| text(table, name)),
+        K::IDENTIFIER => Some(written(table, callee)),
+        K::PROPERTY_ACCESS_EXPRESSION => table.child(callee, "name").map(|name| written(table, name)),
         _ => None,
     }
 }
@@ -92,7 +101,7 @@ pub fn is_wrapper_call(table: &NodeTable, node: u32) -> bool {
     table.kind(node) == K::CALL_EXPRESSION
         && table
             .child(node, "expression")
-            .and_then(|callee| callee_name(table, callee))
+            .and_then(|callee| called_name(table, callee))
             .is_some_and(|name| name == "memo" || name == "forwardRef")
 }
 

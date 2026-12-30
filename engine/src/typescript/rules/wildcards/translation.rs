@@ -85,8 +85,7 @@ fn is_reported<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Option<&'static s
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let found: Vec<(Node, &str)> = view
-        .nodes()
-        .filter(|node| node.is("CallExpression"))
+        .of_kind("CallExpression")
         .filter_map(|node| is_reported(scopes, node).map(|kind| (node, kind)))
         .collect();
     for (node, message) in found {

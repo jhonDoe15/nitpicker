@@ -10,6 +10,7 @@ type Shim = {
   readonly siblings?: readonly (readonly [string, string])[];
 };
 
+const TYPESCRIPT_WRAP = 'typescript-wrap';
 const MERGE_MANIFESTS = 'merge-manifests';
 const ENGINE_HOOKS = '../engine-extract/engine-hooks';
 const ENGINE_MODULES = '../engine-modules/module-walk';
@@ -28,9 +29,18 @@ const SHIMS: ReadonlyMap<string, Shim> = new Map([
     },
   ],
   [
-    'typescript-wrap',
+    'config-typescript',
     {
-      module: 'typescript-wrap',
+      module: TYPESCRIPT_WRAP,
+      original: DEFAULT_ORIGINAL,
+      imports: 'withNearListing',
+      body: 'export default async (...parameters) => withNearListing(await original(...parameters));',
+    },
+  ],
+  [
+    TYPESCRIPT_WRAP,
+    {
+      module: TYPESCRIPT_WRAP,
       original: DEFAULT_ORIGINAL,
       imports: 'withInputFileName',
       body: 'export default (flavor) => withInputFileName(original(flavor), flavor);',

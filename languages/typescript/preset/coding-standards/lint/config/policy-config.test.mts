@@ -15,8 +15,8 @@ async function enabledRules(config: string): Promise<string[]> {
     policyRoot: tree({ [CONFIG]: config }),
     files: [path.join(root, 'src/a.js')],
     environment: {},
-    engine: async ({ eslint, files }) => {
-      const settings: unknown = await eslint.calculateConfigForFile(files[0] ?? '');
+    engine: async ({ configOf, files }) => {
+      const settings: unknown = await configOf(files[0] ?? '');
       enabled.push(...Object.keys(fieldsOf(fieldOf(settings, 'rules'))));
       return { results: [], unparsed: [] };
     },

@@ -1,4 +1,3 @@
-import { writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
@@ -12,9 +11,8 @@ import {
   typedFiles,
 } from '../../../../../shared/engine/engine-rows.mts';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
-import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
+import { type EngineRun, runEngine } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findings-file.mts';
 import {
   QUEUED_CALL_LIMIT_MS,
@@ -24,34 +22,29 @@ import {
   trackTemporaryPath,
   untrackTemporaryPath,
 } from '../../../../../core/tooling/temporary-files.mts';
-import { withTypescript7Config } from '../../typecheck/removed-options/typescript7-config.mts';
-import type { PlanGroup } from '../plan/oxlint-shapes.mts';
+import { withTypescript7Project } from '../../typecheck/removed-options/typescript7-config.mts';
 import type { TypedCoverage } from '../plan/typed-groups.mts';
-import { reactSettings } from '../plan/react-version.mts';
+import { typeCheckArguments } from '../../eslint/carried/type-check-job.mts';
 import { withTypedSessions } from './typed-sessions/typed-sessions.mts';
+import { typesArguments } from './typed-sessions/waiting-engine.mts';
 import { type EnginePass, type EngineRules, engineRulesOf } from './requests/chosen-rules.mts';
-import {
-  answersFor,
-  NARROWED_KEYS_RULE,
-  withNarrowedKeys,
-} from './narrowed-keys/narrowed-keys.mts';
+import { type EngineCall, engineCall } from './requests/engine-arguments.mts';
+import { answersFor, withNarrowedKeys } from './narrowed-keys/narrowed-keys.mts';
 import { answeredOutside } from './outside-project/outside-project.mts';
 import { refusedByEveryParser, refusedLine } from './refused/refused-files.mts';
 import { isOwnRule } from './replay/decorations/replayed-rules.mts';
 import { noteMissingCompiler, noteUnansweredFiles } from './unanswered/unanswered-files.mts';
-import { type NodeReplay, writtenReplay } from './replay/node-replay.mts';
+import { type NodeReplay, nodeReplay, writtenReplay } from './replay/node-replay.mts';
 import {
   noteFailedEngine,
   noteMissingEngine,
 } from '../../../../../shared/engine/notices/notice-scope.mts';
-import {
-  isTestingLibraryRule,
-  UTILS_MODULE_SETTING,
-} from './testing-library/testing-library-scope.mts';
 import { engineRequests, importEngineRequests } from './requests/engine-requests.mts';
-import { filesOfRules, LINT_COMMAND, LINT_STEP } from './requests/lint-step.mts';
+import { filesOfRules, LINT_COMMAND, LINT_STEP } from './typed-sessions/lint-step.mts';
+import { NO_TYPE_AWARE_RULES, typeAwareRulesOf } from './type-aware/type-aware-rules.mts';
+import { typeAwareAnswers, withoutTypeAwareRows } from './type-aware/type-aware-answers.mts';
 
-type EngineLint = {
+export type EngineLint = {
   readonly environment: Environment;
   readonly coverage: TypedCoverage;
   readonly replay?: NodeReplay | undefined;
@@ -60,79 +53,15 @@ type EngineLint = {
   readonly refused: ReadonlyMap<string, string>;
 };
 
+/** An engine call on its way. `expected` is what the caller gets if the engine answers for every file of the call. */
+export type StartedEngineLint = {
+  readonly expected: EngineLint | undefined;
+  readonly answer: Promise<EngineLint>;
+};
+
+type Answer = { readonly files: readonly string[]; readonly rows: readonly EngineFinding[] };
+
 const NO_COVERAGE: TypedCoverage = { rules: new Set(), files: new Set() };
-
-function listedLine(
-  { projectRoot, environment, requests }: EnginePass,
-  { group, file, chosen }: { group: PlanGroup; file: string; chosen: ReadonlySet<string> },
-) {
-  const filename = path.join(projectRoot, file);
-  const project = { root: projectRoot, environment, globals: group.globals ?? {} };
-  const value = fieldOf(group.settings, UTILS_MODULE_SETTING);
-  const fallback = Object.keys(group.rules).some((id) => chosen.has(id) && isTestingLibraryRule(id))
-    ? [`testing-library/fallback-utils-module=${typeof value === 'string' ? value : ''}`]
-    : [];
-  return [
-    filename,
-    file,
-    ...requests.engineSettings({ rules: group.rules, filename, chosen, project }),
-    ...fallback,
-    ...reactSettings(group, projectRoot, chosen),
-    ...requests.regexpSettings(group, chosen),
-    ...requests.vitestSettings(group, chosen),
-    ...requests.jestSettings(group, chosen),
-    ...requests.formatjsSettings(group, chosen),
-    ...requests.browserTestSettings(group, chosen),
-  ].join('\t');
-}
-
-function engineArguments(
-  pass: EnginePass,
-  rules: EngineRules,
-  compilers: readonly string[],
-): { readonly argumentList: string[]; readonly files: string[]; readonly out: string } {
-  const { plan, directory } = pass;
-  const chosen = new Set(rules.ids);
-  const groups = plan.groups.filter(
-    (group) =>
-      Object.keys(group.rules).some((id) => chosen.has(id)) ||
-      group.files.some((file) => rules.narrowedFiles.has(file)),
-  );
-  const probes = rules.narrowedFiles.size > 0 ? [NARROWED_KEYS_RULE] : [];
-  const lines = new Map(
-    groups.flatMap((group) =>
-      group.files.map((file) => [file, listedLine(pass, { group, file, chosen })] as const),
-    ),
-  );
-  const listed = [...lines].sort(([left], [right]) => left.localeCompare(right));
-  const files = listed.map(([file]) => file);
-  const list = path.join(directory, 'files.tsv');
-  const out = path.join(directory, 'findings.json');
-  writeFileSync(list, listed.map(([, line]) => `${line}\n`).join(''));
-  const scope = rules.testingLibrary ? ['--testing-library-scope'] : [];
-  const endToEnd = plan.endToEndRoot === undefined ? [] : ['--end-to-end-root', plan.endToEndRoot];
-  const types =
-    rules.types === undefined
-      ? []
-      : ['--compiler', rules.types.compiler, '--project', rules.types.project, ...compilers];
-  return {
-    argumentList: [
-      LINT_COMMAND,
-      '--files',
-      list,
-      '--rules',
-      [...rules.ids.map(pass.requests.engineRuleName), ...probes].join(','),
-      ...scope,
-      ...endToEnd,
-      ...types,
-      ...traceArguments(pass.environment),
-      '--out',
-      out,
-    ],
-    files,
-    out,
-  };
-}
 
 function callLimitMs(
   { environment, timeoutMs }: EnginePass,
@@ -142,76 +71,131 @@ function callLimitMs(
   return queued && timeoutMs !== undefined ? Math.max(timeoutMs, QUEUED_CALL_LIMIT_MS) : timeoutMs;
 }
 
-function runEngine(
+async function launched(
   pass: EnginePass,
   rules: EngineRules,
-  { binary, compilers }: { readonly binary: string; readonly compilers: readonly string[] },
-) {
-  const timeoutMs = callLimitMs(pass, rules);
-  function launch(given: EngineRules) {
-    const { argumentList, files, out } = engineArguments(pass, given, compilers);
-    return { files, out, run: runEngineSync(argumentList, { binary, timeoutMs }) };
-  }
+  { binary, call }: { readonly binary: string; readonly call: EngineCall },
+): Promise<EngineRun> {
   const { types } = rules;
-  return types === undefined
-    ? launch(rules)
-    : withTypescript7Config(types.project, (project) =>
-        launch({ ...rules, types: { ...types, project } }),
-      );
+  const early = types === undefined ? undefined : await pass.waiting?.lint(call.argumentList);
+  if (early !== undefined) {
+    return early;
+  }
+  const options = { binary, timeoutMs: callLimitMs(pass, rules) };
+  const own = [LINT_COMMAND, ...call.argumentList, ...traceArguments(pass.environment)];
+  if (types === undefined) {
+    return runEngine(own, options);
+  }
+  const asked = [...rules.typedFiles, ...rules.narrowedFiles, ...rules.typeAware.files];
+  return withTypedSessions(
+    { environment: pass.environment, fileCount: new Set(asked).size },
+    (compilers) =>
+      withTypescript7Project(types.project, (project) =>
+        runEngine(
+          [
+            ...own,
+            ...typesArguments({ ...types, project }, compilers),
+            ...typeCheckArguments(pass.environment),
+          ],
+          options,
+        ),
+      ),
+  );
 }
 
-async function engineLint(pass: EnginePass): Promise<EngineLint> {
-  const rules = engineRulesOf(pass);
+function engineLint(pass: EnginePass, rules: EngineRules): StartedEngineLint {
   const { environment } = pass;
-  const { unfilteredKeys, narrowedFiles } = rules;
-  if (rules.ids.length + narrowedFiles.size === 0) {
-    return {
-      environment,
-      coverage: NO_COVERAGE,
-      narrowedKeys: [],
-      unfilteredKeys,
-      refused: new Map(),
-    };
+  const { unfilteredKeys, narrowedFiles, typeAware } = rules;
+  if (rules.ids.length + narrowedFiles.size + typeAware.ids.size === 0) {
+    const nothing = { narrowedKeys: [], unfilteredKeys, refused: new Map<string, string>() };
+    const answer = { environment, coverage: NO_COVERAGE, ...nothing };
+    return { expected: undefined, answer: Promise.resolve(answer) };
   }
   const binary = findEngine(environment);
   if (binary === undefined) {
     noteMissingEngine(LINT_STEP);
-    return engineOutput(pass, rules, { files: filesOfRules(pass.plan, rules.ids), rows: [] });
+    const files = filesOfRules(pass.plan, rules.ids);
+    return { expected: undefined, answer: unanswered(pass, rules, files) };
   }
-  return askedEngine(pass, rules, binary);
+  if (rules.lacksCompiler) {
+    noteMissingCompiler();
+  }
+  const call = engineCall(pass, rules);
+  return {
+    expected: expectedLint(pass, { ...rules, unfilteredKeys: false }, call.files),
+    answer: askedEngine(pass, rules, { binary, call }),
+  };
 }
 
 async function askedEngine(
   pass: EnginePass,
   rules: EngineRules,
-  binary: string,
+  started: { readonly binary: string; readonly call: EngineCall },
 ): Promise<EngineLint> {
-  const { environment } = pass;
-  const { narrowedFiles } = rules;
-  if (rules.lacksCompiler) {
-    noteMissingCompiler();
-  }
-  const { files, out, run } = await withTypedSessions(
-    { environment, fileCount: new Set([...rules.typedFiles, ...narrowedFiles]).size },
-    (compilers) => runEngine(pass, rules, { binary, compilers }),
-  );
+  const { files, out } = started.call;
+  const run = await launched(pass, rules, started);
   if (run.status !== 0) {
     noteFailedEngine(LINT_STEP, LINT_COMMAND, run);
+    return unanswered(pass, rules, files);
   }
-  const rows = run.status === 0 ? readEngineFindings(out) : [];
-  const filtered = run.status === 0 && answersFor(narrowedFiles, rows);
+  const rows = readEngineFindings(out);
+  const filtered = answersFor(rules.narrowedFiles, rows);
   return engineOutput(pass, filtered ? { ...rules, unfilteredKeys: false } : rules, {
     files,
     rows,
   });
 }
 
+function unanswered(
+  pass: EnginePass,
+  rules: EngineRules,
+  files: readonly string[],
+): Promise<EngineLint> {
+  return engineOutput(pass, { ...rules, typeAware: NO_TYPE_AWARE_RULES }, { files, rows: [] });
+}
+
+type Covered = {
+  readonly files: readonly string[];
+  readonly findings: readonly EngineFinding[];
+  readonly covered: readonly string[];
+};
+
+function sectionsOf(
+  { requests }: EnginePass,
+  { ids }: EngineRules,
+  { files, findings, covered }: Covered,
+) {
+  return {
+    file: parsedFiles(files, findings),
+    ownFile: files,
+    rule: ids,
+    typedFile: covered,
+    typedRule: ids.filter((ruleId) => requests.isTypedOnEngine(ruleId) && !isOwnRule(ruleId)),
+  };
+}
+
+function expectedLint(pass: EnginePass, rules: EngineRules, files: readonly string[]): EngineLint {
+  const covered = files.filter((file) => rules.typedFiles.has(file));
+  const sections = sectionsOf(pass, rules, { files, findings: [], covered });
+  const typeAware = typeAwareAnswers(pass, rules, []);
+  return {
+    environment: pass.environment,
+    coverage: { rules: new Set(sections.typedRule), files: new Set(covered) },
+    replay: nodeReplay({ findings: [], sections, typeAware }, pass.requests.conditionsHold),
+    narrowedKeys: [],
+    unfilteredKeys: rules.unfilteredKeys,
+    refused: new Map(),
+  };
+}
+
 async function engineOutput(
   pass: EnginePass,
   rules: EngineRules,
-  { files, rows }: { readonly files: readonly string[]; readonly rows: EngineFinding[] },
+  { files, rows }: Answer,
 ): Promise<EngineLint> {
-  const { findings, narrowedKeys } = withNarrowedKeys(rows);
+  const { findings: answers, narrowedKeys } = withNarrowedKeys(rows);
+  const typeAware = typeAwareAnswers(pass, rules, answers);
+  const findings = withoutTypeAwareRows(answers, rules.typeAware);
   const outside = answeredOutside(pass, findings);
   const refused = await refusedByEveryParser(pass.projectRoot, findings);
   const handedBack = findings.filter(({ file }) => !refused.has(file));
@@ -220,18 +204,15 @@ async function engineOutput(
     ...[...refused.keys()].map(refusedLine),
   ]);
   noteUnansweredFiles(findings, { refused, outside, typedFiles: rules.typedFiles });
-  const typed = rules.ids.filter(
-    (ruleId) => pass.requests.isTypedOnEngine(ruleId) && !isOwnRule(ruleId),
-  );
   const answered = [...typedFiles(files, findings, outside), ...refused.keys()];
   const covered = answered.filter((file) => rules.typedFiles.has(file));
   const replay = path.join(pass.directory, 'replay.jsonl');
-  const file = parsedFiles(files, findings);
-  const sections = { file, ownFile: files, rule: rules.ids, typedFile: covered, typedRule: typed };
+  const sections = sectionsOf(pass, rules, { files, findings, covered });
+  const answer = { findings, sections, typeAware };
   return {
     environment: { ...pass.environment, [ENGINE_FINDINGS_FILE]: replay },
-    coverage: { rules: new Set(typed), files: new Set(covered) },
-    replay: writtenReplay(replay, { findings, sections }, pass.requests.conditionsHold),
+    coverage: { rules: new Set(sections.typedRule), files: new Set(covered) },
+    replay: writtenReplay(replay, answer, pass.requests.conditionsHold),
     narrowedKeys,
     unfilteredKeys: rules.unfilteredKeys,
     refused,
@@ -242,22 +223,37 @@ type ReplayPass = Omit<EnginePass, 'requests'> & {
   readonly loadRequests?: (() => Promise<unknown>) | undefined;
 };
 
-export async function engineReplay({
+async function startedEngine({
   loadRequests = importEngineRequests,
   ...engine
-}: ReplayPass): Promise<EngineLint> {
-  return engineLint({ ...engine, requests: await engineRequests(loadRequests) });
+}: ReplayPass): Promise<StartedEngineLint> {
+  const pass = { ...engine, requests: await engineRequests(loadRequests) };
+  const hasTypeAwarePass = pass.next === 'oxlint' && findEngine(pass.environment) !== undefined;
+  const typeAware = hasTypeAwarePass ? await typeAwareRulesOf(pass) : NO_TYPE_AWARE_RULES;
+  return engineLint(pass, engineRulesOf(pass, typeAware));
 }
 
+/** The engine's answer for a caller that has nothing to do beside it, such as the fix worker. */
+export async function engineReplay(pass: ReplayPass): Promise<EngineLint> {
+  const { answer } = await startedEngine(pass);
+  return answer;
+}
+
+/** Starts the engine and hands the call to `lint`, which may do other work before it waits for the answer. */
 export async function withEngineLint<Result>(
   pass: Omit<ReplayPass, 'directory'>,
-  lint: (engine: EngineLint) => Promise<Result>,
+  lint: (engine: StartedEngineLint) => Promise<Result>,
 ): Promise<Result> {
   const directory = trackTemporaryPath(
     await mkdtemp(path.join(runTemporaryFolder(), 'nitpicker-engine-lint-')),
   );
   try {
-    return await lint(await engineReplay({ ...pass, directory, next: 'oxlint' }));
+    const engine = await startedEngine({ ...pass, directory, next: 'oxlint' });
+    const [linted] = await Promise.allSettled([lint(engine), engine.answer]);
+    if (linted.status === 'rejected') {
+      throw linted.reason;
+    }
+    return linted.value;
   } finally {
     await rm(directory, { recursive: true, force: true });
     untrackTemporaryPath(directory);

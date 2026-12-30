@@ -29,7 +29,7 @@ fn run(name: &str, files: &[(&str, &str)], production: bool) -> (Value, String) 
         std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
         std::fs::write(path, text).expect("write");
     }
-    let answer = workspace_plugins(&dir, &json!({}), production);
+    let answer = workspace_plugins(&dir, &json!({}), &json!({}), production);
     std::fs::remove_dir_all(&dir).expect("clean");
     (answer, dir.to_string_lossy().to_string())
 }

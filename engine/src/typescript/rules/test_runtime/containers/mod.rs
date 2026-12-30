@@ -46,8 +46,8 @@ pub fn container_pause_requires_finally_unpause(context: &mut Context) {
         return;
     }
     let found: Vec<(u32, u32, Fixes)> = view
-        .nodes()
-        .filter(|node| node.is("CallExpression") && node.list("arguments").is_empty())
+        .of_kind("CallExpression")
+        .filter(|node| node.list("arguments").is_empty())
         .filter(|node| node.node("callee").and_then(member_property).as_deref() == Some("pause"))
         .filter(|node| !is_guarded_by_finally(*node))
         .map(|node| {
@@ -105,8 +105,8 @@ pub fn bounded_container_teardown(context: &mut Context) {
         return;
     }
     let found: Vec<(u32, u32, Fixes)> = view
-        .nodes()
-        .filter(|node| node.is("CallExpression") && is_inside_teardown_hook(*node))
+        .of_kind("CallExpression")
+        .filter(|node| is_inside_teardown_hook(*node))
         .filter_map(|node| {
             let callee = node.node("callee").map(|callee| {
                 if callee.is("ChainExpression") {

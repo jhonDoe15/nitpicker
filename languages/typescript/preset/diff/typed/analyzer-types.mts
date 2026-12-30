@@ -18,6 +18,7 @@ export type AnalyzerBody = {
   resolveVersion?: (projectRoot: string) => unknown;
   policyFromPackage?: true;
   timeoutScale?: unknown;
+  executionPriority?: number;
   memoryScale?: {
     readonly perThousandFilesMegabytes: number;
     readonly extensions: readonly string[];
@@ -86,7 +87,6 @@ export type QualityAreaSettings = {
   readonly adapterArguments: readonly string[] | undefined;
   readonly concurrencyWeight: number | undefined;
   readonly concurrencyGroup: string | undefined;
-  readonly executionPriority: number | undefined;
   readonly reportedTools: readonly string[] | undefined;
   readonly shardWeight: number;
   readonly publishesModuleImports: true | undefined;

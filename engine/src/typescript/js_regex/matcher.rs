@@ -7,7 +7,7 @@ use super::{Assertion, Flags, Re};
 
 const STEP_LIMIT: usize = 200_000;
 
-type Capture = Option<(usize, usize)>;
+pub type Capture = Option<(usize, usize)>;
 
 struct State {
     captures: Vec<Capture>,
@@ -218,8 +218,9 @@ impl Matcher<'_> {
     }
 }
 
-/// Whether the terms match anywhere in the input, `None` when the search ran out of steps.
-pub fn test(root: &Re, groups: usize, sets: Sets, input: &[u32]) -> Option<bool> {
+/// The leftmost match anywhere in the input: what the whole expression and each group took, `None` for a group that took
+/// no part. The outer `None` when the search ran out of steps.
+pub fn exec(root: &Re, groups: usize, sets: Sets, input: &[u32]) -> Option<Option<Vec<Capture>>> {
     let matcher = Matcher { input, sets };
     let mut state = State {
         captures: vec![None; groups + 1],
@@ -227,9 +228,18 @@ pub fn test(root: &Re, groups: usize, sets: Sets, input: &[u32]) -> Option<bool>
     };
     for start in 0..=input.len() {
         state.captures.iter_mut().for_each(|capture| *capture = None);
-        if matcher.run(root, start, false, &mut state, &mut |_, _| true) {
-            return Some(true);
+        let mut end = start;
+        let found = matcher.run(root, start, false, &mut state, &mut |at, _| {
+            end = at;
+            true
+        });
+        if state.steps > STEP_LIMIT {
+            return None;
+        }
+        if found {
+            state.captures[0] = Some((start, end));
+            return Some(Some(state.captures));
         }
     }
-    if state.steps > STEP_LIMIT { None } else { Some(false) }
+    Some(None)
 }

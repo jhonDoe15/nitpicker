@@ -8,14 +8,13 @@ use oxc_ast::ast::{ImportExpression, ImportOrExportKind, Statement, TSImportEqua
 use oxc_ast::ast::{ModuleExportName, TSModuleReference, TemplateLiteral};
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::GetSpan;
-use serde_json::{Value, json};
 
 const PHASED: &str = "an import with a phase (defer or source), which the compiler lists differently";
 
 /// One dependency as `[module, kind]`, where the kind names the shape dependency-cruiser gives it.
 type Found = (String, &'static str);
 
-pub(super) fn dependencies(parsed: &ParsedFile) -> Result<Vec<Value>, String> {
+pub(super) fn dependencies(parsed: &ParsedFile) -> Result<Vec<Found>, String> {
     let mut found: Vec<Found> = Vec::new();
     let body = &parsed.program.body;
     if body.iter().any(has_string_names) {
@@ -79,7 +78,7 @@ pub(super) fn dependencies(parsed: &ParsedFile) -> Result<Vec<Value>, String> {
         .found
         .sort_by_key(|(start, end, _)| (*start, std::cmp::Reverse(*end)));
     found.extend(nested.found.into_iter().map(|(_, _, found)| found));
-    Ok(found.into_iter().map(|(module, kind)| json!([module, kind])).collect())
+    Ok(found)
 }
 
 fn has_string_names(statement: &Statement) -> bool {

@@ -4,7 +4,7 @@ use super::flags::flag_of;
 use super::including::{CallSites, NodeKey, key_of, names_of_owners, receives_including_deleted, record_call};
 use super::iterations::{Iteration, iterations_in};
 use crate::typescript::rules::effects::views::At;
-use crate::typescript::rules::program_index::nodes::{callee_name, descendants};
+use crate::typescript::rules::program_index::nodes::{callee_name, descendants_of};
 use crate::typescript::rules::program_index::{each_file, percent, project_sources};
 use crate::typescript::rules::queries::js_patterns::js_pattern;
 use crate::typescript::rules::typed::types::Types;
@@ -57,7 +57,7 @@ fn call_sites(types: &mut Types, files: &[String], iterations: &[&Iteration]) ->
         return sites;
     }
     each_file(types, files, |types, root| {
-        for node in descendants(&root).iter().filter(|node| node.is(k::CALL_EXPRESSION)) {
+        for node in &descendants_of(&root, &[k::CALL_EXPRESSION]) {
             record_call(types, &names, &mut sites, node);
         }
     });
@@ -138,7 +138,7 @@ impl Index {
             let mut counts: Vec<(String, Vec<(String, usize)>)> = Vec::new();
             let keys: HashSet<String> = self.entries.iter().map(|(key, _)| key.clone()).collect();
             each_file(types, &self.files, |types, root| {
-                for node in descendants(&root).iter().filter(|node| node.is(k::CALL_EXPRESSION)) {
+                for node in &descendants_of(&root, &[k::CALL_EXPRESSION]) {
                     let Some((key, name)) = narrowed_helper(types, node).filter(|(key, _)| keys.contains(key)) else {
                         continue;
                     };

@@ -1,4 +1,4 @@
-//! JavaScript's `RegExp.prototype.test`: the pattern is parsed by oxc's regular
+//! JavaScript's `RegExp.prototype.test` and `exec`: the pattern is parsed by oxc's regular
 //! expression parser and matched by backtracking, over UTF-16 code units, or code points with `u` or `v`, as the
 //! specification matches. A pattern this matcher does not cover, or a match that runs too long, answers `None`.
 pub mod characters;
@@ -104,22 +104,48 @@ impl JsRegex {
 
     /// `regex.test(text)` for a text given as UTF-16 code units, `None` when the match ran too long.
     pub fn test(&self, units: &[u16]) -> Option<bool> {
-        let input: Vec<u32> = if self.unicode {
+        self.captures(&self.input(units)).map(|found| found.is_some())
+    }
+
+    /// `regex.exec(text)`: the match and its groups, without those that took no part.
+    pub fn exec(&self, text: &str) -> Option<Option<Vec<String>>> {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let input = self.input(&units);
+        let taken = |(start, end): (usize, usize)| -> String {
+            let codes = input[start..end].iter();
+            if self.unicode {
+                codes
+                    .map(|code| char::from_u32(*code).unwrap_or(char::REPLACEMENT_CHARACTER))
+                    .collect()
+            } else {
+                String::from_utf16_lossy(&codes.map(|code| *code as u16).collect::<Vec<u16>>())
+            }
+        };
+        let found = self.captures(&input)?;
+        Some(found.map(|captures| captures.into_iter().flatten().map(taken).collect()))
+    }
+
+    /// How many groups the pattern has.
+    pub fn groups(&self) -> usize {
+        self.groups
+    }
+
+    fn input(&self, units: &[u16]) -> Vec<u32> {
+        if self.unicode {
             char::decode_utf16(units.iter().copied())
                 .map(|decoded| decoded.map_or_else(|lone| u32::from(lone.unpaired_surrogate()), u32::from))
                 .collect()
         } else {
             units.iter().map(|unit| u32::from(*unit)).collect()
+        }
+    }
+
+    fn captures(&self, input: &[u32]) -> Option<Option<Vec<matcher::Capture>>> {
+        let sets = sets::Sets {
+            unicode: self.unicode,
+            unicode_sets: self.unicode_sets,
         };
-        matcher::test(
-            &self.root,
-            self.groups,
-            sets::Sets {
-                unicode: self.unicode,
-                unicode_sets: self.unicode_sets,
-            },
-            &input,
-        )
+        matcher::exec(&self.root, self.groups, sets, input)
     }
 }
 

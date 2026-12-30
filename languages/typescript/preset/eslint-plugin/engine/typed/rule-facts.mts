@@ -12,11 +12,18 @@ export type FileFacts = (
   project: FactProject,
 ) => Record<string, string>;
 
+export type GroupSettings = (
+  options: readonly unknown[],
+  project: FactProject,
+) => Record<string, string>;
+
 type Condition = (value: string, filename: string) => boolean;
 
 type Conditions = Readonly<Record<string, Condition>>;
 
+/** What the engine is told for a rule: `settings` alike for every file with the same options, `facts` file by file. */
 export type EngineRule = {
+  readonly settings?: GroupSettings;
   readonly facts?: FileFacts;
   readonly conditions?: Conditions;
   readonly supports?: (options: readonly unknown[]) => boolean;

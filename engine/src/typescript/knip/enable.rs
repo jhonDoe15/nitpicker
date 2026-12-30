@@ -18,6 +18,8 @@ pub struct Workspace<'a> {
     pub manifest: &'a Value,
     pub dependencies: BTreeSet<String>,
     pub config: &'a Value,
+    /// The values of the config files that are code, by path from the workspace.
+    pub values: &'a Value,
 }
 
 pub fn dependencies_of(manifest: &Value) -> BTreeSet<String> {
@@ -138,6 +140,30 @@ pub fn scripts_mention(manifest: &Value, text: &str) -> bool {
         .into_iter()
         .flat_map(|scripts| scripts.values());
     scripts.filter_map(Value::as_str).any(|script| script.contains(text))
+}
+
+/// `hasNodeTest` of the node plugin; `None` when a script cannot be read.
+pub fn runs_node_tests(manifest: &Value) -> Option<bool> {
+    let scripts = manifest.get("scripts").and_then(Value::as_object);
+    let texts = scripts
+        .into_iter()
+        .flat_map(|scripts| scripts.values())
+        .filter_map(Value::as_str);
+    let mut answer = Some(false);
+    for script in texts.filter(|script| script.contains("--test")) {
+        match super::scripts::commands_of(script) {
+            Some(commands) => {
+                let is_test = |(binary, args): &(String, Vec<String>)| {
+                    (binary == "node" || binary == "nub") && args.iter().any(|arg| arg == "--test")
+                };
+                if commands.iter().any(is_test) {
+                    return Some(true);
+                }
+            }
+            None => answer = None,
+        }
+    }
+    answer
 }
 
 fn vue_router(workspace: &Workspace) -> Enabled {

@@ -16,7 +16,10 @@ const WHOLE_SECOND_MS = 1000;
 const DIGEST_LENGTH = 22;
 
 export function isRunFile(relative: string): boolean {
-  return relative.split('/').some((segment) => segment.startsWith(RUN_FILE_PREFIX));
+  return (
+    relative.includes(RUN_FILE_PREFIX) &&
+    relative.split('/').some((segment) => segment.startsWith(RUN_FILE_PREFIX))
+  );
 }
 
 export function timeOf(file: string): number {
@@ -30,8 +33,19 @@ export function timeOf(file: string): number {
   }
 }
 
-export function racyWindowOf(time: number): number {
+function racyWindowOf(time: number): number {
   return time % WHOLE_SECOND_MS === 0 ? COARSE_RACY_WINDOW_MS : FINE_RACY_WINDOW_MS;
+}
+
+/** Waits until a change of `top` shows in its time, and returns the time from which a listing may start. */
+export function settledTime(top: string): number {
+  Atomics.wait(
+    new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)),
+    0,
+    0,
+    racyWindowOf(timeOf(top)) + 1,
+  );
+  return Date.now();
 }
 
 export function isRacy(time: number, stampedAt: number): boolean {
@@ -50,10 +64,10 @@ function kindOf(base: string, entry: Dirent): string {
   return entry.isFile() ? 'f' : 'o';
 }
 
-function listedEntries(folder: string): Listed {
+function listedEntries(folder: string, read?: readonly Dirent[]): Listed {
   const base = path.resolve(folder);
   try {
-    const entries = readdirSync(base, { withFileTypes: true })
+    const entries = (read ?? readdirSync(base, { withFileTypes: true }))
       .filter(({ name }) => !name.startsWith(RUN_FILE_PREFIX))
       .map((entry) => `${kindOf(base, entry)}${entry.name}`);
     return { entries };
@@ -71,8 +85,8 @@ export function nameOfMark(mark: string): string {
   return mark.replace(FOLDER_MARK, '');
 }
 
-function entryDigest(folder: string): string {
-  const listed = listedEntries(folder);
+function entryDigest(folder: string, read?: readonly Dirent[]): string {
+  const listed = listedEntries(folder, read);
   if (!('entries' in listed)) {
     return UNKNOWN_DIGEST;
   }
@@ -90,12 +104,14 @@ export type DigestStamp = {
   readonly folder: string;
   readonly time: number;
   readonly isSettled: boolean;
+  /** The entries of the folder if they were read since the listing began, so that a later change shows in its time. */
+  readonly entries?: readonly Dirent[] | undefined;
 };
 
-export function stampedDigest({ folder, time, isSettled }: DigestStamp): string {
+export function stampedDigest({ folder, time, isSettled, entries }: DigestStamp): string {
   if (!isSettled) {
     return UNKNOWN_DIGEST;
   }
-  const digest = entryDigest(folder);
+  const digest = entryDigest(folder, entries);
   return timeOf(folder) === time ? digest : UNKNOWN_DIGEST;
 }

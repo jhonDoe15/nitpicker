@@ -6,11 +6,12 @@ import { oxlintBinary, spawnJsonAsync } from '../oxlint-process.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import type { StageConfig } from '../stage/oxlint-stage.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
-import { type Pass, mergedPassResults } from './pass-directives.mts';
+import { mergedPassResults } from './pass-directives.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { lintInPrograms } from '../programs/type-aware-programs.mts';
 import { withTypedLinter } from '../programs/typed-linter/typed-linter.mts';
-import type { ReplayHook } from './replay/replay-pass.mts';
+import { passLinterOf } from '../programs/typed-linter/typed-linter-choice.mts';
+import type { LintedPass, ReplayHook } from './replay/replay-pass.mts';
 import { type FanOut, stepFanOut } from '../../../../../shared/processes/memory/leased-fan-out.mts';
 
 export type LintTiming = {
@@ -18,11 +19,18 @@ export type LintTiming = {
   readonly timeoutMs: number | undefined;
 };
 
+/** The results of the files a pass has linted before, for those it linted with the same rules. */
+export type EarlyResults = {
+  readonly covers: (file: string, ruleSet: string | undefined) => boolean;
+  readonly resultOf: (file: string) => readonly LintResult[];
+};
+
 export type StageRun = LintTiming & {
   readonly stage: string;
   readonly naming: Naming;
   readonly replay?: ReplayHook | undefined;
   readonly unfilteredKeys: boolean;
+  readonly early?: EarlyResults | undefined;
 };
 
 export type ReportSpawner = typeof spawnJsonAsync;
@@ -78,29 +86,58 @@ function valuesOrFirstFailure<Value>(outcomes: readonly PromiseSettledResult<Val
 
 type Lanes = { readonly spawnReport: ReportSpawner; readonly fanOut: FanOut };
 
+function withEarlyResults(
+  early: EarlyResults | undefined,
+  config: StageConfig,
+): { readonly known: readonly LintResult[]; readonly left: StageConfig } {
+  const covered = coveredEarly(early, config);
+  return early === undefined || covered.size === 0
+    ? { known: [], left: config }
+    : {
+        known: [...covered].flatMap((file) => early.resultOf(file)),
+        left: { ...config, files: config.files.filter((file) => !covered.has(file)) },
+      };
+}
+
+export function coveredEarly(
+  early: EarlyResults | undefined,
+  { files, typeAware, ruleSets }: StageConfig,
+): ReadonlySet<string> {
+  return new Set(
+    early === undefined || typeAware
+      ? []
+      : files.filter((file) => early.covers(file, ruleSets.get(file))),
+  );
+}
+
 async function lintConfig(
   run: StageRun,
   config: StageConfig,
   { spawnReport, fanOut }: Lanes,
-): Promise<Pass> {
+): Promise<LintedPass> {
   const lintFiles = stageLinter(run, config, spawnReport);
+  const { known, left } = withEarlyResults(run.early, config);
   const reports = await Promise.allSettled(
     config.typeAware
       ? [
           fanOut(() =>
             lintInPrograms(
-              { ...run, files: config.files, compiler: nativeCompilerPath() },
+              {
+                ...run,
+                files: config.files,
+                compiler: nativeCompilerPath(),
+                linter: passLinterOf(run).name,
+              },
               lintFiles,
             ),
           ),
         ]
-      : fileSlices(config.files).map((slice) => fanOut(() => lintFiles(slice))),
+      : fileSlices(left).map((slice) => fanOut(() => lintFiles(slice))),
   );
-  const results = valuesOrFirstFailure(reports).flat();
-  const { replay } = run;
   return {
     typeAware: config.typeAware,
-    results: config.typeAware || replay === undefined ? results : replay(results, config.files),
+    files: config.files,
+    results: [...known, ...valuesOrFirstFailure(reports).flat()],
   };
 }
 
@@ -108,8 +145,8 @@ async function lintBeside(
   run: StageRun,
   configs: readonly StageConfig[],
   lanes: Lanes,
-): Promise<Pass[]> {
-  const passes: Promise<Pass>[] = [];
+): Promise<LintedPass[]> {
+  const passes: Promise<LintedPass>[] = [];
   const typeAwareFirst = configs
     .map((config, index) => ({ config, index }))
     .sort((left, right) => Number(right.config.typeAware) - Number(left.config.typeAware));
@@ -123,8 +160,8 @@ async function lintInTurn(
   run: StageRun,
   configs: readonly StageConfig[],
   lanes: Lanes,
-): Promise<Pass[]> {
-  const passes: Pass[] = [];
+): Promise<LintedPass[]> {
+  const passes: LintedPass[] = [];
   for (const config of configs) {
     passes.push(await lintConfig(run, config, lanes));
   }
@@ -159,7 +196,8 @@ export async function lintConfigs({
     spawnReport,
     fanOut: fanOut ?? stepFanOut(run.environment, MEGABYTES_PER_SLICE),
   };
-  return mergedPassResults(await lint(run, configs, lanes));
+  const passes = await lint(run, configs, lanes);
+  return mergedPassResults(run.replay?.(passes) ?? passes);
 }
 
 export function sliceCount(
@@ -171,8 +209,11 @@ export function sliceCount(
   return Math.max(1, Math.min(cpus, byMemory, Math.floor(fileCount / MIN_FILES_PER_SLICE)));
 }
 
-function fileSlices(files: readonly string[]): string[][] {
-  const count = sliceCount(files.length);
+function fileSlices({ files, loadsPlugins }: StageConfig): string[][] {
+  if (files.length === 0) {
+    return [];
+  }
+  const count = loadsPlugins ? sliceCount(files.length) : 1;
   return Array.from({ length: count }, (_slice, index) =>
     files.filter((_file, position) => position % count === index),
   );

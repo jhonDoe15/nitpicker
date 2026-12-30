@@ -2,7 +2,7 @@ import type { Linter } from 'eslint';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import { selectTypeScriptApi } from '../../../typescript-api/api-selection.mts';
 import {
   checksJavascript,
@@ -74,9 +74,9 @@ function configFiles(
   if (layout.typescriptProject !== undefined) {
     return selectedConfigs(tsconfigFile);
   }
-  const files = projectFilesUnder(projectRoot, {
+  const files = projectFilePaths(projectRoot, {
     skipDirectory: (_absolute, entry) => SKIPPED_DIRECTORIES.has(entry.name),
-  }).map((file) => path.relative(projectRoot, file).split(path.sep).join('/'));
+  });
   const configs = projectTsconfigs(projectRoot, files, layout.isExcluded);
   return [...new Set([tsconfigFile, ...configs.map((file) => path.resolve(projectRoot, file))])];
 }

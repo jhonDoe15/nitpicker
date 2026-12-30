@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    crate::typescript::knip::forget();
     let dir = std::env::temp_dir().join(format!("knip-unused-files-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (file, text) in files {
@@ -15,7 +16,7 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
 }
 
 fn unused_files(dir: &Path, config: &Value) -> Value {
-    let read = analysed(dir, config).and_then(|known| unused(&known, config));
+    let read = analysed(dir, config, &json!({})).and_then(|known| unused(&known, config));
     read.map_or_else(
         |reasons| json!({ "handBack": reasons }),
         |files| json!({ "files": files }),
@@ -155,9 +156,9 @@ fn an_undecided_plugin_is_handed_back() {
     assert!(found.get("files").is_none());
 }
 
-// A plugin config file that cannot be read from here is pending in its plugin.
+// A plugin config file that is code needs its value from the caller.
 #[test]
-fn a_plugin_config_file_is_handed_back() {
+fn a_plugin_config_file_waits_for_its_value() {
     let manifest = r#"{"name":"fixture","devDependencies":{"vitest":"1"}}"#;
     let files = [
         ("package.json", manifest),
@@ -166,7 +167,7 @@ fn a_plugin_config_file_is_handed_back() {
     ];
     let found = answer("vitest-config", &files, &json!({}));
     let reasons = found["handBack"].as_array().expect("reasons");
-    assert!(reasons.contains(&json!("vitest: config file vitest.config.ts")));
+    assert!(reasons.contains(&json!("value of vitest.config.ts")));
 }
 
 #[test]
@@ -176,17 +177,28 @@ fn workspaces_are_handed_back() {
     assert_eq!(found["handBack"], json!(["workspaces"]));
 }
 
-// Declaration files are entries or ambient in knip's analysis, which this port does not follow.
+// A declaration file without exports is ambient and never unused; the ones the tsconfig takes in are entries, so what
+// they import is used.
 #[test]
-fn declaration_files_are_handed_back() {
+fn declaration_files_are_ambient_or_entries_of_the_tsconfig() {
     let files = [
         ("package.json", MANIFEST),
         ("src/index.ts", ""),
-        ("src/types.d.ts", "export {};\n"),
+        ("src/ambient.d.ts", "declare const a: string;\n"),
+        ("src/exports.d.ts", "export interface A {}\n"),
+        ("types/b.d.ts", "import './c';\nexport declare const b: string;\n"),
+        ("types/c.ts", ""),
+        ("types/old/d.d.ts", "export declare const d: string;\n"),
     ];
     assert_eq!(
-        answer("declarations", &files, &json!({}))["handBack"],
-        json!(["declaration files"])
+        files_of("declarations", &files, json!({})),
+        json!(["src/exports.d.ts", "types/b.d.ts", "types/c.ts", "types/old/d.d.ts"])
+    );
+    let config = r#"{ "include": ["types"], "exclude": ["types/old"], /* c */ "files": [] }"#;
+    let with_config = [files.as_slice(), &[("tsconfig.json", config)]].concat();
+    assert_eq!(
+        files_of("definitions", &with_config, json!({})),
+        json!(["src/exports.d.ts", "types/old/d.d.ts"])
     );
 }
 
@@ -207,74 +219,47 @@ fork(join(__dirname, 'worker.ts'));\nexecFile('node', ['./job.ts', '--all']);\na
     assert_eq!(files_of("calls", &files, json!({})), json!(["src/unused.ts"]));
 }
 
-// `register` matters only in a file that imports `module`; a method of that name next to the word is no reason to stop.
+// Types that comments import and files that calls name are used.
 #[test]
-fn only_a_file_that_imports_module_registers_hooks() {
-    let plain = [
+fn files_that_comments_and_urls_name_are_used() {
+    let index = "import './js';\nconst a = /** @type {import('./b').T} */ (y);\n// import('./c')\n\
+new URL ('./d.ts', import.meta.url);\n";
+    let files = [
         ("package.json", MANIFEST),
-        (
-            "src/index.ts",
-            "export const module = { register(env) { env.register(1); } };\n",
-        ),
+        ("src/index.ts", index),
+        ("src/js.ts", ""),
+        ("src/b.ts", ""),
+        ("src/c.ts", ""),
+        ("src/d.ts", ""),
     ];
-    assert_eq!(answer("register-plain", &plain, &json!({})), json!({ "files": [] }));
-    let hooks = [
-        ("package.json", MANIFEST),
-        (
-            "src/index.ts",
-            "import { register } from 'node:module';\nregister('./hooks.mjs', import.meta.url);\n",
-        ),
-    ];
-    let reason = answer("register-hooks", &hooks, &json!({}))["handBack"][0].clone();
-    assert!(
-        reason.as_str().is_some_and(|text| text.starts_with("module register")),
-        "{reason}"
-    );
+    assert_eq!(files_of("comment", &files, json!({})), json!(["src/c.ts"]));
 }
 
-// An `import()` type in any block comment, and a file whose exports knip has to read, send the workspace back.
+// knip takes whatever tree the parser gives: a file with errors names what is left of it, one outside the project that
+// declares a module too, but not what the declared module imports.
 #[test]
-fn files_the_port_reads_in_part_go_back() {
-    let cases = [
+fn broken_files_and_declared_modules_name_their_files() {
+    let files = [
+        ("package.json", MANIFEST),
+        ("src/index.ts", "import '../lib/a';\nawait (sleep(5));\nreturn 1;\n"),
         (
-            "comment",
-            "src/a.ts",
-            "const a = /** @type {import('./b').T} */ (y);\n",
-            "import type in a comment",
+            "lib/a.ts",
+            "import '../src/b';\ndeclare module 'x' {\n  import '../src/c';\n}\n",
         ),
-        (
-            "commonjs",
-            "src/a.js",
-            "module.exports = 1;\n$ `node ./b.ts`;\n",
-            "CommonJS exports",
-        ),
-        ("url", "src/a.ts", "new URL ('./b.ts', import.meta.url);\n", "URL entry"),
+        ("src/b.ts", "import './d';\nconst = 1;\n"),
+        ("src/c.ts", ""),
+        ("src/d.ts", ""),
     ];
-    for (name, file, text, reason) in cases {
-        let index = format!(
-            "import '{}';\n// import('./c')\n",
-            file.replace("src/a", "./a").replace(".ts", "")
-        );
-        let files = [
-            ("package.json", MANIFEST),
-            ("src/index.ts", &index),
-            (file, text),
-            ("src/b.ts", ""),
-        ];
-        let found = answer(name, &files, &json!({}));
-        assert!(
-            found["handBack"][0]
-                .as_str()
-                .is_some_and(|text| text.starts_with(reason)),
-            "{name}: {found}"
-        );
-    }
+    assert_eq!(
+        files_of("broken", &files, json!({ "project": ["src/**"] })),
+        json!(["src/c.ts"])
+    );
 }
 
 // A file outside the project that a call makes an entry is read whole only from then on; when another file imports it
 // too, the order decides.
 #[test]
-fn an_entry_of_a_call_outside_the_project_that_is_imported_goes_back() {
+fn an_entry_of_a_call_outside_the_project_may_be_imported_too() {
     let index = "import { fork } from 'child_process';\nimport { join } from 'path';
 import './a';\nfork(join(__dirname, '../lib/job.ts'));\n";
     let files = [
@@ -283,11 +268,7 @@ import './a';\nfork(join(__dirname, '../lib/job.ts'));\n";
         ("src/a.ts", "import '../lib/job';\n"),
         ("lib/job.ts", ""),
     ];
-    let found = answer("call-outside", &files, &json!({ "project": ["src/**"] }));
-    assert!(
-        found["handBack"][0]
-            .as_str()
-            .is_some_and(|text| text.ends_with("and imported")),
-        "{found}"
-    );
+    let files = files.into_iter().chain([("src/z.ts", "")]).collect::<Vec<_>>();
+    let found = files_of("call-outside", &files, json!({ "project": ["src/**"] }));
+    assert_eq!(found, json!(["src/z.ts"]));
 }

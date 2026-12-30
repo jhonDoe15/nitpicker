@@ -1,4 +1,4 @@
-import { globPath, type GlobPath } from './glob-test.mts';
+import { classOf, type GlobPath, type GlobSet, globSet } from './glob-test.mts';
 import {
   compiledEntry,
   defaultEntries,
@@ -16,7 +16,8 @@ const NONE: EntryMatch = 'none';
 const UNIVERSAL: EntryMatch = 'universal';
 const SPECIFIC: EntryMatch = 'specific';
 
-function directoryIgnored(globalIgnores: readonly Pattern[], cache: Map<string, boolean>) {
+function directoryIgnored(globalIgnores: readonly Pattern[], globs: GlobSet) {
+  const cache = new Map<string, boolean>();
   return (relativeDirectory: string) => {
     if (relativeDirectory === '' || relativeDirectory === '.') {
       return false;
@@ -24,7 +25,7 @@ function directoryIgnored(globalIgnores: readonly Pattern[], cache: Map<string, 
     let checked = '';
     for (const part of relativeDirectory.split('/')) {
       checked += `${part}/`;
-      const known = cache.get(checked) ?? ignored(globalIgnores, globPath(checked), false);
+      const known = cache.get(checked) ?? ignored(globalIgnores, globs.path(checked), false);
       cache.set(checked, known);
       if (known) {
         return true;
@@ -68,26 +69,34 @@ function keyOf(entries: readonly Entry[], relativeFile: GlobPath): string | unde
   return found ? indices.join(',') : undefined;
 }
 
+function fileKeyOf(entries: readonly Entry[], globalIgnores: readonly Pattern[]) {
+  const known = new Map<string, { readonly key: string | undefined }>();
+  return (file: GlobPath): string | undefined => {
+    const pathClass = classOf(file);
+    const { key } = known.get(pathClass) ?? {
+      key: ignored(globalIgnores, file, false) ? undefined : keyOf(entries, file),
+    };
+    known.set(pathClass, { key });
+    return key;
+  };
+}
+
 export function configKeyOf(policyEntries: readonly unknown[]): ConfigKey | undefined {
-  const cache = new Map<string, Pattern>();
+  const globs = globSet();
   const compiled = [...defaultEntries, ...policyEntries].map((entry) =>
-    compiledEntry(entry, cache),
+    compiledEntry(entry, globs),
   );
   if (!compiled.every((entry) => entry !== undefined)) {
     return undefined;
   }
   const globalIgnores = compiled.flatMap((entry) => entry.globalIgnores ?? []);
-  const isDirectoryIgnored = directoryIgnored(globalIgnores, new Map());
+  const isDirectoryIgnored = directoryIgnored(globalIgnores, globs);
+  const fileKey = fileKeyOf(compiled, globalIgnores);
   return (relativeFile) => {
-    const file = globPath(relativeFile);
     const slash = relativeFile.lastIndexOf('/');
-    if (
-      EXTERNAL.test(relativeFile) ||
-      isDirectoryIgnored(slash === -1 ? '' : relativeFile.slice(0, slash)) ||
-      ignored(globalIgnores, file, false)
-    ) {
-      return undefined;
-    }
-    return keyOf(compiled, file);
+    return EXTERNAL.test(relativeFile) ||
+      isDirectoryIgnored(slash === -1 ? '' : relativeFile.slice(0, slash))
+      ? undefined
+      : fileKey(globs.path(relativeFile));
   };
 }

@@ -31,6 +31,8 @@ export const TROUBLESHOOTING_ANCHORS = {
   shardAggregationFails: 'shard-aggregation-fails',
   fixersFail: 'fixers-fail',
   windowsAndWsl: 'windows-and-wsl',
+  noEngineForPlatform: 'no-engine-for-this-platform',
+  engineMissing: 'the-engine-is-missing',
   pythonEnvironment: 'the-python-environment-cannot-be-found',
   pythonToolMissing: 'a-python-tool-is-missing',
   pythonBaseEnvironment: 'the-base-needs-its-own-python-environment',

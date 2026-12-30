@@ -41,7 +41,7 @@ pub fn check(context: &mut Context) {
     let mut candidates = Vec::new();
     let mut handlers = Vec::new();
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some(step) = replacement_of(scopes, node) else {
             continue;
         };

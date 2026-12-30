@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { hash as hashOf } from 'node:crypto';
+import { recordsMetrics } from '../head-policy.mts';
 import type { Finding } from '../values/findings.mts';
 import { fieldOf, optionalText } from '../values/readers.mts';
 import { exceptionHint } from './exceptions.mts';
@@ -53,7 +54,7 @@ export function testsFailOnBase(tests: readonly string[], where = ''): string {
 const HASH_LENGTH = 24;
 
 export function hash(value: unknown): string {
-  return createHash('sha256').update(String(value)).digest('hex').slice(0, HASH_LENGTH);
+  return hashOf('sha256', String(value), 'hex').slice(0, HASH_LENGTH);
 }
 
 const NAME_PART = /[\p{L}_$][\p{L}\p{N}_$]*/gu;
@@ -165,7 +166,7 @@ export function metricFindings({
   symbol,
   line,
 }: MetricInput): Finding[] {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || !recordsMetrics()) {
     return [];
   }
   const lineNumber = positiveInteger(line);

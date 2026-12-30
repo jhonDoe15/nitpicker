@@ -15,7 +15,7 @@ pub fn check(context: &mut Context) {
     };
     let source = context.file.text;
     let mut found = Vec::new();
-    for statement in view.nodes().filter(|node| node.is("ExpressionStatement")) {
+    for statement in view.of_kind("ExpressionStatement") {
         let Some(expression) = statement.node("expression") else {
             continue;
         };

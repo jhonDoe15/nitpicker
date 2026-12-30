@@ -17,7 +17,7 @@ import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 type Mention = { readonly prefix: string | undefined; readonly column: string };
 type Joined = { readonly table: string | undefined; readonly alias: string | undefined };
-export type TableEntry = Joined & { columns: Map<string, string>; helpers: Set<string> };
+type TableEntry = Joined & { columns: Map<string, string>; helpers: Set<string> };
 export type Mentions = { readonly tables: TableEntry[]; readonly acknowledged: boolean };
 
 const JOINS = new Set<string | undefined>([

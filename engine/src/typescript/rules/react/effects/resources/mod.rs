@@ -62,7 +62,7 @@ pub fn check(context: &mut Context) {
     let text = context.file.text;
     let mounts_app = APP_MOUNT.is_match(text);
     let mut found: Vec<(Node, String)> = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(effect) = argument(call, 0).filter(|effect| is_effect_callback(scopes, *effect)) else {
             continue;
         };

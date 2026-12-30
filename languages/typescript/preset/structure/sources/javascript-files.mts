@@ -1,10 +1,9 @@
-import path from 'node:path';
 import type { Finding } from '../../../adapters/static-checks/shared.mts';
 import { MESSAGES, RULE_IDS, messageFields } from '../../../../../shared/policy.mts';
 import { codeExtensionNames } from '../../layout.mts';
 import { exceptionMatcher, exceptionText } from '../../../../../shared/rules/exceptions.mts';
 import { isJavascriptPolicy } from '../../../../javascript/preset/javascript-preset.mts';
-import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import { projectTsconfigs } from '../../modules/tsconfig-files.mts';
 import type { StructureLayout, StructurePolicy } from '../typed/structure-types.mts';
 
@@ -22,11 +21,9 @@ function typescriptName(file: string): string {
 }
 
 function isTypescriptProject(projectRoot: string, layout: StructureLayout): boolean {
-  const files = [
-    ...projectFilesUnder(projectRoot, {
-      skipDirectory: (_absolute, entry) => SKIPPED_FOLDERS.has(entry.name),
-    }),
-  ].map((file) => path.relative(projectRoot, file).split(path.sep).join('/'));
+  const files = projectFilePaths(projectRoot, {
+    skipDirectory: (_absolute, entry) => SKIPPED_FOLDERS.has(entry.name),
+  });
   return projectTsconfigs(projectRoot, files, (file) => layout.isExcluded(file)).length > 0;
 }
 

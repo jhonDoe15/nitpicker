@@ -57,6 +57,12 @@ function byPath([left]: [string, string], [right]: [string, string]): number {
   return left < right ? -1 : 1;
 }
 
+const contentDigests = onceByKey<string>();
+
+function digestOf(content: string): string {
+  return contentDigests(content, () => createHash('sha256').update(content).digest('hex'));
+}
+
 function hashContents(
   contents: ReadonlyMap<string, string>,
   configurationValues: readonly string[],
@@ -65,7 +71,7 @@ function hashContents(
   for (const [relativePath, content] of [...contents].sort(byPath)) {
     hash.update(relativePath);
     hash.update('\0');
-    hash.update(content);
+    hash.update(digestOf(content));
     hash.update('\0');
   }
   for (const configurationValue of [...new Set(configurationValues)].sort()) {

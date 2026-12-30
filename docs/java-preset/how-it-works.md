@@ -193,7 +193,7 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   that is off, missing or fails leaves its notice and starts no SpotBugs.
 - **SpotBugs beside the engine.** With `NITPICKER_SPOTBUGS_JVM` set, SpotBugs starts while
   nitpicker's engine still checks the patterns it has rebuilt, with those patterns left out. When
-  the engine is off, missing, cannot read the JDK or fails, SpotBugs still runs only with those
+  the engine is off, cannot read the JDK or fails, SpotBugs still runs only with those
   patterns left out: the engine's report stays empty and the run carries one notice for it, so no
   second SpotBugs JVM starts. Only when the engine hands the module back (a class file it cannot
   read, or one that does not match its source) does SpotBugs run again, with only nitpicker's

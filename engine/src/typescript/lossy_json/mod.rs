@@ -118,15 +118,16 @@ fn rows(parsed: &ParsedFile) -> Rows {
     rows
 }
 
-pub fn run(args: &[String]) {
+pub fn check() -> Check<String> {
     let concerned = |text: &str| text.contains(".json()") || text.contains("JSON.parse(");
-    each_file(
-        COMMAND,
-        args,
-        Check {
-            considered,
-            concerned,
-            found: |parsed| Some(rows(parsed)),
-        },
-    );
+    Check {
+        command: COMMAND,
+        considered,
+        concerned,
+        found: |file| Some(rows(file.parsed)),
+    }
+}
+
+pub fn run(args: &[String]) {
+    each_file(args, &check());
 }

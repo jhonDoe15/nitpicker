@@ -130,7 +130,7 @@ fn each_log_call(context: &mut Context, rule: &str, visit: &Visit) {
     let text = context.file.text;
     let origins = Origins::of(scopes, view.program());
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let spreads = rule == dropped::RULE
             && call
                 .nodes("arguments")

@@ -20,7 +20,8 @@ import type { PathFinding, RepositoryContext } from '../check-types.mts';
 type RuleName = keyof typeof HYGIENE_RULE_IDS;
 
 export const REPOSITORY_HYGIENE_TOOL = 'repository-hygiene';
-export const PRIVATE_KEY_HEADER = '-----BEGIN [A-Z ]*PRIVATE KEY';
+const PRIVATE_KEY_TEXT = 'PRIVATE KEY';
+export const PRIVATE_KEY_HEADER = `-----BEGIN [A-Z ]*${PRIVATE_KEY_TEXT}`;
 const KEY_BLOCK_START = new RegExp(`${PRIVATE_KEY_HEADER}(?: BLOCK)?-----`, 'gu');
 const KEY_BLOCK_END = '-----END';
 const MAX_KEY_BLOCK_LENGTH = 8192;
@@ -179,11 +180,12 @@ function largeMessage(file: string, size: number): string {
 }
 
 function filesWithPrivateKeys(projectRoot: string): string[] {
-  const result = spawnSync(
-    'git',
-    ['grep', '-l', '-I', '-z', '-E', '-e', PRIVATE_KEY_HEADER, '--'],
-    { cwd: projectRoot, encoding: 'utf8', maxBuffer: MAX_GREP_BYTES, timeout: GIT_TIMEOUT_MS },
-  );
+  const result = spawnSync('git', ['grep', '-l', '-I', '-z', '-F', '-e', PRIVATE_KEY_TEXT, '--'], {
+    cwd: projectRoot,
+    encoding: 'utf8',
+    maxBuffer: MAX_GREP_BYTES,
+    timeout: GIT_TIMEOUT_MS,
+  });
   if (result.error !== undefined || (result.status !== 0 && result.status !== 1)) {
     throw new Error(`git grep failed: ${result.error?.message ?? result.stderr}`);
   }

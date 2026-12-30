@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { readHeadPolicyFile } from '../../../../../../shared/head-policy.mts';
+import { latestOnly } from '../../../../../../shared/values/caching/latest-only.mts';
 import { isIntegrationTestFor } from '../../../layout/end-to-end-tests.mts';
 import {
   timeoutLimits,
@@ -8,14 +9,18 @@ import {
 } from '../../rules/test-runtime/processes/timeouts/timeout-policy.mts';
 import type { EngineRule, FactProject } from '../typed/rule-facts.mts';
 
+const policyOf = latestOnly(
+  (policy: ReturnType<typeof readHeadPolicyFile>) =>
+    timeoutPolicy({ nitpickerTestTimeoutPolicy: policy }),
+  (left, right) => left === right,
+);
+
 function limitsFor(
   filename: string,
   project: FactProject,
   integration: (file: string, policy: Readonly<Record<string, unknown>>) => boolean,
 ): TimeoutLimits {
-  const policy = timeoutPolicy({
-    nitpickerTestTimeoutPolicy: readHeadPolicyFile(project.environment),
-  });
+  const policy = policyOf(readHeadPolicyFile(project.environment));
   const file = path.relative(project.root, filename).replaceAll('\\', '/');
   return timeoutLimits(policy, file, integration(file, policy));
 }

@@ -330,8 +330,9 @@ npm run check
 
 The tests and the self-gate need the engine binary in `engine/target/release/` (or `NITPICKER_ENGINE` set to its
 path), built with the Rust toolchain that `engine/rust-toolchain.toml` names (turning off link-time optimisation, as
-above, builds it several times faster than the release profile does): without it, the steps that run on the engine report
-an engine notice instead of their findings, and the tests that expect those findings fail or skip. Many tests pass
+above, builds it several times faster than the release profile does): without it, nitpicker
+[stops with exit code 2](docs/troubleshooting.md#the-engine-is-missing) before any check, and the tests that expect
+the engine's findings fail or skip. Many tests pass
 their own environment and look only in `engine/bin/<platform>-<arch>/` and `engine/target/release/`, so
 `NITPICKER_ENGINE` or a debug build alone is not enough for them. A test run warns before and after its results when it
 finds no binary there, or one older than a file it was built from (`scripts/test-engine/`). The `engine` workflow
@@ -340,11 +341,14 @@ fails on any compiler warning, such as unused code, and on a file that `cargo fm
 the engine out of `git blame`, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once. The `typescript`
 workflow builds it once per run in its `engine` job. Every workflow that needs the binary gets it from the
 `.github/actions/engine` action, which reuses the stored binary when nothing it is built from changed and otherwise
-builds and stores it. Its key hashes those files, so a file that the engine embeds from another folder must be in that
-list; `scripts/ci/engine-key/engine-key.test.mts` fails when one is missing. The `engine` workflow always compiles. The
-shipped binaries are built with the `dist` profile of `engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses
-because fat LTO takes about three times as long. That workflow compiles each binary twice, the second time with a
-recording of the busy code (see [the engine's speed rules](engine/README.md#speed-rules-for-engine-code)).
+builds and stores it. The full check of `keep-clean` instead takes the engine that the `optimized-engine` workflow
+built from the same sources with a release's optimizations, when there is one yet, and its log says which one it used;
+tests always run on the quick build. The key hashes those files, so a file that the engine embeds from another folder
+must be in that list; `scripts/ci/engine-key/engine-key.test.mts` fails when one is missing. The `engine` workflow
+always compiles. The shipped binaries are built with the `dist` profile of `engine/Cargo.toml` (thin LTO), which
+`engine-binaries.yml` uses because fat LTO takes about three times as long. Its `.github/actions/optimized-engine`
+action, which `optimized-engine` shares, compiles each binary twice, the second time with a recording of the busy code
+(see [the engine's speed rules](engine/README.md#speed-rules-for-engine-code)).
 [Where the time of a run goes](docs/run-time.md) shows which parts of a run are worth speeding up.
 
 `npm run check` first checks the engine for compiler warnings (`cargo check` with the workflow's `-D warnings`),
@@ -387,8 +391,8 @@ not in CI: run it after changing `core/diff/comparison/base-red/`, a test runner
 the Stryker report is read.
 
 The `platforms` workflow runs the CLI on the sample projects in `scripts/platforms/samples.mts` on Linux,
-macOS and Windows, and the TypeScript sample under Deno. It fails when a run's findings differ from the
-Linux run under Node, except for the differences listed in `scripts/platforms/compare-runs.mts`. Its `floors`
+macOS and Windows, and the TypeScript sample on Windows arm64 and under Deno. It fails when a run's findings
+differ from the Linux run under Node, except for the differences listed in `scripts/platforms/compare-runs.mts`. Its `floors`
 job compares the oldest supported Node.js and Gradle with newer ones on Linux.
 Reproduce one sample with `node scripts/platforms/smoke.mts typescript --output reports/platforms/local`
 (add `--runtime deno` for Deno), then compare two such directories with

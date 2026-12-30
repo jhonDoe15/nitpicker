@@ -34,7 +34,7 @@ impl<'s> Scan<'s, '_> {
                 holds,
                 Some(format!("it is only reached when `{}` is {holds}", self.text(test))),
             ));
-            self.after_effects(&known, &self.effects_of(&[Some(test)]))
+            self.after_running_all(&known, &[Some(test)])
         })
     }
 
@@ -59,7 +59,7 @@ impl<'s> Scan<'s, '_> {
                     || (written.member_write && each.reads_members);
                 !is_written
             });
-            found.extend(self.after_effects(&known, &self.effects_of(&run_between(guard.branch, site.node))));
+            found.extend(self.after_running_all(&known, &run_between(guard.branch, site.node)));
         }
         found
     }

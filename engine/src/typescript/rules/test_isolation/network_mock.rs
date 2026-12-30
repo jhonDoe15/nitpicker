@@ -16,8 +16,7 @@ pub fn check(context: &mut Context) {
     }
     let path = context.file.path;
     let found: Vec<(u32, u32)> = view
-        .nodes()
-        .filter(|node| node.is("CallExpression"))
+        .of_kind("CallExpression")
         .filter_map(|call| {
             let callee = call
                 .node("callee")

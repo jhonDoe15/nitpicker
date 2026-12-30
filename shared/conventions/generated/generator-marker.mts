@@ -43,6 +43,8 @@ const GENERATOR_HEADERS = [
     'iu',
   ),
 ];
+const GENERATED = /generated/iu;
+export const GENERATOR_WORDS = { words: ['generated', 'do not edit'], anyCase: true };
 const GENERATOR_ANNOTATION = new RegExp(
   String.raw`^[ \t]*@(?:(?:javax|jakarta)\.annotation\.(?:processing\.)?)?Generated\s*\([\s{]*(?:value\s*=[\s{]*)?"(?:` +
     [
@@ -127,7 +129,10 @@ export function headerLines(text: string): string[] {
 }
 
 export function hasGeneratorHeader(text: string): boolean {
-  return headerLines(text).some((line) => GENERATOR_HEADERS.some((header) => header.test(line)));
+  return (
+    GENERATED.test(text) &&
+    headerLines(text).some((line) => GENERATOR_HEADERS.some((header) => header.test(line)))
+  );
 }
 
 const FOREIGN_ORIGINS = [

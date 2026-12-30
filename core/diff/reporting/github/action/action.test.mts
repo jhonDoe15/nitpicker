@@ -131,7 +131,7 @@ describe('the sample workflow', () => {
     );
     expect([job.needs, job.if]).toEqual(['changes', "needs.changes.outputs.run == 'true'"]);
     expect([job['timeout-minutes'], job.strategy?.matrix.os, job.defaults?.run.shell]).toEqual([
-      30,
+      60,
       ['ubuntu-latest', 'windows-latest'],
       'bash',
     ]);
@@ -151,6 +151,21 @@ describe('the sample workflow', () => {
       'none',
       '${{ steps.pack.outputs.tarball }}',
     ]);
+  });
+
+  it('packs the engine into the tarball of every job, since nitpicker does not run without it', () => {
+    const packing = Object.values(workflow.jobs).filter(({ steps: each }) =>
+      each.some(({ run }) => run?.includes('npm pack') === true),
+    );
+    const packed = packing.filter(({ steps: each }) => {
+      const engine = each.findIndex(({ uses }) => uses === './.github/actions/engine');
+      const copy = each.findIndex(({ run }) => run?.includes('engine/bin/') === true);
+      const pack = each.findIndex(({ run }) => run?.includes('npm pack') === true);
+      return engine !== -1 && engine < copy && copy < pack;
+    });
+
+    expect(packing).toHaveLength(2);
+    expect(packed).toEqual(packing);
   });
 
   it('exercises the inputs a project sets most, across its jobs', () => {
@@ -177,7 +192,7 @@ describe('the sample workflow', () => {
       .flatMap((step) => (step.uses === undefined ? [] : [step.uses]));
 
     expect(
-      used.filter((reference) => reference !== './' && !FULL_VERSION_TAG.test(reference)),
+      used.filter((reference) => !(reference.startsWith('./') || FULL_VERSION_TAG.test(reference))),
     ).toEqual([]);
   });
 });

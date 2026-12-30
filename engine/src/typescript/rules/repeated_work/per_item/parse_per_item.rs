@@ -55,7 +55,7 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let text = context.file.text;
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(repeat) = open_repeat(call) else { continue };
         if !is_outermost(scopes, call) {
             continue;

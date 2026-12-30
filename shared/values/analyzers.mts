@@ -25,6 +25,7 @@ export type ProfiledAnalyzer = {
   readonly createInvocation: (context: unknown) => Invocation;
   readonly dependencies?: readonly string[];
   readonly carriedBy?: string | undefined;
+  readonly carriedIn?: (projectRoot: string) => boolean;
   readonly quick?: true;
 };
 

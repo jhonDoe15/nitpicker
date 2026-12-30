@@ -1,10 +1,12 @@
-import { existsSync } from 'node:fs';
+import { type Dirent, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { filesUnder } from '../filesystem.mts';
+import { isAbsent } from '../filesystem.mts';
+import { appendAll } from '../lists/lists.mts';
+import { relativePath } from '../paths/contained-path.mts';
 import { chainOf } from '../traversal.mts';
 import type { WalkOptions } from './project-files-types.mts';
 
-const REPOSITORY_MARKER = '.git';
+export const REPOSITORY_MARKER = '.git';
 const ROOT_DIRECTORY = '.';
 
 export function hasRepositoryMarker(directory: string): boolean {
@@ -16,6 +18,10 @@ export function inheritedRule(
 ): (directory: string) => boolean {
   const known = new Map<string, boolean>([[ROOT_DIRECTORY, false]]);
   return (directory) => {
+    const answered = known.get(directory);
+    if (answered !== undefined) {
+      return answered;
+    }
     const chain = chainOf(directory, (current: string) =>
       known.has(current) ? undefined : path.posix.dirname(current),
     );
@@ -27,28 +33,79 @@ export function inheritedRule(
 }
 
 export function posixRelative(from: string, to: string): string {
-  return path.relative(from, to).split(path.sep).join('/');
+  return relativePath(from, to).split(path.sep).join('/');
 }
 
 export function posixRelatives(from: string, files: readonly string[]): string[] {
   return files.map((file) => posixRelative(from, file));
 }
 
-export function walkedPaths(
-  root: string,
-  { skipDirectory, registered, includeLinks }: WalkOptions,
-): string[] {
-  const known = registered ?? new Set<string>();
-  const files = filesUnder(root, {
-    ...(includeLinks === true ? { includeLinks } : {}),
-    skipDirectory: (absolute, entry) =>
+type Folder = {
+  readonly absolute: string;
+  readonly relative: string;
+  readonly entries: readonly Dirent[];
+};
+
+function entriesBelow(absolute: string): readonly Dirent[] {
+  try {
+    return readdirSync(absolute, { withFileTypes: true });
+  } catch (error) {
+    if (isAbsent(error)) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/** Whether a folder has a repository of its own, told from its entries, which costs no further look at the disk. */
+export function holdsMarker(absolute: string, entries: readonly Dirent[]): boolean {
+  const marker = entries.find(({ name }) => name === REPOSITORY_MARKER);
+  return marker?.isSymbolicLink() === true ? hasRepositoryMarker(absolute) : marker !== undefined;
+}
+
+function foldersBelow(folder: Folder, { skipDirectory, registered }: WalkOptions): Folder[] {
+  return folder.entries.flatMap((entry) => {
+    const absolute = `${folder.absolute}${entry.name}`;
+    if (
+      !entry.isDirectory() ||
       entry.name === REPOSITORY_MARKER ||
-      (hasRepositoryMarker(absolute) && !known.has(absolute)) ||
-      skipDirectory(absolute, entry),
+      skipDirectory(absolute, entry)
+    ) {
+      return [];
+    }
+    const entries = entriesBelow(absolute);
+    return registered?.has(absolute) === true || !holdsMarker(absolute, entries)
+      ? [
+          {
+            absolute: `${absolute}${path.sep}`,
+            relative: `${folder.relative}${entry.name}/`,
+            entries,
+          },
+        ]
+      : [];
   });
-  return [...files]
-    .filter((file) => path.basename(file) !== REPOSITORY_MARKER)
-    .map((file) => posixRelative(root, file));
+}
+
+/** The files below `root`, a folder's own files before those of its folders. */
+export function walkedPaths(root: string, options: WalkOptions): string[] {
+  const top = path.join(path.resolve(root), path.sep);
+  const folders: Folder[] = [
+    { absolute: top, relative: '', entries: readdirSync(top, { withFileTypes: true }) },
+  ];
+  const files: string[] = [];
+  for (const folder of folders) {
+    const own = folder.entries.filter(
+      (entry) =>
+        entry.name !== REPOSITORY_MARKER &&
+        (entry.isFile() || (options.includeLinks === true && entry.isSymbolicLink())),
+    );
+    appendAll(
+      files,
+      own.map(({ name }) => `${folder.relative}${name}`),
+    );
+    appendAll(folders, foldersBelow(folder, options));
+  }
+  return files;
 }
 
 export function touchesSubmodule(

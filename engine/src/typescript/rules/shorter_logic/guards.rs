@@ -110,15 +110,16 @@ fn pins_for(facts: &[Fact]) -> Option<HashSet<usize>> {
 /// does not guard.
 pub fn guarded_leaves(skeleton: &Skeleton, options: &GuardOptions) -> Option<Guard> {
     let leaves = leaves_of(skeleton);
-    let atoms: HashSet<String> = leaves.iter().map(|leaf| key(&leaf.term)).collect();
     let is_safe = leaves
         .iter()
         .all(|leaf| leaf.term.kind != "literal" && is_side_effect_free(&leaf.term, false) && !may_fail(&leaf.term));
-    let is_value_safe = options.boolean_context
+    let is_value_safe = !is_safe
+        || options.boolean_context
         || leaves
             .iter()
             .all(|leaf| is_boolean_valued(&leaf.term) || (options.is_boolean)(leaf));
-    if !is_safe || !is_value_safe || atoms.len() > MAX_ATOMS || leaves.len() > MAX_LEAVES {
+    let atoms = || leaves.iter().map(|leaf| key(&leaf.term)).collect::<HashSet<String>>();
+    if !is_safe || !is_value_safe || leaves.len() > MAX_LEAVES || atoms().len() > MAX_ATOMS {
         return None;
     }
     let facts: Vec<Fact> = leaves

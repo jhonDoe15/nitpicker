@@ -9,16 +9,21 @@ function parsed(text: string): unknown {
   return value;
 }
 
+type Place = { readonly line: number; readonly column: number };
+type Range = Place & { readonly end: Place };
+
 export type EngineFinding = {
   readonly file: string;
   readonly rule: string;
   readonly line: number;
   readonly column: number;
   readonly message: string;
-  readonly end?: { readonly line: number; readonly column: number };
+  readonly end?: Place;
   readonly conditions?: readonly (readonly [string, string])[];
   /** The fix and suggestion cells as the engine wrote them, for the replay to hand to ESLint. */
   readonly offered?: readonly [unknown, unknown];
+  /** Where a disable directive has to reach, when that is not the reported range. */
+  readonly silencedOver?: Range;
 };
 
 /** The row an engine writes, per file, for a rule it declines to answer; the rule's name is the message. */
@@ -44,9 +49,19 @@ function offeredOf(fix: unknown, suggest: unknown): Pick<EngineFinding, 'offered
     : { offered: [fix, suggest] };
 }
 
+function silencedOverOf(cell: unknown): Pick<EngineFinding, 'silencedOver'> {
+  const [start, end] = listOf(cell).map((place) => listOf(place).map(Number));
+  if (start === undefined || end === undefined) {
+    return {};
+  }
+  const [line = 0, column = 0] = start;
+  const [endLine = 0, endColumn = 0] = end;
+  return { silencedOver: { line, column, end: { line: endLine, column: endColumn } } };
+}
+
 function findingOf(row: unknown): EngineFinding {
-  const [file, rule, line, column, message, endLine, endColumn, conditions, fix, suggest] =
-    listOf(row);
+  const [file, rule, line, column, message, ...details] = listOf(row);
+  const [endLine, endColumn, conditions, fix, suggest, silencedOver] = details;
 
   if (
     typeof file !== 'string' ||
@@ -68,6 +83,7 @@ function findingOf(row: unknown): EngineFinding {
     ...endOf(endLine, endColumn),
     ...conditionsOf(conditions),
     ...offeredOf(fix, suggest),
+    ...silencedOverOf(silencedOver),
   };
 }
 

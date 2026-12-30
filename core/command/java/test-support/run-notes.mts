@@ -1,11 +1,13 @@
 export type RunNotes = 'error-prone' | 'none';
 
 const NO_NOTES: RunNotes = 'none';
-const ENGINE_OFF = 'the engine is off (NITPICKER_ENGINE=off) or has no binary for this platform';
+const ENGINE_OFF = 'the engine is off (NITPICKER_ENGINE=off)';
 const STRUCTURE = 'structure';
+const NEEDS_BASE = 'repository-hygiene';
 const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label: string])[] = [
   ['checkstyle', "nitpicker's Checkstyle checks that run on the engine", 'Checkstyle'],
   ['cpd', 'The copy-paste search', 'PMD CPD'],
+  [NEEDS_BASE, 'The search for new members that fall into a silent default', 'another tool'],
   [
     STRUCTURE,
     'The structure metrics (method size, nesting, complexity and the CRAP check)',
@@ -88,8 +90,8 @@ export function sarifRunNotes(notes: RunNotes): string {
   return entries.length === 0 ? '[]' : ['[', entries.join(',\n'), '          ]'].join('\n');
 }
 
-export function consoleRunNotes(notes: RunNotes): string {
-  const unchecked = ENGINE_STEPS.map(
+export function consoleRunNotes(notes: RunNotes, compared = true): string {
+  const unchecked = ENGINE_STEPS.filter(([tool]) => compared || tool !== NEEDS_BASE).map(
     ([, name]) => `${name.charAt(0).toLowerCase()}${name.slice(1)}`,
   );
   return notes === NO_NOTES ? '' : `Not checked: ${unchecked.join('; ')}, because ${ENGINE_OFF}.\n`;

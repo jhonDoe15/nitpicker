@@ -207,8 +207,7 @@ pub fn check(context: &mut Context) {
         text: context.file.text,
     };
     let found: Vec<Node> = view
-        .nodes()
-        .filter(|node| node.is("CallExpression"))
+        .of_kind("CallExpression")
         .filter(|node| {
             let argument = node.list("arguments").first().copied().flatten();
             argument.is_some_and(|argument| {

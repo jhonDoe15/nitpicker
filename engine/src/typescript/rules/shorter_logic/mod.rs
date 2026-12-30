@@ -133,7 +133,7 @@ fn ranged(built: &Built) -> Term {
 
 fn check_top(top: Node, scan: &Scan, types: Option<&RefCell<Types>>, comments: &[(u32, u32)]) -> Option<Report> {
     let source = scan.file.text;
-    let term = ranged(&scan.condition_term(top));
+    let term = ranged(&scan.condition(top).built);
     let text = |part: &Term| {
         let (start, end) = part.range.unwrap_or((0, 0));
         flat(&source[start as usize..end as usize])

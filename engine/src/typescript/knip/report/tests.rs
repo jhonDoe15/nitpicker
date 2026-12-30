@@ -1,4 +1,4 @@
-use super::reports;
+use super::{reports, with_loaded};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
@@ -8,6 +8,7 @@ const MANIFEST: (&str, &str) = (
 );
 
 fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    crate::typescript::knip::forget();
     let dir = std::env::temp_dir().join(format!("knip-report-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (file, text) in [MANIFEST].iter().chain(files) {
@@ -21,7 +22,7 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
 
 fn answer(name: &str, configs: &[Value], files: &[(&str, &str)]) -> Value {
     let dir = workspace(name, files);
-    let found = reports(&dir, configs);
+    let found = reports(&dir, configs, &json!({}));
     std::fs::remove_dir_all(&dir).expect("clean");
     found
 }
@@ -243,7 +244,7 @@ fn settings_this_port_does_not_read_go_back() {
         (json!({ "workspaces": {} }), "config workspaces"),
         (json!({ "entry": { "a": 1 } }), "config entry"),
         (json!({ "ignoreDependencies": "a" }), "config ignoreDependencies"),
-        (json!({ "ignoreWorkspaces": ["tools/gen"] }), "config ignoreWorkspaces"),
+        (json!({ "ignoreWorkspaces": ["!tools/gen"] }), "config ignoreWorkspaces"),
         (json!({ "syncCompilers": {} }), "config syncCompilers"),
         (json!({ "includeEntryExports": "yes" }), "config includeEntryExports"),
         (json!({ "rules": { "files": "loud" } }), "config rules"),
@@ -290,34 +291,63 @@ fn reports_this_port_does_not_write_go_back() {
     }
 }
 
+// knip compares the tree, so blanks and comments inside a call change nothing; an optional call is another node.
 #[test]
-fn calls_that_name_files_go_back_however_they_are_written() {
-    let worker = "import { Worker } from 'worker_threads';\nimport path from 'path';\n\
-new Worker<any>(path.join(__dirname, './b.ts'));\n";
-    let sources = [
-        "require?.resolve('./b');\n",
-        "require/* c */.resolve('./b');\n",
-        "import.meta?.resolve('./b');\n",
-        "import.meta./* c */resolve('./b');\n",
-        "import.meta?.glob('./*.ts');\n",
-        "new URL/**/('./b.ts', import.meta.url);\n",
-        worker,
+fn calls_name_entries_however_they_are_written() {
+    let cases = [
+        ("require/* c */.resolve('./b');\n", true),
+        ("import.meta./* c */resolve('./b.ts');\n", true),
+        ("new URL/**/('./b.ts', import.meta.url);\n", true),
+        ("new URL('./b.ts', base);\n", false),
+        (
+            "import { register } from 'node:module';\nregister('./b.ts', import.meta.url);\n",
+            true,
+        ),
+        ("register('./b.ts', import.meta.url);\n", false),
     ];
-    for (index, source) in sources.into_iter().enumerate() {
-        let found = reason(
-            &format!("call-{index}"),
-            json!({}),
-            &[("src/index.ts", source), ("src/b.ts", B)],
-        );
-        assert!(found.contains("that names a file in"), "{source}: {found}");
+    for (index, (source, is_entry)) in cases.into_iter().enumerate() {
+        let found = issues(&format!("call-{index}"), &[("src/index.ts", source), ("src/b.ts", B)]);
+        assert_eq!(found.is_empty(), is_entry, "{source}: {found:?}");
     }
-    let outside = [
-        ("src/index.ts", "import '../lib/a';\n"),
-        ("lib/a.ts", sources[0]),
-        ("src/b.ts", B),
+}
+
+// Only the plugins of the bundlers read these, and what they match is not ported.
+#[test]
+fn a_glob_import_of_a_bundler_goes_back() {
+    let files = [
+        ("package.json", r#"{"name":"fixture","devDependencies":{"vite":"7"}}"#),
+        ("src/index.ts", "import.meta.glob('./*.ts');\n"),
     ];
-    let project = json!({ "project": ["src/**/*.ts"] });
-    assert!(reason("call-outside", project, &outside).starts_with("modules named by"));
+    assert!(reason("glob", json!({}), &files).contains("glob"));
+}
+
+// The files of a package that knip leaves out belong to nobody; one whose folder starts with a single letter too.
+#[test]
+fn ignored_packages_keep_their_files_out() {
+    let files = [
+        ("src/index.ts", ""),
+        ("tools/gen/a.ts", B),
+        ("e/gen/a.ts", B),
+        ("tools/b.ts", B),
+    ];
+    let config = json!({ "ignoreWorkspaces": ["tools/gen", "e/gen/**"] });
+    let found = answer("packages", &[config], &files);
+    assert_eq!(lines(&found["reports"][0]), ["tools/b.ts files tools/b.ts"]);
+}
+
+// A config that is code waits for its value, and nothing else is read before it is there.
+#[test]
+fn a_config_that_is_code_waits_for_its_value() {
+    let files = [
+        ("package.json", r#"{"name":"fixture","devDependencies":{"vitest":"4"}}"#),
+        ("vitest.config.ts", "export default {};\n"),
+        ("src/index.ts", ""),
+    ];
+    let found = answer("values", &[json!({})], &files);
+    assert_eq!(
+        found,
+        json!({ "handBack": ["value of vitest.config.ts"], "configs": ["vitest.config.ts"] })
+    );
 }
 
 #[test]
@@ -328,4 +358,33 @@ fn an_import_of_a_file_without_a_name_goes_back() {
         ("src/b.ts", B),
     ];
     assert!(reason("nameless", json!({}), &files).starts_with("a file without a name"));
+}
+
+// `runsWithLoadedFiles` of the dead-code check: a loader that is used makes entries of what it loads, and so on.
+#[test]
+fn the_files_of_used_loaders_are_entries() {
+    let loaders = json!([
+        { "by": "src/index.ts", "entries": ["src/jobs/*.ts"] },
+        { "by": "src/jobs/clean.ts", "entries": ["src/steps/*.ts"] },
+        { "by": "src/spare.ts", "entries": ["src/other/*.ts"] },
+    ]);
+    let files = [
+        ("src/index.ts", "console.info(1);\n"),
+        ("src/jobs/clean.ts", "import './shared';\n"),
+        ("src/jobs/shared.ts", ""),
+        ("src/steps/first.ts", ""),
+        ("src/spare.ts", ""),
+        ("src/other/lost.ts", ""),
+    ];
+    let config = json!({ "project": ["src/**/*.ts"] });
+    let dir = workspace("loaded", &files);
+    let found = with_loaded(&dir, &config, &json!({}), &loaders);
+    let without = with_loaded(&dir, &config, &json!({}), &json!([]));
+    std::fs::remove_dir_all(&dir).expect("clean");
+    assert_eq!(
+        lines(&found["reports"][0]),
+        ["src/other/lost.ts files src/other/lost.ts", "src/spare.ts files src/spare.ts"]
+    );
+    assert_eq!(found["loaded"], json!(["src/index.ts", "src/jobs/clean.ts"]));
+    assert_eq!(lines(&without["reports"][0]).len(), 5);
 }

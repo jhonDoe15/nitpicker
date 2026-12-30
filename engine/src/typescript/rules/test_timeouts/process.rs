@@ -92,7 +92,7 @@ fn report_missing(context: &mut Context) {
     };
     let bindings = module_bindings(view.program(), &CHILD_PROCESS);
     let mut found: Vec<(Node, String, Fixes)> = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(method) = call.node("callee").and_then(|callee| method_of(env, callee, &bindings)) else {
             continue;
         };

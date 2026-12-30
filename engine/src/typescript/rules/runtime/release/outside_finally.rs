@@ -29,7 +29,7 @@ fn finding_at(body: &[Node], index: usize) -> Option<(u32, u32, String, String)>
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let mut found = Vec::new();
-    for block in view.nodes().filter(|node| node.is("BlockStatement")) {
+    for block in view.of_kind("BlockStatement") {
         let body = block.nodes("body");
         found.extend((0..body.len()).filter_map(|index| finding_at(&body, index)));
     }

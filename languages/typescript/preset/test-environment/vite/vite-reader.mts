@@ -1,6 +1,6 @@
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { messageOf } from '../../../../../shared/values/readers.mts';
-import { readConfigInChild } from '../read-environment.mts';
+import { readConfigInChild, startConfigRead } from '../read-environment.mts';
 import { loadInChild, loaderScript } from '../../project-configs/config-module.mts';
 import type { ConfigOutcome } from '../typed/environment-types.mts';
 
@@ -34,6 +34,11 @@ function outcomeOf(load: () => unknown): ConfigOutcome {
   } catch (error) {
     return { failure: messageOf(error) };
   }
+}
+
+/** Starts the read that `readViteConfig` of the same request waits for. */
+export function startViteConfig(request: ViteRequest): void {
+  startConfigRead(request);
 }
 
 export function readViteConfig({

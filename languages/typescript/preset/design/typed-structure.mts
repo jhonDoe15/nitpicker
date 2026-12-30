@@ -1,4 +1,5 @@
 import type { Finding } from '../../../../shared/values/findings.mts';
+import { withFrozenProject } from '../../../../shared/project-files/scope/frozen-checks.mts';
 import { messageOf } from '../../../../shared/values/readers.mts';
 import { runTypedCheckParts } from '../../adapters/typed-engine/typed-checks.mts';
 import type { TypedPlan } from '../unused-api/engine/typed-plans.mts';
@@ -37,6 +38,10 @@ function isFailed<T>(outcome: Outcome<T>): outcome is Failed {
 export function analyzeTypedStructure(
   request: Request,
 ): Readonly<Record<string, Outcome<Finding[]>>> {
+  return withFrozenProject(() => typedStructure(request));
+}
+
+function typedStructure(request: Request): Readonly<Record<string, Outcome<Finding[]>>> {
   const plans = withSharedInputs(() =>
     ANALYSES.map(([rule, plan]) => ({
       rule,

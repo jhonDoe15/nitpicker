@@ -1,26 +1,27 @@
 //! The function that a name exported by a module stands for, also through other modules.
+mod places;
+
 use super::paths::module::{DEFAULT, Function, Module, WHOLE, is_named, key_name, required};
 use super::paths::shape::property;
-use super::read_module;
-use crate::typescript::resolve::Modules;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
     AssignmentTarget, BindingPattern, Class, ClassElement, Declaration, ExportDefaultDeclarationKind, Expression,
     Statement,
 };
 use oxc_semantic::{NodeId, SymbolId};
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::path::PathBuf;
 
-const MAX_MODULES: usize = 8;
+pub use places::Exports;
+
 /// How many names of one module may stand between a call and the function.
 const MAX_STEPS: usize = 16;
 
 /// A function of the project: its file, and where it starts there.
 pub type Place = (PathBuf, u32);
 
-enum Origin {
+/// What a value of a module stands for, as far as that module says.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub enum Origin {
     Here(u32),
     /// The modules that may export the name, what it is called there, and the method of it.
     Elsewhere(Vec<(String, String)>, Option<String>),
@@ -72,6 +73,11 @@ fn method(module: &Module, class: &Class, member: &str, left: usize) -> Option<O
     });
     own.map(Origin::Here)
         .or_else(|| origin_within(module, &class.heritage.as_ref()?.expression, Some(member), left))
+}
+
+/// What a value of the module, or its method `member`, stands for.
+pub fn origin_of(module: &Module, value: &Expression, member: Option<&str>) -> Option<Origin> {
+    origin_within(module, value, member, MAX_STEPS)
 }
 
 fn origin_within(module: &Module, value: &Expression, member: Option<&str>, left: usize) -> Option<Origin> {
@@ -199,63 +205,14 @@ fn origin(module: &Module, name: &str, member: Option<&str>) -> Option<Origin> {
     (!stars.is_empty()).then(|| Origin::Elsewhere(stars, member.map(String::from)))
 }
 
-fn exported(file: &Path, name: &str, member: Option<&str>, left: usize) -> Option<Place> {
-    let is_whole = name == WHOLE;
-    let found = read_module(file, |module| {
-        let direct = || origin(module, if is_whole { DEFAULT } else { name }, member);
-        let of_module = || origin(module, member?, None);
-        match name {
-            WHOLE => of_module().or_else(direct),
-            DEFAULT => direct().or_else(of_module),
-            _ => direct(),
-        }
-    })?;
-    match found? {
-        Origin::Here(start) => Some((file.to_path_buf(), start)),
-        Origin::Elsewhere(sources, member) => {
-            let left = left.checked_sub(1)?;
-            sources
-                .iter()
-                .find_map(|(source, name)| followed(source, name, member.as_deref(), file, left))
-        }
-    }
-}
-
-fn followed(source: &str, name: &str, member: Option<&str>, containing: &Path, left: usize) -> Option<Place> {
-    exported(&Modules::shared().followed(source, containing)?, name, member, left)
-}
-
-/// A name that a module exports, and the method of it.
-type Asked = (PathBuf, String, Option<String>);
-
-/// The functions that names of other modules were found to stand for, so that each module is read once for a name.
-#[derive(Default)]
-pub struct Exports {
-    known: Mutex<HashMap<Asked, Option<Place>>>,
-}
-
-impl Exports {
-    fn found(&self, source: &str, name: &str, member: Option<&str>, containing: &Path) -> Option<Place> {
-        let file = Modules::shared().followed(source, containing)?;
-        let asked = (file, name.to_string(), member.map(String::from));
-        let known = self.known.lock().ok().and_then(|known| known.get(&asked).cloned());
-        known.unwrap_or_else(|| {
-            let found = exported(&asked.0, name, member, MAX_MODULES);
-            if let Ok(mut known) = self.known.lock() {
-                known.insert(asked, found.clone());
-            }
-            found
-        })
-    }
-
-    /// The function that a value of the module, or its method `member`, stands for, also through other modules.
-    pub fn function_of(&self, module: &Module, value: &Expression, member: Option<&str>) -> Option<Place> {
-        match origin_within(module, value, member, MAX_STEPS)? {
-            Origin::Here(start) => Some((module.file.clone(), start)),
-            Origin::Elsewhere(sources, member) => sources
-                .iter()
-                .find_map(|(source, name)| self.found(source, name, member.as_deref(), &module.file)),
-        }
+/// What a module exports under a name, or its method `member`, stands for. `*` names the whole module.
+fn exported(module: &Module, name: &str, member: Option<&str>) -> Option<Origin> {
+    let direct = || origin(module, if name == WHOLE { DEFAULT } else { name }, member);
+    let of_module = || origin(module, member?, None);
+    match name {
+        WHOLE => of_module().or_else(direct),
+        DEFAULT => direct().or_else(of_module),
+        _ => direct(),
     }
 }
 

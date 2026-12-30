@@ -136,7 +136,7 @@ fn is_unchecked(scopes: &Scopes, path: &[Run]) -> bool {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found: Vec<Late> = Vec::new();
-    for attribute in view.nodes().filter(|node| node.is("JSXAttribute")) {
+    for attribute in view.of_kind("JSXAttribute") {
         let handler = text_handler(attribute).and_then(|expression| function_behind(scopes, expression));
         let Some(handler) = handler else { continue };
         for path in runs_of(scopes, handler) {

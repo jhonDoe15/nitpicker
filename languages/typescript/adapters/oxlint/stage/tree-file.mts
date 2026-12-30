@@ -1,12 +1,7 @@
-import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
-import { seedRepositoryTree } from '../../../../../shared/project-files/project-files.mts';
+import { seedUnlistedTree } from '../../../../../shared/project-files/project-files.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
-import {
-  trackTemporaryPath,
-  untrackTemporaryPath,
-} from '../../../../../core/tooling/temporary-files.mts';
+import { inTemporaryFolder } from '../../../../../core/tooling/temporary-files.mts';
 
 type SeededStage = {
   readonly stage: string;
@@ -16,7 +11,7 @@ type SeededStage = {
 
 export function stageTreeSeed(
   { stage, configs, treeFile }: SeededStage,
-  seed: typeof seedRepositoryTree = seedRepositoryTree,
+  seed: typeof seedUnlistedTree = seedUnlistedTree,
 ): Environment {
   return configs.some(({ loadsPlugins }) => loadsPlugins) ? seed(stage, treeFile) : {};
 }
@@ -24,12 +19,7 @@ export function stageTreeSeed(
 export async function withTreeFile<Result>(
   run: (treeFile: string) => Promise<Result>,
 ): Promise<Result> {
-  const treeRoot = await mkdtemp(path.join(runTemporaryFolder(), 'nitpicker-oxlint-tree-'));
-  trackTemporaryPath(treeRoot);
-  try {
-    return await run(path.join(treeRoot, 'tree.json'));
-  } finally {
-    await rm(treeRoot, { recursive: true, force: true });
-    untrackTemporaryPath(treeRoot);
-  }
+  return await inTemporaryFolder('nitpicker-oxlint-tree-', (folder) =>
+    run(path.join(folder, 'tree.json')),
+  );
 }

@@ -16,6 +16,18 @@ pub struct Globber {
     gitignores: Gitignores,
 }
 
+/// knip's `_syncGlob`: `patterns`, a negated one leaving out what it matches, without names that start with a dot and
+/// whatever the gitignore files say.
+pub fn sync_glob(cwd: &str, patterns: &[String]) -> Option<Vec<String>> {
+    crawl::glob(cwd, patterns, &[], false)
+}
+
+/// Forgets the folders read so far.
+#[cfg(test)]
+pub fn forget() {
+    crawl::forget();
+}
+
 impl Globber {
     /// For the workspace `cwd`, an absolute real path; `None` when its gitignore files cannot be read exactly.
     pub fn new(cwd: &str) -> Option<Globber> {
@@ -56,7 +68,7 @@ impl Globber {
             GLOBAL_IGNORES.iter().map(ToString::to_string).collect()
         };
         ignore.extend(negated.iter().map(|pattern| pattern[1..].to_string()));
-        let mut paths = crawl::glob(&self.cwd, &positive, &ignore)?;
+        let mut paths = crawl::glob(&self.cwd, &positive, &ignore, true)?;
         if gitignore && self.gitignores.reconciles() {
             let mut kept = Vec::new();
             for path in paths {

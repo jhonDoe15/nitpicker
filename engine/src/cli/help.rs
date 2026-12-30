@@ -50,11 +50,15 @@ nitpicker-engine [java] <folder or file>... [flags]
     public("typescript-lint", "TypeScript and JavaScript rules on listed files", "\
 nitpicker-engine typescript-lint --files <list> [flags]
   --files <list>              one line per file: path, tab, reported path, tab, key=value settings
+  --settings <list>           settings that files share, one per line; `#<n>` in the list of files is line n, from 0
   --rules <name,...>          rules to run (`list-rules --language typescript`), custom/<id>
+                              the setting `rules=<name,...>` of a file names those of them that are on there
   --custom-rules <path>       custom rule file or folder (repeatable)
   --compiler <tsc> --project <tsconfig.json>   run the rules that need types
   --server <address>          run them on the run's shared compiler server when one listens there
   --typed-sessions <n>        without that server, share the files out between up to n compilers (default 1)
+  --type-check <job> --type-check-out <file>   answer a type check job on those compilers too
+  --rest-on-stdin             last argument: open the project now, and read the other arguments from stdin, one per line
   --testing-library-utils-module <suffix>  --testing-library-scope  --end-to-end-root <folder>
   --testing-library-upstream
   --format json|sarif         the findings report (default) or SARIF 2.1.0
@@ -91,7 +95,7 @@ nitpicker-engine tree [--language typescript|javascript|java|rust] [--plugin-vie
     public("typescript-structure", "function and class metrics of listed TypeScript files", "\
 nitpicker-engine typescript-structure --files <list> [--out <file>]"),
     public("typescript-reuse", "definitions, imports and exports per listed file, as JSON lines", "\
-nitpicker-engine typescript-reuse --files <list> [--out <file>]"),
+nitpicker-engine typescript-reuse --files <list> [--without-units | --compact] [--out <file>]"),
     public("typescript-imports", "the modules each listed file names and the files they resolve to", "\
 nitpicker-engine typescript-imports --files <list> [--out <file>]"),
     public("typescript-import-extract", "dependency-cruiser's extraction of the listed files", "\
@@ -100,6 +104,15 @@ nitpicker-engine typescript-import-extract --files <list> [--out <file>] [--exte
 nitpicker-engine typescript-import-scan --files <list> [--out <file>]"),
     public("typescript-sibling-files", "the files of other workspace packages a package's program takes in", "\
 nitpicker-engine typescript-sibling-files --request <file> [--out <file>]"),
+    internal("typescript-import-graph", "the import graph of a project and the places that break its rules", "\
+nitpicker-engine typescript-import-graph < <request>
+Reads a request from the first line of stdin and writes the report as the last line of stdout. A line with questions
+before it wants a line with as many answers on stdin."),
+    internal("typescript-runner", "a TypeScript runner of nitpicker: its whole report on a project", "\
+nitpicker-engine typescript-runner --request <file> --out <file>
+  {runner, analyzer, projectRoot, liveProjectRoot, policy: <file>, files: <file>, facts: {...}}: `policy` is the
+  project's resolved policy, `files` lists the files of the project and of each source and test root, `null` for a
+  root that does not exist, and `facts` holds what only Node can work out"),
     public("typescript-typed", "checks that need the TypeScript 7 compiler's types", "\
 nitpicker-engine typescript-typed --compiler <tsc> --project <tsconfig.json> --checks <name,...>
   --all-reads  --input <check>=<file>  --out <file>  --server <address>"),
@@ -136,7 +149,7 @@ nitpicker-engine java-class-edges --out <file> <class folder>...
   exit status 3 leaves the graph to jdeps (a class file the engine cannot read, a folder that does not exist)"),
     internal("call-sites", "what every caller does around each call, and which library members are called", "\
 nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
-  [--tests <list>] [--entries <list>]
+  [--tests <list>] [--entries <list>] [--rules-only]
   typescript: [--packages <file>] [--callers <list>]
   java: [--published <list>] [--other <list>] [--library <prefixes>] [--classpath <entries>] [--module-path <entries>]
         [--release <n>] [--source <n>] [--lombok]
@@ -186,6 +199,8 @@ nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --f
 nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <list>"),
     internal("unrounded-cents", "prices turned into cents without rounding", "\
 nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>"),
+    internal("script-checks", "several of the checks that read one script at a time, in one run", "\
+nitpicker-engine script-checks --rules <rule,rule> --out <file> --project <folder> --files <list>"),
     internal("payment-amount-from-request", "payments whose amount the caller of a route sets", "\
 nitpicker-engine payment-amount-from-request --out <file> --project <folder> --files <list>"),
     internal("request-without-route", "requests to an own route that does not exist or refuses the method", "\
@@ -207,16 +222,22 @@ nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--
 [--release <n>]"),
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
-    internal("typescript-gather-sources", "walk folders for nitpicker's TypeScript file list", "\
-nitpicker-engine typescript-gather-sources --request <file> --out <file>"),
+    internal("typescript-functions", "the functions that may be copies or repeat a branch, as JSON lines", "\
+nitpicker-engine typescript-functions --in <file> --out <file>"),
+    internal("typescript-renamed", "copies of files with their names and values blanked, for the copy detector", "\
+nitpicker-engine typescript-renamed --files <list> --tree <folder> [--drop-rows] [--copies <tokens>] [--out <file>]"),
+    internal("typescript-convention-evidence", "what source files say about a project's conventions", "\
+nitpicker-engine typescript-convention-evidence --requests <file> [--out <file>]"),
     internal("typescript-knip-report", "knip's report of a workspace, one per knip config", "\
-nitpicker-engine typescript-knip-report --dir <workspace> --config <file>..."),
+nitpicker-engine typescript-knip-report --dir <workspace> --config <file>... [--loaded <file>] [--values <file>]"),
     internal("typescript-loaded-folders", "the files that production code loads by a path it makes", "\
 nitpicker-engine typescript-loaded-folders --out <file> --project <folder> --files <list>"),
     internal("typescript-loaded-packages", "the packages that code loads by a name it makes", "\
 nitpicker-engine typescript-loaded-packages --out <file> --project <folder> --files <list>"),
     internal("typescript-typed-serve", "answer typescript-typed calls on one compiler server, one JSON line each", "\
 nitpicker-engine typescript-typed-serve < calls"),
+    internal("files-with-words", "which files of a project hold one of several words", "\
+nitpicker-engine files-with-words --request <file> [--out <file>]"),
     internal("near-duplicate-search", "nitpicker's near-duplicate search", "\
 nitpicker-engine near-duplicate-search --in <file> --out <file>"),
     internal("logic-decide", "answer shared/logic questions with the engine solver, one JSON line each", "\

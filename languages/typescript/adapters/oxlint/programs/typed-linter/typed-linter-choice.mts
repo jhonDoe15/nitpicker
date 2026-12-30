@@ -1,4 +1,5 @@
 import { PACKAGE_ROOT } from '../../../../../../core/tooling/tool-resolution.mts';
+import { readHeadPolicyFile } from '../../../../../../shared/head-policy.mts';
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import {
@@ -34,6 +35,21 @@ export function typedLinterOf(
     return { ...linter, byDefault };
   }
   return byDefault ? PLAIN_TSGOLINT : linter;
+}
+
+/**
+ * The linter of one type-aware pass. Without the engine's filter for the deprecated keys of other union members, only
+ * a config that names the linter inside tsrs gets it.
+ */
+export function passLinterOf({
+  environment,
+  unfilteredKeys,
+}: {
+  readonly environment: Environment;
+  readonly unfilteredKeys: boolean;
+}): TypedLinter {
+  const linter = typedLinterOf(readHeadPolicyFile(environment), environment);
+  return linter.name === TSRS && linter.byDefault && unfilteredKeys ? PLAIN_TSGOLINT : linter;
 }
 
 function startableLinter(environment: Environment, platform: string) {

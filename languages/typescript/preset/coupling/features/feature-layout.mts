@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { memoized } from '../../../../../shared/values/caching/memoized.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { isInsideRoot, relativeToRoot, underRoot } from '../../layout/source-root/root-paths.mts';
 import type { RoleLayout, RoleOf } from '../../../../../shared/rules/features/typed/role-types.mts';
@@ -33,12 +34,15 @@ const MAIN_FOLDER = 'main';
 const COMPOSITION_ROOT_FOLDER = /^composition-root\//u;
 const COMPOSITION_ROOT_FILE = /^composition-root\.[cm]?[jt]sx?$/u;
 
-function sharedFolderOf(file: string, sharedRoots: readonly Matcher[]): string | undefined {
+function sharedFolderOf(
+  file: string,
+  isSharedRoot: (folder: string) => boolean,
+): string | undefined {
   const parts = file.split('/');
   return parts
     .slice(1)
     .map((_, index) => parts.slice(0, index + 1).join('/'))
-    .find((folder) => sharedRoots.some((root) => root.test(folder)));
+    .find(isSharedRoot);
 }
 
 function placeUnder(root: string, file: string): Place {
@@ -67,12 +71,13 @@ export function stabilityUnits({
   readonly roleOf: RoleOf;
 }): { groupOf: (file: string) => string; roleOf: RoleOf; groupNoun: string } {
   const main = underRoot(sourceRoot, MAIN_FOLDER);
-  function placeOf(file: string): Place {
+  const isSharedRoot = memoized((folder: string) => sharedRoots.some((root) => root.test(folder)));
+  const placeOf = memoized((file: string): Place => {
     const role = roleOf(file);
     if (role.kind === 'feature' && role.directory !== undefined) {
       return { group: featureGroup(file, role.directory), wiring: false };
     }
-    const shared = sharedFolderOf(file, sharedRoots);
+    const shared = sharedFolderOf(file, isSharedRoot);
     if (shared !== undefined) {
       return { group: shared, wiring: false };
     }
@@ -80,7 +85,7 @@ export function stabilityUnits({
     return root === undefined
       ? { group: file.slice(0, file.lastIndexOf('/')), wiring: false }
       : placeUnder(root, file);
-  }
+  });
   return {
     groupOf: (file) => placeOf(file).group,
     roleOf: (file) => (placeOf(file).wiring ? { kind: 'wiring' } : roleOf(file)),

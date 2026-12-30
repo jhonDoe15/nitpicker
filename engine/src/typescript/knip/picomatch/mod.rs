@@ -12,9 +12,9 @@ mod tests;
 
 use crate::typescript::js_regex::{JsRegex, is_valid};
 pub use parse::js_trim;
-use std::cell::{OnceCell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Options {
@@ -54,7 +54,7 @@ pub fn make_re(glob: &str, opts: Options) -> Option<String> {
 /// One glob as picomatch's matcher reads it: a path equal to the glob matches,
 /// otherwise the regular expression decides.
 #[derive(Clone)]
-pub struct Matcher(Rc<Compiled>);
+pub struct Matcher(Arc<Compiled>);
 
 struct Compiled {
     glob: String,
@@ -63,7 +63,7 @@ struct Compiled {
 
 enum Expression {
     /// With the source, for the paths that `Quick` leaves to the JavaScript matcher.
-    Quick(quick::Quick, String, OnceCell<Option<JsRegex>>),
+    Quick(quick::Quick, String, OnceLock<Option<JsRegex>>),
     Full(JsRegex),
     /// `new RegExp` rejects the source, which picomatch takes for an expression that matches nothing.
     Invalid,
@@ -72,7 +72,7 @@ enum Expression {
 impl Expression {
     fn new(source: String) -> Option<Expression> {
         if let Some(quick) = quick::Quick::new(&source) {
-            return Some(Expression::Quick(quick, source, OnceCell::new()));
+            return Some(Expression::Quick(quick, source, OnceLock::new()));
         }
         if is_valid(&source, "") {
             JsRegex::new(&source, "").map(Expression::Full)
@@ -106,7 +106,7 @@ impl Matcher {
         }
         let regex = make_re(glob, opts).and_then(Expression::new);
         let matcher = regex.map(|regex| {
-            Matcher(Rc::new(Compiled {
+            Matcher(Arc::new(Compiled {
                 glob: glob.to_string(),
                 regex,
             }))

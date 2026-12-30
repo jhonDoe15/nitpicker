@@ -12,8 +12,9 @@ import {
 } from './matchers/rule-patterns.mts';
 import {
   type RuleSet,
+  dependencyValidation,
+  rulesByUse,
   rulesOf,
-  validateDependency,
   validateModule,
 } from './matchers/validations.mts';
 
@@ -25,18 +26,22 @@ type Environment = Readonly<Record<string, string | undefined>>;
 
 const DERIVED_ON_INPUT = ['instability', 'reaches', 'reachable'];
 
+function isObject(value: unknown): value is Fields {
+  return typeof value === 'object' && value !== null;
+}
+
 function hasRule(ruleSet: RuleSet | undefined, test: (rule: Rule) => boolean): boolean {
   return [...rulesOf(ruleSet?.forbidden), ...rulesOf(ruleSet?.allowed)].some(test);
 }
 
-function dependenciesOf(module: Fields): Fields[] {
-  return listOf(module['dependencies']).map((dependency) => {
-    if (typeof dependency !== 'object' || dependency === null) {
-      throw new TypeError(`Dependency of ${String(module['source'])} is not an object`);
-    }
+function dependenciesOf(module: Fields): readonly Fields[] {
+  const dependencies = listOf(module['dependencies']);
 
-    return Object.fromEntries(Object.entries(dependency));
-  });
+  if (!dependencies.every(isObject)) {
+    throw new TypeError(`Dependency of ${String(module['source'])} is not an object`);
+  }
+
+  return dependencies;
 }
 
 function deriveCycles(modules: readonly Fields[], options: Options, index: GraphIndex): Fields[] {
@@ -130,14 +135,21 @@ function addValidations(
     }));
   }
 
-  return modules.map((module) => ({
-    ...module,
-    ...validateModule(patterns, ruleSet, module),
-    dependencies: dependenciesOf(module).map((dependency) => ({
-      ...dependency,
-      ...validateDependency(patterns, ruleSet, { from: module, to: dependency }),
-    })),
-  }));
+  ruleSet.forbidden ||= [];
+  const rules = rulesByUse(ruleSet);
+
+  return modules.map((module) => {
+    const validated = dependencyValidation(patterns, rules, module);
+
+    return {
+      ...module,
+      ...validateModule(patterns, rules, module),
+      dependencies: dependenciesOf(module).map((dependency) => ({
+        ...dependency,
+        ...validated(dependency),
+      })),
+    };
+  });
 }
 
 export function analyzesLikeEngine(options: Options, environment: Environment): boolean {

@@ -3,7 +3,7 @@ use super::Verdict;
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
 use crate::typescript::rules::logic_terms::{Term, key};
 
-const MAX_ROWS: u128 = 4096;
+const MAX_ROWS: usize = 4096;
 
 enum Test {
     Constant(bool),
@@ -145,12 +145,12 @@ impl Test {
     }
 }
 
-fn picks_of(sizes: &[usize], row: u128) -> Vec<usize> {
+fn picks_of(sizes: &[usize], row: usize) -> Vec<usize> {
     let mut rest = row;
     let mut picks = Vec::with_capacity(sizes.len());
     for size in sizes {
-        picks.push((rest % *size as u128) as usize);
-        rest /= *size as u128;
+        picks.push(rest % *size);
+        rest /= *size;
     }
     picks
 }
@@ -164,8 +164,8 @@ pub fn decide_by_truth_table(conditions: &[Term], query: &Term) -> Option<Verdic
         .collect::<Option<Vec<Test>>>()?;
     let asked = table.compiled(query)?;
     let sizes = table.sizes();
-    let rows = sizes.iter().try_fold(1u128, |rows, size| {
-        rows.checked_mul(*size as u128).filter(|rows| *rows <= MAX_ROWS)
+    let rows = sizes.iter().try_fold(1usize, |rows, size| {
+        rows.checked_mul(*size).filter(|rows| *rows <= MAX_ROWS)
     })?;
     let (mut can_hold, mut can_fail) = (false, false);
     for row in 0..rows {

@@ -44,7 +44,7 @@ fn provided<'v>(scopes: &Scopes<'_, 'v>, opening: Node<'v>) -> Option<(Construct
 pub fn context_value(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found: Vec<(Node, Construction, bool)> = Vec::new();
-    for opening in view.nodes().filter(|node| node.is("JSXOpeningElement")) {
+    for opening in view.of_kind("JSXOpeningElement") {
         let Some(function) = enclosing_function(opening) else {
             continue;
         };

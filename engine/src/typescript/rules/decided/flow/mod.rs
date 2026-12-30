@@ -8,7 +8,7 @@ use super::facts::Fact;
 use super::scan::{Scan, pattern_names};
 use crate::typescript::rules::support::view::Node;
 use exits::{exit_of, statements_of};
-use std::collections::HashSet;
+use rustc_hash::FxHashSet as HashSet;
 use switch::LabelCheck;
 
 pub enum Check<'s> {
@@ -51,7 +51,7 @@ fn own_expressions(node: Node) -> Vec<Node> {
 }
 
 fn declared_names(statements: &[Node]) -> HashSet<String> {
-    let mut names = HashSet::new();
+    let mut names = HashSet::default();
     for statement in statements {
         match statement.kind() {
             "VariableDeclaration" => names.extend(
@@ -119,21 +119,19 @@ impl<'s> Scan<'s, '_> {
             return Vec::new();
         };
         let known = self.guard_fact(test, holds, exit);
-        let after_test = self.after_effects(&[known], &self.effects_of(&[Some(test)]));
-        self.after_effects(&after_test, &self.effects_of(&[branch]))
+        let after_test = self.after_running_all(&[known], &[Some(test)]);
+        self.after_running_all(&after_test, &[branch])
     }
 
     fn after_if(&self, node: Node<'s>, at_test: &[Fact]) -> Vec<Fact> {
         let (consequent, alternate) = (node.node("consequent"), node.node("alternate"));
         let consequent_exit = exit_of(consequent);
         let alternate_exit = alternate.and_then(|alternate| exit_of(Some(alternate)));
-        let consequent_effects = self.effects_of(&[consequent]);
-        let alternate_effects = self.effects_of(&[alternate]);
         if let Some(exit) = consequent_exit
             && alternate_exit.is_none()
         {
             return joined(
-                &self.after_effects(at_test, &alternate_effects),
+                &self.after_running_all(at_test, &[alternate]),
                 self.guard_facts(node, false, Some(exit), alternate),
             );
         }
@@ -141,12 +139,12 @@ impl<'s> Scan<'s, '_> {
             && consequent_exit.is_none()
         {
             return joined(
-                &self.after_effects(at_test, &consequent_effects),
+                &self.after_running_all(at_test, &[consequent]),
                 self.guard_facts(node, true, Some(exit), consequent),
             );
         }
         if consequent_exit.is_none() {
-            self.after_effects(&self.after_effects(at_test, &consequent_effects), &alternate_effects)
+            self.after_running_all(&self.after_running_all(at_test, &[consequent]), &[alternate])
         } else {
             Vec::new()
         }
@@ -154,7 +152,7 @@ impl<'s> Scan<'s, '_> {
 
     fn if_flow(&self, node: Node<'s>, facts: &[Fact]) -> Step<'s> {
         let test = node.node("test");
-        let at_test = self.after_effects(facts, &self.effects_of(&[test]));
+        let at_test = self.after_running_all(facts, &[test]);
         let children = vec![
             Task {
                 statements: statements_of(node.node("consequent")),
@@ -177,7 +175,7 @@ impl<'s> Scan<'s, '_> {
     }
 
     fn loop_flow(&self, node: Node<'s>, facts: &[Fact]) -> Step<'s> {
-        let in_loop = self.after_effects(facts, &self.effects_of(&[Some(node)]));
+        let in_loop = self.after_running_all(facts, &[Some(node)]);
         let guard_test = if node.is("WhileStatement") || node.is("ForStatement") {
             node.node("test")
         } else {
@@ -192,7 +190,7 @@ impl<'s> Scan<'s, '_> {
                     self.text(test)
                 );
                 let known = self.fact(test, true, Some(reason));
-                joined(&in_loop, self.after_effects(&[known], &self.effects_of(&[Some(test)])))
+                joined(&in_loop, self.after_running_all(&[known], &[Some(test)]))
             }
         };
         let test = if node.is("DoWhileStatement") {
@@ -217,7 +215,7 @@ impl<'s> Scan<'s, '_> {
         let after = if node.is("FunctionDeclaration") {
             facts.to_vec()
         } else {
-            self.after_effects(facts, &self.effects_of(&[Some(node)]))
+            self.after_running_all(facts, &[Some(node)])
         };
         let own = own_expressions(node);
         self.record_captures(&own, facts);

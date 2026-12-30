@@ -3,7 +3,7 @@
 //! all of those functions have in common at budget `b - 1`, each path prefixed with the call's label.
 use super::callees::calls::{Resolved, resolve_call};
 use super::callees::declarations::{callee_declaration, function_like};
-use super::callees::implementations::{Index, index};
+use super::callees::implementations::Implementations;
 use super::callees::test_sources::TestSources;
 use super::flow::{is_class_like, is_function_like, runs_with_caller};
 use super::tags::Effects;
@@ -17,7 +17,7 @@ const MAX_HOPS: usize = 3;
 
 #[derive(Default)]
 pub struct State {
-    index: Option<Rc<Index>>,
+    implementations: Implementations,
     tests: Option<Rc<TestSources>>,
     descriptors: HashMap<String, Rc<Vec<Resolved>>>,
     summaries: HashMap<(String, usize), Rc<Effects>>,
@@ -46,18 +46,6 @@ fn calls_in(root: &At) -> Vec<At> {
         .collect()
 }
 
-/// The implementation index, and whether it was built without a refusal (an earlier refusal of the file is
-/// kept as the file's reason).
-fn clean_index(types: &mut Types, tests: &TestSources) -> (Rc<Index>, bool) {
-    let earlier = types.refused.take();
-    let built = Rc::new(index(types, tests));
-    let clean = types.refused.is_none();
-    if earlier.is_some() {
-        types.refused = earlier;
-    }
-    (built, clean)
-}
-
 fn prefixed(label: &str, effects: &Effects) -> Effects {
     effects
         .iter()
@@ -77,7 +65,7 @@ pub fn referenced_function(types: &mut Types, node: &At) -> Option<At> {
 
 impl State {
     /// The run's test sources, from the first file that names the listing: a file whose settings name
-    /// none leaves the next file free to name it, and the index it builds is not kept for the run.
+    /// none leaves the next file free to name it.
     pub fn with_tests(&mut self, path: Option<&str>) -> Option<Rc<TestSources>> {
         if self.tests.is_none()
             && let Some(path) = path
@@ -87,28 +75,19 @@ impl State {
         self.tests.clone()
     }
 
-    /// What stays for the next file when a question of this one was refused: the index (when it was built
-    /// without a refusal) and the test sources; the summaries may rest on the refused answer.
+    /// What stays for the next file when a question of this one was refused: the implementations
+    /// that were found without a refusal and the test sources; the summaries may rest on the refused answer.
     pub fn after_refusal(self) -> State {
         State {
-            index: self.index,
+            implementations: self.implementations,
             tests: self.tests,
             ..State::default()
         }
     }
 
     fn resolve(&mut self, types: &mut Types, call: &At) -> Option<Resolved> {
-        let mut built = self.index.clone().map(|index| (index, true));
         let tests = self.tests.clone().unwrap_or_default();
-        let found = resolve_call(
-            types,
-            &mut |types| Rc::clone(&built.get_or_insert_with(|| clean_index(types, &tests)).0),
-            call,
-        );
-        if let Some((index, true)) = built.filter(|_| self.index.is_none() && self.tests.is_some()) {
-            self.index = Some(index);
-        }
-        found
+        resolve_call(types, &mut self.implementations, &tests, call)
     }
 
     fn descriptors(&mut self, types: &mut Types, function: &str) -> Rc<Vec<Resolved>> {

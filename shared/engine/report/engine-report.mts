@@ -70,6 +70,7 @@ function lintRow(finding: unknown): unknown[] {
     fieldOf(data, 'conditions'),
     fieldOf(data, 'fix'),
     fieldOf(data, 'suggestions'),
+    fieldOf(data, 'silencedOver'),
   ];
   const last = cells.findLastIndex((cell) => (cell ?? undefined) !== undefined);
   return cells.slice(0, Math.max(REQUIRED_CELLS, last + 1));

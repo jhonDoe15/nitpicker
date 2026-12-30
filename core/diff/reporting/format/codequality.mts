@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { hash } from 'node:crypto';
 import { entryKey } from '../../comparison/fingerprint.mts';
 import { repositoryFindingPath, repositoryPath } from '../../git/paths.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
@@ -12,9 +12,7 @@ function toIssue(finding: ReportEntry, projectPath: string): Issue {
   return {
     description: finding.message,
     check_name: `${textOf(finding.tool)}/${textOf(finding.rule)}`,
-    fingerprint: createHash('sha256')
-      .update(`${repositoryPath(projectPath)}\n${entryKey(finding)}`)
-      .digest('hex'),
+    fingerprint: hash('sha256', `${repositoryPath(projectPath)}\n${entryKey(finding)}`),
     severity: finding.classification === 'enforceable' ? 'major' : 'info',
     location: {
       path: repositoryFindingPath(projectPath, textOf(finding.path)),

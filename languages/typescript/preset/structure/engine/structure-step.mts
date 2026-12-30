@@ -19,14 +19,21 @@ export function structureOutput<Result>(
   {
     files,
     environment,
-  }: { readonly files: readonly ListedFile[]; readonly environment: Environment },
+    flags,
+  }: {
+    readonly files: readonly ListedFile[];
+    readonly environment: Environment;
+    readonly flags?: readonly string[];
+  },
   read: (out: string, listed: readonly ListedFile[]) => Result,
 ): Result | typeof UNANSWERED | undefined {
   if (javascriptOracle()) {
     return undefined;
   }
   const listed = files.filter((file) => isListable(file));
-  return engineStepOutput(command, { files: listed, environment, step: STRUCTURE_STEP }, (out) =>
-    read(out, listed),
+  return engineStepOutput(
+    command,
+    { files: listed, environment, flags, step: STRUCTURE_STEP },
+    (out) => read(out, listed),
   );
 }

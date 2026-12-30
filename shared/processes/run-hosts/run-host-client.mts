@@ -117,6 +117,11 @@ function runHostsAddress(environment: Environment): string | undefined {
   return address === undefined || address === '' ? undefined : address;
 }
 
+/** Whether the run keeps hosts for its tools, which only a run of several packages does. */
+export function hasRunHosts(environment: Environment): boolean {
+  return runHostsAddress(environment) !== undefined;
+}
+
 /**
  * Runs a script's `hostedRun` on one of the run's long-lived hosts, which keep the modules they loaded for the
  * next package. Undefined when the run has no hosts or none answered: the caller starts its own process.

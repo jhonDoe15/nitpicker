@@ -32,10 +32,7 @@ import { checkedRequests, reportedFileNames } from './reported/reported-requests
 
 type Started =
   | { readonly api: NativeApi; readonly startError?: undefined }
-  | {
-      readonly api?: undefined;
-      readonly startError: unknown;
-    };
+  | { readonly api?: undefined; readonly startError: unknown };
 
 type SourceFileOf = (fileName: string) => TypeScript.SourceFile;
 
@@ -198,7 +195,9 @@ async function collectedDiagnostics({
     appendAll(diagnostics, await request());
   }
   const files =
-    scopedConfigPath === undefined ? undefined : await programFiles(api, program, scopedConfigPath);
+    scopedConfigPath === undefined || configErrors.length + diagnostics.length === 0
+      ? undefined
+      : await programFiles(api, program, scopedConfigPath);
   return { hasRootFiles: project.rootFiles.length > 0, configErrors, diagnostics, files };
 }
 

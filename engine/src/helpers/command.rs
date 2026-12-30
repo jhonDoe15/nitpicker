@@ -1,6 +1,5 @@
-use super::{Index, Modules, Reach, Row, findings, groups, matches, rows, sources};
+use super::{Index, Modules, Reach, Row, findings, groups, matches, rows, rows_of_copies, sources};
 use crate::engine::report;
-use rayon::prelude::*;
 use serde::Deserialize;
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -101,7 +100,12 @@ pub fn run(args: &[String]) {
     let modules: Modules =
         read_json::<Option<Modules>>(asked.modules).unwrap_or_else(|| Modules::found(&asked.project, &asked.names));
     let index: Index = sources(&asked.project, &asked.language, &asked.names, &modules);
-    let rows: Vec<Row> = index.sources.par_iter().flat_map(rows).collect();
+    let only_copies = asked.findings && !asked.spelled && asked.questions.is_none();
+    let rows: Vec<Row> = if only_copies {
+        rows_of_copies(&index.sources)
+    } else {
+        rows(&index.sources)
+    };
     let reach = Reach::new(&index, &modules);
     let groups = groups(&rows, &reach);
     let answers: Vec<serde_json::Value> = read_json::<Vec<Ask>>(asked.questions)

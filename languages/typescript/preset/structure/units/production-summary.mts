@@ -7,7 +7,6 @@ import type {
   Ranked,
   UnparsedSource,
 } from '../typed/analysis-types.mts';
-import { largest } from '../../../../../shared/lists/lists.mts';
 
 const LINES = 'lines';
 const MEDIAN = 0.5;
@@ -15,11 +14,7 @@ const NINETIETH = 0.9;
 const NINETY_FIFTH = 0.95;
 const RANKING_SIZE = 20;
 
-function percentile(values: readonly number[], fraction: number): number | undefined {
-  if (values.length === 0) {
-    return undefined;
-  }
-  const sorted = [...values].sort((left, right) => left - right);
+function percentile(sorted: Float64Array, fraction: number): number | undefined {
   return sorted[Math.ceil(fraction * sorted.length) - 1];
 }
 
@@ -29,12 +24,12 @@ function distribution<Name extends Metric>(
   entries: readonly Measures<Name>[],
   property: Name,
 ): Distribution {
-  const values = entries.map((entry) => entry[property]);
+  const values = Float64Array.from(entries, (entry) => entry[property]).sort();
   return {
     p50: percentile(values, MEDIAN),
     p90: percentile(values, NINETIETH),
     p95: percentile(values, NINETY_FIFTH),
-    max: values.length === 0 ? undefined : largest(values),
+    max: values.at(-1),
   };
 }
 
@@ -46,7 +41,10 @@ function rank<Name extends Metric, Entry extends Measures<Name> & Ranked>(
   entries: readonly Entry[],
   property: Name,
 ): Entry[] {
-  return [...entries]
+  const highest = Float64Array.from(entries, (entry) => entry[property]).sort();
+  const lowestRanked = highest.at(-RANKING_SIZE) ?? Number.NEGATIVE_INFINITY;
+  return entries
+    .filter((entry) => entry[property] >= lowestRanked)
     .sort(
       (left, right) =>
         right[property] - left[property] ||

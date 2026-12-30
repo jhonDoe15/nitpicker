@@ -181,7 +181,7 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let source = context.file.text;
     let mut findings = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some(argument) = nan_argument(node) else { continue };
         if !is_guard_position(node) {
             continue;

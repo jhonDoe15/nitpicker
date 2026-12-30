@@ -34,6 +34,7 @@ async function lintWith(filesPerProgram: string): Promise<{ findings: string[]; 
     root,
     patterns: ['src/**/*.ts'],
     projectConfigName: 'tsconfig.nitpicker.json',
+    environment: { ...process.env, NITPICKER_ENGINE: 'off' },
   });
   const runs = vi.mocked(spawn).mock.calls.filter(([, args]) => args.includes('--type-aware'));
   return { findings: findingsOf(results), runs: runs.length };

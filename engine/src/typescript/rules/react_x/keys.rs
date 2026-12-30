@@ -67,7 +67,7 @@ pub fn check(context: &mut Context) {
         return;
     }
     let mut entries: Vec<Keyed> = Vec::new();
-    for attribute in view.nodes().filter(|node| node.is("JSXAttribute")) {
+    for attribute in view.of_kind("JSXAttribute") {
         if !attribute
             .node("name")
             .is_some_and(|name| name.is("JSXIdentifier") && name.name().as_deref() == Some("key"))

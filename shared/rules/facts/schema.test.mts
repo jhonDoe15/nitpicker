@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRecord, oneOf, shapeProblem } from './shape/checks.mts';
+import { isRecord, oneOf, shapeOf, shapeProblem } from './shape/checks.mts';
 import { validateFacts } from './schema.mts';
 import { factFixture } from './test-support/fact-fixtures.mts';
 
@@ -118,7 +118,8 @@ describe('facts schema', () => {
 });
 
 describe('shapeProblem', () => {
-  const shape = { name: (value: unknown) => typeof value === 'string', kind: oneOf(['a', 'b']) };
+  const isKind = oneOf(['a', 'b']);
+  const shape = shapeOf({ name: (value) => typeof value === 'string', kind: isKind });
 
   it('names no field for an item that is not a record', () => {
     expect([undefined, 'text', [], 3].map((item) => shapeProblem(shape, item))).toEqual([
@@ -132,7 +133,7 @@ describe('shapeProblem', () => {
   it('names the first field that fails its check, and nothing for a fitting item', () => {
     expect(shapeProblem(shape, { name: 'x', kind: 'c' })).toEqual({
       field: 'kind',
-      check: shape.kind,
+      check: isKind,
     });
     expect(shapeProblem(shape, { name: 'x', kind: 'a' })).toBeUndefined();
     expect(isRecord({})).toBe(true);

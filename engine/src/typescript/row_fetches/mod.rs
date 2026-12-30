@@ -86,15 +86,16 @@ fn message(Site { list, hit }: &Site) -> String {
     )
 }
 
-pub fn run(args: &[String]) {
+pub fn check() -> Check<String> {
     let concerned = |text: &str| text.contains(".map(") || text.contains(".flatMap(");
-    each_file(
-        COMMAND,
-        args,
-        Check {
-            considered,
-            concerned,
-            found: sites,
-        },
-    );
+    Check {
+        command: COMMAND,
+        considered,
+        concerned,
+        found: |file| sites(file.parsed),
+    }
+}
+
+pub fn run(args: &[String]) {
+    each_file(args, &check());
 }

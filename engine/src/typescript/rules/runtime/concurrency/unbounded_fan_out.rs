@@ -17,7 +17,7 @@ const MESSAGE: &str = "{{combinator}} starts {{operation}}{{via}} for every elem
 fn groups<'v>(env: &Env<'_, '_, 'v>, scope: &Scope<'_, '_, 'v>, view: &'v View) -> Vec<Group<'v>> {
     let mentions_pmap = env.source.contains("p-map");
     let mut groups = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let arguments = node.nodes("arguments");
         let (combinator, sites): (String, Vec<Site>) = if let Some(combinator) = combinator_name(env, node) {
             (combinator, mappings(env, arguments.first().copied().unwrap_or(node)))

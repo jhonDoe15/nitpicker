@@ -1,23 +1,12 @@
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { ENGINE_SWITCH } from '../engine-extract/engine-dependencies.mts';
 import { scannableExtensions } from '../engine-extract/engine-hooks.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import { type SourceOptions, engineSources } from './gather-sources.mts';
+import { type SourceOptions, plainSources } from './gather-sources.mts';
 
-const hasEngine = findEngine(process.env) !== undefined;
 const gatherModule: unknown = await import(
   new URL('../extract/gather-initial-sources.mjs', import.meta.resolve('dependency-cruiser')).href
 );
@@ -30,7 +19,7 @@ function gather(inputs: readonly string[], options: SourceOptions): string[] {
 
   return listOf(Reflect.apply(gatherDefault, undefined, [inputs, options])).map(String);
 }
-const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-sources-')));
+const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-plain-sources-')));
 
 const FILES = [
   'src/a.ts',
@@ -77,8 +66,8 @@ const INPUTS: readonly (readonly string[])[] = [
   [`../${path.basename(root)}/src`],
 ];
 
-function engineGather(inputs: readonly string[], options: SourceOptions): string[] | undefined {
-  return engineSources(
+function gathered(inputs: readonly string[], options: SourceOptions): string[] | undefined {
+  return plainSources(
     {
       fileAndDirectoryArray: inputs,
       options: { baseDir: root, ...options },
@@ -94,118 +83,43 @@ const srcInputs = {
   extensions: scannableExtensions,
 };
 
-describe('engine source gathering', () => {
-  for (const [name, options] of Object.entries(OPTIONS)) {
-    for (const inputs of INPUTS) {
-      it.skipIf(!hasEngine)(
-        `gathers what dependency-cruiser gathers: ${name} ${inputs.join(' ')}`,
-        () => {
-          expect(engineGather(inputs, options)).toEqual(
-            gather(inputs, { baseDir: root, ...options }),
-          );
-        },
-      );
-    }
-  }
-
-  it('leaves globs and missing paths to dependency-cruiser', () => {
-    expect(engineGather(['src/**/*.ts'], {})).toBeUndefined();
-    expect(engineGather(['missing'], {})).toBeUndefined();
-    expect(engineGather([root], {})).toBeUndefined();
+describe('the files a cruise starts from', () => {
+  it.each(
+    Object.entries(OPTIONS).flatMap(([name, options]) =>
+      INPUTS.map((inputs) => ({ name, options, inputs })),
+    ),
+  )('are the ones dependency-cruiser gathers: $name $inputs', ({ options, inputs }) => {
+    expect(gathered(inputs, options)).toEqual(gather(inputs, { baseDir: root, ...options }));
   });
 
-  it('leaves patterns the engine does not match to dependency-cruiser', () => {
-    expect(engineGather(['src'], { exclude: { path: '(' } })).toBeUndefined();
-    expect(engineGather(['src'], { includeOnly: { path: '[' } })).toBeUndefined();
-    expect(engineGather(['src'], { extraExtensionsToScan: ['.md'] })).toBeUndefined();
+  it('leaves out a file whose name is not UTF-8, as dependency-cruiser does', () => {
+    const folder = path.join(root, 'undecoded');
+    mkdirSync(folder);
+    writeFileSync(
+      Buffer.concat([Buffer.from(`${folder}/a`), Buffer.of(0xff), Buffer.from('.ts')]),
+      '',
+    );
+
+    expect(gathered(['undecoded'], {})).toEqual(gather(['undecoded'], { baseDir: root }));
+  });
+
+  it('leaves globs and extra extensions to dependency-cruiser', () => {
+    expect(gathered(['src/**/*.ts'], {})).toBeUndefined();
+    expect(gathered(['src'], { extraExtensionsToScan: ['.md'] })).toBeUndefined();
+  });
+
+  it.each([
+    [['missing'], {}, 'ENOENT'],
+    [['src'], { exclude: { path: '(' } }, 'Invalid regular expression'],
+    [['src'], { includeOnly: { path: '[' } }, 'Invalid regular expression'],
+  ])('fails like dependency-cruiser for %o with %o', (inputs, options, message) => {
+    expect(() => gather(inputs, { baseDir: root, ...options })).toThrow(message);
+    expect(() => gathered(inputs, options)).toThrow(message);
   });
 
   it('stays out of the way when the switch is off', () => {
     const off = { ...process.env, [ENGINE_SWITCH]: 'off' };
 
-    expect(engineSources(srcInputs, off)).toBeUndefined();
-  });
-
-  it('fails when the engine is required but missing', () => {
-    const environment = { ...process.env, NITPICKER_ENGINE: 'off', [ENGINE_SWITCH]: 'required' };
-
-    expect(() => engineSources(srcInputs, environment)).toThrow(
-      /required, but there is no engine binary/u,
-    );
-  });
-});
-
-describe.skipIf(process.platform === 'win32')('engine source gathering with a stub engine', () => {
-  const stubs = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-gather-stubs-')));
-  const requestsFile = path.join(stubs, 'requests.json');
-
-  afterAll(() => {
-    rmSync(stubs, { recursive: true, force: true });
-  });
-
-  function stubEngine(name: string, body: string): NodeJS.ProcessEnv {
-    const stub = path.join(stubs, name);
-    const script = [
-      `#!${process.execPath}`,
-      "const fs = require('node:fs');",
-      'const argv = process.argv;',
-      "const out = argv[argv.indexOf('--out') + 1];",
-      "const request = argv[argv.indexOf('--request') + 1];",
-      `fs.writeFileSync(${JSON.stringify(requestsFile)}, fs.readFileSync(request));`,
-      body,
-    ].join('\n');
-    writeFileSync(stub, script);
-    chmodSync(stub, 0o755);
-    return { ...process.env, NITPICKER_ENGINE: stub };
-  }
-
-  const answering = stubEngine(
-    'answering',
-    'fs.writeFileSync(out, \'{"files":["src/z.ts","src/a.ts"]}\');',
-  );
-  const failing = stubEngine('failing', "console.error('broken engine'); process.exit(3);");
-  const giving = stubEngine('giving', 'fs.writeFileSync(out, \'{"fallback":"too hard"}\');');
-  const required = (environment: NodeJS.ProcessEnv) => ({
-    ...environment,
-    [ENGINE_SWITCH]: 'required',
-  });
-
-  it('returns the walked files together with the plain files, sorted', () => {
-    expect(
-      engineSources({ ...srcInputs, fileAndDirectoryArray: ['src', 'package.json'] }, answering),
-    ).toEqual(['package.json', 'src/a.ts', 'src/z.ts']);
-  });
-
-  it('sends the roots, the skip patterns and the include pattern to the engine', () => {
-    const options = { baseDir: root, exclude: { path: 'x' }, includeOnly: { path: '^src/' } };
-
-    engineSources({ ...srcInputs, options, extensions: ['.ts'] }, answering);
-
-    expect(JSON.parse(readFileSync(requestsFile, 'utf8'))).toEqual({
-      roots: [{ path: path.join(root, 'src'), prefix: 'src/' }],
-      skip: ['x'],
-      includeOnly: '^src/',
-      extensions: ['.ts'],
-    });
-  });
-
-  it('needs no engine when every input is a file', () => {
-    expect(
-      engineSources({ ...srcInputs, fileAndDirectoryArray: ['package.json'] }, failing),
-    ).toEqual(['package.json']);
-  });
-
-  it('leaves the gathering to dependency-cruiser when the engine fails or gives up', () => {
-    expect(engineSources(srcInputs, failing)).toBeUndefined();
-    expect(engineSources(srcInputs, giving)).toBeUndefined();
-  });
-
-  it('fails when the engine is required and fails or gives up', () => {
-    expect(() => engineSources(srcInputs, required(failing))).toThrow(
-      'required, but Error: typescript-gather-sources ended with status 3: broken engine',
-    );
-    expect(() => engineSources(srcInputs, required(giving))).toThrow(
-      'required, but the engine gave up gathering: too hard',
-    );
+    expect(plainSources(srcInputs, off)).toBeUndefined();
   });
 });

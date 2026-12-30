@@ -29,7 +29,7 @@ pub fn referenced_symbol(
             )?;
             found.map(Rc::new)
         }
-        None => analysis.session.symbol_at(&table.handle(identifier, path))?,
+        None => analysis.session.symbol_of(path, identifier)?,
     };
     analysis.session.resolved(symbol)
 }

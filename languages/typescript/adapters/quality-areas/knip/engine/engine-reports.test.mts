@@ -13,7 +13,7 @@ import {
   parseJson,
 } from '../../../../../../shared/values/readers.mts';
 import { testOptions } from '../../../test-runners/test-support/test-options.mts';
-import { type KnipOutcome, knipReports } from '../knip-run.mts';
+import { type KnipOutcome, knipReports, loadedKnipReport } from '../knip-run.mts';
 
 const tree = scratchTrees('knip-engine-');
 
@@ -74,34 +74,34 @@ type Run = {
 
 type Ran = { readonly outcomes: readonly KnipOutcome[]; readonly seen: unknown };
 
-async function ran({
-  answer = '',
-  status = 0,
-  environment = {},
-  configs = [{}],
-}: Run): Promise<Ran> {
+function engineProject({ answer = '', status = 0, environment = {} }: Run) {
   const folder = tree({ engine: engineText(answer, status), 'app/package.json': '{}' });
   const engine = path.join(folder, 'engine');
   chmodSync(engine, 0o755);
   const projectRoot = path.join(folder, 'app');
-  const outcomes = await knipReports(
-    testOptions({
-      projectRoot,
-      liveProjectRoot: projectRoot,
-      environment: { NITPICKER_ENGINE: engine, ...environment },
-    }),
-    configs,
-    {
-      host: ({ args }) => {
-        for (const file of args.slice(1).filter((_, index) => index % 2 === 1)) {
-          writeFileSync(file, JSON.stringify(FROM_KNIP));
-        }
-        return Promise.resolve({ status: 0, signal: undefined, stdout: '', stderr: '' });
-      },
-    },
-  );
+  const options = testOptions({
+    projectRoot,
+    liveProjectRoot: projectRoot,
+    environment: { NITPICKER_ENGINE: engine, ...environment },
+  });
   const seen = path.join(folder, 'seen.json');
-  return { outcomes, seen: existsSync(seen) ? parseJson(readFileSync(seen, 'utf8')) : undefined };
+  return {
+    options,
+    seenArguments: () => (existsSync(seen) ? parseJson(readFileSync(seen, 'utf8')) : undefined),
+  };
+}
+
+async function ran({ configs = [{}], ...run }: Run): Promise<Ran> {
+  const { options, seenArguments } = engineProject(run);
+  const outcomes = await knipReports(options, configs, {
+    host: ({ args }) => {
+      for (const file of args.slice(1).filter((_, index) => index % 2 === 1)) {
+        writeFileSync(file, JSON.stringify(FROM_KNIP));
+      }
+      return Promise.resolve({ status: 0, signal: undefined, stdout: '', stderr: '' });
+    },
+  });
+  return { outcomes, seen: seenArguments() };
 }
 
 async function failureOf(run: Run): Promise<string> {
@@ -191,13 +191,49 @@ describe("knip's reports from the engine", () => {
     },
   );
 
-  it('says nothing when the engine is off, missing or hands the package back', async () => {
+  it('says what the engine hands the package back for', async () => {
+    const noticed = await withEngineNotices(() =>
+      ran({ answer: '{"handBack":["catalogs","code owners"]}' }),
+    );
+    expect(noticed.value.outcomes).toEqual([FROM_KNIP]);
+    expect(noticed.runNotes.map(({ message }) => message)).toEqual([
+      'The dead code checks ran in knip instead: the engine does not read catalogs, code owners as knip does.',
+    ]);
+  });
+
+  it('says nothing when the engine is off or missing', async () => {
     const quiet = await withEngineNotices(async () => {
-      await ran({ answer: '{"handBack":["catalogs"]}' });
       await ran({ environment: { NITPICKER_ENGINE: 'off' } });
       await ran({ environment: { [SWITCH]: 'off' } });
     });
     expect(quiet.runNotes).toEqual([]);
+  });
+});
+
+describe('the report with the files that code loads', () => {
+  const folders = [{ by: 'src/run.ts', entries: ['src/jobs/*.ts'] }];
+
+  it('comes from one engine call that names the used loaders', async () => {
+    const answer = JSON.stringify({ reports: [REPORT], loaded: ['src/run.ts'], handBack: null });
+    const { options, seenArguments } = engineProject({ answer });
+    expect(await loadedKnipReport(options, {}, folders)).toEqual({
+      report: REPORT,
+      loaders: ['src/run.ts'],
+    });
+    expect(seenArguments()).toEqual([
+      'typescript-knip-report',
+      '--dir',
+      expect.stringMatching(/app$/u),
+      '--config',
+      expect.stringMatching(/-0\.json$/u),
+      '--loaded',
+      expect.stringMatching(/loaded\.json$/u),
+    ]);
+  });
+
+  it('is left to knip when the engine hands the package back', async () => {
+    const { options } = engineProject({ answer: JSON.stringify({ handBack: ['catalogs'] }) });
+    expect(await loadedKnipReport(options, {}, folders)).toBeUndefined();
   });
 });
 
@@ -208,15 +244,109 @@ const BARREL = {
   'src/lost.ts': 'export const lost = 1;\n',
 };
 
-const CONFIG = { entry: ['src/index.ts'], project: ['src/**/*.ts'] };
+const VITEST = {
+  'package.json': JSON.stringify({
+    name: 'app',
+    private: true,
+    type: 'module',
+    scripts: { test: 'vitest' },
+    devDependencies: { vitest: '4.0.0' },
+  }),
+  'vitest.config.mts':
+    "const kind = 'spec';\nexport default { test: { include: [`src/**/*.${kind}.ts`] } };\n",
+  'src/index.ts': "export { used } from './lib';\n",
+  'src/lib.ts': 'export const used = 1;\nexport const unused = 2;\n',
+  'src/lib.spec.ts': "import './helper';\n",
+  'src/helper.ts': 'export {};\n',
+  'src/lost.ts': 'export const lost = 1;\n',
+};
+
+const NAMED = {
+  'package.json': JSON.stringify({ name: 'app', private: true, devDependencies: { left: '1' } }),
+  'tsconfig.json': '{ "include": ["types"], "exclude": ["types/old"] }\n',
+  'src/index.ts': [
+    "import { execSync, fork } from 'node:child_process';",
+    "import { register } from 'node:module';",
+    "import path from 'node:path';",
+    "import type { Shape } from './shapes.js';",
+    "/** @type {import('./typed').T} */",
+    'export const shape: Shape = {};',
+    "// import('./comment')",
+    "require.resolve('./resolved');",
+    "import.meta.resolve('./meta.ts');",
+    "new URL('./url.ts', import.meta.url);",
+    "register('./hooks.mts', import.meta.url);",
+    "fork(path.join(__dirname, 'forked.ts'));",
+    "execSync('tool && node ./job.ts');",
+    '',
+  ].join('\n'),
+  'src/shapes.d.ts': 'export interface Shape {}\nexport interface Other {}\n',
+  'src/typed.ts': 'export type T = 1;\nexport type U = 2;\n',
+  'src/comment.ts': 'export {};\n',
+  'src/resolved.ts': 'export const a = 1;\n',
+  'src/meta.ts': 'export const a = 1;\n',
+  'src/url.ts': 'export const a = 1;\n',
+  'src/hooks.mts': 'export const a = 1;\n',
+  'src/forked.ts': 'export const a = 1;\n',
+  'src/job.ts': 'export const a = 1;\n',
+  'src/ambient.d.ts': 'declare const a: string;\n',
+  'src/exports.d.ts': 'export interface A {}\n',
+  'types/b.d.ts': "import '../src/of-types';\nexport declare const b: string;\n",
+  'types/old/c.d.ts': 'export declare const c: string;\n',
+  'src/of-types.ts': 'export const a = 1;\n',
+  'tools/gen/a.ts': 'export {};\n',
+  'tools/b.ts': 'export {};\n',
+};
+
+const CONFIG = {
+  entry: ['src/index.ts'],
+  project: ['{src,types,tools}/**/*.{ts,mts}'],
+  ignoreWorkspaces: ['tools/gen'],
+};
 
 const NO_KNIP = {
   host: () => Promise.reject(new Error('knip was asked')),
 };
 
 describe.skipIf(findEngine(process.env) === undefined)('the engine and knip', () => {
-  it('give the same reports', async () => {
-    const projectRoot = tree(BARREL);
+  it.each([
+    [
+      'a package',
+      BARREL,
+      [
+        'package.json dependencies left',
+        'src/index.ts unlisted missing',
+        'src/lib.ts exports unused',
+        'src/lost.ts files src/lost.ts',
+      ],
+    ],
+    [
+      'a package whose Vitest config is code',
+      VITEST,
+      [
+        'package.json binaries vitest',
+        'package.json devDependencies vitest',
+        'src/lib.ts exports unused',
+        'src/lost.ts files src/lost.ts',
+      ],
+    ],
+    [
+      'a package that names its files in many ways',
+      NAMED,
+      [
+        'package.json devDependencies left',
+        'src/comment.ts files src/comment.ts',
+        'src/exports.d.ts files src/exports.d.ts',
+        'src/index.ts binaries tool',
+        'src/of-types.ts exports a',
+        'src/shapes.d.ts types Other',
+        'src/typed.ts types U',
+        'tools/b.ts files tools/b.ts',
+        'types/old/c.d.ts files types/old/c.d.ts',
+      ],
+    ],
+  ])('give the same reports for %s', async (_, files, lines) => {
+    const projectRoot = tree(files);
     const configs = [CONFIG, { ...CONFIG, includeEntryExports: true }];
     const [engine = [], knip = []] = await Promise.all(
       ['required', 'off'].map((value) =>
@@ -232,11 +362,6 @@ describe.skipIf(findEngine(process.env) === undefined)('the engine and knip', ()
       ),
     );
     expect(sortedRows(engine)).toEqual(sortedRows(knip));
-    expect(issueLines(engine)).toEqual([
-      'package.json dependencies left',
-      'src/index.ts unlisted missing',
-      'src/lib.ts exports unused',
-      'src/lost.ts files src/lost.ts',
-    ]);
+    expect(issueLines(engine).toSorted()).toEqual(lines);
   });
 });

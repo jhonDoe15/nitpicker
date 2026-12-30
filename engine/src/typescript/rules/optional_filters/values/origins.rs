@@ -2,7 +2,7 @@
 //! chose to leave out is meant to be, and any other one is missing by accident.
 use super::paths::{declaration_of, is_undefined, owner_of, root_of, wrapped};
 use crate::typescript::rules::effects::views::{At, is_constant_declaration};
-use crate::typescript::rules::program_index::nodes::{callee_name, descendants, member_name};
+use crate::typescript::rules::program_index::nodes::{callee_name, descendants_of, member_name};
 use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};
 use crate::typescript::rules::record_scope::ownership::enclosing_function;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
@@ -151,11 +151,10 @@ fn is_cleared_later(owner: &At) -> bool {
     let Some(around) = enclosing_function(owner).or_else(|| owner.chain().last()) else {
         return false;
     };
-    descendants(&around).iter().any(|node| {
-        let assigns = node.is(k::BINARY_EXPRESSION)
-            && node
-                .child("operatorToken")
-                .is_some_and(|token| token.is(k::EQUALS_TOKEN));
+    descendants_of(&around, &[k::BINARY_EXPRESSION]).iter().any(|node| {
+        let assigns = node
+            .child("operatorToken")
+            .is_some_and(|token| token.is(k::EQUALS_TOKEN));
         assigns
             && node.child("left").and_then(|left| left.identifier()).as_ref() == Some(&name)
             && node.child("right").is_some_and(|right| is_undefined(&right))

@@ -7,7 +7,7 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::{NodeTable, parse_handle};
 use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::{kind, node_flags, object_flags, symbol_flags, type_flags};
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// `CheckFlags.Readonly`.
 const READONLY_CHECK: u32 = 8;
@@ -161,7 +161,7 @@ impl Types {
     }
 
     /// `isInConstContext` from a property of an object literal.
-    fn is_in_const_context(&mut self, table: &Rc<NodeTable>, node: u32, path: &str) -> bool {
+    fn is_in_const_context(&mut self, table: &Arc<NodeTable>, node: u32, path: &str) -> bool {
         let mut current = node;
         loop {
             let Some(parent) = table.parent(current) else {
@@ -195,7 +195,7 @@ impl Types {
 
     /// The call branch of `isInConstContext`: the parameter the argument goes to is an instantiated symbol whose
     /// type has, at the argument's own index, a property the checker made readonly.
-    fn is_const_argument(&mut self, table: &Rc<NodeTable>, call: u32, argument: u32, path: &str) -> bool {
+    fn is_const_argument(&mut self, table: &Arc<NodeTable>, call: u32, argument: u32, path: &str) -> bool {
         let Some(position) = table
             .listed(call, "arguments")
             .iter()

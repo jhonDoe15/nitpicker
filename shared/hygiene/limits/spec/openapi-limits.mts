@@ -2,6 +2,7 @@ import { parsedConfig } from '../../schema/sources/sqlc-schemas.mts';
 import { makeFact } from '../scanning/facts.mts';
 import { patternLength } from '../scanning/pattern-length.mts';
 import { combineBounds, number } from '../validators/bounds.mts';
+import { once } from '../../../values/caching/memoized.mts';
 import { fieldOf, isPlainObject, listOf } from '../../../values/readers.mts';
 import type { ParseYaml } from '../../check-types.mts';
 import type { CombinedBounds, Fact } from '../fact-types.mts';
@@ -64,14 +65,13 @@ function boundsOf(property: Readonly<Record<string, unknown>>): CombinedBounds {
   ]);
 }
 
-function declaresKey(line: string, name: string): boolean {
-  return line.split(':', 1).join('').replaceAll(/["']/gu, '').trim() === name;
+function keyOfLine(line: string): string {
+  return line.split(':', 1).join('').replaceAll(/["']/gu, '').trim();
 }
 
-function lineOfProperty(text: string, schema: string, property: string): number {
-  const lines = text.split(/\r?\n/u);
-  const start = lines.findIndex((line) => declaresKey(line, schema));
-  const found = lines.findIndex((line, index) => index > start && declaresKey(line, property));
+function lineOfProperty(keys: readonly string[], schema: string, property: string): number {
+  const start = keys.indexOf(schema);
+  const found = keys.indexOf(property, start + 1);
   return (found === -1 ? Math.max(start, 0) : found) + 1;
 }
 
@@ -83,6 +83,7 @@ export function specFacts(file: string, text: string, parseYaml?: ParseYaml): Fa
   const schemas =
     fieldOf(fieldOf(document, 'components'), 'schemas') ?? document['definitions'] ?? {};
   const named = isPlainObject(schemas) ? Object.entries(schemas) : [];
+  const keysOfLines = once(() => text.split(/\r?\n/u).map(keyOfLine));
   const title = document['title'];
   const root: [string, unknown][] =
     typeof title === 'string' && document['properties'] ? [[title, document]] : [];
@@ -100,7 +101,7 @@ export function specFacts(file: string, text: string, parseYaml?: ParseYaml): Fa
                 fieldNames: [property],
                 label: `${schema}.${property}`,
                 file,
-                line: lineOfProperty(text, schema, property),
+                line: lineOfProperty(keysOfLines(), schema, property),
                 style: 'spec',
                 bounds: boundsOf(details),
               }),

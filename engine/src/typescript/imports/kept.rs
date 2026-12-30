@@ -15,20 +15,13 @@ use oxc_ast::ast::{TSExternalModuleDeclaration, TSGlobalDeclaration, TSNamespace
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::GetSpan;
 use oxc_syntax::scope::ScopeFlags;
-use serde_json::{Value, json};
 
-type Kept = Vec<(String, bool)>;
+pub(super) type Kept = Vec<(String, bool)>;
 
 const CARRY: &str = "a module name the engine cannot carry";
 
-fn out(kept: Kept) -> Vec<Value> {
-    kept.into_iter()
-        .map(|(module, dynamic)| json!([module, dynamic]))
-        .collect()
-}
-
 /// A JavaScript source, read as it is: every import, re-export, `import()`, `require()` and AMD dependency list.
-pub(super) fn read_as_is(parsed: &ParsedFile) -> Result<Vec<Value>, String> {
+pub(super) fn read_as_is(parsed: &ParsedFile) -> Result<Kept, String> {
     let mut calls = Calls {
         kept: Vec::new(),
         failed: false,
@@ -44,12 +37,12 @@ pub(super) fn read_as_is(parsed: &ParsedFile) -> Result<Vec<Value>, String> {
     if calls.failed {
         Err(CARRY.to_string())
     } else {
-        Ok(out(calls.kept))
+        Ok(calls.kept)
     }
 }
 
 /// A TypeScript source after the compiler's transpile, set up as `transpile` says.
-pub(super) fn transpiled(parsed: &ParsedFile, transpile: &Transpile, path: &str) -> Result<Vec<Value>, String> {
+pub(super) fn transpiled(parsed: &ParsedFile, transpile: &Transpile, path: &str) -> Result<Kept, String> {
     if has_factory_pragma(parsed) {
         return Err("a JSX factory pragma".to_string());
     }
@@ -111,7 +104,7 @@ pub(super) fn transpiled(parsed: &ParsedFile, transpile: &Transpile, path: &str)
     if calls.failed {
         Err(CARRY.to_string())
     } else {
-        Ok(out(calls.kept))
+        Ok(calls.kept)
     }
 }
 

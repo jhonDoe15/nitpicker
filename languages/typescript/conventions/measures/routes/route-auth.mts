@@ -2,6 +2,7 @@ import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { lazyMeasure } from '../parsing/lazy-measure.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import type { authEvidence as AuthEvidence } from './route-evidence.mts';
+import { mayDeclareRoutes } from './route-hints.mts';
 
 type Counts = Readonly<Record<string, number>>;
 type Sums = {
@@ -35,7 +36,8 @@ export const ROUTE_AUTH_CONVENTION = {
   files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
   scope: 'source',
   sampleLimit: 2000,
-  measure: authEvidence,
+  measure: (text: string, file: string): string[] =>
+    mayDeclareRoutes(text) ? authEvidence(text, file) : [],
   choose: followedAuth,
 };
 

@@ -22,7 +22,7 @@ const SWITCH_OFF = 'off';
 const NO_ADDRESS = new Set(['', SWITCH_OFF]);
 /** How long a call that waits for its turn on the shared server may take. */
 export const QUEUED_CALL_LIMIT_MS = TYPED_CALL_LIMIT_MS * (availableParallelism() + 1);
-const SERVE = 'typescript-typed-serve';
+export const SERVE = 'typescript-typed-serve';
 const STOP_GRACE_MS = 5000;
 const GO_MEMORY_LIMIT = 'GOMEMLIMIT';
 const SERVER_PROCESS_MEGABYTES = 512;

@@ -19,7 +19,12 @@ import { failureReason, isolatedExtract } from './extract-dependencies.mts';
 import { shimUrl } from './hook-shims.mts';
 import { normalizedManifest } from './merge-manifests.mts';
 import { installResolveHook, requiredTypeScript, resolve } from './register.mts';
-import { inputFileName, withInputFileName } from './typescript-wrap.mts';
+import {
+  inputFileName,
+  type ReadDirectory,
+  withInputFileName,
+  withNearListing,
+} from './typescript-wrap.mts';
 
 const CRUISER = path.join(
   PACKAGE_ROOT,
@@ -31,6 +36,8 @@ const MANIFESTS = [{}, { bundleDependencies: true }, { bundleDependencies: true,
 
 type Run = ReturnType<typeof cruiseCli>;
 
+const NO_INPUTS =
+  "\n  ERROR: error TS18003: No inputs were found in config file 'tsconfig.json'. Specified 'include' paths were '[\"app/**/*\"]' and 'exclude' paths were '[\"app/old/**\"]'.\n\n";
 const AFOUL = '\n  ERROR: Extracting dependencies ran afoul of...\n\n';
 
 afterAll(() => {
@@ -135,6 +142,72 @@ describe('dependency-cruiser hooks', () => {
     expect(edges(report.modules)).toEqual([
       'src/index.ts -> src/actions.ts',
       'src/index.ts -> src/module.ts',
+    ]);
+  });
+});
+
+describe('the files that the TypeScript config includes', () => {
+  function included(files: Readonly<Record<string, string>>) {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-cruiser-include-')));
+    roots.push(root);
+    writeFileTree(root, {
+      'package.json': '{"name":"p"}\n',
+      'tsconfig.json':
+        '{"compilerOptions":{"resolveJsonModule":true},"include":["app/**/*"],"exclude":["app/old/**"]}\n',
+      'cruiser.config.cjs':
+        "module.exports = { options: { tsConfig: { fileName: 'tsconfig.json' } } };\n",
+      'src/index.ts': 'export const one = 1;\n',
+      ...files,
+    });
+    return [cruiserNodeArguments(), []].map((nodeArguments) => {
+      const { status, stdout, stderr } = cruiseCli(root, nodeArguments);
+      return { status, stdout, stderr: stderr.replaceAll(root, '') };
+    });
+  }
+
+  describe.each([
+    ['nothing', 1, {}],
+    ['only styles', 1, { 'app/a.css': 'a {}\n' }],
+    ['only JSON', 1, { 'app/a.json': '{}\n' }],
+    ['only excluded code', 1, { 'app/old/a.ts': 'export {};\n' }],
+    ['code near the top', 0, { 'app/a.ts': 'export {};\n' }],
+    ['code deep below JSON', 0, { 'app/a.json': '{}\n', 'app/b/c/d/e/a.ts': 'export {};\n' }],
+  ])('when they are %s', (_files, status, files) => {
+    let runs: ReturnType<typeof included>;
+
+    beforeAll(() => {
+      runs = included(files);
+    });
+
+    it('end the cruise as without the hooks', () => {
+      const [hooked, plain] = runs;
+
+      expect(hooked).toEqual(plain);
+      expect(hooked).toMatchObject({ status, stderr: status === 0 ? '' : NO_INPUTS });
+    });
+  });
+
+  it('are listed whole only when the top folders have no code', () => {
+    const depths: unknown[] = [];
+    const compiler = {
+      sys: {
+        readDirectory: (...[folder, , , , depth]: Parameters<ReadDirectory>) => {
+          depths.push([folder, depth]);
+          return folder === 'near' || depth === undefined ? ['a.ts'] : ['a.json'];
+        },
+      },
+    };
+    const wrapped = withNearListing(compiler);
+
+    expect(withNearListing(false)).toBe(false);
+    expect(['near', 'deep'].map((folder) => wrapped && wrapped.sys.readDirectory(folder))).toEqual([
+      ['a.ts'],
+      ['a.ts'],
+    ]);
+    expect(depths).toEqual([
+      ['near', 3],
+      ['deep', 3],
+      ['deep', undefined],
     ]);
   });
 });

@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 
 fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    crate::typescript::knip::forget();
     let dir = std::env::temp_dir().join(format!("knip-unused-exports-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (file, text) in files {
@@ -17,7 +18,7 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
 
 pub(super) fn answer(name: &str, files: &[(&str, &str)], config: &Value) -> Value {
     let dir = workspace(name, files);
-    let read = analysed(&dir, config).and_then(|known| issues_in(&known, config));
+    let read = analysed(&dir, config, &json!({})).and_then(|known| issues_in(&known, config));
     let answer = read.map_or_else(
         |reasons| json!({ "handBack": reasons }),
         |issues| json!({ "issues": issues }),
@@ -247,18 +248,46 @@ fn opaque_imports_and_require_reference_exports() {
 // Constructs the port does not follow hand the workspace back to knip.
 #[test]
 fn unported_constructs_hand_back() {
-    let common = [
-        ("package.json", MANIFEST),
-        ("src/index.ts", "import './a.js';\n"),
-        ("src/a.js", "module.exports = { b: 1 };\n"),
-    ];
-    assert!(hand_back("commonjs", &common, json!({})).starts_with("CommonJS exports"));
     let escaped = [
         ("package.json", MANIFEST),
         ("src/index.ts", "import { E } from './a';\nconsole.log(E.A);\n"),
         ("src/a.ts", "export enum E { A, 'b\\u0063' }\n"),
     ];
     assert!(hand_back("escape", &escaped, json!({})).starts_with("an escape in an enum member name"));
+}
+
+// `handleExpressionStatement`: names on `exports` and `module.exports`, an object of shorthand properties by name, any
+// other value as the default export, and what a `require` passes on.
+#[test]
+fn commonjs_exports_are_read() {
+    let files = [
+        ("package.json", MANIFEST),
+        (
+            "src/index.ts",
+            "import { a } from './names.js';\nimport { b } from './short.js';\nimport { d } from './barrel.js';\n\
+import './value.js';\nconsole.log(a, b, d);\n",
+        ),
+        (
+            "src/names.js",
+            "exports.a = 1;\nexports.unused = 2;\nmodule.exports['quoted'] = 3;\nexports.sum += 1;\n",
+        ),
+        (
+            "src/short.js",
+            "const b = 1;\nconst c = 2;\nmodule.exports = { b, c };\n",
+        ),
+        ("src/value.js", "module.exports = { a: 1 };\n"),
+        ("src/barrel.js", "module.exports.d = require('./deep.js').d;\n"),
+        ("src/deep.js", "exports.d = 1;\nexports.e = 2;\n"),
+    ];
+    assert_eq!(
+        names("commonjs", &files, json!({})),
+        json!({
+            "src/deep.js": { "exports": ["e"] },
+            "src/names.js": { "exports": ["unused", "quoted"] },
+            "src/short.js": { "exports": ["c"] },
+            "src/value.js": { "exports": ["default"] },
+        })
+    );
 }
 
 // analyze reports the members of a referenced enum that no file uses, unless the enum is used whole or enumerated.

@@ -337,6 +337,19 @@ describe('analyzer budgets scaled with project size', () => {
     expect(projectFileCount(plain, [])).toBe(2);
   });
 
+  it.each([
+    ['a repository', () => git.createGitRepository({}, { prefix: 'nitpicker-deadline-' }).root],
+    ['a plain folder', () => git.temporaryRoot('nitpicker-plain-')],
+  ])('leaves out the files a test excludes by their path in %s', (_, created) => {
+    const root = created();
+    const files = { ...sources(2), 'packages/kit/a.ts': '', 'packages/kit/fixtures/b.ts': '' };
+    writeFiles(root, files);
+    const isExcluded = (file: string): boolean => file.startsWith('fixtures/');
+
+    expect(projectFileCount(root, ['ts'], isExcluded)).toBe(4);
+    expect(projectFileCount(path.join(root, 'packages/kit'), ['ts'], isExcluded)).toBe(1);
+  });
+
   it('counts no files in a folder that does not exist', () => {
     const { root } = git.createGitRepository(sources(2), { prefix: 'nitpicker-deadline-' });
 
@@ -354,6 +367,7 @@ describe('analyzer budgets scaled with project size', () => {
     vi.stubEnv('GIT_WORK_TREE', root);
 
     expect(projectFileCount(root, ['ts'])).toBe(2);
+    expect(projectFileCount(root, ['ts'], (file) => file.endsWith('0.ts'))).toBe(1);
     rmSync(gitDirectory, { recursive: true, force: true });
   });
 });

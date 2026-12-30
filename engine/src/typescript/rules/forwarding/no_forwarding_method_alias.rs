@@ -84,7 +84,7 @@ pub fn check(context: &mut Context) {
     };
     let mut written: HashMap<u32, HashSet<String>> = HashMap::new();
     let mut found = Vec::new();
-    for member in view.nodes().filter(|node| node.is("MethodDefinition")) {
+    for member in view.of_kind("MethodDefinition") {
         let class = member
             .parent()
             .and_then(|body| body.parent())

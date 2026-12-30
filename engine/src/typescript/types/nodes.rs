@@ -7,8 +7,7 @@ use super::tables::node_flags::REPARSED;
 use super::tables::shape::child_properties;
 use super::text::SourceText;
 use std::borrow::Cow;
-use std::cell::OnceCell;
-use std::collections::HashMap;
+use std::sync::OnceLock;
 
 const HEADER_STRING_OFFSETS: usize = 24;
 const HEADER_STRINGS: usize = 28;
@@ -17,8 +16,8 @@ const HEADER_NODES: usize = 40;
 const HEADER_FILE: usize = 44;
 const HEADER_LENGTH: usize = 64;
 const NODE_LENGTH: usize = 28;
-/// About what one node takes in the two maps of `Finder`.
-const LOOKUP_BYTES: usize = 160;
+/// What one node takes in the order of `NodeTable::ending`.
+const LOOKUP_BYTES: usize = 8;
 const DATA_KIND: u32 = 0xc000_0000;
 const DATA_CHILDREN: u32 = 0;
 const DATA_STRING: u32 = 0x4000_0000;
@@ -29,22 +28,60 @@ pub const NODE_LIST: u32 = u32::MAX;
 /// The source file node. Index 0 is an empty sentinel.
 pub const ROOT: u32 = 1;
 
-#[derive(Default)]
-struct Finder {
-    by_end: HashMap<(u32, u32), Vec<u32>>,
-    ending: HashMap<u32, Vec<u32>>,
-}
-
 pub struct NodeTable {
     bytes: Vec<u8>,
     first: usize,
     count: u32,
-    finder: OnceCell<Finder>,
-    text: OnceCell<SourceText>,
+    /// Every node by its end and then its index.
+    by_end: OnceLock<Vec<(u32, u32)>>,
+    text: OnceLock<SourceText>,
 }
 
+/// The walk of `NodeTable::children`; 0 stands for no node.
+struct Children<'t> {
+    table: &'t NodeTable,
+    /// The next entry below the node.
+    entry: u32,
+    /// The next element of the list entry the walk is in.
+    listed: u32,
+}
+
+impl Iterator for Children<'_> {
+    type Item = u32;
+
+    fn next(&mut self) -> Option<u32> {
+        loop {
+            let found = if self.listed == 0 {
+                let entry = self.entry;
+                if entry == 0 {
+                    return None;
+                }
+                self.entry = self.table.next(entry);
+                match self.table.kind(entry) {
+                    NODE_LIST => {
+                        self.listed = if self.table.data(entry) > 0 { entry + 1 } else { 0 };
+                        continue;
+                    }
+                    JS_DOC => continue,
+                    _ => entry,
+                }
+            } else {
+                let element = self.listed;
+                self.listed = self.table.next(element);
+                element
+            };
+            if !self.table.is_reparsed(found) {
+                return Some(found);
+            }
+        }
+    }
+}
+
+#[inline]
 fn word(bytes: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+    let mut word = [0; 4];
+    word.copy_from_slice(&bytes[at..at + 4]);
+    u32::from_le_bytes(word)
 }
 
 impl NodeTable {
@@ -71,22 +108,24 @@ impl NodeTable {
             bytes,
             first,
             count,
-            finder: OnceCell::new(),
-            text: OnceCell::new(),
+            by_end: OnceLock::new(),
+            text: OnceLock::new(),
         })
     }
 
+    #[inline]
     fn field(&self, index: u32, offset: usize) -> u32 {
         word(&self.bytes, self.first + index as usize * NODE_LENGTH + offset)
     }
     /// About how many bytes the table holds: what the server sent, and the lookup by end once it is built.
     pub fn size(&self) -> usize {
-        let lookup = self.finder.get().map_or(0, |_| self.count as usize * LOOKUP_BYTES);
+        let lookup = self.by_end.get().map_or(0, |_| self.count as usize * LOOKUP_BYTES);
         self.bytes.len() + lookup + self.text.get().map_or(0, SourceText::size)
     }
     pub fn count(&self) -> u32 {
         self.count
     }
+    #[inline]
     pub fn kind(&self, index: u32) -> u32 {
         self.field(index, 0)
     }
@@ -103,6 +142,7 @@ impl NodeTable {
     fn raw_parent(&self, index: u32) -> u32 {
         self.field(index, 16)
     }
+    #[inline]
     pub fn data(&self, index: u32) -> u32 {
         self.field(index, 20)
     }
@@ -146,17 +186,36 @@ impl NodeTable {
     /// Children in source order, listed ones included, documentation comments left out: what the compiler's
     /// `forEachChild` visits.
     pub fn children(&self, index: u32) -> impl Iterator<Item = u32> + '_ {
-        self.entries(index)
-            .flat_map(move |entry| -> Box<dyn Iterator<Item = u32> + '_> {
-                if self.kind(entry) == NODE_LIST {
-                    Box::new(self.list(entry))
-                } else if self.kind(entry) == JS_DOC {
-                    Box::new(std::iter::empty())
-                } else {
-                    Box::new(std::iter::once(entry))
-                }
-            })
-            .filter(move |child| !self.is_reparsed(*child))
+        let first = index + 1;
+        let has = first < self.count && self.raw_parent(first) == index;
+        Children {
+            table: self,
+            entry: if has { first } else { 0 },
+            listed: 0,
+        }
+    }
+    /// The node and everything under it by `children`, parents first.
+    pub fn descendants(&self, index: u32) -> Vec<u32> {
+        let mut found = Vec::new();
+        let mut pending = vec![index];
+        while let Some(node) = pending.pop() {
+            found.push(node);
+            let first = pending.len();
+            pending.extend(self.children(node));
+            pending[first..].reverse();
+        }
+        found
+    }
+    /// The node and everything under it by `children`, level by level.
+    pub fn breadth_first(&self, index: u32) -> Vec<u32> {
+        let mut found = vec![index];
+        let mut next = 0;
+        while next < found.len() {
+            let node = found[next];
+            found.extend(self.children(node));
+            next += 1;
+        }
+        found
     }
     /// Whether the compiler made the node from a documentation comment of a JavaScript file (a parameter's
     /// type from `@param`, a type alias from `@typedef`). The JavaScript compiler's tree has no such nodes,
@@ -180,9 +239,32 @@ impl NodeTable {
             return None;
         }
         let before = (mask & ((1 << order) - 1)).count_ones() as usize;
+        let signature = if name == "body" {
+            self.documented_signature(index)
+        } else {
+            None
+        };
         self.entries(index)
-            .filter(|entry| self.kind(*entry) != JS_DOC)
+            .filter(|entry| self.kind(*entry) != JS_DOC && Some(*entry) != signature)
             .nth(before)
+    }
+    /// The function type a `@type` tag gives a function of a JavaScript file. It stands before the body and has
+    /// no bit in the mask of the children.
+    pub fn documented_signature(&self, index: u32) -> Option<u32> {
+        let properties = child_properties(self.kind(index));
+        if properties.last() != Some(&"body") || !properties.contains(&"parameters") {
+            return None;
+        }
+        let mask = self.data(index) & 0xff;
+        let before_body = mask & ((1 << (properties.len() - 1)) - 1);
+        let entries: Vec<u32> = self
+            .entries(index)
+            .filter(|entry| self.kind(*entry) != JS_DOC)
+            .collect();
+        entries
+            .get(before_body.count_ones() as usize)
+            .copied()
+            .filter(|entry| entries.len() > mask.count_ones() as usize && self.is_reparsed(*entry))
     }
     /// The child a property of the compiler's tree names (`name`, `expression`, `initializer`), when present
     /// and a single node.
@@ -239,7 +321,9 @@ impl NodeTable {
             word(&self.bytes, offsets) as usize,
             word(&self.bytes, offsets + 4) as usize,
         );
-        String::from_utf8_lossy(&self.bytes[strings + start..strings + end])
+        let bytes = &self.bytes[strings + start..strings + end];
+        // Names are short and nearly all valid: this check is several times faster on them than the lossy reader.
+        std::str::from_utf8(bytes).map_or_else(|_| String::from_utf8_lossy(bytes), Cow::Borrowed)
     }
     fn extended(&self, index: u32, offset: usize) -> u32 {
         word(
@@ -281,40 +365,38 @@ impl NodeTable {
         self.source().slice(self.start(index), self.end(index))
     }
 
-    fn finder(&self) -> &Finder {
-        self.finder.get_or_init(|| {
-            let mut finder = Finder::default();
-            for index in 0..self.count {
-                let kind = self.kind(index);
-                if kind != NODE_LIST {
-                    finder.by_end.entry((kind, self.end(index))).or_default().push(index);
-                    finder.ending.entry(self.end(index)).or_default().push(index);
-                }
-            }
-            finder
-        })
+    /// The nodes that end at `end`, by their index.
+    fn ending(&self, end: u32) -> impl Iterator<Item = u32> + '_ {
+        let by_end = self.by_end.get_or_init(|| {
+            let mut nodes: Vec<(u32, u32)> = (0..self.count)
+                .filter(|index| self.kind(*index) != NODE_LIST)
+                .map(|index| (self.end(index), index))
+                .collect();
+            nodes.sort_unstable();
+            nodes
+        });
+        let first = by_end.partition_point(|(other, _)| *other < end);
+        by_end[first..]
+            .iter()
+            .take_while(move |(other, _)| *other == end)
+            .map(|(_, index)| *index)
     }
     /// The node of this kind that ends at `end` and whose first token starts at `start`: of the nodes that
     /// begin at or before `start`, the innermost one.
     pub fn find(&self, kind: u32, start: u32, end: u32) -> Option<u32> {
-        self.finder()
-            .by_end
-            .get(&(kind, end))?
-            .iter()
-            .copied()
-            .filter(|index| self.pos(*index) <= start)
+        self.ending(end)
+            .filter(|index| self.kind(*index) == kind && self.pos(*index) <= start)
             .max_by_key(|index| self.pos(*index))
     }
     /// The expression that ends at `end` and whose first token starts at `start`, whatever its kind: the
     /// innermost node that begins at or before `start`, and of nodes with one extent the outer one.
     pub fn find_outer(&self, start: u32, end: u32) -> Option<u32> {
-        let nodes = self.finder().ending.get(&end)?;
-        let pos = nodes
-            .iter()
-            .map(|index| self.pos(*index))
+        let pos = self
+            .ending(end)
+            .map(|index| self.pos(index))
             .filter(|pos| *pos <= start)
             .max()?;
-        nodes.iter().copied().find(|index| self.pos(*index) == pos)
+        self.ending(end).find(|index| self.pos(*index) == pos)
     }
     /// The server's name for this file's tree: questions name a node by its index and this number.
     pub fn file_id(&self) -> u64 {

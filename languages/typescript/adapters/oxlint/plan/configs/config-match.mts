@@ -1,6 +1,6 @@
 import { ESLint } from 'eslint';
 import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
-import { globTests, type GlobPath, type GlobTest } from './glob-test.mts';
+import type { GlobPath, GlobSet, GlobTest } from './glob-test.mts';
 
 type Pattern = { readonly hit: GlobTest; readonly flipped: GlobTest; readonly negated: boolean };
 type FilesElement = { readonly hit: GlobTest; readonly universal: boolean };
@@ -30,19 +30,12 @@ function normalizedPattern(pattern: string) {
     : pattern;
 }
 
-function compiledPattern(pattern: unknown, cache: Map<string, Pattern>): Pattern | undefined {
+function compiledPattern(pattern: unknown, globs: GlobSet): Pattern | undefined {
   if (typeof pattern !== 'string') {
     return undefined;
   }
-  const known = cache.get(pattern);
-  if (known !== undefined) {
-    return known;
-  }
   const normalized = normalizedPattern(pattern);
-  const negated = normalized.startsWith('!');
-  const compiled: Pattern = { negated, ...globTests(normalized) };
-  cache.set(pattern, compiled);
-  return compiled;
+  return { negated: normalized.startsWith('!'), ...globs.tests(normalized) };
 }
 
 function allCompiled<Compiled>(
@@ -53,13 +46,13 @@ function allCompiled<Compiled>(
   return compiled.every((item) => item !== undefined) ? compiled : undefined;
 }
 
-function compiledPatterns(patterns: readonly unknown[], cache: Map<string, Pattern>) {
-  return allCompiled(patterns, (pattern) => compiledPattern(pattern, cache));
+function compiledPatterns(patterns: readonly unknown[], globs: GlobSet) {
+  return allCompiled(patterns, (pattern) => compiledPattern(pattern, globs));
 }
 
-function filesElement(element: unknown, cache: Map<string, Pattern>): FilesElement | undefined {
+function filesElement(element: unknown, globs: GlobSet): FilesElement | undefined {
   const sources = Array.isArray(element) ? listOf(element) : [element];
-  const patterns = compiledPatterns(sources, cache);
+  const patterns = compiledPatterns(sources, globs);
   if (patterns === undefined) {
     return undefined;
   }
@@ -69,8 +62,8 @@ function filesElement(element: unknown, cache: Map<string, Pattern>): FilesEleme
   };
 }
 
-function compiledFiles(files: unknown, cache: Map<string, Pattern>) {
-  return allCompiled(listOf(files), (element) => filesElement(element, cache));
+function compiledFiles(files: unknown, globs: GlobSet) {
+  return allCompiled(listOf(files), (element) => filesElement(element, globs));
 }
 
 function isPlainEntry(entry: unknown): entry is object {
@@ -97,13 +90,13 @@ function hasOneField(entry: object): boolean {
   return Object.keys(entry).filter((key) => !META_FIELDS.has(key)).length === 1;
 }
 
-function compiledEntry(entry: unknown, cache: Map<string, Pattern>): Entry | undefined {
+function compiledEntry(entry: unknown, globs: GlobSet): Entry | undefined {
   if (!isPlainEntry(entry)) {
     return undefined;
   }
-  const files = compiledField(fieldOf(entry, 'files'), (value) => compiledFiles(value, cache));
+  const files = compiledField(fieldOf(entry, 'files'), (value) => compiledFiles(value, globs));
   const ignores = compiledField(fieldOf(entry, 'ignores'), (value) =>
-    compiledPatterns(listOf(value), cache),
+    compiledPatterns(listOf(value), globs),
   );
   if (files === undefined || ignores === undefined) {
     return undefined;

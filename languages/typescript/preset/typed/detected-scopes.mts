@@ -9,6 +9,8 @@ import { resolveLayoutFor } from '../layout.mts';
 import { markedGeneratedFiles } from '../layout/generated-files.mts';
 import { playwrightFiles } from '../layout/end-to-end-policy/playwright-files.mts';
 import type { HeadPolicyFile, ScopeSettings } from './head-policy-types.mts';
+import type { MayHold } from '../../../../shared/engine/words/files-with-words.mts';
+import { sourceWords } from './source-words.mts';
 import { customRulesFact } from '../../../../shared/custom-rules/rule-files.mts';
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -24,11 +26,12 @@ export function withDetectedScopes(
     readonly preset?: string | undefined;
   },
 ): Fields {
-  const generatedFiles = markedGeneratedFiles(projectRoot);
+  const mayHold = sourceWords(projectRoot);
+  const generatedFiles = markedGeneratedFiles(projectRoot, mayHold.generated);
   return {
     generatedFiles,
-    playwrightFiles: playwrightFiles(projectRoot),
-    ...detectedScopes({ ...policy, generatedFiles }, projectRoot),
+    playwrightFiles: playwrightFiles(projectRoot, mayHold.playwright),
+    ...detectedScopes({ ...policy, generatedFiles }, projectRoot, mayHold.starts),
     ...customRulesFact(projectRoot, customRules, { preset }),
   };
 }
@@ -44,7 +47,11 @@ function detectedScope(
   };
 }
 
-function detectedScopes(policy: HeadPolicyFile, projectRoot: string): Fields {
+function detectedScopes(
+  policy: HeadPolicyFile,
+  projectRoot: string,
+  mayStart: MayHold | undefined,
+): Fields {
   const scopes = {
     react: detectedScope(policy, projectRoot, 'react'),
     i18n: detectedScope(policy, projectRoot, 'i18n'),
@@ -54,7 +61,7 @@ function detectedScopes(policy: HeadPolicyFile, projectRoot: string): Fields {
   const styling = scopes.react.enabled
     ? stylingApproachFor({ projectRoot, react: scopes.react, layout: resolveLayoutFor(policy) })
     : undefined;
-  const frameworks = frameworkConventions(projectRoot);
+  const frameworks = frameworkConventions(projectRoot, mayStart);
   const detected = frameworks.defaultExports.length + frameworks.entryPoints.length > 0;
   return {
     ...scopes,

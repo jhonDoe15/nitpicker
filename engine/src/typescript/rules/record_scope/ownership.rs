@@ -4,7 +4,7 @@ use super::requests::decorators_of;
 use super::sites::is_owner_field;
 use crate::typescript::rules::effects::flow::is_function_like;
 use crate::typescript::rules::effects::views::At;
-use crate::typescript::rules::program_index::nodes::{callee_name, descendants, member_name, text_of};
+use crate::typescript::rules::program_index::nodes::{callee_name, descendants_of, member_name, text_of};
 use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};
 use crate::typescript::types::tables::kind as k;
 use regex::Regex;
@@ -59,7 +59,8 @@ fn compares_owner(node: &At) -> bool {
 /// `hasOwnershipCheck`: an access-check call that ends before the query, or an owner comparison anywhere.
 pub fn has_ownership_check(function: &At, site: &At) -> bool {
     let site_start = site.table.start(site.index);
-    descendants(function).iter().any(|node| {
+    let kinds = [k::CALL_EXPRESSION, k::BINARY_EXPRESSION];
+    descendants_of(function, &kinds).iter().any(|node| {
         let check = node.is(k::CALL_EXPRESSION)
             && node.table.end(node.index) <= site_start
             && matches(&CHECK_CALL, &callee_name(node).unwrap_or_default());

@@ -111,7 +111,7 @@ pub fn check(context: &mut Context) {
     let bindings = file_bindings(view.program(), &assertion_names(context));
     let mut env = LoopEnv::new(scopes, &bindings);
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(test) = subtests::test_body(scopes, call) else {
             continue;
         };

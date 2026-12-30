@@ -133,16 +133,17 @@ impl<'s> Scan<'s, '_> {
         if is_narrowing_test(node) {
             return false;
         }
-        let query = self.condition_term(node);
-        let known = self.facts_at_end(node, relevant_facts(facts, &self.fact_names(node)));
-        let Some(verdict) = verdict_of(&known, &query) else {
+        let condition = self.condition(node);
+        let query = &condition.built;
+        let known = self.facts_at_end(node, relevant_facts(facts, &condition.names));
+        let Some(verdict) = verdict_of(&known, query) else {
             return false;
         };
         if !self.is_narrowed(node) {
             return false;
         }
         self.reported.borrow_mut().insert(node.index);
-        let reason = Self::reason_for(&known, &query, verdict);
+        let reason = Self::reason_for(&known, query, verdict);
         self.report(
             node,
             if verdict { "alwaysTrue" } else { "alwaysFalse" },
@@ -160,31 +161,28 @@ impl<'s> Scan<'s, '_> {
         let mut left: Vec<Fact> = facts.to_vec();
         let mut repeated: HashSet<String> = HashSet::new();
         for operand in chain_operands(node) {
-            let key = self.condition_term(operand).key();
+            let key = self.condition(operand).built.key();
             if !repeated.contains(&key) {
                 self.check(operand, &left);
             }
             repeated.insert(key);
-            let effects = self.effects_of(&[Some(operand)]);
             let reason = format!("`{}` comes first in the same `{operator}`", self.text(operand));
             left.push(self.fact(operand, operator == "&&", Some(reason)));
-            left = self.after_effects(&left, &effects);
+            left = self.after_running_all(&left, &[Some(operand)]);
         }
     }
 
     fn check_coercion(&self, site: &CoercionSite<'s>, facts: &[Fact]) {
-        let known = relevant_facts(
-            &joined(facts, &self.coercion_guard_facts(site)),
-            &self.fact_names(site.operand),
-        );
-        let query = self.condition_term(site.operand);
-        let Some(verdict) = verdict_of(&known, &query) else {
+        let condition = self.condition(site.operand);
+        let known = relevant_facts(&joined(facts, &self.coercion_guard_facts(site)), &condition.names);
+        let query = &condition.built;
+        let Some(verdict) = verdict_of(&known, query) else {
             return;
         };
         if !self.is_narrowed(site.operand) {
             return;
         }
-        let reason = Self::reason_for(&known, &query, verdict);
+        let reason = Self::reason_for(&known, query, verdict);
         self.report(
             site.node,
             if verdict { "coercionTrue" } else { "coercionFalse" },

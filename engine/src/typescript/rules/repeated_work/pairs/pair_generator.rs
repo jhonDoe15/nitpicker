@@ -96,7 +96,7 @@ fn exits_early(body: Node) -> bool {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("ForOfStatement")) {
+    for node in view.of_kind("ForOfStatement") {
         let (Some(right), Some(left), Some(body)) = (node.node("right"), node.node("left"), node.node("body")) else {
             continue;
         };

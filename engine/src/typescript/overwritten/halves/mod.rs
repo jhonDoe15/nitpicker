@@ -5,7 +5,6 @@ mod message;
 mod spreads;
 mod terms;
 
-use crate::typescript::ParsedFile;
 use crate::typescript::overwritten::inputs::{Inputs, Part};
 use crate::typescript::support::each_file::{Check, each_file, has_extension};
 use crate::typescript::support::nodes::Nodes;
@@ -86,14 +85,13 @@ impl<'b> Object<'_, 'b> {
 
 type Rows = BTreeMap<u32, String>;
 
-fn rows(parsed: &ParsedFile) -> Rows {
-    let nodes = Nodes::of(parsed.program);
+fn rows(nodes: &Nodes) -> Rows {
     let mut rows = Rows::new();
     for node in nodes.semantic.nodes().iter() {
         let AstKind::ObjectExpression(object) = node.kind() else {
             continue;
         };
-        let inputs = Inputs { nodes: &nodes };
+        let inputs = Inputs { nodes };
         let entries = spreads::entries(inputs, object);
         let mut keys: Vec<&str> = entries
             .iter()
@@ -112,16 +110,17 @@ fn rows(parsed: &ParsedFile) -> Rows {
     rows
 }
 
-pub fn run(args: &[String]) {
+pub fn check() -> Check<String> {
     let considered = |relative: &str| has_extension(relative, &EXTENSIONS);
     let concerned = |text: &str| text.contains("...");
-    each_file(
-        COMMAND,
-        args,
-        Check {
-            considered,
-            concerned,
-            found: |parsed| Some(rows(parsed)),
-        },
-    );
+    Check {
+        command: COMMAND,
+        considered,
+        concerned,
+        found: |file| Some(rows(file.nodes())),
+    }
+}
+
+pub fn run(args: &[String]) {
+    each_file(args, &check());
 }

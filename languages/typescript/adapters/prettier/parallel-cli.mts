@@ -20,6 +20,7 @@ export type ParallelPrettierRun = {
   readonly ignorePath: string;
   readonly patterns: readonly string[];
   readonly exclusions: readonly string[];
+  readonly inOneProcess: boolean;
 };
 
 type ExclusionScope = { readonly projectRoot: string; readonly patterns: readonly string[] };
@@ -33,6 +34,7 @@ export function listUnformattedInParallel({
   ignorePath,
   patterns,
   exclusions,
+  inOneProcess,
 }: ParallelPrettierRun): string[] | undefined {
   const exclusionLines = exclusionIgnoreLines(exclusions, { projectRoot, patterns });
   if (exclusionLines === undefined) {
@@ -49,6 +51,7 @@ export function listUnformattedInParallel({
       [
         toolPath,
         '--experimental-cli',
+        ...(inOneProcess ? ['--no-parallel'] : []),
         '--no-cache',
         '--no-color',
         '--config-path',
@@ -133,7 +136,7 @@ function hasCaseVariant(projectRoot: string, segments: readonly string[]): boole
   return false;
 }
 
-function unformattedFilesOf(result: SpawnSyncReturns<string>): string[] | undefined {
+export function unformattedFilesOf(result: SpawnSyncReturns<string>): string[] | undefined {
   if (result.error !== undefined || result.stderr.trim().length > 0) {
     return undefined;
   }

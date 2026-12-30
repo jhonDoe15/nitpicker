@@ -46,11 +46,9 @@ const CONFIGS: Readonly<Record<string, unknown>> = {
   [file('d.ts')]: { rules: {} },
 };
 
-function fakeEslint(configs: Readonly<Record<string, unknown>>) {
-  return {
-    isPathIgnored: (name: string) => Promise.resolve(name.endsWith('ignored.ts')),
-    calculateConfigForFile: (name: string): Promise<unknown> => Promise.resolve(configs[name]),
-  };
+function configsOf(configs: Readonly<Record<string, unknown>>) {
+  return (name: string): Promise<unknown> =>
+    Promise.resolve(name.endsWith('ignored.ts') ? undefined : configs[name]);
 }
 
 const ROWS = [
@@ -82,7 +80,7 @@ const ROWS = [
 
 function request(engine: string, files: readonly string[], configs = CONFIGS) {
   return {
-    eslint: fakeEslint(configs),
+    configOf: configsOf(configs),
     root,
     files,
     environment: { ...process.env, NITPICKER_ENGINE: engine },

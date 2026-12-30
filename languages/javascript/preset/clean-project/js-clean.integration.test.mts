@@ -71,7 +71,7 @@ const PLANTED_OUTPUT = [
   '  entry-points: 1 enforceable, 0 descriptive',
   '  prettier-format: 3 enforceable, 0 descriptive',
   '  typescript-typecheck: 1 enforceable, 0 descriptive',
-  '  duplicates: 1 enforceable, 2 descriptive',
+  '  duplicates: 1 enforceable, 0 descriptive',
   '  dead-code: 11 enforceable, 0 descriptive',
   'Ran only: eslint-lint, entry-points, prettier-format, typescript-typecheck, duplicates, dead-code. ' +
     'Run nitpicker without --analyzer before you finish.',

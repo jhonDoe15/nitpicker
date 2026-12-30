@@ -38,6 +38,7 @@ type JsonRun = {
   readonly timeoutMs: number | undefined;
   readonly acceptedStatuses?: readonly Status[];
   readonly host?: typeof runOnRunHost;
+  readonly onFirstOutput?: ((start: string) => void) | undefined;
 };
 
 type CollectedOutput = {
@@ -97,13 +98,14 @@ export function spawnJson(
 
 export async function spawnJsonAsync(
   argumentList: readonly string[],
-  { cwd, env, context, timeoutMs, acceptedStatuses = [0] }: JsonRun,
+  { cwd, env, context, timeoutMs, acceptedStatuses = [0], onFirstOutput }: JsonRun,
 ): Promise<unknown> {
   const result = await spawnCollected(process.execPath, argumentList, {
     cwd,
     env: withCompileCache(env),
     maxBuffer: MAX_OUTPUT_BYTES,
     timeoutMs,
+    onFirstOutput,
   });
   return parsedReport(result, { context, acceptedStatuses });
 }
@@ -112,7 +114,8 @@ const NO_LIMIT_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Runs a hostable script on one of the run's shared hosts and parses its JSON output, or runs it in a process of
- * its own when the run has no hosts or the script asks for one.
+ * its own when the run has no hosts or the script asks for one. Only such a process tells `onFirstOutput` how its
+ * output starts before all of it is there.
  */
 export async function hostedJson(argumentList: readonly string[], run: JsonRun): Promise<unknown> {
   const [script = '', ...args] = argumentList;
@@ -144,11 +147,13 @@ export function spawnCollected(
     env,
     maxBuffer,
     timeoutMs,
+    onFirstOutput,
   }: {
     readonly cwd: string;
     readonly env: Environment;
     readonly maxBuffer: number;
     readonly timeoutMs: number | undefined;
+    readonly onFirstOutput?: ((start: string) => void) | undefined;
   },
 ): Promise<CollectedRun> {
   return new Promise((resolve) => {
@@ -169,6 +174,7 @@ export function spawnCollected(
     });
     child.stdout.on('data', output.collect(output.stdout));
     child.stderr.on('data', output.collect(output.stderr));
+    child.stdout.once('data', (start: Buffer) => onFirstOutput?.(start.toString('utf8')));
     child.on('error', (error) => {
       failures.push(error);
     });

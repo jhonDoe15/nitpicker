@@ -4,11 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { fieldAt } from '../../json/fields.mts';
 import { matchesPaths } from '../affected-jobs.mts';
+import { listOf } from '../../../shared/values/readers.mts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
-const action: unknown = parse(
-  readFileSync(path.join(root, '.github/actions/engine/action.yml'), 'utf8'),
-);
+
+function yamlAt(file: string): unknown {
+  return parse(readFileSync(path.join(root, file), 'utf8'));
+}
+
+const action = yamlAt('.github/actions/engine/key/action.yml');
 
 function hashedPatterns(key: string): string[] {
   const expression = String(fieldAt(action, 'runs', 'steps', 0, 'env', key));
@@ -35,7 +39,11 @@ const EMBEDDED_BY_TESTS = [
   'languages/java/gradle/errorprone/checks.json',
   'languages/java/gradle/errorprone/engine-checks.json',
   'languages/java/gradle/pmd-main-ruleset.xml',
+  'languages/typescript/preset/layout/test-support/layout-cases.json',
+  'shared/exceptions/engine/exception-cases.json',
   'shared/library-behaviours/fixtures/range-cases.json',
+  'shared/paths/glob-cases.json',
+  'shared/report-output/engine/row-cases.json',
 ];
 
 function copiedIntoEngineImage(): string[] {
@@ -57,13 +65,23 @@ describe('the key the engine binary is stored under', () => {
     const patterns = hashedPatterns('SOURCES');
     const built = [
       'engine/src/main.rs',
+      'engine/stubs/mimalloc-safe/Cargo.toml',
       'engine/Cargo.toml',
       'engine/Cargo.lock',
       'engine/rust-toolchain.toml',
       '.github/actions/engine/action.yml',
+      '.github/actions/engine/key/action.yml',
     ];
 
     expect(built.filter((file) => !matchesPaths(file, patterns))).toEqual([]);
+  });
+
+  it("is built anew with a release's optimizations when any of those files changes", () => {
+    const workflow = yamlAt('.github/workflows/optimized-engine.yml');
+    const paths = new Set(listOf(fieldAt(workflow, 'on', 'push', 'paths')));
+    const needed = [...hashedPatterns('SOURCES'), '.github/actions/optimized-engine/**'];
+
+    expect(needed.filter((pattern) => !paths.has(pattern))).toEqual([]);
   });
 
   it('embeds files only by a literal path, so the check above sees them all', () => {
@@ -92,7 +110,7 @@ describe('the image the engine is built in', () => {
     const copied = copiedIntoEngineImage();
     const embedded = embeddedFiles().filter((file) => !EMBEDDED_BY_TESTS.includes(file));
 
-    expect(copied).toEqual(['engine/', 'shared/library-behaviours/']);
+    expect(copied).toEqual(['engine/', 'shared/library-behaviours/', 'shared/exceptions/engine/']);
     expect(embedded.filter((file) => !copied.some((folder) => file.startsWith(folder)))).toEqual(
       [],
     );

@@ -4,7 +4,7 @@ import {
   withEngineNotices,
 } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ import { productionFacts } from '../reuse/project-files.mts';
 import type { ReuseFact } from '../reuse/typed/reuse-types.mts';
 import { engineMetrics } from './engine-metrics.mts';
 import { writeProjectFiles } from '../../test-support/temporary-projects.mts';
-import { engineReuseFacts, resolvedUnits } from './engine-reuse.mts';
+import { type DefinitionForm, engineReuseFacts } from './engine-reuse.mts';
 
 function answered<Value>(value: Value | typeof UNANSWERED | undefined): Value | undefined {
   return isUnanswered(value) ? undefined : value;
@@ -71,34 +71,26 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function comparable(facts: readonly ReuseFact[]): unknown {
+function comparable(facts: readonly ReuseFact[], form: DefinitionForm): unknown {
   return JSON.parse(
     JSON.stringify(
-      facts.map(({ definitions, jsxTags, ...fact }) => ({
+      facts.map(({ definitions, jsxTags, nearDuplicateUnits: _units, ...fact }) => ({
         ...fact,
-        definitions: definitions.map(({ name, kind, text, tokens, usedLocally }) => ({
-          name,
-          kind,
-          text,
-          tokens,
-          usedLocally,
-        })),
+        definitions: definitions.map(({ text, untypedTokens, ...definition }) =>
+          form === 'whole' ? { ...definition, text, untypedTokens } : definition,
+        ),
         jsxTags: [...jsxTags].toSorted(),
       })),
     ),
   );
 }
 
-function resolvedNames(facts: readonly ReuseFact[]): string[] {
-  const names = JSON.stringify(facts).match(/"[^"]*->[^"]*"/gu) ?? [];
-  return [...new Set(names.map((quoted) => quoted.slice(1, -1)))].toSorted();
-}
-
-function facts(environment: NodeJS.ProcessEnv): ReuseFact[] {
+function facts(environment: NodeJS.ProcessEnv, form: DefinitionForm): ReuseFact[] {
   return productionFacts(root, {
     layout: readLayout({}),
     moduleOf: (specifier, file) => `${file}->${specifier}`,
     environment,
+    form,
   });
 }
 
@@ -120,33 +112,14 @@ describe.runIf(hasEngine)('structure facts from the engine', () => {
     ]);
   });
 
-  it('gives the reuse facts the Node analyzer gives, with imported names resolved by the caller', () => {
-    const fromEngine = facts(ENGINE);
+  it.each([
+    ['for a comparison with a baseline', 'whole'],
+    ['without the texts when nothing is compared', 'compact'],
+  ] as const)('gives the reuse facts the Node analyzer gives %s', (_title, form) => {
+    const fromEngine = facts(ENGINE, form);
+    const fromNode = withJavascriptOracle(() => facts(process.env, form));
 
-    expect(comparable(fromEngine)).toEqual(
-      comparable(withJavascriptOracle(() => facts(process.env))),
-    );
-    expect(resolvedNames(fromEngine)).toEqual([
-      'src/a.ts->./b#default',
-      'src/a.ts->./b#helper',
-      'src/a.ts->some-package#*',
-    ]);
-  });
-
-  it('resolves the names of a unit with very many children', () => {
-    const wide = path.join(root, 'wide.ts');
-    const elements = Array.from({ length: 150_000 }, () => 'h').join(', ');
-    writeFileSync(
-      wide,
-      `import { h } from './b';\nexport function wide() {\n  return [${elements}];\n}\n`,
-    );
-    const fact = engineReuseFacts([{ path: wide, display: 'wide.ts' }], ENGINE);
-
-    const wideFact = answered(fact)?.get('wide.ts');
-
-    expect(
-      wideFact === undefined ? 0 : resolvedUnits(wideFact, (specifier) => `x${specifier}`).length,
-    ).toBe(1);
+    expect(comparable(fromEngine, form)).toEqual(comparable(fromNode, form));
   });
 
   it('leaves files it cannot list or read to the Node analyzer', () => {
@@ -155,7 +128,7 @@ describe.runIf(hasEngine)('structure facts from the engine', () => {
       display: file,
     }));
 
-    const reused = engineReuseFacts(listed, ENGINE);
+    const reused = engineReuseFacts(listed, ENGINE, 'compact');
 
     expect([...(answered(reused)?.keys() ?? [])]).toEqual(['src/a.ts']);
     expect(answered(engineMetrics(listed, ENGINE))?.analysisOf('src/legacy.js')).toBeUndefined();
@@ -197,7 +170,9 @@ describe('structure facts without the engine', () => {
 
   it('leaves every file to the Node analyzer for the JavaScript oracle', () => {
     expect(withJavascriptOracle(() => engineMetrics(listed, process.env))).toBeUndefined();
-    expect(withJavascriptOracle(() => engineReuseFacts(listed, process.env))).toBeUndefined();
+    expect(
+      withJavascriptOracle(() => engineReuseFacts(listed, process.env, 'compact')),
+    ).toBeUndefined();
   });
 
   it('reports no reuse facts without a binary, and fails when the engine is required', async () => {
@@ -207,6 +182,7 @@ describe('structure facts without the engine', () => {
           layout: readLayout({}),
           moduleOf: (specifier) => specifier,
           environment: { NITPICKER_ENGINE: 'off' },
+          form: 'compact',
         }),
       ),
     );
@@ -215,9 +191,13 @@ describe('structure facts without the engine', () => {
       [],
       ['The structure metrics and the reuse checks did not run'],
     ]);
-    expect(engineReuseFacts(listed, { NITPICKER_ENGINE: 'off' })).toBe(UNANSWERED);
+    expect(engineReuseFacts(listed, { NITPICKER_ENGINE: 'off' }, 'compact')).toBe(UNANSWERED);
     expect(() =>
-      engineReuseFacts(listed, { NITPICKER_ENGINE: 'off', NITPICKER_STRUCTURE_ENGINE: 'required' }),
+      engineReuseFacts(
+        listed,
+        { NITPICKER_ENGINE: 'off', NITPICKER_STRUCTURE_ENGINE: 'required' },
+        'compact',
+      ),
     ).toThrow('NITPICKER_STRUCTURE_ENGINE=required, but there is no engine binary');
   });
 });

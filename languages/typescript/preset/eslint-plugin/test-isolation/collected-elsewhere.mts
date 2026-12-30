@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../../../../../shared/filesystem.mts';
+import { readOnce } from '../../../../../shared/values/caching/frozen-reads.mts';
 import { posixRelative } from '../../../../../shared/project-files/tree-walk.mts';
 import { fieldOf, parseJson } from '../../../../../shared/values/readers.mts';
 import {
@@ -55,7 +56,7 @@ function listed(directory: string): string[] {
     : [];
 }
 
-function folderOf(directory: string): Folder | undefined {
+const folderOf = readOnce((directory: string): Folder | undefined => {
   const names = listed(directory);
   const configured = CONFIG_RUNNERS.find(([pattern]) => names.some((name) => pattern.test(name)));
   const marked = configured !== undefined || names.some((name) => MARKERS.has(name));
@@ -65,7 +66,7 @@ function folderOf(directory: string): Folder | undefined {
       ? { directory, runner: configured?.[1] ?? scriptRunner(directory), repository }
       : undefined;
   return folder;
-}
+});
 
 function defaultMatcher(runner: string): FileMatcher {
   return runner === PLAYWRIGHT
@@ -73,9 +74,9 @@ function defaultMatcher(runner: string): FileMatcher {
     : testFileMatcher(defaultTestFiles(runner));
 }
 
-function projectFolders(filename: string): readonly Folder[] {
+const projectFoldersAround = readOnce((start: string): readonly Folder[] => {
   const found: Folder[] = [];
-  for (const directory of ancestorDirectories(path.dirname(filename))) {
+  for (const directory of ancestorDirectories(start)) {
     const folder = folderOf(directory);
     if (folder !== undefined) {
       found.push(folder);
@@ -85,6 +86,10 @@ function projectFolders(filename: string): readonly Folder[] {
     }
   }
   return found.slice(0, 1);
+});
+
+function projectFolders(filename: string): readonly Folder[] {
+  return projectFoldersAround(path.dirname(filename));
 }
 
 function isInside(directory: string, cwd: string): boolean {

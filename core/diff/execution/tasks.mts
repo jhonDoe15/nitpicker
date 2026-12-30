@@ -144,14 +144,18 @@ function validateTaskInvocation(task: unknown, name: string): void {
   }
 }
 
-export function byDescendingExecutionPriority<
-  T extends { readonly executionPriority?: number | undefined },
->(tasks: readonly T[]): T[] {
+type Startable = {
+  readonly executionPriority?: number | undefined;
+  readonly memoryMegabytes?: number | undefined;
+};
+
+export function byDescendingExecutionPriority<T extends Startable>(tasks: readonly T[]): T[] {
   return tasks
     .map((task, index) => ({ task, index }))
     .sort(
       (left, right) =>
         (right.task.executionPriority ?? 0) - (left.task.executionPriority ?? 0) ||
+        (right.task.memoryMegabytes ?? 0) - (left.task.memoryMegabytes ?? 0) ||
         left.index - right.index,
     )
     .map(({ task }) => task);

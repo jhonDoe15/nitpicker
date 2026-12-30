@@ -47,7 +47,7 @@ pub fn check(context: &mut Context) {
         return;
     };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("MemberExpression")) {
+    for node in view.of_kind("MemberExpression") {
         let mut types = types.borrow_mut();
         let Some(method) = static_name(node, &mut types) else {
             continue;

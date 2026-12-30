@@ -5,6 +5,7 @@ import { depthFirst } from './typed/syntax-views.mts';
 import { syntaxChildren } from '../syntax/children.mts';
 import { accessedSymbol, type SymbolLookup } from './contract-usage/accessed-symbol.mts';
 import { withoutPackageApi } from './contract-usage/package-entries.mts';
+import { mayImplementContract } from './contract-usage/implementing-class.mts';
 import { parsedConfig } from './contract-usage/parsed-config.mts';
 import { isOwnMember } from './contract-usage/library-members.mts';
 import { readFileSync, realpathSync } from 'node:fs';
@@ -29,7 +30,6 @@ type ContractEntry = {
 type Roots = { readonly sourceRoot: string; readonly ownRoot: string };
 type Context = Roots & { readonly checker: TypeScript.TypeChecker };
 
-const IMPLEMENTING_CLASS = /\bimplements\b/u;
 const TEST_PATH = /(?:^|\/)(?:__tests__|tests|fixtures)\/|\.(?:test|spec)\.[cm]?tsx?$/u;
 
 type ClassCursor = {
@@ -51,15 +51,17 @@ function isProductionSource(source: TypeScript.SourceFile, root: string): boolea
   return !source.isDeclarationFile && isProductionFile(source.fileName, root);
 }
 
-function declaresImplementingClass(fileName: string): boolean {
-  const text = ts.sys.readFile(fileName) ?? readFileSync(fileName, 'utf8');
-  return IMPLEMENTING_CLASS.test(text);
-}
-
-export function hasImplementingClass(fileNames: readonly string[], ownRoot: string): boolean {
+export function hasImplementingClass(
+  fileNames: readonly string[],
+  ownRoot: string,
+  options: TypeScript.CompilerOptions = {},
+): boolean {
   return fileNames
     .filter((fileName) => !fileName.endsWith('.d.ts') && isProductionFile(fileName, ownRoot))
-    .some(declaresImplementingClass);
+    .some((fileName) => {
+      const text = ts.sys.readFile(fileName) ?? readFileSync(fileName, 'utf8');
+      return mayImplementContract({ fileName, text, options });
+    });
 }
 
 function isExported(declaration: TypeScript.InterfaceDeclaration): boolean {
@@ -264,7 +266,7 @@ export function analyzePublicContractUsage(
   const parsed = parsedConfig(absoluteConfig);
   const configRoot = parsed.options.rootDir ?? path.dirname(absoluteConfig);
   const ownRoot = displayRoot === undefined ? configRoot : path.resolve(displayRoot);
-  if (!hasImplementingClass(parsed.fileNames, ownRoot)) {
+  if (!hasImplementingClass(parsed.fileNames, ownRoot, parsed.options)) {
     return [];
   }
   const narrower = ownRoot === configRoot ? undefined : ownRoot;

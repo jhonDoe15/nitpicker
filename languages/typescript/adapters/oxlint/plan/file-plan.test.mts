@@ -94,7 +94,7 @@ function configOf(file: string): Promise<unknown> {
 
 describe('planning oxlint groups from the ESLint configs', () => {
   it('groups files by their enabled rules and drops decorator metadata rules on decorated files', async () => {
-    const plan = await filePlan(root, ['src/*.ts'], () => Promise.resolve(configOf));
+    const plan = await filePlan({ root, patterns: ['src/*.ts'] }, () => Promise.resolve(configOf));
     const empty = { rules: {}, globals: {}, settings: {} };
 
     expect(plan.groups).toEqual([
@@ -151,15 +151,35 @@ describe('planning oxlint groups from the ESLint configs', () => {
       'src/a.ts': { ...decorated },
       'src/b.ts': { ...decorated },
     };
-    const plan = await filePlan(root, ['src/[ab].ts'], () =>
+    const plan = await filePlan({ root, patterns: ['src/[ab].ts'] }, () =>
       Promise.resolve((file) => Promise.resolve(configs[file])),
     );
 
     expect(plan.groups.map((group) => group.files)).toEqual([['src/a.ts'], ['src/b.ts']]);
   });
 
+  it.each([
+    ["nitpicker's own typed rule", 'nitpicker/typed', true, [2]],
+    ["nitpicker's own rule without types", 'nitpicker/plain', false, []],
+    ['a typed rule of another plugin', 'other/typed', true, []],
+  ])('says whether the engine is asked about types: %s', async (_, ruleId, typed, told) => {
+    const [plugin = '', rule = ''] = ruleId.split('/');
+    const meta = { docs: { requiresTypeChecking: typed } };
+    const config = {
+      rules: { [ruleId]: 'error' },
+      plugins: { [plugin]: { rules: { [rule]: { meta } } } },
+    };
+    const counts: number[] = [];
+    await filePlan(
+      { root, patterns: ['src/[bh].ts'], onTypes: (count) => counts.push(count()) },
+      () => Promise.resolve(() => Promise.resolve(config)),
+    );
+
+    expect(counts).toEqual(told);
+  });
+
   it('resolves no config when no file matches', async () => {
-    const plan = await filePlan(root, ['missing/*.ts'], () => {
+    const plan = await filePlan({ root, patterns: ['missing/*.ts'] }, () => {
       throw new Error('no file needs a config');
     });
 
@@ -213,16 +233,15 @@ describe('planning as a program', () => {
     await expect(hostedRun([root, 'src/*.ts'], output)).resolves.toBe(0);
 
     expect(written.stderr).toEqual([]);
-    expect(written.stdout.map((text) => parseJson(text))).toEqual([
-      {
-        endToEndRoot: 'e2e',
-        groups: [],
-        noInlineConfig: [],
-        typedPluginRules: [],
-        ruleMessages: {},
-        nativeRules: ['no-debugger'],
-      },
-    ]);
+    expect(parseJson(written.stdout.join(''))).toEqual({
+      typedFiles: 0,
+      endToEndRoot: 'e2e',
+      groups: [],
+      noInlineConfig: [],
+      typedPluginRules: [],
+      ruleMessages: {},
+      nativeRules: ['no-debugger'],
+    });
     expect(process.env[FRESH_MODULES_VARIABLE]).toMatch(/^[\da-f-]{36}$/u);
   });
 
@@ -235,8 +254,13 @@ describe('planning as a program', () => {
       layout: () => ({ ...layout, isEndToEndTest: () => false }),
     });
 
-    expect(written.stdout.map((text) => Object.keys(fieldsOf(parseJson(text))))).toEqual([
-      ['groups', 'noInlineConfig', 'typedPluginRules', 'ruleMessages', 'nativeRules'],
+    expect(Object.keys(fieldsOf(parseJson(written.stdout.join(''))))).toEqual([
+      'typedFiles',
+      'groups',
+      'noInlineConfig',
+      'typedPluginRules',
+      'ruleMessages',
+      'nativeRules',
     ]);
   });
 

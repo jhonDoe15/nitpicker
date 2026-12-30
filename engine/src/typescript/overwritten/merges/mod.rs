@@ -6,7 +6,6 @@ mod kept;
 mod made;
 
 use super::inputs::{Inputs, Part};
-use crate::typescript::ParsedFile;
 use crate::typescript::support::each_file::{Check, each_file, has_extension};
 use crate::typescript::support::nodes::Nodes;
 use made::{Made, Sought};
@@ -151,9 +150,8 @@ fn found(inputs: Inputs, entries: &[Entry], element: bool, rows: &mut Rows) {
     }
 }
 
-fn rows(parsed: &ParsedFile) -> Rows {
-    let nodes = Nodes::of(parsed.program);
-    let inputs = Inputs { nodes: &nodes };
+fn rows(nodes: &Nodes) -> Rows {
+    let inputs = Inputs { nodes };
     let mut rows = Rows::new();
     for node in nodes.semantic.nodes().iter() {
         match node.kind() {
@@ -165,16 +163,17 @@ fn rows(parsed: &ParsedFile) -> Rows {
     rows
 }
 
-pub fn run(args: &[String]) {
+pub fn check() -> Check<String> {
     let considered = |relative: &str| has_extension(relative, &EXTENSIONS);
     let concerned = |text: &str| text.contains("...");
-    each_file(
-        COMMAND,
-        args,
-        Check {
-            considered,
-            concerned,
-            found: |parsed| Some(rows(parsed)),
-        },
-    );
+    Check {
+        command: COMMAND,
+        considered,
+        concerned,
+        found: |file| Some(rows(file.nodes())),
+    }
+}
+
+pub fn run(args: &[String]) {
+    each_file(args, &check());
 }

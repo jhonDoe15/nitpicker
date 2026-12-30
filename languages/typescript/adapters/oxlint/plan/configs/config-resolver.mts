@@ -3,6 +3,8 @@ import { ESLint, type Linter } from 'eslint';
 import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
 import { nativeConfigFlags } from '../../../lint-engine/compatibility/native-config.mts';
 import { configKeyOf } from './config-key.mts';
+import { defaultEntries } from './config-match.mts';
+import { withRulesMerged } from './merged-rules.mts';
 import {
   FRESH_MODULES_VARIABLE,
   metadataConfigModuleUrl,
@@ -16,6 +18,31 @@ function isFlatEntry(entry: unknown): entry is Linter.Config {
 
 function relativeTo(root: string, file: string) {
   return path.relative(root, path.resolve(root, file)).replaceAll(path.sep, '/');
+}
+
+type KeyOf = NonNullable<ReturnType<typeof configKeyOf>>;
+
+function entriesOf(key: string, entries: readonly Linter.Config[]): Linter.Config[] {
+  const indices = new Set(key.split(',').map(Number));
+  return entries.filter((_entry, index) => indices.has(defaultEntries.length + index));
+}
+
+/** Asks for the configuration of one file of each key, and answers with it for the others. */
+export function sharedByKey(
+  keyOf: KeyOf,
+  root: string,
+  calculated: (file: string, key: string) => Promise<unknown>,
+): ConfigOf {
+  const known = new Map<string, Promise<unknown>>();
+  return async (file) => {
+    const key = keyOf(relativeTo(root, file));
+    if (key === undefined) {
+      return undefined;
+    }
+    const config = known.get(key) ?? calculated(file, key);
+    known.set(key, config);
+    return config;
+  };
 }
 
 /** Thrown when the configuration can only be read by ESLint from its file, which a shared process would cache. */
@@ -41,28 +68,14 @@ export async function configResolver(
   if (perFile && fresh !== undefined && fresh !== '') {
     throw new SharedResolverRefused('ESLint reads this configuration from its file');
   }
-  const eslint = new ESLint({
-    cwd: root,
-    flags: nativeConfigFlags(configPath),
-    ...(perFile
-      ? { overrideConfigFile: configPath }
-      : { overrideConfigFile: true, overrideConfig: flat }),
-  });
-  async function calculated(file: string): Promise<unknown> {
-    const config: unknown = await eslint.calculateConfigForFile(file);
-    return config;
-  }
+  const flags = nativeConfigFlags(configPath);
   if (perFile) {
-    return calculated;
+    const eslint = new ESLint({ cwd: root, flags, overrideConfigFile: configPath });
+    return (file): Promise<unknown> => eslint.calculateConfigForFile(file);
   }
-  const known = new Map<string, Promise<unknown>>();
-  return async (file) => {
-    const key = keyOf(relativeTo(root, file));
-    if (key === undefined) {
-      return undefined;
-    }
-    const config = known.get(key) ?? calculated(file);
-    known.set(key, config);
-    return config;
-  };
+  return sharedByKey(keyOf, root, (file, key): Promise<unknown> => {
+    const overrideConfig = withRulesMerged(entriesOf(key, flat));
+    const eslint = new ESLint({ cwd: root, flags, overrideConfigFile: true, overrideConfig });
+    return eslint.calculateConfigForFile(file);
+  });
 }

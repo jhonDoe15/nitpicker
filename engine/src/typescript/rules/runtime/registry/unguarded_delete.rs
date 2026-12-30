@@ -10,7 +10,7 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let source = context.file.text;
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let is_member = call.node("callee").is_some_and(|callee| callee.is("MemberExpression"));
         if !is_member || callee_property(call).as_deref() != Some("delete") || call.nodes("arguments").len() != 1 {
             continue;

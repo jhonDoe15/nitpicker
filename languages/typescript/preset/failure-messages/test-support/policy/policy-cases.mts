@@ -6,6 +6,8 @@ import {
 import { strictSyntaxConfigFor } from '../../../eslint-config/strict.mts';
 import { defaultResolvedLayout } from '../../../layout.mts';
 
+const NEST_MODULE = '@nestjs/common';
+
 const config = [
   ...productionPolicyConfigFor(defaultResolvedLayout),
   ...productionLayoutConfigFor(defaultResolvedLayout),
@@ -147,7 +149,7 @@ export const policyFailureMessageCases: FailureMessageCase[] = [
   {
     ...adapterCase(
       'a route without the project auth decorator names it',
-      "import { Controller, Get } from '@nestjs/common'; @Controller('orders') export class Orders { @Get() list() { return []; } }",
+      `import { Controller, Get } from '${NEST_MODULE}'; @Controller('orders') export class Orders { @Get() list() { return []; } }`,
       '@Authenticated({ permission })',
     ),
     config: routeAuthConfig,

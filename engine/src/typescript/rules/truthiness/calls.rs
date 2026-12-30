@@ -23,7 +23,7 @@ const PREDICATE_METHODS: &[&str] = &[
 ];
 const ASSERTS_IDENTIFIER: u32 = 3;
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, Clone)]
 struct Predicate {
     kind: u32,
     #[serde(default, rename = "parameterIndex")]

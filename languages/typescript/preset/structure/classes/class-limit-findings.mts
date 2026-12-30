@@ -3,8 +3,8 @@ import type TypeScript from 'typescript';
 import type { Finding } from '../../../adapters/static-checks/shared.mts';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { readHeadPolicy, readLayout } from '../../head-policy.mts';
-import { measureClasses } from './class-measures.mts';
-import { fileFacts, resolveBase } from './class-links.mts';
+import { type ClassMeasure, measureClasses } from './class-measures.mts';
+import { type FileFacts, fileFacts, resolveBase } from './class-links.mts';
 import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';
 import {
   classLimitFindings,
@@ -13,14 +13,35 @@ import {
 
 const ts = typescriptApi();
 
-function parse(projectRoot: string, file: string): TypeScript.SourceFile {
-  const absolute = containedPath(projectRoot, file);
-  return ts.createSourceFile(
-    absolute,
-    readFileSync(absolute, 'utf8'),
-    ts.ScriptTarget.Latest,
-    true,
-  );
+const TRIVIA = String.raw`(?:[\s\x85\u200B]|\/\*(?:[^*]|\*(?!\/))*\*\/|\/\/.*$)*`;
+const CLASS_HEAD = new RegExp(
+  String.raw`\bclass\b${TRIVIA}(?:[\p{ID_Continue}$\u200C\u200D]+${TRIVIA})?(?:[\{<\\]|extends|implements)`,
+  'mu',
+);
+
+function parse(source: string, text: string): TypeScript.SourceFile {
+  return ts.createSourceFile(source, text, ts.ScriptTarget.Latest, true);
+}
+
+function classesIn(source: string, file: string): ClassMeasure[] {
+  const text = readFileSync(source, 'utf8');
+  return CLASS_HEAD.test(text) ? measureClasses(parse(source, text), [file, source]) : [];
+}
+
+function factsReader(
+  measures: ReadonlyMap<string, readonly ClassMeasure[]>,
+): (source: string) => FileFacts | undefined {
+  const known = new Map<string, FileFacts>();
+  return (source) => {
+    const classes = measures.get(source);
+    const cached = known.get(source);
+    if (classes === undefined || cached !== undefined) {
+      return cached;
+    }
+    const facts = fileFacts(parse(source, readFileSync(source, 'utf8')), classes);
+    known.set(source, facts);
+    return facts;
+  };
 }
 
 export function typescriptClassLimitFindings(
@@ -30,24 +51,20 @@ export function typescriptClassLimitFindings(
 ): Finding[] {
   const layout = readLayout(environment);
   const policy = readHeadPolicy(environment);
-  const parsed = layout
-    .projectCodeFiles(projectRoot)
-    .filter((file) => layout.isSourceFile(file))
-    .map((file) => ({ file, sourceFile: parse(projectRoot, file) }))
-    .map(({ file, sourceFile }) => ({
-      sourceFile,
-      source: containedPath(projectRoot, file),
-      classes: measureClasses(sourceFile, [file, containedPath(projectRoot, file)]),
-    }));
-  const facts = new Map(
-    parsed.map(({ source, sourceFile, classes }) => [source, fileFacts(sourceFile, classes)]),
+  const measures = new Map(
+    layout
+      .projectCodeFiles(projectRoot)
+      .filter((file) => layout.isSourceFile(file))
+      .map((file) => {
+        const source = containedPath(projectRoot, file);
+        return [source, classesIn(source, file)];
+      }),
   );
-  const measured = parsed
-    .flatMap(({ classes }) => classes)
-    .map((entry) => ({
-      ...entry,
-      inheritanceDepth: inheritanceDepth(entry, (child) => resolveBase(child, facts)),
-    }));
+  const factsOf = factsReader(measures);
+  const measured = [...measures.values()].flat().map((entry) => ({
+    ...entry,
+    inheritanceDepth: inheritanceDepth(entry, (child) => resolveBase(child, factsOf)),
+  }));
   return classLimitFindings(measured, {
     analyzerName,
     thresholds: policy.thresholds,

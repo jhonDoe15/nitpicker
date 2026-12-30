@@ -2,14 +2,17 @@
 //! so the program is loaded once, each type is computed once, and answers that several checks need are kept.
 use super::ahead::likely_nodes;
 use super::compiler;
-use super::kept_types::KeptTypes;
-use super::nodes::NodeTable;
+use super::direct::{Answer, Made};
+use super::kept_types::Kept;
+use super::nodes::{NodeTable, parse_handle};
 use super::server::{Project, Server, Symbol, Type};
 use crate::typescript::typed::sources::is_declaration_file;
+use rustc_hash::FxHashMap;
 use serde::Serialize;
-use std::collections::HashMap;
+use std::any::{Any, TypeId};
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Instant;
 
 /// Types of nodes, and answers to other questions, kept between files before they are forgotten.
@@ -51,14 +54,16 @@ pub struct Session {
     pub root: String,
     /// Every file of the program, as the compiler names it.
     pub files: Vec<String>,
-    tables: HashMap<String, Rc<NodeTable>>,
-    type_symbols: HashMap<u64, Option<Rc<Symbol>>>,
-    properties: HashMap<(u64, String), Option<Rc<Symbol>>>,
-    located: HashMap<String, Option<Rc<Symbol>>>,
-    typed: KeptTypes,
-    aliased: HashMap<u64, Option<Rc<Symbol>>>,
-    exports: HashMap<u64, Rc<Vec<Rc<Symbol>>>>,
-    answers: HashMap<(String, String), serde_json::Value>,
+    tables: FxHashMap<String, Arc<NodeTable>>,
+    type_symbols: FxHashMap<u64, Option<Rc<Symbol>>>,
+    properties: FxHashMap<(u64, String), Option<Rc<Symbol>>>,
+    located: Kept<Rc<Symbol>>,
+    typed: Kept<Type>,
+    made: Made,
+    aliased: FxHashMap<u64, Option<Rc<Symbol>>>,
+    exports: FxHashMap<u64, Rc<Vec<Rc<Symbol>>>>,
+    /// By the place of the method in `KEPT_METHODS`, the form of the answer and the question.
+    answers: FxHashMap<(usize, TypeId, String), Box<dyn Any>>,
     pub counts: SessionCounts,
     baseline: Baseline,
 }
@@ -141,9 +146,9 @@ impl Session {
     /// Starts the server and loads the project. Any error here means "no types from this compiler": the
     /// caller reports it and the check runs elsewhere.
     pub fn open(executable: &Path, tsconfig: &str) -> Result<Session, String> {
-        let version = compiler::supported_version(executable)?;
-        let server = Server::start(executable, Path::new(&tsconfig_folder(tsconfig)?))?;
-        Session::open_on(server, version, tsconfig).map_err(|(error, _)| error)
+        let supported = compiler::supported(executable)?;
+        let server = Server::start(executable, &supported, Path::new(&tsconfig_folder(tsconfig)?))?;
+        Session::open_on(server, supported.version, tsconfig).map_err(|(error, _)| error)
     }
 
     /// Loads the project on a server that is already running, which keeps the files earlier projects parsed.
@@ -201,14 +206,15 @@ impl Session {
             directory: String::new(),
             root: String::new(),
             files: Vec::new(),
-            tables: HashMap::new(),
-            type_symbols: HashMap::new(),
-            properties: HashMap::new(),
-            located: HashMap::new(),
-            typed: KeptTypes::default(),
-            aliased: HashMap::new(),
-            exports: HashMap::new(),
-            answers: HashMap::new(),
+            tables: FxHashMap::default(),
+            type_symbols: FxHashMap::default(),
+            properties: FxHashMap::default(),
+            located: Kept::default(),
+            typed: Kept::default(),
+            made: Made::default(),
+            aliased: FxHashMap::default(),
+            exports: FxHashMap::default(),
+            answers: FxHashMap::default(),
             counts: SessionCounts::default(),
             baseline,
         }
@@ -225,12 +231,12 @@ impl Session {
     }
 
     /// The compiler's node table of a file, fetched once.
-    pub fn table(&mut self, path: &str) -> Result<Rc<NodeTable>, String> {
+    pub fn table(&mut self, path: &str) -> Result<Arc<NodeTable>, String> {
         if let Some(table) = self.tables.get(path) {
-            return Ok(Rc::clone(table));
+            return Ok(Arc::clone(table));
         }
-        let table = Rc::new(self.server.node_table(&self.project, path)?);
-        self.tables.insert(path.to_string(), Rc::clone(&table));
+        let table = self.server.node_table(&self.project, path)?;
+        self.tables.insert(path.to_string(), Arc::clone(&table));
         self.counts.node_tables += 1;
         Ok(table)
     }
@@ -265,9 +271,9 @@ impl Session {
         }
     }
 
-    /// The compiler's name for a node of the engine's tree: its kind there (or `None` for "the expression
+    /// The compiler's node for one of the engine's tree: its kind there (or `None` for "the expression
     /// with this extent") and its extent in UTF-16 units.
-    pub fn handle(&mut self, path: &str, kind: Option<u32>, start: u32, end: u32) -> Result<Option<String>, String> {
+    pub fn node(&mut self, path: &str, kind: Option<u32>, start: u32, end: u32) -> Result<Option<u32>, String> {
         let table = self.table(path)?;
         let found = match kind {
             Some(kind) => table.find(kind, start, end),
@@ -279,7 +285,15 @@ impl Session {
             }
             self.counts.places_not_found += 1;
         }
-        Ok(found.map(|index| table.handle(index, path)))
+        Ok(found)
+    }
+
+    /// The compiler's name for the node that `node` finds.
+    pub fn handle(&mut self, path: &str, kind: Option<u32>, start: u32, end: u32) -> Result<Option<String>, String> {
+        let Some(node) = self.node(path, kind, start, end)? else {
+            return Ok(None);
+        };
+        Ok(Some(self.table(path)?.handle(node, path)))
     }
 
     pub fn symbols_at(&mut self, handles: &[String]) -> Result<Vec<Option<Symbol>>, String> {
@@ -290,28 +304,45 @@ impl Session {
         self.server.types_at(&self.project, handles)
     }
 
-    /// `getTypeAtLocation` of one node, kept while there are few.
+    /// `getTypeAtLocation` of one node by its handle.
     pub fn type_at(&mut self, handle: &str) -> Result<Option<Type>, String> {
-        if let Some(known) = self.typed.known(handle) {
+        match parse_handle(handle) {
+            Some((node, _, path)) => self.type_of(path, node),
+            None => Err(format!("{handle} names no node")),
+        }
+    }
+
+    /// `getTypeAtLocation` of one node by its number, kept while there are few.
+    pub fn type_of(&mut self, path: &str, node: u32) -> Result<Option<Type>, String> {
+        if let Some(known) = self.typed.known(path, node) {
             return Ok(known);
         }
-        let found = self.types_at(&[handle.to_string()])?.pop().flatten();
-        self.typed.keep(handle, found.clone());
+        let found = self.types_of(path, &[node])?.pop().flatten();
+        self.typed.keep(path, node, found.clone());
         Ok(found)
     }
 
-    /// Asks for the types of a file's likely nodes in one question, so `type_at` finds them kept. When the
+    /// `getTypeAtLocation` of nodes of one file by their numbers, not kept.
+    pub fn types_of(&mut self, path: &str, nodes: &[u32]) -> Result<Vec<Option<Type>>, String> {
+        if let Some(found) = self.server.types_of_nodes(path, nodes) {
+            return found;
+        }
+        let table = self.table(path)?;
+        let handles: Vec<String> = nodes.iter().map(|node| table.handle(*node, path)).collect();
+        self.types_at(&handles)
+    }
+
+    /// Asks for the types of a file's likely nodes in one question, so `type_of` finds them kept. When the
     /// server refuses the question, each node is asked on its own as before.
     pub fn types_ahead(&mut self, path: &str) -> Result<(), String> {
         let table = self.table(path)?;
-        let handles: Vec<String> = likely_nodes(&table)
+        let nodes: Vec<u32> = likely_nodes(&table)
             .into_iter()
-            .map(|index| table.handle(index, path))
-            .filter(|handle| self.typed.known(handle).is_none())
+            .filter(|node| self.typed.known(path, *node).is_none())
             .collect();
-        if let Ok(found) = self.types_at(&handles) {
-            for (handle, kind) in handles.iter().zip(found) {
-                self.typed.keep(handle, kind);
+        if let Ok(found) = self.types_of(path, &nodes) {
+            for (node, kind) in nodes.iter().zip(found) {
+                self.typed.keep(path, *node, kind);
             }
         }
         Ok(())
@@ -356,56 +387,101 @@ impl Session {
 
     /// Any question of the server, decoded. Questions whose answer depends only on the snapshot are asked
     /// once per run.
-    pub fn ask<T: for<'de> serde::Deserialize<'de>>(
-        &mut self,
-        method: &str,
-        parameters: serde_json::Value,
-    ) -> Result<T, String> {
-        if !KEPT_METHODS.contains(&method) {
+    pub fn ask<T: Answer>(&mut self, method: &str, parameters: serde_json::Value) -> Result<T, String> {
+        let Some(place) = KEPT_METHODS.iter().position(|kept| *kept == method) else {
             return self.server.answer(&self.project, method, parameters);
-        }
-        let key = (method.to_string(), parameters.to_string());
-        let answer = if let Some(known) = self.answers.get(&key) {
-            known.clone()
-        } else {
-            let answer: serde_json::Value = self.server.answer(&self.project, method, parameters)?;
-            self.answers.insert(key, answer.clone());
-            answer
         };
-        serde_json::from_value(answer).map_err(|error| format!("{method}: {error}"))
+        let key = (place, TypeId::of::<T>(), parameters.to_string());
+        if let Some(known) = self.answers.get(&key).and_then(|known| known.downcast_ref::<T>()) {
+            return Ok(known.clone());
+        }
+        let answer: T = self.server.answer(&self.project, method, parameters)?;
+        self.answers.insert(key, Box::new(answer.clone()));
+        Ok(answer)
     }
 
-    /// `getSymbolAtLocation` of one node, kept while there are few.
+    /// `getSymbolAtLocation` of one node by its handle, asked once.
     pub fn symbol_at(&mut self, handle: &str) -> Result<Option<Rc<Symbol>>, String> {
-        if let Some(known) = self.located.get(handle) {
-            return Ok(known.clone());
+        let (node, _, path) = parse_handle(handle).ok_or_else(|| format!("{handle} names no node"))?;
+        if let Some(known) = self.located.known(path, node) {
+            return Ok(known);
+        }
+        if let Some(located) = self.locate(path, &[node]) {
+            located?;
+            return Ok(self.located.known(path, node).flatten());
         }
         let symbol: Option<Symbol> = self.ask("getSymbolAtLocation", serde_json::json!({ "location": handle }))?;
         let symbol = symbol.map(Rc::new);
-        self.located.insert(handle.to_string(), symbol.clone());
+        self.located.keep(path, node, symbol.clone());
         Ok(symbol)
     }
 
-    /// Fills the kept answers of `symbol_at` for many nodes with one request.
+    /// The same by the number of the node.
+    pub fn symbol_of(&mut self, path: &str, node: u32) -> Result<Option<Rc<Symbol>>, String> {
+        if let Some(known) = self.located.known(path, node) {
+            return Ok(known);
+        }
+        if let Some(located) = self.locate(path, &[node]) {
+            located?;
+            return Ok(self.located.known(path, node).flatten());
+        }
+        let handle = self.table(path)?.handle(node, path);
+        self.symbol_at(&handle)
+    }
+
+    /// Asks the linked compiler for the symbols of nodes of one file; `None` when another compiler answers.
+    fn locate(&mut self, path: &str, nodes: &[u32]) -> Option<Result<(), String>> {
+        let found = self.server.symbols_of_nodes(path, nodes, &mut self.made)?;
+        Some(found.map(|found| {
+            for (node, symbol) in nodes.iter().zip(found) {
+                self.located.keep(path, *node, symbol);
+            }
+        }))
+    }
+
+    /// Fills the kept answers of `symbol_at` for many nodes, with one question for each file.
     pub fn symbols_ahead(&mut self, handles: &[String]) -> Result<(), String> {
-        let missing: Vec<String> = handles
-            .iter()
-            .filter(|handle| !self.located.contains_key(*handle))
-            .cloned()
-            .collect();
-        let found = self.symbols_at(&missing)?;
-        for (handle, symbol) in missing.into_iter().zip(found) {
-            self.located.insert(handle, symbol.map(Rc::new));
+        let mut missing: Vec<(&str, u32, &String)> = Vec::new();
+        for handle in handles {
+            let (node, _, path) = parse_handle(handle).ok_or_else(|| format!("{handle} names no node"))?;
+            if self.located.known(path, node).is_none() {
+                missing.push((path, node, handle));
+            }
+        }
+        for asked in missing.chunk_by(|left, right| left.0 == right.0) {
+            let nodes: Vec<u32> = asked.iter().map(|(_, node, _)| *node).collect();
+            if let Some(located) = self.locate(asked[0].0, &nodes) {
+                located?;
+                continue;
+            }
+            let named: Vec<String> = asked.iter().map(|(_, _, handle)| (*handle).clone()).collect();
+            for ((path, node, _), symbol) in asked.iter().zip(self.symbols_at(&named)?) {
+                self.located.keep(path, *node, symbol.map(Rc::new));
+            }
         }
         Ok(())
     }
 
+    /// The same for nodes of one file by their numbers.
+    pub fn symbols_of_ahead(&mut self, path: &str, nodes: &[u32]) -> Result<(), String> {
+        let missing: Vec<u32> = nodes
+            .iter()
+            .copied()
+            .filter(|node| self.located.known(path, *node).is_none())
+            .collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        if let Some(located) = self.locate(path, &missing) {
+            return located;
+        }
+        let table = self.table(path)?;
+        let handles: Vec<String> = missing.iter().map(|node| table.handle(*node, path)).collect();
+        self.symbols_ahead(&handles)
+    }
+
     /// Many questions of one method, asked without waiting for each answer.
-    pub fn ask_many<T: for<'de> serde::Deserialize<'de>>(
-        &mut self,
-        method: &str,
-        parameters: Vec<serde_json::Value>,
-    ) -> Result<Vec<T>, String> {
+    pub fn ask_many<T: Answer>(&mut self, method: &str, parameters: Vec<serde_json::Value>) -> Result<Vec<T>, String> {
         if parameters.is_empty() {
             return Ok(Vec::new());
         }
@@ -424,17 +500,30 @@ impl Session {
                 missing.push(symbol.id);
             }
         }
-        let questions = missing.iter().map(|id| serde_json::json!({ "symbol": id })).collect();
-        let found: Vec<Option<Symbol>> = self.ask_many("getAliasedSymbol", questions)?;
-        for (id, target) in missing.into_iter().zip(found) {
-            self.aliased.insert(id, target.map(Rc::new));
+        if missing.is_empty() {
+            return Ok(());
         }
+        let found = match self.server.aliased_symbols(&missing, &mut self.made) {
+            Some(found) => found?,
+            None => {
+                let questions = missing.iter().map(|id| serde_json::json!({ "symbol": id })).collect();
+                let found: Vec<Option<Symbol>> = self.ask_many("getAliasedSymbol", questions)?;
+                found.into_iter().map(|target| target.map(Rc::new)).collect()
+            }
+        };
+        self.aliased.extend(missing.into_iter().zip(found));
         Ok(())
     }
 
     /// The kept answer of `symbol_at`, when it was asked.
     pub fn known_symbol_at(&self, handle: &str) -> Option<Option<Rc<Symbol>>> {
-        self.located.get(handle).cloned()
+        let (node, _, path) = parse_handle(handle)?;
+        self.known_symbol_of(path, node)
+    }
+
+    /// The same by the number of the node.
+    pub fn known_symbol_of(&self, path: &str, node: u32) -> Option<Option<Rc<Symbol>>> {
+        self.located.known(path, node)
     }
 
     /// What an alias stands for; `None` when it resolves to nothing.
@@ -442,8 +531,13 @@ impl Session {
         if let Some(known) = self.aliased.get(&symbol.id) {
             return Ok(known.clone());
         }
-        let target: Option<Symbol> = self.ask("getAliasedSymbol", serde_json::json!({ "symbol": symbol.id }))?;
-        let target = target.map(Rc::new);
+        let target = match self.server.aliased_symbols(&[symbol.id], &mut self.made) {
+            Some(found) => found?.pop().flatten(),
+            None => {
+                let question = serde_json::json!({ "symbol": symbol.id });
+                self.ask::<Option<Symbol>>("getAliasedSymbol", question)?.map(Rc::new)
+            }
+        };
         self.aliased.insert(symbol.id, target.clone());
         Ok(target)
     }
@@ -478,18 +572,18 @@ impl Session {
     }
 }
 
-fn retain_libraries<V>(tables: &mut HashMap<String, V>, current: &str) {
+fn retain_libraries<V>(tables: &mut FxHashMap<String, V>, current: &str) {
     tables.retain(|path, _| path == current || is_declaration_file(path));
 }
 
 #[cfg(test)]
 mod tables_tests {
     use super::retain_libraries;
-    use std::collections::HashMap;
+    use rustc_hash::FxHashMap;
 
     #[test]
     fn keeps_the_visited_file_and_declaration_files_only() {
-        let mut tables: HashMap<String, u8> = ["/p/a.ts", "/p/b.ts", "/p/lib.d.ts", "/p/c.d.mts"]
+        let mut tables: FxHashMap<String, u8> = ["/p/a.ts", "/p/b.ts", "/p/lib.d.ts", "/p/c.d.mts"]
             .iter()
             .map(|path| (path.to_string(), 0))
             .collect();

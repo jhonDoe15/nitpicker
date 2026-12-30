@@ -56,3 +56,15 @@ fn flags_new_regexp_rejects_make_the_literal_invalid() {
         assert!(!super::is_valid("a", flags), "{flags}");
     }
 }
+
+#[test]
+fn exec_gives_the_groups_that_took_part() {
+    let exec = |pattern: &str, text: &str| {
+        let found = JsRegex::new(pattern, "").expect("a pattern").exec(text).expect("an answer");
+        found.unwrap_or_default().join("|")
+    };
+    assert_eq!(exec("^languages/([^/]+)/", "languages/java/a.mts"), "languages/java/|java");
+    assert_eq!(exec("(a)|(b)c", "xbc"), "bc|b");
+    assert_eq!(exec("(?:(a)|b)*", "ab"), "ab");
+    assert_eq!(exec("z", "a"), "");
+}

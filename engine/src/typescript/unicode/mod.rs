@@ -97,9 +97,14 @@ impl Property {
     }
 }
 
+/// `\p{L}`: a letter.
+pub fn is_letter(character: char) -> bool {
+    static LETTER: LazyLock<Property> = LazyLock::new(|| Property::named("L").expect("letter property"));
+    character.is_ascii_alphabetic() || (!character.is_ascii() && LETTER.contains(character))
+}
+
 /// `[\p{L}\p{N}]`: a letter or a number.
 pub fn is_letter_or_number(character: char) -> bool {
-    static LETTER: LazyLock<Property> = LazyLock::new(|| Property::named("L").expect("letter property"));
     static NUMBER: LazyLock<Property> = LazyLock::new(|| Property::named("N").expect("number property"));
-    LETTER.contains(character) || NUMBER.contains(character)
+    character.is_ascii_digit() || is_letter(character) || (!character.is_ascii() && NUMBER.contains(character))
 }

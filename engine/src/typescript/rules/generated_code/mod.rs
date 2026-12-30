@@ -196,7 +196,7 @@ pub fn check(context: &mut Context) {
         text: context.file.text,
     };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("TemplateLiteral")) {
+    for node in view.of_kind("TemplateLiteral") {
         if node
             .parent()
             .is_some_and(|parent| parent.is("TaggedTemplateExpression"))

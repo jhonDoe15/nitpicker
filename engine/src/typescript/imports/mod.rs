@@ -5,8 +5,10 @@ mod extract;
 mod factories;
 pub mod gather;
 mod kept;
-mod resolve;
+pub mod resolve;
 mod transpile;
+
+pub use transpile::Transpile;
 
 use crate::typescript::resolve::side::is_typescript;
 use rayon::prelude::*;
@@ -24,8 +26,15 @@ use std::time::Instant;
 /// enhanced-resolve finds nothing for; the rest is left out.
 /// `--paths <file>` adds bare names: the file holds the tsconfig path mapping entries (an empty list when there is no
 /// tsconfig path plugin), and names are looked up there first, then in `node_modules`.
-pub(crate) fn listed(parsed: &crate::typescript::ParsedFile) -> Result<Vec<serde_json::Value>, String> {
+pub(crate) fn listed(parsed: &crate::typescript::ParsedFile) -> Result<Vec<(String, &'static str)>, String> {
     extract::dependencies(parsed)
+}
+
+/// What a file names: each dependency with the kind of its statement, and the names, each with whether an `import()`
+/// has it, that are left in the JavaScript the file compiles to.
+pub struct FileImports {
+    pub dependencies: Vec<(String, &'static str)>,
+    pub kept: Vec<(String, bool)>,
 }
 
 pub fn run(args: &[String]) {
@@ -101,12 +110,9 @@ fn split_options(args: &[String]) -> (Options, Vec<String>) {
 
 /// The module names of the file, from both extractions, resolved against the file's directory: `resolved` maps the
 /// names enhanced-resolve finds to their files, `missing` lists the names it finds nothing for.
-fn resolved(path: &str, dependencies: &[Value], kept: &[Value], resolver: &resolve::Resolver) -> (Value, Value) {
-    let modules: BTreeSet<&str> = dependencies
-        .iter()
-        .chain(kept)
-        .filter_map(|entry| entry.get(0)?.as_str())
-        .collect();
+fn resolved(path: &str, imports: &FileImports, resolver: &resolve::Resolver) -> (Value, Value) {
+    let named = imports.dependencies.iter().map(|(module, _)| module.as_str());
+    let modules: BTreeSet<&str> = named.chain(imports.kept.iter().map(|(module, _)| module.as_str())).collect();
     let dir = Path::new(path).parent().unwrap_or(Path::new("/"));
     let mut found = serde_json::Map::new();
     let mut missing = Vec::new();
@@ -123,12 +129,12 @@ fn resolved(path: &str, dependencies: &[Value], kept: &[Value], resolver: &resol
 }
 
 fn line(path: &str, display: &str, transpile: &transpile::Transpile, resolver: Option<&resolve::Resolver>) -> Value {
-    let entry = crate::engine::guard::file("typescript-import-extract", display, || file_entry(path, transpile));
+    let entry = crate::engine::guard::file("typescript-import-extract", display, || of_file(path, transpile));
     match entry.and_then(|entry| entry) {
-        Ok((dependencies, kept)) => {
-            let mut entry = json!({ "file": display, "dependencies": dependencies, "kept": kept });
+        Ok(imports) => {
+            let mut entry = json!({ "file": display, "dependencies": imports.dependencies, "kept": imports.kept });
             if let Some(resolver) = resolver {
-                let (found, missing) = resolved(path, &dependencies, &kept, resolver);
+                let (found, missing) = resolved(path, &imports, resolver);
                 entry["resolved"] = found;
                 entry["missing"] = missing;
             }
@@ -146,7 +152,8 @@ fn is_transpiled(path: &str) -> bool {
     is_typescript(path)
 }
 
-fn file_entry(path: &str, transpile: &transpile::Transpile) -> Result<(Vec<Value>, Vec<Value>), String> {
+/// What the file at `path` names, or why dependency-cruiser has to read it.
+pub fn of_file(path: &str, transpile: &Transpile) -> Result<FileImports, String> {
     let text = crate::engine::encoding::read_typescript(path).map_err(|error| error.to_string())?;
     let (dependencies, kept) = super::with_parsed(path, &text, |parsed| {
         if parsed.panicked || !parsed.errors.is_empty() {
@@ -161,7 +168,7 @@ fn file_entry(path: &str, transpile: &transpile::Transpile) -> Result<(Vec<Value
         Ok((dependencies, kept))
     })?;
     match kept {
-        Some(kept) => Ok((dependencies, kept)),
+        Some(kept) => Ok(FileImports { dependencies, kept }),
         None => super::with_parsed_tsx(path, &text, |parsed| {
             if parsed.panicked || !parsed.errors.is_empty() {
                 return Err(format!(
@@ -169,7 +176,8 @@ fn file_entry(path: &str, transpile: &transpile::Transpile) -> Result<(Vec<Value
                     parsed.errors.first().map_or("unparsed", String::as_str)
                 ));
             }
-            Ok((dependencies, kept::transpiled(parsed, transpile, path)?))
+            let kept = kept::transpiled(parsed, transpile, path)?;
+            Ok(FileImports { dependencies, kept })
         }),
     }
 }

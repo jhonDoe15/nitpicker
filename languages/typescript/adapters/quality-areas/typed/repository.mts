@@ -13,7 +13,11 @@ import { graphImports as workspaceGraphImports } from '../../../preset/dependenc
 
 export type JscpdRun = (run: { readonly configPath: string; readonly cwd?: string }) => unknown;
 
-export type RenamedReport = { readonly report: unknown; readonly root: string };
+export type RenamedReport = {
+  readonly report: unknown;
+  readonly root: string;
+  readonly unparsed: readonly { readonly file: string; readonly reason: string }[];
+};
 
 export function layeredJscpdConfig(
   base: object,

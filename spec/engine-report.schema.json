@@ -68,7 +68,7 @@
         "message": { "type": "string" },
         "data": {
           "type": "object",
-          "description": "What one language or rule adds. Java: symbol, priority and arguments (SpotBugs), arguments (Error Prone class annotations). TypeScript: conditions, fix and suggestions (ESLint's units).",
+          "description": "What one language or rule adds. Java: symbol, priority and arguments (SpotBugs), arguments (Error Prone class annotations). TypeScript: conditions, fix and suggestions (ESLint's units), and silencedOver, the range a disable comment has to reach when that is not the reported one.",
           "properties": {
             "symbol": { "type": "string" },
             "priority": { "type": "integer" },
@@ -78,7 +78,13 @@
               "items": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 }
             },
             "fix": {},
-            "suggestions": { "type": "array" }
+            "suggestions": { "type": "array" },
+            "silencedOver": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "array", "items": { "$ref": "#/definitions/position" }, "minItems": 2, "maxItems": 2 }
+            }
           }
         }
       },

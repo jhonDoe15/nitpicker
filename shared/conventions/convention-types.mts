@@ -2,6 +2,17 @@ import type { ConventionDefinition } from '../values/config-types.mts';
 
 export type Counts = Record<string, number>;
 
+export type EvidenceRequest = {
+  readonly file: string;
+  readonly text: string;
+  readonly measures: readonly string[];
+};
+
+export type Evidence = Readonly<Record<string, readonly string[]>>;
+
+/** Starts reading the evidence and returns the wait for the answers, one per request in the order asked. */
+export type EvidenceReader = (requests: readonly EvidenceRequest[]) => () => readonly Evidence[];
+
 export type Convention = ConventionDefinition & {
   readonly fallback?: unknown;
   readonly valuePattern?: RegExp;
@@ -18,7 +29,12 @@ export type Convention = ConventionDefinition & {
   readonly minShare?: number;
   readonly mixed?: string;
   readonly strictMajority?: unknown;
-  measure?(text: string | undefined, file: string): unknown;
+  readonly evidence?: {
+    readonly name: string;
+    readonly read: EvidenceReader;
+    readonly mayHold?: (text: string) => boolean;
+  };
+  measure?(text: string | undefined, file: string, evidence?: readonly string[]): unknown;
   readonly choose?: (counts: Counts, definition: Convention) => readonly string[];
 };
 

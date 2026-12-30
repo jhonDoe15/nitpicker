@@ -7,6 +7,8 @@ import * as i18n from '../../eslint-config/i18n/i18n-engine.mts';
 import * as jest from '../../eslint-config/test-runner-engine/jest-engine.mts';
 import * as vitest from '../../eslint-config/vitest/vitest-engine.mts';
 import * as browserTests from '../../eslint-config/test-honesty/browser-tests/browser-test-engine.mts';
+import { nitpickerRules } from '../index.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import {
   browserTestSettings,
   ENGINE_CORE_RULES,
@@ -135,6 +137,10 @@ describe('requests for plugin rules on the engine', () => {
     expect(isTypedOnEngine('nitpicker/strict-boolean-expressions')).toBe(true);
     expect(isTypedOnEngine('nitpicker/no-silent-catch')).toBe(false);
     expect(isTypedOnEngine('eqeqeq')).toBe(false);
+    const rules = Object.entries(nitpickerRules.rules);
+    const typed = rules.filter(([, { meta }]) => fieldOf(meta?.docs, 'requiresTypeChecking'));
+    const asking = rules.filter(([name]) => isTypedOnEngine(`nitpicker/${name}`));
+    expect(typed.map(([name]) => name)).toEqual(asking.map(([name]) => name));
   });
 
   it('runs a rule on the engine unless it has options the engine has no facts for', () => {

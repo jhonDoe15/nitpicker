@@ -27,13 +27,31 @@ const SERVED = { NITPICKER_TYPED_SERVER: '/tmp/nitpicker-ts-x/s' };
 const TS7_REWRITE = '{ "compilerOptions": { "baseUrl": "." } }';
 
 describe('memory scales', () => {
-  it('keeps only room for a handed-back design check when the typed server holds structure', () => {
+  it('keeps no room for a program when the typed server holds the one structure reads', () => {
     const otherCompiler = (environment: Record<string, string>): number =>
       estimateWith(memoryScaleOf('structure', environment, 'other'));
 
     expect(otherCompiler({})).toBe(3150);
-    expect(otherCompiler(SERVED)).toBe(1300);
+    expect(otherCompiler(SERVED)).toBe(300);
     expect(otherCompiler({ NITPICKER_TYPED_SERVER: 'off' })).toBe(3150);
+  });
+
+  it('reserves nothing for files the project excludes, whatever compiles the program', () => {
+    const root = tree({
+      '.git/HEAD': '',
+      'src/kept.ts': '',
+      ...Object.fromEntries(
+        Array.from({ length: 99 }, (_, index) => [`fixtures/f${String(index)}.ts`, '']),
+      ),
+    });
+    const isExcluded = (file: string): boolean => file.startsWith('fixtures/');
+    const all = withSizeScales({ name: 'structure' }, {});
+    const kept = withSizeScales({ name: 'structure' }, {}, isExcluded);
+
+    expect(memoryEstimate(all, root).ownProcess).toBe(320);
+    expect(memoryEstimate(kept, root).ownProcess).toBe(300);
+    expect(memoryEstimate(withOtherCompilerSizes(all, {}), root).ownProcess).toBe(370);
+    expect(memoryEstimate(withOtherCompilerSizes(kept, {}), root).ownProcess).toBe(301);
   });
 
   it('leaves an analyzer without a size as it is for another compiler', () => {
@@ -58,8 +76,8 @@ describe('memory scales', () => {
       return memoryEstimate({ memoryScale }, app, (folder) => (folder === app ? 500 : 4000));
     }
 
-    expect(reservation(SERVED, 'tsrs')).toEqual({ total: 400, ownProcess: 400 });
-    expect(reservation({}, 'tsrs')).toEqual({ total: 1800, ownProcess: 400 });
+    expect(reservation(SERVED, 'tsrs')).toEqual({ total: 335, ownProcess: 335 });
+    expect(reservation({}, 'tsrs')).toEqual({ total: 1215, ownProcess: 335 });
     expect(reservation(SERVED, 'other')).toEqual({ total: 800, ownProcess: 800 });
     expect(reservation({}, 'other')).toEqual({ total: 6650, ownProcess: 800 });
   });
@@ -107,7 +125,7 @@ describe('memory scales', () => {
   });
 
   it('keeps the lint program, because tsgolint and the residual ESLint pass build their own', () => {
-    expect(estimate('eslint-lint', SERVED)).toBe(1000);
+    expect(estimate('eslint-lint', SERVED)).toBe(1300);
   });
 
   it('sizes structure by whether tsrs can take the config that covers the project', () => {
@@ -131,11 +149,18 @@ describe('memory scales', () => {
     { check: 'typescript-typecheck', files: 6431, peak: 1150 },
     { check: 'structure', files: 4200, peak: 1489 },
     { check: 'structure', files: 2785, peak: 1233 },
-    { check: 'eslint-lint', files: 4200, peak: 2748 },
     { check: 'eslint-lint', files: 2785, peak: 1127 },
-    { check: 'eslint-lint', files: 1777, peak: 1865 },
     { check: 'eslint-lint', files: 3635, peak: 1501 },
     { check: 'coding-standards', files: 4200, peak: 734 },
+    { check: 'eslint-lint', files: 8950, peak: 2717 },
+    { check: 'typescript-typecheck', files: 8950, peak: 1312 },
+    { check: 'structure', files: 8950, peak: 2715 },
+    { check: 'dead-code', files: 9170, peak: 598 },
+    { check: 'duplicates', files: 9170, peak: 1350 },
+    { check: 'dependency-architecture', files: 8950, peak: 618 },
+    { check: 'prettier-format', files: 8950, peak: 443 },
+    { check: 'test-runtime', files: 8950, peak: 409 },
+    { check: 'coupling', files: 8950, peak: 329 },
   ])('reserves between the measured peak and 2.5 times it: $check, $files files', (measured) => {
     const { check, files, peak } = measured;
     const scale = memoryScaleOf(check, {});

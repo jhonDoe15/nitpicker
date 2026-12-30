@@ -1,6 +1,5 @@
 import { mkdtemp, open, rm } from 'node:fs/promises';
 import path from 'node:path';
-import type { ESLint } from 'eslint';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import {
   trackTemporaryPath,
@@ -19,6 +18,7 @@ import {
 } from '../../../../../shared/engine/engine-rows.mts';
 import { runEngine } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
+import { memoized } from '../../../../../shared/values/caching/memoized.mts';
 import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import {
   conditionsHold,
@@ -35,9 +35,8 @@ import {
 
 type Rules = Readonly<Record<string, unknown>>;
 type Planned = { readonly file: string; readonly rules: Rules };
-type ConfigSource = Pick<ESLint, 'isPathIgnored' | 'calculateConfigForFile'>;
-type EngineLint = {
-  readonly eslint: ConfigSource;
+export type EngineLint = {
+  readonly configOf: (file: string) => Promise<unknown>;
   readonly root: string;
   readonly files: readonly string[];
   readonly environment: Environment;
@@ -70,14 +69,6 @@ function enabledRules(config: unknown): Rules {
       ([, setting]) => severityOf(setting) > 0,
     ),
   );
-}
-
-async function planned(eslint: ConfigSource, file: string): Promise<Planned> {
-  if (await eslint.isPathIgnored(file)) {
-    return { file, rules: {} };
-  }
-  const config: unknown = await eslint.calculateConfigForFile(file);
-  return { file, rules: enabledRules(config) };
 }
 
 function messageOf(finding: EngineFinding, setting: unknown): LintMessage {
@@ -184,7 +175,10 @@ async function runPlanned(
 
 export async function lintWithEngine(request: EngineLint): Promise<EngineLinted> {
   const files = [...new Set(request.files.map((file) => path.resolve(request.root, file)))];
-  const plans = await Promise.all(files.map((file) => planned(request.eslint, file)));
+  const rulesOf = memoized(enabledRules);
+  const plans = await Promise.all(
+    files.map(async (file) => ({ file, rules: rulesOf(await request.configOf(file)) })),
+  );
   assertKnownOptions(
     plans.flatMap(({ rules }) => Object.entries(rules)),
     runsOnEngine,

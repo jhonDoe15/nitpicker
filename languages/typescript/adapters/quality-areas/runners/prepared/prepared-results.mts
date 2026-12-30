@@ -10,9 +10,7 @@ import {
   TESTS_BASE_NOT_RUN_RULE,
   TESTS_FAILED_RULE,
 } from '../../../../../../shared/rules/finding-parts.mts';
-
-export const TEST_RESULTS_VARIABLE = 'NITPICKER_TEST_RESULTS';
-export const BASE_TEST_RESULTS_VARIABLE = 'NITPICKER_BASE_TEST_RESULTS';
+import { BASE_TEST_RESULTS_VARIABLE, TEST_RESULTS_VARIABLE } from './results-variables.mts';
 
 const COVERAGE_FILE = 'coverage-final.json';
 const TEST_REPORT_FILE = 'test-report.json';

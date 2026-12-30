@@ -20,7 +20,7 @@ const EVERY_PRESET = [
 ];
 const SECTION_LINK = /\]\(\.\.\/troubleshooting\.md#([a-z0-9-]+)\)/gu;
 const PROJECT_TOOL_CONFIG = 'a-project-tool-config-is-missing-or-broken';
-const ENGINE_NOTICE = 'a-step-did-not-run-because-the-engine-is-off-missing-or-failed';
+const ENGINE_NOTICE = 'a-step-did-not-run-because-the-engine-is-off-or-failed';
 const WINDOWS = 'windows-and-wsl';
 type PresetGuide = {
   readonly guide: string;
@@ -40,7 +40,7 @@ const PRESET_GUIDES: readonly PresetGuide[] = [
     without: [
       'the-maven-build-fails',
       'error-prone-cannot-find-a-jdk',
-      'a-step-did-not-run-because-the-engine-is-off-missing-or-failed',
+      'a-step-did-not-run-because-the-engine-is-off-or-failed',
       'design-facts-cannot-find-a-jdk-21',
     ],
     others: [PROJECT_TOOL_CONFIG],

@@ -45,7 +45,7 @@ export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-index-bound-off-by-one', {}],
   ['no-negative-count', {}],
   ['no-nan-only-check', {}],
-  ['no-boolean-flag-parameter', { facts: jsdocFacts }],
+  ['no-boolean-flag-parameter', { settings: jsdocFacts }],
   ['no-unhandled-url-parse', {}],
   ['no-mismatched-precondition-message', {}],
   ['no-prototype-key-access', {}],
@@ -57,7 +57,7 @@ export const VALUE_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   [
     'untested-round-trip',
     {
-      facts: (_filename, _options, { root }) => ({ root }),
+      settings: (_options, { root }) => ({ root }),
       conditions: { 'untested-pair': isUntestedPair },
     },
   ],

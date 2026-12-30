@@ -16,7 +16,8 @@ import type { TestEnvironments } from '../eslint/typed/engine.mts';
 import { type LintEngineOptions, projectLayerValue } from './typed/tools.mts';
 import { readHeadPolicy } from '../../preset/head-policy.mts';
 import { type CollectedRun, spawnCollected } from '../oxlint/oxlint-process.mts';
-import { lintWithOxlint } from '../oxlint/oxlint-runner.mts';
+import { type FirstReportsListener, lintWithOxlint } from '../oxlint/oxlint-runner.mts';
+import { type StartedPlan, startedPlan } from '../oxlint/plan/planned-lint.mts';
 import { lintWithEslint } from '../oxlint/run/replay/eslint-replay.mts';
 import { withRejectionsTraced } from '../oxlint/run/compiler-rejections.mts';
 import type { Trace } from '../../../../shared/engine/engine-rows.mts';
@@ -42,6 +43,8 @@ export type LintEngineRun = {
   readonly policyConfigPath: string;
   readonly testEnvironments?: TestEnvironments | undefined;
   readonly trace?: Trace | undefined;
+  readonly onFirstReports?: FirstReportsListener | undefined;
+  readonly plan?: StartedPlan | undefined;
 };
 
 type EslintInvocation = {
@@ -59,12 +62,28 @@ export type LintEngineResult = {
 
 const MAX_ESLINT_OUTPUT_BYTES = 50 * 1024 * 1024;
 
+function usesEslint(): boolean {
+  return readHeadPolicy().tools.eslint?.engine === ESLINT;
+}
+
+/**
+ * Starts to plan a lint before its policy files are in place: the plan reads the config and the project, not them.
+ * Nothing when oxlint does not run, which is what the plan is for.
+ */
+export function startedLintPlan(run: LintEngineRun): StartedPlan | undefined {
+  return run.options.eslintCliPath !== undefined || usesEslint()
+    ? undefined
+    : startedPlan(run.options, eslintInvocation(run).environment);
+}
+
 export async function runLintEngine({
   options,
   projectConfigPath,
   policyConfigPath,
   testEnvironments,
   trace,
+  onFirstReports,
+  plan,
 }: LintEngineRun): Promise<LintEngineResult> {
   const invocation = eslintInvocation({
     options,
@@ -86,10 +105,10 @@ export async function runLintEngine({
     runEslintCli: (patterns: readonly string[], extra?: Readonly<Record<string, string>>) =>
       runEslintCli(invocation, patterns, extra),
   };
-  if (readHeadPolicy().tools.eslint?.engine === ESLINT) {
+  if (usesEslint()) {
     return { results: await lintWithEslint(lint), crashes: invocation.crashes };
   }
-  const linted = await lintWithOxlint(lint);
+  const linted = await lintWithOxlint({ ...lint, onFirstReports, plan });
   return { results: withRejectionsTraced(linted, trace), crashes: invocation.crashes };
 }
 

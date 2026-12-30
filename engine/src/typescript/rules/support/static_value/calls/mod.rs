@@ -1,12 +1,14 @@
 //! What `getStaticValue` of eslint-utils evaluates beyond plain values: the string and array methods it allows to
 //! be called, `String.fromCharCode`, `String.fromCodePoint`, ``String.raw`...` `` and the `RegExp` getters. Where it
 //! would find a value that the engine does not, the evaluation is marked unsure, for a caller that must know.
+mod built;
 mod methods;
 
 use super::coerce::{primitive, string_of};
 use super::{Found, Js, elements, evaluate, property_key};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+pub(super) use built::pairs;
 use methods::{array_method, from_char_code, from_code_point, string_method};
 use std::borrow::Cow;
 use std::cell::Cell;
@@ -26,7 +28,7 @@ pub fn mark_unsure() {
 }
 
 /// No value, marked unsure.
-pub(super) fn unsure<T>() -> Option<T> {
+pub(in crate::typescript::rules::support::static_value) fn unsure<T>() -> Option<T> {
     UNSURE.with(|unsure| unsure.set(true));
     None
 }
@@ -41,13 +43,10 @@ pub fn joined(left: String, right: &str) -> Option<String> {
     Some(left + right)
 }
 
-const CALLABLE: [&str; 17] = [
+const CALLABLE: [&str; 14] = [
     "BigInt",
     "Date",
-    "Map",
     "Object",
-    "RegExp",
-    "Set",
     "decodeURI",
     "decodeURIComponent",
     "encodeURI",
@@ -113,21 +112,22 @@ pub(super) fn builtin(node: Node, name: &str) -> Option<Js> {
     }
 }
 
-/// The kinds `evaluate` reads no further: `new` of a built-in and tagged templates.
+/// `new` of a built-in and tagged templates.
 pub(super) fn other(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
     match node.kind() {
         "NewExpression" => {
-            let callee = evaluate(scopes, node.node("callee")?, depth + 1);
             let arguments = elements(
                 scopes,
                 &node.nodes("arguments").into_iter().map(Some).collect::<Vec<_>>(),
                 depth,
-            );
-            if callee.is_some() && arguments.is_some() {
-                unsure()
-            } else {
-                None
-            }
+            )?;
+            let built = match evaluate(scopes, node.node("callee")?, depth + 1)?.0 {
+                Js::Function("RegExp") => built::regexp(&arguments),
+                Js::Function("Set") => built::set(&arguments),
+                Js::Function("Map") => built::map(&arguments),
+                _ => unsure(),
+            };
+            built.map(|built| (built, false))
         }
         "TaggedTemplateExpression" => {
             let (tag, _) = evaluate(scopes, node.node("tag")?, depth + 1)?;
@@ -166,6 +166,8 @@ pub(super) fn property(object: &Js, key: &str) -> Option<Js> {
                 .into_iter()
                 .find(|name| *name == key)?,
         )),
+        (Js::Set(items), "size") => Some(Js::Num(items.len() as f64)),
+        (Js::Map(entries), "size") => Some(Js::Num(entries.len() as f64)),
         (Js::Regex(raw), _) => {
             let (source, flags) = raw.strip_prefix('/')?.rsplit_once('/')?;
             let flag = |letter: char| Some(Js::Bool(flags.contains(letter)));
@@ -188,6 +190,11 @@ pub(super) fn property(object: &Js, key: &str) -> Option<Js> {
     }
 }
 
+/// `RegExp(pattern, flags)`, which gives what `new RegExp` does.
+pub(super) fn regexp(arguments: &[Js]) -> Option<Js> {
+    built::regexp(arguments)
+}
+
 /// `receiver.method(...arguments)`, where eslint-utils allows the call.
 pub(super) fn method(scopes: &Scopes, node: Node, callee: Node, arguments: &[Js], depth: usize) -> Option<Found> {
     let property = callee.node("property")?;
@@ -204,7 +211,14 @@ pub(super) fn method(scopes: &Scopes, node: Node, callee: Node, arguments: &[Js]
         Js::Array(items) => array_method(items, &name, arguments),
         Js::Function("String") if name == "fromCharCode" => from_char_code(arguments),
         Js::Function("String") if name == "fromCodePoint" => from_code_point(arguments),
-        Js::Function("String" | "Number") | Js::Num(_) | Js::Object(_) => unsure(),
+        Js::Set(items) if matches!(name.as_str(), "keys" | "values") => Some(Js::Iterator(items.clone())),
+        Js::Map(entries) => match name.as_str() {
+            "keys" => Some(Js::Iterator(entries.iter().map(|(key, _)| key.clone()).collect())),
+            "values" => Some(Js::Iterator(entries.iter().map(|(_, value)| value.clone()).collect())),
+            "entries" => Some(Js::Iterator(pairs(entries.clone()).collect())),
+            _ => unsure(),
+        },
+        Js::Function("String" | "Number") | Js::Num(_) | Js::Object(_) | Js::Set(_) | Js::Iterator(_) => unsure(),
         _ if name == "isPrototypeOf" => unsure(),
         _ => None,
     };

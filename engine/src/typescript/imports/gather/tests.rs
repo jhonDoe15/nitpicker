@@ -1,15 +1,12 @@
 //! The walk against what `gather-initial-sources` keeps, and the extension against Node's `path.posix.extname`.
 use super::walk::{Filters, directory, extension};
-use crate::typescript::js_regex::JsRegex;
+use crate::typescript::import_graph::config::patterns::Pattern;
 use std::path::Path;
 
-fn filters(skip: &[&str], include_only: Option<&str>) -> Filters<'static> {
+fn filters<'a>(skip: &'a [Pattern], include_only: Option<&'a Pattern>) -> Filters<'a> {
     Filters {
-        skip: skip
-            .iter()
-            .map(|pattern| JsRegex::new(pattern, "").expect("pattern"))
-            .collect(),
-        include_only: include_only.map(|pattern| JsRegex::new(pattern, "").expect("pattern")),
+        skip: skip.iter().collect(),
+        include_only,
         extensions: [".ts", ".js", ".d.ts"].into_iter().collect(),
     }
 }
@@ -63,9 +60,10 @@ fn skips_excluded_entries_and_keeps_scannable_included_files() {
         "src/deep/d.js",
         "lib/e.ts",
     ]);
-    let all = walked(&root, "", &filters(&["(?:^|/)node_modules(?:/|$)"], None));
+    let all = walked(&root, "", &filters(&[Pattern::new("(?:^|/)node_modules(?:/|$)")], None));
     assert_eq!(all, ["lib/e.ts", "src/a.ts", "src/c.d.ts", "src/deep/d.js"]);
-    let only = walked(&root, "./", &filters(&["^\\./lib"], Some("deep|a\\.ts$")));
+    let wanted = Pattern::new("deep|a\\.ts$");
+    let only = walked(&root, "./", &filters(&[Pattern::new("^\\./lib")], Some(&wanted)));
     assert_eq!(only, ["./src/a.ts", "./src/deep/d.js"]);
     std::fs::remove_dir_all(root).expect("clean");
 }

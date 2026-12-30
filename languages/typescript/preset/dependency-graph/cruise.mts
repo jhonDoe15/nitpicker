@@ -164,7 +164,8 @@ export function cruise(
 }
 
 export function normalizePath(value: string): string {
-  return value.replaceAll('\\', '/').replace(/^\.\//, '');
+  const slashed = value.includes('\\') ? value.replaceAll('\\', '/') : value;
+  return slashed.startsWith('./') ? slashed.slice(2) : slashed;
 }
 
 export function isExcludedPath(value: string): boolean {

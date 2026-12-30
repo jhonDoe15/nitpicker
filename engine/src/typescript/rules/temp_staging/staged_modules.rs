@@ -177,7 +177,7 @@ pub fn check(context: &mut Context) {
     let program = view.program();
     let mut links: Vec<(Node, Node)> = Vec::new();
     let mut uses: HashSet<u32> = HashSet::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let target = call.list("arguments").get(1).copied().flatten();
         let linked =
             LINKERS.contains(&name_of_call(call).as_str()) && target.is_some_and(|target| in_temp(scopes, target));

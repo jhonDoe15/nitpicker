@@ -79,7 +79,17 @@ const i18n = isI18nProject({
   javascript: layout.javascript,
 });
 const testEnvironments = testEnvironmentsFromVariables(process.env);
-const security = securityFactsFor(analyzedProjectRoot(), (file) => layout.isSourceFile(file));
+const securityFacts = securityFactsFor(analyzedProjectRoot(), layout);
+const untypedJavascript = untypedJavascriptConfig({
+  tsconfigFile: path.join(analyzedProjectRoot(), layout.typescriptProject ?? 'tsconfig.json'),
+  projectRoot: analyzedProjectRoot(),
+  layout,
+});
+const domProduction = react
+  ? []
+  : domProductionConfigFor(layout, testEnvironments, analyzedProjectRoot());
+const clearedMocks = mockClearingScopes(analyzedProjectRoot());
+const security = await securityFacts;
 const server = isServerProject(analyzedProjectRoot());
 const nest = isNestProject(analyzedProjectRoot());
 const browser = react || security.browser;
@@ -148,11 +158,7 @@ const presetConfig = defineConfig(
       ],
     },
   },
-  ...untypedJavascriptConfig({
-    tsconfigFile: path.join(analyzedProjectRoot(), layout.typescriptProject ?? 'tsconfig.json'),
-    projectRoot: analyzedProjectRoot(),
-    layout,
-  }),
+  ...untypedJavascript,
   ...logicConfigFor(selectedFiles, parserOptions),
   {
     files: productionFiles,
@@ -256,11 +262,11 @@ const presetConfig = defineConfig(
     setupFiles: setupFilesIn(analyzedProjectRoot(), testRunner),
     setupFilesBesideTests: setupFilesBesideTestsIn(analyzedProjectRoot(), testRunner),
     stubRestores: stubRestoresIn(analyzedProjectRoot()),
-    mockClearingScopes: mockClearingScopes(analyzedProjectRoot()),
+    mockClearingScopes: clearedMocks,
     testRootsOnDisk: existingRoots(analyzedProjectRoot(), layout.testRoots),
   }),
   ...testEnvironmentConfigFor(layout, testEnvironments, testRunner),
-  ...(react ? [] : domProductionConfigFor(layout, testEnvironments, analyzedProjectRoot())),
+  ...domProduction,
 );
 
 const inactiveRuleIds = [

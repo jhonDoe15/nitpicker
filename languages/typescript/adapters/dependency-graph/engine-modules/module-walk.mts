@@ -1,4 +1,4 @@
-import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { isolatedExtract } from '../cruiser-hooks/extract-dependencies.mts';
 import { ENGINE_SWITCH } from '../engine-extract/engine-dependencies.mts';
 import {
@@ -9,7 +9,7 @@ import {
   readsLikeEngine,
   scannableExtensions,
 } from '../engine-extract/engine-hooks.mts';
-import { engineSources } from '../engine-sources/gather-sources.mts';
+import { plainSources } from '../engine-sources/gather-sources.mts';
 import { STDERR_OUTPUT } from '../shared-graph/cruiser-process.mts';
 import { patternTest } from './dependency-types.mts';
 import {
@@ -21,6 +21,7 @@ import {
   type ResolveDependency,
   engineDependencies,
   followableExtensions,
+  relativeTo,
 } from './file-dependencies.mts';
 import { manifestCache } from './manifests.mts';
 import { type Module, completed, withoutExcludedDynamic } from './completion/module-completion.mts';
@@ -45,14 +46,14 @@ export type CruiserParts = {
 
 export type EngineHooks = EngineAccess & {
   readonly extract: typeof extractWithEngine;
-  readonly sources: typeof engineSources;
+  readonly sources: typeof plainSources;
 };
 
 const ENGINE_HOOKS: EngineHooks = {
   file: engineFile,
   answer: engineAnswer,
   extract: extractWithEngine,
-  sources: engineSources,
+  sources: plainSources,
 };
 
 type Walk = {
@@ -237,6 +238,7 @@ function assembled(inputs: CruiserInputs, parts: CruiserParts, engine: EngineHoo
     matches: patternTest(),
     manifests: manifestCache(),
     followable: followableExtensions(resolveOptions),
+    relative: relativeTo(textOf(cruiseOptions['baseDir'])),
   };
 
   const walk = {

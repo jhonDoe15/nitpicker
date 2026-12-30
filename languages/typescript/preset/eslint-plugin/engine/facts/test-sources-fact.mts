@@ -71,6 +71,6 @@ export function testSourcesFact(root: string): Record<string, string> {
 }
 
 export const TEST_SOURCES: EngineRule = {
-  facts: (_filename, _options, { root }) => testSourcesFact(root),
+  settings: (_options, { root }) => testSourcesFact(root),
   sharedFacts: true,
 };

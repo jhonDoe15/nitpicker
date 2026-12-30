@@ -54,6 +54,9 @@ function chainBounds(chain: string): Bounds[] {
 }
 
 export function schemaObjectFacts(file: string, source: string): Fact[] {
+  if (!source.includes('bject(')) {
+    return [];
+  }
   const text = blankComments(source);
   return [...text.matchAll(OBJECT)]
     .flatMap((object) => {

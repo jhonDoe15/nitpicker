@@ -3,6 +3,7 @@ import { unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildOnceAsync } from '../../../../core/tooling/build-once/build-once-async.mts';
+import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
 import { toolBinaryPath } from '../typed/tooling.mts';
 import {
   ARCHITECTURE_CONFIG,
@@ -86,9 +87,27 @@ export async function loadDependencyGraph(
   host?: GraphHost,
 ): Promise<CruiseReport> {
   const cruise = cruiseSpecification(request);
-  const text = await buildOnceAsync(graphKey(cruise), () => runCruise(cruise, host));
-  return parseGraph(text);
+  const key = graphKey(cruise);
+  async function built(): Promise<CruiseReport> {
+    return parseGraph(await buildOnceAsync(key, () => runCruise(cruise, host)));
+  }
+  const shared = process.env[SHARED_BUILD_DIRECTORY_ENVIRONMENT];
+  return shared ? lastShared(path.join(shared, key), built) : built();
 }
+
+type LastShared = (file: string, read: () => Promise<CruiseReport>) => Promise<CruiseReport>;
+
+function keepingLast(): LastShared {
+  let last: { readonly file: string; readonly report: CruiseReport } | undefined;
+  return async (file, read) => {
+    if (last?.file !== file) {
+      last = { file, report: await read() };
+    }
+    return last.report;
+  };
+}
+
+const lastShared = keepingLast();
 
 function cruiseSpecification({
   projectRoot,

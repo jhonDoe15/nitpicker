@@ -11,6 +11,17 @@ const EXECUTABLE = 0o755;
 
 type Recorded = { readonly argumentsFile: string; readonly listFile: string };
 
+const REST_ON_STDIN = [
+  'for last in "$@"; do :; done',
+  'if [ "$last" = "--rest-on-stdin" ]; then',
+  "  IFS='",
+  "'",
+  '  set -f',
+  '  set -- "$@" $(cat)',
+  '  unset IFS',
+  'fi',
+];
+
 function recording(recorded: Recorded | undefined): string[] {
   if (recorded === undefined) {
     return [];
@@ -18,11 +29,19 @@ function recording(recorded: Recorded | undefined): string[] {
   return [`echo "$@" > ${JSON.stringify(recorded.argumentsFile)}`];
 }
 
-function listCopy(recorded: Recorded | undefined): string[] {
-  if (recorded === undefined) {
-    return [];
-  }
-  return [`  if [ "$1" = "--files" ]; then cp "$2" ${JSON.stringify(recorded.listFile)}; fi`];
+const WITH_SETTINGS =
+  'FILENAME == ARGV[1] { setting["#" (FNR - 1)] = $0; next } ' +
+  '{ for (i = 3; i <= NF; i++) if ($i in setting) $i = setting[$i]; print }';
+
+function listWithSettings(recorded: Recorded | undefined): string[] {
+  return recorded === undefined
+    ? []
+    : [
+        '  if [ "$1" = "--files" ]; then files="$2"; fi',
+        '  if [ "$1" = "--settings" ]; then',
+        `    awk -F '\\t' -v 'OFS=\\t' '${WITH_SETTINGS}' "$2" "$files" > ${JSON.stringify(recorded.listFile)}`,
+        '  fi',
+      ];
 }
 
 export function writeStubEngine(
@@ -35,12 +54,14 @@ export function writeStubEngine(
     stub,
     [
       '#!/bin/sh',
+      ...REST_ON_STDIN,
       ...recording(recorded),
       'while [ $# -gt 0 ]; do',
       '  if [ "$1" = "--out" ]; then out="$2"; fi',
-      ...listCopy(recorded),
+      ...listWithSettings(recorded),
       '  shift',
       'done',
+      '[ -n "$out" ] || exit 0',
       'cat > "$out" <<\'ROWS\'',
       JSON.stringify(lintReport(rows)),
       'ROWS',

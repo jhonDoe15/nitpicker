@@ -3,6 +3,13 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
 const STRING_TOKEN = /^\d+:(?<text>.*)$/su;
 const EXTENSION = /\.[^.]*$/u;
 
+export type Bag = { readonly size: number; readonly counts: ReadonlyMap<string, number> };
+export type TokenWords = {
+  readonly text: string;
+  readonly words: readonly string[];
+  readonly prefix: string;
+};
+
 function nameWords(name: string): string[] {
   return [...name.matchAll(WORD)].map(([word]) => word.toLowerCase());
 }
@@ -23,21 +30,27 @@ export function memberKeys(name: string, words: ReadonlySet<string>): string[] {
   return [...keys];
 }
 
-function withoutWords(text: string, own: ReadonlySet<string>): string {
-  const kept = nameWords(text).filter((word) => !own.has(word));
-  return kept.length === 0 ? '$' : kept.join('-');
+function joined(words: readonly string[]): string {
+  return words.length === 0 ? '$' : words.join('-');
 }
 
-export function neutralTokens(tokens: readonly string[], own: ReadonlySet<string>): string[] {
-  return tokens.map((token) => {
-    if (IDENTIFIER.test(token)) {
-      return withoutWords(token, own);
-    }
-    const text = STRING_TOKEN.exec(token)?.groups?.['text'];
-    return text !== undefined && nameWords(text).some((word) => own.has(word))
-      ? `string:${withoutWords(text, own)}`
-      : token;
-  });
+export function tokenWords(token: string): TokenWords {
+  if (IDENTIFIER.test(token)) {
+    const words = nameWords(token);
+    return { text: joined(words), words, prefix: '' };
+  }
+  const text = STRING_TOKEN.exec(token)?.groups?.['text'];
+  return { text: token, words: text === undefined ? [] : nameWords(text), prefix: 'string:' };
+}
+
+/** The token as another module may write it: without the words only the path of its own module has. */
+export function neutralToken(
+  { text, words, prefix }: TokenWords,
+  own: ReadonlySet<string>,
+): string {
+  return words.some((word) => own.has(word))
+    ? `${prefix}${joined(words.filter((word) => !own.has(word)))}`
+    : text;
 }
 
 export function ownWords(
@@ -47,23 +60,24 @@ export function ownWords(
   return new Set([...words].filter((word) => !other.has(word)));
 }
 
-function counts(tokens: readonly string[]): Map<string, number> {
-  const counted = new Map<string, number>();
-  for (const token of tokens) {
-    counted.set(token, (counted.get(token) ?? 0) + 1);
+export function bagOf(tokens: Iterable<readonly [string, number]>): Bag {
+  const counts = new Map<string, number>();
+  let size = 0;
+  for (const [token, count] of tokens) {
+    size += count;
+    counts.set(token, (counts.get(token) ?? 0) + count);
   }
-  return counted;
+  return { size, counts };
 }
 
-export function bagSimilarity(left: readonly string[], right: readonly string[]): number {
-  const total = left.length + right.length;
+export function bagSimilarity(left: Bag, right: Bag): number {
+  const total = left.size + right.size;
   if (total === 0) {
     return 0;
   }
-  const rightCounts = counts(right);
   let shared = 0;
-  for (const [token, count] of counts(left)) {
-    shared += Math.min(count, rightCounts.get(token) ?? 0);
+  for (const [token, count] of left.counts) {
+    shared += Math.min(count, right.counts.get(token) ?? 0);
   }
   return (2 * shared) / total;
 }

@@ -58,30 +58,37 @@ function helperReaches(testFile: string, source: string): boolean {
   );
 }
 
-function isProductionModule(filename: string, source: string): boolean {
-  const sourceRoot = readLayout().sourceRoots.find(
+function namesSourceFile(source: string): boolean {
+  const layout = readLayout();
+  const sourceRoot = layout.sourceRoots.find(
     (root) => source.includes(`/${root}/`) || source.startsWith(`${root}/`),
   );
+  return (
+    sourceRoot !== undefined && layout.isSourceFile(source.slice(source.indexOf(`${sourceRoot}/`)))
+  );
+}
+
+function isProductionPath(resolved: string): boolean {
+  const layout = readLayout();
+  const rootRelative = layout.sourcePathOf(`${resolved.replaceAll('\\', '/')}/`);
+  return !(
+    rootRelative === undefined ||
+    testRootPatterns().testSupport.test(rootRelative) ||
+    layout.isTestFile(rootRelative)
+  );
+}
+
+function isProductionModule(filename: string, source: string): boolean {
+  const isRelative = relativeModule.test(source);
   if (
-    sourceRoot !== undefined &&
-    readLayout().isSourceFile(source.slice(source.indexOf(`${sourceRoot}/`)))
+    namesSourceFile(source) ||
+    (isRelative && isProductionPath(path.resolve(path.dirname(filename), source)))
   ) {
     return true;
   }
-  if (resolvesToPackageProduction(filename, source)) {
-    return true;
-  }
-  const resolved = (
-    relativeModule.test(source)
-      ? path.resolve(path.dirname(filename), source)
-      : (resolveModule(filename, source) ?? '')
-  ).replaceAll('\\', '/');
-  const rootRelative = readLayout().sourcePathOf(`${resolved}/`);
-  if (rootRelative === undefined) {
-    return false;
-  }
-  return !(
-    testRootPatterns().testSupport.test(rootRelative) || readLayout().isTestFile(rootRelative)
+  return (
+    resolvesToPackageProduction(filename, source) ||
+    (!isRelative && isProductionPath(resolveModule(filename, source) ?? ''))
   );
 }
 

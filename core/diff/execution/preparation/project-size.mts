@@ -2,20 +2,31 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { cachedValue } from '../../../../shared/values/caching/cached-value.mts';
 import { GIT_OUTPUT_LIMIT_BYTES, GIT_TIMEOUT_MS } from '../../../../shared/processes/deadlines.mts';
 import { countListedFiles } from '../../../../shared/project-files/project-files.mts';
+import { posixRelative } from '../../../../shared/project-files/tree-walk.mts';
 
 type CountedRoots = (liveProjectRoot: string) => readonly string[];
+
+type PathTest = (relative: string) => boolean;
+
+type FileTest = (name: string, relative: string) => boolean;
 
 type SizeScale = {
   readonly perThousandFiles: number;
   readonly extensions: readonly string[];
+  readonly isExcluded?: PathTest | undefined;
   readonly roots?: CountedRoots | undefined;
 };
 
 type ModuleScale = { readonly perModuleMs: number; readonly moduleFiles: readonly string[] };
 
-export type FileCounter = (root: string, extensions: readonly string[]) => number;
+export type FileCounter = (
+  root: string,
+  extensions: readonly string[],
+  isExcluded?: PathTest,
+) => number;
 
 const FILES_PER_STEP = 1000;
 
@@ -27,14 +38,20 @@ function countedRootsOf(value: unknown): CountedRoots | undefined {
   return isCountedRoots(value) ? value : undefined;
 }
 
+function isPathTest(value: unknown): value is PathTest {
+  return typeof value === 'function';
+}
+
 function sizeScaleOf(analyzer: unknown, field: string, amountKey: string): SizeScale | undefined {
   const scale = fieldOf(analyzer, field);
   const perThousandFiles = fieldOf(scale, amountKey);
   if (typeof perThousandFiles !== 'number' || perThousandFiles <= 0) {
     return undefined;
   }
+  const isExcluded = fieldOf(scale, 'isExcluded');
   return {
     perThousandFiles,
+    isExcluded: isPathTest(isExcluded) ? isExcluded : undefined,
     extensions: textsOf(fieldOf(scale, 'extensions')),
     roots: countedRootsOf(fieldOf(scale, 'roots')),
   };
@@ -110,7 +127,8 @@ export function memoryEstimate(
   const files = scaledFileCount(scale, liveProjectRoot, countFiles);
   const program = programMegabytes(memoryScale, liveProjectRoot);
   const ownProgram = fieldOf(memoryScale, 'programInChildren') === true ? 0 : program;
-  const ownFiles = ownProgram > 0 ? files : countFiles(liveProjectRoot, scale.extensions);
+  const ownFiles =
+    ownProgram > 0 ? files : countFiles(liveProjectRoot, scale.extensions, scale.isExcluded);
   return {
     total: Math.round(base + (files / FILES_PER_STEP) * scale.perThousandFiles + program),
     ownProcess: Math.round(
@@ -125,7 +143,12 @@ export function scaledFileCount(
   countFiles: FileCounter,
 ): number {
   const roots = scale.roots?.(liveProjectRoot) ?? [liveProjectRoot];
-  return roots.reduce((sum, root) => sum + countFiles(root, scale.extensions), 0);
+  return roots.reduce(
+    (sum, root) =>
+      sum +
+      countFiles(root, scale.extensions, root === liveProjectRoot ? scale.isExcluded : undefined),
+    0,
+  );
 }
 
 export function scaledDeadlineMs(baseMs: number, scale: SizeScale, fileCount: number): number {
@@ -133,23 +156,25 @@ export function scaledDeadlineMs(baseMs: number, scale: SizeScale, fileCount: nu
 }
 
 export function memoizedFileCounter(): FileCounter {
-  const counted = new Map<string, number>();
-  return (root, extensions) => {
-    const key = JSON.stringify([root, extensions]);
-    const count = counted.get(key) ?? projectFileCount(root, extensions);
-    counted.set(key, count);
-    return count;
-  };
+  const counted = new Map<PathTest | undefined, Map<string, number>>();
+  return (root, extensions, isExcluded) =>
+    cachedValue(
+      cachedValue(counted, isExcluded, () => new Map<string, number>()),
+      JSON.stringify([root, extensions]),
+      () => projectFileCount(root, extensions, isExcluded),
+    );
 }
 
-function gitFileCount(root: string, patterns: readonly string[]): number {
+function gitFileCount(root: string, patterns: readonly string[], isCounted: FileTest): number {
   const listed = spawnSync(
     'git',
     ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...patterns],
     { cwd: root, encoding: 'utf8', maxBuffer: GIT_OUTPUT_LIMIT_BYTES, timeout: GIT_TIMEOUT_MS },
   );
   return listed.status === 0
-    ? listed.stdout.split('\0').filter((file) => file.length > 0).length
+    ? listed.stdout
+        .split('\0')
+        .filter((file) => file.length > 0 && isCounted(path.basename(file), file)).length
     : 0;
 }
 
@@ -167,7 +192,7 @@ function isWalkable(entry: Dirent): boolean {
   return entry.isDirectory() && entry.name !== 'node_modules' && !entry.name.startsWith('.');
 }
 
-function walkedFileCount(root: string, matches: (name: string) => boolean): number {
+function walkedFileCount(root: string, isCounted: FileTest): number {
   let count = 0;
   const folders = [root];
   for (const folder of folders) {
@@ -176,27 +201,31 @@ function walkedFileCount(root: string, matches: (name: string) => boolean): numb
       folders.push(path.join(folder, entry.name));
     }
     count += entries.filter(
-      (entry) => !isWalkable(entry) && entry.isFile() && matches(entry.name),
+      (entry) =>
+        !isWalkable(entry) &&
+        entry.isFile() &&
+        isCounted(entry.name, posixRelative(root, path.join(folder, entry.name))),
     ).length;
   }
   return count;
 }
 
-function countedFiles(
-  root: string,
-  patterns: readonly string[],
-  matches: (name: string) => boolean,
-) {
-  const listed = countListedFiles(root, matches) ?? gitFileCount(root, patterns);
-  return listed > 0 ? listed : walkedFileCount(root, matches);
+function countedFiles(root: string, patterns: readonly string[], isCounted: FileTest): number {
+  const listed = countListedFiles(root, isCounted) ?? gitFileCount(root, patterns, isCounted);
+  return listed > 0 ? listed : walkedFileCount(root, isCounted);
 }
 
-export function projectFileCount(root: string, extensions: readonly string[]): number {
+export function projectFileCount(
+  root: string,
+  extensions: readonly string[],
+  isExcluded: PathTest = () => false,
+): number {
   return countedFiles(
     root,
     extensions.map((extension) => `*.${extension}`),
-    (name) =>
-      extensions.length === 0 || extensions.some((extension) => name.endsWith(`.${extension}`)),
+    (name, relative) =>
+      (extensions.length === 0 || extensions.some((extension) => name.endsWith(`.${extension}`))) &&
+      !isExcluded(relative),
   );
 }
 

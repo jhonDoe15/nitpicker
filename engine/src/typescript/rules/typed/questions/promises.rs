@@ -4,11 +4,11 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::type_flags;
-use std::rc::Rc;
+use std::sync::Arc;
 
 impl Types {
     /// The node table of any file of the program.
-    pub fn table_of(&mut self, path: &str) -> Option<Rc<NodeTable>> {
+    pub fn table_of(&mut self, path: &str) -> Option<Arc<NodeTable>> {
         let table = self.session.table(path);
         self.answered(table.map(Some))
     }

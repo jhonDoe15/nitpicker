@@ -1,19 +1,13 @@
 import type TypeScript from 'typescript';
-import { ts as untypedTs } from '../../typescript-api/typescript-api.mts';
+import { ts } from '../../typescript-api/typescript-api.mts';
 import { chainOf } from '../../../../shared/traversal.mts';
 import { isTypeScriptApi } from '../../../../shared/values/boundaries/typescript-guard.mts';
 
 export { isTypeScriptApi };
 
-export function checkedTypescriptApi(api: unknown): typeof TypeScript {
-  if (!isTypeScriptApi(api)) {
-    throw new TypeError('The selected TypeScript API does not load');
-  }
-  return api;
-}
-
+/** The API, loaded at its first use: importing a module that keeps it in a constant must not cost the load. */
 export function typescriptApi(): typeof TypeScript {
-  return checkedTypescriptApi(untypedTs);
+  return ts;
 }
 
 export function parentOf(node: TypeScript.Node): TypeScript.Node | undefined {

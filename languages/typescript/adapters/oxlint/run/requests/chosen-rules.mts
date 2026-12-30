@@ -10,6 +10,8 @@ import {
   type TypesSource,
   typesSource,
 } from '../typed-sessions/types-source.mts';
+import type { WaitingEngine } from '../typed-sessions/waiting-engine.mts';
+import { NO_TYPE_AWARE_RULES, type TypeAwareRules } from '../type-aware/type-aware-rules.mts';
 import {
   type EngineRequests,
   pluginRulesOnEngine,
@@ -27,6 +29,7 @@ export type EnginePass = {
   readonly trace?: Trace | undefined;
   readonly parityOracle?: 'original-plugins' | undefined;
   readonly next?: 'oxlint';
+  readonly waiting?: WaitingEngine | undefined;
 };
 
 export type EngineRules = {
@@ -37,6 +40,7 @@ export type EngineRules = {
   readonly typedFiles: ReadonlySet<string>;
   readonly narrowedFiles: ReadonlySet<string>;
   readonly unfilteredKeys: boolean;
+  readonly typeAware: TypeAwareRules;
 };
 
 function pluginRules({ groups }: OxlintPlan, requests: EngineRequests): string[] {
@@ -58,7 +62,10 @@ function filesWith(types: TypesSource | undefined, files: Iterable<string>): Rea
   return new Set(types === undefined ? [] : files);
 }
 
-export function engineRulesOf(pass: EnginePass): EngineRules {
+export function engineRulesOf(
+  pass: EnginePass,
+  typeAware: TypeAwareRules = NO_TYPE_AWARE_RULES,
+): EngineRules {
   const { plan, requests } = pass;
   const testingLibrary = testingLibraryOnEngine(plan.groups);
   const library = testingLibrary ? testingLibraryRules(plan, requests) : [];
@@ -68,7 +75,8 @@ export function engineRulesOf(pass: EnginePass): EngineRules {
   const ownOnly = pass.parityOracle === 'original-plugins';
   const keyed =
     pass.next === 'oxlint' && !ownOnly ? filesToNarrow(plan, pass.environment) : new Set<string>();
-  const types = wanted.size + keyed.size > 0 ? typesSource(pass) : undefined;
+  const asksTypes = wanted.size + keyed.size + typeAware.ids.size > 0;
+  const types = asksTypes ? typesSource(pass) : undefined;
   const usable = plugin.filter(
     (ruleId) =>
       isOwnRule(ruleId) ||
@@ -86,5 +94,6 @@ export function engineRulesOf(pass: EnginePass): EngineRules {
     ),
     narrowedFiles: filesWith(types, keyed),
     unfilteredKeys: keyed.size > 0,
+    typeAware: types === undefined ? NO_TYPE_AWARE_RULES : typeAware,
   };
 }

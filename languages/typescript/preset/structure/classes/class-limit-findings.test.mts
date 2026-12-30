@@ -43,6 +43,17 @@ describe('TypeScript class limits', () => {
     ]);
   });
 
+  it.each([
+    ['a comment and no name', 'export default class /* one */ // two\n {'],
+    ['a type parameter', 'export class Over<T> {'],
+    ['a base and no name', 'export const Over = class extends Object {'],
+    ['an escaped name', String.raw`export class \u004fver {`],
+  ])('finds a class with %s', (_name, head) => {
+    const findings = findingsWith({ 'src/a.ts': `${head}\n${methods(21)}}\n` });
+
+    expect(findings.map(([rule]) => rule)).toEqual(['class-methods-limit']);
+  });
+
   it('does not count overload signatures, only the implementation', () => {
     const overloads =
       '  run(a: string): void;\n  run(a: number): void;\n  run(a: unknown): void {}\n';

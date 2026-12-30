@@ -1,42 +1,60 @@
-import { readdirSync } from 'node:fs';
+import { type Dirent, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { appendAll } from '../../lists/lists.mts';
+import { hasRepositoryMarker, holdsMarker, REPOSITORY_MARKER } from '../tree-walk.mts';
 
-const REPOSITORY_MARKER = '.git';
 const ROOT_DIRECTORY = '.';
 
-type Children = { readonly names: string[] } | { readonly kind: 'unreadable' };
+type Children = { readonly entries: Dirent[] } | { readonly kind: 'unreadable' };
+
+/** What the walk read of each folder, by its path below the top. */
+export type ReadFolders = ReadonlyMap<string, readonly Dirent[]>;
 
 export type FolderWalk = {
   readonly top: string;
   readonly isSkipped: (relative: string) => boolean;
+  readonly onRead?: (folder: string, entries: readonly Dirent[]) => void;
 };
 
 function childFolders(absolute: string): Children {
   try {
-    const entries = readdirSync(absolute, { withFileTypes: true });
-    return { names: entries.filter((entry) => entry.isDirectory()).map(({ name }) => name) };
+    return { entries: readdirSync(absolute, { withFileTypes: true }) };
   } catch {
     return { kind: 'unreadable' };
   }
 }
 
-function namesOf(children: Children): string[] {
-  return 'names' in children ? children.names : [];
+function holdsRepository(absolute: string, children: Children): boolean {
+  return 'entries' in children
+    ? holdsMarker(absolute, children.entries)
+    : hasRepositoryMarker(absolute);
 }
 
-function foldersIn({ top, isSkipped }: FolderWalk, folder: string): string[] {
-  const absolute = path.join(top, ...folder.split('/'));
-  return namesOf(childFolders(absolute))
-    .filter((name) => name !== REPOSITORY_MARKER)
-    .map((name) => (folder === ROOT_DIRECTORY ? name : `${folder}/${name}`))
+function foldersIn(
+  { isSkipped }: FolderWalk,
+  folder: string,
+  entries: readonly Dirent[],
+): string[] {
+  return entries
+    .filter((entry) => entry.isDirectory() && entry.name !== REPOSITORY_MARKER)
+    .map(({ name }) => (folder === ROOT_DIRECTORY ? name : `${folder}/${name}`))
     .filter((relative) => !isSkipped(relative));
 }
 
+/** The start and the folders below it, without those of a repository inside. */
 export function foldersUnder(walk: FolderWalk, start: string): string[] {
-  const found = [start];
-  for (const folder of found) {
-    for (const child of foldersIn(walk, folder)) {
-      found.push(child);
+  const pending = [start];
+  const found: string[] = [];
+  for (const folder of pending) {
+    const absolute = path.join(walk.top, folder);
+    const children = childFolders(absolute);
+    if (folder !== start && holdsRepository(absolute, children)) {
+      continue;
+    }
+    found.push(folder);
+    if ('entries' in children) {
+      walk.onRead?.(folder, children.entries);
+      appendAll(pending, foldersIn(walk, folder, children.entries));
     }
   }
   return found;

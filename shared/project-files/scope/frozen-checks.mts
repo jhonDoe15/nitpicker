@@ -1,3 +1,4 @@
+import { withFrozenReads } from '../../values/caching/frozen-reads.mts';
 import type { TreeListing } from '../project-files-types.mts';
 import { coversScope } from './scoped-paths.mts';
 
@@ -19,6 +20,11 @@ export function withFrozenListings<T>(read: () => T): T {
   } finally {
     frozen.checked = outer;
   }
+}
+
+/** `withFrozenListings` and `withFrozenReads` in one, for an analyzer's own read of a finished checkout. */
+export function withFrozenProject<T>(read: () => T): T {
+  return withFrozenListings(() => withFrozenReads(read));
 }
 
 export function frozenTree(top: string, scope: string): TreeListing | undefined {

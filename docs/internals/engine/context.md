@@ -119,7 +119,8 @@ What every caller does around each call, for rules that judge an interface from 
 [--tests <list>] [--entries <list>] [--callers <list>]` reads TypeScript and JavaScript (the default), Java or Rust.
 `--files` must list every source file of the project: a caller in a file that is not listed cannot be seen.
 `--tests` lists the test files and `--entries` the files whose functions a framework or a tool calls by name. The output
-is the engine header with `handBacks`, then `language`, `functions` and `library`. TypeScript also takes `--packages`,
+is the engine header with `handBacks`, then `language`, `functions` and `library`; with `--rules-only` the last two are
+left out and only the rows of the rules are written. TypeScript also takes `--packages`,
 the file the code model takes, and `--callers`, files outside the list that may call a function: the scripts and
 components of other workspace packages and of the repository root that import this one by any path, and pages and page
 templates (`.html`, `.php`, `.ejs` and the like), of which the inline scripts are read. A function that such a file
@@ -510,6 +511,7 @@ only.
 `helpers --language java|rust|typescript` answers which functions have the same body, which file may call which, and which code writes a short function out inline. `--findings` prints the proven answers as findings (`helper-copy`, `helper-spelled`) for the proof tool, and `--ask` takes a JSON list of `{from, helper}` to answer for chosen pairs. It is a fact for the reuse rules, not a rule of any preset.
 
 - A row is a function or method (the flags `instance`, `test`, `generated`, `async` and `generator` say which kind). Two functions that start on the same line get no row. Two rows are equal when the canonical near-duplicate tree of parameters and body is equal, with locals numbered, parameters in order and every other name replaced by the declaration it resolves to. A name that no import or declaration resolves is tied to its own module (Rust) or class (Java), so two files never share it by spelling alone.
+- `--findings --rules helper-copy` builds rows only for the signatures that two functions with equal tokens have (`rows_of_copies`): an exact group has no other members, and the canonical trees are most of the cost.
 - `exact` says the written tokens are equal too. Canonicalisation makes forms such as `var` and `let` or `..` and `..=` equal, so only an exact group gets a `shared` helper. The token key is separate from the tree key because the tree has already dropped those differences.
 - Rows with different asserted guard types or different written result types never group. Type names in parameters, results and bounds, and `Self`, are resolved to the declaration they stand for. Forwards, constants, field reads, bodies that return a parameter, `equals`/`hashCode`/`toString`, instance methods and generated code never group.
 - `may` is `yes` (with the import), `no` (`not-exported`, `not-visible`, `not-exported-by-package`, `cycle`, `no-dependency`, `test-code`) or `unknown`. An unresolved or aliased import on the way of a possible cycle, a Java module dependency that was not supplied, a Rust module chain that is not open and code behind a `cfg` all give `unknown`.

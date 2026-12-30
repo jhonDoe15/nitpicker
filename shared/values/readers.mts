@@ -48,6 +48,11 @@ export function fieldsOf(value: unknown): Fields {
     : {};
 }
 
+/** `fieldsOf` for a value that is only read: an object is given back as it is, not copied. */
+export function readFieldsOf(value: unknown): Fields {
+  return isPlainObject(value) ? value : fieldsOf(value);
+}
+
 export function numberOr(value: unknown, fallback: number): number {
   return typeof value === 'number' ? value : fallback;
 }

@@ -3,10 +3,13 @@
 //! `resolve` answers of the plugins ported here. Whatever needs a config file loaded or read, or the scripts parsed,
 //! is named in `pending` instead.
 use super::configs;
-use super::enable::{Workspace, scripts_mention, truthy};
+use super::enable::{Workspace, runs_node_tests, truthy};
 use super::glob::find_files;
 use super::table::{FUNCTION, Plugin};
 use serde_json::{Value, json};
+
+/// Starts the reason that waits for the value of a config file.
+pub const VALUE_OF: &str = "value of ";
 
 pub struct Override {
     pub config: Option<Vec<String>>,
@@ -108,6 +111,9 @@ pub fn run_plugin(plugin: &Plugin, workspace: &Workspace, production: bool, give
         if reads_config {
             match configs::read_file(plugin, workspace, file, production) {
                 Some(found) => answer.add(found),
+                None if configs::needs_value(plugin, workspace, file) => {
+                    answer.pending.push(format!("{VALUE_OF}{file}"))
+                }
                 None => answer.pending.push(format!("config file {file}")),
             }
         }
@@ -164,15 +170,18 @@ fn manifest_config(plugin: &Plugin, workspace: &Workspace, production: bool, ans
         return;
     }
     let key = plugin.package_json_path.as_deref().unwrap_or(&plugin.name);
-    if key == FUNCTION {
-        answer
-            .pending
-            .push("package.json config read by a function".to_string());
-        return;
-    }
-    let value = key
-        .split('.')
-        .try_fold(workspace.manifest, |value, part| value.get(part));
+    let value = match key {
+        FUNCTION if plugin.name == "tsx" => Some(workspace.manifest),
+        FUNCTION => {
+            answer
+                .pending
+                .push("package.json config read by a function".to_string());
+            return;
+        }
+        key => key
+            .split('.')
+            .try_fold(workspace.manifest, |value, part| value.get(part)),
+    };
     if truthy(value) {
         match value.and_then(|config| configs::read_manifest(plugin, workspace, config, production)) {
             Some(found) => answer.add(found),
@@ -181,15 +190,27 @@ fn manifest_config(plugin: &Plugin, workspace: &Workspace, production: bool, ans
     }
 }
 
+/// `patterns` of the node plugin.
+const NODE_TESTS: [&str; 4] = [
+    "**/*{.,-,_}test.{cjs,mjs,js,cts,mts,ts}",
+    "**/test-*.{cjs,mjs,js,cts,mts,ts}",
+    "**/test.{cjs,mjs,js,cts,mts,ts}",
+    "**/test/**/*.{cjs,mjs,js,cts,mts,ts}",
+];
+
 fn resolve(plugin: &Plugin, workspace: &Workspace, answer: &mut Answer) {
     match plugin.name.as_str() {
-        "node" if !scripts_mention(workspace.manifest, "--test") => {
-            answer.inputs.extend(
-                plugin
-                    .entry
-                    .iter()
-                    .map(|id| entry_input(id, true, Some("package.json"))),
-            );
+        "node" => {
+            let Some(runs_tests) = runs_node_tests(workspace.manifest) else {
+                return answer.pending.push("resolve".to_string());
+            };
+            let from_manifest = |id: &str, production: bool| entry_input(id, production, Some("package.json"));
+            answer
+                .inputs
+                .extend(plugin.entry.iter().map(|id| from_manifest(id, true)));
+            if runs_tests {
+                answer.inputs.extend(NODE_TESTS.map(|id| from_manifest(id, false)));
+            }
         }
         "size-limit" => {
             let names = ["dependencies", "devDependencies"]

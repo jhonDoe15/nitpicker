@@ -142,8 +142,8 @@ fn registration<'v>(call: Node<'v>, app: &str, parsers: &[String]) -> Option<Ste
 /// Whether every use of the name is one whose effect on the registrations is read.
 fn only_followed(view: &View, name: &str) -> bool {
     let named = view
-        .nodes()
-        .filter(|node| node.is("Identifier") && node.name().is_some_and(|found| found == name));
+        .of_kind("Identifier")
+        .filter(|node| node.name().is_some_and(|found| found == name));
     let mut declared = 0;
     let followed = named.into_iter().all(|node| {
         let Some(parent) = node.parent() else { return false };
@@ -179,9 +179,9 @@ pub fn apps(view: &View) -> Vec<App<'_>> {
     }
     let mut parsers = express.clone();
     parsers.extend(bound_to("body-parser"));
-    let calls: Vec<Node> = view.nodes().filter(|node| node.is("CallExpression")).collect();
+    let calls: Vec<Node> = view.of_kind("CallExpression").collect();
     let mut found = Vec::new();
-    for declarator in view.nodes().filter(|node| node.is("VariableDeclarator")) {
+    for declarator in view.of_kind("VariableDeclarator") {
         let Some(id) = declarator.node("id").filter(|id| id.is("Identifier")) else {
             continue;
         };

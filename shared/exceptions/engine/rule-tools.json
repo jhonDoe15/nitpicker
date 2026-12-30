@@ -1,0 +1,461 @@
+{
+  "rules": {
+    "caller-protocol": {
+      "tools": ["structure", "facts"]
+    },
+    "changed-branch-coverage": {
+      "tools": ["coverage", "jacoco", "coverage-py"]
+    },
+    "class-fields-limit": {
+      "tools": ["structure"]
+    },
+    "class-methods-limit": {
+      "tools": ["structure"]
+    },
+    "co-change": {
+      "tools": ["change-history"]
+    },
+    "committed-binary": {
+      "tools": ["repository-hygiene"]
+    },
+    "committed-build-output": {
+      "tools": ["repository-hygiene"]
+    },
+    "committed-env-file": {
+      "tools": ["repository-hygiene"]
+    },
+    "committed-minified-bundle": {
+      "tools": ["repository-hygiene"]
+    },
+    "committed-private-key": {
+      "tools": ["repository-hygiene"]
+    },
+    "component-story-missing": {
+      "tools": ["structure"]
+    },
+    "conflicting-default": {
+      "tools": ["structure"]
+    },
+    "context-threading": {
+      "tools": ["structure", "facts"]
+    },
+    "crap-coverage-unknown": {
+      "tools": ["crap"]
+    },
+    "crap-score-limit": {
+      "tools": ["crap"]
+    },
+    "data-clump": {
+      "tools": ["structure", "facts"]
+    },
+    "decided-condition": {
+      "tools": ["structure", "facts"]
+    },
+    "disjoint-consumer-groups": {
+      "tools": ["structure", "facts"]
+    },
+    "doc-comment-content": {
+      "tools": ["facts"]
+    },
+    "domain-does-not-import-adapters": {
+      "tools": ["dependency-architecture"],
+      "offered": true
+    },
+    "domain-does-not-import-id-libraries": {
+      "tools": ["dependency-architecture"],
+      "offered": true
+    },
+    "domain-does-not-import-module-state": {
+      "tools": ["dependency-architecture"],
+      "offered": true
+    },
+    "domain-does-not-import-network-or-database-clients": {
+      "tools": ["dependency-architecture"],
+      "offered": true
+    },
+    "domain-does-not-import-node-io": {
+      "tools": ["dependency-architecture"],
+      "offered": true
+    },
+    "domain-does-not-import-the-logger": {
+      "tools": ["dependency-architecture"],
+      "offered": true
+    },
+    "domain-does-not-reach-io-through-shared": {
+      "tools": ["dependency-architecture"],
+      "offered": true
+    },
+    "domain-imports-adapter": {
+      "tools": ["coupling"]
+    },
+    "domain-imports-client": {
+      "tools": ["coupling"]
+    },
+    "domain-imports-framework-context": {
+      "tools": ["coupling"]
+    },
+    "domain-imports-io": {
+      "tools": ["coupling"]
+    },
+    "domain-imports-logger": {
+      "tools": ["coupling"]
+    },
+    "domain-imports-random": {
+      "tools": ["coupling"]
+    },
+    "domain-reaches-io": {
+      "tools": ["coupling"]
+    },
+    "duplicate-branch": {
+      "tools": ["structure", "facts"]
+    },
+    "duplicate-clone": {
+      "tools": ["duplicates"]
+    },
+    "duplicate-definition": {
+      "tools": ["structure", "facts"]
+    },
+    "exported-name-collision": {
+      "tools": ["structure", "facts"]
+    },
+    "exports": {
+      "tools": ["dead-code"],
+      "offered": true,
+      "narrowed": "name"
+    },
+    "failed-read-as-empty": {
+      "tools": ["structure"]
+    },
+    "feature-cycle": {
+      "tools": ["coupling"]
+    },
+    "feature-internal-import": {
+      "tools": ["coupling"]
+    },
+    "feature-internals-only-through-index": {
+      "tools": ["dependency-architecture"],
+      "offered": true
+    },
+    "features-do-not-import-composition-root": {
+      "tools": ["dependency-architecture"],
+      "offered": true
+    },
+    "features-do-not-import-other-feature-internals": {
+      "tools": ["dependency-architecture"],
+      "offered": true
+    },
+    "field-limit-mismatch": {
+      "tools": ["repository-hygiene"]
+    },
+    "file-lines-limit": {
+      "tools": ["structure"]
+    },
+    "files": {
+      "tools": ["dead-code"],
+      "offered": true
+    },
+    "folder-depth-limit": {
+      "tools": ["structure"]
+    },
+    "folder-files-limit": {
+      "tools": ["structure"]
+    },
+    "foreign-feature-persistence": {
+      "tools": ["coupling", "structure"]
+    },
+    "foreign-key-index": {
+      "tools": ["repository-hygiene"]
+    },
+    "foreign-state-decision": {
+      "tools": ["structure", "facts"]
+    },
+    "forwarding-chain": {
+      "tools": ["structure", "facts"]
+    },
+    "function-complexity-limit": {
+      "tools": ["structure"]
+    },
+    "function-control-nesting-limit": {
+      "tools": ["structure"]
+    },
+    "function-lines-limit": {
+      "tools": ["structure"]
+    },
+    "function-parameters-limit": {
+      "tools": ["structure"]
+    },
+    "function-statements-limit": {
+      "tools": ["structure"]
+    },
+    "helper-copy": {
+      "tools": ["structure"]
+    },
+    "ignored-falsy-value": {
+      "tools": ["structure"]
+    },
+    "inheritance-depth-limit": {
+      "tools": ["structure"]
+    },
+    "integer-slip": {
+      "tools": ["structure", "facts"]
+    },
+    "javascript-in-typescript-project": {
+      "tools": ["structure"]
+    },
+    "large-file": {
+      "tools": ["repository-hygiene"]
+    },
+    "library-copy": {
+      "tools": ["structure"]
+    },
+    "line-length-limit": {
+      "tools": ["structure"]
+    },
+    "lint-check-suppressed-everywhere": {
+      "tools": ["repository-hygiene"]
+    },
+    "list-item-fetch": {
+      "tools": ["structure"]
+    },
+    "lossy-json-type": {
+      "tools": ["structure"]
+    },
+    "migration-changed": {
+      "tools": ["repository-hygiene"]
+    },
+    "migration-hardcoded-name": {
+      "tools": ["repository-hygiene"]
+    },
+    "migration-not-null": {
+      "tools": ["repository-hygiene"]
+    },
+    "migration-order": {
+      "tools": ["repository-hygiene"]
+    },
+    "musl-default-allocator": {
+      "tools": ["repository-hygiene"]
+    },
+    "mutable-state-escape": {
+      "tools": ["structure", "facts"]
+    },
+    "mutant-nocoverage": {
+      "tools": ["mutation", "pit", "mutmut"],
+      "offered": true,
+      "narrowed": "function"
+    },
+    "mutant-survived": {
+      "tools": ["mutation", "pit", "mutmut"],
+      "offered": true,
+      "narrowed": "function"
+    },
+    "near-duplicate": {
+      "tools": ["structure", "facts"]
+    },
+    "needless-parameter": {
+      "tools": ["structure", "facts"]
+    },
+    "new-icon-asset": {
+      "tools": ["structure"]
+    },
+    "new-member-hits-default": {
+      "tools": ["repository-hygiene"]
+    },
+    "no-production-cycles": {
+      "tools": ["dependency-architecture"],
+      "offered": true
+    },
+    "no-production-runtime": {
+      "tools": ["test-runtime"],
+      "offered": true
+    },
+    "no-production-to-test": {
+      "tools": ["dependency-architecture"],
+      "offered": true
+    },
+    "only-end-to-end-covered": {
+      "tools": ["repository-hygiene"]
+    },
+    "overwritten-merge": {
+      "tools": ["structure"]
+    },
+    "overwritten-optional-spread": {
+      "tools": ["structure"]
+    },
+    "package-cycle": {
+      "tools": ["coupling"]
+    },
+    "parallel-modules": {
+      "tools": ["structure", "facts"]
+    },
+    "pass-through-module": {
+      "tools": ["structure", "facts"]
+    },
+    "payment-amount-from-request": {
+      "tools": ["structure"]
+    },
+    "pmd-xpath-rule-mistake": {
+      "tools": ["repository-hygiene"]
+    },
+    "protocol-contract": {
+      "tools": ["structure", "facts"]
+    },
+    "public-alternative-bypass": {
+      "tools": ["entry-points"],
+      "offered": true
+    },
+    "public-contract-production-use": {
+      "tools": ["coding-standards"],
+      "offered": true
+    },
+    "redefined-library-component": {
+      "tools": ["structure"]
+    },
+    "refused-member": {
+      "tools": ["structure", "facts"]
+    },
+    "repeated-block": {
+      "tools": ["structure"]
+    },
+    "repeated-caller-step": {
+      "tools": ["structure", "facts"]
+    },
+    "repeated-condition": {
+      "tools": ["structure"]
+    },
+    "repeated-conversion": {
+      "tools": ["structure"]
+    },
+    "repeated-format": {
+      "tools": ["structure"]
+    },
+    "repeated-hook-logic": {
+      "tools": ["structure"]
+    },
+    "repeated-key-table": {
+      "tools": ["structure", "facts"]
+    },
+    "repeated-policy-decision": {
+      "tools": ["structure", "facts"]
+    },
+    "request-without-route": {
+      "tools": ["structure"]
+    },
+    "rescanned-stream-text": {
+      "tools": ["structure"]
+    },
+    "restated-list": {
+      "tools": ["structure"]
+    },
+    "restated-schema": {
+      "tools": ["structure"]
+    },
+    "result-slip": {
+      "tools": ["structure", "facts"]
+    },
+    "second-library": {
+      "tools": ["structure"]
+    },
+    "server-action-without-auth": {
+      "tools": ["structure"]
+    },
+    "shallow-module": {
+      "tools": ["structure", "facts"]
+    },
+    "shared-does-not-import-features": {
+      "tools": ["dependency-architecture"],
+      "offered": true
+    },
+    "shared-imports-feature": {
+      "tools": ["coupling"]
+    },
+    "shared-used-by-one-feature": {
+      "tools": ["coupling"]
+    },
+    "shorter-condition": {
+      "tools": ["structure", "facts"]
+    },
+    "sibling-copy-edit": {
+      "tools": ["structure", "facts"]
+    },
+    "skipped-month": {
+      "tools": ["structure"]
+    },
+    "skipped-request-validation": {
+      "tools": ["structure"]
+    },
+    "slow-test": {
+      "tools": ["test-runtime"]
+    },
+    "stability-direction": {
+      "tools": ["coupling"],
+      "offered": true
+    },
+    "stale-prop-copy": {
+      "tools": ["structure"]
+    },
+    "start-schema-push": {
+      "tools": ["repository-hygiene"]
+    },
+    "test-asserts-a-mock": {
+      "tools": ["repository-hygiene"]
+    },
+    "test-only-export": {
+      "tools": ["dead-code", "coupling"]
+    },
+    "type-only-production-dependency": {
+      "tools": ["test-runtime"],
+      "offered": true
+    },
+    "types": {
+      "tools": ["dead-code"],
+      "offered": true,
+      "narrowed": "name"
+    },
+    "unchanged-search-in-loop": {
+      "tools": ["structure"]
+    },
+    "undefined-client-env": {
+      "tools": ["structure"]
+    },
+    "unlisted-dependency": {
+      "tools": ["dead-code"]
+    },
+    "unread-result-field": {
+      "tools": ["structure", "facts"]
+    },
+    "unread-setting": {
+      "tools": ["structure"]
+    },
+    "unresolved-import": {
+      "tools": ["dead-code"]
+    },
+    "unrounded-cents": {
+      "tools": ["structure"]
+    },
+    "unused-dependency": {
+      "tools": ["dead-code"]
+    },
+    "unused-option": {
+      "tools": ["structure"]
+    },
+    "unused-prop": {
+      "tools": ["structure"]
+    },
+    "unused-result": {
+      "tools": ["structure", "facts"]
+    },
+    "work-outlives-timeout": {
+      "tools": ["structure"]
+    }
+  },
+  "prefixes": {
+    "runtime-boundary/": {
+      "tools": ["coding-standards"],
+      "offered": true
+    },
+    "callback-protocol/": {
+      "tools": ["coding-standards"],
+      "offered": true
+    }
+  }
+}

@@ -11,6 +11,7 @@ const COMMON_JS_FILE = /\.c?js$/u;
 
 const REPLACEMENTS: ReadonlyMap<string, string> = new Map([
   ['extract/index.mjs ./extract-dependencies.mjs', 'extract-dependencies'],
+  ['config-utl/extract-ts-config.mjs #utl/try-import.mjs', 'config-typescript'],
   ['extract/transpile/index.mjs ./typescript-wrap.mjs', 'typescript-wrap'],
   ['extract/resolve/index.mjs ./get-manifest.mjs', 'get-manifest'],
   ['extract/resolve/get-manifest.mjs ./merge-manifests.mjs', 'merge-manifests'],

@@ -89,6 +89,10 @@ function switchGroup(placed: Placed): BranchGroup {
   return { ...placed, kind: subjectless ? 'when' : 'switch', arms, complete };
 }
 
+export function isBranch(node: TreeNode): boolean {
+  return node.kind === 'if' || node.kind === 'conditional' || isSwitch(node);
+}
+
 function groupOf(node: TreeNode, context: GroupContext): BranchGroup | undefined {
   const placed = { node, isStatement: context.statements.has(node) };
   if (node.kind === 'if' && !context.elseIfs.has(node)) {

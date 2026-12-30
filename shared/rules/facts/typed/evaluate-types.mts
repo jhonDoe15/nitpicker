@@ -25,6 +25,7 @@ export type EvaluatorOptions = {
   readonly siblingCopiesAcrossPackages?: unknown;
   readonly withoutEngine?: unknown;
   readonly exactCopies?: unknown;
+  readonly nearDuplicates?: unknown;
   readonly [option: string]: unknown;
 };
 

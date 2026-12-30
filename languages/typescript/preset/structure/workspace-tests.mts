@@ -3,6 +3,7 @@ import path from 'node:path';
 import type TypeScript from 'typescript';
 import type { Finding } from '../../adapters/static-checks/shared.mts';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
+import { relativePath } from '../../../../shared/paths/contained-path.mts';
 import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { propertyName } from '../syntax/property-names.mts';
 import { exceptionHint, exceptionMatcher } from '../../../../shared/rules/exceptions.mts';
@@ -225,7 +226,7 @@ export function uncollectedWorkspaceTestFindings(
   const manifest = readJson(path.join(projectRoot, MANIFEST));
   const files = projectFilePaths(projectRoot, {
     skipDirectory: (absolute) =>
-      isSkipped(path.relative(projectRoot, absolute).split(path.sep).join('/')),
+      isSkipped(relativePath(projectRoot, absolute).split(path.sep).join('/')),
   });
   const directories = packageDirectories(files, workspacePatterns(projectRoot, manifest));
   if (directories.length === 0) {

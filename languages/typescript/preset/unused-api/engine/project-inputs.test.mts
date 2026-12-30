@@ -49,6 +49,10 @@ beforeAll(() => {
     'src/use.ts':
       "import { render } from 'lib/options';\nimport { name } from '@app/name';\n\n" +
       'export const shown = render({ title: name });\n',
+    'src/views/about.ts':
+      'export function about(options: { title: string; verbose?: boolean }): string {\n' +
+      '  return options.title;\n}\n',
+    'src/load.ts': "export const views = import.meta.glob('./views/*.ts');\n",
   };
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
@@ -82,7 +86,7 @@ function typedStructure(environment: NodeJS.ProcessEnv): ReturnType<typeof analy
 }
 
 it.runIf(hasEngine)(
-  'keeps a project with options TypeScript 7 removed on the engine and reports what Node reports',
+  'keeps a project with removed options and loaded modules on the engine and reports what Node reports',
   () => {
     const logged = statusLoggingEngine();
     const viaEngine = typedStructure({

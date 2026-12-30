@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 
 fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    crate::typescript::knip::forget();
     let dir = std::env::temp_dir().join(format!("knip-configs-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (file, text) in files {
@@ -16,7 +17,7 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
 
 fn plugin(name: &str, files: &[(&str, &str)], plugin: &str) -> (Value, PathBuf) {
     let dir = workspace(name, files);
-    let answer = workspace_plugins(&dir, &json!({}), false);
+    let answer = workspace_plugins(&dir, &json!({}), &json!({}), false);
     let found = answer["plugins"]
         .as_array()
         .expect("plugins")

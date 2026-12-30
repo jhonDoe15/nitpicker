@@ -1,0 +1,2467 @@
+{
+  "keys": ["rule", "paths", "packages", "function", "name", "reason"],
+  "functionNames": {
+    "run": "run",
+    "run(a, b)": "run",
+    "Box::run(int)": "Box.run",
+    "Box.run": "Box.run",
+    " a :: b ": "a . b",
+    "(anonymous)": "(anonymous)",
+    "`a (b)`(c)": "`a (b)`",
+    "`a(b": "`a(b",
+    "": "",
+    "  ": "  ",
+    "a(b)(c)": "a",
+    "😀a(b)": "😀",
+    "é::é()": "é.é",
+    "﻿a(": "a",
+    "::": "."
+  },
+  "globs": {
+    "src/a.ts": "src/a.ts",
+    "app/[id]/{a,b}*?.ts": "app/\\[id\\]/\\{a\\,b\\}\\*\\?.ts",
+    "a\\b": "a\\\\b",
+    "a!+@(b)": "a!+@(b)",
+    "😀": "😀"
+  },
+  "routes": [
+    {
+      "entry": {
+        "rule": "max-file-lines",
+        "path": "src/[id]/a.ts"
+      },
+      "sentence": "If this is intended, add {\"rule\":\"max-file-lines\",\"paths\":[\"src/\\\\[id\\\\]/a.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json."
+    },
+    {
+      "entry": {
+        "rule": "exports",
+        "path": "a.ts",
+        "name": "a \"b\""
+      },
+      "sentence": "If this is intended, add {\"rule\":\"exports\",\"paths\":[\"a.ts\"],\"name\":\"a \\\"b\\\"\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json."
+    },
+    {
+      "entry": {
+        "rule": "crap",
+        "path": "a.ts",
+        "function": "Box::run(int)"
+      },
+      "sentence": "If this is intended, add {\"rule\":\"crap\",\"paths\":[\"a.ts\"],\"function\":\"Box.run\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json."
+    },
+    {
+      "entry": {
+        "rule": "x/y",
+        "path": "",
+        "function": "",
+        "name": ""
+      },
+      "sentence": "If this is intended, add {\"rule\":\"x/y\",\"paths\":[\"\"],\"function\":\"\",\"name\":\"\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json."
+    },
+    {
+      "entry": {
+        "rule": "é\n",
+        "path": "a\\\"b",
+        "function": "f",
+        "name": "n"
+      },
+      "sentence": "If this is intended, add {\"rule\":\"é\\n\",\"paths\":[\"a\\\\\\\\\\\"b\"],\"function\":\"f\",\"name\":\"n\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json."
+    }
+  ],
+  "appended": [
+    {
+      "message": "Do it.",
+      "text": "Do it. Next.",
+      "routed": false
+    },
+    {
+      "message": "Do it",
+      "text": "Do it. Next.",
+      "routed": false
+    },
+    {
+      "message": "Do it. \n",
+      "text": "Do it. Next.",
+      "routed": false
+    },
+    {
+      "message": "Do it..",
+      "text": "Do it.. Next.",
+      "routed": false
+    },
+    {
+      "message": "a . ",
+      "text": "a . Next.",
+      "routed": false
+    },
+    {
+      "message": ".",
+      "text": ". Next.",
+      "routed": false
+    },
+    {
+      "message": "",
+      "text": ". Next.",
+      "routed": false
+    },
+    {
+      "message": " ",
+      "text": ". Next.",
+      "routed": false
+    },
+    {
+      "message": "a﻿",
+      "text": "a. Next.",
+      "routed": false
+    },
+    {
+      "message": "a",
+      "text": "a. Next.",
+      "routed": false
+    },
+    {
+      "message": "a.",
+      "text": "a.. Next.",
+      "routed": false
+    },
+    {
+      "message": "Do it. If this is intended, add {\"rule\":\"max-file-lines\",\"paths\":[\"src/\\\\[id\\\\]/a.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+      "text": "Do it. If this is intended, add {\"rule\":\"max-file-lines\",\"paths\":[\"src/\\\\[id\\\\]/a.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json. Next.",
+      "routed": true
+    },
+    {
+      "message": "Do it. If this is intended, add {\"rule\":\"max-file-lines\",\"paths\":[\"src/\\\\[id\\\\]/a.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json. ",
+      "text": "Do it. If this is intended, add {\"rule\":\"max-file-lines\",\"paths\":[\"src/\\\\[id\\\\]/a.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json. Next.",
+      "routed": false
+    },
+    {
+      "message": "If this is intended, add {} to \"python.exceptions\" in nitpicker.config.json.",
+      "text": "If this is intended, add {} to \"python.exceptions\" in nitpicker.config.json. Next.",
+      "routed": true
+    },
+    {
+      "message": "If this is intended, add {\n} to \"exceptions\" in nitpicker.config.json.",
+      "text": "If this is intended, add {\n} to \"exceptions\" in nitpicker.config.json. Next.",
+      "routed": true
+    },
+    {
+      "message": "If this is intended, add {} to \"other\" in nitpicker.config.json.",
+      "text": "If this is intended, add {} to \"other\" in nitpicker.config.json. Next.",
+      "routed": false
+    },
+    {
+      "message": "if this is intended, add {} to \"exceptions\" in nitpicker.config.json.",
+      "text": "if this is intended, add {} to \"exceptions\" in nitpicker.config.json. Next.",
+      "routed": false
+    },
+    {
+      "message": "If this is intended, add {} to \"exceptions\" in nitpicker.config.json.\n",
+      "text": "If this is intended, add {} to \"exceptions\" in nitpicker.config.json. Next.",
+      "routed": false
+    }
+  ],
+  "partners": [
+    {
+      "finding": {
+        "tool": "structure",
+        "rule": "duplicate-clone",
+        "path": "a.ts",
+        "identity": "pair:a.ts|b.ts:fragment:x:occurrence:1"
+      },
+      "partner": "b.ts"
+    },
+    {
+      "finding": {
+        "tool": "structure",
+        "rule": "duplicate-clone-size",
+        "path": "a.ts",
+        "identity": "renamed:pair:a.ts|b:c.ts:occurrence:1:fragment:x"
+      },
+      "partner": "b:c.ts"
+    },
+    {
+      "finding": {
+        "tool": "structure",
+        "rule": "duplicate-clone",
+        "path": "a.ts",
+        "identity": "cpd:pair:a.ts|b.ts:fragment:"
+      },
+      "partner": "b.ts"
+    },
+    {
+      "finding": {
+        "tool": "structure",
+        "rule": "duplicate-clone",
+        "path": "a.ts",
+        "identity": "cpd:renamed:pair:a.ts|b.ts:fragment:"
+      },
+      "partner": null
+    },
+    {
+      "finding": {
+        "tool": "structure",
+        "rule": "duplicate-clone",
+        "path": "b.ts",
+        "identity": "pair:a.ts|b.ts:fragment:x"
+      },
+      "partner": null
+    },
+    {
+      "finding": {
+        "tool": "structure",
+        "rule": "duplicate-clone",
+        "path": "a.ts",
+        "identity": "pair:a.ts|b.ts"
+      },
+      "partner": null
+    },
+    {
+      "finding": {
+        "tool": "structure",
+        "rule": "duplicate-clone",
+        "path": "a.ts",
+        "identity": "pair:a.ts|:fragment:x"
+      },
+      "partner": ""
+    },
+    {
+      "finding": {
+        "tool": "structure",
+        "rule": "other",
+        "path": "a.ts",
+        "identity": "pair:a.ts|b.ts:fragment:x"
+      },
+      "partner": null
+    }
+  ],
+  "subjects": [
+    {
+      "tool": "pit",
+      "symbol": "a.b.Box#run(int, a.B)",
+      "name": "Box.run"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.b.Box#run(int, a.B)",
+      "name": "a.b.Box#run(int, a.B)"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.b.Box#<init>()V",
+      "name": "Box.Box"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.b.Box#<init>()V",
+      "name": "a.b.Box#<init>()V"
+    },
+    {
+      "tool": "pit",
+      "symbol": "Box#new",
+      "name": "Box.Box"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "Box#new",
+      "name": "Box#new"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box$Inner#run",
+      "name": "Box.Inner.run"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box$Inner#run",
+      "name": "a.Box$Inner#run"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box$Inner#<init>(int)",
+      "name": "Box.Inner.Inner"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box$Inner#<init>(int)",
+      "name": "a.Box$Inner#<init>(int)"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box#lambda$run$0(int)",
+      "name": "Box.run"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box#lambda$run$0(int)",
+      "name": "a.Box#lambda$run$0(int)"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box#lambda$a$b$12",
+      "name": "Box.a$b"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box#lambda$a$b$12",
+      "name": "a.Box#lambda$a$b$12"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box#lambda$$1",
+      "name": "Box.lambda$$1"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box#lambda$$1",
+      "name": "a.Box#lambda$$1"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box#lambda$run$",
+      "name": "Box.lambda$run$"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box#lambda$run$",
+      "name": "a.Box#lambda$run$"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box#lambda$run$1x",
+      "name": "Box.lambda$run$1x"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box#lambda$run$1x",
+      "name": "a.Box#lambda$run$1x"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box#lambda$new$0",
+      "name": "Box.Box"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box#lambda$new$0",
+      "name": "a.Box#lambda$new$0"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box#lambda$<init>$0",
+      "name": "Box.<init>"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box#lambda$<init>$0",
+      "name": "a.Box#lambda$<init>$0"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box$1#run",
+      "name": "Box.1.run"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box$1#run",
+      "name": "a.Box$1#run"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.b#c.d#e(f#g)",
+      "name": "b.c.d#e"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.b#c.d#e(f#g)",
+      "name": "a.b#c.d#e(f#g)"
+    },
+    {
+      "tool": "pit",
+      "symbol": "#run",
+      "name": ".run"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "#run",
+      "name": "#run"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box#",
+      "name": "Box."
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box#",
+      "name": "a.Box#"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box.run",
+      "name": "a.Box.run"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box.run",
+      "name": "a.Box.run"
+    },
+    {
+      "tool": "pit",
+      "symbol": "Box",
+      "name": "Box"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "Box",
+      "name": "Box"
+    },
+    {
+      "tool": "pit",
+      "symbol": "",
+      "name": null
+    },
+    {
+      "tool": "mutation",
+      "symbol": "",
+      "name": null
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box#lambda$r\nn$1",
+      "name": "Box.lambda$r\nn$1"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box#lambda$r\nn$1",
+      "name": "a.Box#lambda$r\nn$1"
+    },
+    {
+      "tool": "pit",
+      "symbol": "f.<anonymous#4>",
+      "name": "<anonymous.4>"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "f.<anonymous#4>",
+      "name": "f.<anonymous#4>"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.$#$",
+      "name": "..$"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.$#$",
+      "name": "a.$#$"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box#run\n(int)\nx",
+      "name": "Box.run\n"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box#run\n(int)\nx",
+      "name": "a.Box#run\n(int)\nx"
+    },
+    {
+      "tool": "pit",
+      "symbol": "a.Box#lambda$run$٣",
+      "name": "Box.lambda$run$٣"
+    },
+    {
+      "tool": "mutation",
+      "symbol": "a.Box#lambda$run$٣",
+      "name": "a.Box#lambda$run$٣"
+    }
+  ],
+  "canonical": {
+    "exports": "exports",
+    "dead-code/exports": "exports",
+    "structure/exports": "structure/exports",
+    "coding-standards/runtime-boundary/x": "runtime-boundary/x",
+    "runtime-boundary/x": "runtime-boundary/x",
+    "custom/exports": "custom/exports",
+    "rust-rules/exports": "rust-rules/exports",
+    "dead-code/nothing": "dead-code/nothing",
+    "pit/mutant-survived": "mutant-survived",
+    "/exports": "/exports",
+    "coupling/test-only-export": "test-only-export",
+    "a/b/c": "a/b/c",
+    "": ""
+  },
+  "excepted": [
+    {
+      "entries": [
+        {
+          "rule": "dead-code/exports",
+          "paths": ["src/**"]
+        },
+        {
+          "rule": "structure/exports",
+          "paths": ["lib/**"]
+        },
+        {
+          "rule": "files",
+          "glob": "old/*"
+        },
+        {
+          "rule": "files",
+          "paths": ["p/**"],
+          "packages": ["x"]
+        },
+        {
+          "rule": "types",
+          "paths": ["t/**"],
+          "name": "T"
+        }
+      ],
+      "rule": "exports",
+      "paths": ["src/a.ts"],
+      "isExcepted": true
+    },
+    {
+      "entries": [
+        {
+          "rule": "dead-code/exports",
+          "paths": ["src/**"]
+        },
+        {
+          "rule": "structure/exports",
+          "paths": ["lib/**"]
+        },
+        {
+          "rule": "files",
+          "glob": "old/*"
+        },
+        {
+          "rule": "files",
+          "paths": ["p/**"],
+          "packages": ["x"]
+        },
+        {
+          "rule": "types",
+          "paths": ["t/**"],
+          "name": "T"
+        }
+      ],
+      "rule": "exports",
+      "paths": ["a.ts", "src/b.ts"],
+      "isExcepted": true
+    },
+    {
+      "entries": [
+        {
+          "rule": "dead-code/exports",
+          "paths": ["src/**"]
+        },
+        {
+          "rule": "structure/exports",
+          "paths": ["lib/**"]
+        },
+        {
+          "rule": "files",
+          "glob": "old/*"
+        },
+        {
+          "rule": "files",
+          "paths": ["p/**"],
+          "packages": ["x"]
+        },
+        {
+          "rule": "types",
+          "paths": ["t/**"],
+          "name": "T"
+        }
+      ],
+      "rule": "exports",
+      "paths": ["a.ts"],
+      "isExcepted": false
+    },
+    {
+      "entries": [
+        {
+          "rule": "dead-code/exports",
+          "paths": ["src/**"]
+        },
+        {
+          "rule": "structure/exports",
+          "paths": ["lib/**"]
+        },
+        {
+          "rule": "files",
+          "glob": "old/*"
+        },
+        {
+          "rule": "files",
+          "paths": ["p/**"],
+          "packages": ["x"]
+        },
+        {
+          "rule": "types",
+          "paths": ["t/**"],
+          "name": "T"
+        }
+      ],
+      "rule": "exports",
+      "paths": [],
+      "isExcepted": false
+    },
+    {
+      "entries": [
+        {
+          "rule": "dead-code/exports",
+          "paths": ["src/**"]
+        },
+        {
+          "rule": "structure/exports",
+          "paths": ["lib/**"]
+        },
+        {
+          "rule": "files",
+          "glob": "old/*"
+        },
+        {
+          "rule": "files",
+          "paths": ["p/**"],
+          "packages": ["x"]
+        },
+        {
+          "rule": "types",
+          "paths": ["t/**"],
+          "name": "T"
+        }
+      ],
+      "rule": "dead-code/exports",
+      "paths": ["src/a.ts"],
+      "isExcepted": false
+    },
+    {
+      "entries": [
+        {
+          "rule": "dead-code/exports",
+          "paths": ["src/**"]
+        },
+        {
+          "rule": "structure/exports",
+          "paths": ["lib/**"]
+        },
+        {
+          "rule": "files",
+          "glob": "old/*"
+        },
+        {
+          "rule": "files",
+          "paths": ["p/**"],
+          "packages": ["x"]
+        },
+        {
+          "rule": "types",
+          "paths": ["t/**"],
+          "name": "T"
+        }
+      ],
+      "rule": "exports",
+      "paths": ["lib/a.ts"],
+      "isExcepted": false
+    },
+    {
+      "entries": [
+        {
+          "rule": "dead-code/exports",
+          "paths": ["src/**"]
+        },
+        {
+          "rule": "structure/exports",
+          "paths": ["lib/**"]
+        },
+        {
+          "rule": "files",
+          "glob": "old/*"
+        },
+        {
+          "rule": "files",
+          "paths": ["p/**"],
+          "packages": ["x"]
+        },
+        {
+          "rule": "types",
+          "paths": ["t/**"],
+          "name": "T"
+        }
+      ],
+      "rule": "structure/exports",
+      "paths": ["lib/a.ts"],
+      "isExcepted": true
+    },
+    {
+      "entries": [
+        {
+          "rule": "dead-code/exports",
+          "paths": ["src/**"]
+        },
+        {
+          "rule": "structure/exports",
+          "paths": ["lib/**"]
+        },
+        {
+          "rule": "files",
+          "glob": "old/*"
+        },
+        {
+          "rule": "files",
+          "paths": ["p/**"],
+          "packages": ["x"]
+        },
+        {
+          "rule": "types",
+          "paths": ["t/**"],
+          "name": "T"
+        }
+      ],
+      "rule": "files",
+      "paths": ["old/a"],
+      "isExcepted": true
+    },
+    {
+      "entries": [
+        {
+          "rule": "dead-code/exports",
+          "paths": ["src/**"]
+        },
+        {
+          "rule": "structure/exports",
+          "paths": ["lib/**"]
+        },
+        {
+          "rule": "files",
+          "glob": "old/*"
+        },
+        {
+          "rule": "files",
+          "paths": ["p/**"],
+          "packages": ["x"]
+        },
+        {
+          "rule": "types",
+          "paths": ["t/**"],
+          "name": "T"
+        }
+      ],
+      "rule": "files",
+      "paths": ["p/a"],
+      "isExcepted": true
+    },
+    {
+      "entries": [
+        {
+          "rule": "dead-code/exports",
+          "paths": ["src/**"]
+        },
+        {
+          "rule": "structure/exports",
+          "paths": ["lib/**"]
+        },
+        {
+          "rule": "files",
+          "glob": "old/*"
+        },
+        {
+          "rule": "files",
+          "paths": ["p/**"],
+          "packages": ["x"]
+        },
+        {
+          "rule": "types",
+          "paths": ["t/**"],
+          "name": "T"
+        }
+      ],
+      "rule": "types",
+      "paths": ["t/a"],
+      "isExcepted": true
+    }
+  ],
+  "accepted": [
+    {
+      "entry": {
+        "rule": "mutant-survived",
+        "paths": ["**"],
+        "function": "Box.run"
+      },
+      "accepts": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        }
+      ],
+      "leaves": [
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "mutant-survived",
+        "paths": ["**"],
+        "function": "a.Box#run(int)"
+      },
+      "accepts": [],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "max-lines",
+        "paths": ["src/**"],
+        "reason": "r"
+      },
+      "accepts": [
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        }
+      ],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "max-lines",
+        "glob": "src/*"
+      },
+      "accepts": [
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        }
+      ],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "max-lines",
+        "paths": ["src/*"],
+        "glob": "lib/*"
+      },
+      "accepts": [
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        }
+      ],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "max-lines"
+      },
+      "accepts": [],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "structure/max-lines",
+        "paths": ["**"]
+      },
+      "accepts": [
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        }
+      ],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "eslint/max-lines",
+        "paths": ["**"]
+      },
+      "accepts": [
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        }
+      ],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "max-lines",
+        "paths": ["**"],
+        "function": "Box.run"
+      },
+      "accepts": [
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        }
+      ],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "max-lines",
+        "paths": ["**"],
+        "function": "Box::run(long)"
+      },
+      "accepts": [
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        }
+      ],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "max-lines",
+        "paths": ["**"],
+        "function": ""
+      },
+      "accepts": [],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "max-lines",
+        "paths": ["**"],
+        "name": "run"
+      },
+      "accepts": [
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        }
+      ],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "max-lines",
+        "paths": ["**"],
+        "name": ""
+      },
+      "accepts": [
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        }
+      ],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "max-lines",
+        "paths": ["**"],
+        "name": "run",
+        "function": "run"
+      },
+      "accepts": [
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        }
+      ],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "max-lines",
+        "paths": ["**"],
+        "packages": ["a"]
+      },
+      "accepts": [],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "duplicate-clone",
+        "paths": ["src/**"]
+      },
+      "accepts": [
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        }
+      ],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "Max-lines",
+        "paths": ["**"]
+      },
+      "accepts": [],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    },
+    {
+      "entry": {
+        "rule": "max-lines",
+        "paths": ["SRC/**", "src/x/*"]
+      },
+      "accepts": [
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/x/a.ts",
+          "identity": "i"
+        }
+      ],
+      "leaves": [
+        {
+          "tool": "pit",
+          "rule": "mutant-survived",
+          "path": "src/A.java",
+          "identity": "i",
+          "symbol": "a.Box#run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "lib/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "structure/max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box.run(int)"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "Box::run"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": ""
+        },
+        {
+          "tool": "structure",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "symbol": "run"
+        },
+        {
+          "tool": "eslint",
+          "rule": "max-lines",
+          "path": "src/a.ts",
+          "identity": "i"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|src/b.ts:fragment:x"
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-clone",
+          "path": "lib/a.ts",
+          "identity": "pair:lib/a.ts|lib/b.ts:fragment:x"
+        }
+      ]
+    }
+  ]
+}

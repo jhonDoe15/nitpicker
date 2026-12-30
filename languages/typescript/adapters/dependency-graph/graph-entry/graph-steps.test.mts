@@ -51,6 +51,8 @@ writeFileTree(root, {
   ),
   'webpack-plain.mjs': config(`webpackConfig: { fileName: '${WEBPACK_FILE}' }`),
   'collapsed.mjs': config("collapse: '^src/[^/]+'"),
+  'filtered.mjs': config("exclude: 'b[.]ts$', includeOnly: '^(?:src|test)/'"),
+  'focused.mjs': config("focus: '^src/a', exclude: 'none'"),
   'cached.mjs': config(
     `cache: { folder: ${JSON.stringify(path.join(root, 'cache'))}, strategy: 'content' }`,
   ),
@@ -145,7 +147,7 @@ describe('graph entry steps', () => {
     );
   });
 
-  it.each(['base.mjs', 'collapsed.mjs', 'cached.mjs'])(
+  it.each(['base.mjs', 'collapsed.mjs', 'filtered.mjs', 'focused.mjs', 'cached.mjs'])(
     'builds the same graph with its own steps as with the cruise of dependency-cruiser for %s',
     async (file) => {
       const own = await graphOf(file, true);

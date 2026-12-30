@@ -1,6 +1,6 @@
 import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 import {
-  coverageMetricFinding,
+  coverageMetricFindings,
   normalizeReportPath,
   uncoveredFinding,
   type XmlElement,
@@ -65,7 +65,7 @@ function sourcefileFindings(sourcefile: XmlElement, pathFor: PathFor, tool: stri
   if (filePath === undefined || counter === undefined) {
     return [];
   }
-  return [coverageMetricFinding({ tool, path: filePath, name: 'line-coverage', ...counter })];
+  return coverageMetricFindings({ tool, path: filePath, name: 'line-coverage', ...counter });
 }
 
 function classFindings(cls: XmlElement, pathFor: PathFor, tool: string): JavaFinding[] {

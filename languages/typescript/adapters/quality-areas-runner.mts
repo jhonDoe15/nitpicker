@@ -10,11 +10,10 @@ import { parseArguments } from './quality-areas/arguments.mts';
 import { type AdapterOutput, writeAdapterReport } from './typed/output/adapter-output.mts';
 import { isInvokedModule } from './typed/output/invoked-module.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
-import { hasProjectTests } from './test-runners/selection/project-test-files.mts';
 import {
   BASE_TEST_RESULTS_VARIABLE,
   TEST_RESULTS_VARIABLE,
-} from './quality-areas/runners/prepared/prepared-results.mts';
+} from './quality-areas/runners/prepared/results-variables.mts';
 
 const STDERR_OUTPUT: TextOutput = {
   write(text: string): void {
@@ -22,7 +21,12 @@ const STDERR_OUTPUT: TextOutput = {
   },
 };
 
-function hasNothingToAnalyze(options: QualityAreaOptions): boolean {
+async function hasTests(options: QualityAreaOptions, files: readonly string[]): Promise<boolean> {
+  const { hasProjectTests } = await import('./test-runners/selection/project-test-files.mts');
+  return hasProjectTests(options, readLayout(), files);
+}
+
+async function hasNothingToAnalyze(options: QualityAreaOptions): Promise<boolean> {
   const layout = readLayout();
   const files = layout.projectCodeFiles(options.projectRoot);
   return (
@@ -30,23 +34,24 @@ function hasNothingToAnalyze(options: QualityAreaOptions): boolean {
     (['coupling', 'crap', 'mutation'].includes(options.kind) && !files.some(layout.isSourceFile)) ||
     (options.kind === 'test-runtime' && !files.some(layout.isRunnableTestFile)) ||
     (['coverage', 'test-console', 'mutation'].includes(options.kind) &&
-      !hasProjectTests(options, layout, files))
+      !(await hasTests(options, files)))
   );
 }
 
-function areaResult(options: QualityAreaOptions): AreaResult | Promise<AreaResult> {
-  const runner = QUALITY_AREA_RUNNERS.get(options.kind);
-  if (runner === undefined) {
+async function areaResult(options: QualityAreaOptions): Promise<AreaResult> {
+  const load = QUALITY_AREA_RUNNERS.get(options.kind);
+  if (load === undefined) {
     throw new Error(`Unsupported quality area: ${options.kind}`);
   }
   if (
     options.kind !== 'policy-tests' &&
     options.kind !== 'custom-rules' &&
-    hasNothingToAnalyze(options)
+    (await hasNothingToAnalyze(options))
   ) {
     return [];
   }
-  return runner(options, STDERR_OUTPUT);
+  const run = await load();
+  return run(options, STDERR_OUTPUT);
 }
 
 export async function runQualityAreaReport(options: QualityAreaOptions): Promise<AreaReport> {

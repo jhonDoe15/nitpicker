@@ -171,7 +171,7 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let filename = context.file.path;
     let mut mutations = Vec::new();
-    for declarator in view.nodes().filter(|node| node.is("VariableDeclarator")) {
+    for declarator in view.of_kind("VariableDeclarator") {
         let Some(init) = declarator.node("init").filter(|init| init.is("CallExpression")) else {
             continue;
         };

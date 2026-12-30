@@ -295,7 +295,7 @@ describe('the notes of a run without the engine', () => {
 
     expect(noteSummaryLines(notes)).toEqual([
       "Not checked: the copy-paste search; nitpicker's PMD rules, because the engine is off " +
-        '(NITPICKER_ENGINE=off) or has no binary for this platform.',
+        '(NITPICKER_ENGINE=off).',
     ]);
   });
 });

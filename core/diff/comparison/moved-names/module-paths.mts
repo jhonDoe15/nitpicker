@@ -38,8 +38,8 @@ export function movedFolder(
 }
 
 export function remapModuleSuffix(identity: string, { declared, headPlaces }: Places): string {
-  const parts = MODULE_SUFFIX.exec(identity)?.slice(1);
-  if (parts === undefined || declared.folders.size === 0) {
+  const parts = declared.folders.size === 0 ? undefined : MODULE_SUFFIX.exec(identity)?.slice(1);
+  if (parts === undefined) {
     return identity;
   }
   const [rest = '', project = ''] = parts;

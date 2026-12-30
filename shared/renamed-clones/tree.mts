@@ -1,12 +1,8 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type TypeScript from 'typescript';
 import { runTemporaryFolder } from '../processes/run-folder/run-folder.mts';
-import {
-  hasGeneratorHeader,
-  hasGeneratorMarker,
-} from '../conventions/generated/generator-marker.mts';
 import { pathInside } from '../filesystem.mts';
+import { isGeneratedText } from '../rules/size/unwrappable-lines.mts';
 import { readProjectFile } from './files.mts';
 import { normalizeSource } from './normalize/normalize.mts';
 
@@ -19,42 +15,35 @@ type NormalizedTree = {
   readonly projectRoot: string;
   readonly files: readonly string[];
   readonly syntaxOf: (file: string) => string;
-  readonly typescript?: typeof TypeScript | undefined;
   readonly temporaryPaths: TemporaryPaths;
 };
 
 export const RENAMED_SETTINGS = { minTokens: 100, minLines: 5, threshold: 100 };
-
-function isGenerated(text: string): boolean {
-  return hasGeneratorMarker(text) || hasGeneratorHeader(text);
-}
 
 function writeNormalizedTree({
   projectRoot,
   files,
   syntaxOf,
   directory,
-  typescript,
-}: Pick<NormalizedTree, 'projectRoot' | 'files' | 'syntaxOf' | 'typescript'> & {
+}: Pick<NormalizedTree, 'projectRoot' | 'files' | 'syntaxOf'> & {
   readonly directory: string;
 }): void {
   for (const file of files) {
     const text = readProjectFile(projectRoot, file);
     const target = pathInside(directory, file);
-    if (text === undefined || target === undefined || isGenerated(text)) {
+    if (text === undefined || target === undefined || isGeneratedText(text)) {
       continue;
     }
     mkdirSync(path.dirname(target), { recursive: true });
-    writeFileSync(
-      target,
-      normalizeSource({ text, fileName: file, syntax: syntaxOf(file), typescript }),
-    );
+    writeFileSync(target, normalizeSource({ text, syntax: syntaxOf(file) }));
   }
 }
 
-export function withNormalizedTree<Result>(
-  { projectRoot, files, syntaxOf, typescript, temporaryPaths }: NormalizedTree,
-  run: (scratch: { readonly tree: string; readonly scratch: string }) => Result,
+type Scratch = { readonly tree: string; readonly scratch: string };
+
+export function withScratchTree<Result>(
+  temporaryPaths: TemporaryPaths,
+  run: (scratch: Scratch) => Result,
 ): Result {
   const scratch = mkdtempSync(
     path.join(realpathSync.native(runTemporaryFolder()), 'nitpicker-renamed-'),
@@ -63,10 +52,19 @@ export function withNormalizedTree<Result>(
   const tree = path.resolve(scratch, 'tree');
   try {
     mkdirSync(tree);
-    writeNormalizedTree({ projectRoot, files, syntaxOf, directory: tree, typescript });
     return run({ tree, scratch });
   } finally {
     rmSync(scratch, { recursive: true, force: true });
     temporaryPaths.untrack(scratch);
   }
+}
+
+export function withNormalizedTree<Result>(
+  { projectRoot, files, syntaxOf, temporaryPaths }: NormalizedTree,
+  run: (scratch: Scratch) => Result,
+): Result {
+  return withScratchTree(temporaryPaths, ({ tree, scratch }) => {
+    writeNormalizedTree({ projectRoot, files, syntaxOf, directory: tree });
+    return run({ tree, scratch });
+  });
 }

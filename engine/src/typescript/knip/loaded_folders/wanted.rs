@@ -2,21 +2,23 @@
 use super::exported::{common_export, name_at};
 use super::loads::Helpers;
 use super::paths::module::{DEFAULT, Module, WHOLE, key_name, required};
-use super::read_module;
+use super::{Source, read_module};
 use oxc_ast::ast::{
     BindingPattern, Declaration, ExportSpecifier, Expression, ImportDeclarationSpecifier, ObjectPropertyKind, Statement,
 };
 use std::collections::BTreeSet;
 use std::path::Path;
 
+mod mentions;
+#[cfg(test)]
+mod tests;
+
+pub use mentions::{Mentions, Outline};
+
 pub type Words = BTreeSet<String>;
 
 /// How many modules may give a function a new name before it is called.
 const MAX_ROUNDS: usize = 8;
-
-pub fn is_in(words: &Words, text: &str) -> bool {
-    words.iter().any(|word| text.contains(word.as_str()))
-}
 
 /// What an import calls the module: its name without the ending, or that of its folder.
 fn called(file: &Path) -> Option<String> {
@@ -30,28 +32,24 @@ fn called(file: &Path) -> Option<String> {
         .map(|name| name.to_string_lossy().into_owned())
 }
 
-/// The names of the functions, and those that other modules export them under. `each` reads the files whose text a
-/// condition accepts.
-pub fn words(helpers: &Helpers, each: impl Fn(&(dyn Fn(&str) -> bool + Sync), &Words) -> Words) -> Words {
+/// The names of the functions, and those that other modules export them under. `each` reads the files that a condition
+/// accepts.
+pub fn words(helpers: &Helpers, each: impl Fn(&(dyn Fn(&Source) -> bool + Sync), &Words) -> Words) -> Words {
     let own = helpers.keys().flat_map(|(file, start)| {
         let names = read_module(file, |module| name_at(module, *start)).unwrap_or_default();
         names.into_iter().chain(called(file))
     });
     let mut words: Words = own.collect();
+    let mut fresh = Mentions::of(&words);
     for _ in 0..MAX_ROUNDS {
-        let is_renaming = |text: &str| {
-            (text.contains("export") && text.contains(" as ")
-                || text.contains("export default")
-                || text.contains("export const")
-                || text.contains("exports"))
-                && is_in(&words, text)
-        };
-        let known = words.len();
-        let found = each(&is_renaming, &words);
-        words.extend(found);
-        if words.len() == known {
+        // A module without a fresh word answers what it answered the last time.
+        let is_renaming = |source: &Source| source.outline().renames && source.mentions(&fresh);
+        let found: Words = each(&is_renaming, &words).difference(&words).cloned().collect();
+        if found.is_empty() {
             break;
         }
+        fresh = Mentions::of(&found);
+        words.extend(found);
     }
     words
 }

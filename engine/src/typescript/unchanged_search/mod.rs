@@ -57,15 +57,16 @@ fn found(parsed: &ParsedFile) -> BTreeMap<u32, Told> {
         .collect()
 }
 
-pub fn run(args: &[String]) {
+pub fn check() -> Check<Told> {
     let concerned = |text: &str| LOOPS.iter().any(|sign| text.contains(sign));
-    each_file(
-        COMMAND,
-        args,
-        Check {
-            considered,
-            concerned,
-            found: |parsed| Some(found(parsed)),
-        },
-    );
+    Check {
+        command: COMMAND,
+        considered,
+        concerned,
+        found: |file| Some(found(file.parsed)),
+    }
+}
+
+pub fn run(args: &[String]) {
+    each_file(args, &check());
 }

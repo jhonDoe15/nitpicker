@@ -146,7 +146,6 @@ function runRenamedJscpd({
       projectRoot: cwd,
       files,
       syntaxOf: () => renamed.syntax,
-      typescript: undefined,
       temporaryPaths: { track: trackTemporaryPath, untrack: untrackTemporaryPath },
     },
     ({ tree }) =>

@@ -31,7 +31,7 @@ pub fn check(context: &mut Context) {
     };
     let imports = crate::typescript::rules::writes::imports::imported_bindings(program);
     let mut found = Vec::new();
-    for construct in view.nodes().filter(|node| node.is("NewExpression")) {
+    for construct in view.of_kind("NewExpression") {
         let Some(batch) = batches::batch_of(construct, &imports, scopes) else {
             continue;
         };

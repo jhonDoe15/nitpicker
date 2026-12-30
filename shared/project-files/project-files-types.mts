@@ -24,9 +24,14 @@ export type TreeListing = {
 };
 
 export type TreeSources = {
-  readonly load: (top: string) => TreeListing | undefined;
+  /** `walked` holds the folders known to be no repository of their own. */
+  readonly load: (
+    top: string,
+    walked?: Pick<ReadonlySet<string>, 'has'>,
+  ) => TreeListing | undefined;
   readonly relist: (top: string, folders: readonly string[]) => ListedEntry[] | undefined;
   readonly ignored?: (top: string, folders?: readonly string[]) => string[] | undefined;
+  readonly ignoredEntries?: (top: string, names: readonly string[]) => string[];
 };
 
 export type GitResult = { readonly status: number; readonly stdout: string };

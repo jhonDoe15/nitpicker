@@ -27,6 +27,7 @@ struct Given {
     library: Vec<String>,
     callers: Vec<String>,
     language: &'static str,
+    rules_only: bool,
     options: Options,
 }
 
@@ -45,6 +46,7 @@ fn given(args: &[String]) -> (crate::cli::Args, Given) {
             "--other" => given.other = listed_files(&arguments.value("--other")),
             "--callers" => given.callers = listed_files(&arguments.value("--callers")),
             "--library" => given.library = listed_files(&arguments.value("--library")),
+            "--rules-only" => given.rules_only = true,
             "--language" => {
                 given.language = match arguments.value("--language").as_str() {
                     "java" => "java",
@@ -110,7 +112,7 @@ pub fn run(args: &[String]) {
     } else {
         given.language
     };
-    let tests = given.tests.clone();
+    let (tests, rules_only) = (given.tests.clone(), given.rules_only);
     let (facts, hand_backs) = match language {
         "java" => java_facts(&project, files, given),
         "rust" => rust_facts(&project, files, given),
@@ -126,15 +128,17 @@ pub fn run(args: &[String]) {
     let needless = needless::parameters(functions, &tests);
     let repeated = repeated::steps(functions, &tests);
     let unread = unread::fields(functions, &tests);
-    let body = json!({
+    let mut body = json!({
         "language": language,
-        "functions": facts.functions,
-        "library": facts.library,
         "unusedResults": unused,
         "needlessParameters": needless,
         "repeatedSteps": repeated,
         "unreadFields": unread,
     });
+    if !rules_only {
+        body["functions"] = json!(facts.functions);
+        body["library"] = json!(facts.library);
+    }
     let output = report::facts(PASS, hand_backs, body);
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
 }

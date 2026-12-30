@@ -1,6 +1,6 @@
 //! What a callable does: the project callables it calls and names, and the fact that describes it.
+use super::annotations::is_script;
 use super::decisions::decision_facts;
-use super::documented::is_script;
 use super::names::may_name_constant;
 use super::refusal::refuses;
 use super::syntax::{
@@ -9,14 +9,16 @@ use super::syntax::{
     this_owner, unwrap, wrapped_function,
 };
 use super::targets::{symbol_of, target_site, value_site};
-use super::uses::{declared_return_type, own_field_names, param_facts, param_use_facts, read_facts, returned_field};
+use super::uses::{
+    declared_return_type, own_field_names, param_facts, param_use_facts, parameters_of, read_facts, returned_field,
+};
 use super::{At, Cx, Found, wiring};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::server::Symbol;
 use crate::typescript::types::tables::kind as K;
 use crate::typescript::types::tables::node_flags;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 /// One callable while its facts are collected.
@@ -524,7 +526,7 @@ fn is_value_use(t: T, node: u32) -> bool {
     let kind = t.kind(parent);
     if kind == K::PROPERTY_ACCESS_EXPRESSION && expression(t, parent) == Some(value) {
         return matches!(
-            name_of(t, parent).map(|name| own_text(t, name)).as_deref(),
+            name_of(t, parent).and_then(|name| t.text(name)).as_deref(),
             Some("call" | "apply" | "bind")
         );
     }
@@ -586,13 +588,14 @@ fn held_references(cx: &mut Cx, file: u32, nodes: &[u32]) -> Found<Vec<usize>> {
     let t = &*table;
     let mut sites = Vec::new();
     for node in nodes {
-        if t.kind(*node) != K::IDENTIFIER
-            || !cx.registry.constant_names.contains(&own_text(t, *node))
-            || is_name_position(t, *node)
-        {
+        if t.kind(*node) != K::IDENTIFIER {
             continue;
         }
-        if !may_name_constant(cx, file, &own_text(t, *node))? {
+        let name = t.text(*node).unwrap_or_default();
+        if !cx.registry.constant_names.contains(&*name)
+            || is_name_position(t, *node)
+            || !may_name_constant(cx, file, &name)?
+        {
             continue;
         }
         let symbol = symbol_of(cx, At { file, node: *node })?;
@@ -759,13 +762,8 @@ fn is_entry(cx: &mut Cx, index: usize) -> Found<bool> {
         let declaration = site.declaration.node;
         let is_default =
             t.kind(declaration) == K::EXPORT_ASSIGNMENT || has_modifier(t, declaration, K::DEFAULT_KEYWORD);
-        let framework = cx
-            .input
-            .files
-            .iter()
-            .find(|(name, _)| name == cx.path(site.node.file))
-            .is_some_and(|(_, info)| info.framework_default);
-        return Ok(site.name == "main" || (is_default && framework));
+        let is_framework = || cx.info(site.node.file).is_some_and(|info| info.framework_default);
+        return Ok(site.name == "main" || (is_default && is_framework()));
     };
     // Decorators count where the language allows them: not on a constructor or a signature.
     let decorated = |node: u32| {
@@ -826,8 +824,8 @@ pub fn callable_fact(cx: &mut Cx, index: usize) -> Found<Value> {
         file,
         root,
         nodes,
-        keys: HashMap::new(),
-        name_counts: HashMap::new(),
+        keys: HashMap::default(),
+        name_counts: HashMap::default(),
         declared,
     };
     let mut fact = json!({ "id": site.id, "file": site.path, "name": site.name, "line": site.line, "kind": kind, "exported": site.exported });
@@ -837,7 +835,8 @@ pub fn callable_fact(cx: &mut Cx, index: usize) -> Found<Value> {
     if is_entry(cx, index)? {
         fact["entry"] = json!(true);
     }
-    add_list(&mut fact, "params", param_facts(cx, &scope)?);
+    let parameters = parameters_of(cx, &scope)?;
+    add_list(&mut fact, "params", param_facts(&table, &parameters));
     if kind != "constructor"
         && let Some(returns) = declared_return_type(cx, &scope)?
     {
@@ -867,7 +866,7 @@ pub fn callable_fact(cx: &mut Cx, index: usize) -> Found<Value> {
             .map(Value::String)
             .collect(),
     );
-    add_list(&mut fact, "paramUses", param_use_facts(cx, &scope)?);
+    add_list(&mut fact, "paramUses", param_use_facts(cx, &scope, &parameters)?);
     add_list(
         &mut fact,
         "ownFields",

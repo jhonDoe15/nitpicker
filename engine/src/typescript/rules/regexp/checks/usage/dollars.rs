@@ -221,7 +221,7 @@ fn pattern_of(scopes: &Scopes, node: Node) -> Result<Option<Pattern>, ()> {
 /// Whether the pattern may use syntax that only newer JavaScript runtimes build a `RegExp` from: modifier groups such
 /// as `(?i:a)` and group names used twice. Where the plugin builds the value at run time, whether it finds one depends
 /// on the runtime, so the engine leaves such files to ESLint.
-fn runtime_dependent(source: &str) -> bool {
+pub fn runtime_dependent(source: &str) -> bool {
     let mut names: Vec<&str> = Vec::new();
     for (at, _) in source.match_indices("(?") {
         let rest = &source[at + 2..];
@@ -317,7 +317,7 @@ pub fn check<'v>(
     view: &'v View,
     reports: &mut Vec<(&'static str, Span, String)>,
 ) -> bool {
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some((object, _)) = known_method(call, &[("replace", 2), ("replaceAll", 2)]) else {
             continue;
         };

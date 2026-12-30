@@ -100,7 +100,7 @@ pub fn walk_through<'v>(root: Node<'v>, enters: impl Fn(Node<'v>) -> bool) -> Ve
     while let Some(node) = pending.pop() {
         found.push(node);
         if enters(node) {
-            pending.extend(node.children().into_iter().rev());
+            pending.extend(node.held().rev());
         }
     }
     found

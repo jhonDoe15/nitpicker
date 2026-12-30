@@ -123,8 +123,7 @@ pub fn check(context: &mut Context) {
     };
     let is_array = |node| is_known_array(scopes, node) || is_declared_array(module, node);
     let found: Vec<(Verdict, u32, u32)> = view
-        .nodes()
-        .filter(|node| node.is("CallExpression"))
+        .of_kind("CallExpression")
         .filter_map(|call| {
             let verdict = verdict_of(call, &is_array)?;
             let reported = called_node(call)?;

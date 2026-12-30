@@ -20,7 +20,7 @@ function conditionOf(rule: string, kind: string): (value: string, filename: stri
 
 function factsOf(rule: string, filename: string, options: readonly unknown[] = []) {
   const entry = TEST_ENGINE_RULES.find(([name]) => name === rule)?.[1];
-  return entry?.facts?.(filename, options, project);
+  return { ...entry?.settings?.(options, project), ...entry?.facts?.(filename, options, project) };
 }
 
 describe('facts of the test rules on the engine', () => {
@@ -190,7 +190,7 @@ describe('facts of the test rules on the engine', () => {
     const withSetup = factsOf(rule, '/project/test/a.test.ts', [
       { environment: 'jsdom', setupFiles: ['./setup.ts'] },
     ]);
-    expect(withSetup?.['setup']).toBe(
+    expect(withSetup['setup']).toBe(
       '{"environment":"jsdom","setupFiles":["./setup.ts"],"cwd":"/project"}',
     );
   });
@@ -219,11 +219,11 @@ describe('facts of the test rules on the engine', () => {
     const bare = factsOf(rule, '/project/test/a.test.ts', ['not an object']);
     const jsdom = factsOf(rule, '/project/test/a.test.ts', [{ environment: 'jsdom' }]);
 
-    expect(bare?.['environment']).toBe('');
-    expect(bare?.['setup']).toBe('');
-    expect(bare?.['aliases']).toBe('[]');
-    expect(Object.hasOwn(bare ?? {}, 'global-dom')).toBe(false);
-    expect(jsdom?.['setup']).toBe('');
+    expect(bare['environment']).toBe('');
+    expect(bare['setup']).toBe('');
+    expect(bare['aliases']).toBe('[]');
+    expect(Object.hasOwn(bare, 'global-dom')).toBe(false);
+    expect(jsdom['setup']).toBe('');
   });
 
   it('answers the DOM environment questions for a request that names nothing', () => {

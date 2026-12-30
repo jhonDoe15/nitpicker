@@ -6,7 +6,7 @@ use crate::typescript::types::tables::{object_flags, type_flags};
 use serde::Deserialize;
 use serde_json::json;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 struct IndexEntry {
     #[serde(rename = "keyType")]
     key_type: Type,

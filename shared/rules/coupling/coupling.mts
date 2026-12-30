@@ -3,21 +3,13 @@ import { metricFindings, summaryMetrics } from '../finding-parts.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../values/readers.mts';
 import type { CouplingReport, ReportedPackage } from '../typed/coupling-report-types.mts';
+import { type Edge, type EdgeSide, type Fans, fansOf, SOURCE, TARGET } from './fans.mts';
 import { reportedDirection } from './reported-direction.mts';
 import { connectedComponentSizes } from './components.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
 import { rounded, stabilityDirections } from '../stability/stability-direction.mts';
 
 type StabilityInput = Parameters<typeof stabilityDirections>[0];
-type Edge = {
-  readonly source: string;
-  readonly target: string;
-  readonly kind?: string | undefined;
-};
-type EdgeSide = 'source' | 'target';
-
-const SOURCE: EdgeSide = 'source';
-const TARGET: EdgeSide = 'target';
 type CouplingInput = StabilityInput & { readonly runtime?: true };
 
 type ModuleMetric = {
@@ -162,11 +154,15 @@ type MetricContext = {
   readonly edges: readonly Edge[];
   readonly packageOf: (name: string) => string;
 };
-type ModuleContext = MetricContext & { readonly runtime: true | undefined };
 
-function moduleMetric(name: string, { edges, packageOf, runtime }: ModuleContext): ModuleMetric {
-  const fanIn = distinct(edges, (edge) => edge.target === name, SOURCE);
-  const fanOut = distinct(edges, (edge) => edge.source === name, TARGET);
+type ModuleContext = Pick<MetricContext, 'packageOf'> & {
+  readonly all: Fans;
+  readonly runtime: Fans | undefined;
+};
+
+function moduleMetric(name: string, { packageOf, all, runtime }: ModuleContext): ModuleMetric {
+  const fanIn = all.fanIn(name);
+  const fanOut = all.fanOut(name);
   const metrics: ModuleMetric = {
     module: name,
     package: packageOf(name),
@@ -175,12 +171,11 @@ function moduleMetric(name: string, { edges, packageOf, runtime }: ModuleContext
     totalCoupling: fanIn + fanOut,
     instability: instabilityOf(fanIn, fanOut),
   };
-  if (!runtime) {
+  if (runtime === undefined) {
     return metrics;
   }
-  const runtimeEdges = edges.filter((edge) => edge.kind === 'runtime');
-  const runtimeFanIn = distinct(runtimeEdges, (edge) => edge.target === name, SOURCE);
-  const runtimeFanOut = distinct(runtimeEdges, (edge) => edge.source === name, TARGET);
+  const runtimeFanIn = runtime.fanIn(name);
+  const runtimeFanOut = runtime.fanOut(name);
   return {
     ...metrics,
     runtimeFanIn,
@@ -232,7 +227,12 @@ export function computeCoupling({
   runtime,
   ...stability
 }: CouplingInput): CouplingMetrics {
-  const moduleMetrics = modules.map((name) => moduleMetric(name, { edges, packageOf, runtime }));
+  const fans = {
+    packageOf,
+    all: fansOf(edges),
+    runtime: runtime && fansOf(edges.filter((edge) => edge.kind === 'runtime')),
+  };
+  const moduleMetrics = modules.map((name) => moduleMetric(name, fans));
   const packages: PackageMetric[] = [...new Set(modules.map(packageOf))]
     .map((name) =>
       packageMetric(

@@ -2,13 +2,15 @@
 //! a property, the owner of a declaration. Answers are kept for the run; the first error of the server ends it.
 use super::offsets::Utf16;
 use crate::typescript::types::ahead::Ahead;
+use crate::typescript::types::direct::Answer;
 use crate::typescript::types::nodes::parse_handle;
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::session::Session;
 use crate::typescript::types::tables::{kind, type_flags};
+use rustc_hash::FxHashMap;
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
 use serde_json::json;
+use std::any::{Any, TypeId};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -18,19 +20,22 @@ pub struct Types {
     program: HashSet<String>,
     file: String,
     offsets: Utf16,
-    apparent: HashMap<u64, Option<Rc<Type>>>,
-    parts: HashMap<u64, Rc<Vec<Type>>>,
-    owners: HashMap<String, Option<String>>,
-    answers: HashMap<(&'static str, u64), serde_json::Value>,
-    files: HashMap<String, FileKind>,
-    located: HashMap<(u32, u32), Option<Type>>,
+    apparent: FxHashMap<u64, Option<Rc<Type>>>,
+    parts: FxHashMap<u64, Rc<Vec<Type>>>,
+    owners: FxHashMap<String, Option<String>>,
+    /// By the question, the form of the answer and the type or symbol.
+    answers: FxHashMap<(&'static str, TypeId, u64), Box<dyn Any>>,
+    files: FxHashMap<String, FileKind>,
+    located: FxHashMap<(u32, u32), Option<Type>>,
     ahead: Ahead,
     /// Verdicts a rule keeps for the run, by a key of its own; type ids stay valid for the whole session.
-    pub kept: HashMap<String, bool>,
+    pub kept: FxHashMap<String, bool>,
     /// The `Model.init(...)` calls of each model file by model name, so a file is walked once, not per loaded variable.
-    pub(crate) sequelize_inits: HashMap<String, Rc<HashMap<String, u32>>>,
+    pub(crate) sequelize_inits: FxHashMap<String, Rc<HashMap<String, u32>>>,
     /// State a rule keeps for the whole run, one value per type (see `effects::store`).
-    pub(crate) stores: HashMap<std::any::TypeId, Box<dyn std::any::Any>>,
+    pub(crate) stores: FxHashMap<TypeId, Box<dyn Any>>,
+    /// What this session shares with the others of the call.
+    pub(crate) common: super::effects::store::Common,
     /// The first question of this file the server could not answer: the file goes back to the plugin rules.
     pub refused: Option<String>,
     /// Whether no types are known: every question then has the answer "unknown", and none refuses the file.
@@ -47,7 +52,7 @@ pub struct FileKind {
     pub default_library: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 struct IndexInfo {
     #[serde(default, rename = "isReadonly")]
     readonly: bool,
@@ -72,16 +77,17 @@ impl Types {
             program,
             file: String::new(),
             offsets: Utf16::of(""),
-            apparent: HashMap::new(),
-            parts: HashMap::new(),
-            owners: HashMap::new(),
-            answers: HashMap::new(),
-            files: HashMap::new(),
-            located: HashMap::new(),
+            apparent: FxHashMap::default(),
+            parts: FxHashMap::default(),
+            owners: FxHashMap::default(),
+            answers: FxHashMap::default(),
+            files: FxHashMap::default(),
+            located: FxHashMap::default(),
             ahead: Ahead::default(),
-            kept: HashMap::new(),
-            sequelize_inits: HashMap::new(),
-            stores: HashMap::new(),
+            kept: FxHashMap::default(),
+            sequelize_inits: FxHashMap::default(),
+            stores: FxHashMap::default(),
+            common: Default::default(),
             refused: None,
             blind: false,
             defers: false,
@@ -180,13 +186,13 @@ impl Types {
         }
         let file = self.file.clone();
         let (start, end) = (self.offsets.at(start), self.offsets.at(end));
-        let handle = self.session.handle(&file, None, start, end);
-        let handle = self.answered(handle)?;
+        let node = self.session.node(&file, None, start, end);
+        let node = self.answered(node)?;
         if self.ahead.is_due() {
             let asked = self.session.types_ahead(&file);
             self.answered(asked);
         }
-        let found = self.session.type_at(&handle);
+        let found = self.session.type_of(&file, node);
         self.answered(found)
     }
 
@@ -225,22 +231,23 @@ impl Types {
     }
 
     /// A question about one type, asked once for the run.
-    pub(crate) fn about<T: DeserializeOwned + Default>(
+    pub(crate) fn about<T: Answer + Default>(
         &mut self,
         method: &'static str,
         kind: u64,
         parameters: serde_json::Value,
     ) -> T {
-        if let Some(known) = self.answers.get(&(method, kind)) {
-            return serde_json::from_value(known.clone()).unwrap_or_default();
+        let key = (method, TypeId::of::<T>(), kind);
+        if let Some(known) = self.answers.get(&key).and_then(|known| known.downcast_ref::<T>()) {
+            return known.clone();
         }
         let asked = method.split(':').next().unwrap_or(method);
-        let found: Result<serde_json::Value, String> = self.session.ask(asked, parameters);
+        let found: Result<T, String> = self.session.ask(asked, parameters);
         let found = self.answered(found);
         if self.refused.is_none() {
-            self.answers.insert((method, kind), found.clone());
+            self.answers.insert(key, Box::new(found.clone()));
         }
-        serde_json::from_value(found).unwrap_or_default()
+        found
     }
 
     pub fn non_nullable(&mut self, kind: &Type) -> Option<Type> {

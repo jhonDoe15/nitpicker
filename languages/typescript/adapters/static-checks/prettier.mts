@@ -19,10 +19,12 @@ import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { pathToFileURL } from 'node:url';
 import { listUnformattedInParallel } from '../prettier/parallel-cli.mts';
 import { matchingFiles } from '../prettier/matching-files.mts';
+import { unsettledFiles } from '../prettier/prefilter/unsettled-files.mts';
 import { formattedOrUnparsed, unparsedFilesOf } from '../prettier/unparsed/unparsed-files.mts';
 import { checkedFindings, configNotLoaded } from '../prettier/formatting-findings.mts';
 
 const PRETTIER_ERROR_STATUS = 2;
+const FEW_FILES = 200;
 
 type InstalledPolicy = {
   readonly configPath: string;
@@ -56,17 +58,51 @@ export async function runPrettier(
     if (usesLayeredPrettier()) {
       return await layeredFormattingFindings(options, installedPolicy, files);
     }
-    const unformattedFiles = listUnformattedFiles(options, installedPolicy, runTool);
+    const unformattedFiles = unformattedFilesIn(files, { options, installedPolicy, runTool });
     return await formattingFindingsOf(options, unformattedFiles, installedPolicy.configPath);
   } finally {
     installedPolicy.remove();
   }
 }
 
+function unformattedFilesIn(
+  files: readonly string[],
+  {
+    options,
+    installedPolicy,
+    runTool,
+  }: {
+    readonly options: StaticCheckOptions;
+    readonly installedPolicy: InstalledPolicy;
+    readonly runTool: typeof runNodeTool;
+  },
+): string[] {
+  const patterns = unsettledPatterns(options, installedPolicy, files);
+  return patterns.length === 0
+    ? []
+    : listUnformattedFiles({ ...options, patterns }, installedPolicy, {
+        runTool,
+        inOneProcess: patterns !== options.patterns && patterns.length <= FEW_FILES,
+      });
+}
+
+function unsettledPatterns(
+  options: StaticCheckOptions,
+  { configPath }: InstalledPolicy,
+  files: readonly string[],
+): StaticCheckOptions['patterns'] {
+  const { isExcluded } = readLayout();
+  const kept = files.filter((file) => !isExcluded(file));
+  return unsettledFiles({ ...options, configPath, files: kept }) ?? options.patterns;
+}
+
 function listUnformattedFiles(
   options: StaticCheckOptions,
   installedPolicy: InstalledPolicy,
-  runTool: typeof runNodeTool,
+  {
+    runTool,
+    inOneProcess,
+  }: { readonly runTool: typeof runNodeTool; readonly inOneProcess: boolean },
 ): string[] {
   const exclusions = readLayout().exclude;
   return (
@@ -80,6 +116,7 @@ function listUnformattedFiles(
       ignorePath: installedPolicy.ignorePath,
       patterns: options.patterns,
       exclusions,
+      inOneProcess,
     }) ?? listUnformattedFilesSerially({ options, installedPolicy, exclusions, runTool })
   );
 }

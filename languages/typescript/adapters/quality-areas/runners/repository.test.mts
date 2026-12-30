@@ -2,7 +2,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeFileTree } from '../../test-support/file-tree.mts';
 import { createAnalyzerRunnerProject, inProject } from './test-support/analyzer-runner-project.mts';
-import { runCodingStandards, runStructure } from './repository.mts';
+import { runCodingStandards } from './repository.mts';
+import { runStructure } from './structure.mts';
 
 const STANDARDS = 'languages/typescript/preset/coding-standards/check.mjs';
 const STRUCTURE = 'languages/typescript/preset/structure/analyze.mjs';

@@ -2,6 +2,7 @@ import { hasField } from '../../../shared/values/readers.mts';
 import { escapeRegExp } from '../../../shared/paths/glob.mts';
 import { FIXTURE_PATH } from '../preset/layout/tool-inputs/lint-ignores.mts';
 import { SCRIPT_FILE } from '../../../shared/patterns/file-patterns.mts';
+import { memoized } from '../../../shared/values/caching/memoized.mts';
 
 const SOURCE_FILES = ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'];
 const FRAMEWORK_PREFIX = /^[_+$@(#~]/;
@@ -135,11 +136,13 @@ function fileNameVote(text: string | undefined, file: string | undefined): strin
   return fitting.length === 1 ? fitting[0] : undefined;
 }
 
+const siblingVote = memoized((name: string) => fileNameVote(undefined, name));
+
 export function folderCasing(file: string, siblingNames: readonly string[]): string | undefined {
   const own = fileNameParts(file).name;
   const votes = siblingNames
     .filter((name) => name !== own && SCRIPT_FILE.test(name))
-    .map((name) => fileNameVote(undefined, name))
+    .map(siblingVote)
     .filter((vote): vote is string => vote !== undefined);
   if (votes.length < MIN_FOLDER_VOTES) {
     return undefined;

@@ -34,7 +34,7 @@ pub fn check(context: &mut Context) {
     };
     let mut index: HookIndex = types.borrow_mut().take_store();
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("AwaitExpression")) {
+    for node in view.of_kind("AwaitExpression") {
         if !is_query_result(&scope, node) {
             continue;
         }

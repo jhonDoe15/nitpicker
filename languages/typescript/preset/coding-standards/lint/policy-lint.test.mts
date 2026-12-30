@@ -103,9 +103,8 @@ describe('coding-standards policy lint', () => {
     expect(runNotes.map(({ tool, message }) => [tool, message])).toEqual([
       [
         'coding-standards',
-        'The coding-standards rules did not run: the engine is off (NITPICKER_ENGINE=off) or has no binary ' +
-          'for this platform. nitpicker does not start ESLint or oxlint in their place; install or fix the ' +
-          'engine to check them.',
+        'The coding-standards rules did not run: the engine is off (NITPICKER_ENGINE=off). ' +
+          'nitpicker does not start ESLint or oxlint in their place; install or fix the engine to check them.',
       ],
     ]);
   });

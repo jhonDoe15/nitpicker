@@ -1,10 +1,12 @@
-import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import { pathInside } from '../../../../../shared/filesystem.mts';
 import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import BROWSER_FRAMEWORKS from '../../../../../shared/library-behaviours/browser-frameworks.json' with { type: 'json' };
 import { SQL_LIBRARIES } from '../../eslint-plugin/rules/security/sql/sql-libraries.mts';
-import { codeExtensions } from '../../layout.mts';
+import { codeExtensionNames, codeExtensions } from '../../layout.mts';
+import { underRoot } from '../../layout/source-root/root-paths.mts';
 import { nonProductionFolders } from '../../structure/reuse/reuse-paths.mts';
 import { packageMajorOf, readDependencyNames, storyGlobs } from '../scope-support.mts';
 import { GIT_TIMEOUT_MS } from '../../../../../shared/processes/deadlines.mts';
@@ -32,8 +34,9 @@ export const SECURITY_RULES = [
 
 const SUPPORT_FOLDERS = [...nonProductionFolders(), 'test-support', '.storybook', 'mocks'];
 const SUPPORT_FILES = ['setupTests', 'setup-tests', 'test-setup', 'vitest.setup', 'jest.setup'];
-const DEFAULTS_SEARCH = 'defaults\\.timeout|setGlobalDispatcher';
+const DEFAULTS_TEXTS = ['defaults.timeout', 'setGlobalDispatcher'];
 const FIRST_NODE_FETCH_WITHOUT_TIMEOUT = 3;
+const GLOB_CHARACTERS = /[*?[\\\]]/gu;
 const MAX_LISTING_BYTES = 16 * 1024 * 1024;
 const NOT_ZERO = '(?!0\\b|undefined\\b|null\\b|false\\b)[\\w(]';
 const AXIOS_BINDING =
@@ -53,25 +56,43 @@ export function securitySupportGlobs(): string[] {
   ];
 }
 
-function filesSettingDefaults(projectRoot: string): string[] {
-  const found = spawnSync(
+type SourceFiles = {
+  readonly sourceRoots: readonly string[];
+  readonly isSourceFile: (file: string) => boolean;
+};
+
+const runGit = promisify(execFile);
+
+function codeBelow(roots: readonly string[]): string[] {
+  return roots.flatMap((root) =>
+    codeExtensionNames.map((extension) =>
+      underRoot(root.replaceAll(GLOB_CHARACTERS, String.raw`\$&`), `*.${extension}`),
+    ),
+  );
+}
+
+async function filesSettingDefaults(
+  projectRoot: string,
+  sourceRoots: readonly string[],
+): Promise<string[]> {
+  const search = runGit(
     'git',
     [
       'grep',
       '--no-index',
       '--exclude-standard',
       '-l',
-      '-E',
-      '-e',
-      DEFAULTS_SEARCH,
+      '-F',
+      ...DEFAULTS_TEXTS.flatMap((text) => ['-e', text]),
       '--',
-      '.',
+      ...codeBelow(sourceRoots),
       ':(exclude)**/node_modules/**',
       ':(exclude)node_modules/**',
     ],
     { cwd: projectRoot, encoding: 'utf8', maxBuffer: MAX_LISTING_BYTES, timeout: GIT_TIMEOUT_MS },
   );
-  return found.status === 0 ? found.stdout.split('\n').filter(Boolean) : [];
+  const [found] = await Promise.allSettled([search]);
+  return found.status === 'fulfilled' ? found.value.stdout.split('\n').filter(Boolean) : [];
 }
 
 function setsAxiosDefaults(text: string): boolean {
@@ -88,25 +109,28 @@ function setsDispatcherTimeouts(text: string): boolean {
   return UNDICI_IMPORT.test(text) && GLOBAL_DISPATCHER.test(text) && DISPATCHER_TIMEOUT.test(text);
 }
 
-function projectHttpDefaults(
+async function projectHttpDefaults(
   projectRoot: string,
-  isProductionFile: (file: string) => boolean,
-): string[] {
-  const texts = filesSettingDefaults(projectRoot)
-    .filter((file) => isProductionFile(file))
+  { sourceRoots, isSourceFile }: SourceFiles,
+): Promise<string[]> {
+  const files = await filesSettingDefaults(projectRoot, sourceRoots);
+  const sources = files
+    .filter((file) => isSourceFile(file))
     .map((file) => pathInside(projectRoot, file))
-    .filter((full) => full !== undefined)
-    .map((full) => readFileSync(full, 'utf8'));
+    .filter((full) => full !== undefined);
+  const texts = await Promise.all(sources.map((full) => readFile(full, 'utf8')));
   return [
     ...(texts.some(setsAxiosDefaults) ? ['axios'] : []),
     ...(texts.some(setsDispatcherTimeouts) ? ['fetch'] : []),
   ];
 }
 
-export function securityFactsFor(
+/** The search for defaults runs beside the caller, who has other work until it reads the facts. */
+export async function securityFactsFor(
   projectRoot: string,
-  isProductionFile: (file: string) => boolean,
-): SecurityFacts {
+  layout: SourceFiles,
+): Promise<SecurityFacts> {
+  const httpDefaults = projectHttpDefaults(projectRoot, layout);
   const names = readDependencyNames(projectRoot);
   const nodeFetch = names.includes('node-fetch')
     ? packageMajorOf(projectRoot, 'node-fetch')
@@ -116,7 +140,7 @@ export function securityFactsFor(
     sqlLibrary: SQL_LIBRARIES.find((name) => names.includes(name)),
     yamlMajor: names.includes('js-yaml') ? packageMajorOf(projectRoot, 'js-yaml') : undefined,
     nodeFetchTimeout: nodeFetch === undefined || nodeFetch < FIRST_NODE_FETCH_WITHOUT_TIMEOUT,
-    httpDefaults: projectHttpDefaults(projectRoot, isProductionFile),
+    httpDefaults: await httpDefaults,
   };
 }
 

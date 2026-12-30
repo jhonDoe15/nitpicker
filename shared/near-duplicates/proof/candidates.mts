@@ -20,10 +20,10 @@ function logicKey({ unit, tree, size }: PreparedUnit): string | undefined {
   return JSON.stringify([...keys, fallbackKey(program, tree)]);
 }
 
-function logicGroups(units: readonly PreparedUnit[]): number[][] {
+function logicGroups(units: readonly (PreparedUnit | undefined)[]): number[][] {
   const members = new Map<string, number[]>();
   for (const [position, unit] of units.entries()) {
-    const key = logicKey(unit);
+    const key = unit === undefined ? undefined : logicKey(unit);
     if (key !== undefined) {
       addToGroup(members, key, position);
     }
@@ -46,7 +46,7 @@ function groupPairs(
 }
 
 export function logicPairs(
-  units: readonly PreparedUnit[],
+  units: readonly (PreparedUnit | undefined)[],
   inScope: (position: number) => boolean,
 ): number[] {
   return logicGroups(units)

@@ -52,7 +52,7 @@ fn is_virtual_file_entry(call: Node) -> bool {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found: Vec<(Node, Fixes)> = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         if !is_named_member(call.node("callee"), "JSON", "stringify") || is_virtual_file_entry(call) {
             continue;
         }

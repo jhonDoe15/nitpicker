@@ -8,8 +8,6 @@ import {
 } from './static-checks/arguments.mts';
 import type { Finding } from './static-checks/shared.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
-import { runPrettier } from './static-checks/prettier.mts';
-import { runTypecheck } from './static-checks/typescript.mts';
 import {
   type CruiseReport,
   type CruiseSummary,
@@ -72,10 +70,14 @@ export async function runStaticCheck(
   environment: Environment,
 ): Promise<Finding[]> {
   switch (options.kind) {
-    case 'prettier':
+    case 'prettier': {
+      const { runPrettier } = await import('./static-checks/prettier.mts');
       return runPrettier(options);
-    case 'typecheck':
+    }
+    case 'typecheck': {
+      const { runTypecheck } = await import('./static-checks/typescript.mts');
       return runTypecheck({ ...options, environment });
+    }
     case 'architecture':
       return runArchitecture(options);
     default:

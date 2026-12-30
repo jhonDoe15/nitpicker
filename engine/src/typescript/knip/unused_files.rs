@@ -6,18 +6,19 @@
 use super::enable::{is_file, truthy};
 use super::files::{Globber, paths};
 use super::follow::handle;
-use super::inputs::override_of;
+use super::inputs::{VALUE_OF, override_of};
 use super::picomatch::{Options, Set as GlobSet};
 use super::resolve::Resolver;
 use super::scripts::text_join;
 use super::table::{FUNCTION, plugins as table};
 use super::unused_exports::Facts;
-use crate::typescript::resolve::Modules;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 pub(super) mod calls_of_files;
+mod declarations;
 mod specifiers;
 mod walk;
 
@@ -55,8 +56,11 @@ const COMPILER_PLUGINS: &[&str] = &[
 ];
 
 /// The plugins whose `registerVisitors` add imports, scripts or registered exports while knip reads a file
-/// (`WorkspaceWorker.registerVisitors`); the glob visitors of vite, webpack and rspack are caught in the walk.
+/// (`WorkspaceWorker.registerVisitors`).
 const VISITOR_PLUGINS: &[&str] = &["catalyst", "execa", "fast", "lit", "nano-spawn", "pino", "zx"];
+
+/// The plugins whose visitors read glob imports; a file with one goes back.
+const GLOB_PLUGINS: &[&str] = &["rspack", "vite", "webpack"];
 
 /// The dependencies that switch on a built-in compiler of knip (`compilers/index.ts`), which adds file extensions.
 const COMPILER_DEPENDENCIES: &[&str] = &[
@@ -82,6 +86,12 @@ const COMPILER_DEPENDENCIES: &[&str] = &[
     "@tsrx/ripple",
 ];
 
+/// Forgets the files read so far.
+#[cfg(test)]
+pub(super) fn forget() {
+    walk::forget();
+}
+
 /// The project files that no entry reaches; none when the rule for them is off.
 pub(super) fn unused(analysed: &Analysed, config: &Value) -> Result<Vec<String>, Hand> {
     if config["rules"]["files"] == "off" {
@@ -94,7 +104,7 @@ pub(super) fn unused(analysed: &Analysed, config: &Value) -> Result<Vec<String>,
         .iter()
         .filter(|file| !analysed.reached.contains(Path::new(file.as_str())))
     {
-        if !is_ignored(&hidden, file)? {
+        if !is_ignored(&hidden, file)? && !(is_declaration(file) && declarations::is_ambient(file)) {
             unused.push(paths::relative(&analysed.cwd, file));
         }
     }
@@ -110,17 +120,16 @@ pub(super) struct Analysed {
     pub project: BTreeSet<String>,
     pub reached: HashSet<PathBuf>,
     /// What each reached project file imports and exports.
-    pub facts: BTreeMap<PathBuf, Facts>,
-    /// Why the exports of a file that a `child_process` call names are not known: knip reads it as an entry only from
-    /// that call on, and here that makes a difference.
-    pub unsettled: Vec<String>,
+    pub facts: BTreeMap<PathBuf, Rc<Facts>>,
+    /// The inputs of the scripts that `child_process` calls run.
+    pub script_inputs: Vec<Value>,
     pub globber: Globber,
     pub plugins: Value,
     pub resolver: Resolver,
 }
 
-pub(super) fn analysed(dir: &Path, config: &Value) -> Result<Analysed, Hand> {
-    let plugins = super::workspace_plugins(dir, config, false);
+pub(super) fn analysed(dir: &Path, config: &Value, values: &Value) -> Result<Analysed, Hand> {
+    let plugins = super::workspace_plugins(dir, config, values, false);
     incomplete(&plugins)?;
     let manifest = manifest_of(dir);
     unsupported(dir, config, &manifest, &plugins)?;
@@ -132,56 +141,62 @@ pub(super) fn analysed(dir: &Path, config: &Value) -> Result<Analysed, Hand> {
         return hand("gitignore");
     };
     let resolver = Resolver::new(&cwd, &manifest)?;
-    let tree = Tree { cwd, globber };
+    let tree = Tree {
+        ignored: ignored_packages(config),
+        cwd,
+        globber,
+    };
     let sorted = sort_inputs(
         &tree,
         &manifest,
         plugins["inputs"].as_array().map_or(&[][..], Vec::as_slice),
     )?;
     let enabled = names(&plugins["enabled"]);
-    let (plugin_configs, plugin_project) = plugin_patterns(config, &enabled)?;
+    let (mut plugin_configs, plugin_project) = plugin_patterns(config, &enabled)?;
+    plugin_configs.extend(declarations::entries(&tree.cwd)?);
     let mut entries = entry_files(&tree, config, &manifest, &sorted, plugin_configs)?;
     let mut skip_exports: BTreeSet<String> = sorted.files.iter().cloned().collect();
     for patterns in sorted.skipped.values() {
-        skip_exports.extend(tree.glob(patterns, true)?.into_iter().filter(|file| accepted(file)));
+        skip_exports.extend(tree.plugin_glob(patterns)?.into_iter().filter(|file| accepted(file)));
     }
     let mut project = entries.clone();
     let patterns = project_patterns(config, &sorted, plugin_project);
-    project.extend(tree.glob(&patterns, true)?.into_iter().filter(|file| accepted(file)));
-    declarations(&tree, dir, &project)?;
+    project.extend(
+        tree.glob(&tree.outside_packages(patterns), true)?
+            .into_iter()
+            .filter(|file| accepted(file)),
+    );
     let start = Start {
         entries: &entries,
         project: &project,
         skip_exports: &skip_exports,
         knex: enabled.iter().any(|name| name == "knex"),
+        globs: enabled.iter().any(|name| GLOB_PLUGINS.contains(&name.as_str())),
         resolver: &resolver,
-        entry_exports: config
-            .get("includeEntryExports")
-            .and_then(Value::as_bool)
-            .unwrap_or(false),
     };
     let walked = walk(&tree, &manifest, &start)?;
     entries.extend(walked.added.iter().cloned());
     project.extend(walked.added);
-    let (reached, facts, unsettled) = (walked.reached, walked.facts, walked.unsettled);
-    let Tree { cwd, globber } = tree;
+    let (reached, facts) = (walked.reached, walked.facts);
+    let Tree { cwd, globber, .. } = tree;
     Ok(Analysed {
         cwd,
         entries,
         project,
         reached,
         facts,
-        unsettled,
+        script_inputs: walked.script_inputs,
         globber,
         plugins,
         resolver,
     })
 }
 
-/// The workspace folder as the globs see it, and its gitignore files.
+/// The workspace folder as the globs see it, its gitignore files and the folders of `ignoreWorkspaces`.
 struct Tree {
     cwd: String,
     globber: Globber,
+    ignored: Vec<String>,
 }
 
 impl Tree {
@@ -191,6 +206,39 @@ impl Tree {
             .glob(&self.cwd, patterns, gitignore)
             .ok_or_else(|| vec!["glob".to_string()])
     }
+
+    /// `patterns` without the files of the ignored packages (`getNegatedWorkspacePatterns`).
+    fn outside_packages(&self, mut patterns: Vec<String>) -> Vec<String> {
+        patterns.extend(
+            self.ignored
+                .iter()
+                .map(|folder| format!("!{}/**", without_glob_end(folder))),
+        );
+        patterns
+    }
+
+    /// The glob of a plugin's patterns (`getPluginEntryFilePatterns`), which leaves the ignored packages out.
+    fn plugin_glob(&self, patterns: &[String]) -> Result<Vec<String>, Hand> {
+        let mut patterns = patterns.to_vec();
+        if patterns.iter().any(|pattern| pattern.starts_with("**/")) {
+            patterns = self.outside_packages(patterns);
+        }
+        patterns.extend(self.ignored.iter().map(|folder| format!("!{folder}")));
+        self.glob(&patterns, true)
+    }
+}
+
+/// `getIgnoredWorkspaces`: the entries of `ignoreWorkspaces` that hold outside production.
+fn ignored_packages(config: &Value) -> Vec<String> {
+    let folders = listed(config, "ignoreWorkspaces", Vec::new());
+    folders.into_iter().filter(|folder| !folder.ends_with('!')).collect()
+}
+
+fn without_glob_end(folder: &str) -> &str {
+    ["/**", "/*", "/"]
+        .iter()
+        .find_map(|end| folder.strip_suffix(end))
+        .unwrap_or(folder)
 }
 
 fn manifest_of(dir: &Path) -> Value {
@@ -216,11 +264,13 @@ fn incomplete(plugins: &Value) -> Result<(), Hand> {
     let mut pending = names(&plugins["pending"]);
     for plugin in plugins["plugins"].as_array().into_iter().flatten() {
         let name = plugin["name"].as_str().unwrap_or_default();
-        pending.extend(
-            names(&plugin["pending"])
-                .into_iter()
-                .map(|reason| format!("{name}: {reason}")),
-        );
+        pending.extend(names(&plugin["pending"]).into_iter().map(|reason| {
+            if reason.starts_with(VALUE_OF) {
+                reason
+            } else {
+                format!("{name}: {reason}")
+            }
+        }));
     }
     if pending.is_empty() { Ok(()) } else { Err(pending) }
 }
@@ -480,14 +530,14 @@ fn entry_files(
     plugin_configs: Vec<String>,
 ) -> Result<BTreeSet<String>, Hand> {
     let mut found: BTreeSet<String> = BTreeSet::new();
-    found.extend(tree.glob(&user_entry(config), false)?);
+    found.extend(tree.glob(&tree.outside_packages(user_entry(config)), false)?);
     let manifest_files = tree.glob(&manifest_patterns(&tree.cwd, manifest), true)?;
     let mut plain = sorted.plain.clone();
     let default = plain.entry(String::new()).or_default();
     default.extend(plugin_configs);
     default.extend(manifest_files.iter().map(|file| paths::relative(&tree.cwd, file)));
     for patterns in plain.values().chain(sorted.skipped.values()) {
-        found.extend(tree.glob(patterns, true)?);
+        found.extend(tree.plugin_glob(patterns)?);
     }
     found.extend(sorted.files.iter().cloned());
     Ok(found.into_iter().filter(|file| accepted(file)).collect())
@@ -587,67 +637,10 @@ pub(super) fn accepted(path: &str) -> bool {
     !path.contains("node_modules") && extension.is_some_and(|extension| EXTENSIONS.contains(&extension))
 }
 
-pub(super) fn is_declaration(path: &str) -> bool {
+fn is_declaration(path: &str) -> bool {
     [".d.ts", ".d.mts", ".d.cts"]
         .iter()
         .any(|ending| path.ends_with(ending))
-}
-
-/// Declaration files are entries when the tsconfig includes them (`definitionPaths` in `build`), and ambient ones
-/// are never unused; this port reads no tsconfig `include`, so a workspace with one goes back to knip.
-fn declarations(tree: &Tree, dir: &Path, project: &BTreeSet<String>) -> Result<(), Hand> {
-    if project.iter().any(|file| is_declaration(file)) {
-        return hand("declaration files");
-    }
-    if !dir.join("tsconfig.json").exists() {
-        return Ok(());
-    }
-    if tree.glob(&["**/*.d.{ts,mts,cts}".to_string()], false)?.is_empty() {
-        Ok(())
-    } else {
-        hand("declaration files with a tsconfig")
-    }
-}
-
-/// `more_reads` of the file, or that it imports `module` and has the word `register`.
-fn reads_more(file: &Path) -> Option<&'static str> {
-    let text = crate::engine::encoding::read_typescript(file).ok()?;
-    let names_module = || {
-        Modules::shared()
-            .sources(file)
-            .iter()
-            .any(|name| name == "module" || name == "node:module")
-    };
-    let joined: String = text.split_whitespace().collect();
-    more_reads(&joined).or_else(|| (text.contains("register") && names_module()).then_some("module register"))
-}
-
-/// What makes knip read more from a file, given without its whitespace, than the modules it names: files named by glob
-/// (`import.meta.glob`, `require.context`), the entries of `handleCallExpression` and
-/// `handleNewExpression` (`require.resolve`, `import.meta.resolve`, `new URL(.., import.meta.url)`, a `worker_threads`
-/// Worker) and what `extractImportsFromComments` reads from comments, but for the `import()` types that the facts of a
-/// file look for. Read from the text, so a file that only mentions one goes back to knip too. A call that the text
-/// hides behind a comment, type arguments or an optional chain is found by `calls_of_files`.
-fn more_reads(text: &str) -> Option<&'static str> {
-    let plain = [
-        ("import.meta.glob", "import glob"),
-        ("require.context", "import glob"),
-        ("require.resolve", "require.resolve"),
-        ("import.meta.resolve", "import.meta.resolve"),
-        ("<reference", "reference comment"),
-        ("@jsxImportSource", "jsx import source comment"),
-        ("-environment", "test environment comment"),
-        ("@import", "import comment"),
-    ];
-    if let Some((_, reason)) = plain.iter().find(|(needle, _)| text.contains(needle)) {
-        return Some(reason);
-    }
-    let both = [
-        ("newURL(", "import.meta.url", "URL entry"),
-        ("Worker(", "worker_threads", "worker entry"),
-    ];
-    let names = |(call, module, _): &&(&str, &str, &'static str)| text.contains(call) && text.contains(module);
-    both.iter().find(names).map(|(_, _, reason)| *reason)
 }
 
 /// The matchers of knip's `IssueCollector`: files matching `ignore` or `ignoreFiles` are not reported as unused

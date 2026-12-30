@@ -4,7 +4,7 @@ Part of the [Java preset guide](../java-preset.md).
 
 - **What runs.** The init script's `nitpickerJdeps` task (a dependency of `nitpickerJava`) asks the
   engine's `java-class-edges`, which prints the same edges as JDK 21's `jdeps -verbose:class -filter:none`
-  from the class files, and runs jdeps itself only when the engine is off, missing, hands a class file
+  from the class files, and runs jdeps itself only when the engine is off, hands a class file
   or folder back (exit status 3) or fails, once over the main and test class directories and
   splits the edges by the side that declares the source class: `jdeps.txt` in the report directory
   (main classes), `jdeps-classes.txt` (the main classes, one binary name per line) and

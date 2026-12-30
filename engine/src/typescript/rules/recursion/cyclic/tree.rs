@@ -7,10 +7,11 @@ use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::kind;
 use std::borrow::Cow;
 use std::rc::Rc;
+use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct At {
-    pub table: Rc<NodeTable>,
+    pub table: Arc<NodeTable>,
     pub path: Rc<str>,
     pub index: u32,
 }
@@ -41,7 +42,7 @@ impl At {
 
     fn at(&self, index: u32) -> At {
         At {
-            table: Rc::clone(&self.table),
+            table: Arc::clone(&self.table),
             path: Rc::clone(&self.path),
             index,
         }
@@ -86,13 +87,7 @@ impl At {
     /// `descendantsOf`: the node and every node below it that `forEachChild` reaches, sorted by `pos`, a stable
     /// sort of the breadth-first order.
     pub fn descendants(&self) -> Vec<At> {
-        let mut found = vec![self.index];
-        let mut next = 0;
-        while next < found.len() {
-            let node = found[next];
-            found.extend(self.table.children(node));
-            next += 1;
-        }
+        let mut found = self.table.breadth_first(self.index);
         found.sort_by_key(|index| self.table.pos(*index));
         found.into_iter().map(|index| self.at(index)).collect()
     }

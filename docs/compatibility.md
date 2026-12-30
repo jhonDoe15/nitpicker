@@ -74,9 +74,13 @@ floor. A version with no CI run is claimed but not tested on every push.
 
 ## Operating systems
 
+nitpicker runs on Linux, macOS and Windows, each on x64 and arm64. On any other system or CPU a run
+[stops with exit code 2](troubleshooting.md#no-engine-for-this-platform), since there is no engine for it. So does an install that
+[lacks the engine](troubleshooting.md#the-engine-is-missing).
+
 - **Linux** runs every suite.
 - **macOS** runs the samples, with no known differences.
-- **Windows** (native, not WSL) runs the samples. These limits are by design:
+- **Windows** (native, not WSL) runs the samples, on arm64 only the TypeScript one. These limits are by design:
   - Installing the base snapshot's dependencies, which nitpicker does when a change edits
     `package.json` or the lockfile, is refused, because Node.js does not start the package managers'
     `.cmd` shims without a shell. Run nitpicker in WSL for such changes; see

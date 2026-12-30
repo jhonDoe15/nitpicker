@@ -66,6 +66,12 @@
       "reason": "The Python end-to-end workflow installs its tools with this constraints file."
     },
     {
+      "id": "optimized-engine",
+      "paths": [".github/actions/optimized-engine/**"],
+      "workflow": "optimized-engine",
+      "reason": "The optimized-engine and engine-binaries workflows run this action; no unit test reads it."
+    },
+    {
       "id": "container-and-samples",
       "paths": [".github/container-smoke/**", ".github/sample-*/**", "Dockerfile", ".dockerignore"],
       "workflow": "container",
@@ -309,6 +315,12 @@
         "languages/typescript/preset/eslint-config/policies/*.config.mts"
       ],
       "reason": "Loads each shipped ESLint policy config (SHIPPED_POLICIES) to compare its plugins with the bridged ones."
+    },
+    {
+      "file": "languages/typescript/adapters/quality-areas/knip/engine/config-values.mts",
+      "kind": "package",
+      "calls": ["import(pathToFileURL(file).href)"],
+      "reason": "Loads knip's config loader from the knip that runs, whose dist folder is the first argument (engine-reports.mts)."
     },
     {
       "file": "languages/typescript/adapters/quality-areas/knip/knip-reporter.mts",

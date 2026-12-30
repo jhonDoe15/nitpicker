@@ -122,8 +122,8 @@ describe('startEffectsOnEngine joined at once', () => {
     startEffectsOnEngine(modules, { ...context, environment }, { run: writing(calls) })();
     expect(calls).toEqual([]);
     expect(unavailableTexts(modules)).toEqual([
-      'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
-      'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
+      'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off)',
+      'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off)',
     ]);
     expect(failedFlags(modules)).toEqual([undefined, undefined]);
   });
@@ -134,7 +134,7 @@ describe('startEffectsOnEngine joined at once', () => {
 
     startEffectsOnEngine(modules, { ...context, environment }, { run: writing([]) })();
     expect(unavailableTexts(modules)[0]).toBe(
-      'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
+      'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off)',
     );
   });
 

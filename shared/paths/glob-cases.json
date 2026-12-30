@@ -1,0 +1,445 @@
+{
+  "globs": [
+    {
+      "glob": "src/**",
+      "source": "^(?:src/.*)$",
+      "matching": ["src/a", "src/a/b", "src/"],
+      "other": ["src", "srcx/a", "lib/src/a", "src/a\nb", "src/a b"]
+    },
+    {
+      "glob": "src/**/*.ts",
+      "source": "^(?:src/(?:|.*/)[^/]*\\.ts)$",
+      "matching": ["src/a.ts", "src/a/b.ts", "src/.ts", "src/a/.b/c.ts"],
+      "other": ["src/a.tsx", "src/a.TS", "Src/a.ts", "x/src/a.ts"]
+    },
+    {
+      "glob": "**/node_modules/**",
+      "source": "^(?:(?:|.*/)node_modules/.*)$",
+      "matching": ["node_modules/a", "a/node_modules/b/c"],
+      "other": ["node_modules", "a/xnode_modules/b"]
+    },
+    {
+      "glob": "**/.*/**",
+      "source": "^(?:(?:|.*/)\\.[^/]*/.*)$",
+      "matching": [".git/a", "a/.b/c"],
+      "other": [".git", "a/b.c/d"]
+    },
+    {
+      "glob": "a/*/c",
+      "source": "^(?:a/[^/]*/c)$",
+      "matching": ["a/b/c", "a//c", "a/b\nd/c"],
+      "other": ["a/b/x/c", "a/c"]
+    },
+    {
+      "glob": "a?c",
+      "source": "^(?:a[^/]c)$",
+      "matching": ["abc", "a.c", "a\nc"],
+      "other": ["a/c", "ac", "a😀c"]
+    },
+    {
+      "glob": "a??c",
+      "source": "^(?:a[^/][^/]c)$",
+      "matching": ["abbc", "a😀c"],
+      "other": ["abc", "a/bc"]
+    },
+    {
+      "glob": "*",
+      "source": "^(?:[^/]*)$",
+      "matching": ["", "a", "😀", ".a"],
+      "other": ["a/b", "/"]
+    },
+    {
+      "glob": "**",
+      "source": "^(?:.*)$",
+      "matching": ["", "a/b", "😀/b"],
+      "other": ["a\r", "a "]
+    },
+    {
+      "glob": "***/a",
+      "source": "^(?:.*[^/]*/a)$",
+      "matching": ["b/a", "/a", "c/b/a"],
+      "other": ["a"]
+    },
+    {
+      "glob": "**/**/a",
+      "source": "^(?:(?:|.*/)(?:|.*/)a)$",
+      "matching": ["a", "b/a", "c/b/a"],
+      "other": ["ba"]
+    },
+    {
+      "glob": "a**b",
+      "source": "^(?:a.*b)$",
+      "matching": ["ab", "a/b", "axxb"],
+      "other": ["a\nb"]
+    },
+    {
+      "glob": "a/**b",
+      "source": "^(?:a/.*b)$",
+      "matching": ["a/b", "a/x/yb"],
+      "other": ["ab"]
+    },
+    {
+      "glob": "*.{ts,tsx}",
+      "source": "^(?:[^/]*\\.(?:ts|tsx))$",
+      "matching": ["a.ts", "a.tsx"],
+      "other": ["a.t", "a.ts,tsx", "a.{ts,tsx}"]
+    },
+    {
+      "glob": "{a,{b,c}}/x",
+      "source": "^(?:(?:a|(?:b|c))/x)$",
+      "matching": ["a/x", "b/x", "c/x"],
+      "other": ["d/x", "{b,c}/x"]
+    },
+    {
+      "glob": "{a,{b,{c,d}e}f}",
+      "source": "^(?:(?:a|(?:b|(?:c|d)e)f))$",
+      "matching": ["a", "bf", "cef", "def"],
+      "other": ["b", "ce", "cf"]
+    },
+    {
+      "glob": "{,a}b",
+      "source": "^(?:(?:|a)b)$",
+      "matching": ["b", "ab"],
+      "other": ["{,a}b", ",b"]
+    },
+    {
+      "glob": "{}a",
+      "source": "^(?:(?:)a)$",
+      "matching": ["a"],
+      "other": ["{}a"]
+    },
+    {
+      "glob": "{a}",
+      "source": "^(?:(?:a))$",
+      "matching": ["a"],
+      "other": ["{a}"]
+    },
+    {
+      "glob": "{src/**,**/lib}/a",
+      "source": "^(?:(?:src/.*|(?:|.*/)lib)/a)$",
+      "matching": ["src//a", "src/x/a", "lib/a", "x/lib/a"],
+      "other": ["src/a", "a"]
+    },
+    {
+      "glob": "{**/,}a",
+      "source": "^(?:(?:(?:|.*/)|)a)$",
+      "matching": ["a", "b/a"],
+      "other": ["ba"]
+    },
+    {
+      "glob": "a}b,c",
+      "source": "^(?:a\\}b,c)$",
+      "matching": ["a}b,c"],
+      "other": ["ab", "a}b"]
+    },
+    {
+      "glob": "{a,b}}",
+      "source": "^(?:(?:a|b)\\})$",
+      "matching": ["a}", "b}"],
+      "other": ["a", "{a,b}}"]
+    },
+    {
+      "glob": "{a\\,b,c}",
+      "source": "^(?:(?:a,b|c))$",
+      "matching": ["a,b", "c"],
+      "other": ["a", "b", "a\\,b"]
+    },
+    {
+      "glob": "{a\\},b}",
+      "source": "^(?:(?:a\\}|b))$",
+      "matching": ["a}", "b"],
+      "other": ["a", "a\\}"]
+    },
+    {
+      "glob": "a\\*b\\{c\\,d\\}",
+      "source": "^(?:a\\*b\\{c,d\\})$",
+      "matching": ["a*b{c,d}"],
+      "other": ["axb{c,d}", "a*bc"]
+    },
+    {
+      "glob": "a\\?",
+      "source": "^(?:a\\?)$",
+      "matching": ["a?"],
+      "other": ["ab", "a\\?"]
+    },
+    {
+      "glob": "a\\\\b",
+      "source": "^(?:a\\\\b)$",
+      "matching": ["a\\b"],
+      "other": ["a\\\\b", "ab", "a/b"]
+    },
+    {
+      "glob": "a\\",
+      "source": "^(?:a\\\\)$",
+      "matching": ["a\\"],
+      "other": ["a"]
+    },
+    {
+      "glob": "a\\/b",
+      "source": "^(?:a/b)$",
+      "matching": ["a/b"],
+      "other": ["a\\/b"]
+    },
+    {
+      "glob": "\\a",
+      "source": "^(?:a)$",
+      "matching": ["a"],
+      "other": ["\\a"]
+    },
+    {
+      "glob": "src\\**",
+      "source": "^(?:src\\*[^/]*)$",
+      "matching": ["src*", "src*a"],
+      "other": ["src/a", "src\\a", "src*a/b"]
+    },
+    {
+      "glob": "\\{a,b",
+      "source": "^(?:\\{a,b)$",
+      "matching": ["{a,b"],
+      "other": ["a", "b"]
+    },
+    {
+      "glob": "src\\a.ts",
+      "source": "^(?:srca\\.ts)$",
+      "matching": ["srca.ts"],
+      "other": ["src\\a.ts", "src/a.ts"]
+    },
+    {
+      "glob": "src/*.ts",
+      "source": "^(?:src/[^/]*\\.ts)$",
+      "matching": ["src/a.ts", "src/a\\b.ts"],
+      "other": ["src\\a.ts"]
+    },
+    {
+      "glob": "app/\\[id\\]/*",
+      "source": "^(?:app/\\[id\\]/[^/]*)$",
+      "matching": ["app/[id]/a"],
+      "other": ["app/i/a"]
+    },
+    {
+      "glob": "app/[id]/*",
+      "source": "^(?:app/\\[id\\]/[^/]*)$",
+      "matching": ["app/[id]/a"],
+      "other": ["app/i/a", "app/d/a"]
+    },
+    {
+      "glob": "[!a]",
+      "source": "^(?:\\[!a\\])$",
+      "matching": ["[!a]"],
+      "other": ["b"]
+    },
+    {
+      "glob": "!a",
+      "source": "^(?:!a)$",
+      "matching": ["!a"],
+      "other": ["b", "a"]
+    },
+    {
+      "glob": "+(a|b)",
+      "source": "^(?:\\+\\(a\\|b\\))$",
+      "matching": ["+(a|b)"],
+      "other": ["a", "aa"]
+    },
+    {
+      "glob": "@(a)",
+      "source": "^(?:@\\(a\\))$",
+      "matching": ["@(a)"],
+      "other": ["a"]
+    },
+    {
+      "glob": "$x.(1)^",
+      "source": "^(?:\\$x\\.\\(1\\)\\^)$",
+      "matching": ["$x.(1)^"],
+      "other": ["ax.(1)^", "$xb(1)^"]
+    },
+    {
+      "glob": "#a -~&",
+      "source": "^(?:#a -~&)$",
+      "matching": ["#a -~&"],
+      "other": ["#a"]
+    },
+    {
+      "glob": "./a",
+      "source": "^(?:\\./a)$",
+      "matching": ["./a"],
+      "other": ["a", "xa", "x/a"]
+    },
+    {
+      "glob": "ä/É*",
+      "source": "^(?:ä/É[^/]*)$",
+      "matching": ["ä/É", "ä/Éb"],
+      "other": ["ä/é", "Ä/É", "ä/É"]
+    },
+    {
+      "glob": "😀/*",
+      "source": "^(?:😀/[^/]*)$",
+      "matching": ["😀/a"],
+      "other": ["😁/a", "😀a"]
+    },
+    {
+      "glob": "{😀,b}c",
+      "source": "^(?:(?:😀|b)c)$",
+      "matching": ["😀c", "bc"],
+      "other": ["😁c"]
+    },
+    {
+      "glob": "\\😀",
+      "source": "^(?:😀)$",
+      "matching": ["😀"],
+      "other": ["a😀", "\\😀"]
+    },
+    {
+      "glob": "",
+      "source": "^(?:)$",
+      "matching": [""],
+      "other": ["a"]
+    }
+  ],
+  "unclosed": [
+    {
+      "glob": "{",
+      "source": "^(?:(?:)$",
+      "message": "Invalid glob \"{\": a \"{\" is never closed"
+    },
+    {
+      "glob": "{a",
+      "source": "^(?:(?:a)$",
+      "message": "Invalid glob \"{a\": a \"{\" is never closed"
+    },
+    {
+      "glob": "{a,{b}",
+      "source": "^(?:(?:a|(?:b))$",
+      "message": "Invalid glob \"{a,{b}\": a \"{\" is never closed"
+    },
+    {
+      "glob": "a/{b,c/*.ts",
+      "source": "^(?:a/(?:b|c/[^/]*\\.ts)$",
+      "message": "Invalid glob \"a/{b,c/*.ts\": a \"{\" is never closed"
+    },
+    {
+      "glob": "{a\\}",
+      "source": "^(?:(?:a\\})$",
+      "message": "Invalid glob \"{a\\\\}\": a \"{\" is never closed"
+    },
+    {
+      "glob": "{\"é😀\t\\\\",
+      "source": "^(?:(?:\"é😀\t\\\\)$",
+      "message": "Invalid glob \"{\\\"é😀\\t\\\\\\\\\": a \"{\" is never closed"
+    }
+  ],
+  "short": {
+    "characters": "aA./*?{},\\[]!+@()|^$-é😀",
+    "longest": 3,
+    "paths": [
+      "",
+      "a",
+      "A",
+      "b",
+      "aa",
+      "ab",
+      "aA",
+      "a.a",
+      "a/a",
+      "a/b",
+      "a/a/a",
+      "a//a",
+      "/",
+      "//",
+      "/a",
+      "a/",
+      ".",
+      "..",
+      "./a",
+      "*",
+      "**",
+      "?",
+      "{",
+      "}",
+      "{}",
+      "{a}",
+      ",",
+      "a,a",
+      "{a,a}",
+      "\\",
+      "\\a",
+      "a\\",
+      "\\\\",
+      "[",
+      "]",
+      "[]",
+      "[a]",
+      "!",
+      "!a",
+      "+",
+      "+a",
+      "@",
+      "(",
+      ")",
+      "()",
+      "(a)",
+      "|",
+      "a|a",
+      "^",
+      "^a",
+      "$",
+      "a$",
+      "-",
+      "a-a",
+      "é",
+      "éa",
+      "😀",
+      "a😀",
+      "😀a",
+      "\n",
+      "a\n",
+      "\r",
+      " ",
+      " ",
+      "\t"
+    ],
+    "digests": {
+      "a": "a00eac08a0129900",
+      "A": "3b1283d4da581200",
+      ".": "0113fa18589f3955",
+      "/": "138acd1c1c3f7d93",
+      "*": "0a48537c49fcabb4",
+      "?": "95adee89e25bfc0d",
+      "{": "8d71c273090609be",
+      "}": "d593a8f30f33fe00",
+      ",": "82a965549d04c4c5",
+      "\\": "469fa0264458ef78",
+      "[": "894a615dabfbd436",
+      "]": "880669239328084d",
+      "!": "05204b7b9579f10b",
+      "+": "2dee3394c179be45",
+      "@": "be3c68a0a70bf30b",
+      "(": "16349c3def035044",
+      ")": "ae4add924cf568e2",
+      "|": "47504630a36c2355",
+      "^": "48bbf08d560193ef",
+      "$": "8d2738981d2f2264",
+      "-": "fa2fa6538619c9aa",
+      "é": "949504eee2c64ea9",
+      "😀": "acc7d07d9eab0df9"
+    }
+  },
+  "sorted": [
+    "",
+    "A",
+    "B",
+    "[",
+    "a",
+    "a-b",
+    "a.b",
+    "a/b",
+    "a/b/c",
+    "aB",
+    "ab",
+    "é",
+    "😀",
+    "😀a",
+    "",
+    "～",
+    "�"
+  ]
+}

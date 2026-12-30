@@ -12,13 +12,13 @@ use crate::typescript::types::tables::{kind, type_flags};
 use serde::Deserialize;
 use serde_json::json;
 use std::borrow::Cow;
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::rc::Rc;
 
 const ASSERT_MODULES: [&str; 4] = ["assert", "node:assert", "assert/strict", "node:assert/strict"];
 const ASSERTS_IDENTIFIER: u32 = 3;
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, Clone)]
 struct Predicate {
     kind: u32,
     #[serde(default, rename = "parameterIndex")]
@@ -93,7 +93,8 @@ impl<'s> Scan<'s, '_> {
                 Some("==="),
                 vec![to_built(target, self.file.text), to_built(value, self.file.text)],
             );
-            let mut names = HashSet::from([target_name.clone()]);
+            let mut names = FxHashSet::default();
+            names.insert(target_name.clone());
             names.extend(value.name().filter(|_| value.is("Identifier")).map(Cow::into_owned));
             let reason = format!("`{target_name}` is set to `{text}` on line {}", self.line(node));
             facts.push(Rc::new(Known {

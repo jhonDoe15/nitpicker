@@ -97,6 +97,25 @@ describe('analyzers carried by another analyzer', () => {
     ]);
   });
 
+  it('runs an analyzer by itself in a project where it cannot be carried', async () => {
+    const roots: string[] = [];
+    const errors = analyzer('errors', {
+      carriedBy: 'lint',
+      carriedIn: (projectRoot: string) => {
+        roots.push(projectRoot);
+        return false;
+      },
+    });
+
+    const { tasks } = await run([carrier(), errors], {});
+
+    expect(described(tasks).map(({ name, args }) => [name, args])).toEqual([
+      ['lint', []],
+      ['errors', []],
+    ]);
+    expect(new Set(roots).size).toBe(1);
+  });
+
   it('fails or skips the carried analyzers with their carrier', async () => {
     const analyzers = [carrier(), analyzer('errors', { carriedBy: 'lint' })];
 

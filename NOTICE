@@ -53,6 +53,13 @@ Licensed under the ISC License; a copy with its copyright notice is in engine/li
   getImportsAndExports, graph explorer and analyze, and dependencies/ its DependencyDeputy, PackagePeeker and
   analyzeSourceFile.
 
+Prettier (https://prettier.io)
+Copyright © James Long and contributors
+Licensed under the MIT License; a copy is in engine/licenses/prettier-MIT.txt.
+
+  languages/typescript/adapters/prettier/prefilter/json/ prints JSON by the rules of Prettier 3.9.6's estree printer
+  for its json parser, rewritten to tell whether Prettier would change a file.
+
 ASM (https://asm.ow2.io)
 Copyright (c) 2000-2011 INRIA, France Telecom. All rights reserved.
 Licensed under the BSD 3-Clause License; a copy is in engine/licenses/ASM-BSD.txt.
@@ -272,3 +279,27 @@ Licensed under the BSD 3-Clause License; a copy is in engine/licenses/go-referen
 
   languages/go/reference/lint-rules.json holds the analyzer documentation of the vet and modernize passes of
   golang.org/x/tools 0.52.0, which the rule reference shows as the summaries of those rules.
+
+tsrs (https://github.com/oxc-project/tsrs)
+Copyright 2026 Max Schwenk and the tsrs contributors
+A derivative work of TypeScript, Copyright (c) Microsoft Corporation.
+Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt, and tsrs's own notices,
+which include TypeScript's, are in engine/licenses/tsrs-NOTICE.txt.
+
+  The engine links the tsrs 7.1.0-rc.3 crates unmodified: engine/src/typescript/types/linked.rs asks its type
+  checker in the engine's own process, and engine/src/typescript/types/direct/ answers the questions of tsrs_api's
+  request handlers with calls of its own, ported from them. engine/src/typescript/rules/typed/type_aware/ runs the
+  rules of tsrs_lint, a port of tsgolint (https://github.com/oxc-project/tsgolint), with a walk of the file ported
+  from its engine.
+
+dependency-cruiser (https://github.com/sverweij/dependency-cruiser), enhanced-resolve, tsconfig-paths-webpack-plugin and
+safe-regex
+Copyright (c) 2016-2026 Sander Verweij; Copyright JS Foundation and other contributors; Copyright (c) 2016 Jonas Kello;
+Copyright 2019-present the authors of the safe-regex module.
+Licensed under the MIT License; the license texts with their copyright notices are in
+engine/licenses/dependency-cruiser-MIT.txt.
+
+  engine/src/typescript/import_graph/ is a port of the module walk, the rule validation and the report of
+  dependency-cruiser 18.2.0, with its messages, and of safe-regex's test of a pattern (config/safety.rs).
+  engine/src/typescript/imports/ gives the module names dependency-cruiser extracts from a file and resolves them as
+  enhanced-resolve 5.24.5 and tsconfig-paths-webpack-plugin 4.2.0 do.

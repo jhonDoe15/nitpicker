@@ -7,7 +7,8 @@ import { analyzeTestRuntime } from '../analyze.mts';
 
 vi.mock('node:fs', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:fs')>();
-  return { ...original, realpathSync: vi.fn(original.realpathSync) };
+  const native = vi.fn(original.realpathSync.native);
+  return { ...original, realpathSync: Object.assign(vi.fn(original.realpathSync), { native }) };
 });
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-workspace-sources-'));
@@ -65,7 +66,7 @@ describe('a project folder that does not exist', () => {
 
   it('does not hide a failure that is not a missing file', () => {
     const isWorkspaceSource = workspaceSourceIn(project);
-    vi.mocked(realpathSync).mockImplementationOnce(() => {
+    vi.mocked(realpathSync.native).mockImplementationOnce(() => {
       throw new Error('disk failure');
     });
 

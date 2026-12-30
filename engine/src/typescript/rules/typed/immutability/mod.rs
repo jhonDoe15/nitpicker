@@ -4,13 +4,15 @@
 pub mod readonly;
 
 use crate::typescript::rules::typed::types::Types;
+use crate::typescript::types::direct::Answer;
 use crate::typescript::types::server::{Signature, Type};
 use serde::Deserialize;
 use serde_json::json;
+use std::any::TypeId;
+use std::collections::HashMap;
 use std::rc::Rc;
 
-#[derive(Default)]
-struct NamedAnswers(std::collections::HashMap<(&'static str, u64, String), serde_json::Value>);
+struct NamedAnswers<T>(HashMap<(&'static str, u64, String), T>);
 
 /// `AddUndefined | NoTruncation | OmitParameterModifiers | UseFullyQualifiedType | WriteArrayAsGenericType |
 /// WriteArrowStyleSignature | WriteTypeArgumentsOfSignature`.
@@ -56,7 +58,7 @@ pub struct Target {
     pub readonly: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 struct ConditionalRoot {
     #[serde(rename = "checkType")]
     check: Type,
@@ -106,27 +108,27 @@ impl Types {
     }
 
     /// A question about one property of a type by name, asked once per run: type ids stay valid for the session.
-    fn named<T: serde::de::DeserializeOwned + Default>(&mut self, method: &'static str, kind: u64, name: &str) -> T {
+    fn named<T: Answer + Default>(&mut self, method: &'static str, kind: u64, name: &str) -> T {
         let key = (method, kind, name.to_string());
         let known = self
             .stores
-            .get(&std::any::TypeId::of::<NamedAnswers>())
-            .and_then(|stored| stored.downcast_ref::<NamedAnswers>());
+            .get(&TypeId::of::<NamedAnswers<T>>())
+            .and_then(|stored| stored.downcast_ref::<NamedAnswers<T>>());
         if let Some(found) = known.and_then(|answers| answers.0.get(&key)) {
-            return serde_json::from_value(found.clone()).unwrap_or_default();
+            return found.clone();
         }
-        let found: Result<serde_json::Value, String> = self.session.ask(method, json!({ "type": kind, "name": name }));
+        let found: Result<T, String> = self.session.ask(method, json!({ "type": kind, "name": name }));
         let found = self.answered(found);
         if self.refused.is_none() {
             let stored = self
                 .stores
-                .entry(std::any::TypeId::of::<NamedAnswers>())
-                .or_insert_with(|| Box::new(NamedAnswers::default()));
-            if let Some(answers) = stored.downcast_mut::<NamedAnswers>() {
+                .entry(TypeId::of::<NamedAnswers<T>>())
+                .or_insert_with(|| Box::new(NamedAnswers::<T>(HashMap::new())));
+            if let Some(answers) = stored.downcast_mut::<NamedAnswers<T>>() {
                 answers.0.insert(key, found.clone());
             }
         }
-        serde_json::from_value(found).unwrap_or_default()
+        found
     }
 
     /// The check and extends types of the root of a conditional type.

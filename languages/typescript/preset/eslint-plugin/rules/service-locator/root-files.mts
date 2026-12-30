@@ -1,5 +1,6 @@
-import path from 'node:path';
-import { messageOf } from '../../../../../../shared/values/readers.mts';
+import { fieldOf, messageOf } from '../../../../../../shared/values/readers.mts';
+import { latestOnly } from '../../../../../../shared/values/caching/latest-only.mts';
+import { matchesPathGlob } from '../../../../../../shared/paths/path-glob/path-glob.mts';
 import { compositionRootRegExp } from '../boundaries/composition/composition-root-files.mts';
 
 type RootFileOptions = {
@@ -36,31 +37,52 @@ function rootPattern(userPattern: string | undefined): RegExp {
   }
 }
 
+const PLAIN_NAME = /^[\w@.-]+$/u;
+const ANY_NAME = '*';
+
+function lastSegment(file: string): string {
+  return file.slice(file.lastIndexOf('/') + 1).toUpperCase();
+}
+
+function globMatcher(globs: readonly string[]): (file: string) => boolean {
+  const byName = Map.groupBy(globs, (glob) => {
+    const name = lastSegment(glob);
+    return PLAIN_NAME.test(name) ? name : ANY_NAME;
+  });
+  return (file) =>
+    [lastSegment(file), ANY_NAME].some((name) =>
+      byName.get(name)?.some((glob) => matchesPathGlob(file, glob)),
+    );
+}
+
 function rootFileMatcher(options: RootFileOptions | undefined): (fileName: string) => boolean {
-  const entryPoints = options?.entryPoints ?? [];
+  const isEntryPoint = globMatcher((options?.entryPoints ?? []).map((glob) => `**/${glob}`));
   const pattern = rootPattern(options?.compositionRootPattern);
   return (fileName: string): boolean => {
     const normalized = fileName.replaceAll('\\', '/');
     return (
       pattern.test(normalized) ||
       (ENTRY_FILE.test(normalized) && !DOMAIN_DIRECTORY.test(normalized)) ||
-      entryPoints.some((glob) => path.posix.matchesGlob(normalized, `**/${glob}`))
+      isEntryPoint(normalized)
     );
   };
 }
 
-function optionOf(options: unknown, key: string): unknown {
-  return typeof options === 'object' && options !== null ? Reflect.get(options, key) : undefined;
-}
+const matcherOf = latestOnly(
+  (options: readonly unknown[]) => {
+    const [first] = options;
+    const pattern = fieldOf(first, 'compositionRootPattern');
+    const entryPoints = fieldOf(first, 'entryPoints');
+    return rootFileMatcher({
+      ...(typeof pattern === 'string' ? { compositionRootPattern: pattern } : {}),
+      ...(Array.isArray(entryPoints)
+        ? { entryPoints: entryPoints.filter((entry) => typeof entry === 'string') }
+        : {}),
+    });
+  },
+  (left, right) => left === right,
+);
 
 export function isRootFile(fileName: string, options: readonly unknown[]): boolean {
-  const [first] = options;
-  const pattern = optionOf(first, 'compositionRootPattern');
-  const entryPoints = optionOf(first, 'entryPoints');
-  return rootFileMatcher({
-    ...(typeof pattern === 'string' ? { compositionRootPattern: pattern } : {}),
-    ...(Array.isArray(entryPoints)
-      ? { entryPoints: entryPoints.filter((entry) => typeof entry === 'string') }
-      : {}),
-  })(fileName);
+  return matcherOf(options)(fileName);
 }

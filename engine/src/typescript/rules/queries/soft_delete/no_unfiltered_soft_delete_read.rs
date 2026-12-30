@@ -42,10 +42,7 @@ pub fn check(context: &mut Context) {
         return;
     }
     let mut found = Vec::new();
-    for call in view
-        .nodes()
-        .filter(|node| node.is("CallExpression") && is_consumed(*node))
-    {
+    for call in view.of_kind("CallExpression").filter(|node| is_consumed(*node)) {
         let Some(mentions) = read_mentions(call, &orms).filter(|mentions| !mentions.acknowledged) else {
             continue;
         };

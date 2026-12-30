@@ -68,7 +68,7 @@ pub fn check(context: &mut Context) {
     }
     let text_of = |node: Node| context.text(Span::new(node.start(), node.end())).to_string();
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let argument = node
             .list("arguments")
             .into_iter()

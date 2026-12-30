@@ -2,6 +2,7 @@ use super::Globber;
 use super::paths::{dirname, normalize, relative};
 
 fn tree(name: &str, files: &[(&str, &str)]) -> String {
+    crate::typescript::knip::forget();
     let dir = std::env::temp_dir().join(format!("knip-files-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (file, text) in files {

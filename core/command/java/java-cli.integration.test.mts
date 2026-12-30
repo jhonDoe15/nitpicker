@@ -53,7 +53,7 @@ const CLONE_MESSAGE = [
 // The fake Maven build runs the effects step, and with the engine off it reports the rules as not run;
 // the fake Gradle build writes its reports directly and has no effects step.
 const EFFECTS_NOT_RUN =
-  '  effects/effects-unavailable . The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform';
+  '  effects/effects-unavailable . The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off)';
 
 const UNUSED_FIELD_HELP_URI = docsUrl('docs/rules/java-pmd.md', 'pmd-unusedprivatefield');
 
@@ -476,8 +476,8 @@ ${consoleRunNotes(runNotes)}Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/
         ...(effectsNotes.length === 0
           ? []
           : ['Design note for review (not failing): 1 in the snapshot', ...effectsNotes]),
-        `${consoleRunNotes(runNotes)}By analyzer:`,
-        `  java: 1 enforceable, ${String(3 + effectsNotes.length)} descriptive`,
+        `${consoleRunNotes(runNotes, false)}By analyzer:`,
+        `  java: 1 enforceable, ${String(effectsNotes.length)} descriptive`,
         '  1 analyzer ran clean',
         'Full diagnostics: <path>',
         '',

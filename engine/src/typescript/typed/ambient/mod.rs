@@ -25,7 +25,7 @@ const NEARLY_ALL: usize = 90;
 
 /// What the caller says about the ambient files of a package's config.
 #[derive(Clone, Debug, Default, PartialEq, serde::Deserialize)]
-pub(super) struct Ambient {
+pub(crate) struct Ambient {
     /// Every ambient file of the parent tsconfig, absolute.
     pub files: Vec<String>,
     /// The folder of the parent tsconfig.

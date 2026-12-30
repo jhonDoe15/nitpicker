@@ -1,13 +1,12 @@
 import { addToGroup } from '../../lists/lists.mts';
 import { branchKey } from './arm-keys.mts';
-import { branchGroups } from './arms.mts';
+import { branchGroups, isBranch } from './arms.mts';
 import { guardSimplifications } from './guards/guard-merges.mts';
 import { unguardedRuns } from './guards/guarded-arms.mts';
 import { testsType } from './guards/type-tests.mts';
 import { sharedEnds } from './shared-ends.mts';
-import { escapingNames } from '../../near-duplicates/canonical/effects.mts';
 import { digest } from '../../near-duplicates/tree/keys.mts';
-import { sizeOf } from '../../near-duplicates/tree/nodes.mts';
+import { contains, sizeOf } from '../../near-duplicates/tree/nodes.mts';
 import { RULE_IDS } from '../../policy.mts';
 import { listNames } from '../../messages/messages.mts';
 import { functionUnitRule, identityCounter, reuseFinding } from '../reuse/reuse-finding.mts';
@@ -47,7 +46,8 @@ function isComparable(group: BranchGroup, arm: Arm, index: number): boolean {
 
 function equalArms(group: BranchGroup): ArmClass[] {
   const classes = new Map<string, Arm[]>();
-  for (const arm of group.arms.filter((arm, index) => isComparable(group, arm, index))) {
+  const comparable = group.arms.filter((arm, index) => isComparable(group, arm, index));
+  for (const arm of comparable.length > 1 ? comparable : []) {
     const armKey = branchKey(arm.body);
     addToGroup(classes, armKey, arm);
   }
@@ -145,11 +145,7 @@ type FindingInput = {
 
 type MakeFinding = (input: FindingInput) => Finding;
 
-function groupFindings(
-  unit: BranchUnit,
-  escaping: ReturnType<typeof escapingNames>,
-  finding: MakeFinding,
-): Finding[] {
+function groupFindings(unit: BranchUnit, finding: MakeFinding): Finding[] {
   return branchGroups(unit.tree).flatMap((group) => {
     const equal = equalArms(group);
     const duplicates = equal
@@ -169,7 +165,7 @@ function groupFindings(
         }),
       );
     }
-    return sharedEnds(group, escaping).map((shared) =>
+    return sharedEnds(group, unit.tree).map((shared) =>
       finding({
         identity: `${group.kind}:${shared.end}:${String(shared.count)}`,
         line: group.node.start,
@@ -181,6 +177,9 @@ function groupFindings(
 }
 
 function unitFindings(unit: BranchUnit, analyzerName: string): Finding[] {
+  if (!contains(unit.tree, isBranch)) {
+    return [];
+  }
   const numbered = identityCounter();
   function finding({ identity, line, values, classification }: FindingInput): Finding {
     const base = `${unit.file}#${unit.name}:${identity}`;
@@ -197,7 +196,7 @@ function unitFindings(unit: BranchUnit, analyzerName: string): Finding[] {
   const guards = guardSimplifications(unit.tree, unit.file).map((found) =>
     finding({ ...found, classification: 'descriptive' }),
   );
-  return [...groupFindings(unit, escapingNames(unit.tree), finding), ...guards];
+  return [...groupFindings(unit, finding), ...guards];
 }
 
 export const duplicateBranchFindings = functionUnitRule(RULE_IDS.duplicateBranch, unitFindings);

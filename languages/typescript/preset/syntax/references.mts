@@ -3,10 +3,11 @@ import { ts } from './typed/typescript-compiler.mts';
 import { cachedValue } from '../../../../shared/values/caching/cached-value.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
+import { lazy } from '../../../../shared/rules/finding-parts.mts';
 
 type Matcher = (node: TypeScript.Node) => boolean;
 
-const NOT_REFERENCED_BY: Matcher[] = [
+const notReferencedBy = lazy((): Matcher[] => [
   ts.isImportSpecifier,
   ts.isExportSpecifier,
   ts.isImportClause,
@@ -15,8 +16,8 @@ const NOT_REFERENCED_BY: Matcher[] = [
   ts.isExportAssignment,
   ts.isLabeledStatement,
   ts.isBreakOrContinueStatement,
-];
-const DECLARED_BY: Matcher[] = [
+]);
+const declaredBy = lazy((): Matcher[] => [
   ts.isParameter,
   ts.isVariableDeclaration,
   ts.isBindingElement,
@@ -25,7 +26,7 @@ const DECLARED_BY: Matcher[] = [
   ts.isClassDeclaration,
   ts.isClassExpression,
   ts.isTypeParameterDeclaration,
-];
+]);
 
 function descendants(roots: readonly TypeScript.Node[]): TypeScript.Node[] {
   const nodes = [...roots];
@@ -57,7 +58,7 @@ function isReference(node: TypeScript.Identifier): boolean {
   if (ts.isQualifiedName(parent)) {
     return parent.left === node;
   }
-  return !NOT_REFERENCED_BY.some((matches) => matches(parent));
+  return !notReferencedBy().some((matches) => matches(parent));
 }
 
 export function declaredNames(nodes: readonly TypeScript.Node[]): Set<string> {
@@ -66,7 +67,7 @@ export function declaredNames(nodes: readonly TypeScript.Node[]): Set<string> {
       .filter(ts.isIdentifier)
       .filter(
         (node) =>
-          DECLARED_BY.some((matches) => matches(node.parent)) &&
+          declaredBy().some((matches) => matches(node.parent)) &&
           'name' in node.parent &&
           node.parent.name === node,
       )

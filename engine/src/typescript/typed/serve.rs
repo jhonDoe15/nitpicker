@@ -230,13 +230,13 @@ pub(crate) fn server_for(compiler: &Path, project: &str, kept: &mut Option<Kept>
     if let Some(Kept { server, version, .. }) = reused {
         Ok((server, version))
     } else {
-        let version = compiler::supported_version(compiler)?;
+        let supported = compiler::supported(compiler)?;
         let folder = Path::new(&absolute(project))
             .parent()
             .map(Path::to_path_buf)
             .ok_or("the tsconfig has no folder")?;
-        let server = Server::start(compiler, &folder)?;
-        Ok((server, version))
+        let server = Server::start(compiler, &supported, &folder)?;
+        Ok((server, supported.version))
     }
 }
 

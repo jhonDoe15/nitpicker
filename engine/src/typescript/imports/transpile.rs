@@ -7,7 +7,7 @@ use oxc_ast::ast::{Class, ClassElement, Decorator, FormalParameter, PrivateIdent
 use oxc_ast::ast::{Declaration, ModuleExportName, Statement, TemplateLiteral};
 use oxc_ast_visit::{Visit, walk};
 use oxc_semantic::Semantic;
-use oxc_span::GetSpan;
+use oxc_span::{GetSpan, Span};
 
 /// `--transpile <comma list>`: `cjs` when the compiler writes CommonJS (a `node16`-`nodenext` module setting, for which
 /// the transpile of a `.ts` input always picks CommonJS), `verbatim` for `verbatimModuleSyntax`, `tsx` when every
@@ -16,7 +16,7 @@ use oxc_span::GetSpan;
 /// `fields` (every source) or `mts-fields` (`.mts` and `.cts` sources) when the compiler targets ES2022 or later, and
 /// `decorators` when it targets ESNext, which leaves decorators in place.
 #[derive(Default, Clone)]
-pub(super) struct Transpile {
+pub struct Transpile {
     pub cjs: bool,
     pub verbatim: bool,
     pub tsx: bool,
@@ -27,7 +27,7 @@ pub(super) struct Transpile {
 }
 
 impl Transpile {
-    pub(super) fn parse(spec: &str) -> Result<Self, String> {
+    pub fn parse(spec: &str) -> Result<Self, String> {
         let mut transpile = Self::default();
         let (mut runtime, mut source) = (None, None);
         for part in spec.split(',').filter(|part| !part.is_empty()) {
@@ -271,20 +271,28 @@ fn esm_assignment_in_using(parsed: &ParsedFile) -> bool {
         && body.iter().any(using)
 }
 
-/// Whether the CommonJS emit rewrites what the JavaScript reader looks for: a top-level binding named `require` or
-/// `define`, whose calls the compiler may turn into property reads, or more than one `export =`, of which it writes
-/// only the first.
+/// Whether the CommonJS emit rewrites what the JavaScript reader looks for: a top-level `require` or `define` that is
+/// imported or declared in an `export`, whose calls the compiler turns into property reads, or more than one
+/// `export =`, of which it writes only the first. Calls of a plain local binding stay as they are written.
 fn cjs_rewrites(parsed: &ParsedFile, semantic: &Semantic) -> bool {
     let scoping = semantic.scoping();
-    let root = scoping.root_scope_id();
-    let assignments = parsed
-        .program
-        .body
-        .iter()
-        .filter(|statement| matches!(statement, Statement::TSExportAssignment(_)))
-        .count();
-    assignments > 1
-        || ["require", "define"]
-            .iter()
-            .any(|name| scoping.get_binding(root, (*name).into()).is_some())
+    let body = &parsed.program.body;
+    let assignment = |statement: &&Statement| matches!(statement, Statement::TSExportAssignment(_));
+    let exported = |name: Span| {
+        body.iter()
+            .any(|it| matches!(it, Statement::ExportDeclaration(export) if export.span.contains_inclusive(name)))
+    };
+    let rewritten = |name: &str| {
+        scoping
+            .get_binding(scoping.root_scope_id(), name.into())
+            .is_some_and(|symbol| {
+                scoping.symbol_flags(symbol).is_import()
+                    || !scoping.symbol_redeclarations(symbol).is_empty()
+                    || exported(scoping.symbol_span(symbol))
+            })
+    };
+    body.iter().filter(assignment).count() > 1 || ["require", "define"].into_iter().any(rewritten)
 }
+
+#[cfg(test)]
+mod tests;

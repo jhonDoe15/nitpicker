@@ -218,6 +218,7 @@ fn without_types(row: &Row) -> bool {
 }
 
 /// A compiler that runs `first` for its first session and is the real one for every other start.
+/// The shell opens `started` exclusively; `mkdir` is no lock, as some versions of it succeed for two callers at once.
 #[cfg(unix)]
 fn failing_first(real: &Path, name: &str, first: &str) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
@@ -226,7 +227,7 @@ fn failing_first(real: &Path, name: &str, first: &str) -> PathBuf {
     std::fs::create_dir_all(&folder).expect("folder");
     let script = folder.join("tsc");
     let (real, started) = (real.display(), folder.join("started").display().to_string());
-    std::fs::write(&script, format!("#!/bin/sh\nif [ \"$1\" = --api ] && mkdir '{started}' 2>/dev/null; then\n  real='{real}'\n  {first}\nfi\nexec '{real}' \"$@\"\n")).expect("script");
+    std::fs::write(&script, format!("#!/bin/sh\nif [ \"$1\" = --api ] && (set -C; : > '{started}') 2>/dev/null; then\n  real='{real}'\n  {first}\nfi\nexec '{real}' \"$@\"\n")).expect("script");
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("executable");
     script
 }

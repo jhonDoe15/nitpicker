@@ -11,7 +11,7 @@ const FIND_ONE = 'findOne';
 const PENULTIMATE = -2;
 const ANTEPENULTIMATE = -3;
 
-export const PRISMA_READS: ReadonlySet<string> = new Set([
+const PRISMA_READS: ReadonlySet<string> = new Set([
   'findUnique',
   'findFirst',
   'findMany',
@@ -19,7 +19,7 @@ export const PRISMA_READS: ReadonlySet<string> = new Set([
   'findFirstOrThrow',
   'count',
 ]);
-export const REPOSITORY_READS: ReadonlySet<string> = new Set([
+const REPOSITORY_READS: ReadonlySet<string> = new Set([
   'find',
   'findBy',
   FIND_ONE,
@@ -33,15 +33,15 @@ export const REPOSITORY_READS: ReadonlySet<string> = new Set([
   'exists',
   'existsBy',
 ]);
-export const SEQUELIZE_READS: ReadonlySet<string> = new Set([
+const SEQUELIZE_READS: ReadonlySet<string> = new Set([
   FIND_ONE,
   'findAll',
   'findByPk',
   'findAndCountAll',
   'count',
 ]);
-export const REPOSITORY_WORDS: ReadonlySet<string> = new Set(['repository', 'repo', 'dao']);
-export const MANAGER_WORDS: ReadonlySet<string> = new Set([
+const REPOSITORY_WORDS: ReadonlySet<string> = new Set(['repository', 'repo', 'dao']);
+const MANAGER_WORDS: ReadonlySet<string> = new Set([
   'manager',
   'em',
   'entitymanager',

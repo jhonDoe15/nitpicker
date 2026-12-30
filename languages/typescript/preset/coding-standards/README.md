@@ -55,7 +55,7 @@ ESLint runs them instead for a project with `tools.eslint.engine: "eslint"`, whe
 does not run on the engine, and for a file the engine cannot parse but the parser accepts (only that
 file). Both paths ignore inline `eslint-disable` comments, so the findings are the same. When the
 engine is off, missing or fails, no rule of this gate runs: the run gets a note, or a tool error when
-the engine failed (see "A step did not run because the engine is off, missing or failed" in
+the engine failed (see "A step did not run because the engine is off or failed" in
 [docs/troubleshooting.md](../../../../docs/troubleshooting.md)).
 
 Run the policy tests after changing a detector or policy. Include bad and good synthetic examples

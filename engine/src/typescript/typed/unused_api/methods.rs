@@ -175,7 +175,7 @@ impl Methods {
                 .iter()
                 .filter_map(|(_, access)| table.child(*access, "name"))
                 .collect();
-            symbols_ahead(analysis, path, &table, &named);
+            symbols_ahead(analysis, path, &named);
             let nodes = walked(&table);
             let uses = Uses::new(&table, &nodes);
             for (_, access) in in_file {

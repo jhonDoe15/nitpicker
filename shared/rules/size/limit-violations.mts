@@ -160,6 +160,18 @@ function violationOccurrence(
     : numbering.occurrence;
 }
 
+export function isOverLimit(entry: Entry): boolean {
+  return Object.entries(FUNCTION_STRUCTURE_LIMITS).some(
+    ([metricName, { limit }]) => numberOr(entry[metricName], 0) > limit,
+  );
+}
+
+function sourceHashOf(entry: Entry): string {
+  return textOf(
+    entry.sourceHash ?? hash(`${textOf(entry.file)}:${textOf(entry.start)}:${textOf(entry.end)}`),
+  );
+}
+
 export function limitViolations({
   analyzerName,
   entry,
@@ -167,9 +179,6 @@ export function limitViolations({
   messageOptions: { hints },
   linesReportedOutside,
 }: LimitViolations): Finding[] {
-  const sourceHash = textOf(
-    entry.sourceHash ?? hash(`${textOf(entry.file)}:${textOf(entry.start)}:${textOf(entry.end)}`),
-  );
   return Object.entries(FUNCTION_STRUCTURE_LIMITS).flatMap(([metricName, { limit, ruleId }]) => {
     const metricValue = entry[metricName];
     if (
@@ -179,6 +188,7 @@ export function limitViolations({
     ) {
       return [];
     }
+    const sourceHash = sourceHashOf(entry);
     return [
       limitFinding({
         analyzerName,

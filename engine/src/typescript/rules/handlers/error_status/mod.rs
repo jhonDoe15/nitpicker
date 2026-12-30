@@ -29,7 +29,7 @@ pub fn check(context: &mut Context) {
     }
     let program = view.program();
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some(answer) = answer_of(scopes, program, node).filter(|answer| is_error_body(answer.body)) else {
             continue;
         };

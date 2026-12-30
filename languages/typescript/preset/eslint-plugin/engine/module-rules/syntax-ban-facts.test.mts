@@ -41,7 +41,7 @@ describe('facts of the syntax ban rules', () => {
     const selector: unknown = Reflect.get(Object(chain), 'selector');
 
     expect(
-      syntaxBanFacts('src/a.ts', [
+      syntaxBanFacts([
         { selector, message: 'First.' },
         { selector: "ExportSpecifier[exported.name='default']", message: 'Named.' },
         { selector, message: 'Last.' },
@@ -56,7 +56,7 @@ describe('facts of the syntax ban rules', () => {
 
   it('knows no selector of an option that gives none as text', () => {
     expect(knownSelectors([{ message: 'No selector.' }, { selector: 7 }])).toBe(false);
-    expect(syntaxBanFacts('src/a.ts', [{ selector: 7, message: 'Bad.' }])).toEqual({
+    expect(syntaxBanFacts([{ selector: 7, message: 'Bad.' }])).toEqual({
       bans: JSON.stringify([[null, 'Bad.']]),
     });
   });

@@ -144,8 +144,7 @@ fn has_other_members(table: &NodeTable, node: u32) -> bool {
 
 /// The type an identifier is declared with, before the tests around it narrowed it.
 fn declared_type(analysis: &mut Analysis, path: &str, identifier: u32) -> Result<Option<Type>, String> {
-    let table = analysis.table(path)?;
-    let symbol = analysis.session.symbol_at(&table.handle(identifier, path))?;
+    let symbol = analysis.session.symbol_of(path, identifier)?;
     let Some(declaration) = symbol.and_then(|symbol| symbol.value_declaration.clone()) else {
         return Ok(None);
     };

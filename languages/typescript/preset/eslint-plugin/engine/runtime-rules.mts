@@ -23,7 +23,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-per-call-registration', {}],
   ['no-release-outside-finally', {}],
   ['no-status-only-spawn-check', {}],
-  ['no-sequential-independent-reads', { facts: jsonFacts('orms') }],
+  ['no-sequential-independent-reads', { settings: jsonFacts('orms') }],
   ['no-stderr-as-failure', {}],
   ['no-collected-stream-rows', {}],
   ['no-sync-node-api-in-async', {}],
@@ -46,7 +46,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['require-jvm-heap-goal', {}],
   ['require-process-timeout', {}],
   ['require-promise-reject', {}],
-  ['timeout-abandons-operation', { facts: optionFacts('fetch', 'nodeFetchTimeout') }],
+  ['timeout-abandons-operation', { settings: optionFacts('fetch', 'nodeFetchTimeout') }],
   ['unbounded-fan-out', TEST_SOURCES],
   ['unbounded-reactive-fan-out', {}],
 ];

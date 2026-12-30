@@ -1087,11 +1087,10 @@ no mutation findings are reported, and the run says on stderr that the config tu
 Everything else (tests, coverage, CRAP and the other tools) still runs. `--quick` also skips mutation,
 but drops tests and coverage too.
 
-### A step did not run because the engine is off, missing or failed
+### A step did not run because the engine is off or failed
 
 **Symptom.** A run note or a tool error such as `The copy-paste search did not run: the engine is off
-(NITPICKER_ENGINE=off) or has no binary for this platform. nitpicker does not start PMD CPD in their
-place; install or fix the engine to check them.` The same note can name nitpicker's PMD rules, the
+(NITPICKER_ENGINE=off). nitpicker does not start PMD CPD in their place; install or fix the engine to check them.` The same note can name nitpicker's PMD rules, the
 Checkstyle checks, the structure metrics, the Spring architecture rules or the engine's SpotBugs
 patterns, the shallow-module rule, conditions and conversions written again, or restated formats, lists and
 settings, and on TypeScript the lint rules that run on the engine, the coding-standards rules, the typed fact checks
@@ -1100,22 +1099,20 @@ check. When the note names `The parts of decided-condition, shorter-condition, i
 a solver`, those rules still report what a truth table settles, such as `a && !a`, but not what follows from comparing
 numbers, such as `n > 5` after `n > 10`.
 
-When there is no engine at all, the console and the GitHub step summary name all of these checks in one line that starts
+When the engine is off, the console and the GitHub step summary name all of these checks in one line that starts
 with `Not checked:`. The report files hold the full notes.
 
 **Cause.** These checks run on nitpicker's Rust engine, and nitpicker no longer starts the
 original tool when the engine cannot answer. `NITPICKER_ENGINE=off` is set (or, on TypeScript, a step's own switch:
-`NITPICKER_TYPED_ENGINE`, `NITPICKER_STRUCTURE_ENGINE` or `NITPICKER_NEAR_DUPLICATE_ENGINE` is `off`), the package has no engine
-binary for this operating system and CPU, the JDK has neither `jmods` nor `lib/modules` (the note says
-so), or the engine failed. A failure is a tool error and the run exits with code 2; an engine that is
-off or missing is a run note only. Either way the step's findings are missing from the run.
+`NITPICKER_TYPED_ENGINE`, `NITPICKER_STRUCTURE_ENGINE` or `NITPICKER_NEAR_DUPLICATE_ENGINE` is `off`), the JDK has
+neither `jmods` nor `lib/modules` (the note says so), or the engine failed. A failure is a tool error and the run exits
+with code 2; an engine that is off is a run note only. Either way the step's findings are missing from the run. An
+engine that is not there at all stops the run before any check: see [The engine is missing](#the-engine-is-missing).
 
 The unused code check is the exception: knip answers it whenever the engine cannot, so none of its findings are
 missing. A note that `The dead code checks ran in knip instead` means that the engine failed.
 
-**Fix.** Unset `NITPICKER_ENGINE=off` and the step switches set to `off`, or point `NITPICKER_ENGINE` at a working binary. Install
-nitpicker on the machine and platform that runs it, so `engine/bin/<platform>-<arch>/` holds the
-binary. For the JDK note, run the build with a full JDK. If the engine failed, the note carries its
+**Fix.** Unset `NITPICKER_ENGINE=off` and the step switches set to `off`, or point `NITPICKER_ENGINE` at a working binary. For the JDK note, run the build with a full JDK. If the engine failed, the note carries its
 message; report it with the project shape that triggers it.
 
 ### Error Prone cannot find a JDK
@@ -1157,6 +1154,33 @@ it), add a `jdkHome` entry in `~/.m2/toolchains.xml`, or install it with SDKMAN 
 **Fix.** Set `NITPICKER_NO_TOOL_HOSTS=1` to turn hosting off; the results are those of a separate JVM per tool and module. Set `NITPICKER_TOOL_HOSTS_TRACE=<file>` to see which jobs ran hosted. Report a difference with the trace and the tool's name. A host exits by itself when the run that started it is gone; if one remains, kill it by its process id.
 
 ## Platforms
+
+### No engine for this platform
+
+**Symptom.** `nitpicker failed: nitpicker has no engine for freebsd-x64, so a check cannot run here.`
+Exit code 2, and nothing was analyzed.
+
+**Cause.** Most checks run on nitpicker's Rust engine, a native binary. The package holds one for Linux,
+macOS and Windows, each on x64 and arm64, and none for another system or CPU, such as BSD or 32-bit
+ARM.
+
+**Fix.** Run nitpicker on one of those platforms, for example in CI. An engine you build yourself also
+runs when `NITPICKER_ENGINE` names its file, but such a platform is not tested.
+
+### The engine is missing
+
+**Symptom.** `nitpicker failed: The nitpicker engine for linux-x64 is missing, so a check cannot run: there is no
+.../engine/bin/linux-x64/nitpicker-engine.` Exit code 2, and nothing was analyzed.
+
+**Cause.** nitpicker has an engine for this system and CPU, but this copy of nitpicker does not hold it. Usually the
+install is incomplete: a step copied or pruned `node_modules` and left out binary files, or `node_modules` comes from
+an older or changed package. An install straight from the git repository, or a tarball packed from a checkout, never
+holds the engine; only a release does.
+
+**Fix.** Install nitpicker again from a release on the machine that runs it, and copy the whole package folder where an
+image or a cache copies it. In a checkout of nitpicker, build the engine:
+`(cd engine && CARGO_PROFILE_RELEASE_LTO=false cargo build --release)`. `NITPICKER_ENGINE` can also name the file of an
+engine elsewhere.
 
 ### Windows and WSL
 

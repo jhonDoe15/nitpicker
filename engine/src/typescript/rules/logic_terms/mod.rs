@@ -9,13 +9,14 @@ pub mod purity;
 pub mod rewrites;
 
 use std::cmp::Ordering;
+use std::rc::Rc;
 
 /// A term of `shared/logic`. Two terms are equal when they read the same; where in the source they came from
 /// (`range`, as byte offsets) does not count.
 #[derive(Clone, Debug)]
 pub struct Term {
     pub kind: &'static str,
-    pub value: Option<String>,
+    pub value: Option<Rc<str>>,
     pub children: Vec<Term>,
     pub range: Option<(u32, u32)>,
     pub loose: bool,
@@ -75,7 +76,7 @@ impl Term {
     pub fn new(kind: &'static str, value: Option<&str>, children: Vec<Term>) -> Term {
         Term {
             kind,
-            value: value.map(str::to_string),
+            value: value.map(Rc::from),
             children,
             range: None,
             loose: false,
@@ -159,23 +160,29 @@ pub fn logical(operator: Option<&str>, operands: Vec<Term>) -> Term {
     Term::new("logical", operator, operands).placed(range)
 }
 
+fn push_escaped(character: char, quoted: &mut String) {
+    match character {
+        '"' => quoted.push_str("\\\""),
+        '\\' => quoted.push_str("\\\\"),
+        '\u{8}' => quoted.push_str("\\b"),
+        '\u{c}' => quoted.push_str("\\f"),
+        '\n' => quoted.push_str("\\n"),
+        '\r' => quoted.push_str("\\r"),
+        '\t' => quoted.push_str("\\t"),
+        control if (control as u32) < 0x20 => {
+            let _ = write!(quoted, "\\u{:04x}", control as u32);
+        }
+        other => quoted.push(other),
+    }
+}
+
 /// `JSON.stringify` of a string given as UTF-16 code units: lone surrogates become `\udxxx`.
 pub fn json_units(units: &[u16]) -> String {
     let mut quoted = String::with_capacity(units.len() + 2);
     quoted.push('"');
     for decoded in char::decode_utf16(units.iter().copied()) {
         match decoded {
-            Ok('"') => quoted.push_str("\\\""),
-            Ok('\\') => quoted.push_str("\\\\"),
-            Ok('\u{8}') => quoted.push_str("\\b"),
-            Ok('\u{c}') => quoted.push_str("\\f"),
-            Ok('\n') => quoted.push_str("\\n"),
-            Ok('\r') => quoted.push_str("\\r"),
-            Ok('\t') => quoted.push_str("\\t"),
-            Ok(control) if (control as u32) < 0x20 => {
-                let _ = write!(quoted, "\\u{:04x}", control as u32);
-            }
-            Ok(other) => quoted.push(other),
+            Ok(character) => push_escaped(character, &mut quoted),
             Err(lone) => {
                 let _ = write!(quoted, "\\u{:04x}", lone.unpaired_surrogate());
             }
@@ -185,8 +192,19 @@ pub fn json_units(units: &[u16]) -> String {
     quoted
 }
 
-pub fn json_text(text: &str) -> String {
-    json_units(&text.encode_utf16().collect::<Vec<u16>>())
+/// `JSON.stringify` of a string, written after what `quoted` holds.
+fn push_json_text(text: &str, quoted: &mut String) {
+    quoted.push('"');
+    let mut plain = 0;
+    for (at, byte) in text.bytes().enumerate() {
+        if byte < 0x20 || byte == b'"' || byte == b'\\' {
+            quoted.push_str(&text[plain..at]);
+            push_escaped(char::from(byte), quoted);
+            plain = at + 1;
+        }
+    }
+    quoted.push_str(&text[plain..]);
+    quoted.push('"');
 }
 
 /// JavaScript's `<` on strings: by UTF-16 code unit.
@@ -201,7 +219,7 @@ fn push_key(term: &Term, text: &mut String) {
     text.push_str(term.kind);
     if let Some(value) = term.value() {
         text.push(':');
-        text.push_str(&json_text(value));
+        push_json_text(value, text);
     }
     for child in &term.children {
         text.push(' ');
@@ -216,6 +234,18 @@ pub fn key(term: &Term) -> String {
     let mut text = String::new();
     push_key(term, &mut text);
     text
+}
+
+/// Whether two terms have the same `key`, without writing either.
+pub fn same_key(left: &Term, right: &Term) -> bool {
+    left.kind == right.kind
+        && left.value == right.value
+        && left.children.len() == right.children.len()
+        && left
+            .children
+            .iter()
+            .zip(&right.children)
+            .all(|(left, right)| same_key(left, right))
 }
 
 pub fn is_boolean_valued(term: &Term) -> bool {

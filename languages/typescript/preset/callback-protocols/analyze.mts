@@ -157,11 +157,15 @@ export function analyzeCallbackProtocols(
     contracts = callbackProtocolContracts,
   }: { readonly file?: string; readonly contracts?: readonly Contract[] } = {},
 ): CallbackFinding[] {
+  const named = contracts.filter(({ callee }) => source.includes(callee));
+  if (named.length === 0) {
+    return [];
+  }
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const findings: CallbackFinding[] = [];
   const report = createReporter(tree, file, findings);
   for (const node of depthFirst(tree, syntaxChildren)) {
-    inspectInvocation(node, contracts, report);
+    inspectInvocation(node, named, report);
   }
   return findings;
 }
@@ -180,17 +184,18 @@ export function analyzeProductionCallbacks({
   function skipDirectory(_absolute: string, entry: { readonly name: string }): boolean {
     return /^(?:__tests__|tests|node_modules)$/.test(entry.name);
   }
-  const files = existsSync(sourceRoot)
-    ? [...projectFilesUnder(sourceRoot, { skipDirectory })]
-        .filter((fullPath) => {
-          const relative = path.relative(sourceRoot, fullPath).replaceAll('\\', '/');
-          return (
-            layout.isSourceFile(path.posix.join(layout.sourceRoot, relative)) &&
-            !layout.isExcluded(path.posix.join(displayRoot.replaceAll('\\', '/'), relative))
-          );
-        })
-        .sort()
-    : [];
+  const files =
+    contracts.length > 0 && existsSync(sourceRoot)
+      ? [...projectFilesUnder(sourceRoot, { skipDirectory })]
+          .filter((fullPath) => {
+            const relative = path.relative(sourceRoot, fullPath).replaceAll('\\', '/');
+            return (
+              layout.isSourceFile(path.posix.join(layout.sourceRoot, relative)) &&
+              !layout.isExcluded(path.posix.join(displayRoot.replaceAll('\\', '/'), relative))
+            );
+          })
+          .sort()
+      : [];
   const findings = files.flatMap((file) =>
     analyzeCallbackProtocols(readFileSync(file, 'utf8'), { file, contracts }),
   );

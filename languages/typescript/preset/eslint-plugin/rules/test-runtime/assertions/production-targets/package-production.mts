@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../../../../../../../../shared/filesystem.mts';
+import { readOnce } from '../../../../../../../../shared/values/caching/frozen-reads.mts';
 import { resolveModuleSpecifier } from '../../../../../modules/module-resolution.mts';
 import { readLayout } from '../../../../../head-policy.mts';
 
@@ -13,23 +14,26 @@ const TEST_SUPPORT_PATH = new RegExp(
 );
 const MANIFEST = 'package.json';
 
-function packageRootOf(start: string): string | undefined {
-  return ancestorDirectories(start).find((directory) => existsSync(path.join(directory, MANIFEST)));
-}
+const packageRootOf = readOnce((start: string): string | undefined =>
+  ancestorDirectories(start).find((directory) => existsSync(path.join(directory, MANIFEST))),
+);
 
 function isInside(root: string, location: string): boolean {
   const relative = path.relative(root, location);
   return !(relative.startsWith('..') || path.isAbsolute(relative));
 }
 
-function outsideSourceRoots(root: string, relative: string): boolean {
-  const present = readLayout()
+const sourceRootsIn = readOnce((root: string): readonly string[] =>
+  readLayout()
     .sourceRoots.filter((sourceRoot) => sourceRoot !== '.')
     .map((sourceRoot) => ({ sourceRoot, location: path.resolve(root, sourceRoot) }))
-    .filter(({ location }) => isInside(root, location) && existsSync(location));
-  return (
-    present.length > 0 && !present.some(({ sourceRoot }) => relative.startsWith(`${sourceRoot}/`))
-  );
+    .filter(({ location }) => isInside(root, location) && existsSync(location))
+    .map(({ sourceRoot }) => sourceRoot),
+);
+
+function outsideSourceRoots(root: string, relative: string): boolean {
+  const present = sourceRootsIn(root);
+  return present.length > 0 && !present.some((sourceRoot) => relative.startsWith(`${sourceRoot}/`));
 }
 
 function isTestPart(relative: string): boolean {

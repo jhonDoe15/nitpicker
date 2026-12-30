@@ -41,7 +41,7 @@ describe('facts the engine rules get from the project', () => {
   it('gives the defaults when a rule has no options', () => {
     const rules = Object.fromEntries(
       [...ENGINE_PLUGIN_RULES]
-        .filter(([, rule]) => rule.facts !== undefined)
+        .filter(([, { facts, settings }]) => (facts ?? settings) !== undefined)
         .map(([name]) => [`${PLUGIN_RULE_PREFIX}${name}`, 'error']),
     );
 
@@ -74,16 +74,16 @@ describe('facts the engine rules get from the project', () => {
       ].map(testSourcesSetting),
       'no-production-console.streams-allowed=false',
       'no-branch-in-composition-root.composition-root=false',
-      'no-process-access-outside-composition-root.composition-root=false',
-      'no-process-access-outside-composition-root.test-setup=false',
       'no-process-access-outside-composition-root.allow-import-meta-env=',
       'no-process-access-outside-composition-root.allow-bundler-env=',
+      'no-process-access-outside-composition-root.composition-root=false',
+      'no-process-access-outside-composition-root.test-setup=false',
       'no-managed-resource-construction-outside-composition-roots.composition-root=false',
       'no-service-locator.root-file=false',
       'no-server-or-worker-per-test.shared-setup-hook=beforeAll',
-      'no-test-helpers-in-source.path=src/a.ts',
       'no-test-helpers-in-source.colocated=false',
       'no-test-helpers-in-source.test-root=test',
+      'no-test-helpers-in-source.path=src/a.ts',
       'no-unhandled-void-promise.runners=[]',
       'no-unfiltered-soft-delete-read.orms=[]',
       'no-unfiltered-soft-delete-read.filters=[]',
@@ -103,13 +103,13 @@ describe('facts the engine rules get from the project', () => {
       'report-module-load-effects.common-js-exports=false',
       'strict-boolean-expressions.options={}',
       expect.stringMatching(/^structured-catch-logging\.logger-shapes=/u),
-      expect.stringMatching(/^test-must-use-production-runtime\.exempt=(?:true|false)$/u),
       expect.stringMatching(/^test-must-use-production-runtime\.helper-file=./u),
+      expect.stringMatching(/^test-must-use-production-runtime\.exempt=(?:true|false)$/u),
       'bounded-container-teardown.fixture=false',
       'container-pause-requires-finally-unpause.fixture=false',
-      'integration-test-uses-approved-harness.integration=false',
       'integration-test-uses-approved-harness.approved-functions=null',
       'integration-test-uses-approved-harness.approved-subprocesses=null',
+      'integration-test-uses-approved-harness.integration=false',
       'fake-timers-require-restore.globals=false',
       'fake-timers-require-restore.envs=false',
       'no-first-test-charged-setup.shared-setup-hook=beforeAll',
@@ -198,9 +198,9 @@ describe('facts the engine rules get from the project', () => {
 
     expect(settingsOf(rules)).toEqual([
       'cognitive-complexity.max=25',
-      'no-test-helpers-in-source.path=src/a.ts',
       'no-test-helpers-in-source.colocated=true',
       'no-test-helpers-in-source.test-root=spec',
+      'no-test-helpers-in-source.path=src/a.ts',
       'no-production-console.streams-allowed=true',
       'no-assertion-in-loop.assertion-function-names=["check"]',
       'preserve-error-cause.options={"wrap":true}',
@@ -230,26 +230,26 @@ describe('facts the engine rules get from the project', () => {
 
     expect(settingsOf(rules)).toEqual([
       'no-branch-in-composition-root.composition-root=true',
-      'no-process-access-outside-composition-root.composition-root=false',
-      'no-process-access-outside-composition-root.test-setup=false',
       'no-process-access-outside-composition-root.allow-import-meta-env=true',
       'no-process-access-outside-composition-root.allow-bundler-env=false',
+      'no-process-access-outside-composition-root.composition-root=false',
+      'no-process-access-outside-composition-root.test-setup=false',
       'no-service-locator.root-file=true',
     ]);
     expect(settingsOf(rules, `${root}/src/domain/app.ts`)).toEqual([
       'no-branch-in-composition-root.composition-root=false',
-      'no-process-access-outside-composition-root.composition-root=false',
-      'no-process-access-outside-composition-root.test-setup=false',
       'no-process-access-outside-composition-root.allow-import-meta-env=true',
       'no-process-access-outside-composition-root.allow-bundler-env=false',
+      'no-process-access-outside-composition-root.composition-root=false',
+      'no-process-access-outside-composition-root.test-setup=false',
       'no-service-locator.root-file=false',
     ]);
     expect(settingsOf(rules, `${root}/src/main.ts`)).toEqual([
       'no-branch-in-composition-root.composition-root=true',
-      'no-process-access-outside-composition-root.composition-root=true',
-      'no-process-access-outside-composition-root.test-setup=false',
       'no-process-access-outside-composition-root.allow-import-meta-env=true',
       'no-process-access-outside-composition-root.allow-bundler-env=false',
+      'no-process-access-outside-composition-root.composition-root=true',
+      'no-process-access-outside-composition-root.test-setup=false',
       'no-service-locator.root-file=true',
     ]);
   });
@@ -264,10 +264,10 @@ describe('facts the engine rules get from the project', () => {
       );
       const rules = { 'nitpicker/no-process-access-outside-composition-root': 'error' };
       expect(settingsOf(rules, path.join(directory, file), directory)).toEqual([
-        'no-process-access-outside-composition-root.composition-root=false',
-        'no-process-access-outside-composition-root.test-setup=true',
         'no-process-access-outside-composition-root.allow-import-meta-env=',
         'no-process-access-outside-composition-root.allow-bundler-env=',
+        'no-process-access-outside-composition-root.composition-root=false',
+        'no-process-access-outside-composition-root.test-setup=true',
       ]);
     },
   );

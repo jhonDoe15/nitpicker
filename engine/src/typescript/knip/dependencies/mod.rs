@@ -36,12 +36,8 @@ pub(super) fn issues_in(dir: &Path, analysed: &Analysed, config: &Value) -> Resu
     inputs::handle_all(analysed, &manifest, &mut deputy, &mut issues)?;
     let reader = modules::ImportReader::new(analysed, &manifest);
     for (path, facts) in &analysed.facts {
-        let found = &facts.names;
         let file = path.to_string_lossy();
-        if let Some(gap) = found.gaps.first() {
-            return hand(format!("{gap} in {file}"));
-        }
-        let imports = reader.imports(path, &found.named)?;
+        let imports = reader.imports(path, &facts.named)?;
         for import in &imports.packages {
             let reference = Reference {
                 specifier: &import.specifier,

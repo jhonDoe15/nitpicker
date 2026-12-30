@@ -7,7 +7,7 @@ use crate::typescript::rules::logic_terms::print::print;
 use crate::typescript::rules::logic_terms::rewrites::{
     boolean_ternary, double_negation, flipped, negated_boolean_literal, negated_ternary,
 };
-use crate::typescript::rules::logic_terms::{Term, is_boolean_valued, is_statement, key};
+use crate::typescript::rules::logic_terms::{Term, is_boolean_valued, is_statement, same_key};
 
 type Range = Option<(u32, u32)>;
 
@@ -57,38 +57,28 @@ fn expression_rewrite(node: &Term, boolean_context: bool) -> Option<(&'static st
     negated.map(|result| ("negated-condition", result))
 }
 
-fn rewrite_once(node: Term, boolean_context: bool, applied: &mut Vec<Applied>) -> Term {
-    if node.kind == "block" {
-        let found = STATEMENT_REWRITES
+fn rewrite_once(node: &mut Term, boolean_context: bool, applied: &mut Vec<Applied>) {
+    let found = if node.kind == "block" {
+        STATEMENT_REWRITES
             .iter()
-            .find_map(|name| rewrite_block(name, &node).map(|found| (*name, found)));
-        let Some((rewrite, (result, range))) = found else {
-            return node;
-        };
-        applied.push(Applied { rewrite, range });
-        return result;
-    }
-    if is_statement(&node) {
-        return node;
-    }
-    let Some((rewrite, result)) = expression_rewrite(&node, boolean_context) else {
-        return node;
+            .find_map(|name| rewrite_block(name, node).map(|(result, range)| (*name, result, range)))
+    } else if is_statement(node) {
+        None
+    } else {
+        expression_rewrite(node, boolean_context).map(|(name, result)| (name, result, node.range))
     };
-    applied.push(Applied {
-        rewrite,
-        range: node.range,
-    });
-    result
+    if let Some((rewrite, result, range)) = found {
+        applied.push(Applied { rewrite, range });
+        *node = result;
+    }
 }
 
-fn rewrite_pass(node: &Term, boolean_context: bool, applied: &mut Vec<Applied>) -> Term {
-    let children = node
-        .children
-        .iter()
-        .enumerate()
-        .map(|(index, child)| rewrite_pass(child, child_context(node, index, boolean_context), applied))
-        .collect();
-    rewrite_once(with_children(node, children), boolean_context, applied)
+fn rewrite_pass(node: &mut Term, boolean_context: bool, applied: &mut Vec<Applied>) {
+    for index in 0..node.children.len() {
+        let context = child_context(node, index, boolean_context);
+        rewrite_pass(&mut node.children[index], context, applied);
+    }
+    rewrite_once(node, boolean_context, applied);
 }
 
 /// `withChildren`: the node with other children, the rest of it kept.
@@ -101,25 +91,23 @@ pub fn with_children(node: &Term, children: Vec<Term>) -> Term {
 }
 
 /// `normalize` with the simpler rewrites, for an expression or a block.
-fn normalize(root: &Term, boolean_context: bool, applied: &mut Vec<Applied>) -> Term {
-    let mut current = root.clone();
+fn normalize(current: &mut Term, boolean_context: bool, applied: &mut Vec<Applied>) {
     for _ in 0..MAX_PASSES {
         let before = applied.len();
-        current = rewrite_pass(&current, boolean_context, applied);
+        rewrite_pass(current, boolean_context, applied);
         if applied.len() == before {
             break;
         }
     }
-    current
 }
 
 fn simplify(root: &Term, boolean_context: bool) -> (Term, Vec<Applied>) {
     let mut applied = Vec::new();
     let mut current = root.clone();
     for _ in 0..MAX_ROUNDS {
-        let normal = normalize(&current, boolean_context, &mut applied);
+        normalize(&mut current, boolean_context, &mut applied);
         let before = applied.len();
-        current = factor_negations(&normal, &mut applied);
+        factor_negations(&mut current, &mut applied);
         if applied.len() == before {
             break;
         }
@@ -145,7 +133,7 @@ fn differences<'t>(before: &'t Term, after: &'t Term) -> Vec<&'t Term> {
     let mut next = 0;
     while let Some(&(left, right)) = pending.get(next) {
         next += 1;
-        if key(left) == key(right) {
+        if same_key(left, right) {
             continue;
         }
         if left.kind == "block" && right.kind == "block" {
@@ -187,8 +175,21 @@ fn compact(node: &Term) -> Term {
     with_children(node, children)
 }
 
+/// Whether any rewrite applies to the term, a yes for a term that may only seem to hold booleans.
+pub fn may_be_simpler(assumed: Term, boolean_context: bool) -> bool {
+    let (mut term, mut applied) = (assumed, Vec::new());
+    rewrite_pass(&mut term, boolean_context, &mut applied);
+    if applied.is_empty() {
+        factor_negations(&mut term, &mut applied);
+    }
+    !applied.is_empty()
+}
+
 pub fn simpler_forms(root: &Term, boolean_context: bool) -> Vec<Found> {
     let (simpler, applied) = simplify(root, boolean_context);
+    if applied.is_empty() {
+        return Vec::new();
+    }
     differences(root, &simpler)
         .into_iter()
         .filter_map(|node| {

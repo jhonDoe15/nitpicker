@@ -1,4 +1,4 @@
-import { isPure } from '../../near-duplicates/canonical/effects.mts';
+import { escapingNames, isPure } from '../../near-duplicates/canonical/effects.mts';
 import { isBound, nodesOf, present } from '../../near-duplicates/tree/nodes.mts';
 import { branchKey, declaredNames } from './arm-keys.mts';
 import { smallest } from '../../lists/lists.mts';
@@ -51,22 +51,21 @@ function callsOut(statements: readonly TreeNode[]): boolean {
   );
 }
 
-function headMovable(
-  group: BranchGroup,
-  head: readonly TreeNode[],
-  escaping: ReadonlySet<string>,
-): boolean {
+function readsEscaping(read: readonly TreeNode[], tree: TreeNode): boolean {
+  const escaping = escapingNames(tree);
+  return read.some(({ value }) => value !== undefined && escaping.has(value));
+}
+
+function headMovable(group: BranchGroup, head: readonly TreeNode[], tree: TreeNode): boolean {
   const conditions = group.arms.flatMap((arm) => arm.conditions ?? arm.condition ?? []);
   const read = conditions
     .flatMap((condition) => nodesOf(condition))
     .filter(({ kind }) => kind === 'name');
   const written = writtenNames(head);
-  const captured =
-    callsOut(head) && read.some(({ value }) => value !== undefined && escaping.has(value));
   return (
     conditions.every((condition) => isPure(condition)) &&
     read.every((name) => isBound(name) && !written.has(name.value)) &&
-    !captured
+    !(callsOut(head) && readsEscaping(read, tree))
   );
 }
 
@@ -90,7 +89,7 @@ function isMovableGroup(group: BranchGroup): boolean {
   );
 }
 
-export function sharedEnds(group: BranchGroup, escaping: ReadonlySet<string>): SharedEnd[] {
+export function sharedEnds(group: BranchGroup, tree: TreeNode): SharedEnd[] {
   if (!isMovableGroup(group)) {
     return [];
   }
@@ -102,7 +101,7 @@ export function sharedEnds(group: BranchGroup, escaping: ReadonlySet<string>): S
   if (
     head > 0 &&
     firstArm !== undefined &&
-    headMovable(group, firstArm.statements.slice(0, head), escaping)
+    headMovable(group, firstArm.statements.slice(0, head), tree)
   ) {
     ends.push({ end: 'start', count: head });
   }

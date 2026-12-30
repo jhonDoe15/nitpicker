@@ -103,6 +103,7 @@ impl Run<'_, '_, '_, '_, '_> {
             end,
             conditions: Vec::new(),
             offered: Default::default(),
+            silenced_over: None,
             halves: None,
         });
     }
@@ -138,6 +139,7 @@ impl Run<'_, '_, '_, '_, '_> {
             end: Some(end),
             conditions: Vec::new(),
             offered: Default::default(),
+            silenced_over: None,
             halves: None,
         };
         self.context.findings.push(reported);

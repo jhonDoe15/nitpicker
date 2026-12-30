@@ -78,11 +78,13 @@ export function rewriteDirectiveComments({
   projectRoot,
   directiveFiles,
   ruleNames,
+  isRewritten,
 }: {
   readonly stage: string;
   readonly projectRoot: string;
   readonly directiveFiles: readonly DirectiveFile[];
   readonly ruleNames: ReadonlyMap<string, string>;
+  readonly isRewritten: boolean;
 }): void {
   const renames = new Map(
     [...ruleNames]
@@ -95,7 +97,7 @@ export function rewriteDirectiveComments({
       directives,
       renames,
     );
-    if (content !== text) {
+    if (isRewritten || content !== text) {
       overlayFile({ stage, projectRoot, relativePath: file, content });
     }
   }

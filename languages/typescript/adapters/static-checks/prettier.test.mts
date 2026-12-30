@@ -86,7 +86,7 @@ describe('a Prettier check that runs one file at a time', () => {
     usePolicy({ exclude: ['**/*.generated.ts'] });
 
     await expect(
-      runPrettier(options({ 'src/a.ts': 'export const a = 1;\n' }), answering(result)),
+      runPrettier(options({ 'src/a.ts': 'export const a  = 1\n' }), answering(result)),
     ).rejects.toThrow(message);
   });
 });

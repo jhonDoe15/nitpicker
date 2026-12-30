@@ -1,6 +1,6 @@
 //! The references in the program that go by the name of a maker.
 use crate::typescript::rules::effects::views::At;
-use crate::typescript::rules::program_index::nodes::descendants;
+use crate::typescript::rules::program_index::nodes::descendants_of;
 use crate::typescript::rules::program_index::{project_sources, root_of};
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::kind as k;
@@ -89,7 +89,7 @@ fn names_in(root: &At, names: &Names) -> Vec<At> {
         .collect();
     wanted.push(names.own.clone());
     let named = |node: &At| node.identifier().is_some_and(|text| wanted.contains(&text));
-    descendants(root).into_iter().filter(named).map(reference_of).collect()
+    descendants_of(root, &[k::IDENTIFIER]).into_iter().filter(named).map(reference_of).collect()
 }
 
 /// The files of the program whose text holds a word, looked up once for the run.

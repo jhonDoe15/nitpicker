@@ -176,7 +176,7 @@ function testFindings(
 /**
  * nitpicker's own Rust rules, run by the engine (`rust-rules/<rule>`): on the production sources, and
  * the rules on tests on the test code.
- * Without the engine binary (`NITPICKER_ENGINE=off`, or no build for this platform) they do not run.
+ * With `NITPICKER_ENGINE=off` they do not run.
  */
 export function rustRuleFindings(
   context: RustContext,

@@ -4,6 +4,7 @@ mod lint;
 use super::args::{self, Args};
 use crate::engine::report::{self, Reason};
 use crate::typescript;
+use crate::typescript::structure::reuse::{Detail, Wanted};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -86,14 +87,24 @@ pub fn shown(file: &Path, project: &Path) -> String {
         .replace('\\', "/")
 }
 
-/// `typescript-reuse --files <list> [--out <file>]`: the header line, then one JSON line per file with its
-/// definitions, imports and exports, or with `handBack` when the engine cannot read it.
+/// `typescript-reuse --files <list> [--without-units | --compact] [--out <file>]`: the header line, then one JSON line per
+/// file with its definitions, imports, exports and near-duplicate units, or with `handBack` when the engine cannot read it.
+/// `--compact` leaves the units out too, and writes the definitions as `reuse::compact` describes.
 pub fn reuse(rest: &[String]) {
     let started = Instant::now();
-    let (files, out) = listed_files("typescript-reuse", rest);
+    let (chosen, rest): (Vec<String>, Vec<String>) = rest
+        .iter()
+        .cloned()
+        .partition(|argument| argument == "--without-units" || argument == "--compact");
+    let compact = chosen.iter().any(|argument| argument == "--compact");
+    let wanted = Wanted {
+        definitions: if compact { Detail::Compact } else { Detail::Whole },
+        units: chosen.is_empty(),
+    };
+    let (files, out) = listed_files("typescript-reuse", &rest);
     let mut sink = args::sink(out.as_deref());
     write_header(&mut sink, "typescript-reuse");
-    typescript::structure::reuse::write_facts(&files, &mut sink)
+    typescript::structure::reuse::write_facts(&files, wanted, &mut sink)
         .unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
     drop(sink);
     eprintln!("{} files; {:.0} ms", files.len(), started.elapsed().as_secs_f64() * 1e3);

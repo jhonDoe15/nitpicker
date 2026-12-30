@@ -4,6 +4,7 @@ import path from 'node:path';
 import { parentOf, typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import { parseDiagnosticsOf } from './typed/analysis-views.mts';
 import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import { relativePath } from '../../../../shared/paths/contained-path.mts';
 import { defaultResolvedLayout } from '../layout.mts';
 import { depthFirst } from '../../../../shared/traversal.mts';
 import { isExcludedPath, normalizePath } from '../dependency-graph/cruise.mts';
@@ -197,14 +198,14 @@ function productionFiles(root: string, displayRoot: string, layout: StructureLay
     return [];
   }
   function projectRelative(absolute: string): string {
-    return normalizePath(path.join(displayRoot, path.relative(root, absolute)));
+    return normalizePath(path.join(displayRoot, relativePath(root, absolute)));
   }
   function skipDirectory(absolute: string, entry: { readonly name: string }): boolean {
     return isExcludedPath(projectRelative(absolute)) || entry.name === '__tests__';
   }
   return [...projectFilesUnder(root, { skipDirectory })]
     .filter((absolute) => {
-      const relative = normalizePath(path.relative(root, absolute));
+      const relative = normalizePath(relativePath(root, absolute));
       return (
         !isExcludedPath(projectRelative(absolute)) &&
         layout.isSourceFile(path.posix.join(layout.sourceRoot, relative)) &&
@@ -236,7 +237,7 @@ function listedProductionFiles(
 ): { readonly path: string; readonly display: string }[] {
   return productionFiles(root, displayRoot, layout).map((file) => ({
     path: file,
-    display: normalizePath(path.join(displayRoot, path.relative(root, file))),
+    display: normalizePath(path.join(displayRoot, relativePath(root, file))),
   }));
 }
 

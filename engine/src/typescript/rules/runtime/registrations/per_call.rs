@@ -65,8 +65,7 @@ pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let source = context.file.text;
     let found: Vec<_> = view
-        .nodes()
-        .filter(|node| node.is("CallExpression"))
+        .of_kind("CallExpression")
         .filter_map(|call| finding(source, call).map(|message| (call.start(), call.end(), message)))
         .collect();
     for (start, end, message) in found {

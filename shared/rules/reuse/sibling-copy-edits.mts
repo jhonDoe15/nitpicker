@@ -1,5 +1,6 @@
 import { RULE_IDS } from '../../policy.mts';
 import { copyGroups } from './copy-groups.mts';
+import { textOfDefinition } from '../facts/graph/reuse-modules.mts';
 import { listPaths, reuseFinding } from './reuse-finding.mts';
 import {
   createSimilarityCache,
@@ -43,7 +44,7 @@ function comparedTokens(definition: {
   return definition.untypedTokens ?? definition.tokens;
 }
 
-function tagOf({ text }: { readonly text: string }): string {
+function tagOf(text: string): string {
   return text.slice(0, text.indexOf('|'));
 }
 
@@ -51,7 +52,7 @@ function sameUntypedCode(before: BaselineDefinition, definition: ReuseDefinition
   const [left, right] = [before.untypedTokens, definition.untypedTokens];
   return (
     left !== undefined &&
-    tagOf(before) === tagOf(definition) &&
+    tagOf(before.text) === tagOf(textOfDefinition(definition)) &&
     right !== undefined &&
     left.length === right.length &&
     left.every((token, index) => token === right[index])
@@ -76,7 +77,7 @@ function stateOf({ path, definition }: Copy, baselineFile: BaselineSource): Copy
   if (before === undefined) {
     return { state: 'new' };
   }
-  return before.text === definition.text || sameUntypedCode(before, definition)
+  return before.text === textOfDefinition(definition) || sameUntypedCode(before, definition)
     ? { state: UNTOUCHED }
     : { state: 'edited', before };
 }

@@ -38,6 +38,10 @@ function packageText(
 }
 
 function singleManifest(directory: string, cache: ManifestCache): unknown {
+  if (cache.single.has(directory)) {
+    return cache.single.get(directory);
+  }
+
   const visited: string[] = [];
   let manifest: unknown;
 

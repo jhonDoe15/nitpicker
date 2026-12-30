@@ -180,14 +180,14 @@ function startSteps(entry: ClassMeasure): Step[] {
 
 export function resolveBase(
   entry: ClassMeasure,
-  facts: ReadonlyMap<string, FileFacts>,
+  factsOf: (source: string) => FileFacts | undefined,
 ): ClassMeasure | undefined {
   const pending = startSteps(entry);
   const seen = new Set<string>();
   for (const step of pending) {
     const key = stepKey(step);
-    const here = facts.get(step.file);
-    if (here === undefined || seen.has(key)) {
+    const here = seen.has(key) ? undefined : factsOf(step.file);
+    if (here === undefined) {
       continue;
     }
     seen.add(key);

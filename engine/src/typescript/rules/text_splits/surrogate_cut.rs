@@ -216,7 +216,7 @@ fn guard_bound(context: &Context, node: Node, receiver: &str) -> Option<String> 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some((cut, end)) = cut_call(node) else { continue };
         let receiver = source(context, cut);
         let Some(bound) = guard_bound(context, node, receiver) else {

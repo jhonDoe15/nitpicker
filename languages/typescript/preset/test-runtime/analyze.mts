@@ -19,7 +19,9 @@ import { defaultResolvedLayout } from '../layout.mts';
 import { depthFirst } from '../../../../shared/traversal.mts';
 import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { isExcludedPath, normalizePath } from '../dependency-graph/cruise.mts';
+import { memoized } from '../../../../shared/values/caching/memoized.mts';
 import { syntaxChildren } from '../syntax/children.mts';
+import { calledSpecifiers } from './workspace-sources/written-specifiers.mts';
 import { workspaceImportsIn, workspaceSourceIn } from './workspace-sources/workspace-sources.mts';
 
 function dynamicImportSpecifier(node: TypeScript.Node): string | undefined {
@@ -35,10 +37,25 @@ function dynamicImportSpecifier(node: TypeScript.Node): string | undefined {
   return argument !== undefined && ts.isStringLiteral(argument) ? argument.text : undefined;
 }
 
-function sourceEvidence(source: string, sourceText: string): { dynamicImports: Set<string> } {
+function mayAddEvidence(sourceText: string, specifiers: readonly string[]): boolean {
+  if (specifiers.length === 0) {
+    return false;
+  }
+  const written = calledSpecifiers(sourceText);
+  return written === undefined || specifiers.some((specifier) => written.has(specifier));
+}
+
+function dynamicImportsOf(
+  source: string,
+  sourceText: string,
+  staticSpecifiers: readonly string[],
+): ReadonlySet<string> {
+  const dynamicImports = new Set<string>();
+  if (!mayAddEvidence(sourceText, staticSpecifiers)) {
+    return dynamicImports;
+  }
   const ts = typescriptApi();
   const sourceFile = ts.createSourceFile(source, sourceText, ts.ScriptTarget.Latest, true);
-  const dynamicImports = new Set<string>();
 
   for (const node of depthFirst<TypeScript.Node>(sourceFile, syntaxChildren)) {
     const specifier = dynamicImportSpecifier(node);
@@ -46,7 +63,7 @@ function sourceEvidence(source: string, sourceText: string): { dynamicImports: S
       dynamicImports.add(specifier);
     }
   }
-  return { dynamicImports };
+  return dynamicImports;
 }
 
 function isPathExcludedTest(source: string, layout: AnalysisLayout): boolean {
@@ -104,7 +121,10 @@ function addWorkspaceEdges(
   return targets;
 }
 
-function workspaceOf(projectRoot: string | undefined): {
+function workspaceOf(
+  projectRoot: string | undefined,
+  sourceTexts: ReadonlyMap<string, string>,
+): {
   readonly isWorkspaceSource: (source: string) => boolean;
   readonly imports: (source: string) => readonly WorkspaceImport[];
 } {
@@ -112,8 +132,27 @@ function workspaceOf(projectRoot: string | undefined): {
     ? { isWorkspaceSource: () => false, imports: () => [] }
     : {
         isWorkspaceSource: workspaceSourceIn(projectRoot),
-        imports: workspaceImportsIn(projectRoot),
+        imports: workspaceImportsIn(projectRoot, sourceTexts),
       };
+}
+
+function importEdges(source: string, module: GraphModule, sourceText: string): Edge[] {
+  const resolved = (module.dependencies ?? []).filter(
+    (dependency) => typeof dependency.resolved === 'string',
+  );
+  const staticSpecifiers = resolved
+    .filter((dependency) => !isDynamicDependency(dependency))
+    .map((dependency) => dependency.module ?? '');
+  const dynamicImports = dynamicImportsOf(source, sourceText, staticSpecifiers);
+  return resolved.map((dependency): Edge => {
+    const dynamic = isDynamicDependency(dependency) || dynamicImports.has(dependency.module ?? '');
+    return {
+      target: normalizePath(String(dependency.resolved)),
+      kind: !dynamic && isTypeOnlyDependency(dependency) ? 'type-only' : 'runtime',
+      dynamic,
+      specifier: dependency.couldNotResolve === true ? undefined : dependency.module,
+    };
+  });
 }
 
 function dependencyMap(
@@ -124,25 +163,11 @@ function dependencyMap(
   return new Map(
     modules.map((module): [string, Edge[]] => {
       const source = normalizePath(module.source);
-      const evidence = sourceEvidence(source, sourceTexts.get(source) ?? '');
       return [
         source,
-        (module.dependencies ?? [])
-          .filter((dependency) => typeof dependency.resolved === 'string')
-          .map((dependency): Edge => {
-            const dynamic =
-              isDynamicDependency(dependency) ||
-              evidence.dynamicImports.has(dependency.module ?? '');
-            return {
-              target: normalizePath(String(dependency.resolved)),
-              kind: !dynamic && isTypeOnlyDependency(dependency) ? 'type-only' : 'runtime',
-              dynamic,
-              specifier: dependency.couldNotResolve === true ? undefined : dependency.module,
-            };
-          })
-          .filter(
-            (dependency) => moduleSet.has(dependency.target) && !isExcludedPath(dependency.target),
-          ),
+        importEdges(source, module, sourceTexts.get(source) ?? '').filter(
+          ({ target }) => moduleSet.has(target) && !isExcludedPath(target),
+        ),
       ];
     }),
   );
@@ -220,12 +245,11 @@ export function analyzeTestRuntime(
     .map((module) => normalizePath(module.source))
     .filter((source) => layout.isRunnerTestFile(source))
     .sort();
-  const workspace = workspaceOf(projectRoot);
-  function isOwnOrSiblingSource(source: string): boolean {
-    return (
-      isProduction(source, context.productionRoots, layout) || workspace.isWorkspaceSource(source)
-    );
-  }
+  const workspace = workspaceOf(projectRoot, sourceTexts);
+  const isOwnOrSiblingSource = memoized(
+    (source: string) =>
+      isProduction(source, context.productionRoots, layout) || workspace.isWorkspaceSource(source),
+  );
   const packageTargets = addWorkspaceEdges(
     context.dependencies,
     workspace.imports,

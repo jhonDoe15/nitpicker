@@ -153,7 +153,7 @@ function gateRun(run: GateRun, project: string, out: string): Observation {
   const analyzers = proof.gate.flatMap((name) => ['--analyzer', name]);
   const done = spawnSync(
     process.execPath,
-    [engine.gate, '--all', '--quick', '--no-cache', '--output', out, ...analyzers],
+    [engine.gate, '--all', '--metrics', '--quick', '--no-cache', '--output', out, ...analyzers],
     {
       cwd: project,
       encoding: 'utf8',

@@ -29,7 +29,7 @@ pub fn no_null_branch_fall_through(context: &mut Context) {
     let source = context.file.text;
     let throwers = throwing_names(view.program());
     let mut findings = Vec::new();
-    for node in view.nodes().filter(|node| node.is("IfStatement")) {
+    for node in view.of_kind("IfStatement") {
         let (Some(test), Some(consequent)) = (node.node("test"), node.node("consequent")) else {
             continue;
         };

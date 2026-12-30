@@ -17,6 +17,7 @@ import {
   type FileRequest,
   engineDependencies,
   followableExtensions,
+  relativeTo,
 } from './file-dependencies.mts';
 import { manifestCache, manifestFor, mergedManifests } from './manifests.mts';
 
@@ -320,6 +321,7 @@ function requestOf(cruise: Record<string, unknown>, resolve: Record<string, unkn
       matches: patternTest(),
       manifests: manifestCache(),
       followable: followableExtensions(resolveOptions),
+      relative: relativeTo(root),
     },
   };
 }

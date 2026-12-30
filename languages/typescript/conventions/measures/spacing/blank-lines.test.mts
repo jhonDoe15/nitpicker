@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { evidenceIn } from '../test-support/evidence-in.mts';
 import { BLANK_LINES_CONVENTION, readableSpacingLevel } from './blank-lines.mts';
 
 function vote(text: string, file = 'src/a.ts'): string | undefined {
-  return BLANK_LINES_CONVENTION.measure(text, file);
+  return BLANK_LINES_CONVENTION.measure(text, file, evidenceIn('blank-lines', text, file));
 }
 
 const PADDED = [

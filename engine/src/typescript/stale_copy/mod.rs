@@ -76,14 +76,15 @@ fn sites(parsed: &ParsedFile) -> BTreeMap<u32, String> {
     found
 }
 
+pub fn check() -> Check<String> {
+    Check {
+        command: COMMAND,
+        considered,
+        concerned: |text| text.contains("useState"),
+        found: |file| Some(sites(file.parsed)),
+    }
+}
+
 pub fn run(args: &[String]) {
-    each_file(
-        COMMAND,
-        args,
-        Check {
-            considered,
-            concerned: |text| text.contains("useState"),
-            found: |parsed| Some(sites(parsed)),
-        },
-    );
+    each_file(args, &check());
 }

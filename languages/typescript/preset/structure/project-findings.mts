@@ -1,3 +1,4 @@
+import { withFrozenProject } from '../../../../shared/project-files/scope/frozen-checks.mts';
 import type { Finding } from '../../adapters/static-checks/shared.mts';
 import { readHeadPolicy, readLayout } from '../head-policy.mts';
 import { reuseFindings } from './reuse/reuse-findings.mts';
@@ -27,7 +28,7 @@ export function typescriptStructureProjectFindings(
 ): Finding[] {
   const layout = readLayout(environment);
   const policy = readHeadPolicy(environment);
-  return [
+  return withFrozenProject(() => [
     ...typescriptFileLimitFindings(projectRoot, analyzerName, environment),
     ...typescriptClassLimitFindings(projectRoot, analyzerName, environment),
     ...javascriptFileFindings({ projectRoot, liveProjectRoot, analyzerName, layout, policy }),
@@ -51,5 +52,5 @@ export function typescriptStructureProjectFindings(
       analyzerName,
       exceptions: policy.exceptions,
     }),
-  ];
+  ]);
 }

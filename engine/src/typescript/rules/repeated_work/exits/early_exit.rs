@@ -29,11 +29,11 @@ fn read_in_namespaced_name(scopes: &Scopes, node: Node, name: &str, symbol: Symb
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let namespaced: Vec<Node> = view
-        .nodes()
-        .filter(|node| node.is("JSXIdentifier") && node.parent().is_some_and(|parent| parent.is("JSXNamespacedName")))
+        .of_kind("JSXIdentifier")
+        .filter(|node| node.parent().is_some_and(|parent| parent.is("JSXNamespacedName")))
         .collect();
     let mut found = Vec::new();
-    for declaration in view.nodes().filter(|node| node.is("VariableDeclaration")) {
+    for declaration in view.of_kind("VariableDeclaration") {
         let declarators = declaration.nodes("declarations");
         let [declarator] = declarators.as_slice() else { continue };
         let Some(parent) = declaration

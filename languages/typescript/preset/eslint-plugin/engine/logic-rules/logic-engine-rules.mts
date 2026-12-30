@@ -3,13 +3,13 @@ import type { EngineRule } from '../typed/rule-facts.mts';
 const DEFAULT_COMPLEXITY_LIMIT = 15;
 
 const COGNITIVE_COMPLEXITY: EngineRule = {
-  facts: (_filename, [limit]) => ({
+  settings: ([limit]) => ({
     max: String(typeof limit === 'number' ? limit : DEFAULT_COMPLEXITY_LIMIT),
   }),
 };
 
 const MAGIC_NUMBERS: EngineRule = {
-  facts: (_filename, [options]) => ({ options: JSON.stringify(options ?? {}) }),
+  settings: ([options]) => ({ options: JSON.stringify(options ?? {}) }),
 };
 
 function needsTypesOrUsage(option: unknown): boolean {
@@ -21,7 +21,7 @@ function needsTypesOrUsage(option: unknown): boolean {
 }
 
 const NAMING_CONVENTION: EngineRule = {
-  facts: (_filename, options) => ({ options: JSON.stringify(options) }),
+  settings: (options) => ({ options: JSON.stringify(options) }),
   supports: (options) => !options.some(needsTypesOrUsage),
 };
 

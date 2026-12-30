@@ -1,5 +1,6 @@
 import { findNearDuplicates } from '../../near-duplicates/engine.mts';
 import type { ProveLogic, SkippedPair } from '../../near-duplicates/engine.mts';
+import type { SearchedSets } from '../../near-duplicates/engine-search.mts';
 import { wholeMatchCheck } from '../../near-duplicates/whole-match.mts';
 import { compareText } from '../../near-duplicates/tree/keys.mts';
 import { RULE_IDS } from '../../policy.mts';
@@ -56,6 +57,7 @@ export type NearDuplicateSearch = {
   readonly withoutEngine?: 'notice' | 'javascript';
   readonly exactCopies?: 'reported' | 'left-to-duplicate-clone';
   readonly onSkipped?: (skipped: SkippedPair) => void;
+  readonly searched?: SearchedSets | undefined;
 };
 
 type MatchOptions = Pick<RuleContext, 'isExcepted'> & NearDuplicateSearch;
@@ -87,6 +89,7 @@ function allMatches(units: readonly FactUnit[], options: MatchOptions): NearMatc
     onSkipped: (skipped) => failed.push(skipped),
     proveLogic: options.proveLogic,
     withoutEngine: options.withoutEngine ?? 'javascript',
+    searched: options.searched,
   });
   if (options.onSkipped === undefined) {
     warnOfSkipped(failed);

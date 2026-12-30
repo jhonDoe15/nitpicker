@@ -1,4 +1,4 @@
-mod effects;
+pub(crate) mod effects;
 mod expressions;
 mod library;
 mod order;

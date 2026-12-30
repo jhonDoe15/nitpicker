@@ -16,6 +16,7 @@ mod compiler_api;
 mod complexity;
 mod config_lookups;
 pub(in crate::typescript) mod contracts;
+pub mod convention_evidence;
 mod database;
 mod dataloaders;
 pub mod decided;
@@ -44,6 +45,7 @@ mod foreign_keys;
 mod formatjs;
 mod forwarding;
 mod functional;
+mod gates;
 mod generated_code;
 mod halves;
 mod handlers;
@@ -76,6 +78,7 @@ mod module_values;
 pub(crate) mod modules;
 mod naming;
 mod number_input;
+mod on_here;
 mod operands;
 mod optional_filters;
 mod orm_sites;
@@ -109,6 +112,7 @@ mod request_text;
 mod resolvers;
 mod response_json;
 mod route_auth;
+pub mod rule_times;
 mod runtime;
 mod saved_rows;
 mod secrets;
@@ -182,7 +186,7 @@ pub struct Context<'a, 's> {
     /// The ids of the rules this run reports.
     pub selected: &'s [&'static str],
     /// Settings given for this file alone, as `key=value`.
-    pub settings: &'s [String],
+    pub settings: &'s [Setting],
     /// The compiler's answers about the file, for the rules that ask about types.
     pub types: Option<&'s std::cell::RefCell<typed::types::Types>>,
     display: &'s str,
@@ -201,6 +205,8 @@ pub struct Reported {
     pub conditions: Vec<(String, String)>,
     /// The fix and suggestions, in ESLint's units.
     pub offered: support::fixes::Offered,
+    /// Where a disable directive has to reach, when that is not the reported range.
+    pub silenced_over: Option<[(usize, usize); 2]>,
     /// The file's lone surrogate halves, when a text of the finding quotes one.
     pub halves: Option<crate::typescript::strings::Halves>,
 }
@@ -212,6 +218,7 @@ impl From<Finding> for Reported {
             end: None,
             conditions: Vec::new(),
             offered: Default::default(),
+            silenced_over: None,
             halves: None,
         }
     }
@@ -282,6 +289,7 @@ impl<'a> Context<'a, '_> {
             end: Some(end),
             conditions: Vec::new(),
             offered: Default::default(),
+            silenced_over: None,
             halves: None,
         });
     }
@@ -305,6 +313,7 @@ impl<'a> Context<'a, '_> {
             end: Some((0, 1)),
             conditions: Vec::new(),
             offered: Default::default(),
+            silenced_over: None,
             halves: None,
         });
     }
@@ -377,6 +386,7 @@ impl<'a> Context<'a, '_> {
             end: end.map(|end| self.place(end)),
             conditions,
             offered,
+            silenced_over: None,
             halves: None,
         });
     }
@@ -1011,6 +1021,8 @@ pub struct Selection {
     /// Whether a rule of the selection reports nothing without types, so that its files go to ESLint then.
     needs_types: bool,
     view: bool,
+    /// Whether the typed pass runs the untyped rules too, so that each file is read and parsed once.
+    together: bool,
 }
 
 /// The names of `only` that are no rule of the engine.
@@ -1083,10 +1095,16 @@ pub fn selected(only: Option<&[String]>) -> Selection {
         typed,
         needs_types,
         view,
+        together: false,
     }
 }
 
 impl Selection {
+    /// The selection for sessions that run every rule of it.
+    pub fn in_sessions(self) -> Selection {
+        Selection { together: true, ..self }
+    }
+
     pub fn len(&self) -> usize {
         self.names.len()
     }
@@ -1108,6 +1126,34 @@ impl Selection {
     }
     pub fn names(&self) -> &[&'static str] {
         &self.names
+    }
+
+    /// The findings of the untyped rules, and the rules of each file that wait for the typed pass.
+    fn untyped<File: std::borrow::Borrow<Listed> + Sync>(
+        &self,
+        files: &[File],
+        has_compiler: bool,
+    ) -> (Vec<Reported>, std::collections::HashMap<String, String>) {
+        let rules = (&self.names[..], &self.rules[..], self.view);
+        let found = files
+            .par_iter()
+            .flat_map_iter(|file| guarded(file.borrow(), rules, has_compiler))
+            .collect();
+        typed::deferred::split(found)
+    }
+
+    /// What the typed pass reports on files it has no types for, for the reason given.
+    fn without_types(&self, files: &[&Listed], reason: &str) -> Vec<Reported> {
+        if !self.together {
+            return without_types(files, &self.names, reason);
+        }
+        let (mut findings, deferred) = self.untyped(files, true);
+        let files: Vec<Listed> = files
+            .iter()
+            .map(|file| typed::deferred::listed(file, deferred.get(&file.display)))
+            .collect();
+        findings.extend(without_types(&files.iter().collect::<Vec<_>>(), &self.names, reason));
+        findings
     }
 }
 
@@ -1135,12 +1181,8 @@ const OUTSIDE_PROJECT: &str = "the file is not in the TypeScript project";
 const MODULE_REFUSED: &str = "await read as a name at the top level of a module";
 
 /// The typed rules on a file, with the untyped rules that were deferred on it.
-fn lint_typed(
-    file: &Listed,
-    selected: &[&'static str],
-    rules: &[Rule],
-    types: &std::cell::RefCell<typed::types::Types>,
-) -> Vec<Reported> {
+fn lint_typed(file: &Listed, selection: &Selection, types: &std::cell::RefCell<typed::types::Types>) -> Vec<Reported> {
+    let selected = &selection.names[..];
     let Listed {
         path,
         display,
@@ -1150,20 +1192,26 @@ fn lint_typed(
         Ok(text) => text,
         Err(error) => return unparsed(display, "!parse", &format!("cannot read the file: {error}")),
     };
+    let left = |reason: &str| {
+        if selection.together {
+            selection.without_types(&[file], reason)
+        } else {
+            left_without_types((path, &text), display, settings, selected, reason)
+        }
+    };
     if !types.borrow_mut().enter(path, &text) {
-        return left_without_types((path, &text), display, settings, selected, OUTSIDE_PROJECT);
+        return left(OUTSIDE_PROJECT);
     }
-    let rules: Vec<Rule> = rules.iter().copied().chain(typed::deferred::rules(settings)).collect();
+    let untyped = selection.rules.iter().filter(|_| selection.together);
+    let rules: Vec<Rule> = untyped
+        .chain(&selection.typed)
+        .copied()
+        .chain(typed::deferred::rules(settings))
+        .collect();
     let findings = lint_text((path, &text), display, settings, (selected, &rules, true), types);
     let refused = types.borrow().refused.clone();
     match refused {
-        Some(reason) => left_without_types(
-            (path, &text),
-            display,
-            settings,
-            selected,
-            reason.lines().next().unwrap_or_default(),
-        ),
+        Some(reason) => left(reason.lines().next().unwrap_or_default()),
         None => findings,
     }
 }
@@ -1200,16 +1248,21 @@ fn lint_untyped(
 fn lint_text(
     (path, text): (&str, &str),
     display: &str,
-    settings: &[String],
+    settings: &[Setting],
     (selected, rules, view): (&[&'static str], &[Rule], bool),
     types: &std::cell::RefCell<typed::types::Types>,
 ) -> Vec<Reported> {
+    let on_here = on_here::OnHere::of(settings, selected, rules);
+    let (selected, rules) = on_here
+        .as_ref()
+        .map_or((selected, rules), |on_here| (&on_here.names[..], &on_here.rules[..]));
     let lint = |file: &super::ParsedFile| lint_parsed(file, display, settings, (selected, rules, view), types);
-    match super::with_parsed(path, text, lint) {
-        Some(findings) => findings,
-        None => {
-            super::with_parsed_module(path, text, lint).unwrap_or_else(|| unparsed(display, "!parse", MODULE_REFUSED))
-        }
+    let findings = super::with_parsed(path, text, lint)
+        .or_else(|| super::with_parsed_module(path, text, lint))
+        .unwrap_or_else(|| unparsed(display, "!parse", MODULE_REFUSED));
+    match &on_here {
+        Some(on_here) => on_here.kept(findings),
+        None => findings,
     }
 }
 
@@ -1218,7 +1271,7 @@ fn lint_text(
 fn left_without_types(
     (path, text): (&str, &str),
     display: &str,
-    settings: &[String],
+    settings: &[Setting],
     selected: &[&'static str],
     reason: &str,
 ) -> Vec<Reported> {
@@ -1245,7 +1298,7 @@ fn left_without_types(
 fn lint_parsed(
     file: &super::ParsedFile,
     display: &str,
-    settings: &[String],
+    settings: &[Setting],
     (selected, rules, view): (&[&'static str], &[Rule], bool),
     types: &std::cell::RefCell<typed::types::Types>,
 ) -> Option<Vec<Reported>> {
@@ -1265,6 +1318,12 @@ fn lint_parsed(
     crate::typescript::resolve::take_unread();
     let has_types = !types.borrow().is_blind();
     let custom = crate::custom::typescript::targets(file.path, display, has_types);
+    let present = gates::Present::of(file.text);
+    let checked = gates::is_checked();
+    // Building the view costs more than the parse, and a run of few rules has none for most files.
+    if !(custom || checked || rules.iter().any(|rule| present.allows(*rule))) {
+        return Some(Vec::new());
+    }
     let view = (view || custom).then(|| support::view::View::of(file.program, file.halves));
     let scopes = view
         .as_ref()
@@ -1284,9 +1343,16 @@ fn lint_parsed(
     };
     let mut deferred = Vec::new();
     for rule in rules {
+        let left_out = !present.allows(*rule);
+        if left_out && !checked {
+            continue;
+        }
         let before = context.findings.len();
         types.borrow_mut().forget_questions();
-        rule(&mut context);
+        rule_times::timed(*rule, || rule(&mut context));
+        if left_out {
+            gates::none_of(&context.findings[before..]);
+        }
         if types.borrow().is_deferred() {
             context.findings.truncate(before);
             deferred.push(*rule);
@@ -1317,11 +1383,14 @@ fn lint_parsed(
 
 pub use halves::written;
 
+/// A `key=value` setting of a file. Many files have the same one, so they share its text.
+pub type Setting = std::sync::Arc<str>;
+
 /// A file to lint: the path to read, the path to report, and settings for this file alone.
 pub struct Listed {
     pub path: String,
     pub display: String,
-    pub settings: Vec<String>,
+    pub settings: Vec<Setting>,
 }
 
 /// `lint_untyped`, with a panic leaving the file to ESLint. A panic in the typed rules leaves
@@ -1355,12 +1424,7 @@ pub fn lint_files_typed_by(
     has_compiler: bool,
     typed: impl FnOnce(&[&Listed]) -> Vec<Reported>,
 ) -> Vec<Reported> {
-    let untyped = (&rules.names[..], &rules.rules[..], rules.view);
-    let found = files
-        .par_iter()
-        .flat_map_iter(|file| guarded(file, untyped, has_compiler))
-        .collect();
-    let (mut findings, deferred) = typed::deferred::split(found);
+    let (mut findings, deferred) = rules.untyped(files, has_compiler);
     let is_typed =
         |file: &&Listed| (rules.has_typed() && rules.runs_on(file, true)) || deferred.contains_key(&file.display);
     let typed_files: Vec<Listed> = files
@@ -1372,6 +1436,39 @@ pub fn lint_files_typed_by(
         findings.extend(typed(&typed_files.iter().collect::<Vec<_>>()));
     }
     sorted(findings)
+}
+
+/// Lints with up to `sessions` compilers of this call's own. Where every file goes to one of them, it runs the untyped
+/// rules there too, on the one tree the file is parsed to.
+pub fn lint_files_in_sessions(
+    files: &[Listed],
+    rules: &mut Selection,
+    compiler: (&std::path::Path, &str),
+    sessions: usize,
+    type_check: Option<&typed::type_check::TypeCheck>,
+) -> Vec<Reported> {
+    rules.together = !rules.typed.is_empty();
+    let rules = &*rules;
+    let findings = |files: &[&Listed]| {
+        let sessions = typed::sessions::useful(sessions, files.len());
+        typed::sessions::findings(|| Some((files, rules)), compiler, sessions, type_check)
+    };
+    if rules.together {
+        sorted(findings(&files.iter().collect::<Vec<_>>()))
+    } else {
+        lint_files_typed_by(files, rules, true, findings)
+    }
+}
+
+/// `lint_files_in_sessions` for a caller that is still finding out what to lint: the sessions open the project and
+/// check it meanwhile. The rules of `work` run in the sessions, and without work there are no findings.
+pub fn lint_in_waiting_sessions<'w>(
+    work: impl FnOnce() -> Option<typed::sessions::Work<'w>> + Send,
+    compiler: (&std::path::Path, &str),
+    sessions: usize,
+    type_check: Option<&typed::type_check::TypeCheck>,
+) -> Vec<Reported> {
+    sorted(typed::sessions::findings(work, compiler, sessions, type_check))
 }
 
 /// A `!types` row for each file, and the findings of the typed rules that also answer without types.

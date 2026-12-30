@@ -27,10 +27,10 @@ export const COMPOSITION_ROOT_RULES: readonly (readonly [string, EngineRule])[] 
   [
     'no-process-access-outside-composition-root',
     {
+      settings: optionFacts('allowImportMetaEnv', 'allowBundlerEnv'),
       facts: (filename, options, project) => ({
         'composition-root': String(isCompositionRootFile({ filename, options })),
         'test-setup': String(allowsTestWrites(filename, project.root)),
-        ...optionFacts('allowImportMetaEnv', 'allowBundlerEnv')(filename, options, project),
       }),
     },
   ],

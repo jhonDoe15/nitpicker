@@ -15,6 +15,7 @@ export type ModuleResolver = {
   readonly cache: TypeScript.ModuleResolutionCache;
   readonly pathPatterns: ((specifier: string) => boolean)[];
   readonly hasBaseUrl: boolean;
+  readonly mapsAnyName: boolean;
 };
 
 export type ReachLimits = {

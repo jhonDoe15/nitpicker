@@ -13,7 +13,11 @@ export type ReplayNaming = {
 
 type Span = DisableInterval['commentSpan'];
 
-type Located = { readonly finding: EngineFinding; readonly span: Span };
+type Located = {
+  readonly finding: EngineFinding;
+  readonly span: Span;
+  readonly silencedOver: Span;
+};
 
 type Directives = {
   readonly intervals: readonly DisableInterval[];
@@ -38,13 +42,12 @@ function offsetOf(starts: readonly number[], line: number, column: number): numb
 }
 
 function spanOf(
-  finding: EngineFinding,
+  { line, column, end: last }: Pick<EngineFinding, 'line' | 'column' | 'end'>,
   starts: readonly number[],
   length: number,
 ): Span | undefined {
-  const start = offsetOf(starts, finding.line, finding.column);
-  const end =
-    finding.end === undefined ? start : offsetOf(starts, finding.end.line, finding.end.column);
+  const start = offsetOf(starts, line, column);
+  const end = last === undefined ? start : offsetOf(starts, last.line, last.column);
   if (
     start === undefined ||
     end === undefined ||
@@ -179,7 +182,7 @@ function withReplayUse(
 }
 
 function replayedFinding(
-  { finding, span }: Located,
+  { finding, span }: Pick<Located, 'finding' | 'span'>,
   { naming, place }: { readonly naming: ReplayNaming; readonly place: Place },
 ): LintMessage {
   const message = withoutSentinelHint(finding.message);
@@ -190,6 +193,19 @@ function replayedFinding(
     severity: 2,
     ...place(span),
   };
+}
+
+function intervalsOf({ file }: StagedSource, body: string): readonly DisableInterval[] {
+  return hasDirectives(body) ? disableIntervals(body, file) : [];
+}
+
+/** The unused-directive reports oxlint gives a file on which no rule of a pass finds anything. */
+export function reportsOfNoUse(source: StagedSource): LintMessage[] {
+  const intervals = intervalsOf(source, bodyOf(source.text));
+  const reports = directiveChunks(intervals).flatMap((chunk) =>
+    unusedDirectives(intervals, chunk, new Set()),
+  );
+  return firstPerKey(unusedMessages(reports, positioned(source)), positionKey, new Set());
 }
 
 /**
@@ -214,13 +230,16 @@ export function replayedMessages(
   const starts = lineStarts(body);
   const place = positioned(source);
   const toBytes = byteOffsets(source);
-  const intervals = hasDirectives(body) ? disableIntervals(body, source.file) : [];
+  const intervals = intervalsOf(source, body);
   const located = rows.flatMap((finding): Located[] => {
     const span = spanOf(finding, starts, body.length);
-    return span === undefined ? [] : [{ finding, span }];
+    const silencedOver = spanOf(finding.silencedOver ?? finding, starts, body.length);
+    return span === undefined || silencedOver === undefined
+      ? []
+      : [{ finding, span, silencedOver }];
   });
-  const suppressions = located.map(({ finding, span }) =>
-    suppressing(intervals, { ruleName: naming.oxlintName(finding.rule), span }),
+  const suppressions = located.map(({ finding, silencedOver }) =>
+    suppressing(intervals, { ruleName: naming.oxlintName(finding.rule), span: silencedOver }),
   );
   const used = new Set(suppressions.flat());
   const kept = firstPerKey(

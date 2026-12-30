@@ -72,20 +72,30 @@ export function comparisonKey(
   moves: BaseMoves = NO_MOVES,
 ): string {
   const normalizedPath = normalizeGitPath(finding.path);
+  const cycle = parseCycleIdentity(finding.identity);
+  if (moves === NO_MOVES && cycle === undefined) {
+    return keyText(finding, sortedPair({ path: normalizedPath, identity: finding.identity }));
+  }
   const movedPath = moves.files.get(normalizedPath) ?? movedFolder(normalizedPath, moves);
   const packages = packagesOf(normalizedPath, movedPath, moves);
   const names = { moves, packages, own: moves.bare.get(normalizedPath) };
-  const cycle = parseCycleIdentity(finding.identity);
   const canonical =
     cycle === undefined
       ? sortedPair(movedCanonical(finding, { names, normalizedPath, movedPath }))
       : remapCycle(cycle, moves);
   const symbol = remapNames(remapIdentityPaths(finding.symbol ?? '', moves), names);
+  return keyText({ ...finding, symbol }, canonical);
+}
+
+function keyText(
+  finding: Pick<TrackedFinding, 'tool' | 'rule' | 'classification' | 'symbol' | 'metric'>,
+  canonical: Canonical,
+): string {
   return JSON.stringify([
     finding.tool,
     finding.rule,
     canonical.path,
-    symbol,
+    finding.symbol ?? '',
     canonical.identity,
     finding.classification,
     finding.metric?.name ?? '',

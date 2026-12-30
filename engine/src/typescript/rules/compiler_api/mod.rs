@@ -122,7 +122,7 @@ pub fn check(context: &mut Context) {
         scopes,
     };
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(name) = call.node("callee").and_then(|callee| api_name(&lookup, callee, call)) else {
             continue;
         };

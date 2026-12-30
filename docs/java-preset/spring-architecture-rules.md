@@ -9,9 +9,9 @@ separate from the project's own `*ArchTest` classes of slice 4 and need nothing 
 the init script's `nitpickerSpringArch` task runs them on nitpicker's Rust engine (`spring-arch`), which reads
 the compiled main and test classes and the compile class path without a JVM. The rules were written first as
 ArchUnit classes in [`engine/parity/spring-arch/archunit/`](../../engine/parity/spring-arch/archunit/), which stay as the
-reference the engine is compared with. When the engine is off, missing, cannot read the JDK or fails, the rules do
+reference the engine is compared with. When the engine is off, cannot read the JDK or fails, the rules do
 not run: the report stays empty and the run says so in one notice (see
-[troubleshooting](../troubleshooting.md#a-step-did-not-run-because-the-engine-is-off-missing-or-failed)). The report is `build/nitpicker/spring-arch.json`
+[troubleshooting](../troubleshooting.md#a-step-did-not-run-because-the-engine-is-off-or-failed)). The report is `build/nitpicker/spring-arch.json`
 (format in [internals/presets/java.md](../internals/presets/java.md)); the manifest then says `springArch: true`, and a
 manifest that says so without the report is a tool error. Maven builds run these rules too (see
 [Maven builds](maven-builds.md)) and write the report to `target/nitpicker/spring-arch.json`.

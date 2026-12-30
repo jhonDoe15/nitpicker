@@ -55,7 +55,9 @@ function splits(value: unknown): boolean {
     if (current.depth < MAX_SPLIT_DEPTH) {
       appendAll(
         pending,
-        childrenOf(current.value).map((item) => ({ value: item, depth: current.depth + 1 })),
+        childrenOf(current.value)
+          .filter((item) => typeof item === 'object')
+          .map((item) => ({ value: item, depth: current.depth + 1 })),
       );
     }
   }
@@ -145,15 +147,44 @@ export function prettyJsonPieces(value: unknown): Iterable<string> {
   return flattened(prettyValue(value, ''), prettyChild);
 }
 
-export function* prettyJsonItems(items: Iterable<unknown>): Generator<string> {
-  let count = 0;
-  yield '[';
-  for (const item of items) {
-    yield `${count === 0 ? '' : ','}\n${INDENT}`;
-    yield* flattened(prettyValue(item, INDENT), prettyChild);
-    count += 1;
+function* itemsText(batch: readonly unknown[]): Generator<string> {
+  if (batch.length > 0) {
+    yield JSON.stringify(batch, undefined, INDENT).slice('['.length, -'\n]'.length);
   }
-  yield count === 0 ? ']' : '\n]';
+}
+
+function* splitItemText(item: unknown): Generator<string> {
+  yield `\n${INDENT}`;
+  yield* flattened(prettyValue(item, INDENT), prettyChild);
+}
+
+function* prettyItemGroups(items: Iterable<unknown>): Generator<Iterable<string>> {
+  let batch: unknown[] = [];
+  for (const item of items) {
+    if (splits(item)) {
+      yield itemsText(batch);
+      yield splitItemText(item);
+      batch = [];
+    } else if (batch.push(item) === SPLIT_ITEMS) {
+      yield itemsText(batch);
+      batch = [];
+    }
+  }
+  yield itemsText(batch);
+}
+
+export function* prettyJsonItems(items: Iterable<unknown>): Generator<string> {
+  let isEmpty = true;
+  yield '[';
+  for (const group of prettyItemGroups(items)) {
+    let isFirst = true;
+    for (const piece of group) {
+      yield isFirst && !isEmpty ? `,${piece}` : piece;
+      isFirst = false;
+      isEmpty = false;
+    }
+  }
+  yield isEmpty ? ']' : '\n]';
 }
 
 export function writePieces(pieces: Iterable<string>, write: (text: string) => void): void {

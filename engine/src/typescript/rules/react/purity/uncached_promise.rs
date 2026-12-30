@@ -79,7 +79,7 @@ pub fn check(context: &mut Context) {
         filename: context.file.path,
     };
     let directive = has_client_directive(view.program());
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some(argument) = node.list("arguments").first().copied().flatten() else {
             continue;
         };

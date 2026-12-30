@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../../../../../../shared/filesystem.mts';
+import { readOnce } from '../../../../../../shared/values/caching/frozen-reads.mts';
 
 type ManifestObject = Readonly<Record<string, unknown>>;
 export type Manifest =
@@ -57,15 +58,17 @@ export function isUnpublishedScript(manifest: Manifest, filename: string): boole
   return inPackage.split(path.sep).join('/').startsWith(SCRIPTS_FOLDER);
 }
 
-export function nearestManifest(directory: string): Manifest | undefined {
+export const nearestManifest = readOnce((directory: string): Manifest | undefined => {
   for (const current of ancestorDirectories(directory)) {
-    const manifest = manifestAt(current);
+    const manifest = manifestIn(current);
     if (manifest !== undefined) {
       return manifest;
     }
   }
   return undefined;
-}
+});
+
+const manifestIn = readOnce(manifestAt);
 
 function manifestAt(directory: string): Manifest | undefined {
   const file = path.join(directory, 'package.json');

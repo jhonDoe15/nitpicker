@@ -186,6 +186,18 @@ describe('workspace packages', () => {
     expect(resolved(root, 'installed-tool')).toEqual({ kind: 'package', name: 'installed-tool' });
     expect(resolved(root, 'typed-tool')).toEqual({ kind: 'package', name: 'typed-tool' });
   });
+
+  it('adds the source path of a package that names itself', () => {
+    const self = project({
+      ...SOURCES,
+      'package.json': JSON.stringify({ name: 'self', exports: { '.': './src/shared/index.ts' } }),
+    });
+    expect(resolved(self, 'self')).toEqual({
+      kind: 'package',
+      name: 'self',
+      path: 'src/shared/index.ts',
+    });
+  });
 });
 
 describe('bundler aliases', () => {

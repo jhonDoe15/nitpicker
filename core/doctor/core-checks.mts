@@ -7,7 +7,10 @@ import { resolveBase } from '../diff/git/repository/base-ref.mts';
 import { resolveComparison } from '../diff/git/repository/git.mts';
 import { runGit } from '../diff/git/repository/command.mts';
 import { applyDisable } from '../configuration/config.mts';
-import { assertEnvironmentSettings } from '../configuration/environment/environment-settings.mts';
+import {
+  assertEnvironmentSettings,
+  shipsEngine,
+} from '../configuration/environment/environment-settings.mts';
 import { misnamedConfigNotes } from '../configuration/environment/misnamed-config.mts';
 import { presetAnalyzers } from '../configuration/preset-analyzers.mts';
 import { assertProjectPeers } from '../init/preflight/project-peers.mts';
@@ -64,11 +67,14 @@ function engineCheck({ environment, engineHost }: DoctorProject): DoctorCheck {
       if (chosen && chosen !== 'off') {
         return { status: 'problem', found: `${chosen} is not a file` };
       }
-      const why =
-        chosen === 'off'
-          ? `turned off by ${ENGINE_VARIABLE}`
-          : `no binary for ${process.platform}-${process.arch}`;
-      return { status: SKIPPED, found: `${why}; the rules that run on the engine do not run` };
+      if (chosen === 'off') {
+        const found = `turned off by ${ENGINE_VARIABLE}; the rules that run on the engine do not run`;
+        return { status: SKIPPED, found };
+      }
+      const { platform, arch } = engineHost ?? process;
+      const place = shipsEngine({ platform, arch }) ? 'without it' : 'there';
+      const found = `no binary for ${platform}-${arch}; nitpicker does not run ${place}`;
+      return { status: 'problem', found };
     }
     return whenStarts(engine, ok(engine));
   });

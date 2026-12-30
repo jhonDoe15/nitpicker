@@ -8,7 +8,6 @@ import { securityFactsFor, securityRules } from './security-facts.mts';
 
 const projectWith = tempProjects('nitpicker-security-facts-');
 
-const production = (file: string) => defaultResolvedLayout.isSourceFile(file);
 const manifest = (dependencies: Readonly<Record<string, string>>) => ({
   'package.json': { dependencies },
 });
@@ -30,8 +29,11 @@ function secretRuleIds(filename: string, code: string) {
 describe('security facts', () => {
   it.each(['vue', 'svelte', 'preact', 'solid-js', '@angular/core', 'react'])(
     'checks fetch only in the server code of a %s project',
-    (name) => {
-      const facts = securityFactsFor(projectWith(manifest({ [name]: '1.0.0' })), production);
+    async (name) => {
+      const facts = await securityFactsFor(
+        projectWith(manifest({ [name]: '1.0.0' })),
+        defaultResolvedLayout,
+      );
 
       expect(facts.browser).toBe(true);
       const timeoutRule = fieldOf(
@@ -42,8 +44,11 @@ describe('security facts', () => {
     },
   );
 
-  it('checks fetch in a server project', () => {
-    const facts = securityFactsFor(projectWith(manifest({ express: '4.0.0' })), production);
+  it('checks fetch in a server project', async () => {
+    const facts = await securityFactsFor(
+      projectWith(manifest({ express: '4.0.0' })),
+      defaultResolvedLayout,
+    );
 
     expect(facts.browser).toBe(false);
     expect(
@@ -53,13 +58,16 @@ describe('security facts', () => {
     ).toEqual(['nitpicker/require-http-timeout']);
   });
 
-  it('reads the installed js-yaml and node-fetch majors and the tagged-template library', () => {
+  it('reads the installed js-yaml and node-fetch majors and the tagged-template library', async () => {
     const root = projectWith({
       ...manifest({ 'js-yaml': '^4.1.0', 'node-fetch': '^3.0.0', 'drizzle-orm': '0.30.0' }),
       'node_modules/js-yaml/package.json': { version: '3.14.1' },
     });
 
-    const { yamlMajor, nodeFetchTimeout, sqlLibrary } = securityFactsFor(root, production);
+    const { yamlMajor, nodeFetchTimeout, sqlLibrary } = await securityFactsFor(
+      root,
+      defaultResolvedLayout,
+    );
 
     expect({ yamlMajor, nodeFetchTimeout, sqlLibrary }).toEqual({
       yamlMajor: 3,
@@ -68,13 +76,16 @@ describe('security facts', () => {
     });
   });
 
-  it('accepts the node-fetch 2 timeout option', () => {
-    const facts = securityFactsFor(projectWith(manifest({ 'node-fetch': '^2.6.7' })), production);
+  it('accepts the node-fetch 2 timeout option', async () => {
+    const facts = await securityFactsFor(
+      projectWith(manifest({ 'node-fetch': '^2.6.7' })),
+      defaultResolvedLayout,
+    );
 
     expect(facts.nodeFetchTimeout).toBe(true);
   });
 
-  it('finds a timeout set once for the whole project in a production module', () => {
+  it('finds a timeout set once for the whole project in a production module', async () => {
     const root = projectWith({
       ...manifest({ axios: '1.0.0', undici: '6.0.0' }),
       'src/http-defaults.ts': 'import axios from "axios";\naxios.defaults.timeout = 10_000;\n',
@@ -82,16 +93,19 @@ describe('security facts', () => {
         'import { Agent, setGlobalDispatcher } from "undici";\nsetGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }));\n',
     });
 
-    expect(securityFactsFor(root, production).httpDefaults).toEqual(['axios', 'fetch']);
+    expect((await securityFactsFor(root, defaultResolvedLayout)).httpDefaults).toEqual([
+      'axios',
+      'fetch',
+    ]);
   });
 
-  it('finds the default of an axios instance loaded with require', () => {
+  it('finds the default of an axios instance loaded with require', async () => {
     const root = projectWith({
       ...manifest({ axios: '1.0.0' }),
       'src/http.js': "const http = require('axios');\nhttp.defaults.timeout = 5_000;\n",
     });
 
-    expect(securityFactsFor(root, production).httpDefaults).toEqual(['axios']);
+    expect((await securityFactsFor(root, defaultResolvedLayout)).httpDefaults).toEqual(['axios']);
   });
 
   it('passes the SQL library and the YAML major to their rules', () => {
@@ -106,7 +120,19 @@ describe('security facts', () => {
     ]);
   });
 
-  it('ignores a zero timeout, other objects and test files', () => {
+  it('looks in every source root, whatever its name, and nowhere else', async () => {
+    const text = 'import axios from "axios";\naxios.defaults.timeout = 5;\n';
+    const root = projectWith({ ...manifest({}), 'app/[lang]/deep/http.ts': text });
+    const facts = await Promise.all(
+      [['app/[lang]'], ['.'], ['app/l', 'src']].map((sourceRoots) =>
+        securityFactsFor(root, { sourceRoots, isSourceFile: () => true }),
+      ),
+    );
+
+    expect(facts.map(({ httpDefaults }) => httpDefaults)).toEqual([['axios'], ['axios'], []]);
+  });
+
+  it('ignores a zero timeout, other objects and test files', async () => {
     const root = projectWith({
       ...manifest({ axios: '1.0.0' }),
       'src/zero.ts': 'import axios from "axios";\naxios.defaults.timeout = 0;\n',
@@ -114,7 +140,7 @@ describe('security facts', () => {
       'src/setup.test.ts': 'import axios from "axios";\naxios.defaults.timeout = 5;\n',
     });
 
-    expect(securityFactsFor(root, production).httpDefaults).toEqual([]);
+    expect((await securityFactsFor(root, defaultResolvedLayout)).httpDefaults).toEqual([]);
   });
 });
 

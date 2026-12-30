@@ -138,7 +138,7 @@ pub fn check(context: &mut Context) {
     };
     let facts = Facts { scopes, types };
     let mut found = Vec::new();
-    for spread in view.nodes().filter(|node| node.is("SpreadElement")) {
+    for spread in view.of_kind("SpreadElement") {
         let hit = spread
             .node("argument")
             .is_some_and(|argument| facts.is_sink_argument(spread) && facts.may_be_long(argument));

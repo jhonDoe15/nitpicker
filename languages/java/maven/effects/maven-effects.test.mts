@@ -238,7 +238,7 @@ describe('startMavenEffects', () => {
     })();
 
     expect(unavailableOf(path.join(module.basedir, 'target', 'nitpicker', 'effects.json'))).toBe(
-      'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
+      'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off)',
     );
   });
 });

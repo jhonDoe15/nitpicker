@@ -16,6 +16,8 @@ rules of a module to the engine and leaves PMD the rules it implements in Java (
   `Options::language`, parsed and read back by that language (Java's in `src/java/settings.rs`). `tree/` is the
   syntax tree of the Java and Rust checks, `memory/` the memory functions of the Linux binaries (see "Speed rules
   for engine code").
+- `src/project/`: what a runner needs in every language: nitpicker's globs, exceptions, identities and the report rows.
+  `src/typescript/runner/` adds the policy, layout and files of a TypeScript project.
 - `src/near/`: the near-duplicate search, and the units every language hands it (`src/near/units/`, see
   "Near-duplicate units").
 - `src/java/`: Java checks on the syntax tree (a set of Checkstyle checks, facts, metrics).
@@ -153,7 +155,8 @@ checked against both commands' output by `tests/report_schema.rs`): `schemaVersi
 `command`, `findings` and `handBacks`, then the command's own fields (a Java run adds `language`, `files`, `lines`,
 `functions`, `duplicates`). A finding has the same keys in every language: `file`, `rule`, `line`, `column`,
 `endLine` and `endColumn` when the engine knows the end, `message` and an optional `data` object (Java: SpotBugs'
-`symbol`, `priority`, `arguments`; TypeScript: `conditions`, `fix`, `suggestions`). A rule id that starts with `_`
+`symbol`, `priority`, `arguments`; TypeScript: `conditions`, `fix`, `suggestions`,
+and `silencedOver`, the lines a disable directive must cover when they are not the finding's own). A rule id that starts with `_`
 is a note for the caller, not a finding. A hand-back names a file, the rules not checked there (`*` for all) and why:
 `unparsed` (the engine cannot read the file or a rule failed on it), `no-types` (the rules need the compiler's types)
 or `not-answered` (the tool the engine replaces runs these rules on this file).
@@ -562,7 +565,7 @@ gives no `no-types` hand-back.
 
 ## What runs on the engine, per tool
 
-With `NITPICKER_ENGINE=off`, or with no engine binary for the platform, nitpicker does not start the original Java
+With `NITPICKER_ENGINE=off` nitpicker does not start the original Java
 tools in the engine's place (#4501): PMD runs only the rules the engine never covers, CPD, the Spring architecture
 rules and the structure metrics write empty reports, Checkstyle runs only the project's own checks, and SpotBugs keeps
 the engine's detectors omitted. On TypeScript, the lint rules the engine would run are handed neither to the
@@ -658,7 +661,7 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   `NM_CLASS_NOT_EXCEPTION`, and the taint sink walk. The other families still read the whole compile class path
   (#3032). `tests/spotbugs_visible.rs` compares the three ways to run (no flag, flag listing
   the library, empty flag) with SpotBugs rows kept in `tests/expected/spotbugs-visible.json`.
-- When `NITPICKER_ENGINE=off`, when there is no engine binary for the platform, when the engine fails, or when the
+- When `NITPICKER_ENGINE=off`, when the engine fails, or when the
   JDK has neither a `jmods` folder nor a readable `lib/modules`, PMD runs only the rules the engine never covers and
   the run carries an engine notice for the rest.
 
@@ -754,8 +757,7 @@ the way javac prints them.
   `default`, a pattern, or an enum covered in full) and has no `continue` leaving it. A target that may or may not be the
   same symbol (`x` and `this.x`), an enum or selector the engine cannot resolve, and the file go back too. The check's
   simplify rewrite is off unless the project sets an option, which keeps the check on Error Prone.
-- Error Prone runs every check, as before, when `NITPICKER_ENGINE=off`, when there is no engine binary for
-  the platform or when the JDK has neither a `jmods` folder nor a readable `lib/modules`. When Error Prone is
+- Error Prone runs every check, as before, when `NITPICKER_ENGINE=off` or when the JDK has neither a `jmods` folder nor a readable `lib/modules`. When Error Prone is
   skipped for a module, the engine's findings for it are not reported either.
 
 Measured times with the engine on and off are in `docs/java-preset/error-prone-and-nullaway.md`, "When Error Prone
@@ -776,7 +778,7 @@ stays inside the group its first window falls in, so the order PMD visits them i
 - The engine leaves the module to CPD (exit status 3, the reason in `cpd-engine-log.txt`) when PMD would skip
   a file or report a lexical error in it, when a file is not UTF-8, when a source folder holds a symbolic
   link, and when two source folders reach the same file. `cpd-engine-log.txt` says which of the two wrote the report.
-- When `NITPICKER_ENGINE=off`, when there is no engine binary for the platform, or when the engine fails or writes
+- When `NITPICKER_ENGINE=off`, or when the engine fails or writes
   no report, CPD does not start: the step writes an empty `cpd.xml` and an engine notice.
 
 Every token of every Java file of Apache Kafka (6,321 files), Keycloak (8,730) and mall (524) is the same as
@@ -788,7 +790,7 @@ instead of 13.4 s on Kafka, 2.8 s instead of 10.3 s on Keycloak, 1.3 s instead o
 `nitpicker-engine java-class-edges --out <file> <class folder>...` writes the lines `jdeps -verbose:class
 -filter:none` prints for the folders (`   <from> -> <to>   classes`), which the coupling, stability-direction and
 test-runtime rules read from `jdeps.txt` and `jdeps-test.txt`. Both builds ask it first and run jdeps only when the
-engine is off, has no binary, hands a class file back (exit status 3) or fails; the Gradle task then no longer copies
+engine is off, hands a class file back (exit status 3) or fails; the Gradle task then no longer copies
 the class files into a staging folder. The edges are the ones JDK 21's jdeps finds, pinned by running both on
 17,000 classes of six JDK modules (226,773 edges, no difference): every `Class` entry of the constant pool,
 the descriptor of every field, method and `NameAndType` entry, `Signature` attributes (the bounds of a class's type
@@ -956,8 +958,10 @@ x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating,
   release or by hand, checks that the linked binary uses the replacements.
 - The binaries of the npm package are compiled twice (`engine-binaries.yml`): the first build records which code is busy
   while `scripts/release/engine-recording/` runs it over files of this repository, and the second is arranged by that
-  recording. The container images have a build of their own without one. A new command or rule family that takes long
-  belongs in the list of calls there. Functions that never ran are left out of the recording (`--sparse`), so they are
+  recording. The container images have a build of their own without one. The recording also runs this repository's own
+  check (`node core/cli.mts --all --quick --no-cache`), so every command that a run on a TypeScript project starts is in
+  it, and stops when that run has a tool error. A command or rule family for another language that takes long belongs in
+  the list of calls there. Functions that never ran are left out of the recording (`--sparse`), so they are
   compiled as before. With them in it, the compiler takes them for unused, and `cpd` got 15% slower. A recording fits only
   the same target and Cargo profile: Cargo puts a hash of both into every function name, and the compiler ignores names
   it does not know without a word. A local build has no recording, so compare two local builds with each other, never
@@ -1264,11 +1268,14 @@ interpreter takes 0.43 s wall and 1.2 s CPU on 4 cores, 49 MB peak (`bytecode-du
 ## TypeScript structure and reuse facts
 
 The TypeScript structure analyzer asks the engine for the function and class metrics (`typescript-structure`) and
-for the definitions, imports, exports and near-duplicate units the reuse rules read (`typescript-reuse`). Imported
-names in the units keep their module specifier; nitpicker resolves them to modules afterwards. A file the engine
+for the definitions, imports and exports the reuse rules read (`typescript-reuse --compact`, or `--without-units` when a
+baseline is compared). nitpicker resolves
+the imported names to modules, and `typescript-functions` then reads and searches the functions with those names
+(docs/internals/engine/typescript.md). Without the flag, `typescript-reuse` also writes the near-duplicate units, whose
+imported names keep their module specifier. A file the engine
 cannot read the way the TypeScript compiler does is handed back, and nitpicker reads that file, and any file
 whose path holds a tab or a line break, with the JavaScript analyzer. When the engine is off (`NITPICKER_ENGINE=off` or
-`NITPICKER_STRUCTURE_ENGINE=off`), missing or fails, the structure analyzer reads no file and reports an engine notice
+`NITPICKER_STRUCTURE_ENGINE=off`) or fails, the structure analyzer reads no file and reports an engine notice
 instead (docs/internals/presets/java.md, Engine notices); `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is
 missing or stops.
 
@@ -1285,8 +1292,13 @@ The dead-code check asks `typescript-knip-report --dir <package> --config <knip 
 of a package, one per config, from a port of the parts of knip it uses. The answer is
 `{"reports": [{"issues": [...]}], "handBack": null}`, or `{"handBack": [reasons]}` when one config needs something the
 port does not read exactly as knip does; knip then answers all of them, as it does when the engine is off
-(`NITPICKER_ENGINE=off` or `NITPICKER_DEAD_CODE_ENGINE=off`), missing or fails. `NITPICKER_DEAD_CODE_ENGINE=required` fails
+(`NITPICKER_ENGINE=off` or `NITPICKER_DEAD_CODE_ENGINE=off`) or fails. `NITPICKER_DEAD_CODE_ENGINE=required` fails
 instead when the engine is missing or fails.
+
+`--loaded <file>`, with one `--config`, holds what `typescript-loaded-folders` found as `[{"by": <file>, "entries":
+[globs]}]`. The files of every loader that the report does not list as unused become entries, and the report is made
+again until no further loader is used. The answer adds `"loaded": [by]`, the loaders that count. The rounds, and the
+configs of one call, share what they read: the listing of each folder and the imports and exports of each file.
 
 ## Near-duplicate units (`src/near/units/`)
 
@@ -1398,6 +1410,11 @@ one loaded project. `--compiler` takes TypeScript 7's `tsc` or tsrs, a Rust port
 the TypeScript version its tables were generated from (`src/typescript/types/compiler.rs`), and reads tsrs's
 `Version 7.1.1-rc (tsrs ...)` line as the TypeScript version it pins.
 
+The engine links the release of tsrs that nitpicker installs. When `--compiler` is a binary of exactly that release, the
+engine asks the linked checker in its own process (`src/typescript/types/linked.rs`): the same questions and answers, with
+no second process and no pipe. The binary is then only started for its version, and gives the folder of the library
+files. Any other compiler, such as `tsc` or another release of tsrs, is asked over the pipe.
+
 ```
 nitpicker-engine typescript-typed --compiler <tsc of TypeScript 7> --project <tsconfig.json> --checks <name,name>
     [--input <check>=<json file>] [--all-reads] [--out <file>] [--server <address>]
@@ -1419,7 +1436,8 @@ several packages' programs hold is parsed once when their calls run one after an
 --server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
 alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, or on which an untyped rule asked for a type, and gets
 their findings back in the answer, so it starts no compiler of its own. It sends each distinct list of file settings
-once (`settings`), and each file names its list by index. A lint call with custom rules always runs alone. The diff
+once (`settings`), and each file names its list by index. A lint call with custom rules always runs alone. The list
+of `--files` is shortened the same way: a column `#<n>` stands for line n, from 0, of the file named by `--settings`. The diff
 type check sends the server a `{"command": "typescript-typecheck", "args": ["--compiler", <tsc>, "--project",
 <tsconfig>, "--scoped", <tsconfig>]}` line (`--scoped` optional); the server opens the tsconfig, answers with the
 compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles`, and the program's and the scoped
@@ -1471,8 +1489,21 @@ cores idle. Each loads the whole project, then takes the next 32 files of the li
 the same for any `n`. One that does not open leaves its files to the others. When a compiler stops part way, the file it
 was on and the rest of its 32 get a `no-types` hand-back; the other compilers lint what is left, and when there is none, those
 files get it too. nitpicker asks for one per 500 files, at most `NITPICKER_MAX_PARALLEL`, and only as many as fit
-in the memory the lint step was admitted with, at 1,536 MB each, plus what is free in the run's memory ledger
+in the memory the lint step was admitted with, plus what is free in the run's memory ledger. A further one counts as
+400 MB with the linked checker, whose sessions share the parsed files, and as 1,536 MB with any other compiler
 (`languages/typescript/adapters/oxlint/run/typed-sessions/`).
+
+`--type-check <job> --type-check-out <file>` gives such a call a `typescript-typecheck` job, the line that
+`typescript-typed-serve` takes, and the file for the answer that it would give (`src/typescript/rules/typed/type_check/`).
+Types are what a type check and the rules both cost, so each compiler first checks its share of the files, every n-th run
+of 32, and then lints on the checker that holds the answers. The order matters: a rule's question can meet an error
+first, and the check would no longer report it in its place. The check's config usually opens more files than the lint's.
+One more compiler opens it, checks the files that only it holds, unless the job's `--scoped` config leaves them out, and
+says whether the shared files mean the same in both programs: the options are equal, the lint's files are all there in
+the same order, and no added file reaches others with globals, an augmentation, a module pattern or an ambient module
+that the lint's files import. When they do not, or the linked checker is not the one that opened them, the
+check runs in its own program in the same process, and stderr says why. A check that breaks off gives an answer with
+status 1 and the reason; its compiler opens the project again for the rules.
 
 The served calls run at once. `typescript-typed-serve` reads one job line after another, each with an `id` the run's
 server adds, runs each on a thread of its own and writes each answer with the same `id` when it is done. A compiler
@@ -1514,8 +1545,8 @@ are never shared.
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
 TypeScript 7 removed such as `baseUrl` or `moduleResolution: node10`): nitpicker then runs the check with the
-JavaScript compiler in its own process. When the engine is off (`NITPICKER_ENGINE=off` or `NITPICKER_TYPED_ENGINE=off`),
-missing or stops in any other way, the checks report nothing and an engine notice instead (docs/internals/presets/java.md, Engine
+JavaScript compiler in its own process. When the engine is off (`NITPICKER_ENGINE=off` or `NITPICKER_TYPED_ENGINE=off`)
+or stops in any other way, the checks report nothing and an engine notice instead (docs/internals/presets/java.md, Engine
 notices); `NITPICKER_TYPED_ENGINE=required` fails instead when the engine or the compiler is missing or the engine stops
 in any other way.
 
@@ -2188,7 +2219,7 @@ about 2,270 of 5,970 CPU seconds (38%) for 541 of 1,505 findings, most of them `
 `IMPROPER_UNICODE` after #4498. `NITPICKER_SPOTBUGS_JVM=1` (any non-blank value) keeps SpotBugs running beside the
 engine for those detectors, as before. A module outside the engine's plan (Kotlin, annotation processors other than
 Lombok, project SpotBugs settings, no classes of `compileJava`, Java files another language's compiler compiled)
-still runs SpotBugs, with a run note that says why, and so does a module the engine hands back; an engine that is off, missing or fails leaves a notice and starts no SpotBugs (#4501). A Lombok module runs fewer patterns on the
+still runs SpotBugs, with a run note that says why, and so does a module the engine hands back; an engine that is off or fails leaves a notice and starts no SpotBugs (#4501). A Lombok module runs fewer patterns on the
 engine, so by default it loses the ones the engine leaves to SpotBugs there too.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module outside the engine's plan, or one the engine hands back, still starts SpotBugs; an engine failure leaves a notice instead (#4501). The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in

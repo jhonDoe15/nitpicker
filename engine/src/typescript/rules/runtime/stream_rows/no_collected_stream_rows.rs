@@ -189,10 +189,7 @@ pub fn check(context: &mut Context) {
         source: context.file.text,
     };
     let mut found = Vec::new();
-    for lp in view
-        .nodes()
-        .filter(|node| node.is("ForOfStatement") && node.flag("await"))
-    {
+    for lp in view.of_kind("ForOfStatement").filter(|node| node.flag("await")) {
         let (Some(right), Some(body)) = (lp.node("right"), lp.node("body")) else {
             continue;
         };

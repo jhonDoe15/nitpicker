@@ -132,15 +132,14 @@ function translatedPath(configPath: string): string {
   return path.join(path.dirname(configPath), name);
 }
 
-export function withTypescript7Config<T>(
-  configPath: string,
-  run: (project: string) => T,
-  translated = translatedPath(configPath),
-): T {
+type TranslatedConfig = { readonly project: string; readonly remove: () => void };
+
+function translatedConfig(configPath: string, translated: string): TranslatedConfig {
+  const untouched = { project: configPath, remove: () => undefined };
   const ts = typescriptApi();
   const overrides = typescript7Overrides(configPath);
   if (overrides === undefined) {
-    return run(configPath);
+    return untouched;
   }
   const read = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
   const written = writeTranslated(
@@ -155,11 +154,38 @@ export function withTypescript7Config<T>(
     }),
   );
   if (written.kind === 'unwritable') {
-    return run(configPath);
+    return untouched;
   }
+  return {
+    project: translated,
+    remove: () => {
+      rmSync(translated, { force: true });
+    },
+  };
+}
+
+export function withTypescript7Config<T>(
+  configPath: string,
+  run: (project: string) => T,
+  translated = translatedPath(configPath),
+): T {
+  const { project, remove } = translatedConfig(configPath, translated);
   try {
-    return run(translated);
+    return run(project);
   } finally {
-    rmSync(translated, { force: true });
+    remove();
+  }
+}
+
+/** `withTypescript7Config` for a run that is still reading the config when it returns. */
+export async function withTypescript7Project<T>(
+  configPath: string,
+  run: (project: string) => Promise<T>,
+): Promise<T> {
+  const { project, remove } = translatedConfig(configPath, translatedPath(configPath));
+  try {
+    return await run(project);
+  } finally {
+    remove();
   }
 }

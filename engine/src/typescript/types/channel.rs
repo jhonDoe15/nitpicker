@@ -1,4 +1,6 @@
-//! The pipe to the API server: MessagePack tuples `[kind, method, payload]` with a JSON or binary payload.
+//! The way to the API server. The release of tsrs that is linked into the engine answers in this process; any other
+//! compiler answers over a pipe: MessagePack tuples `[kind, method, payload]` with a JSON or binary payload.
+use super::linked::Linked;
 use super::silence::{self, Watch};
 use std::collections::HashMap;
 use std::io::{BufReader, BufWriter, Read, Write};
@@ -8,8 +10,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const REQUEST: u8 = 1;
-const RESPONSE: u8 = 4;
-const ERROR: u8 = 5;
+pub(super) const RESPONSE: u8 = 4;
+pub(super) const ERROR: u8 = 5;
 const GOGC_NAME: &str = "GOGC";
 const GOGC_DEFAULT: &str = "50";
 
@@ -33,9 +35,15 @@ struct Pipe {
     watch: Watch,
 }
 
+enum Link {
+    Pipe(Pipe),
+    Linked(Linked),
+    /// There is no server: every question fails.
+    Absent,
+}
+
 pub struct Channel {
-    /// None when there is no server: every question then fails.
-    pipe: Option<Pipe>,
+    link: Link,
     pub requests: u64,
     /// Exchanges the engine waited on: a batch of questions written together counts once.
     pub round_trips: u64,
@@ -73,7 +81,7 @@ impl Channel {
         let output = BufReader::with_capacity(1 << 16, child.stdout.take().expect("stdout"));
         let child = Arc::new(Mutex::new(child));
         let watch = Watch::over(Arc::clone(&child), silence_limit);
-        Ok(Channel::over(Some(Pipe {
+        Ok(Channel::over(Link::Pipe(Pipe {
             child,
             input,
             output,
@@ -81,14 +89,19 @@ impl Channel {
         })))
     }
 
-    /// A channel without a server, for rules that run where no types are known.
-    pub fn absent() -> Channel {
-        Channel::over(None)
+    /// The compiler linked into the engine, with the library files that lie beside this binary of the same release.
+    pub fn linked(executable: &Path, directory: &Path) -> std::io::Result<Channel> {
+        Linked::open(executable, directory).map(|linked| Channel::over(Link::Linked(linked)))
     }
 
-    fn over(pipe: Option<Pipe>) -> Channel {
+    /// A channel without a server, for rules that run where no types are known.
+    pub fn absent() -> Channel {
+        Channel::over(Link::Absent)
+    }
+
+    fn over(link: Link) -> Channel {
         Channel {
-            pipe,
+            link,
             requests: 0,
             round_trips: 0,
             sent: 0,
@@ -107,11 +120,14 @@ impl Channel {
     /// Whether the server still runs and every question so far got its answer, so it can take more.
     pub fn is_usable(&mut self) -> bool {
         !self.broken
-            && self.pipe.as_ref().is_some_and(|pipe| {
-                pipe.child
+            && match &self.link {
+                Link::Pipe(pipe) => pipe
+                    .child
                     .lock()
-                    .is_ok_and(|mut child| matches!(child.try_wait(), Ok(None)))
-            })
+                    .is_ok_and(|mut child| matches!(child.try_wait(), Ok(None))),
+                Link::Linked(_) => true,
+                Link::Absent => false,
+            }
     }
 
     pub fn request(&mut self, method: &str, payload: &[u8]) -> Result<Vec<u8>, String> {
@@ -173,6 +189,23 @@ impl Channel {
             .collect()
     }
 
+    /// The linked compiler, when that is what answers.
+    pub fn linked_compiler(&self) -> Option<&Linked> {
+        match &self.link {
+            Link::Linked(linked) => Some(linked),
+            _ => None,
+        }
+    }
+
+    /// Counts questions the linked compiler answered without a request.
+    pub fn answered_directly(&mut self, method: &str, questions: usize, started: Instant) {
+        let spent = started.elapsed();
+        self.requests += questions as u64;
+        self.round_trips += 1;
+        self.waited += spent;
+        self.tally(method, questions as u64, spent, 0);
+    }
+
     fn tally(&mut self, method: &str, questions: u64, waited: Duration, received: u64) {
         if !self.by_method.contains_key(method) {
             self.by_method.insert(method.to_string(), MethodTotals::default());
@@ -188,7 +221,11 @@ impl Channel {
     fn exchange(&mut self, method: &str, payload: &[u8]) -> std::io::Result<(u8, Vec<u8>)> {
         let Pipe {
             input, output, watch, ..
-        } = self.pipe.as_mut().ok_or_else(no_server)?;
+        } = match &mut self.link {
+            Link::Pipe(pipe) => pipe,
+            Link::Linked(linked) => return linked.answer(method, payload),
+            Link::Absent => return Err(no_server()),
+        };
         watch.heard();
         let answer = write_request(input, method, payload)
             .and_then(|()| input.flush())
@@ -202,7 +239,11 @@ impl Channel {
             input,
             output,
             watch,
-        } = self.pipe.as_mut().ok_or_else(no_server)?;
+        } = match &mut self.link {
+            Link::Pipe(pipe) => pipe,
+            Link::Linked(linked) => return payloads.iter().map(|payload| linked.answer(method, payload)).collect(),
+            Link::Absent => return Err(no_server()),
+        };
         watch.heard();
         let answers = std::thread::scope(|scope| {
             let writer = scope.spawn(move || -> std::io::Result<()> {
@@ -278,7 +319,9 @@ impl Drop for Channel {
                 let _ = writeln!(error, "compiler questions\t{line}");
             }
         }
-        if let Some(mut child) = self.pipe.as_ref().and_then(|pipe| pipe.child.lock().ok()) {
+        if let Link::Pipe(pipe) = &self.link
+            && let Ok(mut child) = pipe.child.lock()
+        {
             let _ = child.kill();
             let _ = child.wait();
         }

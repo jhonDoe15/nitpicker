@@ -1,3 +1,4 @@
+import { addToGroup } from '../../../lists/lists.mts';
 import path from 'node:path';
 import { FAMILY_RULE_IDS } from '../../../project-rules/families/family-rules.mts';
 import { hash } from '../../finding-parts.mts';
@@ -6,7 +7,9 @@ import { byText } from '../../../text-order/by-text.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type { ReuseDefinition, ReuseModule } from '../../facts/typed/reuse-module-types.mts';
 import type { FamilyFinding } from '../typed/family-types.mts';
-import { bagSimilarity, memberKeys, neutralTokens, ownWords, pathWords } from './member-keys.mts';
+import { familyBuckets } from './family-buckets.mts';
+import { memberReading, neutralBags, type MemberReading } from './member-bodies.mts';
+import { bagSimilarity, memberKeys, neutralToken, pathWords } from './member-keys.mts';
 
 const RULE = FAMILY_RULE_IDS.parallelModules;
 const MIN_MODULES = 3;
@@ -14,7 +17,12 @@ const MIN_PARTS = 4;
 const MIN_CODE_PARTS = 2;
 const MIN_CODE_TOKENS = 20;
 const MIN_CODE_SIMILARITY = 0.65;
-const MAX_BUCKET_MODULES = 64;
+const FAMILY_SIZE = {
+  modules: MIN_MODULES,
+  maxModules: 64,
+  parts: MIN_PARTS,
+  codeParts: MIN_CODE_PARTS,
+};
 const LISTED = 3;
 const ROUTE_SETTINGS = new Set([
   'dynamic',
@@ -73,27 +81,11 @@ function keyedMembers({ path: file, definitions }: ReuseModule): [string, Member
 }
 
 function buckets(modules: readonly ReuseModule[]): Map<string, Member[]> {
-  const grouped = Map.groupBy(modules.flatMap(keyedMembers), ([key]) => key);
-  return new Map([...grouped].map(([key, keyed]) => [key, keyed.map(([, member]) => member)]));
-}
-
-type Neutral = (member: Member, other: Member) => readonly string[];
-
-function neutralCache(): Neutral {
-  const known = new Map<Member, Map<string, readonly string[]>>();
-  return (member, other) => {
-    const own = ownWords(member.words, other.words);
-    const key = JSON.stringify([...own].sort(byText));
-    const byOwn = known.get(member) ?? new Map<string, readonly string[]>();
-    known.set(member, byOwn);
-    const cached = byOwn.get(key);
-    if (cached !== undefined) {
-      return cached;
-    }
-    const tokens = neutralTokens(member.definition.tokens, own);
-    byOwn.set(key, tokens);
-    return tokens;
-  };
+  const grouped = new Map<string, Member[]>();
+  for (const [key, member] of modules.flatMap(keyedMembers)) {
+    addToGroup(grouped, key, member);
+  }
+  return grouped;
 }
 
 function canMatch(left: Member, right: Member): boolean {
@@ -106,26 +98,37 @@ function canMatch(left: Member, right: Member): boolean {
   return left.folder !== right.folder && sized;
 }
 
-function isSame(left: Member, right: Member, neutral: Neutral): boolean {
-  if (!canMatch(left, right)) {
-    return false;
-  }
-  const leftTokens = neutral(left, right);
-  const rightTokens = neutral(right, left);
-  return left.group === 'code'
-    ? bagSimilarity(leftTokens, rightTokens) >= MIN_CODE_SIMILARITY
-    : leftTokens.join('\0') === rightTokens.join('\0');
+function hasSameTokens(left: Member, right: Member, { bodyOf, ownOf }: MemberReading): boolean {
+  const { words: leftOwn } = ownOf(left, right);
+  const { words: rightOwn } = ownOf(right, left);
+  const others = bodyOf(right.definition).tokens;
+  return bodyOf(left.definition).tokens.every((token, index) => {
+    const other = others[index];
+    return other !== undefined && neutralToken(token, leftOwn) === neutralToken(other, rightOwn);
+  });
+}
+
+function sameness(reading: MemberReading): (left: Member, right: Member) => boolean {
+  const bags = neutralBags(reading);
+  return (left, right) => {
+    if (!canMatch(left, right)) {
+      return false;
+    }
+    return left.group === 'code'
+      ? bagSimilarity(bags(left, right), bags(right, left)) >= MIN_CODE_SIMILARITY
+      : hasSameTokens(left, right, reading);
+  };
 }
 
 function component(
   start: Member,
-  linksOf: (member: Member) => readonly Member[],
-  seen: Set<Member>,
+  isLinked: (member: Member, other: Member) => boolean,
+  { members, seen }: { readonly members: readonly Member[]; readonly seen: Set<Member> },
 ): Member[] {
   const found = [start];
   seen.add(start);
   for (const member of found) {
-    const next = linksOf(member).filter((other) => !seen.has(other));
+    const next = members.filter((other) => !seen.has(other) && isLinked(member, other));
     for (const other of next) {
       seen.add(other);
       found.push(other);
@@ -134,20 +137,20 @@ function component(
   return found;
 }
 
-function components(members: readonly Member[], neutral: Neutral): Member[][] {
-  function linksOf(member: Member): Member[] {
-    return members.filter((other) => other !== member && isSame(member, other, neutral));
-  }
+function components(members: readonly Member[], reading: MemberReading): Member[][] {
+  const isLinked = sameness(reading);
   const seen = new Set<Member>();
-  return members.flatMap((member) => (seen.has(member) ? [] : [component(member, linksOf, seen)]));
+  return members.flatMap((member) =>
+    seen.has(member) ? [] : [component(member, isLinked, { members, seen })],
+  );
 }
 
-function bucketClusters(key: string, members: readonly Member[]): Cluster[] {
-  const modules = new Set(members.map(({ file }) => file));
-  if (modules.size < MIN_MODULES || modules.size > MAX_BUCKET_MODULES) {
-    return [];
-  }
-  return components(members, neutralCache())
+function bucketClusters(
+  key: string,
+  members: readonly Member[],
+  reading: MemberReading,
+): Cluster[] {
+  return components(members, reading)
     .map((clustered) => ({
       key,
       members: clustered,
@@ -238,7 +241,10 @@ export function parallelModuleFindings(
   finding: FamilyFinding,
 ): Finding[] {
   const sorted = modules.toSorted((left, right) => byText(left.path, right.path));
-  const clusters = [...buckets(sorted)].flatMap(([key, members]) => bucketClusters(key, members));
+  const reading = memberReading();
+  const clusters = familyBuckets(buckets(sorted), FAMILY_SIZE).flatMap(([key, members]) =>
+    bucketClusters(key, members, reading),
+  );
   const best = bestFamilies(families(clusters));
   return [...best]
     .sort(([left], [right]) => byText(left, right))

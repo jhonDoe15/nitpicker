@@ -1,5 +1,6 @@
 import { isBuiltin } from 'node:module';
 import path from 'node:path';
+import { memoized } from '../../../../../shared/values/caching/memoized.mts';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import type { ExtractedDependency } from '../engine-extract/engine-dependencies.mts';
 import type { engineAnswer, engineFile } from '../engine-extract/engine-hooks.mts';
@@ -28,6 +29,7 @@ export type Lookups = {
   readonly matches: PatternTest;
   readonly manifests: ManifestCache;
   readonly followable: ReadonlySet<unknown>;
+  readonly relative: (file: string) => string;
 };
 
 export type FileRequest = {
@@ -113,6 +115,10 @@ function baseDirectoryOf(request: FileRequest): string {
   return textOf(request.cruiseOptions['baseDir']);
 }
 
+export function relativeTo(baseDirectory: string): Lookups['relative'] {
+  return memoized((file) => path.relative(baseDirectory, file).replaceAll(path.sep, '/'));
+}
+
 function engineResolution(name: string, request: FileRequest, fileDirectory: string) {
   const base: Resolution = {
     resolved: name,
@@ -138,9 +144,7 @@ function engineResolution(name: string, request: FileRequest, fileDirectory: str
     return retried ? undefined : { ...base, couldNotResolve: true };
   }
 
-  const resolved = path
-    .relative(baseDirectoryOf(request), answer.resolved)
-    .replaceAll(path.sep, '/');
+  const resolved = request.lookups.relative(answer.resolved);
 
   return {
     ...base,
@@ -288,5 +292,7 @@ export function engineDependencies(request: FileRequest): Dependency[] | undefin
       };
     })
     .filter((dependency) => kept(dependency['resolved'], request))
-    .sort((left, right) => uniqueKey(left).localeCompare(uniqueKey(right)));
+    .map((dependency) => ({ dependency, key: uniqueKey(dependency) }))
+    .sort((left, right) => left.key.localeCompare(right.key))
+    .map(({ dependency }) => dependency);
 }

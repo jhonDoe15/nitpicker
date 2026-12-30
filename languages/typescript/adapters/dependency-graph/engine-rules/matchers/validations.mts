@@ -1,5 +1,6 @@
+import { memoized } from '../../../../../../shared/values/caching/memoized.mts';
 import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
-import { matchesDependencyRule } from './dependency-matchers.mts';
+import { matchesDependencyRule, sourceMatchOf } from './dependency-matchers.mts';
 import {
   type Fields,
   type Patterns,
@@ -23,10 +24,16 @@ export type RuleSet = Fields & {
 
 type Found = { readonly severity: unknown; readonly name: unknown };
 
-type Matcher = {
-  readonly isInteresting: (rule: Rule) => boolean;
-  readonly match: (rule: Rule) => boolean;
+type Rules = {
+  readonly allowed: readonly Rule[];
+  readonly allowedSeverity: unknown;
+  readonly forbidden: readonly Rule[];
+  readonly required: readonly Rule[];
 };
+
+type RulesByUse = { readonly ofModules: Rules; readonly ofDependencies: Rules };
+
+type RuleTest = (rule: Rule) => boolean;
 
 type Check = { readonly patterns: Patterns; readonly rule: Rule; readonly module: unknown };
 
@@ -183,32 +190,22 @@ function found(rule: Rule): Found {
   return { severity: rule['severity'], name: rule['name'] };
 }
 
-function allowedViolations(ruleSet: RuleSet, matcher: Matcher): Found[] {
-  if (!ruleSet.allowed) {
-    return [];
-  }
-
-  const interesting = rulesOf(ruleSet.allowed).filter(matcher.isInteresting);
-
-  return interesting.length > 0 && !interesting.some(matcher.match)
-    ? [{ severity: ruleSet.allowedSeverity, name: 'not-in-allowed' }]
+function allowedViolations({ allowed, allowedSeverity }: Rules, matches: RuleTest): Found[] {
+  return allowed.length > 0 && !allowed.some(matches)
+    ? [{ severity: allowedSeverity, name: 'not-in-allowed' }]
     : [];
 }
 
 function validateAgainstRules(
-  { patterns, ruleSet }: { readonly patterns: Patterns; readonly ruleSet: RuleSet },
-  module: unknown,
-  matcher: Matcher,
+  patterns: Patterns,
+  { rules, module }: { readonly rules: Rules; readonly module: unknown },
+  matches: RuleTest,
 ): Fields {
-  const allowed = allowedViolations(ruleSet, matcher);
-
-  ruleSet.forbidden ||= [];
-  const forbidden = rulesOf(ruleSet.forbidden).filter(matcher.isInteresting).filter(matcher.match);
-  const required = ruleSet.required
-    ? rulesOf(ruleSet.required)
-        .filter(matcher.isInteresting)
-        .filter((rule) => violatesRequiredRule({ patterns, rule, module }))
-    : [];
+  const allowed = allowedViolations(rules, matches);
+  const forbidden = rules.forbidden.filter(matches);
+  const required = rules.required.filter((rule) =>
+    violatesRequiredRule({ patterns, rule, module }),
+  );
   const violations = allowed.concat(forbidden.map(found), required.map(found));
 
   violations.sort(compareSeverity);
@@ -216,24 +213,53 @@ function validateAgainstRules(
   return violations.length === 0 ? { valid: true } : { valid: false, rules: violations };
 }
 
-export function validateModule(patterns: Patterns, ruleSet: RuleSet, module: unknown): Fields {
-  return validateAgainstRules({ patterns, ruleSet }, module, {
-    isInteresting: (rule) => isModuleOnlyRule(rule) && !isFolderScope(rule),
-    match: (rule) =>
+function rulesThat(ruleSet: RuleSet, isUsed: RuleTest): Rules {
+  return {
+    allowed: rulesOf(ruleSet.allowed).filter(isUsed),
+    allowedSeverity: ruleSet.allowedSeverity,
+    forbidden: rulesOf(ruleSet.forbidden).filter(isUsed),
+    required: rulesOf(ruleSet.required).filter(isUsed),
+  };
+}
+
+/** Sorts the rules once for the whole graph: which ones look at a module and which ones at a dependency. */
+export function rulesByUse(ruleSet: RuleSet): RulesByUse {
+  return {
+    ofModules: rulesThat(ruleSet, (rule) => isModuleOnlyRule(rule) && !isFolderScope(rule)),
+    ofDependencies: rulesThat(ruleSet, (rule) => !(isModuleOnlyRule(rule) || isFolderScope(rule))),
+  };
+}
+
+export function validateModule(
+  patterns: Patterns,
+  { ofModules: rules }: RulesByUse,
+  module: unknown,
+): Fields {
+  return validateAgainstRules(
+    patterns,
+    { rules, module },
+    (rule) =>
       matchesOrphanRule({ patterns, rule, module }) ||
       matchesReachableRule({ patterns, rule, module }) ||
       matchesReachesRule({ patterns, rule, module }) ||
       matchesDependentsRule({ patterns, rule, module }),
-  });
+  );
 }
 
-export function validateDependency(
+/** The check for the dependencies of one module. */
+export function dependencyValidation(
   patterns: Patterns,
-  ruleSet: RuleSet,
-  { from, to }: { readonly from: unknown; readonly to: unknown },
-): Fields {
-  return validateAgainstRules({ patterns, ruleSet }, from, {
-    isInteresting: (rule) => !(isModuleOnlyRule(rule) || isFolderScope(rule)),
-    match: (rule) => matchesDependencyRule(patterns, rule, { from, to }),
-  });
+  { ofDependencies: rules }: RulesByUse,
+  module: unknown,
+): (dependency: unknown) => Fields {
+  const sourceOf = memoized((rule: Rule) => sourceMatchOf(patterns, rule, module));
+
+  return (dependency) =>
+    validateAgainstRules(patterns, { rules, module }, (rule) =>
+      matchesDependencyRule(patterns, rule, {
+        from: module,
+        to: dependency,
+        source: sourceOf(rule),
+      }),
+    );
 }

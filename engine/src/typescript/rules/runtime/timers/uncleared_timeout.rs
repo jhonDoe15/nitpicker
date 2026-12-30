@@ -49,7 +49,7 @@ fn finding_for(call: Node, callback: Node) -> Option<String> {
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(callback) = discarded_timeout(call) else {
             continue;
         };

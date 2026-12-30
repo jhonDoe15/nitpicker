@@ -1,4 +1,7 @@
 pub(crate) mod canonical;
+pub(crate) mod inline;
+pub(crate) mod judge;
+pub(crate) mod kept;
 pub(crate) mod keys;
 pub(crate) mod search;
 pub mod text;
@@ -18,18 +21,6 @@ fn input_problem(problem: impl std::fmt::Display) -> ! {
     crate::cli::fail(&format!("near-duplicate input: {problem}"))
 }
 
-fn write_prepared(sink: &mut impl Write, prepared: &search::Prepared) -> std::io::Result<()> {
-    if !prepared.large() {
-        return writeln!(sink, "{{\"size\":{}}}", prepared.size);
-    }
-    let key = serde_json::to_string(&prepared.plain_key).expect("json");
-    let (size, rewritten, tree) = (prepared.size, prepared.rewritten, &prepared.tree);
-    writeln!(
-        sink,
-        "{{\"size\":{size},\"rewritten\":{rewritten},\"plainKey\":{key},\"tree\":{tree}}}"
-    )
-}
-
 pub fn near_duplicate_search(args: &[String]) {
     let (input, out) = crate::cli::in_and_out("near-duplicate-search", args);
     let text = crate::cli::args::read(&input);
@@ -44,11 +35,24 @@ pub fn near_duplicate_search(args: &[String]) {
     let mut prepared = prepared.unwrap_or_else(|problem| input_problem(problem));
     let units = search::searchables(&mut prepared);
     let mut sink = crate::cli::args::sink(Some(&out));
-    for unit in &prepared {
-        write_prepared(&mut sink, unit).expect("write");
+    let found: Vec<search::Listed> = header
+        .lists
+        .iter()
+        .map(|choices| search::list_pairs(choices, &units))
+        .collect();
+    drop(units);
+    let tree = |at: usize| search::parse_tree(trees[at]).expect("parsed before");
+    let (read, found) = judge::copies(&prepared, &header.lists, found, &tree);
+    let answers: Vec<String> = (prepared.par_iter().zip(read).enumerate())
+        .map(|(at, (unit, is_read))| {
+            let read = (is_read && unit.large()).then(|| tree(at));
+            read.map_or_else(|| format!("\"size\":{}", unit.size), search::answer)
+        })
+        .collect();
+    for answer in answers {
+        writeln!(sink, "{{{answer}}}").expect("write");
     }
-    for choices in &header.lists {
-        let (members, pairs) = search::list_pairs(choices, &units);
+    for (members, pairs) in found {
         let pairs: Vec<[usize; 2]> = pairs.into_iter().map(|(first, second)| [first, second]).collect();
         writeln!(sink, "{}", serde_json::json!({ "members": members, "pairs": pairs })).expect("write");
     }

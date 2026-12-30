@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { globSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
@@ -11,6 +10,7 @@ import { incompatiblePackageMessage } from '../lint-engine/compatibility/incompa
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { omitted } from '../../../../shared/config.mts';
 import { configResolver, SharedResolverRefused } from './plan/configs/config-resolver.mts';
+import { candidateFiles, normalizedFiles } from './plan/configs/candidate-files.mts';
 import {
   type MetadataProjects,
   hasDecoratorNode,
@@ -20,7 +20,8 @@ import {
 import { RUN_ALONE_STATUS } from '../../../../shared/processes/run-hosts/run-host-client.mts';
 import { FRESH_MODULES_VARIABLE } from '../../../../shared/processes/run-hosts/fresh-modules.mts';
 import { withReplayDecorations } from './plan/decorations/group-decorations.mts';
-import type { ReplayDecorations } from './run/replay/decorations/replayed-rules.mts';
+import { isOwnRule, type ReplayDecorations } from './run/replay/decorations/replayed-rules.mts';
+import { isTypeScriptFile, planWriter } from './plan/early/early-types.mts';
 
 const RULES = 'rules';
 
@@ -52,6 +53,7 @@ type Plan = {
   readonly ruleMessages: Record<string, unknown>;
   readonly metadataProjects: MetadataProjects;
   readonly derived: WeakMap<object, Derived>;
+  readonly onTypes: () => void;
 };
 
 const wrapperConfigPath = fileURLToPath(
@@ -81,9 +83,8 @@ export async function hostedRun(args: readonly string[], output: PlanOutput): Pr
 async function planned(args: readonly string[], output: PlanOutput): Promise<number> {
   const [projectRoot = '', ...patterns] = args;
   try {
-    output.stdout.write(
-      `${JSON.stringify(await lintPlan({ root: projectRoot, patterns }, output))}\n`,
-    );
+    const { usesTypes, end } = planWriter(output.stdout);
+    end(await lintPlan({ root: projectRoot, patterns, onTypes: usesTypes }, output));
     return 0;
   } catch (error) {
     if (error instanceof SharedResolverRefused) {
@@ -101,14 +102,20 @@ function planningFailure(error: unknown): string {
   return incompatiblePackageMessage(error.stack ?? '', { cwd: process.cwd() }) ?? error.message;
 }
 
+type Lint = {
+  readonly root: string;
+  readonly patterns: readonly string[];
+  readonly onTypes?: (typeScriptFiles: () => number) => void;
+};
+
 async function lintPlan(
-  { root, patterns }: { readonly root: string; readonly patterns: readonly string[] },
+  lint: Lint,
   { nativeRules = listNativeRules, resolver = configResolver, layout = readLayout }: PlanOutput,
 ) {
   const [listed, plan] = await Promise.all([
     nativeRules(process.env),
-    filePlan(root, patterns, () =>
-      resolver(root, wrapperConfigPath, process.env[FRESH_MODULES_VARIABLE]),
+    filePlan(lint, () =>
+      resolver(lint.root, wrapperConfigPath, process.env[FRESH_MODULES_VARIABLE]),
     ),
   ]);
   const endToEnd = layout().isEndToEndTest(`${END_TO_END_ROOT}/`)
@@ -126,12 +133,12 @@ type FilePlan = {
   readonly ruleMessages: Record<string, unknown>;
 };
 
+/** Plans the files of a lint, and says when a rule that is on for one of them asks the engine about types. */
 export function filePlan(
-  root: string,
-  globs: readonly string[],
+  { root, patterns, onTypes }: Lint,
   resolver: () => Promise<ConfigOf>,
 ): Promise<FilePlan> {
-  return plannedFiles(root, candidateFiles(root, globs), resolver);
+  return plannedFiles({ root, files: candidateFiles(root, patterns), onTypes }, resolver);
 }
 
 export function listedFilePlan(
@@ -139,12 +146,17 @@ export function listedFilePlan(
   files: readonly string[],
   resolver: () => Promise<ConfigOf>,
 ): Promise<FilePlan> {
-  return plannedFiles(root, normalizedFiles(files), resolver);
+  return plannedFiles({ root, files: normalizedFiles(files) }, resolver);
 }
 
+type FilesToPlan = {
+  readonly root: string;
+  readonly files: readonly string[];
+  readonly onTypes?: Lint['onTypes'] | undefined;
+};
+
 async function plannedFiles(
-  root: string,
-  files: readonly string[],
+  { root, files, onTypes }: FilesToPlan,
   resolver: () => Promise<ConfigOf>,
 ): Promise<FilePlan> {
   let configOf: ConfigOf | undefined;
@@ -155,6 +167,7 @@ async function plannedFiles(
     ruleMessages: {},
     metadataProjects: metadataProjects(),
     derived: new WeakMap(),
+    onTypes: () => onTypes?.(() => files.filter(isTypeScriptFile).length),
   };
   for (const file of files) {
     configOf ??= await resolver();
@@ -196,8 +209,12 @@ function derivedConfig(plan: Plan, config: unknown): Derived {
     },
     (ruleId) => ruleDefinition(config, ruleId),
   );
-  for (const ruleId of typedRulesOf(config, rules)) {
+  const typedRules = typedRulesOf(config, rules);
+  for (const ruleId of typedRules) {
     plan.typedPluginRules.add(ruleId);
+  }
+  if (typedRules.some(isOwnRule)) {
+    plan.onTypes();
   }
   addRuleMessages(plan.ruleMessages, config, rules);
   const derived: Derived = {
@@ -212,19 +229,6 @@ function derivedConfig(plan: Plan, config: unknown): Derived {
 
 function keyed(settings: GroupSettings): KeyedSettings {
   return { settings, key: JSON.stringify(settings) };
-}
-
-function normalizedFiles(files: readonly string[]): string[] {
-  return [...new Set(files.map((file) => file.replaceAll('\\', '/')))].sort();
-}
-
-function candidateFiles(root: string, globs: readonly string[]) {
-  return normalizedFiles(
-    globSync([...globs], {
-      cwd: root,
-      exclude: (entry) => entry === 'node_modules' || entry.endsWith('/node_modules'),
-    }),
-  );
 }
 
 function enabledRules(rules: unknown = {}): Settings {

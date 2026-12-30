@@ -157,7 +157,7 @@ pub fn no_retry_without_idempotency(context: &mut Context) {
         source: context.file.text,
         found: Vec::new(),
     };
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         if check.refused() {
             break;
         }

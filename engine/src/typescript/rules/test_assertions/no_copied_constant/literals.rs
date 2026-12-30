@@ -336,8 +336,7 @@ fn in_property_access(node: &Node) -> bool {
 /// calls a name a JSX identifier inside a JSX element when its parent is a property access.
 pub fn identifier_tokens(view: &View) -> Vec<(u32, u32, String)> {
     let mut tokens: Vec<(u32, u32, String)> = view
-        .nodes()
-        .filter(|node| node.is("Identifier"))
+        .of_kind("Identifier")
         .filter(|node| {
             let in_jsx = || {
                 node.ancestors()

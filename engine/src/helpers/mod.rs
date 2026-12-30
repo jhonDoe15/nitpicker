@@ -17,7 +17,7 @@ pub use group::{Group, groups};
 pub use languages::sources;
 pub use lookup::{Match, matches};
 pub use reach::{Answer, Modules, Reach};
-pub use row::{Row, rows};
+pub use row::{Row, rows, rows_of_copies};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]

@@ -4,11 +4,9 @@ import path from 'node:path';
 import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
 import { withoutPlace } from '../../../../../shared/rules/design/test-support/places.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
-import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import { headPolicyEnvironment, withHeadPolicyFile } from '../../head-policy.mts';
 import { resolveLayoutFor } from '../../layout.mts';
 import { layoutTransformFor } from '../../tool-configs.mts';
-import { runTypedCheckParts } from '../../../adapters/typed-engine/typed-checks.mts';
 import { designFactsPlan, designPlan, modelInputs } from '../analyze.mts';
 import { runTypedPlan } from '../../unused-api/engine/typed-plans.mts';
 import type { DesignFacts } from '../design-types.mts';
@@ -89,20 +87,6 @@ export function factsOf(root: string, policy: Policy = {}): ProjectFacts {
 }
 
 const STRUCTURE = 'structure';
-
-function addCompilerOptions(configPath: string, compilerOptions: object): void {
-  const config: unknown = JSON.parse(readFileSync(configPath, 'utf8'));
-  const merged = { ...fieldsOf(fieldOf(config, 'compilerOptions')), ...compilerOptions };
-  writeFileSync(configPath, JSON.stringify({ ...fieldsOf(config), compilerOptions: merged }));
-}
-
-export function engineDesignAnswerOf(root: string, compilerOptions: object = {}): unknown {
-  return withProject(root, {}, (options) => {
-    addCompilerOptions(options.configPath, compilerOptions);
-    const { part } = designPlan({ ...options, analyzerName: STRUCTURE });
-    return part === undefined ? undefined : runTypedCheckParts([part], options.environment)[0];
-  });
-}
 
 export function findingsOf(root: string, policy: Policy = {}): Finding[] {
   return withJavascriptOracle(() =>

@@ -22,8 +22,8 @@ pub fn check(context: &mut Context) {
         return;
     }
     let found: Vec<(u32, u32)> = view
-        .nodes()
-        .filter(|node| node.is("CallExpression") && node.node("callee").is_some_and(is_set_interval))
+        .of_kind("CallExpression")
+        .filter(|node| node.node("callee").is_some_and(is_set_interval))
         .map(|node| (node.start(), node.end()))
         .collect();
     let message = format!(

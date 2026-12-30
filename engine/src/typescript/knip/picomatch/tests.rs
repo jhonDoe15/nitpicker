@@ -73,6 +73,11 @@ fn the_quick_expression_answers_as_the_javascript_one() {
         "./src/*",
         "{a,b}/**/*.d.ts",
         "src/*.test.*",
+        "**/*.{test,spec}.?(c|m)[jt]s?(x)",
+        "[a-c]*",
+        "src/[!a].ts",
+        "*.[cm]ts",
+        "[._]a",
     ];
     let paths = [
         "a",
@@ -100,6 +105,10 @@ fn the_quick_expression_answers_as_the_javascript_one() {
         "/abs/q",
         "a/q.d.ts",
         "src/a.test.ts",
+        "x/a.spec.mjsx",
+        "a.mts",
+        "_a",
+        "[._]a",
         "dist/x",
         "x/dist/y/z",
         "..",
@@ -131,7 +140,10 @@ fn the_quick_expression_answers_as_the_javascript_one() {
 #[test]
 fn an_expression_with_other_pieces_stays_with_the_javascript_matcher() {
     for source in [
-        "^(?:[a-z])$",
+        "^(?:[a-_])$",
+        "^[z-a]$",
+        "^[]$",
+        "^[[:alpha:]]$",
         "^(?<name>a)$",
         "^(?<!a)b$",
         "^\\w$",

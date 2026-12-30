@@ -189,7 +189,7 @@ impl<'a> Search<'a> {
         if (self.is_trusting && question == Question::Missing) || !self.enters(question, &format!("field {name}")) {
             return false;
         }
-        let mut fields = near.view.nodes().filter(|node| node.is("MemberExpression"));
+        let mut fields = near.view.of_kind("MemberExpression");
         fields.any(|field| member_name(field).as_deref() == Some(name) && self.is_changed(question, field))
             || self.any(question, field_values(near, name))
     }

@@ -8,7 +8,7 @@ import type { NoticeStep } from '../../../../../../shared/engine/notices/engine-
 import { noteEngineFailure } from '../../../../../../shared/engine/notices/notice-scope.mts';
 import type { LintResult } from '../../plan/oxlint-shapes.mts';
 import type { AnsweredOutside } from '../outside-project/outside-project.mts';
-import { LINT_STEP } from '../requests/lint-step.mts';
+import { LINT_STEP } from '../typed-sessions/lint-step.mts';
 
 type Answered = {
   readonly refused: ReadonlyMap<string, string>;

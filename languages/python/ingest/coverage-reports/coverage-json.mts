@@ -1,5 +1,5 @@
 import {
-  coverageMetricFinding,
+  coverageMetricFindings,
   uncoveredFinding,
 } from '../../../../shared/ingest/report-records.mts';
 import { projectPath } from '../type-check.mts';
@@ -34,15 +34,13 @@ function fileFindings({
   const statements = data.summary?.num_statements ?? 0;
   const metric =
     statements > 0
-      ? [
-          coverageMetricFinding({
-            tool,
-            path,
-            name: 'line-coverage',
-            covered: data.summary?.covered_lines ?? 0,
-            total: statements,
-          }),
-        ]
+      ? coverageMetricFindings({
+          tool,
+          path,
+          name: 'line-coverage',
+          covered: data.summary?.covered_lines ?? 0,
+          total: statements,
+        })
       : [];
   const uncovered = Object.entries(data.functions ?? {})
     .filter(([name, entry]) => name !== '' && isNeverRun(entry))

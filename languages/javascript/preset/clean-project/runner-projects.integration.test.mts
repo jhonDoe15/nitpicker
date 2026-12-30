@@ -49,6 +49,7 @@ describe('JavaScript projects tested without Vitest', () => {
     async (fixture) => {
       const { exitCode, stderrText, summary, findings, ...run } = await runSnapshot(
         createProject(fixture),
+        ['--metrics'],
       );
 
       expect(stderrText).toBe('');

@@ -9,8 +9,11 @@ import {
 import {
   RUN_ALONE_STATUS,
   type RunHostAnswer,
+  hasRunHosts,
   runOnRunHost,
 } from '../../../../../shared/processes/run-hosts/run-host-client.mts';
+import { isAnalyzerHost } from '../../../../../shared/processes/run-hosts/analyzer-host-process.mts';
+import { graphRunInProcess } from './graph-here.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { MAX_GRAPH_OUTPUT_BYTES } from './compact-graph.mts';
 import {
@@ -21,7 +24,8 @@ import {
   withGraphRequestFile,
 } from './cruiser-process.mts';
 
-type GraphRun = Pick<SpawnSyncReturns<string>, 'stdout' | 'stderr' | 'error'> & ProcessResult;
+export type GraphRun = Pick<SpawnSyncReturns<string>, 'stdout' | 'stderr' | 'error'> &
+  ProcessResult;
 
 export type GraphHost = typeof runOnRunHost;
 
@@ -56,7 +60,7 @@ function answeredByHost(answer: RunHostAnswer | undefined): answer is RunHostAns
   return answer !== undefined && answer.status !== RUN_ALONE_STATUS && answer.signal === undefined;
 }
 
-async function graphRun(
+async function hostedOrSpawnedRun(
   projectRoot: string,
   requestFile: string,
   host: GraphHost,
@@ -95,21 +99,29 @@ function assertCruised(result: GraphRun): void {
   }
 }
 
+function graphRun(request: GraphEntryRequest, host: GraphHost): Promise<GraphRun> {
+  if (isAnalyzerHost() && !hasRunHosts(process.env)) {
+    return graphRunInProcess(request);
+  }
+  return withGraphRequestFile(request, (requestFile) =>
+    hostedOrSpawnedRun(request.projectRoot, requestFile, host),
+  );
+}
+
 /**
- * Builds one graph on one of the run's hosts, which keep dependency-cruiser loaded for the next package, and in
- * a graph child of its own when the run has no hosts or no host could finish it.
+ * Builds one graph on one of the run's hosts, which keep dependency-cruiser loaded for the next package. A run
+ * without hosts builds it in the analyzer host that asks, and otherwise, or when no host could finish it, in a graph
+ * child of its own.
  */
-export function builtGraphText(
+export async function builtGraphText(
   request: GraphEntryRequest,
   host: GraphHost = runOnRunHost,
 ): Promise<string> {
-  return withGraphRequestFile(request, async (requestFile) => {
-    const result = await graphRun(request.projectRoot, requestFile, host);
-    assertCruised(result);
-    reportSkippedFiles(
-      result.stderr,
-      () => listOf(fieldOf(JSON.parse(result.stdout), 'modules')).length,
-    );
-    return result.stdout;
-  });
+  const result = await graphRun(request, host);
+  assertCruised(result);
+  reportSkippedFiles(
+    result.stderr,
+    () => listOf(fieldOf(JSON.parse(result.stdout), 'modules')).length,
+  );
+  return result.stdout;
 }

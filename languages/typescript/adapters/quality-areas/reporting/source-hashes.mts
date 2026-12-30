@@ -7,9 +7,13 @@ import type {
   Point,
   Span,
 } from '../typed/reporting.mts';
-import { hash, declarationLine, nameFreeHash } from '../../../../../shared/rules/finding-parts.mts';
+import {
+  hash,
+  declarationLine,
+  lazy,
+  nameFreeHash,
+} from '../../../../../shared/rules/finding-parts.mts';
 import { functionIdentity } from '../../exceptions/function-identity.mts';
-import type { FunctionIdentity } from '../../exceptions/function-units.mts';
 import { objectOf } from '../../../../../shared/values/readers.mts';
 import type { MutantLocation, MutationReport } from '../typed/mutation.mts';
 
@@ -35,23 +39,36 @@ const UNION_DEFAULT_HINT =
   ' (a switch that lists every member of a union needs no default: switch-exhaustiveness-check proves it complete)';
 const VALUE_DEFAULT_HINT = ' (pass a value that no case lists)';
 
-export function withFunctionSourceHashes(parsed: unknown, projectRoot: string): CrapReport {
+type HashedSource = ReturnType<typeof hashedSource>;
+
+function hashedSource(projectRoot: string, file: string) {
+  const source = readProjectSource(projectRoot, file);
+  return {
+    lines: source.split(LINE_BREAK),
+    identity: lazy(() => functionIdentity(source, file)),
+  };
+}
+
+export function withFunctionSourceHashes(
+  parsed: unknown,
+  projectRoot: string,
+  needsHash: (entry: CrapEntry) => boolean = () => true,
+): CrapReport {
   const report: CrapReport = reportOf(parsed, 'function');
-  const sourceLines = new Map<string, readonly string[]>();
-  const identities = new Map<string, FunctionIdentity>();
+  const sources = new Map<string, HashedSource>();
   return {
     ...report,
     functions: (report.functions ?? []).map((entry): CrapEntry => {
-      let lines = sourceLines.get(entry.source);
-      if (lines === undefined) {
-        const source = readProjectSource(projectRoot, entry.source);
-        lines = source.split(LINE_BREAK);
-        sourceLines.set(entry.source, lines);
-        identities.set(entry.source, functionIdentity(source, entry.source));
+      if (!needsHash(entry)) {
+        return entry;
       }
-      const name = identities.get(entry.source)?.crapFunctionName(entry) ?? entry.function;
+      const source = sources.get(entry.source) ?? hashedSource(projectRoot, entry.source);
+      sources.set(entry.source, source);
+      const measured =
+        entry.lines?.start === undefined ? undefined : source.identity().crapFunctionName(entry);
+      const name = measured ?? entry.function;
       const text = lineRange(
-        lines,
+        source.lines,
         entry.start ?? entry.lines?.start,
         entry.end ?? entry.lines?.end,
       );

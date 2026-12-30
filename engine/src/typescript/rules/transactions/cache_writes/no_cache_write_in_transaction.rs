@@ -57,7 +57,7 @@ pub fn check(context: &mut Context) {
     };
     let mut held = Held::of(scopes);
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(kind) = cache_kind_of(&clients, call) else {
             continue;
         };

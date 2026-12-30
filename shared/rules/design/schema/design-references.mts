@@ -1,4 +1,4 @@
-import { fieldOf, fieldsOf, listOf, type Fields } from '../../../values/readers.mts';
+import { fieldOf, listOf, readFieldsOf, type Fields } from '../../../values/readers.mts';
 
 const TYPES = 'types';
 const CALLABLES = 'callables';
@@ -6,10 +6,10 @@ const TARGET = 'target';
 
 type ListName = typeof TYPES | typeof CALLABLES;
 type Ids = Readonly<Record<ListName, ReadonlySet<unknown>>>;
-type Reference = readonly [string, unknown, ListName];
+type Reference = readonly [field: () => string, value: unknown, target: ListName];
 
 function itemsOf(value: unknown): Fields[] {
-  return listOf(value).map(fieldsOf);
+  return listOf(value).map(readFieldsOf);
 }
 
 function duplicateId(list: ListName, items: readonly Fields[]): string | undefined {
@@ -34,7 +34,7 @@ function isSubject(typeIds: ReadonlySet<unknown>, subject: unknown): boolean {
 
 function listedReferences(item: Fields): Reference[] {
   return listOf(item['references']).map((target, index): Reference => [
-    `references[${String(index)}]`,
+    () => `references[${String(index)}]`,
     target,
     CALLABLES,
   ]);
@@ -44,7 +44,7 @@ function typeReferences(type: Fields): Reference[] {
   return [
     ...listedReferences(type),
     ...listOf(type['supertypes']).map((target, index): Reference => [
-      `supertypes[${String(index)}]`,
+      () => `supertypes[${String(index)}]`,
       target,
       TYPES,
     ]),
@@ -63,7 +63,7 @@ function danglingReference(
     return undefined;
   }
   const [field, value, target] = dangling;
-  return `facts.${list}[${String(index)}].${field} is ${JSON.stringify(value)}, which is not an id in facts.${target}: only list references the producer resolved`;
+  return `facts.${list}[${String(index)}].${field()} is ${JSON.stringify(value)}, which is not an id in facts.${target}: only list references the producer resolved`;
 }
 
 function danglingTypeReference(types: readonly Fields[], ids: Ids): string | undefined {
@@ -78,23 +78,23 @@ function danglingTypeReference(types: readonly Fields[], ids: Ids): string | und
 
 function callableReferences(callable: Fields): Reference[] {
   const references: Reference[] = [
-    ['owner', callable['owner'], TYPES],
-    ['forward.target', fieldOf(callable['forward'], TARGET), CALLABLES],
+    [() => 'owner', callable['owner'], TYPES],
+    [() => 'forward.target', fieldOf(callable['forward'], TARGET), CALLABLES],
     ...listOf(callable['calls']).map((call, index): Reference => [
-      `calls[${String(index)}].target`,
+      () => `calls[${String(index)}].target`,
       fieldOf(call, TARGET),
       CALLABLES,
     ]),
     ...listOf(callable['paramUses']).flatMap((use, index) =>
       listOf(fieldOf(use, 'forwards')).map((forward, position): Reference => [
-        `paramUses[${String(index)}].forwards[${String(position)}].target`,
+        () => `paramUses[${String(index)}].forwards[${String(position)}].target`,
         fieldOf(forward, TARGET),
         CALLABLES,
       ]),
     ),
     ...listedReferences(callable),
     ...listOf(callable['reads']).map((read, index): Reference => [
-      `reads[${String(index)}].type`,
+      () => `reads[${String(index)}].type`,
       fieldOf(read, 'type'),
       TYPES,
     ]),

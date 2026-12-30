@@ -10,7 +10,7 @@ function declaredGlobals(globals: Readonly<Record<string, string>> = {}): string
 }
 
 export const ATOMIC_UPDATES: EngineRule = {
-  facts: (_filename, [options], project) => ({
+  settings: ([options], project) => ({
     allowProperties: String(Reflect.get(Object(options), 'allowProperties') === true),
     globals: declaredGlobals(project.globals),
   }),

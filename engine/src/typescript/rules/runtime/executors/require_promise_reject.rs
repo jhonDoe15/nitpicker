@@ -103,7 +103,7 @@ pub fn check(context: &mut Context) {
         scopes,
         source: context.file.text,
     };
-    for construction in view.nodes().filter(|node| node.is("NewExpression")) {
+    for construction in view.of_kind("NewExpression") {
         let Some(found) = promise_executor(env, construction) else {
             continue;
         };

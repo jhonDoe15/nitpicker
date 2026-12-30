@@ -7,7 +7,7 @@ use crate::solver::facts::solve_facts;
 use crate::typescript::rules::logic_terms::{Term, ValueModel};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::types::tables::type_flags;
-use std::collections::HashSet;
+use rustc_hash::{FxHashMap, FxHashSet as HashSet};
 use std::rc::Rc;
 
 pub struct Known {
@@ -19,6 +19,13 @@ pub struct Known {
 }
 
 pub type Fact = Rc<Known>;
+
+/// A condition as the rule reads it: its term, and what it names and reads as written.
+pub struct Condition {
+    pub built: Built,
+    pub names: HashSet<String>,
+    reads_members: bool,
+}
 
 const MAX_FACTS: usize = 24;
 const REASON_TRIES: usize = 6;
@@ -41,7 +48,7 @@ fn reads_members(root: &Built) -> bool {
 
 /// `factOfTerm`: the fact that the already built `raw` term holds or fails.
 pub fn fact_of_term(raw: Built, holds: bool, reason: Option<String>) -> Fact {
-    let mut names = HashSet::new();
+    let mut names = HashSet::default();
     names_of(&raw, &mut names);
     let reads = reads_members(&raw);
     let built = if holds { raw } else { not(raw) };
@@ -68,7 +75,7 @@ pub fn decided(verdict: Verdict) -> Option<bool> {
 }
 
 fn solved(conditions: &[&Term], query: &Term) -> Verdict {
-    let owned: Vec<Term> = conditions.iter().map(|term| (*term).clone()).collect();
+    let owned: Vec<Term> = conditions.iter().copied().cloned().collect();
     solve_facts(&owned, query)
 }
 
@@ -148,13 +155,16 @@ impl<'s> Scan<'s, '_> {
     /// reads of properties that may change go on the terms.
     pub fn base_term(&self, node: Node<'s>) -> Built {
         let untyped = self.untyped_comparisons(node);
-        let built = rebuilt(&to_built(node, self.file.text), &mut |current, children| {
-            let rebuilt = current.with_children(children);
-            if !(current.is_comparison() && untyped.contains(&current.range.unwrap_or((0, 0)))) {
-                return rebuilt;
-            }
-            Built::new("name", Some(&format!("#compare {}", rebuilt.key())), Vec::new()).with_range(current.range)
-        });
+        let mut built = to_built(node, self.file.text);
+        if !untyped.is_empty() {
+            built = rebuilt(&built, &mut |current, children| {
+                let rebuilt = current.with_children(children);
+                if !(current.is_comparison() && untyped.contains(&current.range.unwrap_or((0, 0)))) {
+                    return rebuilt;
+                }
+                Built::new("name", Some(&format!("#compare {}", rebuilt.key())), Vec::new()).with_range(current.range)
+            });
+        }
         let models = self.model_tags(node);
         let modelled = if models.is_empty() {
             built
@@ -167,11 +177,14 @@ impl<'s> Scan<'s, '_> {
                 rebuilt
             })
         };
-        let unsteady: HashSet<(u32, u32)> = self
-            .unsteady_reads(node)
-            .iter()
+        let unsteady: HashSet<(u32, u32)> = inside(node)
+            .into_iter()
+            .filter(|read| self.is_unsteady_read(*read))
             .map(|read| (read.start(), read.end()))
             .collect();
+        if unsteady.is_empty() {
+            return modelled;
+        }
         rebuilt(&modelled, &mut |current, children| {
             let rebuilt = current.with_children(children);
             let is_unsteady = current.kind() == "member" && unsteady.contains(&current.range.unwrap_or((0, 0)));
@@ -183,36 +196,38 @@ impl<'s> Scan<'s, '_> {
         })
     }
 
-    /// `conditionTerm`: the base term with calls of same-file predicates read as what they return.
-    pub fn condition_term(&self, node: Node<'s>) -> Built {
-        self.with_predicate_calls(self.base_term(node), node, true)
+    /// `conditionTerm`: the base term with calls of same-file predicates read as what they return, kept for the node.
+    pub fn condition(&self, node: Node<'s>) -> Rc<Condition> {
+        if let Some(known) = self.conditions.borrow().get(&node.index) {
+            return Rc::clone(known);
+        }
+        let raw = self.with_predicate_calls(to_built(node, self.file.text), node, false);
+        let mut names = HashSet::default();
+        names_of(&raw, &mut names);
+        let read = Rc::new(Condition {
+            built: self.with_predicate_calls(self.base_term(node), node, true),
+            names,
+            reads_members: reads_members(&raw),
+        });
+        self.conditions.borrow_mut().insert(node.index, Rc::clone(&read));
+        read
     }
 
     /// `fact`: what the condition tells when it held (`holds`) or failed.
     pub fn fact(&self, node: Node<'s>, holds: bool, reason: Option<String>) -> Fact {
-        let raw = self.with_predicate_calls(to_built(node, self.file.text), node, false);
-        let condition = self.condition_term(node);
-        let mut names = HashSet::new();
-        names_of(&raw, &mut names);
-        let built = if holds { condition } else { not(condition) };
+        let condition = self.condition(node);
+        let built = condition.built.clone();
+        let built = if holds { built } else { not(built) };
         Rc::new(Known {
             term: built.term(),
             built,
-            names,
-            reads_members: reads_members(&raw),
+            names: condition.names.clone(),
+            reads_members: condition.reads_members,
             reason,
         })
     }
 
-    /// The names a condition's fact is about: `fact(node, ...).names`.
-    pub fn fact_names(&self, node: Node<'s>) -> HashSet<String> {
-        let raw = self.with_predicate_calls(to_built(node, self.file.text), node, false);
-        let mut names = HashSet::new();
-        names_of(&raw, &mut names);
-        names
-    }
-
-    pub fn model_tags(&self, root: Node<'s>) -> std::collections::HashMap<(u32, u32), ValueModel> {
+    pub fn model_tags(&self, root: Node<'s>) -> FxHashMap<(u32, u32), ValueModel> {
         inside(root)
             .into_iter()
             .filter_map(|node| self.model_of(node).map(|model| ((node.start(), node.end()), model)))

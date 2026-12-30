@@ -27,9 +27,10 @@ use crate::typescript::typed::sources::is_declaration_file;
 use crate::typescript::types::nodes::{NodeTable, parse_handle};
 use crate::typescript::types::session::Session;
 use regex::Regex;
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 use syntax::Passes;
 
 #[derive(Deserialize)]
@@ -84,9 +85,9 @@ pub struct Registry {
     pub targets: Vec<Target>,
     pub cloned: Vec<Reference>,
     #[serde(skip)]
-    by_declaration: HashMap<String, usize>,
+    by_declaration: FxHashMap<String, usize>,
     #[serde(skip)]
-    names: HashSet<String>,
+    names: FxHashSet<String>,
     #[serde(skip)]
     outside: outside::OutsideReads,
 }
@@ -103,13 +104,13 @@ pub struct Analysis<'a> {
 }
 
 impl Analysis<'_> {
-    pub fn table(&mut self, path: &str) -> Result<Rc<NodeTable>, String> {
+    pub fn table(&mut self, path: &str) -> Result<Arc<NodeTable>, String> {
         self.session.table(path)
     }
 }
 
 /// The node a declaration handle names, with the tree it is in.
-pub fn declared(analysis: &mut Analysis, handle: &str) -> Result<(Rc<NodeTable>, u32), String> {
+pub fn declared(analysis: &mut Analysis, handle: &str) -> Result<(Arc<NodeTable>, u32), String> {
     let (index, _, path) = parse_handle(handle).ok_or_else(|| format!("unexpected node handle {handle}"))?;
     Ok((analysis.table(path)?, index))
 }

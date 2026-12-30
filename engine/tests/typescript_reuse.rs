@@ -108,3 +108,41 @@ fn files_the_engine_cannot_read_like_the_compiler_are_marked() {
     );
     assert_eq!(facts[2]["definitions"].as_array().map(Vec::len), Some(1));
 }
+
+/// `--compact` says the same about each definition in another shape, so the whole form is what it is held to.
+#[test]
+fn compact_definitions_hold_what_the_whole_ones_hold() {
+    let folder = std::env::temp_dir().join(format!("nitpicker-engine-compact-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("folder");
+    let source = "import { gone } from './gone';\nconst step = 2;\nexport const twice = (n: number) => gone(n * step);\n\
+                  export const odd = 'a\u{7f}b';\n";
+    std::fs::write(folder.join("a.ts"), source).expect("source");
+    let list = folder.join("list.tsv");
+    std::fs::write(&list, format!("{}\ta.ts", folder.join("a.ts").display())).expect("list");
+    let facts = |flag: &str| -> serde_json::Value {
+        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+            .args(["typescript-reuse", flag, "--files"])
+            .arg(&list)
+            .output()
+            .expect("engine runs");
+        let text = String::from_utf8_lossy(&output.stdout).into_owned();
+        serde_json::from_str(text.lines().nth(1).expect("a file")).expect("json")
+    };
+    let (whole, compact) = (facts("--without-units"), facts("--compact"));
+    let _ = std::fs::remove_dir_all(&folder);
+    let tokens = |definition: &serde_json::Value| -> serde_json::Value {
+        definition["code"].as_str().map_or_else(
+            || definition["tokens"].clone(),
+            |code| code.split('\u{7f}').collect::<Vec<_>>().into(),
+        )
+    };
+    let read = |facts: &serde_json::Value| -> Vec<serde_json::Value> {
+        let definitions = facts["definitions"].as_array().expect("definitions");
+        definitions.iter().map(tokens).collect()
+    };
+    assert_eq!(read(&compact), read(&whole));
+    let odd = &compact["definitions"][2];
+    assert_eq!((odd["name"].as_str(), odd["code"].is_null()), (Some("odd"), true));
+    let imports = serde_json::json!([{ "name": "gone", "specifier": "./gone", "imported": "gone" }]);
+    assert_eq!(compact["definitions"][1]["imports"], imports);
+}

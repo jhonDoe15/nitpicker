@@ -3,7 +3,7 @@
 //! per run, on the compiler's trees; the compiler resolves only those that write a property of the symbol's
 //! name, and the calls only when the symbol is not a plain member.
 use crate::typescript::rules::effects::views::At;
-use crate::typescript::rules::program_index::nodes::descendants;
+use crate::typescript::rules::program_index::nodes::descendants_of;
 use crate::typescript::rules::program_index::{each_file, project_sources};
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::parse_handle;
@@ -12,7 +12,7 @@ use crate::typescript::types::tables::kind as k;
 use regex::Regex;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 const MEMBER_DECLARATIONS: [u32; 3] = [k::PROPERTY_SIGNATURE, k::PROPERTY_DECLARATION, k::PROPERTY_ASSIGNMENT];
 
@@ -29,13 +29,20 @@ struct Call {
     falsy: Vec<usize>,
 }
 
+/// The places that can write, as the syntax alone shows them.
 #[derive(Default)]
-pub struct FalsySites {
-    built: bool,
+struct Writes {
     named: HashMap<String, Vec<Named>>,
     unnamed: Vec<Named>,
     calls: Vec<Call>,
+}
+
+#[derive(Default)]
+pub struct FalsySites {
+    writes: Option<Arc<Writes>>,
     resolved: HashSet<String>,
+    has_unnamed: bool,
+    has_calls: bool,
     sites: HashSet<String>,
 }
 
@@ -50,6 +57,14 @@ fn is_zero(text: &str) -> bool {
     }
     lower.parse::<f64>() == Ok(0.0)
 }
+
+/// The kinds `Writes::collect` reads.
+const WRITES: [u32; 4] = [
+    k::PROPERTY_ASSIGNMENT,
+    k::BINARY_EXPRESSION,
+    k::CALL_EXPRESSION,
+    k::NEW_EXPRESSION,
+];
 
 fn is_falsy_literal(node: &At) -> bool {
     match node.kind() {
@@ -78,7 +93,7 @@ fn assigned_member(node: &At) -> Option<At> {
         .child("name")
 }
 
-impl FalsySites {
+impl Writes {
     fn keep(&mut self, key: Option<String>, node: Named) {
         match key {
             Some(key) => self.named.entry(key).or_default().push(node),
@@ -138,16 +153,19 @@ impl FalsySites {
     }
 
     /// `candidatesIn`.
-    fn build(&mut self, types: &mut Types) {
+    fn of(types: &mut Types) -> Writes {
+        let mut writes = Writes::default();
         let files = project_sources(types, &NO_FILE);
         each_file(types, &files, |_, root| {
-            for node in descendants(&root) {
-                self.collect(&node);
+            for node in descendants_of(&root, &WRITES) {
+                writes.collect(&node);
             }
         });
-        self.built = true;
+        writes
     }
+}
 
+impl FalsySites {
     fn record(&mut self, symbol: Option<&Symbol>) {
         self.sites.extend(
             symbol
@@ -182,18 +200,22 @@ impl FalsySites {
     }
 
     /// `resolveNamed`.
-    fn resolve_named(&mut self, types: &mut Types, name: &str) {
-        if self.resolved.insert(name.to_string()) {
-            let nodes = self.named.remove(name).unwrap_or_default();
-            self.resolve_all(types, &nodes);
+    fn resolve_named(&mut self, types: &mut Types, writes: &Writes, name: &str) {
+        if self.resolved.insert(name.to_string())
+            && let Some(nodes) = writes.named.get(name)
+        {
+            self.resolve_all(types, nodes);
         }
-        let unnamed = std::mem::take(&mut self.unnamed);
-        self.resolve_all(types, &unnamed);
+        if !std::mem::replace(&mut self.has_unnamed, true) {
+            self.resolve_all(types, &writes.unnamed);
+        }
     }
 
     /// `resolveCalls`: the parameters that the calls give a falsy literal.
-    fn resolve_calls(&mut self, types: &mut Types) {
-        let calls = std::mem::take(&mut self.calls);
+    fn resolve_calls(&mut self, types: &mut Types, calls: &[Call]) {
+        if std::mem::replace(&mut self.has_calls, true) {
+            return;
+        }
         let questions = calls.iter().map(|call| json!({ "location": call.call })).collect();
         let signatures: Result<Vec<Option<Signature>>, String> =
             types.session.ask_many("getResolvedSignature", questions);
@@ -216,16 +238,18 @@ pub fn is_set_to_falsy(types: &mut Types, symbol: Option<&Symbol>) -> bool {
         return false;
     };
     let mut index: FalsySites = types.take_store();
-    if !index.built {
-        index.build(types);
-    }
-    index.resolve_named(types, &symbol.name);
+    let writes = match &index.writes {
+        Some(writes) => Arc::clone(writes),
+        None => types.common(0, Writes::of),
+    };
+    index.writes = Some(Arc::clone(&writes));
+    index.resolve_named(types, &writes, &symbol.name);
     if !symbol
         .declarations
         .iter()
         .all(|declaration| is_member_declaration(declaration))
     {
-        index.resolve_calls(types);
+        index.resolve_calls(types, &writes.calls);
     }
     let found = symbol
         .declarations

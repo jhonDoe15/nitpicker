@@ -2,6 +2,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
+import { relativePath } from '../../../../shared/paths/contained-path.mts';
 import {
   projectFilesUnder,
   projectFilesUnderEach,
@@ -81,7 +82,7 @@ function isSkippedDirectory(
   entry: { readonly name: string },
   { layout, projectRoot }: { layout: WalkedLayout; projectRoot: string },
 ): boolean {
-  const relative = path.relative(projectRoot, absolute).split(path.sep).join('/');
+  const relative = relativePath(projectRoot, absolute).split(path.sep).join('/');
   return (
     entry.name.startsWith('.') ||
     layout.excludedGlobs.some((glob) => matchesPathGlob(`${relative}/x`, glob)) ||

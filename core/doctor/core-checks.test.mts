@@ -86,15 +86,25 @@ describe('the versions a tool reports', () => {
 });
 
 describe('the engine check on a host without an engine binary', () => {
-  it('names the platform and says which rules do not run', () => {
-    const engineHost = { platform: 'linux', arch: 'x64', root, exists: () => false };
+  it.each([
+    [
+      'linux',
+      {
+        status: 'problem',
+        found: 'no binary for linux-x64; nitpicker does not run without it',
+      },
+    ],
+    [
+      'freebsd',
+      { status: 'problem', found: 'no binary for freebsd-x64; nitpicker does not run there' },
+    ],
+  ])('is a problem on %s, since no check runs there', (platform, expected) => {
+    const engineHost = { platform, arch: 'x64', root, exists: () => false };
     const found = coreChecks({ projectRoot: root, config: {}, environment: {}, engineHost }).find(
       ({ name }) => name === 'engine',
     );
 
-    expect(found?.found).toBe(
-      `no binary for ${process.platform}-${process.arch}; the rules that run on the engine do not run`,
-    );
+    expect(found).toEqual({ name: 'engine', override: 'NITPICKER_ENGINE', ...expected });
   });
 });
 

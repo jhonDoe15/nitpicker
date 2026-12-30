@@ -18,7 +18,7 @@ pub fn check(context: &mut Context) {
     };
     let source = context.file.text;
     let mut found = Vec::new();
-    for assignment in view.nodes().filter(|node| node.is("AssignmentExpression")) {
+    for assignment in view.of_kind("AssignmentExpression") {
         let Some(binding) = cache_binding(scopes, source, assignment) else {
             continue;
         };
@@ -50,7 +50,7 @@ pub fn check(context: &mut Context) {
         }
     }
     let mut keyed = KeyedCaches::new(source, scopes, types);
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let kept = keyed.kept_failure(call);
         if types.borrow().refused.is_some() {
             return;

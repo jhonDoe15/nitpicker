@@ -9,7 +9,7 @@ const STRING_SOURCE =
 const BRACKET = String.raw`[(){}[\]]`;
 const BRACKET_TOKEN = new RegExp(`${STRING_SOURCE}|${BRACKET}`, 'gu');
 const COMMA_TOKEN = new RegExp(`${STRING_SOURCE}|${BRACKET}|,`, 'gu');
-const CHUNK = new RegExp(`${STRING_SOURCE}|[\\s\\S]`, 'gu');
+const MASK_TOKEN = new RegExp(`${STRING_SOURCE}|[(){}]`, 'gu');
 const PAIRS: Readonly<Record<string, string>> = { '(': ')', '{': '}', '[': ']' };
 const PAREN: Readonly<Record<string, number>> = { '(': 1, ')': -1 };
 const DEPTH: Readonly<Record<string, number>> = {
@@ -110,28 +110,35 @@ export function parseArguments(text: string): ParsedArguments {
   return { named, positional };
 }
 
-function insideBraces(chunk: string, state: MaskState): string {
-  state.braces += Number(chunk === '{') - Number(chunk === '}');
-  const closed = chunk === '}' && state.braces === 0;
-  return closed ? chunk : blank(chunk);
+function insideBraces(token: string, state: MaskState): string {
+  state.braces += Number(token === '{') - Number(token === '}');
+  const closed = token === '}' && state.braces === 0;
+  return closed ? token : blank(token);
 }
 
-function maskedChunk(chunk: string, state: MaskState): string {
+function maskedToken(token: string, state: MaskState): string {
   if (state.braces > 0) {
-    return insideBraces(chunk, state);
+    return insideBraces(token, state);
   }
   const insideParens = state.parens > 0;
-  state.parens = Math.max(0, state.parens + (PAREN[chunk] ?? 0));
-  if (insideParens || chunk !== '{') {
-    return chunk;
+  state.parens = Math.max(0, state.parens + (PAREN[token] ?? 0));
+  if (!insideParens && token === '{') {
+    state.braces = 1;
   }
-  state.braces = 1;
-  return chunk;
+  return token;
 }
 
 export function topLevelText(body: string): string {
   const state: MaskState = { braces: 0, parens: 0 };
-  return [...body.matchAll(CHUNK)].map(([chunk]) => maskedChunk(chunk, state)).join('');
+  const parts: string[] = [];
+  let done = 0;
+  for (const { 0: token, index } of body.matchAll(MASK_TOKEN)) {
+    const before = body.slice(done, index);
+    parts.push(state.braces > 0 ? blank(before) : before, maskedToken(token, state));
+    done = index + token.length;
+  }
+  const rest = body.slice(done);
+  return [...parts, state.braces > 0 ? blank(rest) : rest].join('');
 }
 
 const NEWLINE = /\n/g;

@@ -8,11 +8,23 @@ import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { existingRoots } from '../../layout.mts';
 import { isNonProductionFolder, isReuseProductionPath } from './reuse-paths.mts';
 import { fileDefinitions } from './syntax/definitions.mts';
+import { readDefinition } from './syntax/read-definitions.mts';
 import { fileDynamicImports, fileExports, fileImports } from '../../syntax/module-facts.mts';
 import { jsxTagNames, referencePositions } from '../../syntax/references.mts';
 import { nearDuplicateUnits } from './near-duplicates/units.mts';
 import type TypeScript from 'typescript';
-import { engineReuseFacts, resolvedUnits, type EngineFileFacts } from '../engine/engine-reuse.mts';
+import {
+  engineFunctions,
+  type FunctionSource,
+  type ProjectFunctions,
+} from '../engine/engine-functions.mts';
+import {
+  type DefinitionForm,
+  engineReuseFacts,
+  type EngineFileFacts,
+  importedNames,
+} from '../engine/engine-reuse.mts';
+import { javascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
 import { isUnanswered } from '../../../../../shared/engine/notices/notice-scope.mts';
 import type { Environment } from '../../../../../shared/engine/engine-files.mts';
 import type { Definition } from './typed/syntax-types.mts';
@@ -53,7 +65,7 @@ function packageRootFinder(projectRoot: string, layout: ReuseLayout): (file: str
 }
 
 function usedLocally(
-  definition: Definition,
+  definition: Pick<Definition, 'name' | 'span'>,
   references: ReadonlyMap<string, readonly number[]>,
 ): boolean {
   const [start, end] = definition.span;
@@ -104,10 +116,12 @@ function fileFacts(
   return {
     path: file,
     packageRoot,
-    definitions: fileDefinitions(sourceFile).map((definition) => ({
-      ...definition,
-      usedLocally: usedLocally(definition, references),
-    })),
+    definitions: fileDefinitions(sourceFile).map(({ span, ...definition }) =>
+      readDefinition({
+        ...definition,
+        usedLocally: usedLocally({ name: definition.name, span }, references),
+      }),
+    ),
     imports: fileImports(sourceFile),
     dynamicImports: fileDynamicImports(sourceFile),
     exports: fileExports(sourceFile),
@@ -118,11 +132,7 @@ function fileFacts(
   };
 }
 
-function engineFact(
-  fact: EngineFileFacts,
-  packageRoot: string,
-  moduleOf: (specifier: string) => string,
-): ReuseFact {
+function engineFact(fact: EngineFileFacts, packageRoot: string): ReuseFact {
   return {
     path: fact.path,
     packageRoot,
@@ -131,7 +141,6 @@ function engineFact(
     dynamicImports: fact.dynamicImports,
     exports: fact.exports,
     jsxTags: new Set(fact.jsxTags),
-    nearDuplicateUnits: resolvedUnits(fact, moduleOf),
   };
 }
 
@@ -141,10 +150,12 @@ export function productionFacts(
     layout,
     moduleOf,
     environment,
+    form,
   }: {
     readonly layout: ReuseLayout;
     readonly moduleOf: ModuleOf;
     readonly environment: Environment;
+    readonly form: DefinitionForm;
   },
 ): ReuseFact[] {
   const packageRootOf = packageRootFinder(projectRoot, layout);
@@ -152,7 +163,7 @@ export function productionFacts(
     .projectCodeFiles(projectRoot, layout.sourceRoots)
     .filter((file) => layout.isSourceFile(file) && isReuseProductionPath(file));
   const listed = files.map((file) => ({ path: insideRoot(projectRoot, file), display: file }));
-  const engine = engineReuseFacts(listed, environment);
+  const engine = engineReuseFacts(listed, environment, form);
   if (isUnanswered(engine)) {
     return [];
   }
@@ -160,9 +171,43 @@ export function productionFacts(
     const fact = engine?.get(file);
     return fact === undefined
       ? fileFacts({ projectRoot, moduleOf }, file, packageRootOf(file))
-      : engineFact(fact, packageRootOf(file), (specifier) => moduleOf(specifier, file));
+      : engineFact(fact, packageRootOf(file));
   });
 }
+
+function functionSources(
+  { path: display, imports, nearDuplicateUnits: units }: ReuseFact,
+  { projectRoot, moduleOf }: { readonly projectRoot: string; readonly moduleOf: ModuleOf },
+): FunctionSource[] {
+  if (units !== undefined) {
+    return units.map((unit) => ({ unit }));
+  }
+  const names = [...importedNames(imports)].map(
+    ([local, { specifier, name }]) => [local, `${moduleOf(specifier, display)}#${name}`] as const,
+  );
+  return [{ path: insideRoot(projectRoot, display), display, names: Object.fromEntries(names) }];
+}
+
+export function productionFunctions(
+  facts: readonly ReuseFact[],
+  {
+    environment,
+    ...context
+  }: {
+    readonly projectRoot: string;
+    readonly moduleOf: ModuleOf;
+    readonly environment: Environment;
+  },
+): ProjectFunctions {
+  if (javascriptOracle()) {
+    return { units: facts.flatMap(({ nearDuplicateUnits: units }) => units ?? []) };
+  }
+  return engineFunctions(
+    facts.flatMap((fact) => functionSources(fact, context)),
+    environment,
+  );
+}
+
 const SVG_TAG = /<svg\b[^>]*>/iu;
 const SVG_HEAD_CHARACTERS = 4096;
 

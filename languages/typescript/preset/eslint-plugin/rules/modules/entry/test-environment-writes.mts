@@ -1,13 +1,21 @@
+import { memoized } from '../../../../../../../shared/values/caching/memoized.mts';
 import { setupFilesIn } from '../../../../eslint-config/test-honesty/setup-files.mts';
 import { isTestSetupFile } from './setup-files.mts';
 import { projectRelative, runnerOf } from '../../runner-apis/runner-option.mts';
-import { readLayout } from '../../../../head-policy.mts';
+import { perLayout } from '../../../../head-policy.mts';
+
+const testWriters = perLayout((layout) => {
+  const setupFiles = memoized(
+    (cwd: string) => new Set(setupFilesIn(cwd, runnerOf({ options: [] }))),
+  );
+  return (filename: string, cwd: string): boolean => {
+    const relative = projectRelative(filename, cwd);
+    return (
+      layout.isTestFile(relative) || isTestSetupFile(filename) || setupFiles(cwd).has(relative)
+    );
+  };
+});
 
 export function allowsTestWrites(filename: string, cwd: string): boolean {
-  const relative = projectRelative(filename, cwd);
-  if (readLayout().isTestFile(relative) || isTestSetupFile(filename)) {
-    return true;
-  }
-  const runner = runnerOf({ options: [] });
-  return new Set(setupFilesIn(cwd, runner)).has(relative);
+  return testWriters()(filename, cwd);
 }

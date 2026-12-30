@@ -1,4 +1,4 @@
-import { followedHelpers } from '../../../shared/conventions/detect.mts';
+import { followedHelpers } from '../../../shared/conventions/evidence/followed-calls.mts';
 import type { Convention } from '../../../shared/conventions/convention-types.mts';
 import { withMeasures } from '../../../shared/conventions/settings.mts';
 import {

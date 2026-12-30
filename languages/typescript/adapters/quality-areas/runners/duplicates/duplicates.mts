@@ -59,6 +59,7 @@ function duplicatesNormalizeOptions(
   return {
     configuredPaths: [],
     projectRoot: options.projectRoot,
+    environment: options.environment,
     renamedReport:
       renamed === undefined ? undefined : withProjectRelativeNames(renamed.report, renamed.root),
   };
@@ -94,6 +95,7 @@ function runDuplicatesReport(
       projectRoot: options.projectRoot,
       config,
       runJscpd,
+      environment: options.environment,
     });
     return { report, renamed };
   } finally {
@@ -108,11 +110,23 @@ export function runDuplicates(options: QualityAreaOptions): Finding[] {
   }
   const outputDirectory = path.join(options.projectRoot, 'reports/quality/duplicates');
   const { report, renamed } = runDuplicatesReport(options, config, outputDirectory);
-  return normalizeDuplicates(
+  const findings = normalizeDuplicates(
     withProjectRelativeNames(report, realpathSync(options.projectRoot)),
     options.analyzerName,
     duplicatesNormalizeOptions(options, renamed),
   );
+  return [...findings, ...unparsedNotes(renamed, options.analyzerName)];
+}
+
+function unparsedNotes(renamed: RenamedReport | undefined, analyzerName: string): Finding[] {
+  return (renamed?.unparsed ?? []).map(({ file, reason }) => ({
+    tool: analyzerName,
+    rule: 'unparsed-file',
+    path: file,
+    identity: 'unparsed-file',
+    message: `${analyzerName} could not parse ${file} (${reason}), so it searched it only for copies with the same names.`,
+    classification: 'descriptive',
+  }));
 }
 
 function projectRelativeSide(side: unknown, projectRoot: string): unknown {

@@ -13,13 +13,14 @@ export function engineTestFindings(
   { projectRoot, files }: RepositoryContext,
   binary: string | undefined = findEngine(engineEnvironment()),
 ): Finding[] {
-  if (binary === undefined || !files.some((file) => JAVA_TEST.test(file))) {
+  if (!files.some((file) => JAVA_TEST.test(file))) {
     return [];
   }
   return engineHygieneFindings({
     tool,
     binary,
     rules: FORWARDED,
+    unchecked: 'The search for tests that only assert a mock',
     commandArguments: (list) => [
       'mock-assertions',
       '--root',

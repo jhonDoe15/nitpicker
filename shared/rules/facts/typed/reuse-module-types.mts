@@ -2,10 +2,9 @@ import type { FactDefinition } from './fact-types.mts';
 
 export type ReuseDefinition = Omit<
   FactDefinition,
-  'exportNames' | 'text' | 'key' | 'size' | 'lines' | 'literal' | 'entry'
+  'exportNames' | 'key' | 'size' | 'lines' | 'literal' | 'entry'
 > & {
   readonly exportNames: readonly string[];
-  readonly text: string;
   readonly key: string;
   readonly size: number;
   readonly lines: number;

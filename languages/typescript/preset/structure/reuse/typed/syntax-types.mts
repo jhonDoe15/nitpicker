@@ -47,7 +47,20 @@ export type Definition = {
   readonly span: readonly [number, number];
 };
 
-export type DefinitionFact = Omit<Definition, 'span'> & { readonly usedLocally: boolean };
+type ImportedBinding = {
+  readonly name: string;
+  readonly specifier: string;
+  readonly imported: string;
+};
+
+/** A definition as the rules read it. Only a comparison with a baseline needs its text and its untyped tokens. */
+export type DefinitionFact = Omit<Definition, 'span' | 'text' | 'untypedTokens' | 'free'> & {
+  readonly usedLocally: boolean;
+  readonly text?: string;
+  readonly untypedTokens?: readonly string[];
+  readonly digest: string;
+  readonly imports: readonly ImportedBinding[];
+};
 
 export type Spec = {
   readonly name: string;

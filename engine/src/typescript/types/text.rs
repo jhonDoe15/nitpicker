@@ -1,10 +1,25 @@
 //! The text of a file as the compiler holds it, addressed the way the compiler addresses it: in UTF-16 units.
 use std::borrow::Cow;
+use std::sync::OnceLock;
 
 pub struct SourceText {
     text: String,
     /// For files with characters outside ASCII: the byte offset of each UTF-16 unit, and of the end.
     bytes_of_units: Option<Vec<u32>>,
+    /// The byte offset just past each line end.
+    line_ends: OnceLock<Vec<u32>>,
+}
+
+fn line_ends(text: &str) -> Vec<u32> {
+    let bytes = text.as_bytes();
+    let ends = bytes.iter().enumerate().filter(|(at, byte)| match byte {
+        b'\n' => true,
+        b'\r' => bytes.get(at + 1) != Some(&b'\n'),
+        // U+2028 and U+2029 are E2 80 A8 and E2 80 A9.
+        0xa8 | 0xa9 => bytes[..*at].ends_with(&[0xe2, 0x80]),
+        _ => false,
+    });
+    ends.map(|(at, _)| at as u32 + 1).collect()
 }
 
 impl SourceText {
@@ -23,7 +38,11 @@ impl SourceText {
             offsets.push(text.len() as u32);
             offsets
         });
-        SourceText { text, bytes_of_units }
+        SourceText {
+            text,
+            bytes_of_units,
+            line_ends: OnceLock::new(),
+        }
     }
 
     /// Bytes held.
@@ -33,6 +52,7 @@ impl SourceText {
                 .bytes_of_units
                 .as_ref()
                 .map_or(0, |offsets| offsets.len() * size_of::<u32>())
+            + self.line_ends.get().map_or(0, |ends| ends.len() * size_of::<u32>())
     }
 
     fn byte(&self, unit: u32) -> usize {
@@ -55,20 +75,12 @@ impl SourceText {
 
     /// The 1-based line of a position; lines end at `\n`, `\r\n`, `\r` and the two Unicode line separators.
     pub fn line_of(&self, unit: u32) -> u32 {
-        let before = &self.text[..self.byte(unit)];
-        let mut line = 1;
-        let mut characters = before.chars().peekable();
-        while let Some(character) = characters.next() {
-            if character == '\r' {
-                if characters.peek() == Some(&'\n') {
-                    characters.next();
-                }
-                line += 1;
-            } else if matches!(character, '\n' | '\u{2028}' | '\u{2029}') {
-                line += 1;
-            }
-        }
-        line
+        let ends = self.line_ends.get_or_init(|| line_ends(&self.text));
+        let at = self.byte(unit);
+        let ended = ends.partition_point(|end| *end as usize <= at) as u32;
+        // Between the two characters of `\r\n` the line has ended already.
+        let is_inside = at > 0 && self.text.as_bytes()[at - 1] == b'\r' && self.text.as_bytes().get(at) == Some(&b'\n');
+        ended + u32::from(is_inside) + 1
     }
 
     fn unit_at(&self, unit: u32) -> Option<char> {
@@ -203,6 +215,14 @@ fn is_white_space_like(character: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_the_lines_before_every_position() {
+        let text = "a\nb\r\n\r\rc\u{2028}é\u{2029}\u{a8}😀\r\n\nd\r";
+        let source = SourceText::of(text.as_bytes());
+        let lines: Vec<u32> = (0..=source.units() + 1).map(|unit| source.line_of(unit)).collect();
+        assert_eq!(lines, [1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6, 7, 7, 7, 7, 8, 8, 9, 9, 10, 10]);
+    }
 
     #[test]
     fn skips_spaces_comments_and_a_shebang() {

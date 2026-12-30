@@ -102,7 +102,7 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let text_of = |node: Node| context.text(Span::new(node.start(), node.end())).to_string();
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some(call) = method_call(node) else { continue };
         if !LOOKUPS.contains(&call.method.as_str()) {
             continue;

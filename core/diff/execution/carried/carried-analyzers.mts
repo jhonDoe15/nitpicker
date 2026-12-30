@@ -48,17 +48,31 @@ function carrierOf(analyzer: unknown, carriers: ReadonlyMap<string, unknown>): u
   return typeof carrier === 'string' ? carriers.get(carrier) : undefined;
 }
 
-export function planCarried(analyzers: readonly unknown[]): CarryPlan {
+type ProjectTest = (projectRoot: string) => boolean;
+
+function isProjectTest(value: unknown): value is ProjectTest {
+  return typeof value === 'function';
+}
+
+function isCarriedIn(analyzer: unknown, projectRoot: string): boolean {
+  const carriedIn = fieldOf(analyzer, 'carriedIn');
+  return !isProjectTest(carriedIn) || carriedIn(projectRoot);
+}
+
+/** Decides which analyzers run inside another one's task, for the project the run looks at. */
+export function planCarried(analyzers: readonly unknown[], projectRoot: string): CarryPlan {
   const carriers = new Map(
     analyzers.filter(carries).map((analyzer) => [analyzerNameOf(analyzer), analyzer] as const),
   );
-  const carriedBy = Map.groupBy(
-    analyzers.filter((analyzer) => carrierOf(analyzer, carriers) !== undefined),
-    (analyzer) => carrierOf(analyzer, carriers),
+  const carried = new Set(
+    analyzers.filter(
+      (analyzer) =>
+        carrierOf(analyzer, carriers) !== undefined && isCarriedIn(analyzer, projectRoot),
+    ),
   );
   return {
-    scheduled: analyzers.filter((analyzer) => carrierOf(analyzer, carriers) === undefined),
-    carriedBy,
+    scheduled: analyzers.filter((analyzer) => !carried.has(analyzer)),
+    carriedBy: Map.groupBy(carried, (analyzer) => carrierOf(analyzer, carriers)),
   };
 }
 

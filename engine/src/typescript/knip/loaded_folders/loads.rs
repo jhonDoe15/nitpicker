@@ -1,6 +1,6 @@
 //! The paths that a module hands to `import()` or `require()`, and those it hands to a function that loads them.
 use super::bundler;
-use super::exported::{Exports, Place};
+use super::exported::{Exports, Origin, Place, origin_of};
 use super::paths::module::{Module, literal};
 use super::paths::text::{Tail, Text};
 use super::paths::value::{Reader, Texts};
@@ -9,7 +9,7 @@ use crate::typescript::knip::files::paths;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Expression};
 use oxc_semantic::NodeId;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 const CONSTRUCTOR: &str = "constructor";
@@ -111,28 +111,20 @@ fn beside(file: &Path, text: Text) -> Text {
     Text::fixed(file.to_string_lossy()).folder(true).then(text)
 }
 
-/// The function of the project that a call or a `new` runs, with what it is given.
-fn called<'b>(
-    exports: &Exports,
-    module: &Module<'b>,
-    id: NodeId,
-    kind: AstKind<'b>,
-) -> Option<(Place, &'b [Argument<'b>])> {
+/// What a call or a `new` runs, with what it is given.
+fn called<'b>(module: &Module<'b>, id: NodeId, kind: AstKind<'b>) -> Option<(Origin, &'b [Argument<'b>])> {
     match kind {
         AstKind::CallExpression(call) => {
             let function = match call.callee.get_inner_expression() {
                 Expression::Super(_) => {
                     let above = &module.class_around(id)?.heritage.as_ref()?.expression;
-                    exports.function_of(module, above, Some(CONSTRUCTOR))
+                    origin_of(module, above, Some(CONSTRUCTOR))
                 }
-                callee => exports.function_of(module, callee, None),
+                callee => origin_of(module, callee, None),
             };
             Some((function?, &call.arguments))
         }
-        AstKind::NewExpression(new) => Some((
-            exports.function_of(module, &new.callee, Some(CONSTRUCTOR))?,
-            &new.arguments,
-        )),
+        AstKind::NewExpression(new) => Some((origin_of(module, &new.callee, Some(CONSTRUCTOR))?, &new.arguments)),
         _ => None,
     }
 }
@@ -149,12 +141,23 @@ pub fn placed(text: Text, helper: &Path, root: &Path) -> Texts {
         .collect()
 }
 
+/// What the calls of the module run.
+pub fn all_called(module: &Module) -> HashSet<Origin> {
+    let nodes = module.semantic.nodes().iter();
+    nodes
+        .filter_map(|node| Some(called(module, node.id(), node.kind())?.0))
+        .collect()
+}
+
 /// What the calls of the module make the `helpers` load, as it is written, with the module of the helper.
 pub fn handed_on(module: &Module, root: &Path, helpers: &Helpers, exports: &Exports) -> Vec<(PathBuf, Text)> {
     let reader = Reader::of(module, root);
     let mut found = Vec::new();
     for node in module.semantic.nodes().iter() {
-        let Some((place, arguments)) = called(exports, module, node.id(), node.kind()) else {
+        let Some((origin, arguments)) = called(module, node.id(), node.kind()) else {
+            continue;
+        };
+        let Some(place) = exports.place(&module.file, &origin) else {
             continue;
         };
         for load in helpers.get(&place).into_iter().flatten() {

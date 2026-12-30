@@ -5,6 +5,7 @@ mod context;
 mod custom;
 mod engine;
 mod equal_forms;
+mod file_words;
 mod git_commands;
 mod helpers;
 mod java;
@@ -14,6 +15,7 @@ mod mirrored;
 mod mocked;
 mod near;
 mod persisted;
+mod project;
 mod repeated;
 mod rust;
 mod solver;
@@ -26,33 +28,24 @@ mod wording;
 extern crate self as tree_sitter;
 pub use engine::tree::{Language, Node, Parser, Tree};
 
-/// The allocator of musl, which the packaged Linux binaries link, is many times slower when threads allocate at
-/// once; this one is not.
-#[cfg(target_env = "musl")]
+/// The allocators of musl, which the packaged Linux binaries link, and of glibc are slower when threads allocate at
+/// once; musl's many times.
+#[cfg(all(target_os = "linux", not(test)))]
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-#[cfg(target_env = "musl")]
+#[cfg(all(target_os = "linux", not(test)))]
 unsafe extern "C" {
     fn mi_collect(force: bool);
 }
 
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
-unsafe extern "C" {
-    fn malloc_trim(pad: usize) -> std::ffi::c_int;
-}
-
-/// Hands the memory the allocator holds free back to the system, where the allocator offers that (musl builds with
-/// mimalloc, glibc builds). A process that answers many calls keeps the high-water mark of its largest call
-/// otherwise: freed pages stay with the allocator until later calls reuse them.
+/// Hands the memory the allocator holds free back to the system, where the allocator offers that. A process that
+/// answers many calls keeps the high-water mark of its largest call otherwise: freed pages stay with the allocator
+/// until later calls reuse them.
 pub fn release_freed_memory() {
-    #[cfg(target_env = "musl")]
+    #[cfg(all(target_os = "linux", not(test)))]
     unsafe {
         mi_collect(true);
-    }
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
-    unsafe {
-        malloc_trim(0);
     }
 }
 
@@ -105,6 +98,7 @@ fn run(command: &str, rest: &[String]) {
         "unrounded-cents" => typescript::unrounded_cents::run(rest),
         "payment-amount-from-request" => typescript::payment_amounts::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),
+        "script-checks" => typescript::script_checks::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
         "test-rules" => custom::examples::test_rules(rest),
@@ -112,8 +106,14 @@ fn run(command: &str, rest: &[String]) {
         "list-rules" => cli::rules::list(rest),
         "typescript-structure" => cli::typescript::structure(rest),
         "typescript-reuse" => cli::typescript::reuse(rest),
+        "typescript-runner" => typescript::runner::command::run(rest),
+        "typescript-functions" => typescript::functions::run(rest),
+        "typescript-renamed" => typescript::renamed::command::run(rest),
+        "files-with-words" => file_words::run(rest),
+        "typescript-convention-evidence" => typescript::rules::convention_evidence::run(rest),
         "typescript-imports" => cli::typescript::imports(rest),
         "typescript-import-extract" => typescript::imports::run(rest),
+        "typescript-import-graph" => typescript::import_graph::run(rest),
         "typescript-import-scan" => typescript::import_scan::run(rest),
         "typescript-sibling-files" => typescript::sibling_files::run(rest),
         "typescript-typed" => cli::typescript::typed(rest),
@@ -138,7 +138,6 @@ fn run(command: &str, rest: &[String]) {
         "forbidden-apis" => java::forbidden_apis::run(rest),
         "java-class-edges" => java::class_graph::run(rest),
         "java-jar-annotations" => java::jar_annotations::run(rest),
-        "typescript-gather-sources" => typescript::imports::gather::run(rest),
         "typescript-knip-report" => typescript::knip::report::run(rest),
         "typescript-loaded-folders" => typescript::knip::loaded_folders::run(rest),
         "typescript-loaded-packages" => typescript::knip::loaded_folders::packages::run(rest),

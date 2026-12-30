@@ -5,12 +5,12 @@ import { functionUnits } from '../../preset/structure/units/function-units.mts';
 
 const ts = typescriptApi();
 
-const SCRIPT_KINDS = new Map([
-  ['.tsx', ts.ScriptKind.TSX],
-  ['.jsx', ts.ScriptKind.JSX],
-  ['.js', ts.ScriptKind.JS],
-  ['.mjs', ts.ScriptKind.JS],
-  ['.cjs', ts.ScriptKind.JS],
+const SCRIPT_KINDS = new Map<string, 'TSX' | 'JSX' | 'JS'>([
+  ['.tsx', 'TSX'],
+  ['.jsx', 'JSX'],
+  ['.js', 'JS'],
+  ['.mjs', 'JS'],
+  ['.cjs', 'JS'],
 ]);
 
 function unitsOf(source: string, file: string): readonly FunctionUnit[] {
@@ -19,7 +19,7 @@ function unitsOf(source: string, file: string): readonly FunctionUnit[] {
     source,
     ts.ScriptTarget.Latest,
     true,
-    SCRIPT_KINDS.get(path.extname(file)) ?? ts.ScriptKind.TS,
+    ts.ScriptKind[SCRIPT_KINDS.get(path.extname(file)) ?? 'TS'],
   );
   return functionUnits(sourceFile).units;
 }

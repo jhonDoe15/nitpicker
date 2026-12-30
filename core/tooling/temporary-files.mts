@@ -1,5 +1,8 @@
 import { realpathSync, rmSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { constants as nodeConstants, tmpdir } from 'node:os';
+import path from 'node:path';
+import { runTemporaryFolder } from '../../shared/processes/run-folder/run-folder.mts';
 
 type Tracked = string | (() => void);
 
@@ -21,6 +24,20 @@ export function trackTemporaryPath<Entry extends Tracked>(filePath: Entry): Entr
 
 export function untrackTemporaryPath(filePath: Tracked): void {
   trackedPaths.delete(filePath);
+}
+
+export async function inTemporaryFolder<Result>(
+  prefix: string,
+  run: (folder: string) => Promise<Result>,
+): Promise<Result> {
+  const folder = await mkdtemp(path.join(runTemporaryFolder(), prefix));
+  trackTemporaryPath(folder);
+  try {
+    return await run(folder);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+    untrackTemporaryPath(folder);
+  }
 }
 
 export function trackCleanup(cleanup: () => void): () => void {

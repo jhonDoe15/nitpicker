@@ -1,8 +1,7 @@
-import { appendAll } from '../../../../../shared/lists/lists.mts';
 import type { UNANSWERED } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { structureOutput } from './structure-step.mts';
 import { readEngineLinesSync } from '../../../../../shared/engine/engine-rows.mts';
-import type { Converted, TreeNode, UnitFact } from '../reuse/near-duplicates/typed/tree-types.mts';
+import { readDefinition, type WrittenDefinition } from '../reuse/syntax/read-definitions.mts';
 import type { DefinitionFact, ExportFacts, ImportFact } from '../reuse/typed/syntax-types.mts';
 import type { Environment, ListedFile } from '../../../../../shared/engine/engine-files.mts';
 
@@ -14,20 +13,30 @@ export type EngineFileFacts = {
   readonly dynamicImports: readonly string[];
   readonly exports: ExportFacts;
   readonly jsxTags: readonly string[];
-  readonly nearDuplicateUnits: readonly UnitFact[];
 };
 
-type ImportedName = { readonly specifier: string; readonly name: string };
+/**
+ * How the engine writes definitions: only what the rules over one tree read, or everything, to compare them with
+ * the definitions of another tree.
+ */
+export type DefinitionForm = 'compact' | 'whole';
 
-type EngineLine = EngineFileFacts | { readonly path?: undefined };
+const FORM_FLAGS = { compact: '--compact', whole: '--without-units' };
+
+export type ImportedName = { readonly specifier: string; readonly name: string };
+
+type WrittenFacts = Omit<EngineFileFacts, 'definitions'> & {
+  readonly definitions: readonly WrittenDefinition[];
+};
+type EngineLine = WrittenFacts | { readonly path?: undefined };
 
 const parseLine: (text: string) => EngineLine = JSON.parse;
 
-function isFileFacts(line: EngineLine): line is EngineFileFacts {
+function isFileFacts(line: EngineLine): line is WrittenFacts {
   return typeof line.path === 'string';
 }
 
-function importedNames(imports: readonly ImportFact[]): Map<string, ImportedName> {
+export function importedNames(imports: readonly ImportFact[]): Map<string, ImportedName> {
   const imported = new Map<string, ImportedName>();
   for (const { specifier, defaultName, namespaceName, named } of imports) {
     if (defaultName !== undefined) {
@@ -43,64 +52,17 @@ function importedNames(imports: readonly ImportFact[]): Map<string, ImportedName
   return imported;
 }
 
-function nodesOf(converted: Converted): readonly TreeNode[] {
-  const pending: Converted[] = [converted];
-  const nodes: TreeNode[] = [];
-  for (const item of pending) {
-    if ('kind' in item) {
-      nodes.push(item);
-    } else {
-      appendAll(pending, item);
-    }
-  }
-  return nodes;
-}
-
-function resolveNames(
-  root: TreeNode,
-  imported: ReadonlyMap<string, ImportedName>,
-  moduleOf: (specifier: string) => string,
-): TreeNode {
-  const pending: TreeNode[] = [root];
-  for (const node of pending) {
-    const name =
-      node.binding === 'free' && node.text !== undefined ? imported.get(node.text) : undefined;
-    if (name !== undefined) {
-      Object.assign(node, { value: `${moduleOf(name.specifier)}#${name.name}` });
-    }
-    for (const child of node.children) {
-      appendAll(pending, nodesOf(child));
-    }
-  }
-  return root;
-}
-
-export function resolvedUnits(
-  facts: EngineFileFacts,
-  moduleOf: (specifier: string) => string,
-): UnitFact[] {
-  const imported = importedNames(facts.imports);
-  return facts.nearDuplicateUnits.map((unit) => ({
-    ...unit,
-    tree: resolveNames(unit.tree, imported, moduleOf),
-  }));
-}
-
 export function engineReuseFacts(
   files: readonly ListedFile[],
   environment: Environment,
+  form: DefinitionForm,
 ): Map<string, EngineFileFacts> | typeof UNANSWERED | undefined {
-  return structureOutput('typescript-reuse', { files, environment }, (out) => {
+  const request = { files, environment, flags: [FORM_FLAGS[form]] };
+  return structureOutput('typescript-reuse', request, (out) => {
     const facts = new Map<string, EngineFileFacts>();
     for (const fact of readEngineLinesSync(out, parseLine)) {
-      if (!isFileFacts(fact)) {
-        continue;
-      }
-      if (fact.definitions.some(({ tokens }) => !Array.isArray(tokens))) {
-        throw new TypeError('the engine is older than this nitpicker: definitions have no tokens');
-      }
-      if (fact.unparsed === undefined) {
-        facts.set(fact.path, fact);
+      if (isFileFacts(fact) && fact.unparsed === undefined) {
+        facts.set(fact.path, { ...fact, definitions: fact.definitions.map(readDefinition) });
       }
     }
     return facts;

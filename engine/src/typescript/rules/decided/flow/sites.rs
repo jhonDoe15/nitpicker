@@ -142,7 +142,7 @@ impl<'s> Scan<'s, '_> {
             self.line(test)
         );
         let known = self.fact(test, holds, Some(reason));
-        self.after_effects(&[known], &self.effects_of(&[Some(test)]))
+        self.after_running_all(&[known], &[Some(test)])
     }
 
     fn after_running(&self, nodes: &[Node<'s>], facts: &Rc<Vec<Fact>>) -> Rc<Vec<Fact>> {

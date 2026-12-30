@@ -21,7 +21,7 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let text = context.file.text;
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(member) =
             called_member(call).filter(|member| SCANS.contains(&member_name(*member).unwrap_or_default().as_str()))
         else {

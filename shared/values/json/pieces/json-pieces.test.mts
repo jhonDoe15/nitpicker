@@ -99,6 +99,7 @@ describe('JSON written in pieces', () => {
     ['one small item', [finding(1)]],
     ['items JSON prints as null', [undefined, () => 1, { toJSON: () => 'converted' }, null]],
     ['nested lists', [findings.slice(0, 300), { findings }]],
+    ['small items around a large one', [...findings, { findings }, finding(1), [findings]]],
   ])(
     'prints the items of %s one at a time exactly as JSON.stringify prints the list',
     (_, items) => {

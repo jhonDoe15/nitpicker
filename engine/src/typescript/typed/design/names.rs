@@ -4,7 +4,7 @@ use super::syntax::{T, descendants, has_modifier, name_of, own_text};
 use super::{Cx, Found};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::tables::kind as K;
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use std::rc::Rc;
 
 #[derive(Default)]

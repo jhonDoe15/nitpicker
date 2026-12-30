@@ -4,7 +4,7 @@ pub mod ast;
 mod automata;
 mod checks;
 mod run;
-mod source;
+pub mod source;
 mod usage;
 
 use super::support::static_value::calls::take_unsure;
@@ -13,6 +13,7 @@ use crate::engine::finding::Finding;
 use crate::typescript::rules::support::view::Node;
 use analysis::Flags;
 use analysis::cache::Analysis;
+pub use checks::usage::runtime_dependent;
 use run::Run;
 use source::Source;
 use source::calls::{Globals, regexp_calls};

@@ -1,5 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../core/tooling/temporary-files.mts';
 import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
@@ -9,7 +14,7 @@ import {
   UNANSWERED,
 } from '../../../../shared/engine/notices/notice-scope.mts';
 import { traceArguments } from '../../../../shared/engine/engine-rows.mts';
-import { runEngineSync } from '../../../../shared/engine/engine-run.mts';
+import { type EngineRun, runEngine, runEngineSync } from '../../../../shared/engine/engine-run.mts';
 import { pathInside, readTextIfExists } from '../../../../shared/filesystem.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import {
@@ -100,20 +105,27 @@ function failureText(status: number | undefined, stderr: string): string {
     : `the engine ended with status ${String(status)}: ${stderr.trim()}`;
 }
 
-function engineOutcome(
-  { engine, compiler }: Tools,
-  request: TypedChecksRequest,
-  folder: string,
-): TypedChecksOutcome {
+type Call = {
+  readonly out: string;
+  readonly argumentList: string[];
+  readonly timeoutMs: number;
+};
+
+function callOf(tools: Tools, request: TypedChecksRequest, folder: string): Call {
   const server = sharedTypedServer(request.environment);
   const out = path.join(folder, 'report.json');
-  const { status, stderr } = runEngineSync(
-    engineArguments(compiler, request, { folder, out, server }),
-    {
-      binary: engine,
-      timeoutMs: server === undefined ? TYPED_CALL_LIMIT_MS : QUEUED_CALL_LIMIT_MS,
-    },
-  );
+  return {
+    out,
+    argumentList: engineArguments(tools.compiler, request, { folder, out, server }),
+    timeoutMs: server === undefined ? TYPED_CALL_LIMIT_MS : QUEUED_CALL_LIMIT_MS,
+  };
+}
+
+function outcomeOf(
+  { environment }: TypedChecksRequest,
+  { out }: Call,
+  { status, stderr }: EngineRun,
+): TypedChecksOutcome {
   if (status === TYPES_UNAVAILABLE) {
     return { unavailable: textOf(stderr.trim().split('\n').at(-1)) };
   }
@@ -122,7 +134,11 @@ function engineOutcome(
   if (typeof results === 'object' && results !== null) {
     return { checks: { ...results }, report };
   }
-  return { failed: true, unavailable: failureText(status, stderr) };
+  const unavailable = failureText(status, stderr);
+  if (environment[SWITCH] === 'required') {
+    throw new Error(`${SWITCH}=required, but ${unavailable}`);
+  }
+  return { failed: true, unavailable };
 }
 
 function toolsIn(
@@ -147,27 +163,52 @@ function toolsIn(
   return engine === undefined ? { unavailable: NO_ENGINE_REASON, missing: true } : { unavailable };
 }
 
-export function runTypedChecks(request: TypedChecksRequest): TypedChecksOutcome {
-  const { environment } = request;
+function toolsFor(request: TypedChecksRequest): ReturnType<typeof toolsIn> {
   if (javascriptOracle()) {
     return { unavailable: 'the JavaScript oracle answers' };
   }
-  if (environment[SWITCH] === 'off') {
-    return { unavailable: `the typed engine is off (${SWITCH}=off)`, missing: true };
-  }
-  const tools = toolsIn(request);
+  return request.environment[SWITCH] === 'off'
+    ? { unavailable: `the typed engine is off (${SWITCH}=off)`, missing: true }
+    : toolsIn(request);
+}
+
+function requestFolder(): string {
+  return mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-typed-'));
+}
+
+export function runTypedChecks(request: TypedChecksRequest): TypedChecksOutcome {
+  const tools = toolsFor(request);
   if ('unavailable' in tools) {
     return tools;
   }
-  const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-typed-'));
+  const folder = requestFolder();
   try {
-    const outcome = engineOutcome(tools, request, folder);
-    if (outcome.failed === true && environment[SWITCH] === 'required') {
-      throw new Error(`${SWITCH}=required, but ${outcome.unavailable}`);
-    }
-    return outcome;
+    const call = callOf(tools, request, folder);
+    const { argumentList, timeoutMs } = call;
+    const run = runEngineSync(argumentList, { binary: tools.engine, timeoutMs });
+    return outcomeOf(request, call, run);
   } finally {
     rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/** `runTypedChecks` for a caller that has other work to do meanwhile. */
+export async function runTypedChecksBeside(
+  request: TypedChecksRequest,
+): Promise<TypedChecksOutcome> {
+  const tools = toolsFor(request);
+  if ('unavailable' in tools) {
+    return tools;
+  }
+  const folder = trackTemporaryPath(requestFolder());
+  try {
+    const call = callOf(tools, request, folder);
+    const { argumentList, timeoutMs } = call;
+    const run = await runEngine(argumentList, { binary: tools.engine, timeoutMs });
+    return outcomeOf(request, call, run);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+    untrackTemporaryPath(folder);
   }
 }
 

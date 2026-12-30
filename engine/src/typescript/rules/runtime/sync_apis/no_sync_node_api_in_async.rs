@@ -102,7 +102,7 @@ pub fn check(context: &mut Context) {
             bindings: bindings_of(program, family.modules),
         })
         .collect();
-    let calls: Vec<Node> = view.nodes().filter(|node| node.is("CallExpression")).collect();
+    let calls: Vec<Node> = view.of_kind("CallExpression").collect();
     let candidates: Vec<(Node, String, &FamilyBindings)> = calls
         .iter()
         .filter_map(|call| sync_call(scopes, &families, *call).map(|(name, entry)| (*call, name, entry)))

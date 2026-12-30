@@ -19,21 +19,20 @@ import { present } from './tree/nodes.mts';
 import type { NearUnit, PreparedUnit, TreeNode } from './tree/tree-types.mts';
 
 type Pair = [PreparedUnit, PreparedUnit];
+type ReadTrees = readonly (PreparedUnit | undefined)[];
 type Searched = {
   readonly size: number;
   readonly rewritten?: unknown;
   readonly plainKey?: string;
   readonly tree?: TreeNode;
 };
-type SearchedList = { readonly members: number[]; readonly pairs: [number, number][] };
+export type SearchedList = { readonly members: number[]; readonly pairs: [number, number][] };
 
 type OutputLine = Searched & Partial<SearchedList>;
 
 const parseLine: (text: string) => OutputLine = JSON.parse;
 
 export type SearchedSets = {
-  readonly originals: PreparedUnit[];
-  readonly mixed: PreparedUnit[];
   readonly variants: Map<string, PreparedUnit>;
   readonly originalPairs: Pair[];
   readonly mixedPairs: Pair[];
@@ -47,11 +46,17 @@ const NEAR_DUPLICATE_STEP = {
 };
 
 const UNANSWERED_SETS: SearchedSets = {
-  originals: [],
-  mixed: [],
   variants: new Map(),
   originalPairs: [],
   mixedPairs: [],
+};
+
+export type KeptTree = Searched & { readonly of: number; readonly variant: boolean };
+
+export type KeptFunctions = {
+  readonly units: readonly NearUnit[];
+  readonly trees: readonly KeptTree[];
+  readonly lists: readonly SearchedList[];
 };
 
 type Search = {
@@ -60,6 +65,7 @@ type Search = {
 };
 
 const SWITCH = 'NITPICKER_NEAR_DUPLICATE_ENGINE';
+const SWITCHED_OFF = `the near-duplicate engine is off (${SWITCH}=off)`;
 const TIME_LIMIT_MS = 30 * 60 * 1000;
 const NO_MASKS = matchMasks([]);
 
@@ -94,7 +100,7 @@ function preparedOf(unit: NearUnit, searched: Searched | undefined): PreparedUni
   };
 }
 
-function pairsOf(list: readonly PreparedUnit[], found: readonly [number, number][]): Pair[] {
+function pairsOf(list: ReadTrees, found: readonly [number, number][]): Pair[] {
   const count = list.length;
   const keys = new Set([
     ...found.map(([first, second]) => first * count + second),
@@ -161,7 +167,7 @@ type EngineChoice =
 
 function engineFor(sorted: readonly NearUnit[], environment: Environment): EngineChoice {
   if (environment[SWITCH] === 'off') {
-    return { missing: `the near-duplicate engine is off (${SWITCH}=off)` };
+    return { missing: SWITCHED_OFF };
   }
   const binary = findEngine(environment);
   if (binary === undefined || new Set(sorted.map(({ id }) => id)).size !== sorted.length) {
@@ -194,11 +200,11 @@ function searchHeader(sorted: readonly NearUnit[], varied: readonly NearUnit[]):
 }
 
 function listed(
-  prepared: readonly (PreparedUnit | undefined)[],
-  line: OutputLine | undefined,
-): { readonly list: PreparedUnit[]; readonly pairs: [number, number][] } {
+  prepared: ReadTrees,
+  line: Partial<SearchedList> | undefined,
+): { readonly list: ReadTrees; readonly pairs: [number, number][] } {
   const { members = [], pairs = [] } = present(line);
-  return { list: members.map((index) => present(prepared[index])), pairs };
+  return { list: members.map((index) => prepared[index]), pairs };
 }
 
 function setsOf(
@@ -207,29 +213,58 @@ function setsOf(
   lines: readonly OutputLine[],
 ): SearchedSets {
   const all = [...sorted, ...varied];
-  const prepared = all.map((unit, index) => preparedOf(unit, lines[index]));
-  const [originalLine, mixedLine] = lines.slice(all.length);
+  return setsIn(
+    all.map((unit, index) => preparedOf(unit, lines[index])),
+    (index) => index >= sorted.length,
+    lines.slice(all.length),
+  );
+}
+
+function setsIn(
+  prepared: ReadTrees,
+  isVariant: (index: number) => boolean,
+  [originalLine, mixedLine]: readonly Partial<SearchedList>[],
+): SearchedSets {
   const originals = listed(prepared, originalLine);
   const mixed = listed(prepared, mixedLine);
   const variants = new Map(
-    varied.flatMap((unit, index) => {
-      const variant = prepared[sorted.length + index];
-      return variant === undefined ? [] : [[unit.id, variant] as const];
-    }),
+    prepared.flatMap((unit, index) =>
+      unit !== undefined && isVariant(index) ? [[unit.unit.id, unit] as const] : [],
+    ),
   );
   return {
-    originals: originals.list,
-    mixed: mixed.list,
     variants,
     originalPairs: pairsOf(originals.list, originals.pairs),
     mixedPairs: variants.size === 0 ? [] : pairsOf(mixed.list, mixed.pairs),
   };
 }
 
+export function keptSets(
+  { units, trees, lists }: KeptFunctions,
+  environment: Environment,
+): SearchedSets {
+  if (environment[SWITCH] === 'off') {
+    noteMissingEngine(NEAR_DUPLICATE_STEP, SWITCHED_OFF);
+    return UNANSWERED_SETS;
+  }
+  return setsIn(
+    trees.map((tree) => preparedOf(present(units[tree.of]), tree)),
+    (index) => trees[index]?.variant === true,
+    lists,
+  );
+}
+
 export function searchedSets(
   units: readonly NearUnit[],
-  { environment = engineEnvironment(), withoutEngine = 'javascript' }: Partial<Search> = {},
+  {
+    environment = engineEnvironment(),
+    withoutEngine = 'javascript',
+    searched,
+  }: Partial<Search> & { readonly searched?: SearchedSets | undefined } = {},
 ): SearchedSets | undefined {
+  if (searched !== undefined) {
+    return searched;
+  }
   if (javascriptOracle() || units.length === 0) {
     return undefined;
   }

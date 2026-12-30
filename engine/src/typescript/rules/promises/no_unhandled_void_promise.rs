@@ -113,8 +113,8 @@ pub fn check(context: &mut Context) {
     };
     let mut found = Vec::new();
     for node in view
-        .nodes()
-        .filter(|node| node.is("UnaryExpression") && node.text("operator").as_deref() == Some("void"))
+        .of_kind("UnaryExpression")
+        .filter(|node| node.text("operator").as_deref() == Some("void"))
     {
         let Some(argument) = node.node("argument") else {
             continue;

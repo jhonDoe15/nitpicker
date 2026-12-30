@@ -1,5 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { relativePath } from '../../../../../shared/paths/contained-path.mts';
 import { storyGlobs } from '../../eslint-config/scope-support.mts';
 import { globMatcher } from '../../layout.mts';
 
@@ -28,7 +29,7 @@ export function projectPathOf(projectRoot: string): (absolute: string) => string
   const roots = checkoutRoots(projectRoot);
   return (absolute) =>
     roots
-      .map((root) => path.relative(root, absolute))
+      .map((root) => relativePath(root, absolute))
       .filter((relative) => !(relative.startsWith('..') || path.isAbsolute(relative)))
       .map((relative) => relative.split(path.sep).join('/'))[0];
 }

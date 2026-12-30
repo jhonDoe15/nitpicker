@@ -128,8 +128,9 @@ pub fn note_typed_targets(
     table: &NodeTable,
     may_be_target: impl Fn(u32) -> bool,
 ) -> Result<(), String> {
-    let nodes = (ROOT..table.count()).filter(|node| !in_documentation(table, *node));
-    let named: Vec<u32> = nodes
+    let named: Vec<u32> = (ROOT..table.count())
+        .filter(|node| matches!(table.kind(*node), K::TYPE_QUERY | K::IMPORT_TYPE))
+        .filter(|node| !in_documentation(table, *node))
         .filter_map(|node| match table.kind(node) {
             K::TYPE_QUERY => table.child(node, "exprName"),
             K::IMPORT_TYPE => table.child(node, "qualifier"),
@@ -144,7 +145,7 @@ pub fn note_typed_targets(
             }
         })
         .collect();
-    symbols_ahead(analysis, path, table, &named);
+    symbols_ahead(analysis, path, &named);
     for name in named {
         let symbol = referenced_symbol(analysis, path, table, name)?;
         let target = target_of_symbol(analysis, symbol.as_deref());

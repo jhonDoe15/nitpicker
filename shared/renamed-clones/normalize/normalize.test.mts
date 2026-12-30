@@ -1,12 +1,11 @@
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { normalizeSource } from './normalize.mts';
 
 const OPEN = String.fromCodePoint(36, 123);
 const squash = (text: string): string => text.replace(/\s+/gu, '');
 
-function normalize(text: string, fileName: string, syntax: string): string {
-  return normalizeSource({ text, fileName, syntax, typescript: ts });
+function normalize(text: string, syntax: string): string {
+  return normalizeSource({ text, syntax });
 }
 
 function lineCount(text: string): number {
@@ -33,7 +32,7 @@ describe('Python sources', () => {
   ].join('\n');
 
   it('renames names, strings and numbers, and drops comments, imports and data', () => {
-    expect(squash(normalize(source, 'a.py', 'python'))).toBe(
+    expect(squash(normalize(source, 'python'))).toBe(
       squash(
         '_ = 0 @_(0) def _(_, _=0): "" _ = 0 for _ in _: if _._ > 0 and "" == "": ' +
           '_[_._] = _._ * _ return _',
@@ -42,23 +41,23 @@ describe('Python sources', () => {
   });
 
   it('keeps every line break, so findings map back to the original lines', () => {
-    expect(lineCount(normalize(source, 'a.py', 'python'))).toBe(lineCount(source));
+    expect(lineCount(normalize(source, 'python'))).toBe(lineCount(source));
   });
 
   it('treats a bracket after a name as a call or a subscript, not as a data literal', () => {
-    expect(squash(normalize('run([1, 2])\nvalue[0] = (1, 2)\n', 'a.py', 'python'))).toBe(
+    expect(squash(normalize('run([1, 2])\nvalue[0] = (1, 2)\n', 'python'))).toBe(
       squash('_ (0) _ [0] = 0'),
     );
   });
 
   it('keeps a literal list that holds a name', () => {
-    expect(squash(normalize('names = [first, 1]\n', 'a.py', 'python'))).toBe(squash('_ = [_ , 0]'));
+    expect(squash(normalize('names = [first, 1]\n', 'python'))).toBe(squash('_ = [_ , 0]'));
   });
 
   it('treats a dict of qualified enum names as data, and keeps a call on a qualified name', () => {
     const text = 'NAMES = {\n    Status.NEW: "new",\n    Status.OLD: "old",\n}\nrun(Status.NEW)\n';
 
-    expect(squash(normalize(text, 'a.py', 'python'))).toBe(squash('_ = 0 _(_._)'));
+    expect(squash(normalize(text, 'python'))).toBe(squash('_ = 0 _(_._)'));
   });
 });
 
@@ -79,7 +78,7 @@ describe('Kotlin sources', () => {
   ].join('\n');
 
   it('renames names, strings, templates and numbers, and drops comments and imports', () => {
-    expect(squash(normalize(source, 'A.kt', 'kotlin'))).toBe(
+    expect(squash(normalize(source, 'kotlin'))).toBe(
       squash(
         'class _(_ val _: _<_>) { fun _(_: _): _ { val _ = _ 0 val _ = "" return "" + "" + _ } }',
       ),
@@ -87,11 +86,11 @@ describe('Kotlin sources', () => {
   });
 
   it('keeps every line break', () => {
-    expect(lineCount(normalize(source, 'A.kt', 'kotlin'))).toBe(lineCount(source));
+    expect(lineCount(normalize(source, 'kotlin'))).toBe(lineCount(source));
   });
 
   it('keeps a call that holds a name', () => {
-    expect(squash(normalize('val x = listOf(first, 2)\n', 'A.kt', 'kotlin'))).toBe(
+    expect(squash(normalize('val x = listOf(first, 2)\n', 'kotlin'))).toBe(
       squash('val _ = _(_, 0)'),
     );
   });
@@ -110,7 +109,7 @@ describe('Kotlin sources', () => {
       '',
     ].join('\n');
 
-    expect(squash(normalize(text, 'A.kt', 'kotlin'))).toBe(
+    expect(squash(normalize(text, 'kotlin'))).toBe(
       squash('fun _(_: _) = when (_) 0 val _ = _ 0 fun _(_: _) = when (_) { 0 -> _(_) else -> 0 }'),
     );
   });
@@ -135,7 +134,7 @@ describe('Java sources', () => {
   ].join('\n');
 
   it('renames names, strings, characters and numbers, and drops comments, imports and data', () => {
-    expect(squash(normalize(source, 'Cart.java', 'java'))).toBe(
+    expect(squash(normalize(source, 'java'))).toBe(
       squash(
         'class _ { private static final int[] _ = 0; _ _(_<_> _, char _) { var _ = _._ 0; ' +
           '_ _ = ""; return _._(0)._ + _ + "" + 0; } }',
@@ -144,7 +143,7 @@ describe('Java sources', () => {
   });
 
   it('keeps every line break', () => {
-    expect(lineCount(normalize(source, 'Cart.java', 'java'))).toBe(lineCount(source));
+    expect(lineCount(normalize(source, 'java'))).toBe(lineCount(source));
   });
 });
 
@@ -168,7 +167,7 @@ describe('Go sources', () => {
   ].join('\n');
 
   it('renames names, strings, runes and numbers, and drops comments, imports and data', () => {
-    expect(squash(normalize(source, 'label.go', 'go'))).toBe(
+    expect(squash(normalize(source, 'go'))).toBe(
       squash(
         'var _ = []int0 func _(_ []_, _ rune) (string, error) { _ := "" if _ == nil { ' +
           'return _._(_, "", 0), nil } return _, nil }',
@@ -177,84 +176,24 @@ describe('Go sources', () => {
   });
 
   it('keeps every line break', () => {
-    expect(lineCount(normalize(source, 'label.go', 'go'))).toBe(lineCount(source));
+    expect(lineCount(normalize(source, 'go'))).toBe(lineCount(source));
   });
 });
 
-describe('TypeScript and JavaScript sources', () => {
-  const source = [
-    "import { a } from './a';",
-    '// comment',
-    'interface Shape { width: number }',
-    "const TABLE = [{ id: 1, name: 'a' }, { id: 2, name: 'b' }];",
-    'class Box { private readonly width: number; height = 5; area = compute(); }',
-    'export function Card({ items, onPick }: Props) {',
-    '  /* note */',
-    '  const total = items.reduce((sum, item) => sum + item.price * 2, 0);',
-    '  const label = `total ' + OPEN + 'total} of ' + OPEN + 'items.length}`;',
-    '  const pattern = /ab+c/u;',
-    '  return (',
-    '    <section className="card" data-x={1}>',
-    '      <h1>{title}</h1>',
-    '      <ul>{items.map((item) => <li key={item.id} onClick={() => onPick(item)}>{item.name}</li>)}</ul>',
-    '      {total > 5 && <b>big</b>}',
-    '    </section>',
-    '  );',
-    '}',
-    '',
-  ].join('\n');
-
-  it('drops imports, types, data tables, fields, comments and markup, and keeps the logic', () => {
-    expect(squash(normalize(source, 'card.tsx', 'typescript'))).toBe(
-      squash(
-        'const _ = 0; class _ { _ = _(); } export function _({ _, _ }: _) { ' +
-          'const _ = _._((_, _) => _ + _._ * 0, 0); const _ = `' +
-          OPEN +
-          '_}' +
-          OPEN +
-          '_._}`; const _ = /_/; ' +
-          'return ( {_._((_) => () => _(_))} {_ > 0 && } ); }',
-      ),
-    );
-  });
-
-  it('keeps every line break', () => {
-    expect(lineCount(normalize(source, 'card.tsx', 'typescript'))).toBe(lineCount(source));
-  });
-
-  it('reads plain JavaScript too', () => {
-    expect(
-      squash(normalize("const x = require('y');\nmodule.exports = x;\n", 'a.js', 'typescript')),
-    ).toBe(squash('const _ = _(""); _._ = _;'));
-  });
-
-  it('rejects a syntax it does not know', () => {
-    expect(() => normalize('', 'a.rb', 'ruby')).toThrow('Unknown syntax ruby');
+describe('an unknown syntax', () => {
+  it('is refused', () => {
+    expect(() => normalize('', 'ruby')).toThrow('Unknown syntax ruby');
   });
 });
 
 describe('brackets at the edges of a source', () => {
   it.each([
-    ['python', 'a.py', '[1, 2]\n', '0'],
-    ['kotlin', 'a.kt', '(1)\n', '(0)'],
-    ['java', 'A.java', '(1);\n', '(0);'],
-    ['java', 'A.java', '{1, 2}\n', '{0,0}'],
-    ['java', 'A.java', 'a) + 1;\n', '_)+0;'],
-  ])('normalizes a %s file named %s holding %j', (syntax, fileName, text, expected) => {
-    expect(squash(normalize(text, fileName, syntax))).toBe(expected);
-  });
-
-  it('needs the typescript api for typescript', () => {
-    expect(() => normalizeSource({ text: 'x', fileName: 'a.ts', syntax: 'typescript' })).toThrow(
-      new TypeError('Normalizing typescript needs the typescript api'),
-    );
-  });
-
-  it('reads a negative number as data and keeps what a JSX spread computes', () => {
-    const plain = squash(normalize('const a = [1, 2];\n', 'a.ts', 'typescript'));
-    const spread = squash(normalize('const b = <A {...load(c)} />;\n', 'a.tsx', 'typescript'));
-
-    expect(squash(normalize('const a = [-1, 2];\n', 'a.ts', 'typescript'))).toBe(plain);
-    expect(spread).toBe('const_=_(_);');
+    ['python', '[1, 2]\n', '0'],
+    ['kotlin', '(1)\n', '(0)'],
+    ['java', '(1);\n', '(0);'],
+    ['java', '{1, 2}\n', '{0,0}'],
+    ['java', 'a) + 1;\n', '_)+0;'],
+  ])('normalizes a %s file holding %j', (syntax, text, expected) => {
+    expect(squash(normalize(text, syntax))).toBe(expected);
   });
 });

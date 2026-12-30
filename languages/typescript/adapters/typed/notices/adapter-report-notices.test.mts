@@ -47,8 +47,8 @@ describe('an analyzer report with engine notices', () => {
           {
             tool: 'standards',
             message:
-              'The standards did not run: the engine is off (NITPICKER_ENGINE=off) or has no binary for this ' +
-              'platform. nitpicker does not start ESLint in their place; install or fix the engine to check them.',
+              'The standards did not run: the engine is off (NITPICKER_ENGINE=off). ' +
+              'nitpicker does not start ESLint in their place; install or fix the engine to check them.',
           },
         ],
       },
@@ -102,8 +102,8 @@ describe('an analyzer report with engine notices', () => {
         {
           tool: 'eslint-lint',
           message:
-            'The lint rules did not run: the engine is off (NITPICKER_ENGINE=off) or has no binary for this ' +
-            'platform. nitpicker does not start ESLint in their place; install or fix the engine to check them.',
+            'The lint rules did not run: the engine is off (NITPICKER_ENGINE=off). ' +
+            'nitpicker does not start ESLint in their place; install or fix the engine to check them.',
         },
       ],
     });

@@ -6,6 +6,7 @@ use crate::typescript::types::tables::{kind as k, node_flags};
 use std::borrow::Cow;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 pub const SPREAD: &str = "...";
 const TEXT_KEYS: [&str; 2] = ["text", "sql"];
@@ -14,7 +15,7 @@ const MAX_RESOLVE_DEPTH: usize = 4;
 /// A node of the compiler's tree of some file.
 #[derive(Clone)]
 pub struct At {
-    pub table: Rc<NodeTable>,
+    pub table: Arc<NodeTable>,
     pub path: Rc<str>,
     pub index: u32,
 }
@@ -31,7 +32,7 @@ impl At {
     }
     pub fn to(&self, index: u32) -> At {
         At {
-            table: Rc::clone(&self.table),
+            table: Arc::clone(&self.table),
             path: Rc::clone(&self.path),
             index,
         }

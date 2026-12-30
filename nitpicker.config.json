@@ -16,6 +16,7 @@
       "languages/java/builds/host/client/host-exchange-worker.mts",
       "languages/java/builds/host/gradle/host-job.mts",
       "languages/java/builds/host/calls/node-calls.mts",
+      "shared/project-files/ahead/listing-worker.mts",
       "scripts/test-shards/repository-timeouts.mts",
       "scripts/test-coverage/coverage-provider.mts",
       "scripts/test-engine/global-setup.mts",
@@ -79,6 +80,7 @@
       "languages/java/builds/host/calls/test-support/call-targets.mts",
       "languages/java/maven/parallel/test-support/marker-tools.mts",
       "shared/processes/workers/test-support/probe-worker.mts",
+      "languages/typescript/adapters/quality-areas/knip/engine/config-values.mts",
       "languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts"
     ]
   },

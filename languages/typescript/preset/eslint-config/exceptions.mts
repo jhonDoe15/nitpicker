@@ -86,17 +86,21 @@ export function applyMatchingRuleExceptions(
 ): Linter.Config[] {
   return applyRuleExceptions(
     configEntries,
-    exceptions.filter(({ rule }) => isKnownRule(configEntries, rule)),
+    exceptions.filter(({ rule }) => isConfiguredRule(configEntries, rule)),
   );
+}
+
+function isConfiguredRule(configEntries: readonly Linter.Config[], rule: string): boolean {
+  return configEntries.some((entry) => Object.hasOwn(entry.rules ?? {}, rule));
 }
 
 function isKnownRule(configEntries: readonly Linter.Config[], rule: string): boolean {
   const separator = rule.lastIndexOf('/');
   const pluginName = separator === -1 ? undefined : rule.slice(0, separator);
   const localName = separator === -1 ? rule : rule.slice(separator + 1);
-  return configEntries.some(
-    (entry) =>
-      Object.hasOwn(entry.rules ?? {}, rule) ||
-      (pluginName !== undefined && entry.plugins?.[pluginName]?.rules?.[localName] !== undefined),
+  return (
+    isConfiguredRule(configEntries, rule) ||
+    (pluginName !== undefined &&
+      configEntries.some(({ plugins }) => plugins?.[pluginName]?.rules?.[localName] !== undefined))
   );
 }

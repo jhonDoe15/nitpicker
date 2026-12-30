@@ -6,7 +6,7 @@ use super::sessions;
 use super::types::Types;
 use crate::engine::finding::Finding;
 use crate::typescript::rules::support::fixes::{Offered, Resolved};
-use crate::typescript::rules::{self, Listed, Reported};
+use crate::typescript::rules::{self, Listed, Reported, Setting};
 use crate::typescript::strings::Halves;
 use crate::typescript::typed::serve::{self, Answer, Kept, absolute};
 use serde::{Deserialize, Serialize};
@@ -28,12 +28,12 @@ pub type ServedFile = (String, String, usize);
 /// The files of a call with each distinct settings list once, as the call sends them.
 fn shared_settings(files: &[&Listed]) -> (Vec<ServedFile>, Vec<Vec<String>>) {
     let mut lists: Vec<Vec<String>> = Vec::new();
-    let mut known: std::collections::HashMap<&[String], usize> = std::collections::HashMap::new();
+    let mut known: std::collections::HashMap<&[Setting], usize> = std::collections::HashMap::new();
     let served = files
         .iter()
         .map(|file| {
             let index = *known.entry(file.settings.as_slice()).or_insert_with(|| {
-                lists.push(file.settings.clone());
+                lists.push(file.settings.iter().map(ToString::to_string).collect());
                 lists.len() - 1
             });
             (absolute(&file.path), file.display.clone(), index)
@@ -44,6 +44,8 @@ fn shared_settings(files: &[&Listed]) -> (Vec<ServedFile>, Vec<Vec<String>>) {
 
 /// The files of a served call with their settings again, or the index no settings list has.
 fn with_settings(files: Vec<ServedFile>, lists: &[Vec<String>]) -> Result<Vec<Listed>, usize> {
+    let shared = |list: &Vec<String>| list.iter().map(|setting| Setting::from(setting.as_str())).collect();
+    let lists: Vec<Vec<Setting>> = lists.iter().map(shared).collect();
     files
         .into_iter()
         .map(|(path, display, index)| {
@@ -75,6 +77,7 @@ struct Sent {
     conditions: Vec<(String, String)>,
     fix: Option<Resolved>,
     suggest: Vec<(String, String, Resolved)>,
+    silenced_over: Option<[(usize, usize); 2]>,
     halves: Option<Halves>,
 }
 
@@ -84,6 +87,7 @@ fn sent(reported: Reported) -> Sent {
         end,
         conditions,
         offered,
+        silenced_over,
         halves,
     } = reported;
     let Finding {
@@ -111,6 +115,7 @@ fn sent(reported: Reported) -> Sent {
         conditions,
         fix: offered.fix,
         suggest: offered.suggest,
+        silenced_over,
         halves,
     }
 }
@@ -130,6 +135,7 @@ fn received(sent: Sent) -> Reported {
         conditions,
         fix,
         suggest,
+        silenced_over,
         halves,
     } = sent;
     let finding = Finding {
@@ -148,6 +154,7 @@ fn received(sent: Sent) -> Reported {
         end,
         conditions,
         offered: Offered { fix, suggest },
+        silenced_over,
         halves,
     }
 }
@@ -200,7 +207,10 @@ pub fn findings(
             eprintln!("{reason}");
             rules::without_types(files, selection.names(), sessions::NOT_OPENED)
         }
-        None => sessions::findings(files, selection, (compiler, project), sessions),
+        None => {
+            let sessions = sessions::useful(sessions, files.len());
+            sessions::findings(|| Some((files, selection)), (compiler, project), sessions, None)
+        }
     }
 }
 

@@ -7,7 +7,7 @@ import {
 } from '../../../core/diff/git/test-support/projects/project-fixtures.mts';
 import { fixtureGit } from '../../../core/diff/git/test-support/git-repository.mts';
 import { currentListing } from '../listing-cache.mts';
-import { ignoredFolders, listFolders, loadTree } from '../repository-listing.mts';
+import { ignoredEntries, ignoredFolders, listFolders, loadTree } from '../repository-listing.mts';
 import { listingStoreIn, type StampedListing } from '../stored/stored-listings.mts';
 
 const { temporaryRoot, gitProject } = useProjectFixtures();
@@ -22,8 +22,8 @@ function checkout(ignoredHere: Readonly<Record<string, string>> = {}) {
   const relist = vi.fn(listFolders);
   const kept = listingStoreIn(temporaryRoot());
   const store = { read: vi.fn(kept.read), write: vi.fn(kept.write) };
-  const ignored = vi.fn(ignoredFolders);
-  const sources = { load, relist, ignored };
+  const ignored = vi.fn(ignoredEntries);
+  const sources = { load, relist, ignored: ignoredFolders, ignoredEntries: ignored };
   const first = currentListing(top, { previous: undefined, sources, store });
   load.mockClear();
   ignored.mockClear();

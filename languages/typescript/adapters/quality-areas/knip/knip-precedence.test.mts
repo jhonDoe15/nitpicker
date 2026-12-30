@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV, withHeadPolicyFileAsync } from '../../../../../shared/head-policy.mts';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { resolveHeadPolicy, withHeadCheckoutFacts } from '../../../preset/head-policy.mts';
-import { runDeadCode } from '../runners/repository.mts';
+import { runDeadCode } from '../runners/dead-code.mts';
 import { testOptions } from '../../test-runners/test-support/test-options.mts';
 import type { Finding } from '../../static-checks/shared.mts';
 import type { HeadPolicyFile } from '../../../preset/typed/head-policy-types.mts';

@@ -13,8 +13,8 @@ mod syntax_tests;
 #[cfg(test)]
 mod tests;
 
-pub use command::Inputs;
 use command::{Context, dependencies_from_script};
+pub use command::{Inputs, extract_binary};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -118,6 +118,25 @@ pub fn absolute(dir: &Path) -> String {
 }
 
 pub use text::js::join as text_join;
+
+/// `getScriptCommands`: the commands of a script with their arguments, those that another command starts included.
+pub fn commands_of(script: &str) -> Option<Vec<(String, Vec<String>)>> {
+    let mut found = Vec::new();
+    for command in text::grammar::parse(script)?.commands {
+        let Some(name) = command.name.filter(|name| !name.value.is_empty()) else {
+            continue;
+        };
+        let binary = command::extract_binary(&name.value);
+        if ["c8", "cross-env", "retry-cli"].contains(&binary.as_str()) {
+            let words = command.suffix.iter().map(|word| word.text.as_str());
+            let rest: Vec<&str> = words.filter(|word| *word != "--").collect();
+            found.extend(commands_of(&rest.join(" "))?);
+        } else {
+            found.push((binary, command.suffix.into_iter().map(|word| word.value).collect()));
+        }
+    }
+    Some(found)
+}
 
 /// Where scripts found in a config file run: the workspace and the config file that names them.
 pub struct ScriptsOrigin<'a> {

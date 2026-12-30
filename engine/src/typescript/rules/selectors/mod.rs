@@ -215,7 +215,7 @@ fn findings<'s>(scopes: &Scopes<'_, 's>, parts: &[Part<'s>]) -> Vec<(Node<'s>, b
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let selector = node.list("arguments").first().copied().flatten();
         let parts = selector.filter(|_| is_selector_call(node)).and_then(parts_of);
         found.extend(parts.map_or_default(|parts| findings(scopes, &parts)));

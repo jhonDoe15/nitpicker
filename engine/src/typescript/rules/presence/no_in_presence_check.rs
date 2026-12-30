@@ -74,8 +74,8 @@ pub fn check(context: &mut Context) {
     };
     let mut found = Vec::new();
     for node in view
-        .nodes()
-        .filter(|node| node.is("BinaryExpression") && node.text("operator").as_deref() == Some("in"))
+        .of_kind("BinaryExpression")
+        .filter(|node| node.text("operator").as_deref() == Some("in"))
     {
         let Some(key) = key_of(node) else { continue };
         let Some(root) = condition_root(node) else { continue };

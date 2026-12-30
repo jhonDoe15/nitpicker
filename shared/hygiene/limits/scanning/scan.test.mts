@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseArguments } from './scan.mts';
+import { parseArguments, topLevelText } from './scan.mts';
 
 describe('annotation and call arguments', () => {
   it('reads named and positional literals of every kind', () => {
@@ -25,5 +25,15 @@ describe('annotation and call arguments', () => {
       String.raw`\d+`,
       String.raw`\w`,
     ]);
+  });
+});
+
+describe('the text of a body outside its nested braces', () => {
+  it.each([
+    ['int a; void b() { c("}"); d(); }\nint e;', 'int a; void b() {              }\nint e;'],
+    ['on({ a: 1 }) { b }', 'on({ a: 1 }) {   }'],
+    ['a = "{"; b { "x', 'a = "{"; b {   '],
+  ])('of %j is %j', (body, masked) => {
+    expect(topLevelText(body)).toBe(masked);
   });
 });

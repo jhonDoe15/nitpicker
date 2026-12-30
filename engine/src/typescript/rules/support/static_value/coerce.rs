@@ -1,5 +1,6 @@
 //! The JavaScript coercions `getStaticValue` relies on when it runs an operator on the values it found.
 use super::Js;
+use super::calls::unsure;
 use crate::typescript::strings::is_space;
 use crate::typescript::support::numbers::js_number;
 
@@ -55,7 +56,9 @@ pub fn string_number(text: &str) -> f64 {
 /// `ToPrimitive` with no hint, for the values that are objects; `None` when it is not known.
 pub fn primitive(value: &Js) -> Option<Js> {
     match value {
-        Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_) => Some(Js::Str(string_of(value)?)),
+        Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_) | Js::Set(_) | Js::Map(_) | Js::Iterator(_) => {
+            Some(Js::Str(string_of(value)?))
+        }
         other => Some(other.clone()),
     }
 }
@@ -79,6 +82,9 @@ pub fn string_of(value: &Js) -> Option<String> {
             parts?.join(",")
         }
         Js::Object(_) => "[object Object]".to_string(),
+        Js::Set(_) => "[object Set]".to_string(),
+        Js::Map(_) => "[object Map]".to_string(),
+        Js::Iterator(_) => return unsure(),
         Js::Function(name) => format!("function {name}() {{ [native code] }}"),
         Js::Regex(raw) => raw.clone(),
     })
@@ -118,7 +124,7 @@ pub fn int32(number: f64) -> i32 {
 pub fn type_of(value: &Js) -> &'static str {
     match value {
         Js::Undefined => "undefined",
-        Js::Null | Js::Array(_) | Js::Object(_) | Js::Regex(_) => "object",
+        Js::Null | Js::Array(_) | Js::Object(_) | Js::Regex(_) | Js::Set(_) | Js::Map(_) | Js::Iterator(_) => "object",
         Js::Bool(_) => "boolean",
         Js::Num(_) => "number",
         Js::Str(_) => "string",
@@ -126,10 +132,16 @@ pub fn type_of(value: &Js) -> &'static str {
     }
 }
 
+fn is_object(value: &Js) -> bool {
+    matches!(
+        value,
+        Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_) | Js::Set(_) | Js::Map(_) | Js::Iterator(_)
+    )
+}
+
 /// `===` on primitives; `None` for two objects, whose identity is not tracked.
 pub fn strictly_equal(left: &Js, right: &Js) -> Option<bool> {
-    let object = |value: &Js| matches!(value, Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_));
-    if object(left) && object(right) {
+    if is_object(left) && is_object(right) {
         return None;
     }
     Some(match (left, right) {
@@ -146,11 +158,10 @@ pub fn loosely_equal(left: &Js, right: &Js) -> Option<bool> {
     if left.is_nullish() || right.is_nullish() {
         return Some(left.is_nullish() && right.is_nullish());
     }
-    let object = |value: &Js| matches!(value, Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_));
     match (left, right) {
-        _ if object(left) && object(right) => None,
-        _ if object(left) => loosely_equal(&primitive(left)?, right),
-        _ if object(right) => loosely_equal(left, &primitive(right)?),
+        _ if is_object(left) && is_object(right) => None,
+        _ if is_object(left) => loosely_equal(&primitive(left)?, right),
+        _ if is_object(right) => loosely_equal(left, &primitive(right)?),
         (Js::Str(one), Js::Str(other)) => Some(one == other),
         _ => Some(number_of(left)? == number_of(right)?),
     }

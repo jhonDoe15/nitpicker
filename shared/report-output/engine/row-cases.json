@@ -1,0 +1,621 @@
+{
+  "ruled": {
+    "exceptions": [
+      {
+        "rule": "dead-code/exports",
+        "paths": ["src/**"]
+      },
+      {
+        "rule": "structure/exports",
+        "paths": ["lib/**"]
+      },
+      {
+        "rule": "files",
+        "glob": "old/*"
+      },
+      {
+        "rule": "files",
+        "paths": ["p/**"],
+        "packages": ["x"]
+      },
+      {
+        "rule": "types",
+        "paths": ["t/**"],
+        "name": "T"
+      }
+    ],
+    "reportOnly": "files",
+    "inputs": [
+      {
+        "rule": "exports",
+        "path": "b/[x].ts",
+        "identity": "i",
+        "message": "About i."
+      },
+      {
+        "rule": "exports",
+        "path": "b/[x].ts",
+        "identity": "i",
+        "message": "About i.",
+        "symbol": "f",
+        "line": 3
+      },
+      {
+        "rule": "exports",
+        "path": "src/a.ts",
+        "identity": "i",
+        "message": "About i."
+      },
+      {
+        "rule": "exports",
+        "path": "b/[x].ts",
+        "identity": "i",
+        "message": "About i.",
+        "anchor": {
+          "key": "k",
+          "otherKeys": ["o"],
+          "moveKey": "m"
+        }
+      },
+      {
+        "rule": "exports",
+        "path": "b/[x].ts",
+        "identity": "j",
+        "message": "About j.",
+        "occurrence": 4
+      },
+      {
+        "rule": "exports",
+        "path": "b/[x].ts",
+        "identity": "j",
+        "message": "About j."
+      },
+      {
+        "rule": "files",
+        "path": "b/[x].ts",
+        "identity": "i",
+        "message": "About i."
+      }
+    ],
+    "findings": [
+      {
+        "tool": "structure",
+        "rule": "exports",
+        "path": "b/[x].ts",
+        "identity": "i",
+        "message": "About i. If this is intended, add {\"rule\":\"exports\",\"paths\":[\"b/\\\\[x\\\\].ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+        "classification": "enforceable"
+      },
+      {
+        "tool": "structure",
+        "rule": "exports",
+        "path": "b/[x].ts",
+        "identity": "i#2",
+        "message": "About i. If this is intended, add {\"rule\":\"exports\",\"paths\":[\"b/\\\\[x\\\\].ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+        "classification": "enforceable",
+        "symbol": "f",
+        "location": {
+          "line": 3
+        }
+      },
+      {
+        "tool": "structure",
+        "rule": "exports",
+        "path": "b/[x].ts",
+        "identity": "i#3",
+        "message": "About i. If this is intended, add {\"rule\":\"exports\",\"paths\":[\"b/\\\\[x\\\\].ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+        "classification": "enforceable",
+        "anchor": {
+          "key": "k",
+          "otherKeys": ["o"],
+          "moveKey": "m"
+        }
+      },
+      {
+        "tool": "structure",
+        "rule": "exports",
+        "path": "b/[x].ts",
+        "identity": "j#4",
+        "message": "About j. If this is intended, add {\"rule\":\"exports\",\"paths\":[\"b/\\\\[x\\\\].ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+        "classification": "enforceable"
+      },
+      {
+        "tool": "structure",
+        "rule": "exports",
+        "path": "b/[x].ts",
+        "identity": "j",
+        "message": "About j. If this is intended, add {\"rule\":\"exports\",\"paths\":[\"b/\\\\[x\\\\].ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+        "classification": "enforceable"
+      },
+      {
+        "tool": "structure",
+        "rule": "files",
+        "path": "b/[x].ts",
+        "identity": "i",
+        "message": "About i. If this is intended, add {\"rule\":\"files\",\"paths\":[\"b/\\\\[x\\\\].ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+        "classification": "descriptive"
+      }
+    ]
+  },
+  "hashes": {
+    "": "e3b0c44298fc1c149afbf4c8",
+    "a": "ca978112ca1bbdcafac231b3",
+    "é😀\n": "f26b68b6994ea006d1768906"
+  },
+  "nameFree": [
+    {
+      "text": "function run(a) { return run2 + run; }",
+      "name": "run",
+      "hash": "b81c16917af3a3d67ebd5240"
+    },
+    {
+      "text": "Box.run = $run_1 + Box",
+      "name": "Box.run",
+      "hash": "e23a7c9bf3ebc3d81333fe99"
+    },
+    {
+      "text": "a1 + 1a + a",
+      "name": "1a",
+      "hash": "aba5d016596ae6d611a41615"
+    },
+    {
+      "text": "é😀é + x",
+      "name": "é",
+      "hash": "36cf651885652993fa7fd41c"
+    },
+    {
+      "text": "x",
+      "name": "",
+      "hash": "2d711642b726b04401627ca9"
+    },
+    {
+      "text": "run\u0000run",
+      "name": "run",
+      "hash": "709e80c88487a2411e1ee4df"
+    },
+    {
+      "text": "𐐀 = 𐐀x",
+      "name": "𐐀",
+      "hash": "3ffb0d0e600bee5ba8a9eb34"
+    },
+    {
+      "text": "ª²½ ª",
+      "name": "ª²½",
+      "hash": "65ca7b9e865dd34dcc3f8f06"
+    }
+  ],
+  "declarations": {
+    "": "",
+    "@A\nclass B {}": "class B {}",
+    "  \r\n\t@A()\r\n  export class B {\r\n": "export class B {",
+    "﻿\n a": "a",
+    "@a": "",
+    "a\rb": "a\rb",
+    "one two\nthree": "one two"
+  },
+  "reports": [
+    {
+      "name": "nothing",
+      "exceptions": [],
+      "findings": [],
+      "failures": [],
+      "lines": ["{\"findings\":[]}", ""]
+    },
+    {
+      "name": "metrics of one function together",
+      "exceptions": [],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "function-metric",
+          "path": "src/a.ts",
+          "identity": "run:lines",
+          "message": "lines for run",
+          "classification": "descriptive",
+          "metric": {
+            "name": "lines",
+            "value": 3
+          },
+          "symbol": "run",
+          "location": {
+            "line": 3
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "function-metric",
+          "path": "src/a.ts",
+          "identity": "run:ratio",
+          "message": "ratio for run",
+          "classification": "descriptive",
+          "metric": {
+            "name": "ratio",
+            "value": 0.1
+          },
+          "symbol": "run",
+          "location": {
+            "line": 3
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "function-metric",
+          "path": "src/a.ts",
+          "identity": "run:tiny",
+          "message": "tiny for run",
+          "classification": "descriptive",
+          "metric": {
+            "name": "tiny",
+            "value": 1e-7
+          },
+          "symbol": "run",
+          "location": {
+            "line": 3
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "function-metric",
+          "path": "src/a.ts",
+          "identity": "run:lines",
+          "message": "lines for run",
+          "classification": "descriptive",
+          "metric": {
+            "name": "lines",
+            "value": 4
+          },
+          "symbol": "run",
+          "location": {
+            "line": 3
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "function-metric",
+          "path": "src/a.ts",
+          "identity": "run:depth",
+          "message": "depth for run",
+          "classification": "descriptive",
+          "metric": {
+            "name": "depth",
+            "value": 0
+          },
+          "symbol": "run",
+          "location": {
+            "line": 3
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "function-metric",
+          "path": "src/a.ts",
+          "identity": "other:x",
+          "message": "x for run",
+          "classification": "descriptive",
+          "metric": {
+            "name": "x",
+            "value": 1
+          },
+          "symbol": "run",
+          "location": {
+            "line": 3
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "function-metric",
+          "path": "src/a.ts",
+          "identity": "run:1x",
+          "message": "1x for run",
+          "classification": "descriptive",
+          "metric": {
+            "name": "1x",
+            "value": 1
+          },
+          "symbol": "run",
+          "location": {
+            "line": 3
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "function-metric",
+          "path": "src/a.ts",
+          "identity": "run:a.b-c$",
+          "message": "a.b-c$ for run",
+          "classification": "descriptive",
+          "metric": {
+            "name": "a.b-c$",
+            "value": 2
+          },
+          "symbol": "run",
+          "location": {
+            "line": 3
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "function-metric",
+          "path": "src/a.ts",
+          "identity": "run:column",
+          "message": "column for run",
+          "classification": "descriptive",
+          "metric": {
+            "name": "column",
+            "value": 1
+          },
+          "symbol": "run",
+          "location": {
+            "line": 3,
+            "column": 2
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "function-metric",
+          "path": "src/a.ts",
+          "identity": "run:text",
+          "message": "other text",
+          "classification": "descriptive",
+          "metric": {
+            "name": "text",
+            "value": 1
+          },
+          "symbol": "run",
+          "location": {
+            "line": 3
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "function-metric",
+          "path": "src/a.ts",
+          "identity": "run:labelled",
+          "message": "labelled for run",
+          "classification": "descriptive",
+          "metric": {
+            "name": "labelled",
+            "value": 1
+          },
+          "symbol": "run",
+          "labels": ["a"],
+          "location": {
+            "line": 3
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "function-metric",
+          "path": "src/a.ts",
+          "identity": "run:next",
+          "message": "next for run",
+          "classification": "descriptive",
+          "metric": {
+            "name": "next",
+            "value": 1099511627776
+          },
+          "symbol": "run",
+          "location": {
+            "line": 3
+          }
+        }
+      ],
+      "failures": [
+        {
+          "tool": "structure",
+          "rule": "function-metric",
+          "path": "src/a.ts",
+          "identity": "run:lines",
+          "message": "lines for run",
+          "classification": "descriptive",
+          "metric": {
+            "name": "lines",
+            "value": 1
+          },
+          "symbol": "run",
+          "location": {
+            "line": 3
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "engine-failed",
+          "path": ".",
+          "identity": "x",
+          "message": "It failed.",
+          "classification": "tool-error"
+        }
+      ],
+      "runNotes": [
+        {
+          "tool": "structure",
+          "message": "Skipped \"a\"."
+        }
+      ],
+      "lines": [
+        "{\"findings\":[{\"tool\":\"structure\",\"rule\":\"function-metric\",\"path\":\"src/a.ts\",\"identity\":\"run\",\"classification\":\"descriptive\",\"symbol\":\"run\",\"location\":{\"line\":3},\"metrics\":{\"lines\":3,\"ratio\":0.1,\"tiny\":1e-7}},{\"tool\":\"structure\",\"rule\":\"function-metric\",\"path\":\"src/a.ts\",\"identity\":\"run\",\"classification\":\"descriptive\",\"symbol\":\"run\",\"location\":{\"line\":3},\"metrics\":{\"lines\":4,\"depth\":0}},{\"tool\":\"structure\",\"rule\":\"function-metric\",\"path\":\"src/a.ts\",\"identity\":\"other\",\"classification\":\"descriptive\",\"symbol\":\"run\",\"location\":{\"line\":3},\"metrics\":{\"x\":1}},{\"tool\":\"structure\",\"rule\":\"function-metric\",\"path\":\"src/a.ts\",\"identity\":\"run:1x\",\"message\":\"1x for run\",\"classification\":\"descriptive\",\"metric\":{\"name\":\"1x\",\"value\":1},\"symbol\":\"run\",\"location\":{\"line\":3}},{\"tool\":\"structure\",\"rule\":\"function-metric\",\"path\":\"src/a.ts\",\"identity\":\"run\",\"classification\":\"descriptive\",\"symbol\":\"run\",\"location\":{\"line\":3},\"metrics\":{\"a.b-c$\":2}},{\"tool\":\"structure\",\"rule\":\"function-metric\",\"path\":\"src/a.ts\",\"identity\":\"run:column\",\"message\":\"column for run\",\"classification\":\"descriptive\",\"metric\":{\"name\":\"column\",\"value\":1},\"symbol\":\"run\",\"location\":{\"line\":3,\"column\":2}},{\"tool\":\"structure\",\"rule\":\"function-metric\",\"path\":\"src/a.ts\",\"identity\":\"run:text\",\"message\":\"other text\",\"classification\":\"descriptive\",\"metric\":{\"name\":\"text\",\"value\":1},\"symbol\":\"run\",\"location\":{\"line\":3}},{\"tool\":\"structure\",\"rule\":\"function-metric\",\"path\":\"src/a.ts\",\"identity\":\"run:labelled\",\"message\":\"labelled for run\",\"classification\":\"descriptive\",\"metric\":{\"name\":\"labelled\",\"value\":1},\"symbol\":\"run\",\"labels\":[\"a\"],\"location\":{\"line\":3}},{\"tool\":\"structure\",\"rule\":\"function-metric\",\"path\":\"src/a.ts\",\"identity\":\"run\",\"classification\":\"descriptive\",\"symbol\":\"run\",\"location\":{\"line\":3},\"metrics\":{\"next\":1099511627776,\"lines\":1}},{\"tool\":\"structure\",\"rule\":\"engine-failed\",\"path\":\".\",\"identity\":\"x\",\"message\":\"It failed.\",\"classification\":\"tool-error\"}],\"runNotes\":[{\"tool\":\"structure\",\"message\":\"Skipped \\\"a\\\".\"}]}",
+        ""
+      ]
+    },
+    {
+      "name": "offers of an exception",
+      "exceptions": [
+        {
+          "rule": "max-file-lines",
+          "paths": ["src/old/**"]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "dead-code",
+          "rule": "exports",
+          "path": "src/[a].ts",
+          "identity": "i",
+          "message": "Remove it.",
+          "classification": "enforceable",
+          "symbol": "a"
+        },
+        {
+          "tool": "dead-code",
+          "rule": "exports",
+          "path": "src/a.ts",
+          "identity": "i",
+          "message": "Remove it.",
+          "classification": "enforceable"
+        },
+        {
+          "tool": "structure",
+          "rule": "exports",
+          "path": "src/a.ts",
+          "identity": "i",
+          "message": "Remove it.",
+          "classification": "enforceable",
+          "symbol": "a"
+        },
+        {
+          "tool": "dead-code",
+          "rule": "exports",
+          "path": "src/a.ts",
+          "identity": "i",
+          "message": "Remove it.",
+          "classification": "descriptive",
+          "symbol": "a"
+        },
+        {
+          "tool": "coding-standards",
+          "rule": "runtime-boundary/x",
+          "path": "src/a.ts",
+          "identity": "i",
+          "message": "Move it",
+          "classification": "enforceable",
+          "symbol": "a"
+        },
+        {
+          "tool": "mutation",
+          "rule": "mutant-survived",
+          "path": "src/a.ts",
+          "identity": "i",
+          "message": "Test it.",
+          "classification": "enforceable",
+          "symbol": "Box::run(int)"
+        },
+        {
+          "tool": "mutation",
+          "rule": "mutant-survived",
+          "path": "src/a.ts",
+          "identity": "i",
+          "message": "Test it.",
+          "classification": "enforceable",
+          "symbol": ""
+        },
+        {
+          "tool": "dependency-architecture",
+          "rule": "no-production-cycles",
+          "path": "src/a.ts",
+          "identity": "i",
+          "message": "Cut it. If this is intended, add {\"rule\":\"max-file-lines\",\"paths\":[\"src/\\\\[id\\\\]/a.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "enforceable"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-file-lines",
+          "path": "src/old/a.ts",
+          "identity": "i",
+          "message": "Split it.",
+          "classification": "enforceable"
+        },
+        {
+          "tool": "structure",
+          "rule": "max-file-lines",
+          "path": "src/a.ts",
+          "identity": "i",
+          "message": "Split it.",
+          "classification": "enforceable",
+          "anchor": {
+            "key": "k",
+            "otherKeys": ["o"],
+            "moveKey": "m"
+          },
+          "location": {
+            "line": 1,
+            "column": 2,
+            "endLine": 3
+          }
+        }
+      ],
+      "failures": [
+        {
+          "tool": "structure",
+          "rule": "max-file-lines",
+          "path": "src/old/a.ts",
+          "identity": "failed",
+          "message": "Split it.",
+          "classification": "tool-error"
+        }
+      ],
+      "lines": [
+        "{\"findings\":[{\"tool\":\"dead-code\",\"rule\":\"exports\",\"path\":\"src/[a].ts\",\"identity\":\"i\",\"message\":\"Remove it. If this is intended, add {\\\"rule\\\":\\\"exports\\\",\\\"paths\\\":[\\\"src/\\\\\\\\[a\\\\\\\\].ts\\\"],\\\"name\\\":\\\"a\\\",\\\"reason\\\":\\\"...\\\"} to \\\"exceptions\\\" in nitpicker.config.json.\",\"classification\":\"enforceable\",\"symbol\":\"a\"},{\"tool\":\"dead-code\",\"rule\":\"exports\",\"path\":\"src/a.ts\",\"identity\":\"i\",\"message\":\"Remove it. If this is intended, add {\\\"rule\\\":\\\"exports\\\",\\\"paths\\\":[\\\"src/a.ts\\\"],\\\"reason\\\":\\\"...\\\"} to \\\"exceptions\\\" in nitpicker.config.json.\",\"classification\":\"enforceable\"},{\"tool\":\"structure\",\"rule\":\"exports\",\"path\":\"src/a.ts\",\"identity\":\"i\",\"message\":\"Remove it.\",\"classification\":\"enforceable\",\"symbol\":\"a\"},{\"tool\":\"dead-code\",\"rule\":\"exports\",\"path\":\"src/a.ts\",\"identity\":\"i\",\"message\":\"Remove it.\",\"classification\":\"descriptive\",\"symbol\":\"a\"},{\"tool\":\"coding-standards\",\"rule\":\"runtime-boundary/x\",\"path\":\"src/a.ts\",\"identity\":\"i\",\"message\":\"Move it. If this is intended, add {\\\"rule\\\":\\\"runtime-boundary/x\\\",\\\"paths\\\":[\\\"src/a.ts\\\"],\\\"reason\\\":\\\"...\\\"} to \\\"exceptions\\\" in nitpicker.config.json.\",\"classification\":\"enforceable\",\"symbol\":\"a\"},{\"tool\":\"mutation\",\"rule\":\"mutant-survived\",\"path\":\"src/a.ts\",\"identity\":\"i\",\"message\":\"Test it. If this is intended, add {\\\"rule\\\":\\\"mutant-survived\\\",\\\"paths\\\":[\\\"src/a.ts\\\"],\\\"function\\\":\\\"Box.run\\\",\\\"reason\\\":\\\"...\\\"} to \\\"exceptions\\\" in nitpicker.config.json.\",\"classification\":\"enforceable\",\"symbol\":\"Box::run(int)\"},{\"tool\":\"mutation\",\"rule\":\"mutant-survived\",\"path\":\"src/a.ts\",\"identity\":\"i\",\"message\":\"Test it. If this is intended, add {\\\"rule\\\":\\\"mutant-survived\\\",\\\"paths\\\":[\\\"src/a.ts\\\"],\\\"reason\\\":\\\"...\\\"} to \\\"exceptions\\\" in nitpicker.config.json.\",\"classification\":\"enforceable\",\"symbol\":\"\"},{\"tool\":\"dependency-architecture\",\"rule\":\"no-production-cycles\",\"path\":\"src/a.ts\",\"identity\":\"i\",\"message\":\"Cut it. If this is intended, add {\\\"rule\\\":\\\"max-file-lines\\\",\\\"paths\\\":[\\\"src/\\\\\\\\[id\\\\\\\\]/a.ts\\\"],\\\"reason\\\":\\\"...\\\"} to \\\"exceptions\\\" in nitpicker.config.json.\",\"classification\":\"enforceable\"},{\"tool\":\"structure\",\"rule\":\"max-file-lines\",\"path\":\"src/a.ts\",\"identity\":\"i\",\"message\":\"Split it.\",\"classification\":\"enforceable\",\"anchor\":{\"key\":\"k\",\"otherKeys\":[\"o\"],\"moveKey\":\"m\"},\"location\":{\"line\":1,\"column\":2,\"endLine\":3}},{\"tool\":\"structure\",\"rule\":\"max-file-lines\",\"path\":\"src/old/a.ts\",\"identity\":\"failed\",\"message\":\"Split it.\",\"classification\":\"tool-error\"}]}",
+        ""
+      ]
+    },
+    {
+      "name": "a line for each of many",
+      "repeated": 300,
+      "exceptions": [],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "a",
+          "path": "b ",
+          "identity": "c\u0001",
+          "message": "é😀\"\\",
+          "classification": "enforceable"
+        }
+      ],
+      "failures": [],
+      "runNotes": [
+        {
+          "tool": "structure",
+          "message": "m"
+        }
+      ],
+      "lines": [
+        "{",
+        "\"findings\":",
+        "[",
+        "{\"tool\":\"structure\",\"rule\":\"a\",\"path\":\"b \",\"identity\":\"c\\u0001\",\"message\":\"é😀\\\"\\\\\",\"classification\":\"enforceable\"},",
+        "{\"tool\":\"structure\",\"rule\":\"a\",\"path\":\"b \",\"identity\":\"c\\u0001\",\"message\":\"é😀\\\"\\\\\",\"classification\":\"enforceable\"}",
+        "],",
+        "\"runNotes\":[{\"tool\":\"structure\",\"message\":\"m\"}]",
+        "}",
+        ""
+      ]
+    },
+    {
+      "name": "many without notes",
+      "repeated": 256,
+      "exceptions": [],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "a",
+          "path": "b",
+          "identity": "c",
+          "message": "d",
+          "classification": "enforceable"
+        }
+      ],
+      "failures": [],
+      "lines": [
+        "{",
+        "\"findings\":",
+        "[",
+        "{\"tool\":\"structure\",\"rule\":\"a\",\"path\":\"b\",\"identity\":\"c\",\"message\":\"d\",\"classification\":\"enforceable\"},",
+        "{\"tool\":\"structure\",\"rule\":\"a\",\"path\":\"b\",\"identity\":\"c\",\"message\":\"d\",\"classification\":\"enforceable\"}",
+        "]",
+        "}",
+        ""
+      ]
+    }
+  ]
+}

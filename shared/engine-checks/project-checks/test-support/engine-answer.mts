@@ -12,11 +12,20 @@ export function requestFor(files: readonly string[]): ProjectCheckRequest {
   };
 }
 
-export function answering(output: unknown): EngineHooks {
+function valueOf(argumentList: readonly string[], flag: string): string | undefined {
+  const at = argumentList.indexOf(flag);
+  return at === -1 ? undefined : argumentList[at + 1];
+}
+
+export function rulesAsked(argumentList: readonly string[]): string[] {
+  return valueOf(argumentList, '--rules')?.split(',') ?? [];
+}
+
+export function answering(output: object): EngineHooks {
   return {
     run: (argumentList) => {
-      const out = argumentList[argumentList.indexOf('--out') + 1] ?? '';
-      writeFileSync(out, JSON.stringify(output));
+      const checks = Object.fromEntries(rulesAsked(argumentList).map((rule) => [rule, output]));
+      writeFileSync(valueOf(argumentList, '--out') ?? '', JSON.stringify({ ...output, checks }));
       return { status: 0, stdout: '', stderr: '' };
     },
   };

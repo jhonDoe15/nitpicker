@@ -242,7 +242,7 @@ pub fn no_lookup_per_element(context: &mut Context) {
         io: Io::of(env, view.program()),
     };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         if check.refused() {
             break;
         }

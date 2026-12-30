@@ -4,7 +4,7 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::{NodeTable, parse_handle};
 use crate::typescript::types::tables::kind;
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 const CAUGHT_ERROR_NAMES: [&str; 2] = ["cause", "error"];
 
@@ -82,7 +82,7 @@ impl Types {
             let Some((index, _, path)) = parse_handle(&current) else {
                 continue;
             };
-            let Some(table): Option<Rc<NodeTable>> = self.table_of(path) else {
+            let Some(table): Option<Arc<NodeTable>> = self.table_of(path) else {
                 continue;
             };
             if table.kind(index) == kind::UNKNOWN_KEYWORD && !is_caught_error_property(&table, index) {

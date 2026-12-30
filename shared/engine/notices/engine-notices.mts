@@ -15,7 +15,7 @@ export type EngineNotice = {
 };
 
 export const ENGINE_UNAVAILABLE_RULE = 'engine-unavailable';
-export const ENGINE_ABSENT = 'is off (NITPICKER_ENGINE=off) or has no binary for this platform';
+export const ENGINE_ABSENT = 'is off (NITPICKER_ENGINE=off)';
 export const NO_ENGINE_REASON = `the engine ${ENGINE_ABSENT}`;
 const DID_NOT_RUN = ' did not run: ';
 const PREFIX = 'engine-notice-';

@@ -1,8 +1,7 @@
 //! How a callable uses its parameters, its owner's fields and the values it reads.
-use super::annotations::effective_type;
+use super::annotations::{effective_type, is_script};
 use super::calls::{Scope, accepts_position, is_owner_this, is_value_declaration};
 use super::collaborators::is_asked_collaborator;
-use super::documented::is_script;
 use super::names::may_name_entry;
 use super::syntax::{
     T, accessed_name, declared_parameters, declared_type_of, enclosing_closure, expression, has_modifier, is_access,
@@ -68,6 +67,15 @@ fn entry_of_type_node(cx: &mut Cx, at: At) -> Found<Option<usize>> {
 }
 
 fn entry_of_type(cx: &mut Cx, kind: &Type) -> Found<Option<usize>> {
+    if let Some(known) = cx.entries_by_type.get(&kind.id) {
+        return Ok(*known);
+    }
+    let entry = named_entry(cx, kind)?;
+    cx.entries_by_type.insert(kind.id, entry);
+    Ok(entry)
+}
+
+fn named_entry(cx: &mut Cx, kind: &Type) -> Found<Option<usize>> {
     let Some(plain): Option<Type> = cx.session.ask("getNonNullableType", json!({ "objectId": kind.id }))? else {
         return Ok(None);
     };
@@ -137,17 +145,20 @@ fn is_space(character: char) -> bool {
 }
 
 fn normalized_type_text(cx: &mut Cx, kind: &Type) -> Found<String> {
+    if let Some(known) = cx.texts_by_type.get(&kind.id) {
+        return Ok(known.clone());
+    }
     let written = without_generics(&cx.type_text(kind, Some(FORMAT_FLAGS))?);
     let text: String = super::text::with_sorted_unions(&written)
         .chars()
         .filter(|character| !is_space(*character))
         .collect();
-    let plain = without_undefined(&text);
-    Ok(if plain.is_empty() {
-        "undefined".to_string()
-    } else {
-        plain
-    })
+    let mut plain = without_undefined(&text);
+    if plain.is_empty() {
+        plain = "undefined".to_string();
+    }
+    cx.texts_by_type.insert(kind.id, plain.clone());
+    Ok(plain)
 }
 
 fn is_untyped(cx: &mut Cx, kind: &Type) -> Found<bool> {
@@ -213,12 +224,24 @@ fn parameter_info(cx: &mut Cx, scope: &Scope, parameter: u32) -> Found<(Option<u
     Ok((entry, Some(text)))
 }
 
-pub fn param_facts(cx: &mut Cx, scope: &Scope) -> Found<Vec<Value>> {
+pub struct Parameter {
+    node: u32,
+    entry: Option<usize>,
+    kind: Option<String>,
+}
+
+pub fn parameters_of(cx: &mut Cx, scope: &Scope) -> Found<Vec<Parameter>> {
     let table = cx.table(scope.file);
-    let t = &*table;
+    let declared = declared_parameters(&table, scope.root).into_iter();
+    declared
+        .map(|node| parameter_info(cx, scope, node).map(|(entry, kind)| Parameter { node, entry, kind }))
+        .collect()
+}
+
+pub fn param_facts(t: T, parameters: &[Parameter]) -> Vec<Value> {
     let mut facts = Vec::new();
-    for (index, parameter) in declared_parameters(t, scope.root).into_iter().enumerate() {
-        let (_, kind) = parameter_info(cx, scope, parameter)?;
+    for (index, Parameter { node, kind, .. }) in parameters.iter().enumerate() {
+        let parameter = *node;
         let name = name_of(t, parameter);
         let plain = name.is_some_and(|name| t.kind(name) == K::IDENTIFIER);
         let mut fact =
@@ -237,7 +260,7 @@ pub fn param_facts(cx: &mut Cx, scope: &Scope) -> Found<Vec<Value>> {
         }
         facts.push(fact);
     }
-    Ok(facts)
+    facts
 }
 
 pub fn declared_return_type(cx: &mut Cx, scope: &Scope) -> Found<Option<String>> {
@@ -284,13 +307,18 @@ fn owner_entry(cx: &Cx, scope: &Scope) -> Option<usize> {
 
 /// The field of the callable's own class or module that a node reads or writes.
 pub fn own_field_of(cx: &mut Cx, scope: &Scope, node: u32) -> Found<Option<String>> {
-    let Some(owner) = owner_entry(cx, scope) else {
-        return Ok(None);
-    };
+    match owner_entry(cx, scope) {
+        Some(owner) => field_of(cx, scope, owner, node),
+        None => Ok(None),
+    }
+}
+
+fn field_of(cx: &mut Cx, scope: &Scope, owner: usize, node: u32) -> Found<Option<String>> {
     let table = cx.table(scope.file);
     let t = &*table;
     if cx.registry.entries[owner].kind == "module" {
-        if t.kind(node) != K::IDENTIFIER || !cx.registry.entries[owner].field_names.contains(&own_text(t, node)) {
+        let is_field = |name: &str| cx.registry.entries[owner].field_names.contains(name);
+        if t.kind(node) != K::IDENTIFIER || !is_field(&t.text(node).unwrap_or_default()) {
             return Ok(None);
         }
         let symbol = symbol_of(cx, At { file: scope.file, node })?;
@@ -317,23 +345,24 @@ fn push_unique(names: &mut Vec<String>, name: String) {
 pub fn own_field_names(cx: &mut Cx, scope: &Scope) -> Found<Vec<String>> {
     let table = cx.table(scope.file);
     let t = &*table;
-    let owner = owner_entry(cx, scope);
     let mut names = Vec::new();
+    let Some(owner) = owner_entry(cx, scope) else {
+        return Ok(names);
+    };
     for node in &scope.nodes {
-        if let Some(name) = own_field_of(cx, scope, *node)? {
+        if let Some(name) = field_of(cx, scope, owner, *node)? {
             push_unique(&mut names, name);
         }
-        let pattern = (t.kind(*node) == K::VARIABLE_DECLARATION)
-            .then(|| name_of(t, *node))
-            .flatten()
-            .filter(|name| t.kind(*name) == K::OBJECT_BINDING_PATTERN);
+        if t.kind(*node) != K::VARIABLE_DECLARATION {
+            continue;
+        }
+        let pattern = name_of(t, *node).filter(|name| t.kind(*name) == K::OBJECT_BINDING_PATTERN);
         let initializer = t
             .child(*node, "initializer")
-            .filter(|_| pattern.is_some())
             .map(|initializer| unwrap_value(t, initializer));
         let is_this_pattern =
             initializer.is_some_and(|value| t.kind(value) == K::THIS_KEYWORD && is_owner_this(cx, scope, value));
-        if let (true, Some(pattern), Some(owner)) = (is_this_pattern, pattern, owner) {
+        if let (true, Some(pattern)) = (is_this_pattern, pattern) {
             for element in t.listed(pattern, "elements") {
                 let key = t.child(element, "propertyName").or_else(|| name_of(t, element));
                 let name = key.map_or_default(|key| text(t, key));
@@ -501,15 +530,13 @@ fn uses_of(cx: &mut Cx, scope: &Scope, parameter: u32) -> Found<Uses> {
     Ok(uses)
 }
 
-pub fn param_use_facts(cx: &mut Cx, scope: &Scope) -> Found<Vec<Value>> {
-    let table = cx.table(scope.file);
+pub fn param_use_facts(cx: &mut Cx, scope: &Scope, parameters: &[Parameter]) -> Found<Vec<Value>> {
     let mut facts = Vec::new();
-    for (index, parameter) in declared_parameters(&table, scope.root).into_iter().enumerate() {
-        let (entry, _) = parameter_info(cx, scope, parameter)?;
+    for (index, Parameter { node, entry, .. }) in parameters.iter().enumerate() {
         if !entry.is_some_and(|entry| matches!(cx.registry.entries[entry].kind, "class" | "data" | "interface")) {
             continue;
         }
-        let uses = uses_of(cx, scope, parameter)?;
+        let uses = uses_of(cx, scope, *node)?;
         let forwards: Vec<Value> = uses
             .forwards
             .iter()

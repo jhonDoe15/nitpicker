@@ -3,8 +3,14 @@ import { readHeadPolicy, readLayout } from '../../head-policy.mts';
 import { resolveModuleSpecifier } from '../../modules/module-resolution.mts';
 import { sharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
 import { importSourceText, neutralReuseFacts } from './definition-facts.mts';
-import { baselineFileReader, productionFacts, svgFiles } from './project-files.mts';
+import {
+  baselineFileReader,
+  productionFacts,
+  productionFunctions,
+  svgFiles,
+} from './project-files.mts';
 import { projectPathOf } from './reuse-paths.mts';
+import { memoized } from '../../../../../shared/values/caching/memoized.mts';
 import { typescriptFeatureLayout } from '../../coupling/features/feature-layout.mts';
 import { iconAssetFindings } from './rules/icon-assets.mts';
 import { redefinedLibraryComponentFindings } from './rules/library-components.mts';
@@ -22,6 +28,7 @@ import type { HeadPolicy } from '../../typed/head-policy-types.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import type {
+  ModuleOf,
   ModuleResolution,
   NeutralFacts,
   Resolve,
@@ -31,7 +38,7 @@ import type {
 
 const IGNORED: ModuleResolution = { kind: 'ignored' };
 
-const REUSE_RULES = [
+const FACT_RULES = [
   'duplicate-definition',
   'exported-name-collision',
   'sibling-copy-edit',
@@ -40,8 +47,8 @@ const REUSE_RULES = [
   'result-slip',
   'parallel-modules',
   'repeated-key-table',
+  'foreign-feature-persistence',
 ];
-const FEATURE_RULES = ['foreign-feature-persistence'];
 
 type RuleContext = {
   readonly analyzerName: string;
@@ -62,11 +69,17 @@ function projectTarget(target: ModuleResolution, source: string | undefined): Mo
 }
 
 function projectResolver(projectRoot: string): Resolve {
-  const projectPath = projectPathOf(projectRoot);
-  return (specifier, from) => {
-    const target = resolveModuleSpecifier(specifier, path.join(projectRoot, from));
-    return projectTarget(target, target.path === undefined ? undefined : projectPath(target.path));
-  };
+  const projectPath = memoized(projectPathOf(projectRoot));
+  const resolverIn = memoized((from: string) =>
+    memoized((specifier: string) => {
+      const target = resolveModuleSpecifier(specifier, path.join(projectRoot, from));
+      return projectTarget(
+        target,
+        target.path === undefined ? undefined : projectPath(target.path),
+      );
+    }),
+  );
+  return (specifier, from) => resolverIn(from)(specifier);
 }
 
 function dependencyReader(projectRoot: string): (packageRoot: string) => ReadonlySet<string> {
@@ -122,18 +135,27 @@ function reuseFactFindings(
     analyzerName,
     policy,
     baseline,
-  }: { readonly analyzerName: string; readonly policy: unknown; readonly baseline: unknown },
+    nearDuplicates,
+  }: {
+    readonly analyzerName: string;
+    readonly policy: unknown;
+    readonly baseline: unknown;
+    readonly nearDuplicates: unknown;
+  },
 ): Finding[] {
-  const shared = { language: 'typescript', analyzerName, policy };
-  return [
-    ...sharedFactFindings(facts, {
-      ...shared,
-      rules: REUSE_RULES,
-      baseline,
-      withoutEngine: 'notice',
-    }),
-    ...sharedFactFindings(facts, { ...shared, rules: FEATURE_RULES }),
-  ];
+  return sharedFactFindings(facts, {
+    language: 'typescript',
+    analyzerName,
+    policy,
+    rules: FACT_RULES,
+    baseline,
+    nearDuplicates,
+    withoutEngine: 'notice',
+  });
+}
+
+function moduleNames(resolve: Resolve): ModuleOf {
+  return (specifier, file) => importSourceText(resolve(specifier, file), specifier, file);
 }
 
 export function reuseFindings(
@@ -153,9 +175,16 @@ export function reuseFindings(
   const { exceptions, react, rules, layout: configured } = readHeadPolicy(environment);
   const layout = readLayout(environment);
   const resolve = projectResolver(projectRoot);
+  const moduleOf = moduleNames(resolve);
   const facts = productionFacts(projectRoot, {
     layout,
-    moduleOf: (specifier, file) => importSourceText(resolve(specifier, file), specifier, file),
+    moduleOf,
+    environment,
+    form: baselineRoot === undefined ? 'compact' : 'whole',
+  });
+  const { units, nearDuplicates } = productionFunctions(facts, {
+    projectRoot,
+    moduleOf,
     environment,
   });
   const context = { analyzerName, isExcepted: exceptionMatcher(exceptions), resolve };
@@ -163,13 +192,13 @@ export function reuseFindings(
     baselineRoot === undefined
       ? undefined
       : { readFile: baselineFileReader({ projectRoot, baselineRoot, baselinePaths }) };
-  const neutral = neutralReuseFacts(facts, resolve);
+  const neutral = neutralReuseFacts(facts, units, resolve);
   const featureLayout = typescriptFeatureLayout(configured, layout.sourceRoots);
   const policy = { exceptions, layout: featureLayout };
   const files = facts.map((fact) => fact.path);
   const sources = { projectRoot, files, environment, analyzerName, exceptions, rules };
   return uniqueFindings([
-    ...reuseFactFindings(neutral, { analyzerName, policy, baseline }),
+    ...reuseFactFindings(neutral, { analyzerName, policy, baseline, nearDuplicates }),
     ...statedValueFindings(sources),
     ...scriptCheckFindings(sources),
     ...serverActionFindings(sources),

@@ -1,5 +1,5 @@
 import type { Finding } from '../../static-checks/shared.mts';
-import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, readFieldsOf } from '../../../../../shared/values/readers.mts';
 import { evaluateBaselineExpansions } from '../../../../../shared/rules/baseline-expansion.mts';
 import {
   evaluateCoupling,
@@ -59,7 +59,7 @@ export function normalizeStructure(
 
 function entriesOf(report: unknown, key: string): Readonly<Record<string, unknown>>[] | undefined {
   const entries = fieldOf(report, key);
-  return Array.isArray(entries) ? entries.map(fieldsOf) : undefined;
+  return Array.isArray(entries) ? entries.map(readFieldsOf) : undefined;
 }
 
 export {

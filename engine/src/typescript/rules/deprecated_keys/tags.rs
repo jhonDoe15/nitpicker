@@ -7,7 +7,7 @@ use crate::typescript::types::server::{Symbol, Type};
 use serde::Deserialize;
 use serde_json::json;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 struct Tag {
     name: String,
 }

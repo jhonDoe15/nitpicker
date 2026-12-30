@@ -116,7 +116,7 @@ pub fn check(context: &mut Context) {
     let text = context.file.text;
     let mut effects: HashMap<u32, Node> = HashMap::new();
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         if let Some(callback) = effect_without_dependencies(scopes, node) {
             effects.insert(callback.index, node);
             continue;

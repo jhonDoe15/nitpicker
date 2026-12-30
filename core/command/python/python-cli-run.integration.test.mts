@@ -152,7 +152,7 @@ describe('nitpicker with "preset": "python" running the project', () => {
         '    line 1: `os` imported but unused. [ruff/F401]',
         '  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".',
         'By analyzer:',
-        '  python: 1 enforceable, 12 descriptive',
+        '  python: 1 enforceable, 0 descriptive',
         '  2 analyzers ran clean',
         'Full diagnostics: <path>',
         '',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { matchesDependencyRule } from './dependency-matchers.mts';
 import { patternCache, restrictionOf } from './rule-patterns.mts';
-import { validateModule } from './validations.mts';
+import { rulesByUse, validateModule } from './validations.mts';
 
 type Fields = Record<string, unknown>;
 
@@ -130,7 +130,7 @@ describe('validating a module against dependents rules', () => {
       forbidden: [{ name: 'few', from: {}, module: { numberOfDependentsMoreThan: 1 } }],
     };
 
-    expect(() => validateModule(patterns, ruleSet, { source: 'src/a.ts' })).toThrow(
+    expect(() => validateModule(patterns, rulesByUse(ruleSet), { source: 'src/a.ts' })).toThrow(
       'Cannot count the dependents of a module without dependents',
     );
   });
@@ -144,7 +144,9 @@ describe('validating a module against dependents rules', () => {
       ],
     };
 
-    expect(validateModule(patterns, ruleSet, { source: 'src/a.ts', orphan: true })).toEqual({
+    expect(
+      validateModule(patterns, rulesByUse(ruleSet), { source: 'src/a.ts', orphan: true }),
+    ).toEqual({
       valid: false,
       rules: [
         { severity: 'other', name: 'one' },

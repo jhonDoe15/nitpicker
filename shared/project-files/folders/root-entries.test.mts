@@ -9,7 +9,7 @@ import {
 } from '../../../core/diff/git/test-support/projects/project-fixtures.mts';
 import { projectFilePaths } from '../project-files.mts';
 import { folderMarks } from './entry-digests.mts';
-import { rootAddsOnlyIgnored } from './root-entries.mts';
+import { linksAddedAtRoot } from './root-entries.mts';
 
 const { gitProject } = useProjectFixtures();
 const SOURCES = { 'README.md': '', 'src/a.ts': '' };
@@ -127,10 +127,10 @@ it('keeps the listing when Git wrote a listed link as a plain file', () => {
   };
 
   expect(
-    rootAddsOnlyIgnored(
+    linksAddedAtRoot(
       root,
       { tree, folders: ['.', 'src'], rootFolders: folderMarks(root) },
       () => [],
     ),
-  ).toBe(true);
+  ).toEqual([]);
 });

@@ -7,8 +7,18 @@ use std::process::Command;
 /// Compiler versions whose API server the engine was checked against.
 pub const SUPPORTED: &[&str] = &[GENERATED_FROM];
 
-/// The version a compiler binary reports, when it is one the engine supports.
-pub fn supported_version(executable: &Path) -> Result<String, String> {
+/// The release of tsrs that is linked into the engine.
+const LINKED: &str = "7.1.0-rc.3";
+
+/// A compiler the engine may use: the TypeScript version it reports, and whether it is the release of tsrs that is
+/// linked into the engine, which then answers in this process instead of over a pipe.
+pub struct Supported {
+    pub version: String,
+    pub is_linked: bool,
+}
+
+/// What a compiler binary reports, when the engine supports it.
+pub fn supported(executable: &Path) -> Result<Supported, String> {
     let output = Command::new(executable)
         .arg("--version")
         .output()
@@ -16,7 +26,10 @@ pub fn supported_version(executable: &Path) -> Result<String, String> {
     let text = String::from_utf8_lossy(&output.stdout);
     let version = version_in(&text).ok_or_else(|| format!("{} did not report a version", executable.display()))?;
     if SUPPORTED.contains(&version) {
-        Ok(version.to_string())
+        Ok(Supported {
+            version: version.to_string(),
+            is_linked: text.contains(&format!("(tsrs {LINKED}, ")),
+        })
     } else {
         Err(format!(
             "TypeScript {version} is not supported by this engine (supported: {})",
@@ -58,8 +71,14 @@ mod tests {
     }
 
     #[test]
+    fn links_the_release_the_manifest_pins() {
+        let pinned = format!("tsrs_api = \"={LINKED}\"");
+        assert!(include_str!("../../../Cargo.toml").contains(&pinned));
+    }
+
+    #[test]
     fn a_missing_binary_is_reported_not_fatal() {
-        let error = supported_version(Path::new("/nonexistent/tsc")).unwrap_err();
+        let error = supported(Path::new("/nonexistent/tsc")).err().unwrap();
         assert!(error.starts_with("cannot start the TypeScript compiler"));
     }
 }

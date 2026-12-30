@@ -12,7 +12,12 @@ fn fit(value: &Js, room: usize) -> Option<usize> {
     let room = room.checked_sub(PART)?;
     match value {
         Js::Str(text) | Js::Regex(text) => room.checked_sub(text.len()),
-        Js::Array(items) => items.iter().try_fold(room, |room, item| fit(item, room)),
+        Js::Array(items) | Js::Set(items) | Js::Iterator(items) => {
+            items.iter().try_fold(room, |room, item| fit(item, room))
+        }
+        Js::Map(entries) => entries
+            .iter()
+            .try_fold(room, |room, (key, value)| fit(value, fit(key, room)?)),
         Js::Object(fields) => fields
             .iter()
             .try_fold(room, |room, (key, value)| fit(value, room.checked_sub(key.len())?)),

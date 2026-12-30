@@ -1,5 +1,6 @@
 import { linkPolicyFile, lstatIfExists, removeOwnedLink } from './policy-links.mts';
 import {
+  inTemporaryFolder,
   removeTrackedTemporaryPaths,
   trackCleanup,
   trackTemporaryPath,
@@ -52,6 +53,26 @@ function runScenario(body: string): Scenario {
   const result = spawnSync(process.execPath, [scriptPath], { encoding: 'utf8', timeout: 20_000 });
   return { result, target };
 }
+
+describe('a temporary folder', () => {
+  it('is there for the work and gone after it, also when the work fails', async () => {
+    const folders: string[] = [];
+    const work = (folder: string) => {
+      folders.push(folder);
+      writeFileSync(path.join(folder, 'answer.json'), '{}');
+      return Promise.resolve(existsSync(folder));
+    };
+    await expect(inTemporaryFolder('nitpicker-work-', work)).resolves.toBe(true);
+    await expect(
+      inTemporaryFolder('nitpicker-work-', async (folder) => {
+        await work(folder);
+        throw new Error('no answer');
+      }),
+    ).rejects.toThrow('no answer');
+    expect(folders).toHaveLength(2);
+    expect(folders.filter((folder) => existsSync(folder))).toEqual([]);
+  });
+});
 
 describe('tracked temporary files', () => {
   it('removes tracked files when the process fails with an uncaught error', () => {

@@ -36,10 +36,7 @@ fn inside_main_guard(node: Node) -> bool {
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let mut found = Vec::new();
-    for node in view
-        .nodes()
-        .filter(|node| node.is("MemberExpression") && !node.flag("computed"))
-    {
+    for node in view.of_kind("MemberExpression").filter(|node| !node.flag("computed")) {
         let member = node
             .node("property")
             .filter(|property| property.is("Identifier"))

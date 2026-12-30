@@ -3,13 +3,14 @@
 //! file inside the workspace is kept for its plugin, either joining the plugin's own patterns when the plugin has not
 //! run yet or read in the second pass that follows the plugins. A run with `--dir` as knip's only workspace.
 pub(crate) mod handle;
-mod ignored;
 
 #[cfg(test)]
 mod tests;
 
+use super::files::Globber;
 use handle::{Handled, handle};
 use serde_json::Value;
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub struct Store<'a> {
@@ -21,6 +22,7 @@ pub struct Store<'a> {
     pub pending: Vec<String>,
     /// Every config input given to `handleInput`, for the packages they name.
     pub handled: Vec<Value>,
+    globber: OnceCell<Option<Globber>>,
 }
 
 impl<'a> Store<'a> {
@@ -34,6 +36,7 @@ impl<'a> Store<'a> {
             seen,
             pending,
             handled,
+            globber: OnceCell::new(),
         }
     }
 
@@ -53,7 +56,10 @@ impl<'a> Store<'a> {
             return;
         };
         self.handled.push(input.clone());
-        let file = match handle(input, &self.cwd, self.manifest) {
+        let Some(globber) = self.globber.get_or_init(|| Globber::new(&self.cwd)) else {
+            return self.pending.push("gitignore".to_string());
+        };
+        let file = match handle(input, &self.cwd, self.manifest, globber) {
             Handled::File(file) => file,
             Handled::Nothing => return,
             Handled::Pending(reason) => return self.pending.push(reason.to_string()),

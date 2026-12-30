@@ -32,10 +32,8 @@ fn edges(listing: &Listing, file: &ParsedFile, source: &mut Source) {
         source.unresolved = true;
         return;
     };
-    for dependency in dependencies {
-        let (Some(specifier), Some(kind)) = (dependency[0].as_str(), dependency[1].as_str()) else {
-            continue;
-        };
+    for (specifier, kind) in &dependencies {
+        let specifier = specifier.as_str();
         let found = relative(specifier)
             .then(|| resolve::resolve(listing, &source.file, specifier))
             .flatten();
@@ -45,7 +43,7 @@ fn edges(listing: &Listing, file: &ParsedFile, source: &mut Source) {
             let suffix = suffix.filter(|suffix| EXTENSIONS.contains(suffix)).unwrap_or_default();
             source.suffix = Some(suffix.to_string());
         }
-        if ERASED.contains(&kind) {
+        if ERASED.contains(kind) {
             continue;
         }
         match found {

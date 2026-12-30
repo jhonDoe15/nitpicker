@@ -14,6 +14,7 @@ import {
   type KeptDependency,
   engineExtraction,
 } from './engine-dependencies.mts';
+import { memoized } from '../../../../../shared/values/caching/memoized.mts';
 import { transpileProfile } from './transpile/transpile-profile.mts';
 
 type CruiseOptions = Record<string, unknown>;
@@ -38,13 +39,22 @@ function stringExtensions(value: unknown): string[] {
 export const scannableExtensions = stringExtensions(fieldOf(metadata, 'scannableExtensions'));
 type Remembered = { readonly extraction: EngineExtraction; readonly profile: string | undefined };
 
+const MISSING: EngineAnswer = { missing: true };
 const extracted = new Map<string, Remembered>();
-const resolvedByDirectory = new Map<string, string>();
-const missingByDirectory = new Set<string>();
+const answersByDirectory = new Map<string, Map<string, EngineAnswer>>();
 
-const resolution: { extensions: readonly string[]; bare: BareNames | undefined } = {
+export type EngineAnswer = { readonly resolved: string } | { readonly missing: true } | undefined;
+
+type Usable = { readonly relative: boolean; readonly bare: boolean };
+
+const resolution: {
+  extensions: readonly string[];
+  bare: BareNames | undefined;
+  usable: WeakMap<CruiseOptions, Usable>;
+} = {
   extensions: scannableExtensions,
   bare: undefined,
+  usable: new WeakMap(),
 };
 
 function isEngineFile(fileName: string): boolean {
@@ -90,8 +100,6 @@ type Resolve = (
   cachingContext?: string,
 ) => string;
 
-export type EngineAnswer = { readonly resolved: string } | { readonly missing: true } | undefined;
-
 export type EngineQuestion = {
   readonly moduleName: string;
   readonly fileDirectory: string;
@@ -99,27 +107,27 @@ export type EngineQuestion = {
   readonly cachingContext?: string;
 };
 
+function usableFor(options: CruiseOptions, cachingContext: unknown): Usable {
+  const known = resolution.usable.get(options);
+  if (known !== undefined && cachingContext === undefined) {
+    return known;
+  }
+  const relative = resolvesLikeEngine(options, cachingContext);
+  const usable = { relative, bare: relative && bareLookupLikeEngine(options, resolution.bare) };
+  if (cachingContext === undefined) {
+    resolution.usable.set(options, usable);
+  }
+  return usable;
+}
+
 export function engineAnswer(question: EngineQuestion): EngineAnswer {
   extractPending(undefined);
   const { moduleName, fileDirectory, resolveOptions, cachingContext } = question;
+  const { relative, bare } = usableFor(resolveOptions, cachingContext);
 
-  const usable =
-    resolvesLikeEngine(resolveOptions, cachingContext) &&
-    (isRelative(moduleName) || bareLookupLikeEngine(resolveOptions, resolution.bare));
-
-  if (!usable) {
-    return undefined;
-  }
-
-  const key = directoryKey(path.resolve(fileDirectory), moduleName);
-
-  if (missingByDirectory.has(key)) {
-    return { missing: true };
-  }
-
-  const resolved = resolvedByDirectory.get(key);
-
-  return resolved === undefined ? undefined : { resolved };
+  return (isRelative(moduleName) ? relative : bare)
+    ? answersByDirectory.get(path.resolve(fileDirectory))?.get(moduleName)
+    : undefined;
 }
 
 export function withEngineResolve(resolve: Resolve): Resolve {
@@ -148,18 +156,16 @@ function rememberExtraction(
 ): void {
   extracted.set(file, { extraction, profile });
   const directory = path.dirname(path.resolve(baseDirectory, file));
+  const answers = answersByDirectory.get(directory) ?? new Map<string, EngineAnswer>();
+  answersByDirectory.set(directory, answers);
 
   for (const [specifier, resolved] of extraction.resolved) {
-    resolvedByDirectory.set(directoryKey(directory, specifier), resolved);
+    answers.set(specifier, { resolved });
   }
 
   for (const specifier of extraction.missing) {
-    missingByDirectory.add(directoryKey(directory, specifier));
+    answers.set(specifier, MISSING);
   }
-}
-
-function directoryKey(directory: string, specifier: string): string {
-  return JSON.stringify([directory, specifier]);
 }
 
 function baseDirectoryOf(options: CruiseOptions): string {
@@ -196,11 +202,14 @@ export function extractWithEngine(
 
   resolution.extensions = extensions;
   resolution.bare = bare;
+  resolution.usable = new WeakMap();
 
   for (const [file, extraction] of found) {
     rememberExtraction(file, { extraction, profile }, baseDirectory);
   }
 }
+
+const profileOf = memoized(transpileProfile);
 
 const pending: { batch: EngineBatch | undefined; extract: typeof engineExtraction } = {
   batch: undefined,
@@ -219,8 +228,7 @@ function extractPending(transpileOptions: unknown): void {
 export function forgetEngineExtraction(): void {
   pending.batch = undefined;
   extracted.clear();
-  resolvedByDirectory.clear();
-  missingByDirectory.clear();
+  answersByDirectory.clear();
 }
 
 export function withEngineSources(
@@ -247,7 +255,7 @@ export function engineFile(
 ): EngineExtraction | undefined {
   extractPending(transpileOptions);
   const found = extracted.get(fileName);
-  const profile = transpileProfile(transpileOptions);
+  const profile = profileOf(transpileOptions);
 
   return found !== undefined &&
     readsLikeEngine(options) &&

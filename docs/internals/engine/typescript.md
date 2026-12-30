@@ -1,5 +1,92 @@
 # Engine, TypeScript
 
+## Runners in the engine (`engine/src/typescript/runner/`, `engine/src/project/`)
+
+A TypeScript runner that has moved to the engine is one call: `typescript-runner --request <file> --out <file>`. The
+adapter (`adapters/typed/engine-report/`) writes the request, copies the report to its stdout as it is and words a
+failure. The request holds the paths of the resolved policy and of the file listing, and `facts`: values that only Node
+can work out, by name. A missing fact is a tool error. Nothing falls back to TypeScript.
+
+- `Project` holds what every runner asks for: policy, layout, code files, texts and manifests. It can be shared by
+  threads. A step takes its threads from rayon's pool (`join`, `par_iter`), and `Known` works each value out once: a
+  second thread that asks for it waits, so working a value out must not start parallel work itself.
+- The listing holds all files of the project and, apart, those under each source and test root, because a root can be a
+  repository of its own. A root that does not exist is `null`, and a root that is not listed is a tool error.
+- `Report` ends every runner the same way: it offers an exception in the message, leaves out what the policy accepts,
+  puts the metrics of one function together and writes the rows.
+- Globs, exceptions, identities and rows exist in TypeScript too, because core and the other languages use them. Both
+  sides are tested against the same files: `shared/paths/glob-cases.json`, `shared/exceptions/engine/`,
+  `shared/report-output/engine/` and, for the layout, `preset/layout/test-support/layout-cases.json`. A change on one
+  side fails its test until the case file has the new answer, and then the other side's until it has the change too.
+- `glob-cases.json` holds a digest per first character over every glob of up to three characters, so new syntax cannot
+  go unnoticed. `rule-tools.json` lists the tools of every rule and whether
+  its findings offer an exception, and the engine reads that file.
+- `?` in a glob takes one UTF-16 code unit, as in JavaScript. The matcher replaces a character outside the Basic
+  Multilingual Plane with two stand-ins, in the glob and in the path.
+
+## Checks that read one script at a time (`engine/src/typescript/script_checks.rs`)
+
+`nitpicker-engine script-checks --rules <rule,rule> --out <file> --project <folder> --files <list>` answers several
+checks in one run, as `{"checks": {"<rule>": <what the rule's own command answers>}}`. Each file is read and parsed
+once and its scopes are built once (`Opened::nodes`), and a crash of one check hands the file back for that check only.
+The checks that use `Opened::nodes` come first in the list, because another check may build the scopes of the same tree
+again. A check that reads several files as one program keeps its own command.
+
+## Rules that are on for a file (`engine/src/typescript/rules/on_here.rs`)
+
+`--rules` of `typescript-lint` holds for the whole call. The setting `rules=<rule,rule>` of a file names those of them
+that are on there. `lint_text` then leaves out each function of which no rule is on, gives the others only the names
+that are on, and drops what a function that serves several rules still reports for one that is off. Rows that no config
+turns on (`typed::PROBES`) and rows that start with `!` or `_` are not touched. A file without the setting gets every
+rule of the call. Settings are shared strings (`Setting`), because thousands of files have the same lines.
+
+## Functions that may be copies (`engine/src/typescript/functions/`)
+
+`nitpicker-engine typescript-functions --in <file> --out <file>` reads the functions of a project and searches them for
+near duplicates in one process. Each input line is a file with the value of every name it imports
+(`{"path", "display", "names": {"local": "module#name"}}`) or a function that Node read itself (`{"unit": {...}}`).
+The output holds only what Node still judges, as JSON lines: a `{"unit"}` for each kept function in input order, then a
+line for each tree the search read of them (`of` is the place of its function, `variant` marks the tree with the code
+of its helpers in place of their calls), then the two lists of the search, whose pairs name places in `members`.
+
+- `near/judge/` looks at each pair the search proposes and drops the ones that cannot be copies, so that Node gets only
+  the trees of the others. It lays the canonical trees over each other as `align/` in `shared/near-duplicates/` does, looks
+  for a shared run of statements as `verdict/runs.mts` does, and compares what a proof would need both sides to have
+  (`logic.rs`). Node judges every kept pair again: a pair kept too much costs time, one dropped too much loses a
+  finding. The limits stand in `judge/mod.rs`, `judge/runs.rs` and `shared/near-duplicates/thresholds/thresholds.mts`: a change
+  to one goes into the others. `near-duplicate-search` drops pairs the same way for the other languages.
+- A function is kept when one of its pairs is, or when `near/kept/` says that Node may find something in it alone:
+  a comparison of a call with a number (`result-slip`), or branches that may do the same, start alike or end alike
+  (`duplicate-branch`). That filter may keep too much and never drops a function with a finding.
+- `near/inline.rs` puts the code of a small helper of the same file in place of a call to it, as
+  `shared/near-duplicates/proof/inline.mts` does for the other languages; a change to one goes into the other.
+- A file whose strings may hold half of a surrogate pair is read through JSON first, so that its texts compare as
+  JavaScript compares them.
+
+## Definitions without what nobody compares (`engine/src/typescript/structure/reuse/compact.rs`)
+
+`typescript-reuse --compact` writes the definitions for a run without a baseline. Only `sibling-copy-edit` reads the text
+and the untyped tokens of a definition, and it needs a baseline, so with one Node asks for the whole form.
+
+- `code` is the tokens joined by U+007F, `tokens` the plain list when a token holds that character or there is none.
+- `digest` stands for the text and for each name the definition reads from its own file with the hash of what declares
+  it. `imports` are the names the file imports: Node adds the module each one leads to. Two definitions are the same
+  when the hash of both is.
+- `reuse/syntax/read-definitions.mts` reads both forms, and definitions Node parsed itself, into one shape. The digest
+  is the same text in both languages, so files the engine hands back still match the others.
+
+## Blanked files that cannot hold a copy (`engine/src/typescript/renamed/copies.rs`)
+
+`typescript-renamed --copies <n>` writes only the files that may share a run of `n` tokens with another file or repeat
+one themselves. jscpd finds the same clones in them: it only pairs equal runs of `minTokens` tokens.
+
+- The tokens counted here are words and single characters, which every token of jscpd consists of. White space between
+  tags is a token to jscpd, so `.tsx` files are compared with runs half as long.
+- To compare every run would cost more than jscpd saves. Of each run only the smallest hash of its shorter runs counts,
+  which equal runs have in common, so some files without a copy stay and no file with one is lost.
+- Every file is written when the project sets `ignoreCase` or `ignorePattern`. A file with a byte order mark after its
+  start is always written, because jscpd takes the mark for a token when it does not parse the file.
+
 ## List rows that fetch (`engine/src/typescript/row_fetches/`)
 
 `nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>` reads the listed `.tsx` and
@@ -825,3 +912,14 @@ variable that is set again may hold anything and is reported.
 
 Lines of a text are not a list here: a function that splits text for the member that is asked for, also through other
 names, is still reported, whatever its stated type is. An `export * as name` is not followed.
+
+## Convention evidence (`engine/src/typescript/rules/convention_evidence/`)
+
+`typescript-convention-evidence --requests <file> [--out <file>]` reads JSON lines `{file, text, measures}` and answers one JSON object for
+each line, in the same order, with one list of texts for each measure asked: `assertion-helpers` (`use:<name>`, `def:<name>`),
+`blank-lines` (`padded` or `compact`, at most one) and `table-reads` (`read:<table>#<n>`, `guard:<table>:...#<n>`). A file that does not
+parse gets `{}`. The blank lines are the same boundaries as the spacing rule's (`rules/spacing/`), and the reads the same as the
+soft-delete rule's, so a convention and its rule cannot disagree about what they see.
+
+`files-with-words --request <file> [--out <file>]` (`engine/src/file_words.rs`) answers which of the listed files hold one of the words of
+a group. A file that cannot be read is in every group.

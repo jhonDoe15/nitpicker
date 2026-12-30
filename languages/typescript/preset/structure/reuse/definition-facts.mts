@@ -11,7 +11,7 @@ import type {
   Resolve,
   ReuseFact,
 } from './typed/reuse-types.mts';
-import type { Binding, DefinitionFact } from './typed/syntax-types.mts';
+import type { DefinitionFact } from './typed/syntax-types.mts';
 
 const DEFAULT_EXPORT = 'default';
 
@@ -98,19 +98,12 @@ export function importSourceText(
   return `path:${path.posix.join(path.posix.dirname(importer), specifier)}`;
 }
 
-function bindingText(binding: Binding, fact: ReuseFact, resolve: Resolve): string {
-  if (binding.kind === 'local') {
-    return `local:${binding.text}`;
-  }
-  const target = resolve(binding.specifier, fact.path);
-  return `${importSourceText(target, binding.specifier, fact.path)}#${binding.imported}`;
-}
-
 function keyOf(definition: DefinitionFact, fact: ReuseFact, resolve: Resolve): string {
-  const free = definition.free.map(
-    ({ name, binding }) => `${name}=${bindingText(binding, fact, resolve)}`,
-  );
-  return hash(`${definition.text}|${free.join(',')}`);
+  const imported = definition.imports.map(({ name, specifier, imported: member }) => {
+    const source = importSourceText(resolve(specifier, fact.path), specifier, fact.path);
+    return `${name}=${source}#${member}`;
+  });
+  return hash(`${definition.digest}|${imported.join(',')}`);
 }
 
 function neutralDefinition(
@@ -146,7 +139,11 @@ function moduleFact(fact: ReuseFact): NeutralModule {
     : { file: fact.path, role: 'production', persistence };
 }
 
-export function neutralReuseFacts(facts: readonly ReuseFact[], resolve: Resolve): NeutralFacts {
+export function neutralReuseFacts(
+  facts: readonly ReuseFact[],
+  units: NeutralFacts['nearDuplicateUnits'],
+  resolve: Resolve,
+): NeutralFacts {
   const files = new Set(facts.map(({ path: file }) => file));
   return {
     modules: facts.map((fact) => moduleFact(fact)),
@@ -157,16 +154,14 @@ export function neutralReuseFacts(facts: readonly ReuseFact[], resolve: Resolve)
     imports: facts
       .flatMap((fact) => neutralImports(fact, resolve))
       .filter(({ to }) => files.has(to)),
-    nearDuplicateUnits: facts.flatMap((fact) =>
-      fact.nearDuplicateUnits.map(({ file, name, start, end, tokens, final, tree }) => ({
-        file,
-        name,
-        start,
-        end,
-        tokens,
-        final,
-        tree,
-      })),
-    ),
+    nearDuplicateUnits: units.map(({ file, name, start, end, tokens, final, tree }) => ({
+      file,
+      name,
+      start,
+      end,
+      tokens,
+      final,
+      tree,
+    })),
   };
 }

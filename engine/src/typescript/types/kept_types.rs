@@ -1,36 +1,37 @@
-//! Types of nodes the compiler has answered already, by file and node.
-use super::protocol::handles::parse_handle;
-use super::server::Type;
-use std::collections::HashMap;
+//! What the compiler has answered already about nodes, their types or their symbols, by file and node.
+use rustc_hash::FxHashMap;
 
-#[derive(Default)]
-pub struct KeptTypes {
-    files: HashMap<String, HashMap<u32, Option<Type>>>,
+pub struct Kept<T> {
+    files: FxHashMap<String, FxHashMap<u32, Option<T>>>,
 }
 
-impl KeptTypes {
-    /// The answer kept for a node: `None` when it was never asked, `Some(None)` when it has no type.
-    pub fn known(&self, handle: &str) -> Option<Option<Type>> {
-        let (index, _, path) = parse_handle(handle)?;
-        self.files.get(path)?.get(&index).cloned()
+impl<T> Default for Kept<T> {
+    fn default() -> Kept<T> {
+        Kept {
+            files: FxHashMap::default(),
+        }
+    }
+}
+
+impl<T: Clone> Kept<T> {
+    /// The answer kept for a node: `None` when it was never asked, `Some(None)` when it has none.
+    pub fn known(&self, path: &str, node: u32) -> Option<Option<T>> {
+        self.files.get(path)?.get(&node).cloned()
     }
 
     /// Forgets every answer when more than `limit` are kept.
     pub fn release_over(&mut self, limit: usize) {
-        if self.files.values().map(HashMap::len).sum::<usize>() > limit {
+        if self.files.values().map(FxHashMap::len).sum::<usize>() > limit {
             self.files.clear();
         }
     }
 
-    pub fn keep(&mut self, handle: &str, found: Option<Type>) {
-        let Some((index, _, path)) = parse_handle(handle) else {
-            return;
-        };
+    pub fn keep(&mut self, path: &str, node: u32, found: Option<T>) {
         if !self.files.contains_key(path) {
-            self.files.insert(path.to_string(), HashMap::new());
+            self.files.insert(path.to_string(), FxHashMap::default());
         }
         if let Some(nodes) = self.files.get_mut(path) {
-            nodes.insert(index, found);
+            nodes.insert(node, found);
         }
     }
 }
@@ -41,21 +42,21 @@ mod tests {
 
     #[test]
     fn keeps_an_answer_for_the_node_it_was_asked_about() {
-        let mut kept = KeptTypes::default();
-        kept.keep("12.79.#3./src/a.ts", None);
-        assert!(kept.known("12.79.#3./src/a.ts").is_some_and(|found| found.is_none()));
-        assert!(kept.known("13.79.#3./src/a.ts").is_none());
-        assert!(kept.known("12.79.#4./src/b.ts").is_none());
+        let mut kept = Kept::<u8>::default();
+        kept.keep("/src/a.ts", 12, None);
+        assert!(kept.known("/src/a.ts", 12).is_some_and(|found| found.is_none()));
+        assert!(kept.known("/src/a.ts", 13).is_none());
+        assert!(kept.known("/src/b.ts", 12).is_none());
     }
 
     #[test]
     fn forgets_answers_only_when_there_are_too_many() {
-        let mut kept = KeptTypes::default();
-        kept.keep("12.79.#3./src/a.ts", None);
-        kept.keep("12.79.#4./src/b.ts", None);
+        let mut kept = Kept::<u8>::default();
+        kept.keep("/src/a.ts", 12, None);
+        kept.keep("/src/b.ts", 12, None);
         kept.release_over(2);
-        assert!(kept.known("12.79.#3./src/a.ts").is_some());
+        assert!(kept.known("/src/a.ts", 12).is_some());
         kept.release_over(1);
-        assert!(kept.known("12.79.#3./src/a.ts").is_none());
+        assert!(kept.known("/src/a.ts", 12).is_none());
     }
 }

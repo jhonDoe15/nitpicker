@@ -73,10 +73,13 @@ function sourceOf(folder: string): string | undefined {
 }
 
 function isUnused(folder: string, now: number, isActive: AgedFolderOptions['isActive']): boolean {
+  const unusedFor = now - statSync(folder).mtimeMs;
+  if (unusedFor <= GONE_AFTER_MS) {
+    return false;
+  }
   const source = sourceOf(folder);
   const isGone = source !== undefined && !existsSync(source);
-  const expired = now - statSync(folder).mtimeMs > (isGone ? GONE_AFTER_MS : UNUSED_AFTER_MS);
-  return expired && isActive?.(folder) !== true;
+  return (isGone || unusedFor > UNUSED_AFTER_MS) && isActive?.(folder) !== true;
 }
 
 function eachFolder(root: string, name: RegExp, operation: (folder: string) => void): void {

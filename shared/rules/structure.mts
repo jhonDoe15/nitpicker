@@ -1,4 +1,5 @@
 import { appendAll } from '../lists/lists.mts';
+import { recordsMetrics } from '../head-policy.mts';
 import { FUNCTION_STRUCTURE_LIMITS } from '../policy.mts';
 import { metricFindings, occurrenceCounter, summaryMetrics } from './finding-parts.mts';
 import { insideLongFunction } from './size/nested-lines.mts';
@@ -9,7 +10,7 @@ import {
   type MessageOptions,
 } from './size/limit-violations.mts';
 import type { Finding } from '../values/findings.mts';
-import { fieldOf, fieldsOf, listOf, textOf } from '../values/readers.mts';
+import { fieldOf, fieldsOf, listOf, readFieldsOf, textOf } from '../values/readers.mts';
 
 const METADATA_FIELDS = new Set([
   'file',
@@ -79,6 +80,9 @@ function addEntryMetrics(
   findings: Finding[],
   { analyzerName, kind, entry, occurrence }: EntryMetrics,
 ): void {
+  if (!recordsMetrics()) {
+    return;
+  }
   const name = textOf(entry.name);
   for (const [metricName, value] of Object.entries(entry)) {
     if (METADATA_FIELDS.has(metricName)) {
@@ -107,7 +111,7 @@ function addEntries(
 ): void {
   const nextOccurrence = occurrenceCounter();
   const nextViolation = occurrenceCounter();
-  const read: readonly Entry[] = entries.map((item) => fieldsOf(item));
+  const read: readonly Entry[] = entries.map((item) => readFieldsOf(item));
   const isInsideLong = insideLongFunction(read, FUNCTION_STRUCTURE_LIMITS.lines.limit);
   for (const entry of read) {
     const occurrence = nextOccurrence(`${textOf(entry.file)}\0${textOf(entry.name)}`);

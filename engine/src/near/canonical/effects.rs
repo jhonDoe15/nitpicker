@@ -151,3 +151,13 @@ pub fn continues_loop(body: &Node) -> bool {
         node.is("continue") && (node.value.is_some() || loops == 0)
     })
 }
+
+/// Whether the statement leaves the list it is in: it returns, or breaks or continues something around it.
+pub fn leaves_run(statement: &Node) -> bool {
+    leaves(statement, 0, 0, &|node, loops, switches| match &*node.kind {
+        "return" => true,
+        "break" => node.value.is_some() || loops + switches == 0,
+        "continue" => node.value.is_some() || loops == 0,
+        _ => false,
+    })
+}

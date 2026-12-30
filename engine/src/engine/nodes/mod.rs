@@ -4,17 +4,6 @@ pub mod java_kinds;
 pub mod paths;
 pub mod sitter;
 
-/// The node and everything under it, parents before children, the children of a node in the order `children` gives.
-pub fn preorder<T: Clone>(root: T, children: impl Fn(&T) -> Vec<T>) -> Vec<T> {
-    let mut found = Vec::new();
-    let mut pending = vec![root];
-    while let Some(node) = pending.pop() {
-        pending.extend(children(&node).into_iter().rev());
-        found.push(node);
-    }
-    found
-}
-
 /// The node and everything under it, level by level: the node, its children, their children, and so on.
 pub fn breadth_first<T: Clone>(root: T, children: impl Fn(&T) -> Vec<T>) -> Vec<T> {
     let mut found = vec![root];

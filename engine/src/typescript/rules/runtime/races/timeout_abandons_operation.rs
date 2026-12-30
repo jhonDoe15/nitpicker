@@ -158,7 +158,7 @@ pub fn check(context: &mut Context) {
     let clients = ClientScope::of(scopes, view, checks);
     let timers = TimerScope::of(env, program);
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some(race) = race_timeout(&timers, node) else {
             continue;
         };

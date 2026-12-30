@@ -17,11 +17,11 @@ describe('logic rules on the engine', () => {
   });
 
   it('hands every option of the wrapped rules to the engine as JSON', () => {
-    const naming = rules.get('naming-convention')?.facts?.('a.ts', [{ selector: 'default' }], {
+    const naming = rules.get('naming-convention')?.settings?.([{ selector: 'default' }], {
       root: '/',
       environment: {},
     });
-    const magic = rules.get('no-magic-numbers')?.facts?.('a.ts', [{ ignore: [1] }], {
+    const magic = rules.get('no-magic-numbers')?.settings?.([{ ignore: [1] }], {
       root: '/',
       environment: {},
     });

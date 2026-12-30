@@ -85,7 +85,7 @@ pub fn check(context: &mut Context) {
     }
     let source = context.file.text;
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         for message in [
             listener_finding(scopes, source, call),
             timer_finding(scopes, source, call),

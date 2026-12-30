@@ -2,7 +2,7 @@ import path from 'node:path';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import type { EnginePart } from '../../unused-api/engine/typed-plans.mts';
-import { fieldOf, fieldsOf, listOf, textsOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, listOf, readFieldsOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { fileEntry } from '../../unused-api/context.mts';
 import { engineProjectConfig } from '../../unused-api/engine/project-inputs.mts';
 import { projectProgramInputs } from '../../unused-api/program.mts';
@@ -73,12 +73,8 @@ function isPublished(value: unknown, published: PublishedNames | undefined): boo
 }
 
 function factFields(value: unknown, published: PublishedNames | undefined): Fact {
-  const entries = Object.entries(fieldsOf(value)).filter(
-    ([name]) => name !== 'moduleFile' && name !== 'exportedAs',
-  );
-  return Object.fromEntries(
-    isPublished(value, published) ? [...entries, ['published', true]] : entries,
-  );
+  const { moduleFile: _moduleFile, exportedAs: _exportedAs, ...fields } = readFieldsOf(value);
+  return isPublished(value, published) ? { ...fields, published: true } : fields;
 }
 
 function identityOf(value: unknown): Pick<TypeFact, 'id' | 'file' | 'name' | 'line' | 'exported'> {
@@ -101,10 +97,6 @@ function factsOf<Kind extends string>(
     ...identityOf(value),
     kind: kinds.find((known) => known === fieldOf(value, 'kind')) ?? kinds[0],
   }));
-}
-
-function forbidsImplicitAny(options: object): boolean {
-  return (Reflect.get(options, 'noImplicitAny') ?? Reflect.get(options, 'strict')) === true;
 }
 
 export function engineDesignPart(request: Request): EnginePart<DesignFacts> | undefined {
@@ -132,17 +124,13 @@ export function engineDesignPart(request: Request): EnginePart<DesignFacts> | un
           pattern.endsWith('*') ? pattern.slice(0, -1) : pattern,
         ),
         published: published !== undefined,
-        implicitAny: !forbidsImplicitAny(inputs.options),
       },
       project: engineProjectConfig(inputs, request),
     },
-    read: (result) =>
-      fieldOf(result, 'handedBack') === undefined
-        ? {
-            modules: moduleFacts(files, layout),
-            types: factsOf(fieldOf(result, 'types'), published, TYPE_KINDS),
-            callables: factsOf(fieldOf(result, 'callables'), published, CALLABLE_KINDS),
-          }
-        : undefined,
+    read: (result) => ({
+      modules: moduleFacts(files, layout),
+      types: factsOf(fieldOf(result, 'types'), published, TYPE_KINDS),
+      callables: factsOf(fieldOf(result, 'callables'), published, CALLABLE_KINDS),
+    }),
   };
 }

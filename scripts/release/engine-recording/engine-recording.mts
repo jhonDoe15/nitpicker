@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { writeLines } from '../../../shared/filesystem.mts';
 
@@ -22,6 +22,8 @@ type Recording = {
   readonly environment: NodeJS.ProcessEnv;
 };
 
+type Place = Pick<Recording, 'root' | 'recordings' | 'environment'>;
+
 type Output = { readonly write: (text: string) => unknown };
 
 type Context = Pick<Recording, 'root' | 'tracked' | 'environment'> & {
@@ -31,6 +33,9 @@ type Context = Pick<Recording, 'root' | 'tracked' | 'environment'> & {
 
 const USAGE_EXIT_CODE = 2;
 const CALL_TIMEOUT_MS = 900_000;
+const OWN_CHECK_TIMEOUT_MS = 3_600_000;
+const OWN_CHECK = ['core/cli.mts', '--all', '--quick', '--no-cache'];
+const NO_TOOL_ERRORS = '[]';
 const JAVA_FIXTURES = 'engine/tests/fixtures';
 const RUST_SOURCES = 'engine/src';
 const FILES = '--files';
@@ -115,8 +120,25 @@ export function recordingCalls(tracked: Tracked, lists: string): string[][] {
   ];
 }
 
+function recordedStatus(
+  program: string,
+  call: readonly string[],
+  { root, recordings, environment, timeout }: Place & { readonly timeout: number },
+): number | undefined {
+  const { status, error } = spawnSync(program, call, {
+    cwd: root,
+    env: { ...environment, LLVM_PROFILE_FILE: path.join(recordings, '%m.profraw') },
+    stdio: ['ignore', 'ignore', 'inherit'],
+    timeout,
+  });
+  if (error !== undefined) {
+    throw error;
+  }
+  return status ?? undefined;
+}
+
 export function recordEngine(recording: Recording): number {
-  const { engine, root, recordings, tracked, environment } = recording;
+  const { engine, recordings, tracked } = recording;
   const answers = path.join(recordings, 'answers');
   mkdirSync(answers, { recursive: true });
   const calls = [
@@ -128,20 +150,28 @@ export function recordEngine(recording: Recording): number {
     ['cpd', JAVA_FIXTURES, '--report', path.join(answers, 'cpd.xml')],
   ];
   for (const call of calls) {
-    const { status, error } = spawnSync(engine, call, {
-      cwd: root,
-      env: { ...environment, LLVM_PROFILE_FILE: path.join(recordings, '%m.profraw') },
-      stdio: ['ignore', 'ignore', 'inherit'],
-      timeout: CALL_TIMEOUT_MS,
-    });
-    if (error !== undefined) {
-      throw error;
-    }
+    const status = recordedStatus(engine, call, { ...recording, timeout: CALL_TIMEOUT_MS });
     if (status !== 0) {
       throw new Error(`${call.join(' ')} exited with ${String(status)}`);
     }
   }
   return calls.length;
+}
+
+/** Checks this repository with the engine, for the commands that only a whole run calls. Findings are fine. */
+export function recordOwnCheck({ engine, ...place }: Omit<Recording, 'tracked'>): void {
+  const report = path.join(place.recordings, 'own-check');
+  rmSync(report, { recursive: true, force: true });
+  const status = recordedStatus(process.execPath, [...OWN_CHECK, '--output', report], {
+    ...place,
+    environment: { ...place.environment, NITPICKER_ENGINE: engine },
+    timeout: OWN_CHECK_TIMEOUT_MS,
+  });
+  const written = path.join(report, 'tool-errors.json');
+  const toolErrors = existsSync(written) ? readFileSync(written, 'utf8').trim() : 'no report';
+  if (toolErrors !== NO_TOOL_ERRORS || (status !== 0 && status !== 1)) {
+    throw new Error(`the own check exited with ${String(status)}: ${toolErrors}`);
+  }
 }
 
 export function main(args: readonly string[], { out, err, ...context }: Context): number {
@@ -152,11 +182,13 @@ export function main(args: readonly string[], { out, err, ...context }: Context)
     );
     return USAGE_EXIT_CODE;
   }
-  const calls = recordEngine({
+  const recording = {
     ...context,
     engine: path.resolve(context.root, engine),
     recordings: path.resolve(context.root, recordings),
-  });
-  out.write(`Recorded ${String(calls)} calls of the engine\n`);
+  };
+  const calls = recordEngine(recording);
+  recordOwnCheck(recording);
+  out.write(`Recorded ${String(calls)} calls of the engine and the check of this repository\n`);
   return 0;
 }

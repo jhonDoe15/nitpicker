@@ -3,6 +3,7 @@ import {
   TROUBLESHOOTING_ANCHORS,
   withTroubleshooting,
 } from '../../../../shared/messages/troubleshooting.mts';
+import { expandMetricFindings } from '../../../../shared/report-output/metric-groups.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { parseAnalyzerReportKeepingValid } from './invalid-findings.mts';
 
@@ -67,6 +68,24 @@ describe('parseAnalyzerReportKeepingValid', () => {
     expect(
       parseAnalyzerReportKeepingValid({ findings: [finding()], moduleImports: imports }, 'java'),
     ).toEqual({ findings: [finding()], moduleImports: imports });
+  });
+
+  it.each([
+    ['plain names', { symbol: 'run', metrics: { lines: 12, statements: 4 } }],
+    ['a symbol with a terminal colour', { symbol: '\u001B[31mrun', metrics: { a: 1, b: 2 } }],
+    ['a value that is no number', { symbol: 'run', metrics: { lines: 12, statements: 'x', c: 3 } }],
+    ['an odd metric name', { symbol: 'run', metrics: { lines: 12, 'two words': 4 } }],
+    ['a line that is no line', { symbol: 'run', location: { line: 0 }, metrics: { a: 1, b: 2 } }],
+    ['a symbol that prints an exception', { symbol: sentence, metrics: { a: 1, b: 2 } }],
+  ])('reads a metric group with %s like its findings written one by one', (_, fields) => {
+    const { message, ...shared } = finding({ classification: 'descriptive', ...fields });
+    const members = expandMetricFindings([shared]);
+
+    expect(members.length).toBeGreaterThan(1);
+    expect(parseAnalyzerReportKeepingValid({ findings: [finding(), shared] }, 'java')).toEqual(
+      parseAnalyzerReportKeepingValid({ findings: [finding(), ...members] }, 'java'),
+    );
+    expect(message).toBe('Fix it.');
   });
 
   it('still rejects a report without a findings array', () => {

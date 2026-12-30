@@ -10,6 +10,7 @@ function packageRoots(files: Record<string, string>, sourceRoots: string[]) {
     layout: resolveLayout({ sourceRoots }),
     moduleOf: (specifier) => specifier,
     environment: {},
+    form: 'compact',
   });
   return facts.map(({ path: file, packageRoot }) => [file, packageRoot]);
 }

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
+import { relativePath } from '../../../../shared/paths/contained-path.mts';
 import { storyGlobs } from '../eslint-config/scope-support.mts';
 import { codeExtensionNames, globMatcher, toPosix } from '../layout.mts';
 import type { Context, ContextLayout, ContextOptions, FileInfo } from './typed/context-types.mts';
@@ -46,8 +47,8 @@ export function fileEntry({
   layout,
 }: Omit<ContextOptions, 'program'> & { readonly fileName: string }): FileInfo {
   const owner = packagesInfo.packageOf(fileName);
-  const relative = toPosix(path.relative(owner?.dir ?? projectRoot, fileName));
-  const projectRelative = toPosix(path.relative(projectRoot, fileName));
+  const relative = toPosix(relativePath(owner?.dir ?? projectRoot, fileName));
+  const projectRelative = toPosix(relativePath(projectRoot, fileName));
   const insideProject = !(projectRelative.startsWith('..') || path.isAbsolute(projectRelative));
   const isSupport =
     isSupportPath(relative, layout) || (insideProject && isSupportPath(projectRelative, layout));

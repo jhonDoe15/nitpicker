@@ -5,7 +5,7 @@ import { type FindingAnchor, hash, ruleFindingFactory } from '../../rules/findin
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf, listOf, numberOr, optionalText, textOf } from '../../values/readers.mts';
 import { findEngine } from '../../engine/engine-binary.mts';
-import type { EngineEnvironment, EngineHooks } from '../../engine/engine-run.mts';
+import type { EngineEnvironment, EngineHooks, EngineRun } from '../../engine/engine-run.mts';
 import { engineAnswer } from '../../engine/model/engine-facts.mts';
 import { NO_ENGINE_REASON } from '../../engine/notices/engine-notices.mts';
 import {
@@ -44,7 +44,7 @@ export type ProjectCheckRules = {
   readonly anchorOf?: (rule: string, subject: string) => FindingAnchor | undefined;
 };
 
-type SingleRuleCheck = {
+export type SingleRuleCheck = {
   readonly rule: string;
   readonly label: string;
   readonly unchecked: string;
@@ -74,15 +74,14 @@ function placeCounter(): (key: string, line: number) => number {
   };
 }
 
-function engineRows(
-  { projectRoot, environment }: ProjectCheckRequest,
-  { step, command, files }: ProjectCheckRun,
-  hooks: EngineHooks,
+type Answered = { readonly output: unknown; readonly command: string; readonly ended: EngineRun };
+
+function answeredRows(
+  step: ProjectCheckStep,
+  { output, command, ended }: Answered,
 ): readonly unknown[] {
-  const request = { projectRoot, files, environment };
-  const { value: output, ended } = engineAnswer(command, request, hooks);
   if (output === undefined) {
-    noteFailedEngine(step, command.join(' '), ended);
+    noteFailedEngine(step, command, ended);
     return [];
   }
   const unread = listOf(fieldOf(output, 'handBacks'))
@@ -92,6 +91,15 @@ function engineRows(
     noteEngineFailure(step, `the engine could not read ${unread.join(', ')}`);
   }
   return listOf(fieldOf(output, 'findings'));
+}
+
+function engineRows(
+  { projectRoot, environment }: ProjectCheckRequest,
+  { step, command, files }: ProjectCheckRun,
+  hooks: EngineHooks,
+): readonly unknown[] {
+  const { value, ended } = engineAnswer(command, { projectRoot, files, environment }, hooks);
+  return answeredRows(step, { output: value, command: command.join(' '), ended });
 }
 
 export function rowFindings(
@@ -138,20 +146,54 @@ export function engineRuleFindings(
   return rowFindings(request, check, rows);
 }
 
-export function singleRuleFindings(
-  request: ProjectCheckRequest,
-  { rule, label, unchecked }: SingleRuleCheck,
-  hooks: EngineHooks,
-): Finding[] {
-  const step = { step: rule, tool: 'structure', label, unchecked };
-  const accepted = acceptedBy(request.rules, rule);
-  const command = accepted.length === 0 ? [rule] : [rule, '--accept', accepted.join(',')];
-  const runs = [{ step, command, files: request.files }];
-  const check = {
+function stepOf({ rule, label, unchecked }: SingleRuleCheck): ProjectCheckStep {
+  return { step: rule, tool: 'structure', label, unchecked };
+}
+
+function singleRules(rule: string): ProjectCheckRules {
+  return {
     ids: [rule],
     subjectOf: placeOrMessageOf,
     isPlace: (row: unknown) => placeOf(row) !== undefined,
-    runs,
   };
-  return engineRuleFindings(request, check, hooks);
+}
+
+export function singleRuleFindings(
+  request: ProjectCheckRequest,
+  check: SingleRuleCheck,
+  hooks: EngineHooks,
+): Finding[] {
+  const { rule } = check;
+  const accepted = acceptedBy(request.rules, rule);
+  const command = accepted.length === 0 ? [rule] : [rule, '--accept', accepted.join(',')];
+  const runs = [{ step: stepOf(check), command, files: request.files }];
+  return engineRuleFindings(request, { ...singleRules(rule), runs }, hooks);
+}
+
+const SCRIPT_CHECKS = 'script-checks';
+
+export function sharedRunFindings(
+  request: ProjectCheckRequest,
+  checks: readonly SingleRuleCheck[],
+  hooks: EngineHooks,
+): Map<string, Finding[]> {
+  if (checks.length === 0) {
+    return new Map();
+  }
+  if (findEngine(request.environment) === undefined) {
+    for (const check of checks) {
+      noteMissingEngine(stepOf(check), NO_ENGINE_REASON);
+    }
+    return new Map();
+  }
+  const command = [SCRIPT_CHECKS, '--rules', checks.map(({ rule }) => rule).join(',')];
+  const { value, ended } = engineAnswer(command, request, hooks);
+  const answers = fieldOf(value, 'checks');
+  return new Map(
+    checks.map((check) => {
+      const answered = { output: fieldOf(answers, check.rule), command: SCRIPT_CHECKS, ended };
+      const rows = answeredRows(stepOf(check), answered);
+      return [check.rule, rowFindings(request, singleRules(check.rule), rows)];
+    }),
+  );
 }

@@ -2,6 +2,7 @@ import { listOf } from '../../../../../shared/values/readers.mts';
 import { compactGraphText, withoutDependencyCycle } from '../shared-graph/compact-graph.mts';
 import { type CliSettings, type Options, fields, present, property } from './cli-steps.mts';
 import { type Cruiser, call } from './cruiser-source.mts';
+import { filteredModules } from './graph-filters.mts';
 
 type CruiseInputs = {
   readonly patterns: readonly string[];
@@ -26,9 +27,8 @@ async function collapsed(modules: unknown, pattern: unknown, cruiser: Cruiser): 
 }
 
 async function resummarized(result: Options, options: Options, cruiser: Cruiser) {
-  const applyFilters = await cruiser.exported('graph-utl/filter-bank.mjs', 'applyFilters');
   const summarize = await cruiser.exported('analyze/summarize/index.mjs');
-  const filtered = call(applyFilters, [result['modules'], options]);
+  const filtered = await filteredModules(result['modules'], options, cruiser);
   const modules = Object.hasOwn(options, 'collapse')
     ? await collapsed(filtered, options['collapse'], cruiser)
     : filtered;

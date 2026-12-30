@@ -111,7 +111,7 @@ describe.skipIf(process.platform === 'win32')('no-deprecated by default', () => 
     ['next to a typed rule of the engine', typedRoot],
     ['without a typed rule of the engine', untypedRoot],
   ])('reports a key only on the union member that deprecates it, %s', async (_case, root) => {
-    expect(await lintersAndPlaces(root)).toEqual({ linters: ['tsrs-lint'], places: RIGHT_PLACES });
+    expect(await lintersAndPlaces(root)).toEqual({ linters: [], places: RIGHT_PLACES });
   });
 
   it.each([

@@ -1,4 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   chainedSemaphore,
   createWeightedSemaphore,
@@ -7,8 +11,22 @@ import {
   type MemoryBroker,
   serveLedger,
 } from '../../../../../../core/diff/execution/memory/memory-broker.mts';
-import { leasedSessions, withTypedSessions } from './typed-sessions.mts';
+import { HEAD_POLICY_ENV } from '../../../../../../shared/head-policy.mts';
+import { environmentWithoutGit } from '../../../../../../shared/test-support/environment/git-free-environment.mts';
+import {
+  leasedSessions,
+  OWN_PROGRAM,
+  SHARED_FILES,
+  typescriptFileCount,
+  withTypedSessions,
+} from './typed-sessions.mts';
 
+const HERMETIC_GIT = {
+  ...environmentWithoutGit(),
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+};
+const GIT_TIMEOUT_MS = 10_000;
 const opened: MemoryBroker[] = [];
 
 afterEach(async () => {
@@ -33,15 +51,36 @@ describe('the compilers the engine puts on the typed rules', () => {
   ])('are $count for $fileCount files when memory is free', async ({ fileCount, count }) => {
     const memory = createWeightedSemaphore(100_000);
 
-    expect((await leasedSessions({ fileCount, memory, atMost: 4, admitted: 0 })).count).toBe(count);
+    expect(
+      (await leasedSessions({ fileCount, memory, atMost: 4, admitted: 0, sizes: OWN_PROGRAM }))
+        .count,
+    ).toBe(count);
   });
 
   it('are as many as the free memory holds, which comes back when the engine ends', async () => {
     const memory = createWeightedSemaphore(2 * 1536);
-    const first = await leasedSessions({ fileCount: 90_000, memory, atMost: 4, admitted: 0 });
-    const beside = await leasedSessions({ fileCount: 90_000, memory, atMost: 4, admitted: 0 });
+    const first = await leasedSessions({
+      fileCount: 90_000,
+      memory,
+      atMost: 4,
+      admitted: 0,
+      sizes: OWN_PROGRAM,
+    });
+    const beside = await leasedSessions({
+      fileCount: 90_000,
+      memory,
+      atMost: 4,
+      admitted: 0,
+      sizes: OWN_PROGRAM,
+    });
     first.release();
-    const after = await leasedSessions({ fileCount: 90_000, memory, atMost: 4, admitted: 0 });
+    const after = await leasedSessions({
+      fileCount: 90_000,
+      memory,
+      atMost: 4,
+      admitted: 0,
+      sizes: OWN_PROGRAM,
+    });
 
     expect([first.count, beside.count, after.count]).toEqual([3, 1, 3]);
   });
@@ -55,15 +94,36 @@ describe('the compilers the engine puts on the typed rules', () => {
     'are $count on the $admitted MB that the step holds for $fileCount files',
     async ({ admitted, fileCount, count }) => {
       const full = createWeightedSemaphore(0);
-      const sessions = await leasedSessions({ fileCount, memory: full, atMost: 4, admitted });
+      const sessions = await leasedSessions({
+        fileCount,
+        memory: full,
+        atMost: 4,
+        admitted,
+        sizes: OWN_PROGRAM,
+      });
 
       expect(sessions.count).toBe(count);
     },
   );
 
+  it.each([
+    { admitted: 3_770, free: 0, count: 4 },
+    { admitted: 3_200, free: 0, count: 2 },
+    { admitted: 3_200, free: 800, count: 4 },
+    { admitted: 0, free: 400, count: 2 },
+  ])(
+    'are $count that share their files on $admitted MB held and $free MB free',
+    async ({ admitted, free, count }) => {
+      const memory = createWeightedSemaphore(free);
+      const asked = { fileCount: 9_000, memory, atMost: 4, admitted, sizes: SHARED_FILES };
+
+      expect((await leasedSessions(asked)).count).toBe(count);
+    },
+  );
+
   it('add leased memory to what the step holds', async () => {
     const memory = createWeightedSemaphore(1536);
-    const asked = { fileCount: 9_000, memory, atMost: 4, admitted: 6_800 };
+    const asked = { fileCount: 9_000, memory, atMost: 4, admitted: 6_800, sizes: OWN_PROGRAM };
 
     expect((await leasedSessions(asked)).count).toBe(3);
   });
@@ -74,6 +134,7 @@ describe('the compilers the engine puts on the typed rules', () => {
       memory: undefined,
       atMost: 4,
       admitted: 0,
+      sizes: OWN_PROGRAM,
     });
 
     expect(sessions.count).toBe(1);
@@ -125,5 +186,32 @@ describe('the engine arguments for the typed rules', () => {
       '--server',
       '/tmp/typed.sock',
     ]);
+  });
+});
+
+describe('the size of a project whose lint has not listed its files', () => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'typed-sessions-'));
+  const root = path.join(folder, 'project');
+  const policy = path.join(folder, 'policy.json');
+
+  beforeAll(() => {
+    mkdirSync(path.join(root, 'src/fixtures'), { recursive: true });
+    execFileSync('git', ['init', '--quiet'], {
+      cwd: root,
+      env: HERMETIC_GIT,
+      timeout: GIT_TIMEOUT_MS,
+    });
+    for (const file of ['src/a.ts', 'src/b.tsx', 'src/c.js', 'src/fixtures/d.mts']) {
+      writeFileSync(path.join(root, file), '');
+    }
+    writeFileSync(policy, JSON.stringify({ exclude: ['src/fixtures/**'] }));
+  });
+
+  afterAll(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('leaves out what the policy excludes, which the memory estimate leaves out too', () => {
+    expect(typescriptFileCount(root, { [HEAD_POLICY_ENV]: policy })).toBe(2);
   });
 });

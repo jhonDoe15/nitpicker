@@ -12,6 +12,7 @@ describe('renamedDuplicatesReport', () => {
       projectRoot: tree({ 'src/a.ts': 'export const a = 1;\n' }),
       config: { path: ['absent'] },
       runJscpd: (run) => runs.push(run),
+      environment: {},
     });
 
     expect([result, runs]).toEqual([undefined, []]);

@@ -126,7 +126,7 @@ fn finding<'v>(scopes: &Scopes<'_, 'v>, walk: &walks::Walk<'v>, call: Node<'v>, 
 pub fn no_type_lookup_per_node(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(method) = lookup_method(call) else { continue };
         let Some(walk) = enclosing_walk(call) else { continue };
         if let Some(template) = finding(scopes, &walk, call, &method) {

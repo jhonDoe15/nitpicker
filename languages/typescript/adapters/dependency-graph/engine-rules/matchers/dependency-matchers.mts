@@ -36,7 +36,11 @@ const EQUAL_PROPERTIES = [
 
 type Target = { readonly text: unknown; readonly groups: readonly string[] };
 
-type Pair = { readonly from: unknown; readonly to: unknown };
+type Pair = {
+  readonly from: unknown;
+  readonly to: unknown;
+  readonly source?: SourceMatch;
+};
 
 type ViaTest = {
   readonly patterns: Patterns;
@@ -210,22 +214,35 @@ function propertiesMatch(match: Match): boolean {
   );
 }
 
-export function matchesDependencyRule(patterns: Patterns, rule: Rule, pair: Pair): boolean {
+type SourceMatch = { readonly matches: boolean; readonly groups: readonly string[] };
+
+export function sourceMatchOf(patterns: Patterns, rule: Rule, module: unknown): SourceMatch {
   const from = restrictionOf(rule, 'from');
-  const source = fieldOf(pair.from, SOURCE);
-  const groups = extractGroups(patterns, from, source);
-  const target = { text: fieldOf(pair.to, 'resolved'), groups };
+  const source = fieldOf(module, SOURCE);
+
+  return {
+    matches: sourcePathsMatch(patterns, from, source),
+    groups: extractGroups(patterns, from, source),
+  };
+}
+
+export function matchesDependencyRule(
+  patterns: Patterns,
+  rule: Rule,
+  { from, to, source = sourceMatchOf(patterns, rule, from) }: Pair,
+): boolean {
+  const { matches, groups } = source;
   const match: Match = {
     patterns,
     to: restrictionOf(rule, 'to'),
-    module: pair.from,
-    dependency: pair.to,
+    module: from,
+    dependency: to,
     groups,
   };
 
   return (
-    sourcePathsMatch(patterns, from, source) &&
-    targetPathsMatch(patterns, rule, target) &&
+    matches &&
+    targetPathsMatch(patterns, rule, { text: fieldOf(to, 'resolved'), groups }) &&
     dependencyTypesMatch(match) &&
     typeCountMatches(match) &&
     propertiesMatch(match) &&

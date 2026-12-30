@@ -49,14 +49,12 @@ fn packages_of(root: &Path, names: &[String]) -> BTreeSet<String> {
 fn answer(folder: &Path, names: &[String]) -> Value {
     let root = folder.canonicalize().unwrap_or_else(|_| folder.to_path_buf());
     let packages = packages_of(&root, names);
-    let project = Project {
-        command: COMMAND,
-        root: &root,
-        names,
-        aliases: Vec::new(),
-    };
+    let project = Project::of(COMMAND, &root, names, Vec::new());
     let mut loaded = Loaded::new();
-    let first = project.each(uses::may_load, |module| uses::named(module, &root));
+    let first = project.each(
+        |source| uses::may_load(&source.text),
+        |module| uses::named(module, &root),
+    );
     project.followed(
         first,
         MAX_ROUNDS,

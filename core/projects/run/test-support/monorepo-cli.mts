@@ -18,6 +18,7 @@ export function monorepoCli(
       details: false,
       quick: false,
       deferExit: false,
+      metrics: false,
       all: false,
       help: false,
       version: false,

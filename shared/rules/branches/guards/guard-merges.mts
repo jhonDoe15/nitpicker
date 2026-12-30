@@ -10,11 +10,12 @@ import {
   present,
   sizeOf,
 } from '../../../near-duplicates/tree/nodes.mts';
+import { once } from '../../../values/caching/memoized.mts';
 import type { TreeNode } from '../../../near-duplicates/tree/tree-types.mts';
 import { listNames } from '../../../messages/messages.mts';
 import type { BranchFinding } from '../arm-types.mts';
 
-type Guard = { readonly node: TreeNode; readonly key: string };
+type Guard = { readonly node: TreeNode; readonly key: () => string };
 
 type NestedPlan = { readonly shared: string; readonly mirrored: boolean };
 
@@ -39,11 +40,11 @@ function isGuard(node: TreeNode): boolean {
 }
 
 function guardOf(node: TreeNode): Guard {
-  return { node, key: branchKey(present(node.children[1])) };
+  return { node, key: once(() => branchKey(present(node.children[1]))) };
 }
 
 function extendsRun(run: readonly Guard[], guard: Guard): boolean {
-  return run.at(-1)?.key === guard.key && hasNoSideEffects(present(guard.node.children[0]));
+  return hasNoSideEffects(present(guard.node.children[0])) && run.at(-1)?.key() === guard.key();
 }
 
 function runsOf(statements: readonly TreeNode[]): Guard[][] {
@@ -70,7 +71,7 @@ function guardFinding(run: readonly Guard[], file: string): BranchFinding {
   const conditions = run.map(({ node }) => present(node.children[0]));
   const first = present(run[0]);
   return {
-    identity: `guards:${digest(first.key).slice(0, SHORT_KEY)}`,
+    identity: `guards:${digest(first.key()).slice(0, SHORT_KEY)}`,
     line: first.node.start,
     values: {
       subject: `The guards ${listNames(run.map(guardName))} have the same body`,

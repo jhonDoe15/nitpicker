@@ -7,7 +7,6 @@ export type Scanned = {
   readonly reexports: boolean;
 };
 
-const ts = typescriptApi();
 const REEXPORTING = /\bexport\s*(?:\*|\{|=|default\s+[\w$.]+\s*(?:;|$))/mu;
 const TEMPLATE_LOAD = /\b(?:import|require)\s*\(\s*`([^`$]*)/gu;
 const MISSING_FILE = 'ENOENT';
@@ -25,7 +24,7 @@ export function textOf(file: string): string | undefined {
 
 /** The module names a file's text loads and whether it re-exports; the engine's `typescript-import-scan` ports it. */
 export function scannedText(text: string): Scanned {
-  const { importedFiles } = ts.preProcessFile(text, true, true);
+  const { importedFiles } = typescriptApi().preProcessFile(text, true, true);
   const templates = [...text.matchAll(TEMPLATE_LOAD)].map((match) => groupText(match[1]));
   return {
     imports: [...importedFiles.map(({ fileName }) => fileName), ...templates],

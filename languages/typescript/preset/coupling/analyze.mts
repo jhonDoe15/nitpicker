@@ -13,6 +13,7 @@ import { featureLayout } from '../architecture/strict-layout.mts';
 import { perLayout } from '../head-policy.mts';
 import { stabilityUnits } from './features/feature-layout.mts';
 import { globMatcher } from '../../../../shared/paths/glob.mts';
+import { memoized } from '../../../../shared/values/caching/memoized.mts';
 import { computeCoupling } from '../../../../shared/rules/coupling/coupling.mts';
 import {
   featureRoles,
@@ -166,7 +167,7 @@ export function analyzeCoupling(
   const metrics = computeCoupling({
     modules: files,
     edges,
-    packageOf: (file) => packageName(file, normalizedRoot),
+    packageOf: memoized((file: string) => packageName(file, normalizedRoot)),
     runtime: true,
     fileOf: (file) => file,
     ...stabilityUnits({ sourceRoot: normalizedRoot, sharedRoots: sharedRootMatchers(), roleOf }),

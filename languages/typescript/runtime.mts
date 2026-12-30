@@ -49,7 +49,9 @@ export {
 export { isTypescriptStrictRule, mustMeetOnEditedLines } from './preset/strict-rules.mts';
 export { detectTestRunner, testRunnerFor } from './preset/test-runner/detect-runner.mts';
 export { withProjectTestFiles } from './preset/test-runner/test-files/project-test-files.mts';
+export { startTestFileFacts } from './preset/test-runner/test-files/runner-test-files.mts';
 export type { HeadPolicyFile } from './preset/typed/head-policy-types.mts';
+export { startSourceWords } from './preset/typed/source-words.mts';
 export {
   MINIMUM_NODE,
   OLDEST_DRIVEN_TYPESCRIPT,

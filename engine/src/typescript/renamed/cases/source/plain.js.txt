@@ -1,0 +1,7 @@
+const x = require('y');
+module.exports = x;
+class A { #q = 1; static { this.#q; } has(o) { return #q in o; } }
+for (const [k, , v] of new Map()) { `a${k}` + 1n; }
+({ get a() { return 1; }, async *b() { yield* c; }, [d]: 1, 'e': 2 });
+let { a = 1, ...rest } = await import('z');
+[a.b, c[0]] = [1, 2]; [(e)] = f; ({ g: h.i } = j);

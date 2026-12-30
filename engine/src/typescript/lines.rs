@@ -10,23 +10,14 @@ impl LineTable {
     pub fn of(text: &str) -> LineTable {
         let bytes = text.as_bytes();
         let mut starts = vec![0u32];
-        let mut index = 0;
-        while index < bytes.len() {
-            match bytes[index] {
-                b'\n' => starts.push(index as u32 + 1),
-                b'\r' => {
-                    if bytes.get(index + 1) == Some(&b'\n') {
-                        index += 1;
-                    }
-                    starts.push(index as u32 + 1);
-                }
-                0xE2 if bytes.get(index + 1) == Some(&0x80) && matches!(bytes.get(index + 2), Some(0xA8 | 0xA9)) => {
-                    index += 2;
-                    starts.push(index as u32 + 1);
-                }
-                _ => {}
-            }
-            index += 1;
+        for at in memchr::memchr3_iter(b'\n', b'\r', 0xE2, bytes) {
+            let end = match &bytes[at..] {
+                [b'\r', b'\n', ..] => continue,
+                [0xE2, 0x80, 0xA8 | 0xA9, ..] => at + 3,
+                [0xE2, ..] => continue,
+                _ => at + 1,
+            };
+            starts.push(end as u32);
         }
         LineTable {
             starts,
@@ -95,6 +86,12 @@ mod tests {
             lines.column_utf16(text, text.len() as u32),
             counted(&lines, text, text.len())
         );
+    }
+
+    #[test]
+    fn every_line_break_of_the_compiler_starts_a_line() {
+        let text = "a\n\nb\r\r\nc\u{2028}\u{2029}\u{2027}d\n\r";
+        assert_eq!(LineTable::of(text).starts, [0, 2, 3, 5, 7, 11, 14, 19, 20]);
     }
 
     #[test]

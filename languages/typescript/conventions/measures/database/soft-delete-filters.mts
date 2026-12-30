@@ -4,12 +4,11 @@ import {
 } from '../../../preset/eslint-plugin/rules/queries/soft-delete/columns.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { automaticTables } from './automatic-filters.mts';
-import { lazyMeasure } from '../parsing/lazy-measure.mts';
-import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
-import type { readEvidence as ReadEvidence } from './read-evidence.mts';
+import { startEngineEvidence } from '../engine/engine-evidence.mts';
 
 const MIN_READS = 5;
 const MIN_SHARE = 0.8;
+const READ_HINT = /\b(?:find|select|from|createQueryBuilder|knex|query)/iu;
 const KEY = /^(read|guard|auto):([^:#]+)(?::(col|fn):([^#]+))?#\d+$/u;
 
 export const SOFT_DELETE_FILTERS_CONVENTION = {
@@ -24,6 +23,11 @@ export const SOFT_DELETE_FILTERS_CONVENTION = {
   files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
   scope: 'source',
   sampleLimit: 2000,
+  evidence: {
+    name: 'table-reads',
+    read: startEngineEvidence,
+    mayHold: (text: string): boolean => READ_HINT.test(text),
+  },
   measure: filterEvidence,
   choose: followedFilters,
 };
@@ -32,13 +36,8 @@ export function softDeleteFilterEntries(conventions: object = {}): string[] {
   return textsOf(fieldOf(conventions, SOFT_DELETE_FILTERS_CONVENTION.id));
 }
 
-const readEvidence: typeof ReadEvidence = lazyMeasure(
-  checkoutModuleUrl(new URL('read-evidence.mjs', import.meta.url)),
-  'readEvidence',
-);
-
-function filterEvidence(text: string, file: string): string[] {
-  return [...readEvidence(text, file), ...automaticTables(text)];
+function filterEvidence(text: string, _file: string, reads: readonly string[] = []): string[] {
+  return [...reads, ...automaticTables(text)];
 }
 
 type Guard = { readonly table: string; readonly identity: string; readonly name: string };

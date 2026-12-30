@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { writeProjectFiles } from '../../test-support/temporary-projects.mts';
-import { sharesOnlyRowShape } from './row-shapes.mts';
+import { engineEnvironment } from '../../../../../shared/engine/engine-environment.config.mts';
+import { withoutRowShapes } from './row-shapes.mts';
 
 const NAMES = Array.from({ length: 20 }, (_, index) => `n${String(index)}`);
 
@@ -25,14 +26,17 @@ function isRowShape(first: string, second: string): boolean {
     rmSync(root, { recursive: true, force: true });
   });
   writeProjectFiles(root, { 'a.ts': first, 'b.ts': second });
-  return sharesOnlyRowShape(root)({
+  const clone = {
     first: { file: 'a.ts', line: 1 },
     second: { file: 'b.ts', line: 1 },
     lines: first.split('\n').length - 1,
-  });
+  };
+  return (
+    withoutRowShapes([clone], { projectRoot: root, environment: engineEnvironment() }).length === 0
+  );
 }
 
-describe('sharesOnlyRowShape', () => {
+describe('withoutRowShapes', () => {
   const other = NAMES.map((name) => `other-${name}`);
 
   it('finds two tables whose rows are all different', () => {
@@ -70,6 +74,10 @@ describe('sharesOnlyRowShape', () => {
   it('leaves out files that are gone', () => {
     const gone = { file: 'gone.ts', line: 1 };
 
-    expect(sharesOnlyRowShape(tmpdir())({ first: gone, second: gone, lines: 1 })).toBe(false);
+    const clone = { first: gone, second: gone, lines: 1 };
+
+    expect(
+      withoutRowShapes([clone], { projectRoot: tmpdir(), environment: engineEnvironment() }),
+    ).toEqual([clone]);
   });
 });

@@ -67,5 +67,5 @@ export const REACT_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['react-no-unstable-selector-result', {}],
   ['react-no-unstable-store-subscribe', WITHOUT_REACT_COMPILER],
   ['react-pure-state-updater', {}],
-  ['react-single-styling-approach', { facts: optionFacts('approach') }],
+  ['react-single-styling-approach', { settings: optionFacts('approach') }],
 ];

@@ -98,7 +98,7 @@ pub fn check(context: &mut Context) {
     {
         return;
     }
-    let calls = view.nodes().filter(|node| node.is("CallExpression"));
+    let calls = view.of_kind("CallExpression");
     let found: Vec<_> = calls
         .filter_map(|call| finding(&file, call).map(|message| (call.start(), call.end(), message)))
         .collect();

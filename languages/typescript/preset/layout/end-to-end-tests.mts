@@ -1,7 +1,13 @@
+import { latestOnly } from '../../../../shared/values/caching/latest-only.mts';
 import { resolveLayoutFor } from '../layout.mts';
 
 const END_TO_END_NAME = /\.(?:e2e|integration)\.[^/]+$/u;
 const END_TO_END_FOLDER = /^(?:e2e|integration|.+-e2e)$/u;
+
+const layoutOf = latestOnly(
+  (policy: Readonly<Record<string, unknown>>) => resolveLayoutFor(policy),
+  (left, right) => left === right,
+);
 
 function underEndToEndFolder(file: string): boolean {
   return file
@@ -18,7 +24,7 @@ export function isIntegrationTestFor(
     return false;
   }
   const normalized = file.replaceAll('\\', '/');
-  const layout = resolveLayoutFor(policy);
+  const layout = layoutOf(policy);
   return (
     layout.isEndToEndTest(normalized) ||
     END_TO_END_NAME.test(normalized) ||

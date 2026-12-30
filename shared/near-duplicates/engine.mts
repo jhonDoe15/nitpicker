@@ -3,7 +3,7 @@ import { parameterOf } from './align/state.mts';
 import { namesUnlikeItems } from './align/meaning.mts';
 import { canonicalTree } from './canonical/canonical.mts';
 import type { Environment } from '../processes/environment.mts';
-import { searchedSets, sortedUnits } from './engine-search.mts';
+import { searchedSets, sortedUnits, type SearchedSets } from './engine-search.mts';
 import { largest, smallest } from '../lists/lists.mts';
 import { inlinedTrees } from './proof/inline.mts';
 import { proveSameLogic, type Proof, type ProofSide } from './proof/prove.mts';
@@ -53,6 +53,7 @@ export type SearchOptions = {
   readonly proveLogic?: ProveLogic | undefined;
   readonly environment?: Environment;
   readonly withoutEngine?: 'notice' | 'javascript';
+  readonly searched?: SearchedSets | undefined;
 };
 
 type Pair = readonly [PreparedUnit, PreparedUnit];

@@ -146,6 +146,24 @@ describe('strict rule exceptions', () => {
     await expect(ruleSeverity(config, 'src/fresh/new.ts', silentCatch)).resolves.toBe(2);
   });
 
+  it('leaves out an exception from a rule that a policy has but does not turn on', () => {
+    const known = { create: () => ({}) };
+    const plugins = { nitpicker: { rules: { 'no-null': known, 'no-eval': known } } };
+    const config = [{ plugins, rules: { 'nitpicker/no-null': 'error' as const } }];
+    const exceptions = ['nitpicker/no-eval', 'nitpicker/no-null'].map((name) => ({
+      rule: name,
+      paths: ['src/legacy/**'],
+    }));
+
+    expect(applyMatchingRuleExceptions(config, exceptions).slice(1)).toEqual([
+      {
+        name: RULE_EXCEPTION_ENTRY,
+        files: ['src/legacy/**'],
+        rules: { 'nitpicker/no-null': 'off' },
+      },
+    ]);
+  });
+
   it.each([
     'nitpicker/no-default-export',
     'nitpicker/no-null',
