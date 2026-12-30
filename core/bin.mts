@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 import { runSupported } from './tooling/node-version/run-supported.mts';
+import { enableCompileCache } from '../shared/processes/environment.mts';
 import { numberOr } from '../shared/values/readers.mts';
 import { CHECK_COMMAND_NAMES } from './command/checks/check-names.mts';
 import { enableProcessLog } from '../shared/processes/process-log/process-log.mts';
 
 enableProcessLog();
+enableCompileCache();
 
 async function checkCli(): Promise<{ readonly runCli: () => Promise<number> }> {
   const { runCheckCli } = await import('./command/checks/check-cli.mts');

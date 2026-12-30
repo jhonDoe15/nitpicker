@@ -1,13 +1,20 @@
+import module from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
+function compileCacheFolder(): string {
+  return path.join(tmpdir(), 'nitpicker-node-compile-cache');
+}
+
 export function withCompileCache(environment: Environment | undefined): Environment {
-  return {
-    NODE_COMPILE_CACHE: path.join(tmpdir(), 'nitpicker-node-compile-cache'),
-    ...environment,
-  };
+  return { NODE_COMPILE_CACHE: compileCacheFolder(), ...environment };
+}
+
+/** Keeps the compiled modules of this process for the next one, unless Node was given a folder of its own. */
+export function enableCompileCache(): void {
+  module.enableCompileCache(compileCacheFolder());
 }
 
 export function requiredSwitchCheck(

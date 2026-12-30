@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -47,6 +47,19 @@ describe('nitpicker bin', () => {
     });
 
     expect(stdout).toBe(projectUsageText());
+  });
+
+  it('keeps its compiled modules in the folder its child processes use', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-compiled-'));
+    temporaryRoots.push(root);
+    const { NODE_COMPILE_CACHE: _own, ...environment } = process.env;
+
+    execFileSync(process.execPath, [binEntry, '--help'], {
+      timeout: 30_000,
+      env: { ...environment, TMPDIR: root, TEMP: root, TMP: root },
+    });
+
+    expect(readdirSync(path.join(root, 'nitpicker-node-compile-cache'))).toHaveLength(1);
   });
 
   it('names the required Node.js version and exits 2 on an older Node.js', () => {
