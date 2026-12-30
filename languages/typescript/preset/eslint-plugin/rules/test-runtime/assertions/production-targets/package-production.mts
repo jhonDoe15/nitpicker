@@ -1,8 +1,15 @@
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../../../../../../../../shared/filesystem.mts';
-import { resolveModuleSpecifier } from '../../../../../modules/module-resolution.mts';
+import {
+  packageNameOf,
+  resolveModuleSpecifier,
+} from '../../../../../modules/module-resolution.mts';
 import { readLayout } from '../../../../../head-policy.mts';
+import { readJsonc } from '../../../../../modules/tsconfig-files.mts';
+import { fieldsOf } from '../../../../../../../../shared/values/readers.mts';
+import { sourceCandidates } from '../../../../../modules/package-targets/entry-targets.mts';
+import { runtimeTargets } from '../../../../../modules/package-targets/runtime-targets.mts';
 
 const CODE_FILE = /\.[cm]?[jt]sx?$/u;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
@@ -20,6 +27,13 @@ function packageRootOf(start: string): string | undefined {
 function isInside(root: string, location: string): boolean {
   const relative = path.relative(root, location);
   return !(relative.startsWith('..') || path.isAbsolute(relative));
+}
+
+function isInRepository(importer: string, location: string): boolean {
+  const repository = ancestorDirectories(path.dirname(importer)).find((directory) =>
+    existsSync(path.join(directory, '.git')),
+  );
+  return repository === undefined || isInside(realpathSync(repository), location);
 }
 
 function outsideSourceRoots(root: string, relative: string): boolean {
@@ -67,8 +81,54 @@ function isPackageProductionFile(file: string): boolean {
 }
 
 export function packageProductionFile(importer: string, source: string): string | undefined {
-  const target = resolveModuleSpecifier(source, importer).path;
+  const resolved = resolveModuleSpecifier(source, importer);
+  if (resolved.kind === 'package') {
+    return linkedProductionFile(importer, source, resolved.path);
+  }
+  const target = resolved.path;
   return target !== undefined && isPackageProductionFile(target) ? target : undefined;
+}
+
+function linkedRootOf(
+  importer: string,
+  source: string,
+  target: string | undefined,
+): string | undefined {
+  const name = packageNameOf(source);
+  const linked = ancestorDirectories(path.dirname(importer))
+    .map((directory) => path.join(directory, 'node_modules', name))
+    .find((directory) => existsSync(path.join(directory, MANIFEST)));
+  if (linked !== undefined) {
+    return realpathSync(linked);
+  }
+  return target === undefined ? undefined : packageRootOf(path.dirname(target));
+}
+
+function linkedProductionFile(
+  importer: string,
+  source: string,
+  target: string | undefined,
+): string | undefined {
+  const name = packageNameOf(source);
+  const root = linkedRootOf(importer, source, target);
+  if (root === undefined) {
+    return undefined;
+  }
+  if (
+    root.split(path.sep).includes('node_modules') ||
+    isTestSupportPackage(root) ||
+    !isInRepository(importer, root)
+  ) {
+    return undefined;
+  }
+  const fields = fieldsOf(readJsonc(path.join(root, MANIFEST)));
+  return runtimeTargets(fields, source.slice(name.length + 1))
+    .flatMap(sourceCandidates)
+    .map((candidate) => path.resolve(root, candidate))
+    .find(
+      (candidate) =>
+        isInside(root, candidate) && existsSync(candidate) && isPackageProductionFile(candidate),
+    );
 }
 
 export function resolvesToPackageProduction(testFile: string, source: string): boolean {
