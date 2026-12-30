@@ -11,7 +11,7 @@ import {
   typescriptClasses,
   typescriptFacts,
 } from './classes/typescript-classes.mts';
-import { analyse, disagreements, groupFacts } from './compare.mts';
+import { analyse, disagreements, groupFacts, isComparable } from './compare.mts';
 import { finding, looseMessage, specMessage, unboundedMessage } from './messages.mts';
 import { requestBoundNames, isTestPath } from './request-bound.mts';
 import { isSpecFile, mightBeSpec, specFacts } from './spec/openapi-limits.mts';
@@ -176,16 +176,19 @@ export function fieldLimitFindings(
   function readText(file: string): string | undefined {
     return readSource(projectRoot, file);
   }
-  const facts = [
+  const groups = groupFacts([
     ...sqlColumnFacts(files, readText),
     ...sourceFacts(files, readText),
     ...specFactsOf(files, readText, parseYaml),
-  ];
+  ]).filter(isComparable);
+  if (groups.length === 0) {
+    return [];
+  }
   const context = {
     bound: requestBoundNames(files, readText),
     generated: usesGenerator(files, readText),
   };
-  return groupFacts(facts)
+  return groups
     .flatMap((group) => groupFindings(group, context))
     .map((found) => ({ ...found, tool }));
 }
