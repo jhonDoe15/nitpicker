@@ -2,6 +2,7 @@
 use super::channel::{ERROR, RESPONSE};
 use super::direct::Direct;
 use super::direct::trees::Trees;
+use super::held::Held;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
@@ -25,6 +26,7 @@ impl Drop for Shared {
 /// they parsed; each still loads the program for itself, because a program answers one question at a time.
 static OPEN: Mutex<Option<HashMap<(String, String), Weak<Shared>>>> = Mutex::new(None);
 
+#[derive(Clone)]
 pub struct Linked(Arc<Shared>);
 
 fn slashed(path: &Path) -> std::io::Result<String> {
@@ -57,12 +59,13 @@ impl Linked {
     }
 
     /// The way to ask about one project of a snapshot without requests. Projects open at once share their trees.
-    pub fn direct(&self, snapshot: u64, project: u64) -> Result<Direct, String> {
+    /// With `joined`, the project is the one that another session loaded.
+    pub fn direct(&self, asked: (u64, u64), joined: Option<Arc<Held>>) -> Result<Direct, String> {
         let mut open = self.0.trees.lock().unwrap_or_else(PoisonError::into_inner);
         let trees = open.upgrade().unwrap_or_default();
         *open = Arc::downgrade(&trees);
         drop(open);
-        Direct::open(&self.0.session, trees, snapshot, project)
+        Direct::open(&self.0.session, trees, asked, joined)
     }
 
     /// The kind and the body of the answer, as the pipe would carry them.

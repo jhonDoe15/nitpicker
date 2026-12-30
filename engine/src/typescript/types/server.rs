@@ -5,6 +5,7 @@ mod signatures;
 use super::channel::Channel;
 use super::compiler::Supported;
 use super::direct::{self, Answer, Direct, Made};
+use super::held::Held;
 use super::nodes::NodeTable;
 use super::protocol::References;
 use serde::Deserialize;
@@ -94,6 +95,7 @@ fn is_given<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<bool, D
     Option::<serde::de::IgnoredAny>::deserialize(deserializer).map(|given| given.is_some())
 }
 
+#[derive(Clone)]
 pub struct Project {
     /// The server's number for the project, valid while it stays open.
     pub id: u64,
@@ -113,6 +115,10 @@ pub struct Server {
     project: u64,
     /// The open project of the linked compiler, from the first question about a node, a type or a symbol.
     direct: Option<Box<Direct>>,
+    /// The snapshot, once other servers may ask about its project too.
+    held: Option<Arc<Held>>,
+    /// Whether another server loaded the project.
+    is_joined: bool,
 }
 
 impl Server {
@@ -141,6 +147,28 @@ impl Server {
             references: References::default(),
             project: 0,
             direct: None,
+            held: None,
+            is_joined: false,
+        }
+    }
+
+    /// The open project for further servers; `None` when another compiler than the linked one answers.
+    pub fn hold(&mut self) -> Option<Arc<Held>> {
+        if self.held.is_none() {
+            let linked = self.channel.linked_compiler()?.clone();
+            self.held = Some(Held::new(linked, self.snapshot));
+        }
+        self.held.clone()
+    }
+
+    /// A server that asks about a project another one loaded, with a checker of its own.
+    pub fn joining(held: &Arc<Held>, project: &Project) -> Server {
+        Server {
+            snapshot: held.snapshot,
+            project: project.id,
+            is_joined: true,
+            held: Some(Arc::clone(held)),
+            ..Server::over(Channel::joining(held.linked.clone()))
         }
     }
 
@@ -154,7 +182,8 @@ impl Server {
         if self.direct.is_none()
             && let Some(linked) = self.channel.linked_compiler()
         {
-            self.direct = Some(Box::new(linked.direct(self.snapshot, self.project)?));
+            let joined = self.held.clone().filter(|_| self.is_joined);
+            self.direct = Some(Box::new(linked.direct((self.snapshot, self.project), joined)?));
         }
         Ok(self.direct.as_deref_mut())
     }
@@ -196,8 +225,10 @@ impl Server {
         }
     }
 
+    /// A held snapshot goes with the last server that holds it.
     fn release(&mut self, snapshot: u64) -> Result<(), String> {
-        if snapshot != 0 {
+        self.is_joined = false;
+        if self.held.take().is_none() && snapshot != 0 {
             self.ask("release", json!({ "snapshot": snapshot }))?;
         }
         Ok(())

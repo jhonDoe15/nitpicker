@@ -1,5 +1,6 @@
 //! One server and one loaded project for a whole engine run. Every typed check asks through the same session,
 //! so the program is loaded once, each type is computed once, and answers that several checks need are kept.
+pub mod seat;
 mod signatures;
 
 use super::ahead::likely_nodes;
