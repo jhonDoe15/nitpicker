@@ -953,6 +953,7 @@ dependencies = [
  "tsrs_core",
  "tsrs_lint",
  "tsrs_ls",
+ "tsrs_parser",
  "tsrs_project",
  "tsrs_tsoptions",
  "tsrs_vfs",

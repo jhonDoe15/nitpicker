@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { layoutAnswers, layoutLists } from '../test-support/layout-answers.mts';
 import type { LayoutPolicy } from '../../typed/layout-types.mts';
 import cases from '../test-support/layout-cases.json' with { type: 'json' };
@@ -14,9 +14,16 @@ type Cases = {
 };
 
 const CASES: Cases = cases;
+const PROJECT_FOLDER = process.platform === 'win32' ? 'C:/work/project' : '/work/project';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('the layouts that the engine resolves too', () => {
   it.each(CASES.layouts)('resolves $name', ({ policy, lists, answers }) => {
+    vi.spyOn(process, 'cwd').mockReturnValue(PROJECT_FOLDER);
+
     expect(layoutLists(policy)).toEqual(lists);
     expect(layoutAnswers(policy, CASES.files)).toEqual(answers);
   });
