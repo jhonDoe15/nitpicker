@@ -105,6 +105,11 @@ Three branches hold work that is not in this one. None is proven.
 | `experiment/open-one-typescript-program`   | the lint's type checkers share one program; design, cost split and memory plan for one process that loads the project once | never built into the whole engine, no findings compared. Also a formatter change that must be checked on real templates, because it could hide findings |
 | `experiment/open-coding-standards-in-lint` | coding standards judged in the lint's engine call                                                                          | the engine half was never compiled                                                                                                                      |
 
+`experiment/open-one-typescript-program` was then built into the whole engine and is not merged
+([#7147](https://github.com/jhonDoe15/nitpicker/issues/7147)). With four checkers on one program the checker panicked,
+and all five full runs of this repository ended with tool errors and other findings, so no time or memory saving is
+proven. Its second commit, parsed files shared between config folders, was not measured on its own.
+
 ## Ideas not started
 
 "Counted" was measured, "sampled" comes from a profile, "guess" has no evidence yet. Each has to help other projects
