@@ -8,6 +8,8 @@ import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingError,
 } from '../../../shared/messages/troubleshooting.mts';
+import { holdsCargoWorkspace } from '../../projects/discovery/cargo/cargo-manifest.mts';
+import { declaresGradleComposite } from '../../projects/discovery/jvm-builds.mts';
 import { chainOf } from '../../../shared/traversal.mts';
 import { detectedPreset } from './preset-detection.mts';
 import { markerFilesIn } from './project-markers.mts';
@@ -30,11 +32,12 @@ export function resolveProjectRoot(
     const parent = path.dirname(directory);
     return directory === repositoryRoot || directory === parent ? undefined : parent;
   });
-  const projectRoot = directories.find(
-    (directory: string) =>
-      markerFilesIn(directory, PROJECT_MARKERS).length > 0 ||
-      uvWorkspaceOf(directory) !== undefined,
-  );
+  const projectRoot =
+    directories.find(
+      (directory: string) =>
+        markerFilesIn(directory, PROJECT_MARKERS).length > 0 ||
+        uvWorkspaceOf(directory) !== undefined,
+    ) ?? directories.find(declaresBuildWorkspace);
   if (projectRoot !== undefined) {
     return projectRoot;
   }
@@ -42,6 +45,11 @@ export function resolveProjectRoot(
     noProjectMessage(current, repositoryRoot, noProjectAdvice?.(repositoryRoot)),
     TROUBLESHOOTING_ANCHORS.noProjectFound,
   );
+}
+
+/** A workspace of builds needs no config, since its members say which preset they get. */
+function declaresBuildWorkspace(directory: string): boolean {
+  return holdsCargoWorkspace(directory) || declaresGradleComposite(directory);
 }
 
 function repositoryRootOf(directory: string): string {

@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { namesOf } from '../../test-support/check-runner.mts';
-import { NEGATIVE_COUNT_CHECK } from './negative-count.mts';
+import { valueCheckMessage } from '../value-checks.mts';
+import { NEGATIVE_COUNT_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 
-const names = namesOf(NEGATIVE_COUNT_CHECK);
+const names = namesOf(NEGATIVE_COUNT_RULE);
+
+function message(kotlin: boolean) {
+  const row = {
+    rule: NEGATIVE_COUNT_RULE,
+    file: 'A.java',
+    line: 1,
+    data: { name: 'repeat', text: 'a - b' },
+  };
+  return valueCheckMessage({ ...row, kotlin });
+}
 
 describe('NegativeCountArgument in Java', () => {
   it('reports repeat and constructors given a subtraction', () => {
@@ -91,13 +102,12 @@ describe('NegativeCountArgument sinks, guards and message', () => {
   });
 
   it('names the exceptions and the clamp of the language', () => {
-    const found = { line: 1, name: 'repeat', text: 'a - b', method: 'pad' };
-    expect(NEGATIVE_COUNT_CHECK.message(found, false)).toBe(
+    expect(message(false)).toBe(
       '`repeat(a - b)` throws `IllegalArgumentException` or `NegativeArraySizeException` ' +
         'when the right side is larger, because the count is negative; `Math.max(0, ...)` the ' +
         'count, or check the relation of the two sides first.',
     );
-    expect(NEGATIVE_COUNT_CHECK.message(found, true)).toBe(
+    expect(message(true)).toBe(
       '`repeat(a - b)` throws `IllegalArgumentException` when the right side is larger, ' +
         'because the count is negative; `coerceAtLeast(0)` the count, or check the relation of ' +
         'the two sides first.',

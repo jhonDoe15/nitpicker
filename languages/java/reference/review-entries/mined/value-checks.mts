@@ -1,6 +1,6 @@
 import type { RuleEntry } from '../../../../../shared/reference/typed/entry-types.mts';
 import { pmdGuideEntry } from '../../catalog-rules.mts';
-import { VALUE_CHECKS } from '../../../adapters/review-rules/value-checks/value-checks.mts';
+import { VALUE_CHECKS } from '../../../adapters/review-rules/value-checks/value-check-texts.mts';
 import { VALUE_CHECK_TEXTS } from './value-check-texts.mts';
 import { required } from '../../../../../shared/logic/typed/term-parts.mts';
 

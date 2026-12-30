@@ -1,7 +1,7 @@
 # Backoff delays that overflow
 
 An exponential backoff that multiplies a base delay by `1 << attempt` is an enforceable `pmd/BackoffShiftOverflow`
-finding (`languages/java/adapters/review-rules/value-checks/backoff/`), in the Java and Kotlin presets alike. A shift
+finding (`engine/src/java/review/value_checks/shifts.rs`), in the Java and Kotlin presets alike. A shift
 count is taken modulo the width of the type, so for a large attempt count the shift wraps and the product overflows:
 the delay turns negative or small, and a retry loop that should be slowing down spins or sleeps for no time at all. The
 rule prints as a PMD rule like the other cross-file rules. The finding is on the line of the shift.

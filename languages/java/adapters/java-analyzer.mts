@@ -110,6 +110,7 @@ const RESOURCE_FILES = [
   'languages/java/gradle/pit/pit-task.gradle',
   'languages/java/gradle/kotlin/kotlin-detekt.gradle',
   'languages/java/gradle/kotlin/kotlin-format.gradle',
+  'languages/java/gradle/kotlin/ktlint-build.gradle',
   'languages/java/gradle/kotlin/kotlin-lint.gradle',
   'languages/java/gradle/kotlin/kotlin-multiplatform-tests.gradle',
   'languages/java/gradle/kotlin/kotlin-source-modules.gradle',

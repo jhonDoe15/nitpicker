@@ -35,8 +35,6 @@ pub struct Settings {
     pub min_lines: usize,
     pub max_lines: Option<usize>,
     max_size: Option<String>,
-    /// The share of copied lines, in percent, above which the scan fails.
-    pub threshold: Option<f64>,
     pub renamed: Option<Renamed>,
 }
 
@@ -66,7 +64,6 @@ impl Default for Settings {
             min_lines: usual.min_lines,
             max_lines: usual.max_lines,
             max_size: None,
-            threshold: None,
             renamed: None,
         }
     }

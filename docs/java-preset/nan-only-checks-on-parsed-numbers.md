@@ -1,7 +1,7 @@
 # NaN-only checks on parsed numbers
 
 `isNaN` as the only check on a number that was parsed from text is an enforceable `pmd/NanOnlyGuard` finding
-(`languages/java/adapters/review-rules/value-checks/nan-guard/`), in the Java and Kotlin presets alike. `Infinity` and
+(`engine/src/java/review/value_checks/responses.rs`), in the Java and Kotlin presets alike. `Infinity` and
 `-Infinity` pass an `isNaN` check, and `Double.parseDouble("Infinity")` or `"1e999"` produces them, so the value goes on
 as a limit, an amount or a timeout. The rule prints as a PMD rule like the other cross-file rules. The finding is on the
 `isNaN` call.
