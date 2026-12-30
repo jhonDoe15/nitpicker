@@ -90,13 +90,19 @@ describe('quality-area analyzer catalog', () => {
       expect(fieldAt(weights, 'mutation')).toBe(2);
       expect(fieldAt(weights, 'crap')).toBe(1);
       expect(fieldAt(weights, 'eslint-lint')).toBe(1);
-      expect(fieldAt(priorities, 'coverage')).toBe(1);
-      expect(fieldAt(priorities, 'mutation')).toBe(1);
       expect(
-        Object.entries(priorities).filter(([, executionPriority]) => executionPriority !== 0),
+        Object.entries(priorities)
+          .filter(([, executionPriority]) => executionPriority !== 0)
+          .toSorted(([, left], [, right]) => right - left)
+          .map(([name]) => name),
       ).toEqual([
-        ['coverage', 1],
-        ['mutation', 1],
+        'coverage',
+        'mutation',
+        'eslint-lint',
+        'structure',
+        'dead-code',
+        'duplicates',
+        'typescript-typecheck',
       ]);
       expect(
         analyzers
