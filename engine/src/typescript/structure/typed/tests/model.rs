@@ -4,6 +4,7 @@ use super::super::model::published::{self, Surface};
 use super::super::workspace::importers;
 use super::{Case, PRIVATE, case};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
 const BODY: &str = "export const read = (key: string) => key.trim();\n";
 const WORKSPACE: (&str, &str) = (
@@ -21,7 +22,7 @@ fn depths(case: &Case, judged: &[&str]) -> Vec<(String, String, u32)> {
         importers: importers::outside(&places, &workspace, &[]).expect("importers"),
         framework_defaults: Vec::new(),
     };
-    let found = model.depths(judged).expect("depths").into_iter();
+    let found = model.depths(judged, &mut HashMap::new()).expect("depths").into_iter();
     found.map(|depth| (depth.package, depth.file, depth.files)).collect()
 }
 

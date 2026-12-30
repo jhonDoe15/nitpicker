@@ -4,7 +4,7 @@ mod forms;
 mod message;
 mod origin;
 
-use crate::typescript::support::each_file::{Check, each_file, has_extension};
+use crate::typescript::support::each_file::{Check, has_extension};
 use crate::typescript::support::nodes::Nodes;
 use crate::typescript::{EXTENSIONS, ParsedFile};
 use field::{Fields, Lazy};
@@ -57,16 +57,11 @@ pub fn check() -> Check<String> {
         command: COMMAND,
         considered,
         concerned,
-        found: |file| Some(rows(file.parsed, file.nodes())),
+        found: |file| Some(rows(file, file.nodes())),
     }
 }
 
 /// Reads which functions of the project take uploaded files, before its files are checked.
 pub fn prepare(args: &[String]) {
     origin::uploads::scan(args);
-}
-
-pub fn run(args: &[String]) {
-    prepare(args);
-    each_file(args, &check());
 }

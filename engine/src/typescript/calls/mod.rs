@@ -6,10 +6,12 @@ mod uses;
 
 use crate::context::calls::Facts;
 use crate::engine::report::{self, Reason};
+use crate::pass::{Opened, opened};
 use crate::typescript::context::Package;
+use crate::typescript::context::module::{self, Export};
 use rayon::prelude::*;
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 const PASS: &str = "call-sites";
@@ -37,26 +39,25 @@ fn text_of(path: &Path) -> Option<String> {
         .map(|bytes| crate::engine::encoding::typescript_lossy(&bytes))
 }
 
-type Read = Result<scan::Scanned, (Value, String, String)>;
+/// What a listed file says, or the line that hands it back, with its name and text.
+pub type Read = Result<scan::Scanned, (Value, String, String)>;
 
-fn read(project: &Path, relative: &str, test: bool) -> Read {
-    let path = project.join(relative);
+/// Reads a listed file, given what it exports when that is known already.
+pub fn read(relative: &str, test: bool, opened: &Opened, exports: Option<&[Export]>) -> Read {
     let inside = crate::context::command::inside(relative);
-    let text = if inside {
-        text_of(&path).unwrap_or_default()
-    } else {
-        String::new()
-    };
+    let bytes = opened.bytes().ok().filter(|_| inside);
+    let text = bytes.map(crate::engine::encoding::typescript_lossy).unwrap_or_default();
     let lost = |detail: &str, text: String| {
         let hand_back = report::fact_hand_back(relative, Reason::Unparsed, Some(detail));
         Err((hand_back, relative.to_string(), text))
     };
-    if !inside || !path.is_file() {
+    if !inside || !Path::new(opened.path()).is_file() {
         return lost("cannot read", text);
     }
     let scanned = crate::engine::guard::file(PASS, relative, || {
-        super::with_parsed(&path.to_string_lossy(), &text, |file| {
-            parsed(file).map(|()| scan::file(file, relative, test))
+        opened.script(&text, |file| {
+            let exports = || exports.map_or_else(|| module::of(file, relative).exports, <[Export]>::to_vec);
+            parsed(file).map(|()| scan::file(file, &file.nodes().semantic, relative, test, exports()))
         })
     });
     match scanned.and_then(|scanned| scanned) {
@@ -65,13 +66,23 @@ fn read(project: &Path, relative: &str, test: bool) -> Read {
     }
 }
 
-pub fn facts(request: &Request) -> (Facts, Vec<Value>) {
+/// Reads the listed files that `known` has no reading of.
+pub fn read_all(request: &Request, known: &mut HashMap<String, Read>) -> Vec<Read> {
     let tests: HashSet<&str> = request.tests.iter().map(String::as_str).collect();
-    let read: Vec<Read> = request
-        .files
-        .par_iter()
-        .map(|relative| read(request.project, relative, tests.contains(relative.as_str())))
-        .collect();
+    let known: Vec<Option<Read>> = request.files.iter().map(|relative| known.remove(relative)).collect();
+    let files = request.files.par_iter().zip(known);
+    let read = files.map(|(relative, known)| {
+        let path = request.project.join(relative);
+        known.unwrap_or_else(|| {
+            opened(&path, |file| {
+                read(relative, tests.contains(relative.as_str()), file, None)
+            })
+        })
+    });
+    read.collect()
+}
+
+pub fn facts(request: &Request, read: Vec<Read>) -> (Facts, Vec<Value>) {
     let (mut scanned, mut hand_backs, mut lost) = (Vec::new(), Vec::new(), Vec::new());
     for result in read {
         match result {

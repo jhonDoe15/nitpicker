@@ -7,7 +7,7 @@ mod typing;
 
 use super::code::types::Type;
 use super::code::{self, Export, Id, Module, Role, Symbol};
-use crate::typescript::ParsedFile;
+use crate::typescript::SharedFile;
 use crate::typescript::resolve::{Modules, with_side_parsed};
 pub use meaning::Meaning;
 use std::cell::{Cell, RefCell};
@@ -63,7 +63,11 @@ fn side(file: &Path) -> Option<Arc<Module>> {
     let path = file.to_string_lossy().into_owned();
     let text = crate::engine::source::read_text(file);
     let found = text.and_then(|text| {
-        let lower = || with_side_parsed(&path, &text, |parsed| Arc::new(code::module(parsed)));
+        let lower = || {
+            with_side_parsed(&path, &text, |parsed| {
+                Arc::new(code::module(parsed, &parsed.semantic()))
+            })
+        };
         crate::engine::guard::file(super::COMMAND, &path, lower).ok().flatten()
     });
     read.lock().expect("lock").insert(file.to_path_buf(), found.clone());
@@ -71,9 +75,9 @@ fn side(file: &Path) -> Option<Arc<Module>> {
 }
 
 impl World {
-    pub fn of(parsed: &ParsedFile) -> World {
+    pub fn of(parsed: &SharedFile) -> World {
         World {
-            modules: RefCell::new(vec![Arc::new(code::module(parsed))]),
+            modules: RefCell::new(vec![Arc::new(code::module(parsed, &parsed.nodes().semantic))]),
             known: RefCell::new(HashMap::from([(PathBuf::from(parsed.path), Some(0))])),
             types: RefCell::default(),
             homes: RefCell::default(),

@@ -1,16 +1,16 @@
 use super::Block;
 use super::members::{Kind, Member, Other, Rest, members, unit_name, units};
 use super::tokens::{self, Marks, Names};
-use crate::typescript::ParsedFile;
+use crate::typescript::{ParsedFile, SharedFile};
 use oxc_ast::ast::{ImportDeclarationSpecifier, Statement};
-use oxc_semantic::{Semantic, SemanticBuilder};
+use oxc_semantic::Semantic;
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::symbol::SymbolId;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const MINIMUM_TOKENS: usize = 30;
 
-pub fn names(file: &ParsedFile, semantic: &Semantic) -> (Names, BTreeSet<u32>) {
+pub fn names(path: &str, file: &ParsedFile, semantic: &Semantic) -> (Names, BTreeSet<u32>) {
     let scoping = semantic.scoping();
     let mut imported = HashMap::new();
     for statement in &file.program.body {
@@ -19,7 +19,7 @@ pub fn names(file: &ParsedFile, semantic: &Semantic) -> (Names, BTreeSet<u32>) {
         };
         let written = import.source.value.as_str().unwrap_or_default();
         let module = if written.starts_with('.') {
-            crate::stated::shapes::module_path(file.path, written).unwrap_or_else(|| written.to_string())
+            crate::stated::shapes::module_path(path, written).unwrap_or_else(|| written.to_string())
         } else {
             written.to_string()
         };
@@ -40,7 +40,7 @@ pub fn names(file: &ParsedFile, semantic: &Semantic) -> (Names, BTreeSet<u32>) {
         uses.insert(span.start, symbol);
         if scoping.symbol_scope_id(symbol) == scoping.root_scope_id() {
             let qualified = imported.get(&span.start).cloned();
-            let local = || format!("{}#{}", file.path, scoping.symbol_name(symbol));
+            let local = || format!("{path}#{}", scoping.symbol_name(symbol));
             modules.insert(symbol, qualified.unwrap_or_else(local));
         }
         for reference in scoping.get_resolved_references(symbol) {
@@ -51,7 +51,8 @@ pub fn names(file: &ParsedFile, semantic: &Semantic) -> (Names, BTreeSet<u32>) {
             }
         }
     }
-    (Names { uses, modules }, writes)
+    let file = path.to_string();
+    (Names { uses, modules, file }, writes)
 }
 
 struct Unit<'f, 's, 'a> {
@@ -235,38 +236,27 @@ fn hooked(source: &str) -> bool {
     imported.iter().any(|mark| source.contains(mark)) && stateful.iter().any(|mark| source.contains(mark))
 }
 
-pub fn read(path: &str, source: &str, place: &dyn Fn(u32) -> (usize, usize), blocks: &mut Vec<Block>) {
-    if !hooked(source) {
+pub fn read(path: &str, file: &SharedFile, place: &dyn Fn(u32) -> (usize, usize), blocks: &mut Vec<Block>) {
+    if !hooked(file.text) {
         return;
     }
-    crate::typescript::with_tokens(path, source, |file| {
-        let semantic = SemanticBuilder::new()
-            .with_build_nodes(true)
-            .build(file.program)
-            .semantic;
-        let marks = Marks::read(file.program);
-        let (names, writes) = names(file, &semantic);
-        let unit = Unit {
-            file,
-            semantic: &semantic,
-            marks,
-            names,
-            writes,
-        };
-        for (name, body) in file
-            .program
-            .body
-            .iter()
-            .flat_map(units)
-            .filter(|(name, _)| unit_name(name))
-        {
-            let (found, rest) = members(body);
-            for group in unit.groups(&found) {
-                let group: Vec<&Member> = group.iter().map(|at| &found[*at]).collect();
-                if unit.movable(&group, &found, &rest) {
-                    blocks.extend(unit.block(&name, &group, place));
-                }
+    let semantic = &file.nodes().semantic;
+    let (names, writes) = names(path, file, semantic);
+    let unit = Unit {
+        file,
+        semantic,
+        marks: Marks::read(file.program),
+        names,
+        writes,
+    };
+    let written = file.program.body.iter().flat_map(units);
+    for (name, body) in written.filter(|(name, _)| unit_name(name)) {
+        let (found, rest) = members(body);
+        for group in unit.groups(&found) {
+            let group: Vec<&Member> = group.iter().map(|at| &found[*at]).collect();
+            if unit.movable(&group, &found, &rest) {
+                blocks.extend(unit.block(&name, &group, place));
             }
         }
-    });
+    }
 }

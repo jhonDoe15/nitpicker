@@ -14,6 +14,7 @@ mod migrations;
 mod mirrored;
 mod mocked;
 mod near;
+mod pass;
 mod persisted;
 mod project;
 mod repeated;
@@ -75,32 +76,24 @@ fn main() {
 }
 
 fn run(command: &str, rest: &[String]) {
+    if let Some(step) = pass::step(command, rest) {
+        return pass::over(step);
+    }
     match command {
+        "project-checks" => pass::run(rest),
         "java" => cli::java::run(rest),
         "rust" => rust::cli::run(rest),
         "rust-structure" => rust::cli::structure(rest),
         "rust-reuse" => rust::cli::reuse(rest),
-        "stated-values" => stated::run(rest),
-        "list-item-fetch" => typescript::row_fetches::run(rest),
         "undefined-client-env" => typescript::client_env::run(rest),
         "work-outlives-timeout" => typescript::outlived_timeout::run(rest),
         "request-without-route" => typescript::missing_routes::run(rest),
         "server-action-without-auth" => typescript::server_actions::run(rest),
-        "stale-prop-copy" => typescript::stale_copy::run(rest),
-        "no-imported-state-change" => typescript::imported_state::run(rest),
-        "lossy-json-type" => typescript::lossy_json::run(rest),
-        "unchanged-search-in-loop" => typescript::unchanged_search::run(rest),
         "failed-read-as-empty" => typescript::failures::reads::run(rest),
-        "rescanned-stream-text" => typescript::rescanned_stream::run(rest),
-        "overwritten-merge" => typescript::overwritten::merges::run(rest),
-        "overwritten-optional-spread" => typescript::overwritten::halves::run(rest),
-        "ignored-falsy-value" => typescript::ignored_falsy::run(rest),
         "skipped-month" => typescript::skipped_month::run(rest),
-        "unrounded-cents" => typescript::unrounded_cents::run(rest),
         "payment-amount-from-request" => typescript::payment_amounts::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),
         "settled-scripts" => typescript::settled::run(rest),
-        "script-checks" => typescript::script_checks::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
         "test-rules" => custom::examples::test_rules(rest),
@@ -110,8 +103,6 @@ fn run(command: &str, rest: &[String]) {
         "typescript-reuse" => cli::typescript::reuse(rest),
         "typescript-lint-plan" => typescript::lint_config::command::run(rest),
         "typescript-lint-policy" => typescript::lint_config::command::run_policy(rest),
-        "typescript-runner" => typescript::runner::command::run(rest),
-        "typescript-functions" => typescript::functions::run(rest),
         "typescript-renamed" => typescript::renamed::command::run(rest),
         "token-copies" => token_copies::run(rest),
         "files-with-words" => file_words::run(rest),
@@ -134,7 +125,6 @@ fn run(command: &str, rest: &[String]) {
         "new-members" => members::run(rest),
         "mirrored-expectations" => mirrored::run(rest),
         "mock-assertions" => mocked::run(rest),
-        "helpers" => helpers::command::run(rest),
         "state" => context::state::run(rest),
         "effects" => java::effects::run(rest),
         "spring-arch" => java::spring_arch::run(rest),

@@ -1,7 +1,8 @@
 //! What the design rules read besides the types: who calls each function, and what stands behind each package.
 pub mod published;
+pub mod reads;
 
-use super::workspace::importers::{PAGE_FILE, is_component, is_script};
+use super::workspace::importers::PAGE_FILE;
 use super::workspace::places::{Places, extension, joined, matching};
 use super::workspace::{Package, Workspace, entries::Sources};
 use crate::context::calls::callers::{repeated, unread};
@@ -12,7 +13,7 @@ use crate::typescript::calls::{self, Request};
 use crate::typescript::context;
 use crate::typescript::resolve::Json;
 use crate::typescript::sibling_files::text::relative;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// The fields of a manifest that make a package a library, in one that is built from sources that nothing names.
 const LIBRARY_FIELDS: [&str; 4] = ["exports", "types", "typings", "module"];
@@ -93,18 +94,16 @@ impl Model<'_> {
         })
     }
 
-    fn functions(&self) -> Result<(Vec<Function>, Vec<String>), String> {
+    fn functions(&self, known: &mut HashMap<String, calls::Read>) -> Result<(Vec<Function>, Vec<String>), String> {
         let layout = &self.places.project().layout;
         let all = self.places.files();
-        let files: Vec<&str> = (all.iter().copied())
-            .filter(|file| is_script(file) || is_component(file))
-            .collect();
+        let files: Vec<&str> = (all.iter().copied()).filter(|file| reads::holds_code(file)).collect();
         if files.is_empty() {
             return Ok((Vec::new(), Vec::new()));
         }
         let called = [&*layout.entry_points, &self.framework_defaults].concat();
         let tests: Vec<String> = (files.iter())
-            .filter(|file| layout.is_test_path(file) || layout.is_test_file(file))
+            .filter(|file| reads::is_test(self.places.project(), file))
             .map(ToString::to_string)
             .collect();
         let pages = all
@@ -122,12 +121,18 @@ impl Model<'_> {
                 .collect(),
             files: owned(files),
         };
-        Ok((calls::facts(&request).0.functions, tests))
+        let read = calls::read_all(&request, known);
+        Ok((calls::facts(&request, read).0.functions, tests))
     }
 
     /// The rows of the rules that need every caller, for the functions of the judged files that no user may call.
-    pub fn add_calls(&self, judged: &HashSet<&str>, facts: &mut Facts) -> Result<(), String> {
-        let (functions, tests) = self.functions()?;
+    pub fn add_calls(
+        &self,
+        judged: &HashSet<&str>,
+        known: &mut HashMap<String, calls::Read>,
+        facts: &mut Facts,
+    ) -> Result<(), String> {
+        let (functions, tests) = self.functions(known)?;
         let tests: HashSet<&str> = tests.iter().map(String::as_str).collect();
         let is_reported = |file: &str, exported: bool| judged.contains(file) && !(exported && self.is_shown(file));
         facts.unused = unused::results(&functions, &tests);
@@ -142,13 +147,18 @@ impl Model<'_> {
     }
 
     /// How much stands behind the interface of each package, or of each folder of a project that is one package.
-    pub fn depths(&self, judged: &[&str]) -> Result<Vec<depth::Depth>, String> {
+    pub fn depths(
+        &self,
+        judged: &[&str],
+        known: &mut HashMap<String, context::Read>,
+    ) -> Result<Vec<depth::Depth>, String> {
         let packages = match self.workspace.packages.len() {
             0 | 1 => Vec::new(),
             _ => self.packages(judged)?,
         };
         let names: Vec<String> = judged.iter().map(ToString::to_string).collect();
-        let model = context::model(&self.places.project().root, &names, &packages);
+        let project = &self.places.project().root;
+        let model = context::model(project, context::read_all(project, &names, known), &packages);
         Ok(depth::depths(&model.units, &model.incomplete))
     }
 }

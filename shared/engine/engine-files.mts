@@ -57,7 +57,8 @@ function readOutput<Result>(
 
 type Located = { readonly binary: string } | { readonly missing: string };
 
-function located(environment: Environment): Located {
+/** The engine that reads the structure of files, or why there is none. */
+export function structureEngine(environment: Environment): Located {
   if (environment[SWITCH] === 'off') {
     return { missing: `the structure engine is off (${SWITCH}=off)` };
   }
@@ -90,7 +91,7 @@ export function engineOutput<Result>(
   if (files.length === 0) {
     return undefined;
   }
-  const engine = located(environment);
+  const engine = structureEngine(environment);
   if ('missing' in engine) {
     return undefined;
   }
@@ -114,7 +115,7 @@ function stepOutput<Result>(
   { environment, step, isEmpty, argumentsIn }: Step,
   read: (out: string) => Result,
 ): Result | typeof UNANSWERED | undefined {
-  const engine = located(environment);
+  const engine = structureEngine(environment);
   if ('missing' in engine) {
     noteMissingEngine(step, engine.missing);
     return UNANSWERED;
@@ -137,15 +138,6 @@ export function engineStepOutput<Result>(
 ): Result | typeof UNANSWERED | undefined {
   const argumentsIn = fileListArguments(files, flags);
   return stepOutput(command, { environment, step, isEmpty: files.length === 0, argumentsIn }, read);
-}
-
-/** Runs a command that reads what `argumentsIn` writes into the folder it is given. */
-export function engineStepRequest<Result>(
-  command: string,
-  request: Omit<Step, 'isEmpty'>,
-  read: (out: string) => Result,
-): Result | typeof UNANSWERED | undefined {
-  return stepOutput(command, { ...request, isEmpty: false }, read);
 }
 
 export function engineStepLines<Result>(

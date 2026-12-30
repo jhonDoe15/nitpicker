@@ -7,12 +7,12 @@ mod tested;
 use super::sites::Site;
 use crate::context::calls::{Call, Constant, Function};
 use crate::typescript::ParsedFile;
-use crate::typescript::context::module::{self, Export};
+use crate::typescript::context::module::Export;
 use declarations::{declared, function};
 use imports::{imported, loaded};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{BindingPattern, Expression};
-use oxc_semantic::SymbolId;
+use oxc_semantic::{Semantic, SymbolId};
 use std::collections::HashMap;
 
 pub enum Found {
@@ -43,18 +43,14 @@ fn is_unnamed_default(export: &Export) -> bool {
     matches!(export, Export::Local { exported, local } if exported == "default" && local == "default")
 }
 
-pub fn file(file: &ParsedFile, relative: &str, test: bool) -> Scanned {
-    let semantic = oxc_semantic::SemanticBuilder::new()
-        .with_build_nodes(true)
-        .build(file.program)
-        .semantic;
+/// Reads a file with these exports.
+pub fn file(file: &ParsedFile, semantic: &Semantic, relative: &str, test: bool, exports: Vec<Export>) -> Scanned {
     let site = Site {
         file,
-        semantic: &semantic,
+        semantic,
         relative,
         test,
     };
-    let exports = module::of(file, relative).exports;
     let scoping = semantic.scoping();
     let mut scanned = Scanned {
         file: relative.to_string(),
@@ -70,7 +66,7 @@ pub fn file(file: &ParsedFile, relative: &str, test: bool) -> Scanned {
     let root = |symbol: Option<SymbolId>| {
         symbol.is_some_and(|symbol| scoping.symbol_scope_id(symbol) == scoping.root_scope_id())
     };
-    let returns = result::Returns::of(&semantic);
+    let returns = result::Returns::of(semantic);
     for node in semantic.nodes().iter() {
         let id = node.id();
         scanned.loaded.extend(loaded(&site, id));

@@ -1,12 +1,12 @@
 //! Reads the functions of the files of a project. An imported name stands for the module it leads to.
 use crate::near::inline::Labelled;
 use crate::near::text::mapped_surrogates;
-use crate::near::tree::{Node, RawNode, Tree, from_unit, normalized, write_json};
+use crate::near::tree::{Node, RawNode, Tree, from_unit_with, normalized, write_json};
 use crate::near::units::Unit;
+use crate::pass::Opened;
+use crate::typescript::SharedFile;
 use crate::typescript::structure::project::links::Links;
 use crate::typescript::structure::reuse::modules::imports;
-use crate::typescript::structure::reuse::units::units;
-use crate::typescript::{ParsedFile, tree, with_parsed};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -16,7 +16,6 @@ type Names = HashMap<String, String>;
 
 #[derive(Deserialize)]
 struct RawUnit {
-    file: String,
     name: String,
     start: Option<i64>,
     end: Option<i64>,
@@ -46,37 +45,21 @@ fn deserialized<'de, T: Deserialize<'de>>(line: &'de str) -> Result<T, String> {
     Ok(read)
 }
 
-impl From<RawUnit> for Function {
-    fn from(unit: RawUnit) -> Function {
+impl Function {
+    /// The function of a unit of this file, whose imported names stand for what `names` says.
+    fn of(unit: &Unit, file: &str, names: &Names) -> Function {
         Function {
-            id: format!("{}#{}", unit.file, unit.name),
-            file: unit.file,
-            name: unit.name,
+            id: format!("{file}#{}", unit.name),
+            file: file.to_string(),
+            name: unit.name.clone(),
             is_final: unit.is_final,
-            tree: normalized(unit.tree),
-            start: unit.start,
-            end: unit.end,
-            tokens: unit.tokens,
-        }
-    }
-}
-
-impl From<Unit> for Function {
-    fn from(unit: Unit) -> Function {
-        Function {
-            id: unit.id,
-            file: unit.file,
-            name: unit.name,
-            is_final: unit.is_final,
-            tree: from_unit(&unit.tree),
+            tree: from_unit_with(&unit.tree, names),
             start: unit.start.map(i64::from),
             end: unit.end.map(i64::from),
             tokens: unit.tokens,
         }
     }
-}
 
-impl Function {
     pub fn labelled(&self) -> Labelled<'_> {
         Labelled {
             file: &self.file,
@@ -128,28 +111,31 @@ fn named(node: &Tree, names: &Names) -> Tree {
     })
 }
 
-fn functions_with_halves(file: &ParsedFile, display: &str, names: &Names) -> Result<Vec<Function>, String> {
-    let nodes = tree::Tree::of(file.program);
-    let names = file.halves.json(serde_json::to_string(names).expect("json"));
-    let names: Names = deserialized(&mapped_surrogates(&names))?;
-    let written = units(file, &nodes, display, &Names::new()).into_iter().map(|unit| {
-        let line = file.halves.json(serde_json::to_string(&unit).expect("json"));
-        let unit: RawUnit = deserialized(&mapped_surrogates(&line))?;
-        let function = Function::from(unit);
+fn functions_with_halves(file: &SharedFile, display: &str, names: &Names) -> Result<Vec<Function>, String> {
+    let mapped = |json: String| mapped_surrogates(&file.halves.json(json)).into_owned();
+    let names: Names = deserialized(&mapped(serde_json::to_string(names).expect("json")))?;
+    let display: String = deserialized(&mapped(serde_json::to_string(display).expect("json")))?;
+    let written = file.units().iter().map(|unit| {
+        let unit: RawUnit = deserialized(&mapped(serde_json::to_string(unit.as_ref()).expect("json")))?;
         Ok(Function {
-            tree: named(&function.tree, &names),
-            ..function
+            id: format!("{display}#{}", unit.name),
+            file: display.clone(),
+            name: unit.name,
+            is_final: unit.is_final,
+            tree: named(&normalized(unit.tree), &names),
+            start: unit.start,
+            end: unit.end,
+            tokens: unit.tokens,
         })
     });
     written.collect()
 }
 
-fn functions_of(display: &str, links: &Links) -> Result<Vec<Function>, String> {
-    let path = links.path(display);
-    let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
-    let text = String::from_utf8_lossy(&bytes);
+fn functions_of(display: &str, links: &Links, opened: &Opened) -> Result<Vec<Function>, String> {
+    let bytes = opened.bytes().map_err(ToString::to_string)?;
+    let text = String::from_utf8_lossy(bytes);
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-    with_parsed(&path.to_string_lossy(), text, |file| {
+    opened.script(text, |file| {
         if !file.has_tree {
             return Ok(Vec::new());
         }
@@ -157,16 +143,13 @@ fn functions_of(display: &str, links: &Links) -> Result<Vec<Function>, String> {
         if may_hold_halves(text) {
             return functions_with_halves(file, display, &names);
         }
-        let nodes = tree::Tree::of(file.program);
-        Ok(units(file, &nodes, display, &names)
-            .into_iter()
-            .map(Function::from)
-            .collect())
+        let functions = file.units().iter().map(|unit| Function::of(unit, display, &names));
+        Ok(functions.collect())
     })
 }
 
 /// The functions of a file of the project, none for one without a syntax tree: the metrics of the same run name it.
-pub fn functions(file: &str, links: &Links) -> Result<Vec<Function>, String> {
-    let read = crate::engine::guard::file(super::COMMAND, file, || functions_of(file, links));
+pub fn functions(file: &str, links: &Links, opened: &Opened) -> Result<Vec<Function>, String> {
+    let read = crate::engine::guard::file(super::COMMAND, file, || functions_of(file, links, opened));
     read.and_then(|read| read).map_err(|reason| format!("{file}: {reason}"))
 }

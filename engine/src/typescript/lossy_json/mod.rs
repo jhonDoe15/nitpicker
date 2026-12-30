@@ -4,10 +4,9 @@ mod handled;
 mod reads;
 mod types;
 
-use crate::typescript::ParsedFile;
+use crate::typescript::SharedFile;
 use crate::typescript::row_fetches::find::Module;
-use crate::typescript::support::each_file::{Check, each_file, has_extension};
-use crate::typescript::support::nodes::Nodes;
+use crate::typescript::support::each_file::{Check, has_extension};
 use oxc_span::GetSpan;
 use reads::Reads;
 use std::collections::{BTreeMap, HashMap};
@@ -84,14 +83,14 @@ fn message(written: &str, lost: &[Lost]) -> String {
 
 type Rows = BTreeMap<u32, String>;
 
-fn rows(parsed: &ParsedFile) -> Rows {
+fn rows(parsed: &SharedFile) -> Rows {
     let mut rows = Rows::new();
     if REVIVING.iter().any(|name| parsed.text.contains(name)) {
         return rows;
     }
     let module = Module::of(parsed);
-    let nodes = Nodes::of(module.program);
-    let reads = Reads { nodes: &nodes, module };
+    let nodes = parsed.nodes();
+    let reads = Reads { nodes, module };
     let mut types: HashMap<&str, Vec<Lost>> = HashMap::new();
     let mut revived: HashMap<u32, bool> = HashMap::new();
     for read in reads.all() {
@@ -124,10 +123,6 @@ pub fn check() -> Check<String> {
         command: COMMAND,
         considered,
         concerned,
-        found: |file| Some(rows(file.parsed)),
+        found: |file| Some(rows(file)),
     }
-}
-
-pub fn run(args: &[String]) {
-    each_file(args, &check());
 }

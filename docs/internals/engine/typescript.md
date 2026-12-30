@@ -67,13 +67,22 @@ the report files.
   import it resolves. When that import is `./a.js` for a file `a.ts`, only `.ts`, `.tsx` and `.d.ts` files count as
   followable for the whole run. The engine always uses the whole list.
 
-## Checks that read one script at a time (`engine/src/typescript/script_checks.rs`)
+## One pass over the files (`engine/src/pass/`)
 
-`nitpicker-engine script-checks --rules <rule,rule> --out <file> --project <folder> --files <list>` answers several
-checks in one run, as `{"checks": {"<rule>": <what the rule's own command answers>}}`. Each file is read and parsed
-once and its scopes are built once (`Opened::nodes`), and a crash of one check hands the file back for that check only.
-The checks that use `Opened::nodes` come first in the list, because another check may build the scopes of the same tree
-again. A check that reads several files as one program keeps its own command.
+`nitpicker-engine project-checks --steps <file> --out <file>` answers several commands in one run. Each line of the
+steps is one command, a JSON array of its name and arguments, and each command writes its own `--out` file. The run's own
+`--out` has a line for each command: `null` when it answered, else its exit status and what it said.
+
+- A command that starts by reading its files one at a time is a `Step`: `typescript-runner`, `typescript-functions`,
+  `stated-values`, `helpers` and the checks that judge one script at a time (`typescript/support/each_file.rs`). The steps share one pass,
+  in which a file is read and parsed once and its scopes are built once, whichever of them ask (`Opened`,
+  `ParsedFile::nodes`, `ParsedFile::tree`, `ParsedFile::units`). A step keeps its facts of each file and answers after the pass.
+- Such a command on its own is a pass with one step, so there is one way to read a file.
+- The other commands of the list follow one by one after the pass.
+- A crash of one step on a file hands the file back for that step only, and a command that stops leaves the others their
+  answers (`engine::stop::family`).
+- `Opened::script` compares the text a step wants with the shared one. `typescript-runner`, `typescript-functions` and `helpers` read a file
+  with its byte order mark or carriage returns otherwise than the others, and parse such a file for themselves.
 
 ## Rules that are on for a file (`engine/src/typescript/rules/on_here.rs`)
 

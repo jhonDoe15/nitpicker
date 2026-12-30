@@ -1267,17 +1267,12 @@ interpreter takes 0.43 s wall and 1.2 s CPU on 4 cores, 49 MB peak (`bytecode-du
 
 ## TypeScript structure and reuse facts
 
-The TypeScript structure analyzer asks the engine for the function and class metrics (`typescript-structure`) and
-for the definitions, imports and exports the reuse rules read (`typescript-reuse --compact`, or `--without-units` when a
-baseline is compared). nitpicker resolves
-the imported names to modules, and `typescript-functions` then reads and searches the functions with those names
-(docs/internals/engine/typescript.md). Without the flag, `typescript-reuse` also writes the near-duplicate units, whose
-imported names keep their module specifier. A file the engine
-cannot read the way the TypeScript compiler does is handed back, and nitpicker reads that file, and any file
-whose path holds a tab or a line break, with the JavaScript analyzer. When the engine is off (`NITPICKER_ENGINE=off` or
-`NITPICKER_STRUCTURE_ENGINE=off`) or fails, the structure analyzer reads no file and reports an engine notice
-instead (docs/internals/presets/java.md, Engine notices); `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is
-missing or stops.
+The TypeScript structure analyzer asks the engine for everything in one run: `project-checks --steps <file> --out <file>`
+answers a list of commands and reads each file of the project once for all of them (`src/pass/`,
+docs/internals/engine/typescript.md). The list holds the `structure` runner (`typescript-runner`: limits, rules over all
+modules, checks that need the compiler), `typescript-functions` (near-duplicate and recreated functions), `helpers` and
+the checks written as scripts, each as it can be run on its own.
+There is no JavaScript copy: a command that stops, or an engine that is missing, is a tool error.
 
 `java-reuse` writes the near-duplicate units of each listed Java file (`nearDuplicateUnits`: methods, constructors and
 lambda fields as language-neutral trees, in the shape the Java analyzer builds with web-tree-sitter), and its reuse

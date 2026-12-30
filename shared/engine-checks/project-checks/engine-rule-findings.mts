@@ -4,9 +4,13 @@ import { exceptionMatcher } from '../../rules/exceptions.mts';
 import { type FindingAnchor, hash, ruleFindingFactory } from '../../rules/finding-parts.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf, listOf, numberOr, optionalText, textOf } from '../../values/readers.mts';
-import { findEngine } from '../../engine/engine-binary.mts';
-import type { EngineEnvironment, EngineHooks, EngineRun } from '../../engine/engine-run.mts';
-import { engineAnswer } from '../../engine/model/engine-facts.mts';
+import { type EngineEnvironment, type EngineHooks, NOT_FOUND } from '../../engine/engine-run.mts';
+import {
+  engineAnswers,
+  filesQuestion,
+  type EngineQuestion,
+} from '../../engine/model/engine-answers.mts';
+import type { EngineAnswer } from '../../engine/model/engine-facts.mts';
 import { NO_ENGINE_REASON } from '../../engine/notices/engine-notices.mts';
 import {
   noteEngineFailure,
@@ -34,6 +38,12 @@ export type ProjectCheckRun = {
   readonly step: ProjectCheckStep;
   readonly command: readonly string[];
   readonly files: readonly string[];
+};
+
+/** A check that asks the engine and reads its answers, which come in the order of the questions. */
+export type ProjectCheck = {
+  readonly questions: readonly EngineQuestion[];
+  readonly findings: (answers: readonly EngineAnswer[]) => readonly Finding[];
 };
 
 export type ProjectCheckRules = {
@@ -74,32 +84,27 @@ function placeCounter(): (key: string, line: number) => number {
   };
 }
 
-type Answered = { readonly output: unknown; readonly command: string; readonly ended: EngineRun };
+type Answered = EngineAnswer & { readonly command: string };
 
 function answeredRows(
   step: ProjectCheckStep,
-  { output, command, ended }: Answered,
+  { value, command, ended }: Answered,
 ): readonly unknown[] {
-  if (output === undefined) {
+  if (ended === NOT_FOUND) {
+    noteMissingEngine(step, NO_ENGINE_REASON);
+    return [];
+  }
+  if (value === undefined) {
     noteFailedEngine(step, command, ended);
     return [];
   }
-  const unread = listOf(fieldOf(output, 'handBacks'))
+  const unread = listOf(fieldOf(value, 'handBacks'))
     .map((entry) => textOf(fieldOf(entry, 'file')))
     .filter((file) => !engineCrashedOn(file));
   if (unread.length > 0) {
     noteEngineFailure(step, `the engine could not read ${unread.join(', ')}`);
   }
-  return listOf(fieldOf(output, 'findings'));
-}
-
-function engineRows(
-  { projectRoot, environment }: ProjectCheckRequest,
-  { step, command, files }: ProjectCheckRun,
-  hooks: EngineHooks,
-): readonly unknown[] {
-  const { value, ended } = engineAnswer(command, { projectRoot, files, environment }, hooks);
-  return answeredRows(step, { output: value, command: command.join(' '), ended });
+  return listOf(fieldOf(value, 'findings'));
 }
 
 export function rowFindings(
@@ -128,22 +133,39 @@ export function rowFindings(
   });
 }
 
-export function engineRuleFindings(
+/** The check whose findings are the rows of these runs, which leave out those without files. */
+export function rulesCheck(
   request: ProjectCheckRequest,
-  check: ProjectCheckRules & { readonly runs: readonly ProjectCheckRun[] },
-  hooks: EngineHooks,
-): Finding[] {
-  if (request.files.length === 0) {
-    return [];
-  }
-  if (findEngine(request.environment) === undefined) {
-    for (const { step } of check.runs) {
-      noteMissingEngine(step, NO_ENGINE_REASON);
-    }
-    return [];
-  }
-  const rows = check.runs.flatMap((run) => engineRows(request, run, hooks));
-  return rowFindings(request, check, rows);
+  { runs: all, ...rules }: ProjectCheckRules & { readonly runs: readonly ProjectCheckRun[] },
+): ProjectCheck {
+  const { projectRoot } = request;
+  const runs = all.filter(({ files }) => files.length > 0);
+  return {
+    questions: runs.map(({ command, files }) => filesQuestion(command, { projectRoot, files })),
+    findings: (answers) => {
+      const rows = runs.flatMap(({ step, command }, at) => {
+        const { value, ended = NOT_FOUND } = answers[at] ?? {};
+        return answeredRows(step, { value, ended, command: command.join(' ') });
+      });
+      return rowFindings(request, rules, rows);
+    },
+  };
+}
+
+/** The findings of each check, from one run of the engine. */
+export function projectCheckFindings(
+  environment: EngineEnvironment,
+  checks: readonly ProjectCheck[],
+  hooks: EngineHooks = {},
+): readonly (readonly Finding[])[] {
+  const questions = checks.flatMap((check) => check.questions);
+  const answers = engineAnswers(questions, environment, hooks);
+  let from = 0;
+  return checks.map((check) => {
+    const own = answers.slice(from, from + check.questions.length);
+    from += own.length;
+    return check.findings(own);
+  });
 }
 
 function stepOf({ rule, label, unchecked }: SingleRuleCheck): ProjectCheckStep {
@@ -158,42 +180,13 @@ function singleRules(rule: string): ProjectCheckRules {
   };
 }
 
-export function singleRuleFindings(
+export function singleRuleCheck(
   request: ProjectCheckRequest,
   check: SingleRuleCheck,
-  hooks: EngineHooks,
-): Finding[] {
+): ProjectCheck {
   const { rule } = check;
   const accepted = acceptedBy(request.rules, rule);
   const command = accepted.length === 0 ? [rule] : [rule, '--accept', accepted.join(',')];
   const runs = [{ step: stepOf(check), command, files: request.files }];
-  return engineRuleFindings(request, { ...singleRules(rule), runs }, hooks);
-}
-
-const SCRIPT_CHECKS = 'script-checks';
-
-export function sharedRunFindings(
-  request: ProjectCheckRequest,
-  checks: readonly SingleRuleCheck[],
-  hooks: EngineHooks,
-): Map<string, Finding[]> {
-  if (checks.length === 0) {
-    return new Map();
-  }
-  if (findEngine(request.environment) === undefined) {
-    for (const check of checks) {
-      noteMissingEngine(stepOf(check), NO_ENGINE_REASON);
-    }
-    return new Map();
-  }
-  const command = [SCRIPT_CHECKS, '--rules', checks.map(({ rule }) => rule).join(',')];
-  const { value, ended } = engineAnswer(command, request, hooks);
-  const answers = fieldOf(value, 'checks');
-  return new Map(
-    checks.map((check) => {
-      const answered = { output: fieldOf(answers, check.rule), command: SCRIPT_CHECKS, ended };
-      const rows = answeredRows(stepOf(check), answered);
-      return [check.rule, rowFindings(request, singleRules(check.rule), rows)];
-    }),
-  );
+  return rulesCheck(request, { ...singleRules(rule), runs });
 }

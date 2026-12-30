@@ -4,7 +4,7 @@ mod message;
 mod product;
 mod value;
 
-use crate::typescript::support::each_file::{Check, each_file, has_extension};
+use crate::typescript::support::each_file::{Check, has_extension};
 use crate::typescript::support::nodes::Nodes;
 use crate::typescript::{EXTENSIONS, ParsedFile};
 use flow::Flow;
@@ -43,10 +43,6 @@ pub fn check() -> Check<String> {
         command: COMMAND,
         considered,
         concerned,
-        found: |file| Some(rows(file.parsed, file.nodes())),
+        found: |file| Some(rows(file, file.nodes())),
     }
-}
-
-pub fn run(args: &[String]) {
-    each_file(args, &check());
 }

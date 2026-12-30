@@ -1,12 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { withEngineNoticesSync } from '../../engine/notices/notice-scope.mts';
-import { scriptCheckFindings } from './script-checks.mts';
-import { answering, requestFor, rulesAsked } from './test-support/engine-answer.mts';
+import type { EngineHooks } from '../../engine/engine-run.mts';
+import type { Finding } from '../../values/findings.mts';
+import { projectCheckFindings, type ProjectCheckRequest } from './engine-rule-findings.mts';
+import { scriptChecks } from './script-checks.mts';
+import { answering, requestFor, stepsAsked } from './test-support/engine-answer.mts';
 
 const REQUEST = requestFor(['src/list.tsx', 'src/api.ts', 'src/env.js']);
+const FAILED = { status: 1, stdout: '', stderr: 'boom' };
 const ROW = { rule: 'list-item-fetch', file: 'src/list.tsx', line: 6, message: 'rows fetch' };
 
-describe('scriptCheckFindings', () => {
+function scriptCheckFindings(request: ProjectCheckRequest, hooks: EngineHooks): Finding[] {
+  return projectCheckFindings(request.environment, scriptChecks(request), hooks).flat();
+}
+
+function commandsAsked(request: ProjectCheckRequest): readonly string[][] {
+  const runs: string[][][] = [];
+  const run = (argumentList: readonly string[]) => {
+    runs.push([...stepsAsked(argumentList)]);
+    return FAILED;
+  };
+  scriptCheckFindings(request, { run });
+  expect(runs).toHaveLength(1);
+  return runs.flat();
+}
+
+describe('the script checks', () => {
   it('reports each row the engine names', () => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [ROW] }));
     expect(found).toEqual([
@@ -77,16 +96,10 @@ describe('scriptCheckFindings', () => {
   });
 
   it('tells the engine what the project accepts for a rule, and only for that rule', () => {
-    const started: string[][] = [];
-    const run = (command: readonly string[]) => {
-      started.push(command.filter((word) => word === command[0] || /^--accept$|^log/u.test(word)));
-      return { status: 1, stdout: '', stderr: '' };
-    };
     const rules = { 'failed-read-as-empty': { accept: ['log', 'report'] } };
-    scriptCheckFindings({ ...REQUEST, files: ['src/env.js'], rules }, { run });
-    expect(started.slice(0, 3)).toEqual([
-      ['script-checks'],
-      ['undefined-client-env'],
+    const asked = commandsAsked({ ...REQUEST, files: ['src/env.js'], rules });
+    const accepting = asked.filter((command) => command.includes('--accept'));
+    expect(accepting.map((command) => command.slice(0, 3))).toEqual([
       ['failed-read-as-empty', '--accept', 'log,report'],
     ]);
   });
@@ -158,44 +171,20 @@ describe('scriptCheckFindings', () => {
         'skipped-month',
       ],
     ],
-  ])('starts the engine for %j only with the checks that read them', (files, commands) => {
-    const started: string[] = [];
-    const run = (command: readonly string[]) => {
-      started.push(...(command[0] === 'script-checks' ? rulesAsked(command) : command.slice(0, 1)));
-      return { status: 1, stdout: '', stderr: '' };
-    };
-    scriptCheckFindings({ ...REQUEST, files }, { run });
-    expect(started.toSorted()).toEqual(commands.toSorted());
+  ])('starts one engine for %j, only with the checks that read them', (files, commands) => {
+    const asked = commandsAsked({ ...REQUEST, files });
+    expect(asked.map(([command]) => command).toSorted()).toEqual(commands.toSorted());
   });
 
   it('reports nothing when the engine fails or is missing', () => {
-    const failed = { run: () => ({ status: 1, stdout: '', stderr: 'boom' }) };
+    const failed = { run: () => FAILED };
     expect(scriptCheckFindings(REQUEST, failed)).toEqual([]);
     const missing = { ...REQUEST, environment: { NITPICKER_ENGINE: '/no/engine' } };
     expect(scriptCheckFindings(missing, answering({ findings: [ROW] }))).toEqual([]);
   });
 
-  it('starts one engine for the checks that read one file at a time', () => {
-    const started: string[] = [];
-    const run = ([command = '']: readonly string[]) => {
-      started.push(command);
-      return { status: 1, stdout: '', stderr: '' };
-    };
-    scriptCheckFindings(REQUEST, { run });
-    expect(started).toEqual([
-      'script-checks',
-      'undefined-client-env',
-      'failed-read-as-empty',
-      'work-outlives-timeout',
-      'skipped-request-validation',
-      'payment-amount-from-request',
-      'request-without-route',
-      'skipped-month',
-    ]);
-  });
-
-  it('names each check of the shared run when the engine fails', () => {
-    const failed = { run: () => ({ status: 1, stdout: '', stderr: 'boom' }) };
+  it('names each check when the engine fails', () => {
+    const failed = { run: () => FAILED };
     const { failures } = withEngineNoticesSync(() => scriptCheckFindings(REQUEST, failed));
     expect(failures).toHaveLength(17);
   });

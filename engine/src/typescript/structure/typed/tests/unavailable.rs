@@ -1,4 +1,5 @@
 //! What a run says whose compiler cannot answer.
+use super::super::reads::Reads;
 use super::super::rows;
 use super::{PRIVATE, case};
 use crate::project::exceptions::Exceptions;
@@ -7,7 +8,7 @@ use serde_json::json;
 /// The checks that say they could not run for a project with this source file.
 fn failed(source: &str) -> Vec<String> {
     let case = case("", &[("package.json", PRIVATE), ("src/main.ts", source)], &json!({}));
-    let judged = rows(&case.project, &Exceptions::default()).expect("rows");
+    let judged = rows(&case.project, &Exceptions::default(), Reads::default).expect("rows");
     assert!(judged.rows.is_empty(), "nothing is judged without the compiler");
     judged.failures.into_iter().map(|row| row.message).collect()
 }

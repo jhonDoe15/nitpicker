@@ -22,16 +22,18 @@ use crate::typescript::runner::Project;
 use crate::typescript::typed;
 use model::Model;
 use model::published::{self, Surface};
+pub use model::reads;
+use model::reads::Reads;
 use program::Program;
 use roles::Files;
 use serde::Deserialize;
 use session::{Asked, Checks, Design, Exposed};
 use std::collections::HashSet;
 use std::path::PathBuf;
+use workspace::Workspace;
 use workspace::entries::Sources;
 use workspace::importers;
 use workspace::places::{Places, Repository};
-use workspace::Workspace;
 
 const UNUSED_API: &str = "unused-api";
 const DESIGN: &str = "design-signals";
@@ -144,7 +146,13 @@ fn design_rows(
     )))
 }
 
-fn judged(project: &Project, given: &Given, exceptions: &Exceptions, repository: Repository) -> Result<Judged, String> {
+fn judged(
+    project: &Project,
+    given: &Given,
+    exceptions: &Exceptions,
+    repository: Repository,
+    reads: impl FnOnce() -> Reads,
+) -> Result<Judged, String> {
     let places = Places::new(project, repository)?;
     let workspace = Workspace::of(&places)?;
     let sources = Sources::of(project)?;
@@ -176,9 +184,15 @@ fn judged(project: &Project, given: &Given, exceptions: &Exceptions, repository:
             modules: designed.iter().map(|file| module(file)).collect(),
             ..Facts::default()
         };
-        let calls = || model.add_calls(&designed.iter().copied().collect::<HashSet<&str>>(), &mut facts);
+        let Reads {
+            calls: mut called,
+            mut modules,
+        } = reads();
+        let owned: HashSet<&str> = designed.iter().copied().collect();
+        let calls = || model.add_calls(&owned, &mut called, &mut facts);
         let surface = || Surface::of(&entries, &plan.sources.paths(&workspace.packages));
-        let (calls, (depth, surface)) = rayon::join(calls, || rayon::join(|| model.depths(&designed), surface));
+        let (calls, (depth, surface)) =
+            rayon::join(calls, || rayon::join(|| model.depths(&designed, &mut modules), surface));
         calls?;
         facts.depth = depth?;
         Ok((facts, surface))
@@ -198,15 +212,26 @@ fn judged(project: &Project, given: &Given, exceptions: &Exceptions, repository:
     Ok(judged)
 }
 
-/// A project whose request names nothing for the typed checks has them turned off.
-pub fn rows(project: &Project, exceptions: &Exceptions) -> Result<Judged, String> {
+/// Whether the request asks for the typed checks and names a compiler.
+pub fn is_on(project: &Project) -> bool {
+    #[derive(Deserialize)]
+    struct Asked {
+        unavailable: Option<String>,
+    }
+    let asked: Result<Option<Asked>, String> = project.fact("typed");
+    matches!(asked, Ok(Some(Asked { unavailable: None })))
+}
+
+/// A project whose request names nothing for the typed checks has them turned off. `reads` waits for what others read
+/// of the files.
+pub fn rows(project: &Project, exceptions: &Exceptions, reads: impl FnOnce() -> Reads) -> Result<Judged, String> {
     let Some(mut given): Option<Given> = project.fact("typed")? else {
         return Ok(Judged::default());
     };
     let repository = std::mem::take(&mut given.repository);
     let judged = match &given.unavailable {
         Some(reason) => Err(reason.clone()),
-        None => judged(project, &given, exceptions, repository),
+        None => judged(project, &given, exceptions, repository, reads),
     };
     Ok(judged.unwrap_or_else(|problem| {
         let mut failed = Judged::default();

@@ -1,20 +1,20 @@
-import { closeSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, openSync, writeFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { engineStepRequest } from '../../../../../shared/engine/engine-files.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { NOT_FOUND, runEngine } from '../../../../../shared/engine/engine-run.mts';
-import type { NoticeStep } from '../../../../../shared/engine/notices/engine-notices.mts';
-import { isUnanswered } from '../../../../../shared/engine/notices/notice-scope.mts';
+import type { EngineQuestion } from '../../../../../shared/engine/model/engine-answers.mts';
 import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../../shared/processes/deadlines.mts';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
+import { readJson } from '../../../../../shared/values/json/json-read.mts';
 import {
   compactJsonLines,
   writePieces,
 } from '../../../../../shared/values/json/pieces/json-pieces.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { readLayout } from '../../../preset/head-policy.mts';
 import {
   existingRoots,
@@ -115,19 +115,24 @@ async function engineReport(folder: string, options: ProjectRequest): Promise<st
   return readFile(out, 'utf8');
 }
 
-const parseReport: (text: string) => { readonly findings: readonly Finding[] } = JSON.parse;
+type RunnerReport = { readonly findings: readonly Finding[] };
 
-/** The findings of a runner that is part of the engine, for a caller that adds its own. */
-export function engineFindings(options: ProjectRequest, step: NoticeStep): readonly Finding[] {
-  const request = {
-    environment: options.environment,
-    step,
-    argumentsIn: (folder: string) => ['--request', writeProjectRequest(folder, options)],
+function isReport(value: unknown): value is RunnerReport {
+  return Array.isArray(fieldOf(value, 'findings'));
+}
+
+/** Asks for the findings of a runner that is part of the engine. */
+export function runnerQuestion(options: ProjectRequest): EngineQuestion {
+  return {
+    command: ['typescript-runner'],
+    argumentsIn: (folder) => ['--request', writeProjectRequest(folder, options)],
+    read: (answer) => readJson(answer).value,
   };
-  const report = engineStepRequest('typescript-runner', request, (out) =>
-    parseReport(readFileSync(out, 'utf8')),
-  );
-  return report === undefined || isUnanswered(report) ? [] : report.findings;
+}
+
+/** The findings in the answer to `runnerQuestion`. */
+export function reportedFindings(answer: unknown): readonly Finding[] {
+  return isReport(answer) ? answer.findings : [];
 }
 
 /** Runs a runner that is part of the engine and hands its report on as the engine wrote it. */

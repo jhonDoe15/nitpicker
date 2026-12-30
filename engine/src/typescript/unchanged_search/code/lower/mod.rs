@@ -9,7 +9,7 @@ use super::types::Type;
 use super::{Id, Kind, Literal, Module, Named, Node, Role, Source, Symbol};
 use crate::typescript::ParsedFile;
 use oxc_ast::ast::{BindingIdentifier, IdentifierReference, TSTypeAnnotation};
-use oxc_semantic::{Scoping, SemanticBuilder};
+use oxc_semantic::{Scoping, Semantic};
 use oxc_span::Span;
 
 struct Builder<'s> {
@@ -17,8 +17,7 @@ struct Builder<'s> {
     scoping: &'s Scoping,
 }
 
-pub fn module(parsed: &ParsedFile) -> Module {
-    let semantic = SemanticBuilder::new().build(parsed.program).semantic;
+pub fn module(parsed: &ParsedFile, semantic: &Semantic) -> Module {
     let scoping = semantic.scoping();
     let mut module = Module {
         path: parsed.path.to_string(),

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { serverActionFindings } from './server-actions.mts';
+import type { EngineHooks } from '../../../engine/engine-run.mts';
+import type { Finding } from '../../../values/findings.mts';
+import { projectCheckFindings, type ProjectCheckRequest } from '../engine-rule-findings.mts';
 import { answering, requestFor } from '../test-support/engine-answer.mts';
+import { serverActionCheck } from './server-actions.mts';
 
 const FILE = 'src/actions/posts.ts';
 const REQUEST = requestFor([FILE]);
@@ -9,7 +12,11 @@ function rowOf(subject: string, message: string) {
   return { rule: 'server-action-without-auth', file: FILE, line: 7, message, data: { subject } };
 }
 
-describe('serverActionFindings', () => {
+function serverActionFindings(request: ProjectCheckRequest, hooks: EngineHooks): Finding[] {
+  return projectCheckFindings(request.environment, [serverActionCheck(request)], hooks).flat();
+}
+
+describe('the check for server actions', () => {
   it('reports each action the engine names', () => {
     const found = serverActionFindings(REQUEST, answering({ findings: [rowOf('drop', 'open')] }));
     expect(found).toEqual([
