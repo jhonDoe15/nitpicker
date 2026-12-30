@@ -124,3 +124,20 @@ impl Packages {
         orms
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Packages;
+
+    #[test]
+    fn a_project_has_the_orms_its_packages_name() {
+        let root = std::env::temp_dir().join(format!("nitpicker-policy-orms-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let packages = r#"{ "dependencies": { "react": "19.0.0", "prisma": "6.0.0", "@prisma/client": "6.0.0",
+            "@mikro-orm/core": "6.0.0", "@mikro-orm/postgresql": "6.0.0" }, "devDependencies": { "knex": "3.0.0" } }"#;
+        std::fs::write(root.join("package.json"), packages).unwrap();
+        let orms = Packages::of(&root).orms();
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(orms, ["knex", "mikro", "prisma"]);
+    }
+}

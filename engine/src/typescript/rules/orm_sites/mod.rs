@@ -1,5 +1,5 @@
-//! `support/orm/`: the ORM or query builder call a member chain makes, whether it reads or writes, and the table
-//! it names, recognised by the step names of `chains.mts` and the recognisers of `builders.mts` and `models.mts`.
+//! The ORM or query builder call a member chain makes, whether it reads or writes, and the table
+//! it names.
 pub mod builders;
 pub mod models;
 pub mod table_names;
