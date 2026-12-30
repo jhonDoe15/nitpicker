@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { copyGitTemplate, createGitTemplate } from '../../diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import { resolveProjectRoot } from './project-root.mts';
 
@@ -37,6 +38,30 @@ describe('project root resolution', () => {
         resolveProjectRoot(path.join(root, form, 'libs/a/src')),
       ),
     ).toEqual([path.join(root, 'table'), path.join(root, 'inline'), root]);
+  });
+
+  it('finds a Cargo workspace or a Gradle composite build without a config', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-project-')));
+    temporaryRoots.push(root);
+    copyGitTemplate(gitTemplateRoot, root);
+    writeFiles(root, {
+      'cargo/Cargo.toml': '[workspace]\nmembers = ["crates/*"]\n',
+      'cargo/crates/a/Cargo.toml': '[package]\nname = "a"\n',
+      'gradle/settings.gradle': "includeBuild 'orders'\n",
+      'gradle/orders/settings.gradle': "rootProject.name = 'orders'\n",
+      'gradle/orders/build.gradle': "plugins { id 'java' }\n",
+      'gradle/orders/src/main/java/Order.java': 'class Order {}\n',
+      'crate/Cargo.toml': '[package]\nname = "crate"\n',
+    });
+    expect(
+      ['cargo', 'cargo/crates/a', 'gradle', 'gradle/orders'].map((folder) =>
+        path.relative(root, resolveProjectRoot(path.join(root, folder))),
+      ),
+    ).toEqual(['cargo', 'cargo', 'gradle', 'gradle']);
+    expect(() => resolveProjectRoot(path.join(root, 'crate'))).toThrow('has Cargo.toml');
+
+    writeFileSync(path.join(root, 'package.json'), '{}');
+    expect(resolveProjectRoot(path.join(root, 'cargo/crates/a'))).toBe(root);
   });
 
   it('finds the nearest package or nitpicker config bounded by the git repository', () => {

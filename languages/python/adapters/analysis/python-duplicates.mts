@@ -13,6 +13,7 @@ import {
   runDuplicateScan,
 } from '../../../../core/tooling/jscpd/duplicate-scan.mts';
 import { isGeneratedPython } from '../../libraries/generated-files.mts';
+import { processEnvironment } from '../execution/process-environment.config.mts';
 import { existingSourceRoots, nonProductionGlobs, pythonSourceFiles } from './python-sources.mts';
 
 const PYTHON = 'python';
@@ -35,7 +36,7 @@ export function runDuplicates(context: DuplicatesContext): void {
       ),
       reportRoot: context.reportRoot,
       together: true,
-      environment: context.env,
+      environment: { ...processEnvironment(), ...context.env },
       renamed: {
         syntax: PYTHON,
         files: pythonSourceFiles(context.projectRoot, context.project.sourceRoots).filter(

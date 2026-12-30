@@ -13,16 +13,16 @@ use settings::Settings;
 
 const PASS: &str = "token-copies";
 
-fn scanned(settings: &Settings) -> Result<Value, String> {
-    let found = scan::copies(settings, sources::on_disk(settings))?;
+fn scanned(settings: &Settings) -> Value {
+    let found = scan::copies(settings, sources::on_disk(settings));
     let mut answer = json!({ "sources": found.sources, "duplicates": found.duplicates });
     if let Some(renamed) = &settings.renamed {
         let (texts, unparsed) = blanked::texts(settings, renamed);
         let settings = settings.for_renamed(renamed);
-        let found = scan::copies(&settings, sources::in_memory(&settings, texts))?;
+        let found = scan::copies(&settings, sources::in_memory(&settings, texts));
         answer["renamed"] = json!({ "duplicates": found.duplicates, "unparsed": unparsed });
     }
-    Ok(answer)
+    answer
 }
 
 /// The paths of a scan are read from its own folder, since the globs are matched against the paths as they are walked.
@@ -31,7 +31,7 @@ fn answered(line: &str) -> Value {
         .unwrap_or_else(|problem| args::fail(&format!("{PASS}: a line holds no settings: {problem}")));
     std::env::set_current_dir(&settings.project)
         .unwrap_or_else(|problem| args::fail(&format!("cannot open {}: {problem}", settings.project.display())));
-    scanned(&settings).unwrap_or_else(|problem| json!({ "problem": problem }))
+    scanned(&settings)
 }
 
 pub fn run(rest: &[String]) {

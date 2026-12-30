@@ -1,4 +1,4 @@
-//! `settled-scripts` on small scripts: only what Prettier would keep is settled.
+//! `settled-files` on small scripts and JSON files: only what Prettier would keep is settled.
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -19,7 +19,7 @@ fn settled(name: &str, files: &[(&str, &str)], options: &str) -> Vec<String> {
     let list = root.join("files.tsv");
     std::fs::write(&list, listed.join("\n")).expect("list");
     let run = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["settled-scripts", "--options", options, "--files"])
+        .args(["settled-files", "--options", options, "--files"])
         .arg(&list)
         .output()
         .expect("engine");
@@ -92,4 +92,14 @@ fn no_script_is_settled_with_options_the_formatter_does_not_have() {
     assert_eq!(settled("options", &files, OPTIONS), ["plain.ts"]);
     assert!(settled("auto", &files, &auto).is_empty());
     assert!(settled("unknown", &files, &unknown).is_empty());
+}
+
+#[test]
+fn json_is_settled_as_prettier_prints_it() {
+    let files = [
+        ("plain.json", "{ \"a\": 1 }\n"),
+        ("spaced.json", "{\"a\":1}\n"),
+        ("package.json", "{\n  \"a\": 1\n}\n"),
+    ];
+    assert_eq!(settled("json", &files, OPTIONS), ["plain.json", "package.json"]);
 }

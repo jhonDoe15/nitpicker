@@ -23,6 +23,18 @@ function lintConfig(types: readonly string[] = []) {
 
 const PROJECTS = [
   {
+    name: 'a content mapper in an extended config',
+    files: {
+      'configs/base.json': JSON.stringify({
+        contentMappers: [{ package: 'mapper', extensions: ['.astro'] }],
+      }),
+      'tsconfig.json': JSON.stringify({
+        extends: './configs/base.json',
+        compilerOptions: PINNED_OPTIONS,
+      }),
+    },
+  },
+  {
     name: 'isolatedDeclarations next to the lint allowJs',
     files: {
       'tsconfig.json': JSON.stringify({
