@@ -16,6 +16,7 @@ import { configuredWithTestFiles } from './command/comparison/test-file-policy.m
 import { withRepositoryChecks } from './configuration/preset-analyzers.mts';
 import { assertProjectPeers } from './init/preflight/project-peers.mts';
 import { withRunLock } from './command/run-lock.mts';
+import { referenceBuild } from '../shared/reference/ahead/build-ahead.mts';
 import { withRunListings } from './tooling/run-listings/run-listings.mts';
 import { runSnapshotCli } from './command/snapshot.mts';
 import { type AheadCli, withCheckoutAhead } from './command/all-snapshot/ahead/run-ahead.mts';
@@ -181,6 +182,13 @@ function runSingle(cli: ConfiguredCli, currentProjectRoot: string): ExitCode {
     typescriptRuntime.startSourceWords(currentProjectRoot, config.preset);
     if (cli.analyzers === undefined && cli.options.analyzerNames.length === 0) {
       typescriptRuntime.startTestFileFacts(currentProjectRoot, config);
+    }
+    if (
+      cli.analyzers === undefined &&
+      cli.options.all &&
+      (cli.options.labelNames ?? []).length === 0
+    ) {
+      referenceBuild.start();
     }
     const project = { currentProjectRoot, config };
     return withCheckoutAhead(cli, project, (ahead) => runWithAnalyzers(ahead, project));
