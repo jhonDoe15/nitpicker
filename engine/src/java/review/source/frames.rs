@@ -146,7 +146,7 @@ fn params_of<'a>(source: &Source<'a>, open: At) -> Vec<Param<'a>> {
 fn java_param<'a>(source: &Source<'a>, part: Span) -> Option<Param<'a>> {
     let mut names = (part.from..part.to).filter(|index| source.is_name(*index));
     names.next()?;
-    names.last().map(|index| Param {
+    names.next_back().map(|index| Param {
         name: source.text(index),
         default: None,
     })

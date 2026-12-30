@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { checkRunner } from '../../test-support/check-runner.mts';
+import { valueCheckMessage } from '../value-checks.mts';
 import { INDEX_BOUND_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 
 const names = checkRunner({
@@ -85,5 +86,23 @@ describe('IndexBoundOffByOne in Kotlin', () => {
         { kotlin: true },
       ),
     ).toEqual(['index>']);
+  });
+});
+
+describe('the message of IndexBoundOffByOne', () => {
+  function message(rejects: boolean) {
+    const row = { rule: INDEX_BOUND_RULE, file: 'A.java', line: 1, kotlin: false };
+    return valueCheckMessage({ ...row, data: { name: 'i', owner: 'items', rejects } });
+  }
+
+  it('names the comparison that a rejecting and an accepting check needs', () => {
+    expect(message(true)).toBe(
+      'The check lets `i == items.size()` through, and the read `items[i]` is then past the end; ' +
+        'reject with `>=` (`>` is right only for an insertion position).',
+    );
+    expect(message(false)).toBe(
+      'The check accepts `i == items.size()`, and the read `items[i]` is then past the end; ' +
+        'accept with `<` (`<=` is right only for an insertion position).',
+    );
   });
 });

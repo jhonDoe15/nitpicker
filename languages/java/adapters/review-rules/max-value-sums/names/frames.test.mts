@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSource } from '../source/source-file.mts';
+import { frameAt, parseSource } from '../source/source-file.mts';
 import { lineAt, openerAt, partnerAt } from '../source/positions.mts';
 import { PROJECT, useTempProjects } from '../../test-support/temp-projects.mts';
 import { readMaxValueFindings } from '../max-value-sums.mts';
@@ -28,6 +28,16 @@ describe('the frames of a source file', () => {
 
   it('are none for a function keyword without a parameter list', () => {
     expect(source('fun', true).frames).toEqual([]);
+  });
+
+  it('are none for a Kotlin function without a body', () => {
+    expect(source('interface A { fun f(): Int; val b: Int }', true).frames).toEqual([]);
+  });
+
+  it('hold their parameters and their body, but not what lies between', () => {
+    const file = source('void f(int a) throws E { g(); }');
+    const names = [0, 3, 6, 9].map((index) => frameAt(file, index)?.name);
+    expect(names).toEqual([undefined, 'f', undefined, 'f']);
   });
 
   it('pair no bracket with a closer that nothing opened', () => {

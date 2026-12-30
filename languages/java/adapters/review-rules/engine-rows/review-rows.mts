@@ -127,5 +127,5 @@ export function reviewRows(
         .filter((line) => fieldOf(line, 'rule') !== undefined)
         .map(rowOf),
   );
-  return isUnanswered(rows) ? [] : (rows ?? []);
+  return isUnanswered(rows) || rows === undefined ? [] : rows;
 }
