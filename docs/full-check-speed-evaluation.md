@@ -67,6 +67,8 @@ The biggest savings came from work nobody needed, not from faster code.
 | Port Prettier's YAML and remaining JSON handling                   | Not worth it for about 1.2 CPU s                                                                                                                           |
 | Update jscpd from 5.0.16 to 5.5.0 while linking it                 | Ruled out. It changes findings, here from 3 to 21. The crates of 5.0.16 are linked instead                                                                 |
 | Link oxlint 1.88 into the engine                                   | Dropped. Saves about 0.1 CPU s per call for about 90 more crates and 15 MB. Version 1.98 also loses 26 and adds 102 of about 15,700 findings on other code |
+| Give structure's memory back once its engine call has ended        | Not done. The check ends about 1 s after its engine call since the structure checks became one call                                                        |
+| Lower what the small checks reserve                                | Not done. No gain measured here, and on other projects some of them use close to what they reserve                                                         |
 | Load fewer modules at start                                        | Not done. The shipped build imports the main program's 885 modules in about 0.2 s, so dropping the 250 unused ones would save about 0.05 s                 |
 | Hash the configuration in a worker                                 | Not done. The hash costs 0.1 to 0.2 s, and starting a worker takes back part of that                                                                       |
 | Make convention checks cheaper by reusing each file's code lines   | Not done. About 0.1 of the 1.1 s that convention detection takes here                                                                                      |
@@ -105,8 +107,6 @@ and languages, not only this repository.
 
 | Area        | Idea                                                                            | Evidence                                                                                             |
 | ----------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Memory      | Structure gives its memory back once its engine call has ended                  | 2.1 GB for the last 27 s, counted                                                                    |
-| Memory      | Measure what the small checks reserve on several projects                       | eight reserve 6.4 GB together, no process used more than 0.7 GB, counted here only                   |
 | Memory      | Estimates for Java, Kotlin, Rust, Go and Python checks                          | they reserve nothing today                                                                           |
 | Memory      | Less memory per type checker                                                    | 1.8 GB at its peak, counted; what fills it is unknown                                                |
 | Unused code | Index exclude patterns by their first folder                                    | the crawl is 8.2 of 22.8 G, sampled                                                                  |
