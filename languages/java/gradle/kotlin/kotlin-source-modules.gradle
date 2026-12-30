@@ -95,8 +95,8 @@ afterEvaluate {
         enabled     : { !jvmCompilations().isEmpty() },
         classpath   : jvmClasspath,
     ])
-    project.apply from: new File(shared.initScriptDir, 'kotlin/kotlin-format.gradle')
-    project.apply from: new File(shared.initScriptDir, 'kotlin/kotlin-detekt.gradle')
+    project.apply(from: new File(shared.initScriptDir, 'kotlin/kotlin-format.gradle'))
+    project.apply(from: new File(shared.initScriptDir, 'kotlin/kotlin-detekt.gradle'))
 
     tasks.register('nitpickerKotlinPsi') {
         group = 'nitpicker'
@@ -198,7 +198,7 @@ afterEvaluate {
             mainClasses: jvmCompilation('main').output.classesDirs,
             sourceRoots: jvmCompilation('main').allKotlinSourceSets.collectMany { it.kotlin.srcDirs }.findAll { it.exists() },
         ]
-        project.apply from: new File(shared.initScriptDir, 'kotlin/kotlin-multiplatform-tests.gradle')
+        project.apply(from: new File(shared.initScriptDir, 'kotlin/kotlin-multiplatform-tests.gradle'))
     }
     def applyLint = {
         if (!project.ext.has('nitpickerReportDir')) {
@@ -206,7 +206,7 @@ afterEvaluate {
         }
         project.ext.nitpickerKotlinJdkHome = kotlinJdkHome
         project.ext.nitpickerKotlinLintSpecs = jvmLintSpecs()
-        project.apply from: new File(shared.initScriptDir, 'kotlin/kotlin-lint.gradle')
+        project.apply(from: new File(shared.initScriptDir, 'kotlin/kotlin-lint.gradle'))
     }
 
     tasks.register('nitpickerJava') {

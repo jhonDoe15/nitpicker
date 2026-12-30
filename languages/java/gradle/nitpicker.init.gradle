@@ -33,10 +33,10 @@ def pitMutators = [
 // The directory of this script, where languages/java/gradle/StructureMetrics.java lives.
 def initScriptDir = buildscript.sourceFile.parentFile
 // END SH5 structure metrics
-apply from: new File(initScriptDir, 'tasks/node-calls.gradle')
+apply(from: new File(initScriptDir, 'tasks/node-calls.gradle'))
 def nodeCalls = gradle.ext.nitpickerNodeCalls
 gradle.ext.nitpickerBuildStamp = UUID.randomUUID().toString()
-apply from: new File(initScriptDir, 'tasks/tool-host.gradle')
+apply(from: new File(initScriptDir, 'tasks/tool-host.gradle'))
 def toolHost = gradle.ext.nitpickerToolHost
 
 def nitpickerArgument = { String name -> gradle.startParameter.projectProperties[name] }
@@ -269,7 +269,7 @@ def callerSources = { Project project, sourceSet ->
 }
 
 def analyzeGenerated = nitpickerArgument('nitpicker.analyzeGenerated') == 'true'
-apply from: new File(initScriptDir, 'generated/generated-roots.gradle')
+apply(from: new File(initScriptDir, 'generated/generated-roots.gradle'))
 def isGeneratedRoot = { Project project, File directory ->
     gradle.ext.nitpickerIsGeneratedRoot.call(project.projectDir, project.layout.buildDirectory.get().asFile, directory)
 }
@@ -480,10 +480,10 @@ gradle.projectsEvaluated {
 
 gradle.ext.nitpickerAffected = [argument: nitpickerArgument('nitpicker.changedFiles'), analysisRoot: analysisRoot,
     javaModules: javaModules, notAffected: [] as Set, reportBase: reportBase, relativeToRoot: relativeToRoot]
-apply from: new File(initScriptDir, 'affected/affected-projects.gradle')
-apply from: new File(initScriptDir, 'state/untracked-tasks.gradle')
+apply(from: new File(initScriptDir, 'affected/affected-projects.gradle'))
+apply(from: new File(initScriptDir, 'state/untracked-tasks.gradle'))
 gradle.ext.nitpickerReviewPlan = [argument: nitpickerArgument('nitpicker.reviewPlan'), javaModules: javaModules]
-apply from: new File(initScriptDir, 'review/review-plan.gradle')
+apply(from: new File(initScriptDir, 'review/review-plan.gradle'))
 
 gradle.projectsEvaluated {
     if (reportBase && gradle.parent == null) {
@@ -656,7 +656,7 @@ allprojects {
             moduleKey: moduleKeyOf, selected: kotlinSourceModule, buildFacts: kotlinCallerGaps,
             psiClasses: kotlinPsiClasses, runProcess: runProcess, runKotlinPsi: runKotlinPsi, repositories: projectRepositories,
             formatter: nitpickerArgument('nitpicker.kotlin.formatter'), pitContext: pitContext, mutationOff: mutationOff]
-        project.apply from: new File(initScriptDir, 'kotlin/kotlin-source-modules.gradle')
+        project.apply(from: new File(initScriptDir, 'kotlin/kotlin-source-modules.gradle'))
     }
     plugins.withId('java') {
         project.ext.nitpickerPinned = pinned
@@ -733,7 +733,7 @@ allprojects {
         def javaFormatterFlags = (nitpickerArgument('nitpicker.java.formatterFlags') ?: '').toString().split(',').findAll { it }
 
         project.ext.nitpickerPitContext = pitContext
-        project.apply from: new File(initScriptDir, 'pit/pit-task.gradle')
+        project.apply(from: new File(initScriptDir, 'pit/pit-task.gradle'))
         project.ext.nitpickerPitConfigurations(pinned)
         configurations {
             nitpickerPmd { canBeConsumed = false }
@@ -1645,9 +1645,9 @@ allprojects {
             def mutations = best.values().collect { xml(it) }.join('')
             target.text = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mutations>${mutations}</mutations>\n"
         }
-        project.apply from: new File(initScriptDir, 'pit/pit-scope.gradle')
-        project.apply from: new File(initScriptDir, 'pit/pit-process.gradle')
-        project.apply from: new File(initScriptDir, 'pit/pit-retry.gradle')
+        project.apply(from: new File(initScriptDir, 'pit/pit-scope.gradle'))
+        project.apply(from: new File(initScriptDir, 'pit/pit-process.gradle'))
+        project.apply(from: new File(initScriptDir, 'pit/pit-retry.gradle'))
         def scopedPitTargets = {
             project.ext.nitpickerScopedPitTargets(mutatedClassDirs().findAll { it.exists() },
                 outsideBuild(project, sourceSets.main.allSource).files)
@@ -1877,7 +1877,7 @@ allprojects {
 
         project.ext.nitpickerErrorProneVersions = pinned.subMap(['errorProne', 'nullAway'])
         project.ext.nitpickerReportDir = reportDir
-        project.apply from: new File(initScriptDir, 'errorprone/error-prone.gradle')
+        project.apply(from: new File(initScriptDir, 'errorprone/error-prone.gradle'))
 
         // The source roots the manifest lists and the review rules read (review/review-plan.gradle writes
         // them before the tool tasks run, so the review rules can start during the build).
@@ -2126,7 +2126,7 @@ allprojects {
         ['lint-capture.gradle', 'lint-tasks.gradle', 'cpd-task.gradle', 'dependency-tasks.gradle', 'tool-jdk.gradle',
          'analysis/effects-task.gradle', 'analysis/index-task.gradle', 'analysis/runtime-modules.gradle',
          'engine/engine-families.gradle'].each {
-            project.apply from: new File(initScriptDir, 'tasks/' + it)
+            project.apply(from: new File(initScriptDir, 'tasks/' + it))
         }
         // --- end coupling ---
 
@@ -2236,8 +2236,8 @@ allprojects {
                         def testJavaClasses = tasks.named('compileTestJava').get().destinationDirectory.get().asFile
                         analyzedClassDirs().findAll { it.exists() } + [testJavaClasses].findAll { it.exists() } + libraries
                     }])
-                project.apply from: new File(initScriptDir, 'kotlin/kotlin-format.gradle')
-                project.apply from: new File(initScriptDir, 'kotlin/kotlin-detekt.gradle')
+                project.apply(from: new File(initScriptDir, 'kotlin/kotlin-format.gradle'))
+                project.apply(from: new File(initScriptDir, 'kotlin/kotlin-detekt.gradle'))
                 def compiledKotlinFiles = { String sourceSet ->
                     def kotlinSourceSet = project.kotlin.sourceSets.findByName(sourceSet)
                     (kotlinSourceSet == null ? [] : kotlinSourceSet.kotlin.srcDirs).findAll { it.exists() }.sort()
@@ -2271,7 +2271,7 @@ allprojects {
                      }],
                 ]
                 project.ext.nitpickerKotlinJdkHome = detektJdkHome
-                project.apply from: new File(initScriptDir, 'kotlin/kotlin-lint.gradle')
+                project.apply(from: new File(initScriptDir, 'kotlin/kotlin-lint.gradle'))
 
                 // Reports a skipped tool would have written, so the Nitpicker side reads the same files for
                 // every module; and the Kotlin entries of the manifest. The Java source roots stay Java-only.
