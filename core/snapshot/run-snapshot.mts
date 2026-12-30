@@ -14,6 +14,8 @@ import { appendAll } from '../../shared/lists/lists.mts';
 import { type RunNote, runNoteEntries } from '../diff/comparison/run-notes/run-notes.mts';
 import { withEnclosingFunctions } from '../diff/reporting/enclosing/enclosing-functions.mts';
 import { typescriptRuntime } from '../languages/typescript-runtime.mts';
+import { referenceBuild } from '../../shared/reference/ahead/build-ahead.mts';
+import { sortFindings } from './sort-findings.mts';
 
 const TOOL_ERROR = 'tool-error';
 
@@ -70,10 +72,6 @@ const withPolicyFile: <Run>(
   headPolicy: object,
   run: (headPolicyFile: unknown) => Promise<Run>,
 ) => Promise<Run> = typescriptRuntime.withHeadPolicyFileAsync;
-
-function sortKey(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
 
 type HeadRunRequest = {
   readonly analyzers: readonly unknown[];
@@ -136,6 +134,7 @@ export async function runQualitySnapshot({
     execution,
   });
 
+  await referenceBuild.built();
   const toolErrors = [...entriesOf(setupErrors), ...runErrors];
   const collected = collectSnapshotFindings({
     analyzers,
@@ -202,16 +201,6 @@ function overallStatusFor({
     return TOOL_ERROR;
   }
   return enforceableFindings > 0 ? 'violations' : 'clean';
-}
-
-function sortFindings(entries: Finding[]): Finding[] {
-  return entries.sort(
-    (left, right) =>
-      sortKey(left.tool).localeCompare(sortKey(right.tool)) ||
-      sortKey(left.path).localeCompare(sortKey(right.path)) ||
-      sortKey(left.rule).localeCompare(sortKey(right.rule)) ||
-      sortKey(left['identity']).localeCompare(sortKey(right['identity'])),
-  );
 }
 
 function toSnapshotToolError(finding: Finding): Finding & { readonly snapshot: string } {

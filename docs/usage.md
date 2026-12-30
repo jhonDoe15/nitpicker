@@ -4776,7 +4776,8 @@ Findings match ESLint's with these known differences:
 - Type-aware rules see the project through TypeScript 7, so a rule such as
   `@typescript-eslint/unbound-method` can find a few cases TypeScript 6 missed.
   TypeScript 7 removed some compiler options, so oxlint gets a copy of the lint config with those
-  unset (TypeScript 7's defaults apply), `rootDir` unset, `isolatedDeclarations` off, and `types` that
+  unset (TypeScript 7's defaults apply), `rootDir` unset (with `outDir` and
+  `declarationDir` when it reaches outside the project), `isolatedDeclarations` off, and `types` that
   are not installed and options TypeScript 6 does not know left out, and `es2026` read as `esnext`.
   A config error oxlint still reports fails the analyzer; see
   [The TypeScript config cannot be read](troubleshooting.md#the-typescript-config-cannot-be-read).

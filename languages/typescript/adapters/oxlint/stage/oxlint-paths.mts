@@ -43,11 +43,26 @@ export function stageConfigOptions(
     },
     unset: [
       ...(baseUrlOf(options) === undefined ? [] : ['baseUrl']),
-      ...(options.rootDir === undefined ? [] : ['rootDir']),
+      ...unsetRoots(options, projectRoot),
       ...removedOptions(options),
     ],
     typeFiles: typeDefinitions.typeFiles,
   };
+}
+
+/**
+ * The options to unset so that no file is rejected for lying outside `rootDir`: nothing is emitted. A `rootDir` that
+ * reaches outside the project compiles sources from there, and `outDir` alone then makes TypeScript take the
+ * project's folder as the root.
+ */
+function unsetRoots(options: CompilerOptions, projectRoot: string): string[] {
+  const { rootDir } = options;
+  if (rootDir === undefined) {
+    return [];
+  }
+  return isInsideDirectory(projectRoot, rootDir)
+    ? ['rootDir']
+    : ['rootDir', 'outDir', 'declarationDir'];
 }
 
 function stagedTypeDefinitions(
