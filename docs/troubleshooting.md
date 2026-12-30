@@ -709,7 +709,8 @@ becomes `esnext` there.
 
 A tsconfig in the `extends` chain that does not exist yet, such as the one SvelteKit or Nuxt
 generates, does not stop the oxlint lint (ESLint, `"engine": "eslint"`, still stops): the rules that need no types run, and the run is reported as
-incomplete with the missing file. Generate it (`svelte-kit sync`, `nuxt prepare`) and run again.
+incomplete with the missing file. The analyzers that resolve imports or check types still
+fail on it, and say the same. Generate it (`svelte-kit sync`, `nuxt prepare`) and run again.
 
 **Fix.** Fix the config the diagnostic names. `npx tsc --noEmit -p <config>` shows the same error.
 If you set `tools.typescript.project`, the path is relative to the project root and must be a JSON
