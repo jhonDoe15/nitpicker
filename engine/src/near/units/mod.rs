@@ -81,32 +81,36 @@ impl UnitNames {
 /// Counts what the analyzer's token pattern matches: words, strings between two of the same `quotes` on one logical
 /// run, and any other character that is not white space. A quote with no closing quote is a token of its own.
 pub fn token_count(text: &str, quotes: &[char]) -> usize {
-    let characters: Vec<char> = text.chars().collect();
-    let word = |character: &char| character.is_ascii_alphanumeric() || *character == '_' || *character == '$';
+    let bytes = text.as_bytes();
+    let word = |byte: &u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$');
     let (mut count, mut index) = (0, 0);
-    while let Some(character) = characters.get(index) {
-        index = if word(character) {
-            index + characters[index..].iter().take_while(|it| word(it)).count()
-        } else if quotes.contains(character) {
-            closing_quote(&characters, index).unwrap_or(index) + 1
+    while let Some(byte) = bytes.get(index) {
+        let mut is_token = true;
+        index += if word(byte) {
+            bytes[index..].iter().take_while(|it| word(it)).count()
+        } else if quotes.contains(&char::from(*byte)) {
+            closing_quote(text, index).map_or(1, |end| end + 1 - index)
         } else {
-            index + 1
+            let character = text[index..].chars().next().expect("a character");
+            is_token = !is_space(character);
+            character.len_utf8()
         };
-        count += usize::from(word(character) || quotes.contains(character) || !is_space(*character));
+        count += usize::from(is_token);
     }
     count
 }
 
 /// Where the text that a quote opens ends, when it ends on its line.
-fn closing_quote(characters: &[char], open: usize) -> Option<usize> {
+fn closing_quote(text: &str, open: usize) -> Option<usize> {
+    let bytes = text.as_bytes();
     let mut at = open + 1;
     loop {
-        match characters.get(at)? {
-            '\\' => match characters.get(at + 1)? {
+        match bytes.get(at)? {
+            b'\\' => match text[at + 1..].chars().next()? {
                 '\n' | '\r' | '\u{2028}' | '\u{2029}' => return None,
-                _ => at += 2,
+                escaped => at += 1 + escaped.len_utf8(),
             },
-            found if *found == characters[open] => return Some(at),
+            found if *found == bytes[open] => return Some(at),
             _ => at += 1,
         }
     }
