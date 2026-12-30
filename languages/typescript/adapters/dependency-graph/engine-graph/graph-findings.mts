@@ -1,5 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { engineEnvironment } from '../../../../../shared/engine/engine-environment.config.mts';
 import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
@@ -16,7 +17,6 @@ type ReadyGraph = {
 
 type GraphProject = {
   readonly projectRoot: string;
-  /** The head policy as data, the defaults without one. */
   readonly policy?: object | undefined;
 };
 
@@ -41,7 +41,10 @@ export function graphFindings(
     const policyFile = path.join(folder, 'policy.json');
     writeFileSync(policyFile, JSON.stringify(policy));
     const project = { projectRoot, liveProjectRoot: projectRoot };
-    const checks = writeChecks(folder, project, { ...process.env, [HEAD_POLICY_ENV]: policyFile });
+    const checks = writeChecks(folder, project, {
+      ...engineEnvironment(),
+      [HEAD_POLICY_ENV]: policyFile,
+    });
     const told = parseJson(checkedCruise(cruised(graph), checks));
     return [...listOf(fieldOf(parseJson(readReport(folder, told, analyzer)), 'findings'))];
   } finally {

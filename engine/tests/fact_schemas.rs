@@ -90,11 +90,6 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
             true,
             engine(&["typescript-imports", "--files", list]),
         ),
-        (
-            "typescript-import-extract",
-            true,
-            engine(&["typescript-import-extract", "--files", list, "--extensions", ".ts,.js"]),
-        ),
     ];
     let (structure, classes) = (folder.join("structure.json"), folder.join("classes.json"));
     engine(&[
@@ -412,19 +407,17 @@ fn every_fact_command_hands_files_back_in_one_form() {
             .collect::<Vec<_>>(),
         [broken.clone()]
     );
-    for name in ["typescript-reuse", "typescript-import-extract"] {
-        let lines: Vec<serde_json::Value> = text(name)
-            .lines()
-            .map(|line| serde_json::from_str(line).expect("json"))
-            .collect();
-        assert_eq!(lines[0]["command"], name);
-        let hand_backs: Vec<serde_json::Value> = lines
-            .iter()
-            .filter(|line| !line["handBack"].is_null())
-            .map(|line| without_detail(line["handBack"].clone()))
-            .collect();
-        assert!(hand_backs.contains(&broken), "{name}: {hand_backs:?}");
-    }
+    let lines: Vec<serde_json::Value> = text("typescript-reuse")
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("json"))
+        .collect();
+    assert_eq!(lines[0]["command"], "typescript-reuse");
+    let hand_backs: Vec<serde_json::Value> = lines
+        .iter()
+        .filter(|line| !line["handBack"].is_null())
+        .map(|line| without_detail(line["handBack"].clone()))
+        .collect();
+    assert!(hand_backs.contains(&broken), "{hand_backs:?}");
     let effects = document("effects");
     let unread = effects["handBacks"].as_array().expect("handBacks");
     assert!(

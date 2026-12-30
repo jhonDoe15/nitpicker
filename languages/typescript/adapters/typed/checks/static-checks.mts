@@ -3,12 +3,7 @@ import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import type { CruiseViolation } from '../../dependency-graph/project-dependency-graph.mts';
 import { sharedReachPath as untypedSharedReachPath } from '../../../preset/architecture/strict-boundary-rules.mts';
 
-export {
-  type CruiseReport,
-  type CruiseSummary,
-  type CruiseViolation,
-  loadDependencyGraph,
-} from '../../dependency-graph/project-dependency-graph.mts';
+export type { CruiseReport } from '../../dependency-graph/project-dependency-graph.mts';
 
 type ReachDependency = NonNullable<ReachModule['dependencies']>[number];
 

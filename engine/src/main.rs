@@ -116,7 +116,6 @@ fn run(command: &str, rest: &[String]) {
         "files-with-words" => file_words::run(rest),
         "typescript-convention-evidence" => typescript::rules::convention_evidence::run(rest),
         "typescript-imports" => cli::typescript::imports(rest),
-        "typescript-import-extract" => typescript::imports::run(rest),
         "typescript-import-graph" => typescript::import_graph::run(rest),
         "typescript-import-scan" => typescript::import_scan::run(rest),
         "typescript-typed" => cli::typescript::typed(rest),

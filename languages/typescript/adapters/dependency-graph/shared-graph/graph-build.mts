@@ -108,7 +108,6 @@ function graphRun(request: GraphEntryRequest, host: GraphHost): Promise<GraphRun
   );
 }
 
-/** A graph lists its modules, and the answer for its checks only counts them. */
 function moduleCount(modules: unknown): number {
   return typeof modules === 'number' ? modules : listOf(modules).length;
 }

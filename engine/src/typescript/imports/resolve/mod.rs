@@ -7,7 +7,6 @@ mod files;
 mod modules;
 
 use serde::Deserialize;
-use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
@@ -16,29 +15,12 @@ use std::sync::Mutex;
 /// tell what enhanced-resolve does (a description file that does not parse, a name the mapping treats specially).
 type Step = Result<Option<PathBuf>, ()>;
 
-/// One tsconfig `paths` entry, with its targets already absolute, in the order tsconfig-paths tries them.
+/// One tsconfig `paths` entry as `getAbsoluteMappingEntries` of tsconfig-paths returns it: the targets are absolute,
+/// in the order they are tried.
 #[derive(Clone, Deserialize)]
 pub struct Mapping {
     pattern: String,
     paths: Vec<String>,
-}
-
-/// `[{"pattern": "...", "paths": ["/abs/..."]}]`, as `getAbsoluteMappingEntries` of tsconfig-paths returns it.
-pub(super) fn mappings(text: &str) -> Vec<Mapping> {
-    let parsed: Value = serde_json::from_str(text).expect("tsconfig path mapping JSON");
-    let entries = parsed.as_array().expect("tsconfig path mapping list");
-    entries
-        .iter()
-        .map(|entry| Mapping {
-            pattern: entry["pattern"].as_str().expect("mapping pattern").to_string(),
-            paths: entry["paths"]
-                .as_array()
-                .expect("mapping paths")
-                .iter()
-                .map(|path| path.as_str().expect("mapping path").to_string())
-                .collect(),
-        })
-        .collect()
 }
 
 pub struct Resolver {

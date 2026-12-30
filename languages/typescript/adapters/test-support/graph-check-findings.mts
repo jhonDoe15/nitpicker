@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../shared/values/readers.mts';
 import { graphFindings } from '../dependency-graph/engine-graph/graph-findings.mts';
 import { findingsOf } from '../quality-areas/typed/tooling.mts';
@@ -12,15 +13,16 @@ type Violated = { readonly summary?: unknown; readonly modules?: unknown };
 const WRITTEN_DEPENDENCY = { module: '', moduleSystem: 'es6', dynamic: false };
 
 function isInside(file: string): boolean {
-  return !file.startsWith('..') && !path.isAbsolute(file);
+  return !(file.startsWith('..') || path.isAbsolute(file));
 }
 
 function inProjectOf(files: readonly string[], use: (projectRoot: string) => Finding[]): Finding[] {
   const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-graph-project-'));
   try {
     for (const file of files.filter(isInside)) {
-      mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
-      writeFileSync(path.join(folder, file), '');
+      const full = insideFolder(folder, file, 'the file');
+      mkdirSync(path.dirname(full), { recursive: true });
+      writeFileSync(full, '');
     }
     return use(folder);
   } finally {
@@ -38,7 +40,7 @@ export function graphCheckFindings(
     source: String(fieldOf(module, 'source')),
     dependencies: listOf(fieldOf(module, 'dependencies')).map((dependency) => ({
       ...WRITTEN_DEPENDENCY,
-      ...Object(dependency),
+      ...fieldsOf(dependency),
     })),
   }));
   const violations = listOf(fieldOf(report.summary, 'violations'));

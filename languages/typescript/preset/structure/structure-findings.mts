@@ -59,7 +59,7 @@ function projectFindings(
       analyzerName,
       projectRoot,
       liveProjectRoot,
-      readsLiveProject: true,
+      liveListing: 'wanted',
       environment,
       facts: () => ({ baseline, typed }),
     },

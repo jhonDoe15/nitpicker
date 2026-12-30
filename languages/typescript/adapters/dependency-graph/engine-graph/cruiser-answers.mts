@@ -16,6 +16,8 @@ export type CruiserAnswers = {
   readonly skipped: ReadonlyMap<string, SkippedFile>;
 };
 
+const NO_DEPENDENCIES = { dependencies: [] };
+
 async function readerOf(
   settings: CliSettings,
   options: Options,
@@ -41,14 +43,6 @@ async function readerOf(
   };
 }
 
-function resolutionOf(reader: Reader, file: string, dependency: unknown): unknown {
-  try {
-    return reader.resolution(file, dependency);
-  } catch {
-    return {};
-  }
-}
-
 /** Answers what the engine asks about single files and names with dependency-cruiser, loaded at the first question. */
 export function cruiserAnswers(
   settings: CliSettings,
@@ -56,26 +50,26 @@ export function cruiserAnswers(
   cruiser: Cruiser,
 ): CruiserAnswers {
   const skipped = new Map<string, SkippedFile>();
-  let reader: Promise<Reader> | undefined;
-  function dependenciesOf(read: Reader, file: string): unknown {
+  let reader: Reader | undefined;
+  function unlessFailed(file: string, read: () => unknown, failed: object): unknown {
     try {
-      return { dependencies: read.dependencies(file) };
+      return read();
     } catch (error) {
       skipped.set(file, { file, reason: failureReason(error) });
-      return { dependencies: [] };
+      return failed;
     }
   }
   return {
     skipped,
     async answer(questions) {
-      reader ??= readerOf(settings, options, cruiser);
-      const read = await reader;
+      const read = reader ?? (await readerOf(settings, options, cruiser));
+      reader = read;
       return questions.map((question) => {
         const file = textOf(fieldOf(question, 'file'));
         const dependency = fieldOf(question, 'dependency');
         return dependency === undefined
-          ? dependenciesOf(read, file)
-          : resolutionOf(read, file, dependency);
+          ? unlessFailed(file, () => ({ dependencies: read.dependencies(file) }), NO_DEPENDENCIES)
+          : unlessFailed(file, () => read.resolution(file, dependency), {});
       });
     },
   };

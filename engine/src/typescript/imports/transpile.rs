@@ -9,12 +9,13 @@ use oxc_ast_visit::{Visit, walk};
 use oxc_semantic::Semantic;
 use oxc_span::{GetSpan, Span};
 
-/// `--transpile <comma list>`: `cjs` when the compiler writes CommonJS (a `node16`-`nodenext` module setting, for which
-/// the transpile of a `.ts` input always picks CommonJS), `verbatim` for `verbatimModuleSyntax`, `tsx` when every
-/// TypeScript source is transpiled as TSX (a `jsx` setting), `runtime=<module>` with `source=<module>` for the
-/// automatic JSX runtime: the module JSX imports its factories from, and the one `createElement` comes from, and
-/// `fields` (every source) or `mts-fields` (`.mts` and `.cts` sources) when the compiler targets ES2022 or later, and
-/// `decorators` when it targets ESNext, which leaves decorators in place.
+/// How the compiler writes a file, asked for as a comma list: `cjs` when it writes CommonJS (a `node16`-`nodenext`
+/// module setting, for which the transpile of a `.ts` input always picks CommonJS), `verbatim` for
+/// `verbatimModuleSyntax`, `tsx` when every TypeScript source is transpiled as TSX (a `jsx` setting),
+/// `runtime=<module>` with `source=<module>` for the automatic JSX runtime: the module JSX imports its factories from,
+/// and the one `createElement` comes from, and `fields` (every source) or `mts-fields` (`.mts` and `.cts` sources)
+/// when the compiler targets ES2022 or later, and `decorators` when it targets ESNext, which leaves decorators in
+/// place.
 #[derive(Default, Clone)]
 pub struct Transpile {
     pub cjs: bool,
@@ -40,13 +41,13 @@ impl Transpile {
                 None if part == "decorators" => transpile.decorators = true,
                 Some(("runtime", module)) if !module.is_empty() => runtime = Some(module.to_string()),
                 Some(("source", module)) if !module.is_empty() => source = Some(module.to_string()),
-                _ => return Err(format!("unknown --transpile part {part}")),
+                _ => return Err(format!("unknown transpile part {part}")),
             }
         }
         transpile.automatic = match (runtime, source) {
             (Some(runtime), Some(source)) => Some((runtime, source)),
             (None, None) => None,
-            _ => return Err("--transpile needs both runtime= and source=".to_string()),
+            _ => return Err("the transpile needs both runtime= and source=".to_string()),
         };
         Ok(transpile)
     }

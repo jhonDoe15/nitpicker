@@ -4,8 +4,8 @@ import { Worker } from 'node:worker_threads';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
-import { EXCLUDED_PATH_PATTERN, defaultResolvedLayout } from '../../preset/layout.mts';
-import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import { EXCLUDED_PATH_PATTERN } from '../../preset/layout.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { writeFileTree } from '../test-support/file-tree.mts';
 import { realDirectoryMaker } from '../test-support/temporary-roots.mts';
 import {
@@ -105,6 +105,12 @@ function cruiseTogether(requests: readonly ReturnType<typeof requestFor>[]): Pro
 
 function graphFolders(shared: string): string[] {
   return globSync('*/graph.json', { cwd: shared });
+}
+
+function placesOf(report: string | undefined, rule: string): string[] {
+  const found = listOf(fieldOf(parseJson(report ?? ''), 'findings'));
+  const ofRule = found.filter((finding) => fieldOf(finding, 'rule') === rule);
+  return [...new Set(ofRule.map((finding) => textOf(fieldOf(finding, 'path'))))];
 }
 
 function sources(graph: CruiseReport): string[] {
@@ -245,7 +251,12 @@ describe('loadDependencyGraph', () => {
     );
     expect(coupling).toBe(await loadGraphReport(sourceOnly, 'coupling'));
     expect(entryPoints).toBe(await loadGraphReport(sourceOnly, 'entry-points'));
-    expect(coupling).toContain('src/alpha/inner.ts');
-    expect(entryPoints).toContain('public-alternative-bypass');
+    expect(placesOf(coupling, 'module-coupling')).toEqual([
+      'src/alpha/index.ts',
+      'src/alpha/inner.ts',
+      'src/beta/beta.ts',
+      'src/beta/index.ts',
+    ]);
+    expect(placesOf(entryPoints, 'public-alternative-bypass')).toEqual(['src/beta/beta.ts']);
   });
 });
