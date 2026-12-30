@@ -15,19 +15,28 @@ fn mix(hash: u32, value: u32) -> u32 {
     (hash ^ value).wrapping_mul(PRIME)
 }
 
-pub fn token_label(node: &Node) -> String {
+/// The parts of a node's label, which are read one after the other.
+fn label_parts(node: &Node) -> [&str; 3] {
     if node.is("name") {
-        return if node.binding.as_deref() == Some("bound") {
-            "b"
-        } else {
-            "f"
-        }
-        .to_string();
+        let is_bound = node.binding.as_deref() == Some("bound");
+        return [if is_bound { "b" } else { "f" }, "", ""];
     }
     if node.is("literal") {
-        return format!("l:{}", node.literal.as_deref().unwrap_or(""));
+        return ["l:", node.literal.as_deref().unwrap_or(""), ""];
     }
-    format!("{}={}", node.kind, node.value.as_deref().unwrap_or(""))
+    [&node.kind, "=", node.value.as_deref().unwrap_or("")]
+}
+
+pub fn token_label(node: &Node) -> String {
+    label_parts(node).concat()
+}
+
+fn label_hashes(node: &Node) -> [u32; 2] {
+    let characters = label_parts(node).into_iter().flat_map(str::chars);
+    characters.fold(SEEDS, |hashes, character| {
+        let point = lone_unit(character).unwrap_or(character as u32);
+        hashes.map(|hash| mix(hash, point))
+    })
 }
 
 fn combine(start: [u32; 2], parts: &[([u32; 2], usize)]) -> [u32; 2] {
@@ -42,13 +51,7 @@ fn combine(start: [u32; 2], parts: &[([u32; 2], usize)]) -> [u32; 2] {
 
 fn hashed(node: &Node, keys: &mut HashSet<HashKey>) -> ([u32; 2], usize) {
     let children: Vec<([u32; 2], usize)> = node.children.iter().map(|child| hashed(child, keys)).collect();
-    let label = token_label(node);
-    let points: Vec<u32> = label
-        .chars()
-        .map(|character| lone_unit(character).unwrap_or(character as u32))
-        .collect();
-    let start = SEEDS.map(|seed| points.iter().fold(seed, |hash, point| mix(hash, *point)));
-    let hashes = combine(start, &children);
+    let hashes = combine(label_hashes(node), &children);
     let size = children.iter().map(|(_, size)| size).sum::<usize>() + usize::from(!node.is("none"));
     if node.category() == "statement" && size >= MIN_NODES {
         keys.insert((false, hashes[0], hashes[1]));
