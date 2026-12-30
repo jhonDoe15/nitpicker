@@ -7,10 +7,15 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 
 pub(crate) fn read_unit(file: &SourceFile, relative: &str) -> Unit {
-    let mut unit = Unit { file: relative.to_string(), ..Unit::default() };
+    let mut unit = Unit {
+        file: relative.to_string(),
+        ..Unit::default()
+    };
     for node in named_children(file.tree.root_node()) {
         let parts = children(node);
-        let name = parts.iter().find(|part| matches!(part.kind(), "identifier" | "scoped_identifier"));
+        let name = parts
+            .iter()
+            .find(|part| matches!(part.kind(), "identifier" | "scoped_identifier"));
         let Some(base) = name.map(|name| compact(file, *name)) else {
             continue;
         };
@@ -20,7 +25,12 @@ pub(crate) fn read_unit(file: &SourceFile, relative: &str) -> Unit {
                 let wildcard = parts.iter().any(|part| part.kind() == "asterisk");
                 unit.lombok |= base.starts_with("lombok.") || (wildcard && base == "lombok");
                 if parts.iter().any(|part| part.kind() == "static") {
-                    if wildcard { &mut unit.static_on_demand } else { &mut unit.static_single }.push(base);
+                    if wildcard {
+                        &mut unit.static_on_demand
+                    } else {
+                        &mut unit.static_single
+                    }
+                    .push(base);
                 } else if wildcard {
                     unit.on_demand.push(base);
                 } else {
@@ -34,13 +44,23 @@ pub(crate) fn read_unit(file: &SourceFile, relative: &str) -> Unit {
     unit
 }
 
-pub(crate) fn read_type(ast: &Ast, unit: &Unit, at: usize, tree: Id, outer: Option<&TypeInfo>, index: usize) -> TypeInfo {
+pub(crate) fn read_type(
+    ast: &Ast,
+    unit: &Unit,
+    at: usize,
+    tree: Id,
+    outer: Option<&TypeInfo>,
+    index: usize,
+) -> TypeInfo {
     let class = ast.class(tree);
     let simple = class.name.clone();
     let (qualified, fqn) = match outer {
         None if unit.pkg.is_empty() => (simple.clone(), simple.clone()),
         None => (simple.clone(), format!("{}.{simple}", unit.pkg)),
-        Some(outer) => (format!("{}.{simple}", outer.qualified), format!("{}.{simple}", outer.fqn)),
+        Some(outer) => (
+            format!("{}.{simple}", outer.qualified),
+            format!("{}.{simple}", outer.fqn),
+        ),
     };
     let mut info = TypeInfo {
         unit: at,
@@ -81,16 +101,29 @@ pub(crate) fn read_type(ast: &Ast, unit: &Unit, at: usize, tree: Id, outer: Opti
 fn read_field(ast: &Ast, info: &mut TypeInfo, node: Id, components: &mut Vec<Param>) {
     let variable = ast.variable(node);
     let constant = info.flavor == Flavor::Enum
-        && variable.init.is_some_and(|init| matches!(ast.kind(init), Kind::NewClass { .. }))
-        && variable.ty.is_some_and(|ty| text::source_text(ast, ty) == info.simple || matches!(ast.kind(ty), Kind::Identifier(name) if *name == info.simple));
+        && variable
+            .init
+            .is_some_and(|init| matches!(ast.kind(init), Kind::NewClass { .. }))
+        && variable.ty.is_some_and(|ty| {
+            text::source_text(ast, ty) == info.simple
+                || matches!(ast.kind(ty), Kind::Identifier(name) if *name == info.simple)
+        });
     if constant {
         info.cases.push(variable.name.clone());
         return;
     }
     let is_static = variable.mods.has(STATIC) || info.is_interface();
-    info.fields.push(Field { name: variable.name.clone(), node, is_static });
+    info.fields.push(Field {
+        name: variable.name.clone(),
+        node,
+        is_static,
+    });
     if info.flavor == Flavor::Record && !is_static {
-        components.push(Param { name: variable.name.clone(), ty: variable.ty, varargs: false });
+        components.push(Param {
+            name: variable.name.clone(),
+            ty: variable.ty,
+            varargs: false,
+        });
     }
 }
 
@@ -101,7 +134,11 @@ fn read_method(ast: &Ast, info: &TypeInfo, tree: Id, components: &[Param]) -> Me
         .iter()
         .map(|param| {
             let variable = ast.variable(*param);
-            Param { name: variable.name.clone(), ty: variable.ty, varargs: variable.varargs }
+            Param {
+                name: variable.name.clone(),
+                ty: variable.ty,
+                varargs: variable.varargs,
+            }
         })
         .collect();
     let bare = written.name == "<init>" && params.is_empty() && !components.is_empty();
@@ -126,5 +163,7 @@ fn delegates(ast: &Ast, body: Option<Id>) -> bool {
     let Some(Kind::Block(statements)) = body.map(|body| ast.kind(body)) else {
         return false;
     };
-    statements.first().is_some_and(|first| text::source_text(ast, *first).starts_with("this("))
+    statements
+        .first()
+        .is_some_and(|first| text::source_text(ast, *first).starts_with("this("))
 }

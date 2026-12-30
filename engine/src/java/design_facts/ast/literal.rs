@@ -32,7 +32,11 @@ pub(super) fn floating(written: &str) -> String {
         text.parse::<f64>().ok()
     };
     match value {
-        Some(value) if single => java_form(value as f32 == 0.0, f64::from(value as f32), &format!("{:e}", value as f32)),
+        Some(value) if single => java_form(
+            value as f32 == 0.0,
+            f64::from(value as f32),
+            &format!("{:e}", value as f32),
+        ),
         Some(value) => java_form(value == 0.0, value, &format!("{value:e}")),
         None => written.to_string(),
     }
@@ -74,7 +78,10 @@ fn java_form(zero: bool, value: f64, scientific: &str) -> String {
 
 /// The value of a character literal, a string literal or a text block.
 pub(super) fn quoted(written: &str) -> String {
-    if let Some(block) = written.strip_prefix("\"\"\"").and_then(|rest| rest.strip_suffix("\"\"\"")) {
+    if let Some(block) = written
+        .strip_prefix("\"\"\"")
+        .and_then(|rest| rest.strip_suffix("\"\"\""))
+    {
         return unescape(&stripped(block));
     }
     let inner = written.get(1..written.len().saturating_sub(1)).unwrap_or("");

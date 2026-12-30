@@ -155,7 +155,9 @@ describe('design findings for Java', () => {
         classification: 'tool-error',
       },
     ]);
-    expect(findings[0]?.message?.startsWith(`${FAILURE_PREFIX}DesignFacts`)).toBe(true);
+    expect(
+      findings[0]?.message?.startsWith(`${FAILURE_PREFIX}nitpicker-engine java-design-facts`),
+    ).toBe(true);
     expect(calls).toEqual([]);
   });
 

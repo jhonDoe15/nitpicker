@@ -1,4 +1,4 @@
-//! `resolve/References.java`: the methods that method references and constant tables name.
+//! The methods that method references and constant tables name.
 use super::typer::Ctx;
 use super::{FieldRef, MethodRef, Project};
 use crate::java::design_facts::ast::{Id, Kind};
@@ -6,13 +6,22 @@ use std::collections::HashSet;
 
 impl Project<'_> {
     pub(crate) fn reference(&self, tree: Id, ctx: &Ctx, arity: Option<usize>) -> Option<MethodRef> {
-        let Kind::MemberReference { qualifier, name, constructor } = self.ast.kind(tree) else {
+        let Kind::MemberReference {
+            qualifier,
+            name,
+            constructor,
+        } = self.ast.kind(tree)
+        else {
             return None;
         };
         let base = self.ast.unparen(*qualifier);
         let ty = self.qualifier(base, ctx)?;
         if *constructor {
-            return if self.types[ty].is_interface() { None } else { self.only_constructor(ty, arity) };
+            return if self.types[ty].is_interface() {
+                None
+            } else {
+                self.only_constructor(ty, arity)
+            };
         }
         let unbound = self.type_name_of(base, ctx).is_some();
         self.only_method(ty, name, arity, unbound)
@@ -66,6 +75,7 @@ impl Project<'_> {
             found.push(target);
         }
         let inside = lambdas + usize::from(matches!(self.ast.kind(tree), Kind::Lambda(..)));
-        self.ast.children(tree, &mut |child| self.named_methods(child, ctx, inside, found));
+        self.ast
+            .children(tree, &mut |child| self.named_methods(child, ctx, inside, found));
     }
 }

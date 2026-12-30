@@ -5,10 +5,10 @@ mod mutations;
 mod usage;
 mod walk;
 
-pub(super) use walk::scan;
 use super::model::MethodRef;
 use serde_json::Value;
 use std::collections::BTreeMap;
+pub(super) use walk::scan;
 
 pub(super) struct CallFact {
     pub target: MethodRef,

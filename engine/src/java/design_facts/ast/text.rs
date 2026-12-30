@@ -1,4 +1,4 @@
-//! `syntax/Names.java`: how a written type or name reads.
+//! How a written type or name reads.
 use super::{Ast, Id, Kind};
 use crate::java::structure::compact;
 
@@ -17,7 +17,10 @@ pub(crate) fn type_text(ast: &Ast, id: Id) -> String {
         Kind::ArrayType(element) => format!("{}[]", type_text(ast, *element)),
         Kind::Select(..) => match segments(ast, id) {
             Some(names) => {
-                let from = names.iter().take(names.len() - 1).position(|name| !name.starts_with(char::is_lowercase));
+                let from = names
+                    .iter()
+                    .take(names.len() - 1)
+                    .position(|name| !name.starts_with(char::is_lowercase));
                 names[from.unwrap_or(names.len() - 1)..].join(".")
             }
             None => source_text(ast, id),

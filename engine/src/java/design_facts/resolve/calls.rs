@@ -1,4 +1,4 @@
-//! `resolve/Calls.java`: the method a call or a `new` runs.
+//! The method a call or a `new` runs.
 use super::lookup::Found;
 use super::typer::Ctx;
 use super::{MethodRef, Project};
@@ -74,7 +74,10 @@ impl Project<'_> {
                 Found::None => {}
                 Found::Method(target) => {
                     let own = index == ctx.owner && !self.method(target).is_static();
-                    return Some(Resolved { target, receiver: own.then(|| "this".to_string()) });
+                    return Some(Resolved {
+                        target,
+                        receiver: own.then(|| "this".to_string()),
+                    });
                 }
             }
             current = self.types[index].outer;
@@ -85,11 +88,17 @@ impl Project<'_> {
     fn static_imported(&self, name: &str, count: usize, ctx: &Ctx) -> Option<Resolved> {
         let unit = &self.units[self.types[ctx.owner].unit];
         let suffix = format!(".{name}");
-        let single = unit.static_single.iter().filter_map(|member| member.strip_suffix(&suffix));
+        let single = unit
+            .static_single
+            .iter()
+            .filter_map(|member| member.strip_suffix(&suffix));
         let owners = single.chain(unit.static_on_demand.iter().map(String::as_str));
         let mut candidates: Vec<MethodRef> = Vec::new();
         for owner in owners {
-            let Some(found) = self.find(owner).and_then(|owner| self.find_method(owner, name, count).method()) else {
+            let Some(found) = self
+                .find(owner)
+                .and_then(|owner| self.find_method(owner, name, count).method())
+            else {
                 continue;
             };
             if self.method(found).is_static() && !candidates.contains(&found) {
@@ -119,7 +128,10 @@ impl Project<'_> {
         }
         if let Some(named) = self.type_name_of(base, ctx) {
             let target = self.find_method(named, name, count).method()?;
-            return self.method(target).is_static().then_some(Resolved { target, receiver: None });
+            return self
+                .method(target)
+                .is_static()
+                .then_some(Resolved { target, receiver: None });
         }
         let ty = self.type_of(Some(base), ctx).project()?;
         of(self.find_method(ty, name, count), self.key_of(base, ctx))

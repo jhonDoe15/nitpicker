@@ -1,12 +1,13 @@
-//! `scope/Branches.java` and `scope/Statements.java`: which arm of which condition a call sits in, and where among the
-//! statements.
+//! Which arm of which condition a call sits in, and where among the statements.
 use crate::java::design_facts::ast::{Ast, Id, Kind};
 use std::collections::{HashMap, HashSet};
 
 fn arrow_cases<'a>(ast: &'a Ast, id: Id) -> &'a [Id] {
     match ast.kind(id) {
         Kind::Switch(_, cases)
-            if cases.first().is_some_and(|case| matches!(ast.kind(*case), Kind::Case { rule: true, .. })) =>
+            if cases
+                .first()
+                .is_some_and(|case| matches!(ast.kind(*case), Kind::Case { rule: true, .. })) =>
         {
             cases
         }
@@ -40,7 +41,10 @@ impl Branches {
                 Kind::Conditional(_, yes, no) if child == *yes || child == *no => {
                     Some(if child == *yes { "then" } else { "else" }.to_string())
                 }
-                _ => arrow_cases(ast, parent).iter().position(|case| *case == child).map(|index| index.to_string()),
+                _ => arrow_cases(ast, parent)
+                    .iter()
+                    .position(|case| *case == child)
+                    .map(|index| index.to_string()),
             };
             if let Some(arm) = arm {
                 markers.push(format!("{}:{arm}", self.ordinals[&parent]));
@@ -90,7 +94,8 @@ impl Statements {
                 Kind::Empty => {}
                 kind => {
                     if let Kind::Statement(expression) = kind {
-                        self.places.insert(*expression, format!("{}:{}", self.lists, self.index));
+                        self.places
+                            .insert(*expression, format!("{}:{}", self.lists, self.index));
                     }
                     self.index += 1;
                 }

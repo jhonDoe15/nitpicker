@@ -1,4 +1,4 @@
-//! `resolve/Typer.java` and `scope/Ctx.java`: the type of an expression where it stands.
+//! The type of an expression where it stands.
 use super::{FieldRef, MethodRef, Project, Site};
 use crate::java::design_facts::ast::{Id, Kind, Literal, text};
 use crate::java::design_facts::model::Ty;
@@ -43,7 +43,11 @@ impl<'p> Ctx<'p> {
     }
 
     pub(crate) fn site(&self) -> Site<'p> {
-        Site { owner: Some(self.owner), unit: self.unit, type_vars: Some(self.type_vars) }
+        Site {
+            owner: Some(self.owner),
+            unit: self.unit,
+            type_vars: Some(self.type_vars),
+        }
     }
 
     pub(crate) fn push(&mut self) {
@@ -77,9 +81,18 @@ impl<'p> Ctx<'p> {
     fn add(&mut self, name: &str, ty: Ty, param: Option<usize>) {
         let ordinal = self.declarations.entry(name.to_string()).or_insert(0);
         *ordinal += 1;
-        let key = if *ordinal == 1 { name.to_string() } else { format!("{name}#{ordinal}") };
+        let key = if *ordinal == 1 {
+            name.to_string()
+        } else {
+            format!("{name}#{ordinal}")
+        };
         let at = self.locals.len();
-        self.locals.push(Local { key, ty, param, depth: self.class_depth });
+        self.locals.push(Local {
+            key,
+            ty,
+            param,
+            depth: self.class_depth,
+        });
         if let Some(scope) = self.scopes.last_mut() {
             scope.insert(name.to_string(), at);
         }
@@ -156,7 +169,11 @@ impl Project<'_> {
     }
 
     fn select_type(&self, base: Id, name: &str, ctx: &Ctx) -> Ty {
-        let named = if text::is_this(&self.ast, base) { None } else { self.type_name_of(base, ctx) };
+        let named = if text::is_this(&self.ast, base) {
+            None
+        } else {
+            self.type_name_of(base, ctx)
+        };
         if let Some(named) = named
             && self.types[named].cases.iter().any(|case| case == name)
         {
@@ -202,7 +219,9 @@ impl Project<'_> {
                 Some(local) => Some(local.key.clone()),
                 None => {
                     let field = self.bare_field(name, ctx.owner)?;
-                    self.chain(ctx.owner).contains(&field.owner).then(|| format!("this.{name}"))
+                    self.chain(ctx.owner)
+                        .contains(&field.owner)
+                        .then(|| format!("this.{name}"))
                 }
             },
             Kind::Select(base, name) => {
@@ -218,7 +237,11 @@ impl Project<'_> {
         let expression = self.ast.unparen(tree);
         match self.ast.kind(expression) {
             Kind::Identifier(name) => {
-                if ctx.lookup(name).is_some() { None } else { self.bare_field(name, ctx.owner) }
+                if ctx.lookup(name).is_some() {
+                    None
+                } else {
+                    self.bare_field(name, ctx.owner)
+                }
             }
             Kind::Invoke { .. } => {
                 let target = self.resolve(expression, ctx)?.target;

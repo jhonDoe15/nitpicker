@@ -1,4 +1,4 @@
-//! `facts/CallableFacts.java`: the `callables` of the facts.
+//! The `callables` of the facts.
 use crate::java::design_facts::ast::{Id, Kind, text};
 use crate::java::design_facts::model::MethodRef;
 use crate::java::design_facts::resolve::{Ctx, Project};
@@ -34,7 +34,13 @@ impl Project<'_> {
             mark(&mut entry, "variadic", param.varargs);
             params.push(Value::Object(entry));
             if ty.project().is_some_and(|ty| self.types[ty].is_asked()) {
-                body.uses.insert(index, Use { opaque: method.body(&self.ast).is_none(), ..Use::default() });
+                body.uses.insert(
+                    index,
+                    Use {
+                        opaque: method.body(&self.ast).is_none(),
+                        ..Use::default()
+                    },
+                );
             }
         }
         if let (Some(tree), Some(block)) = (method.tree, method.body(&self.ast)) {
@@ -43,7 +49,15 @@ impl Project<'_> {
         let mut map = Map::new();
         set(&mut map, "id", json!(method.id));
         set(&mut map, "file", json!(self.units[owner.unit].file));
-        set(&mut map, "name", json!(if method.is_constructor() { &owner.simple } else { &method.name }));
+        set(
+            &mut map,
+            "name",
+            json!(if method.is_constructor() {
+                &owner.simple
+            } else {
+                &method.name
+            }),
+        );
         set(&mut map, "line", json!(method.line));
         let kind = if method.is_constructor() {
             "constructor"
@@ -59,7 +73,10 @@ impl Project<'_> {
         mark(&mut map, "entry", self.entry(reference));
         mark(&mut map, "refuses", self.refuses(method.body(&self.ast)));
         set(&mut map, "params", Value::Array(params));
-        if let Some(rendered) = method.returns.and_then(|ty| self.ty_of(Some(ty), &ctx).render(&self.types)) {
+        if let Some(rendered) = method
+            .returns
+            .and_then(|ty| self.ty_of(Some(ty), &ctx).render(&self.types))
+        {
             set(&mut map, "returns", json!(rendered));
         }
         let written = method.params.iter().map(|param| param.ty).chain([method.returns]);
@@ -79,12 +96,20 @@ impl Project<'_> {
         let method = self.method(reference);
         let calls = body.calls.iter().map(|call| self.call_facts(call)).collect();
         set(map, "calls", Value::Array(calls));
-        let uses = body.uses.iter().map(|(index, one)| self.use_facts(*index, one)).collect();
+        let uses = body
+            .uses
+            .iter()
+            .map(|(index, one)| self.use_facts(*index, one))
+            .collect();
         set(map, "paramUses", Value::Array(uses));
         if !body.own_fields.is_empty() {
             set(map, "ownFields", json!(body.own_fields));
         }
-        let returned = if method.tree.is_none() { &method.accessor_field } else { &body.returns_field };
+        let returned = if method.tree.is_none() {
+            &method.accessor_field
+        } else {
+            &body.returns_field
+        };
         if let Some(field) = returned {
             set(map, "returnsField", json!(field));
         }
@@ -132,9 +157,10 @@ impl Project<'_> {
         let mut map = Map::new();
         set(&mut map, "param", json!(index));
         set(&mut map, "fields", json!(one.fields));
-        let forwards = one.forwards.iter().map(|(target, position)| {
-            json!({ "target": self.method(*target).id, "position": position })
-        });
+        let forwards = one
+            .forwards
+            .iter()
+            .map(|(target, position)| json!({ "target": self.method(*target).id, "position": position }));
         set(&mut map, "forwards", Value::Array(forwards.collect()));
         mark(&mut map, "opaque", one.opaque);
         Value::Object(map)
@@ -161,10 +187,17 @@ impl Project<'_> {
             return None;
         };
         let target = self.resolve(call, ctx)?.target;
-        let indices: Vec<i64> = arguments.iter().map(|argument| self.parameter_index(reference, *argument)).collect();
+        let indices: Vec<i64> = arguments
+            .iter()
+            .map(|argument| self.parameter_index(reference, *argument))
+            .collect();
         let chained = matches!(self.ast.kind(*select), Kind::Select(base, _)
             if matches!(self.ast.kind(self.ast.unwrap(*base)), Kind::Invoke { .. }));
-        if if indices.is_empty() { chained } else { indices.iter().all(|index| *index < 0) } {
+        if if indices.is_empty() {
+            chained
+        } else {
+            indices.iter().all(|index| *index < 0)
+        } {
             return None;
         }
         Some(json!({ "target": self.method(target).id, "arguments": indices, "returned": !void }))
@@ -175,7 +208,10 @@ impl Project<'_> {
             return -1;
         };
         let params = &self.method(reference).params;
-        params.iter().position(|param| param.name == *name).map_or(-1, |index| index as i64)
+        params
+            .iter()
+            .position(|param| param.name == *name)
+            .map_or(-1, |index| index as i64)
     }
 
     /// A body that only throws "not supported".

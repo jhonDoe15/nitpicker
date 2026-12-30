@@ -1,4 +1,4 @@
-//! `scan/Mutations.java`: which call's result is changed afterwards.
+//! Which call's result is changed afterwards.
 use super::CallFact;
 use crate::java::design_facts::ast::{Ast, Id, Kind};
 use crate::java::design_facts::facts::CREATED;
@@ -41,7 +41,9 @@ impl Mutations {
     fn collect_reassigned(&mut self, ast: &Ast, id: Id) {
         let variable = match ast.kind(id) {
             Kind::Assign(variable, _) | Kind::Compound(variable, _) => Some(*variable),
-            Kind::Unary { step: true, operand, .. } => Some(*operand),
+            Kind::Unary {
+                step: true, operand, ..
+            } => Some(*operand),
             _ => None,
         };
         if let Some(Kind::Identifier(name)) = variable.map(|variable| ast.kind(ast.unparen(variable))) {
@@ -88,7 +90,10 @@ impl Mutations {
             return;
         };
         let receiver = ast.unparen(*base);
-        if let Some(first) = arguments.first().filter(|_| self.static_mutator(project, ctx, receiver, name)) {
+        if let Some(first) = arguments
+            .first()
+            .filter(|_| self.static_mutator(project, ctx, receiver, name))
+        {
             self.attach(ast, ctx, calls, *first, name);
         } else if listed(MUTATORS, name) {
             self.mutated(project, ctx, calls, receiver, name);

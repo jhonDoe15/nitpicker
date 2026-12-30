@@ -5,14 +5,14 @@ mod lookup;
 mod references;
 mod typer;
 
+use super::ast::{Ast, Id, Kind, text};
+use super::model::{FieldRef, Method, MethodRef, TypeInfo, Unit};
 pub(super) use arity::Arity;
 pub(super) use calls::{Resolved, on_self};
 pub(super) use lookup::signature;
-pub(super) use typer::Ctx;
-use super::ast::{Ast, Id, Kind, text};
-use super::model::{FieldRef, Method, MethodRef, TypeInfo, Unit};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
+pub(super) use typer::Ctx;
 
 /// Where a name is looked up: the type it is written in, its file and the type variables in scope.
 #[derive(Clone, Copy)]
@@ -65,9 +65,16 @@ impl Project<'_> {
             return;
         }
         let class = self.ast.class(info.tree);
-        let site = Site { owner: info.outer, unit: info.unit, type_vars: None };
+        let site = Site {
+            owner: info.outer,
+            unit: info.unit,
+            type_vars: None,
+        };
         let supers = class.extends.map(|tree| (tree, true));
-        for (tree, superclass) in supers.into_iter().chain(class.implements.iter().map(|tree| (*tree, false))) {
+        for (tree, superclass) in supers
+            .into_iter()
+            .chain(class.implements.iter().map(|tree| (*tree, false)))
+        {
             if let Some(resolved) = self.resolve_tree(Some(tree), site) {
                 info.supers.borrow_mut().push(resolved);
                 if superclass {
@@ -116,7 +123,11 @@ impl Project<'_> {
             if info.type_vars.contains(name) {
                 return None;
             }
-            let member = if info.simple == name { Some(index) } else { self.member_type(index, name) };
+            let member = if info.simple == name {
+                Some(index)
+            } else {
+                self.member_type(index, name)
+            };
             if member.is_some() {
                 return member;
             }
@@ -131,13 +142,24 @@ impl Project<'_> {
         if let Some(single) = unit.single.get(name) {
             return self.find(single);
         }
-        let same = if unit.pkg.is_empty() { name.to_string() } else { format!("{}.{name}", unit.pkg) };
+        let same = if unit.pkg.is_empty() {
+            name.to_string()
+        } else {
+            format!("{}.{name}", unit.pkg)
+        };
         if self.known(&same) {
             return self.find(&same);
         }
-        let found: HashSet<usize> =
-            unit.on_demand.iter().filter_map(|base| self.find(&format!("{base}.{name}"))).collect();
-        if found.len() == 1 { found.into_iter().next() } else { None }
+        let found: HashSet<usize> = unit
+            .on_demand
+            .iter()
+            .filter_map(|base| self.find(&format!("{base}.{name}")))
+            .collect();
+        if found.len() == 1 {
+            found.into_iter().next()
+        } else {
+            None
+        }
     }
 
     fn resolve_qualified(&self, names: &[String], site: Site) -> Option<usize> {
@@ -155,7 +177,8 @@ impl Project<'_> {
     }
 
     fn walk(&self, start: usize, rest: &[String]) -> Option<usize> {
-        rest.iter().try_fold(start, |current, part| self.member_type(current, part))
+        rest.iter()
+            .try_fold(start, |current, part| self.member_type(current, part))
     }
 
     /// The type of the sources that a written type names: a generic type is its raw type; an array, a primitive or a

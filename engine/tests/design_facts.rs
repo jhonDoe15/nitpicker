@@ -1,6 +1,6 @@
 //! Runs `java-design-facts` on each design fixture of the Java adapter (`languages/java/adapters/design/fixtures`) and
-//! compares `modules` and `types` with what the JVM program `languages/java/gradle/design` writes for it
-//! (`fixtures/design-facts/<fixture>.json`, written from the expectations of the adapter's own tests). The JSON is
+//! compares `modules`, `types` and `callables` with `fixtures/design-facts/<fixture>.json`, first written by the javac-based
+//! program that the engine replaced. The JSON is
 //! compared as parsed values, so key order and spacing do not matter. The file list is what the adapter's
 //! `designSourceFiles` makes: the `.java` files under each source root but `module-info.java` and `package-info.java`,
 //! relative to the fixture and sorted by text.
@@ -12,23 +12,34 @@ const FIXTURES: &str = "../languages/java/adapters/design/fixtures";
 const SOURCE_ROOT: &str = "src/main/java";
 const SKIPPED: [&str; 2] = ["module-info.java", "package-info.java"];
 
-/// Each fixture and its source roots.
-const CASES: &[(&str, &[&str])] = &[
-    ("contract", &[SOURCE_ROOT]),
-    ("decisions", &[SOURCE_ROOT]),
-    ("entries", &[SOURCE_ROOT]),
-    ("escape", &[SOURCE_ROOT]),
-    ("forwarding", &[SOURCE_ROOT]),
-    ("hierarchy", &[SOURCE_ROOT]),
-    ("launchers", &[SOURCE_ROOT]),
-    ("lifecycle", &[SOURCE_ROOT]),
-    ("lombok", &[SOURCE_ROOT]),
-    ("member-types", &[SOURCE_ROOT]),
-    ("modules", &["app/src/main/java", "core/src/main/java"]),
-    ("mutators", &[SOURCE_ROOT]),
-    ("references", &[SOURCE_ROOT]),
-    ("resolution", &[SOURCE_ROOT]),
-    ("syntax", &[SOURCE_ROOT]),
+const CASES: &[&str] = &[
+    "adorned",
+    "bound-returns",
+    "call-targets",
+    "collaborators",
+    "constants",
+    "contract",
+    "corners",
+    "decisions",
+    "entries",
+    "escape",
+    "forwarding",
+    "hierarchy",
+    "launchers",
+    "lifecycle",
+    "lombok",
+    "member-types",
+    "method-references",
+    "modules",
+    "mutators",
+    "pass-through",
+    "questions",
+    "references",
+    "refusals",
+    "resolution",
+    "stored-state",
+    "syntax",
+    "written-types",
 ];
 
 fn engine(project: &Path, list: &Path, out: &Path) -> Output {
@@ -68,15 +79,20 @@ fn collect(folder: &Path, prefix: &str, found: &mut Vec<String>) {
 }
 
 #[test]
-fn types_and_modules_match_the_jvm_program_on_every_design_fixture() {
+fn the_facts_match_the_javac_program_on_every_design_fixture() {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURES);
     let out = scratch("design-facts");
     let mut failures = Vec::new();
-    for (name, roots) in CASES {
+    for name in CASES {
         let project = fixtures.join(name);
+        let roots: &[&str] = if *name == "modules" {
+            &["app/src/main/java", "core/src/main/java"]
+        } else {
+            &[SOURCE_ROOT]
+        };
         let mut files = Vec::new();
-        for root in *roots {
+        for root in roots {
             collect(&project.join(root), root, &mut files);
         }
         files.sort();
@@ -102,7 +118,7 @@ fn types_and_modules_match_the_jvm_program_on_every_design_fixture() {
         {
             failures.push(format!("{name}: header {header:?}"));
         }
-        for key in ["modules", "types"] {
+        for key in ["modules", "types", "callables"] {
             if got[key] != expected[key] {
                 failures.push(format!(
                     "{name} {key}:\n got      {}\n expected {}",
@@ -115,9 +131,9 @@ fn types_and_modules_match_the_jvm_program_on_every_design_fixture() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// A file the grammar rejects leaves the project to the JVM program: status 3, the reason on stderr, no facts.
+/// A file the grammar rejects ends the run: status 3, the reason on stderr, no facts.
 #[test]
-fn a_syntax_error_leaves_the_project_to_the_jvm_program() {
+fn a_syntax_error_ends_the_run_without_facts() {
     let project = scratch("design-facts-broken");
     std::fs::create_dir_all(project.join("src")).expect("folder");
     std::fs::write(project.join("src/Broken.java"), "class Broken {\n  void run( {\n}\n").expect("source");
@@ -129,5 +145,31 @@ fn a_syntax_error_leaves_the_project_to_the_jvm_program() {
     assert_eq!(run.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&run.stderr).contains("src/Broken.java: syntax error"));
     assert!(!facts.exists());
+    let _ = std::fs::remove_dir_all(project);
+}
+
+/// A `lombok.config` that is not UTF-8 is read, not taken for one that renames the getters.
+#[test]
+fn a_latin_1_lombok_config_is_read() {
+    let project = scratch("design-facts-lombok");
+    std::fs::create_dir_all(project.join("src")).expect("folder");
+    let source = "import lombok.Getter;\n@Getter class Box {\n  private int size;\n}\n";
+    std::fs::write(project.join("src/Box.java"), source).expect("source");
+    let list = project.join("files.txt");
+    std::fs::write(&list, "src/Box.java\n").expect("list");
+    let facts = project.join("facts.json");
+    for (key, getters) in [
+        ("lombok.addLombokGeneratedAnnotation", 1),
+        ("lombok.accessors.chain", 0),
+    ] {
+        let config = [b"# caf\xe9\n".as_slice(), key.as_bytes(), b" = true\n"].concat();
+        std::fs::write(project.join("lombok.config"), config).expect("config");
+        assert!(engine(&project, &list, &facts).status.success());
+        assert_eq!(
+            json(&facts)["callables"].as_array().map(Vec::len),
+            Some(getters),
+            "{key}"
+        );
+    }
     let _ = std::fs::remove_dir_all(project);
 }

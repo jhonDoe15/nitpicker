@@ -1,18 +1,54 @@
-//! `facts/Surface.java`: what of a method is seen or run from outside.
+//! What of a method is seen or run from outside.
 use super::annotation_name;
 use crate::java::design_facts::ast::{Id, Kind, PRIVATE, PUBLIC, text};
 use crate::java::design_facts::model::{Method, MethodRef};
 use crate::java::design_facts::resolve::{Project, Site};
 
 const QUIET: &[&str] = &[
-    "Override", "SuppressWarnings", "Deprecated", "SafeVarargs", "FunctionalInterface", "Nullable", "NonNull",
-    "Nonnull", "NotNull", "CheckForNull", "VisibleForTesting", "CanIgnoreReturnValue", "CheckReturnValue", "Contract",
-    "Generated", "Immutable", "ThreadSafe", "NotThreadSafe", "Beta",
+    "Override",
+    "SuppressWarnings",
+    "Deprecated",
+    "SafeVarargs",
+    "FunctionalInterface",
+    "Nullable",
+    "NonNull",
+    "Nonnull",
+    "NotNull",
+    "CheckForNull",
+    "VisibleForTesting",
+    "CanIgnoreReturnValue",
+    "CheckReturnValue",
+    "Contract",
+    "Generated",
+    "Immutable",
+    "ThreadSafe",
+    "NotThreadSafe",
+    "Beta",
 ];
 const LOMBOK: &[&str] = &[
-    "Getter", "Setter", "Data", "Value", "Builder", "ToString", "EqualsAndHashCode", "NoArgsConstructor",
-    "AllArgsConstructor", "RequiredArgsConstructor", "Slf4j", "Log", "Log4j2", "CommonsLog", "Accessors",
-    "FieldDefaults", "With", "Singular", "Cleanup", "SneakyThrows", "Synchronized", "Jacksonized", "Delegate",
+    "Getter",
+    "Setter",
+    "Data",
+    "Value",
+    "Builder",
+    "ToString",
+    "EqualsAndHashCode",
+    "NoArgsConstructor",
+    "AllArgsConstructor",
+    "RequiredArgsConstructor",
+    "Slf4j",
+    "Log",
+    "Log4j2",
+    "CommonsLog",
+    "Accessors",
+    "FieldDefaults",
+    "With",
+    "Singular",
+    "Cleanup",
+    "SneakyThrows",
+    "Synchronized",
+    "Jacksonized",
+    "Delegate",
     "Generated",
 ];
 const QUIET_PACKAGES: &[&str] = &[
@@ -39,7 +75,9 @@ pub(crate) fn is_main(project: &Project, method: &Method) -> bool {
         && method.returns_void(&project.ast)
         && match &method.params[..] {
             [] => true,
-            [only] => only.ty.is_some_and(|ty| text::type_text(&project.ast, ty) == "String[]"),
+            [only] => only
+                .ty
+                .is_some_and(|ty| text::type_text(&project.ast, ty) == "String[]"),
             _ => false,
         }
 }
@@ -92,12 +130,14 @@ impl Project<'_> {
         {
             return true;
         }
-        let object = method.is_equals()
-            || (method.params.is_empty() && matches!(method.name.as_str(), "toString" | "hashCode"));
+        let object =
+            method.is_equals() || (method.params.is_empty() && matches!(method.name.as_str(), "toString" | "hashCode"));
         if method.is_constructor() || method.is_static() || object {
             return false;
         }
-        annotations.iter().any(|annotation| annotation_name(&self.ast, *annotation) == "Override")
+        annotations
+            .iter()
+            .any(|annotation| annotation_name(&self.ast, *annotation) == "Override")
             || self.overridden(reference)
     }
 
@@ -116,7 +156,15 @@ impl Project<'_> {
         let simple = parts.last().map_or("", String::as_str);
         let info = &self.types[owner];
         let declared = [info.outer, Some(owner)].into_iter().any(|at| {
-            self.resolve_tree(Some(*name), Site { owner: at, unit: info.unit, type_vars: None }).is_some()
+            self.resolve_tree(
+                Some(*name),
+                Site {
+                    owner: at,
+                    unit: info.unit,
+                    type_vars: None,
+                },
+            )
+            .is_some()
         });
         if QUIET.contains(&simple) || declared {
             return false;
@@ -125,7 +173,11 @@ impl Project<'_> {
         if unit.lombok && (LOMBOK.contains(&parts[0].as_str()) || LOMBOK.contains(&simple)) {
             return false;
         }
-        let full = if parts.len() > 1 { Some(parts.join(".")) } else { unit.single.get(simple).cloned() };
+        let full = if parts.len() > 1 {
+            Some(parts.join("."))
+        } else {
+            unit.single.get(simple).cloned()
+        };
         full.is_none_or(|full| !QUIET_PACKAGES.iter().any(|package| full.starts_with(package)))
     }
 }

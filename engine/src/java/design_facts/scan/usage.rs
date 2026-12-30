@@ -1,4 +1,4 @@
-//! `scan/Usage.java`: which fields a method reads, and what it does with its parameters.
+//! Which fields a method reads, and what it does with its parameters.
 use super::{Body, Read, add};
 use crate::java::design_facts::ast::{Id, Kind, Operator, text};
 use crate::java::design_facts::model::{FieldRef, MethodRef, Ty};
@@ -131,11 +131,21 @@ impl Usage<'_, '_> {
             return;
         }
         let line = self.project.ast.at(self.path[at]).line;
-        let index = self.body.reads.iter().position(|(key, _)| *key == object.key).unwrap_or_else(|| {
-            let read = Read { ty: object.ty, line, fields: Vec::new(), decided: Vec::new() };
-            self.body.reads.push((object.key.clone(), read));
-            self.body.reads.len() - 1
-        });
+        let index = self
+            .body
+            .reads
+            .iter()
+            .position(|(key, _)| *key == object.key)
+            .unwrap_or_else(|| {
+                let read = Read {
+                    ty: object.ty,
+                    line,
+                    fields: Vec::new(),
+                    decided: Vec::new(),
+                };
+                self.body.reads.push((object.key.clone(), read));
+                self.body.reads.len() - 1
+            });
         let read = &mut self.body.reads[index].1;
         add(&mut read.fields, member.name.clone());
         if self.ctx.conditions > 0 && member.stored {
@@ -158,16 +168,29 @@ impl Usage<'_, '_> {
     /// The field a member access reads: the one named, or the one that the method called only returns.
     fn member_of(&self, ty: usize, name: &str, at: usize) -> Member {
         if !self.called(at) {
-            return Member { name: name.to_string(), stored: self.holds_state(ty, name, at) };
+            return Member {
+                name: name.to_string(),
+                stored: self.holds_state(ty, name, at),
+            };
         }
-        let asked = Member { name: name.to_string(), stored: false };
-        let Some(target) = self.project.resolve(self.path[at - 1], self.ctx).map(|found| found.target) else {
+        let asked = Member {
+            name: name.to_string(),
+            stored: false,
+        };
+        let Some(target) = self
+            .project
+            .resolve(self.path[at - 1], self.ctx)
+            .map(|found| found.target)
+        else {
             return asked;
         };
         match self.returned_field(target) {
             Some(stored) => {
                 let state = self.holds_state(target.owner, &stored, at - 1);
-                Member { name: stored, stored: state }
+                Member {
+                    name: stored,
+                    stored: state,
+                }
             }
             None => asked,
         }
@@ -196,7 +219,8 @@ impl Usage<'_, '_> {
         let Some(call) = parent.checked_sub(1) else {
             return false;
         };
-        name != "equals" && matches!(ast.kind(self.path[call]), Kind::Invoke { select: called, .. } if *called == select)
+        name != "equals"
+            && matches!(ast.kind(self.path[call]), Kind::Invoke { select: called, .. } if *called == select)
     }
 
     fn returned_field(&self, target: MethodRef) -> Option<String> {
@@ -229,14 +253,22 @@ impl Usage<'_, '_> {
         }
         if let Some(local) = self.ctx.local(name) {
             let Ty::Project(ty) = local.ty else { return None };
-            return Some(Object { key: local.key.clone(), ty, param: local.param });
+            return Some(Object {
+                key: local.key.clone(),
+                ty,
+                param: local.param,
+            });
         }
         self.field_value(self.project.bare_field(name, self.ctx.owner)?)
     }
 
     fn field_value(&self, field: FieldRef) -> Option<Object> {
         let ty = self.project.field_type(Some(field)).project()?;
-        Some(Object { key: format!("this.{}", self.project.field_name(field)), ty, param: None })
+        Some(Object {
+            key: format!("this.{}", self.project.field_name(field)),
+            ty,
+            param: None,
+        })
     }
 
     /// The variables that a class declared in the method may use.

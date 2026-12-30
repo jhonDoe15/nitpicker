@@ -1,8 +1,7 @@
-//! `java-design-facts --out <file> --project <dir> --files <list>`: the design facts that `DesignFacts.java` defined,
-//! from the tree-sitter tree, without a JVM. The list holds one project-relative path per line. The output is the
-//! header every engine output starts with, then `modules`, `types` and `callables`; `tests/design_facts.rs` holds it
-//! to what the JVM program wrote for the design fixtures. Exit status 3 (reason on stderr) means a file the grammar
-//! rejects.
+//! `java-design-facts --out <file> --project <dir> --files <list>`: the design facts of the modules, types and
+//! callables, from the tree-sitter tree. The list holds one project-relative path per line. The output is the header
+//! every engine output starts with, then `modules`, `types` and `callables`. Exit status 3 (reason on stderr) means
+//! a file the grammar rejects, or one the engine could not read.
 mod ast;
 mod facts;
 mod model;
@@ -19,12 +18,12 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-const LEAVE_TO_JVM: i32 = 3;
+const CANNOT_READ: i32 = 3;
 const MAX_REPORTED_ERRORS: usize = 5;
 const PASS: &str = "java-design-facts";
 
-fn leave(reason: &str) -> ! {
-    crate::engine::stop::stop(LEAVE_TO_JVM, &format!("nitpicker-engine {PASS}: {reason}"))
+fn give_up(reason: &str) -> ! {
+    crate::engine::stop::stop(CANNOT_READ, &format!("nitpicker-engine {PASS}: {reason}"))
 }
 
 pub fn run(args: &[String]) {
@@ -36,31 +35,36 @@ pub fn run(args: &[String]) {
         }
     }
     let ProjectFiles { out, project, files } = flags.required(&arguments);
-    let root =
-        std::path::absolute(&project).unwrap_or_else(|problem| leave(&format!("cannot resolve {project}: {problem}")));
+    let root = std::path::absolute(&project)
+        .unwrap_or_else(|problem| give_up(&format!("cannot resolve {project}: {problem}")));
     let names = crate::cli::args::listed_files(&files);
     let sources = all_or_leave(&names, |_, relative| source(&root.join(relative)));
     let facts = crate::engine::guard::file(PASS, "the project", || facts(&root, &names, &sources))
-        .unwrap_or_else(|reason| leave(&format!("the project: {reason}")));
+        .unwrap_or_else(|reason| give_up(&format!("the project: {reason}")));
     let output = report::facts(PASS, Vec::new(), facts);
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
 }
 
 /// Reads the types of every file, then writes what each of them and of their methods is.
 fn facts(root: &Path, names: &[String], sources: &[SourceFile]) -> Value {
+    let units = all_or_leave(names, |at, relative| {
+        crate::engine::guard::file(PASS, relative, || model::read_unit(&sources[at], relative))
+    });
     let mut project = Project {
         ast: ast::Ast::new(sources),
-        units: names.iter().zip(sources).map(|(name, source)| model::read_unit(source, name)).collect(),
+        units,
         types: Vec::new(),
         by_fqn: HashMap::new(),
         calls: RefCell::default(),
         tables: RefCell::default(),
     };
-    for unit in 0..sources.len() {
-        for tree in ast::lower_unit(&mut project.ast, unit) {
-            register(&mut project, unit, tree, None);
-        }
-    }
+    all_or_leave(names, |unit, relative| {
+        crate::engine::guard::file(PASS, relative, || {
+            for tree in ast::lower_unit(&mut project.ast, unit) {
+                register(&mut project, unit, tree, None);
+            }
+        })
+    });
     facts::prepare(&mut project, root);
     let (mut types, mut callables) = (Vec::new(), Vec::new());
     let mut starters = HashSet::new();
@@ -140,5 +144,5 @@ fn source(path: &std::path::PathBuf) -> Result<SourceFile, &'static str> {
 
 fn leave_with(errors: &[String]) -> ! {
     let shown: Vec<&str> = errors.iter().take(MAX_REPORTED_ERRORS).map(String::as_str).collect();
-    leave(&format!("could not parse the sources:\n{}", shown.join("\n")))
+    give_up(&format!("could not parse the sources:\n{}", shown.join("\n")))
 }

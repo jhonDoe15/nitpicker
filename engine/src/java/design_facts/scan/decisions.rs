@@ -1,4 +1,4 @@
-//! `scan/Decisions.java` and `syntax/YesNo.java`: the conditions that choose by the value of one subject.
+//! The conditions that choose by the value of one subject.
 use crate::java::design_facts::ast::{Flavor, Id, Kind, Literal, Operator, text};
 use crate::java::design_facts::resolve::{Ctx, Project};
 use serde_json::{Map, Value, json};
@@ -48,11 +48,23 @@ impl Decisions<'_, '_> {
         if let Some(ty) = self.project.type_of(Some(e), self.ctx).project()
             && self.project.types[ty].flavor == Flavor::Enum
         {
-            return Some(Subject { id: self.project.types[ty].id.clone(), text: compact(), enum_type: Some(ty) });
+            return Some(Subject {
+                id: self.project.types[ty].id.clone(),
+                text: compact(),
+                enum_type: Some(ty),
+            });
         }
         let field = self.project.field_ref(e, self.ctx)?;
-        let id = format!("{}.{}", self.project.types[field.owner].id, self.project.field_name(field));
-        Some(Subject { id, text: compact(), enum_type: None })
+        let id = format!(
+            "{}.{}",
+            self.project.types[field.owner].id,
+            self.project.field_name(field)
+        );
+        Some(Subject {
+            id,
+            text: compact(),
+            enum_type: None,
+        })
     }
 
     fn constant(&self, expression: Id, subject: &Subject, bare: bool) -> Option<String> {
@@ -72,7 +84,9 @@ impl Decisions<'_, '_> {
             };
         }
         match ast.kind(e) {
-            Kind::Unary { minus: true, operand, .. } => match ast.kind(*operand) {
+            Kind::Unary {
+                minus: true, operand, ..
+            } => match ast.kind(*operand) {
                 Kind::Literal(Literal::Number(value)) => Some(format!("-{value}")),
                 _ => None,
             },
@@ -86,7 +100,10 @@ impl Decisions<'_, '_> {
     fn pair(&self, subject: Id, constant: Id) -> Option<Test> {
         let subject = self.subject(subject)?;
         let constant = self.constant(constant, &subject, false)?;
-        Some(Test { subject, constants: vec![constant] })
+        Some(Test {
+            subject,
+            constants: vec![constant],
+        })
     }
 
     fn equality(&self, expression: Id) -> Option<Test> {
@@ -159,7 +176,10 @@ impl Decisions<'_, '_> {
             otherwise = *alternative;
             current = *alternative;
         }
-        let tests: Vec<Option<Test>> = elements.iter().map(|(_, condition)| self.test(*condition, consumed)).collect();
+        let tests: Vec<Option<Test>> = elements
+            .iter()
+            .map(|(_, condition)| self.test(*condition, consumed))
+            .collect();
         let mut found = Vec::new();
         let mut index = 0;
         while index < tests.len() {

@@ -1,8 +1,8 @@
 //! `model/`: what the program knows of a file, a type and its members.
 mod read;
 
-pub(super) use read::{read_type, read_unit};
 use super::ast::{Ast, Flavor, Id};
+pub(super) use read::{read_type, read_unit};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 
@@ -72,7 +72,8 @@ impl Method {
     }
 
     pub(super) fn returns_void(&self, ast: &Ast) -> bool {
-        self.returns.is_some_and(|ty| super::ast::text::source_text(ast, ty) == "void")
+        self.returns
+            .is_some_and(|ty| super::ast::text::source_text(ast, ty) == "void")
     }
 
     pub(super) fn is_varargs(&self) -> bool {
@@ -143,7 +144,7 @@ impl TypeInfo {
     }
 }
 
-/// `model/Ty.java`: a type of the sources, the text of another type, or nothing known.
+/// A type of the sources, the text of another type, or nothing known.
 #[derive(Clone, PartialEq)]
 pub(super) enum Ty {
     Unknown,

@@ -1,4 +1,4 @@
-//! `resolve/Lookup.java`: the members of a type and of its supertypes.
+//! The members of a type and of its supertypes.
 use super::{FieldRef, MethodRef, Project};
 use crate::java::design_facts::ast::text;
 use std::collections::{HashSet, VecDeque};
@@ -22,7 +22,10 @@ impl Found {
 /// The written parameter types of a method.
 pub(crate) fn signature(project: &Project, method: MethodRef) -> String {
     let params = &project.method(method).params;
-    params.iter().map(|param| param.ty.map_or_default(|ty| text::type_text(&project.ast, ty)) + ",").collect()
+    params
+        .iter()
+        .map(|param| param.ty.map_or_default(|ty| text::type_text(&project.ast, ty)) + ",")
+        .collect()
 }
 
 impl Project<'_> {
@@ -42,7 +45,9 @@ impl Project<'_> {
     }
 
     pub(crate) fn incomplete(&self, index: usize) -> bool {
-        self.chain(index).into_iter().any(|member| self.types[member].leaves_sources.get())
+        self.chain(index)
+            .into_iter()
+            .any(|member| self.types[member].leaves_sources.get())
     }
 
     pub(crate) fn field(&self, index: usize, name: &str) -> Option<FieldRef> {
@@ -76,8 +81,9 @@ impl Project<'_> {
     }
 
     pub(crate) fn find_method(&self, index: usize, name: &str, count: usize) -> Found {
-        let candidates =
-            self.members(index).filter(|method| self.named(*method, name) && self.method(*method).accepts(count));
+        let candidates = self
+            .members(index)
+            .filter(|method| self.named(*method, name) && self.method(*method).accepts(count));
         self.select(candidates.collect(), count)
     }
 
@@ -100,14 +106,18 @@ impl Project<'_> {
         if candidates.is_empty() {
             return Found::None;
         }
-        let exact: Vec<MethodRef> =
-            candidates.iter().copied().filter(|method| self.method(*method).params.len() == count).collect();
+        let exact: Vec<MethodRef> = candidates
+            .iter()
+            .copied()
+            .filter(|method| self.method(*method).params.len() == count)
+            .collect();
         let distinct = self.distinct(if exact.is_empty() { candidates } else { exact }.into_iter());
         match distinct[..] {
             [only] => Found::Method(only),
-            [first, second] => {
-                self.overriding(first, second).or_else(|| self.overriding(second, first)).map_or(Found::Ambiguous, Found::Method)
-            }
+            [first, second] => self
+                .overriding(first, second)
+                .or_else(|| self.overriding(second, first))
+                .map_or(Found::Ambiguous, Found::Method),
             _ => Found::Ambiguous,
         }
     }
@@ -115,25 +125,38 @@ impl Project<'_> {
     /// `method` when it is marked `@Override` and its type is below the type of `other`.
     fn overriding(&self, method: MethodRef, other: MethodRef) -> Option<MethodRef> {
         let tree = self.method(method).tree?;
-        let marked = self.ast.method(tree).mods.annotations.iter().any(|annotation| {
-            crate::java::design_facts::facts::annotation_name(&self.ast, *annotation) == "Override"
-        });
+        let marked =
+            self.ast.method(tree).mods.annotations.iter().any(|annotation| {
+                crate::java::design_facts::facts::annotation_name(&self.ast, *annotation) == "Override"
+            });
         (marked && self.chain(method.owner)[1..].contains(&other.owner)).then_some(method)
     }
 
     /// The one method of that name that a method reference can mean.
-    pub(crate) fn only_method(&self, index: usize, name: &str, arity: Option<usize>, unbound: bool) -> Option<MethodRef> {
+    pub(crate) fn only_method(
+        &self,
+        index: usize,
+        name: &str,
+        arity: Option<usize>,
+        unbound: bool,
+    ) -> Option<MethodRef> {
         if self.incomplete(index) {
             return None;
         }
         let fits = |method: MethodRef| {
             let method = self.method(method);
             arity.is_none_or(|arity| {
-                let expected = if unbound && !method.is_static() { arity.checked_sub(1) } else { Some(arity) };
+                let expected = if unbound && !method.is_static() {
+                    arity.checked_sub(1)
+                } else {
+                    Some(arity)
+                };
                 expected == Some(method.params.len())
             })
         };
-        let found = self.members(index).filter(|method| self.named(*method, name) && fits(*method));
+        let found = self
+            .members(index)
+            .filter(|method| self.named(*method, name) && fits(*method));
         match self.distinct(found)[..] {
             [only] => Some(only),
             _ => None,
@@ -170,15 +193,21 @@ impl Project<'_> {
     }
 
     fn matches_params(&self, declared: MethodRef, method: MethodRef) -> bool {
-        let text = |ty: Option<crate::java::design_facts::ast::Id>| ty.map_or_default(|ty| text::type_text(&self.ast, ty));
+        let text =
+            |ty: Option<crate::java::design_facts::ast::Id>| ty.map_or_default(|ty| text::type_text(&self.ast, ty));
         let own = self.method(declared);
-        own.params.iter().zip(&self.method(method).params).all(|(param, given)| {
-            let (written, given) = (text(param.ty), text(given.ty));
-            let base = written.replace("[]", "");
-            if own.type_vars.contains(&base) || self.types[declared.owner].type_vars.contains(&base) {
-                return written.get(base.len()..).is_some_and(|dimensions| given.ends_with(dimensions));
-            }
-            written.rsplit('.').next() == given.rsplit('.').next()
-        })
+        own.params
+            .iter()
+            .zip(&self.method(method).params)
+            .all(|(param, given)| {
+                let (written, given) = (text(param.ty), text(given.ty));
+                let base = written.replace("[]", "");
+                if own.type_vars.contains(&base) || self.types[declared.owner].type_vars.contains(&base) {
+                    return written
+                        .get(base.len()..)
+                        .is_some_and(|dimensions| given.ends_with(dimensions));
+                }
+                written.rsplit('.').next() == given.rsplit('.').next()
+            })
     }
 }

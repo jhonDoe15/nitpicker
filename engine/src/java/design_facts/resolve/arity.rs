@@ -1,4 +1,4 @@
-//! `resolve/Arity.java`: how many parameters the functional interface a method reference stands for takes.
+//! How many parameters the functional interface a method reference stands for takes.
 use super::signature;
 use super::typer::Ctx;
 use super::{MethodRef, Project};
@@ -16,7 +16,9 @@ const TWO: &str = "BiConsumer BiFunction BiPredicate BinaryOperator Comparator I
     ObjDoubleConsumer";
 
 fn library(name: &str) -> Option<usize> {
-    [NONE, ONE, TWO].iter().position(|names| names.split_whitespace().any(|one| one == name))
+    [NONE, ONE, TWO]
+        .iter()
+        .position(|names| names.split_whitespace().any(|one| one == name))
 }
 
 /// Where an expression stands: the nodes around it, the outermost first.
@@ -41,9 +43,7 @@ impl Arity<'_, '_> {
             Kind::Cast(ty, _) => self.of_ty(&self.project.ty_of(Some(*ty), self.ctx)),
             Kind::Assign(variable, _) => self.of_ty(&self.project.type_of(Some(*variable), self.ctx)),
             Kind::Return(_) => self.returned(at),
-            Kind::Invoke { arguments, .. } | Kind::NewClass { arguments, .. } => {
-                self.argument(parent, arguments, leaf)
-            }
+            Kind::Invoke { arguments, .. } | Kind::NewClass { arguments, .. } => self.argument(parent, arguments, leaf),
             _ => None,
         }
     }
@@ -94,6 +94,10 @@ impl Arity<'_, '_> {
                 }
             }
         }
-        if abstracts.len() == 1 { abstracts.into_values().next() } else { None }
+        if abstracts.len() == 1 {
+            abstracts.into_values().next()
+        } else {
+            None
+        }
     }
 }

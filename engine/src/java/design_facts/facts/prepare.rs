@@ -1,4 +1,4 @@
-//! `facts/Prepare.java` and `facts/Lombok.java`: the getters, accessors, design kinds and method ids.
+//! The getters, accessors, design kinds and method ids, Lombok's included.
 use crate::java::design_facts::ast::{Ast, Flavor, Id, Kind, PROTECTED, PUBLIC, text};
 use crate::java::design_facts::model::{Method, TypeInfo};
 use crate::java::design_facts::resolve::Project;
@@ -12,25 +12,36 @@ pub(crate) fn annotation_name(ast: &Ast, annotation: Id) -> String {
     let Kind::Annotation(name, _) = ast.kind(annotation) else {
         return String::new();
     };
-    text::segments(ast, *name).and_then(|mut names| names.pop()).unwrap_or_default()
+    text::segments(ast, *name)
+        .and_then(|mut names| names.pop())
+        .unwrap_or_default()
 }
 
 fn annotated(ast: &Ast, annotations: &[Id], name: &str) -> bool {
-    annotations.iter().any(|annotation| annotation_name(ast, *annotation) == name)
+    annotations
+        .iter()
+        .any(|annotation| annotation_name(ast, *annotation) == name)
 }
 
 /// The first annotation of that name, without blanks.
 fn annotation_text(ast: &Ast, annotations: &[Id], name: &str) -> String {
-    let found = annotations.iter().find(|annotation| annotation_name(ast, **annotation) == name);
+    let found = annotations
+        .iter()
+        .find(|annotation| annotation_name(ast, **annotation) == name);
     found.map_or_default(|annotation| text::source_text(ast, *annotation))
 }
 
 pub(crate) fn prepare(project: &mut Project, root: &Path) {
     let mut disabled = HashMap::new();
     for index in 0..project.types.len() {
-        let folder = root.join(&project.units[project.types[index].unit].file).parent().map(Path::to_path_buf);
+        let folder = root
+            .join(&project.units[project.types[index].unit].file)
+            .parent()
+            .map(Path::to_path_buf);
         let folder = folder.unwrap_or_else(|| root.to_path_buf());
-        let off = *disabled.entry(folder.clone()).or_insert_with(|| renames_accessors(&folder, root));
+        let off = *disabled
+            .entry(folder.clone())
+            .or_insert_with(|| renames_accessors(&folder, root));
         apply_lombok(project, index);
         if !off {
             add_getters(project, index);
@@ -85,13 +96,22 @@ fn apply_lombok(project: &mut Project, index: usize) {
 fn getter_name(field: &str, boolean: bool) -> String {
     let capitalized = || {
         let mut chars = field.chars();
-        chars.next().map_or_default(|first| first.to_uppercase().chain(chars).collect::<String>())
+        chars
+            .next()
+            .map_or_default(|first| first.to_uppercase().chain(chars).collect::<String>())
     };
     if !boolean {
         return format!("get{}", capitalized());
     }
-    let prefixed = field.len() > 2 && field.strip_prefix("is").is_some_and(|rest| rest.starts_with(char::is_uppercase));
-    if prefixed { field.to_string() } else { format!("is{}", capitalized()) }
+    let prefixed = field.len() > 2
+        && field
+            .strip_prefix("is")
+            .is_some_and(|rest| rest.starts_with(char::is_uppercase));
+    if prefixed {
+        field.to_string()
+    } else {
+        format!("is{}", capitalized())
+    }
 }
 
 fn accessor(name: String, returns: Option<Id>, field: &str, flags: u8, line: usize) -> Method {
@@ -109,7 +129,9 @@ fn accessor(name: String, returns: Option<Id>, field: &str, flags: u8, line: usi
 }
 
 fn declares_getter(info: &TypeInfo, name: &str) -> bool {
-    info.methods.iter().any(|method| method.name == name && method.params.is_empty())
+    info.methods
+        .iter()
+        .any(|method| method.name == name && method.params.is_empty())
 }
 
 fn add_getters(project: &mut Project, index: usize) {
@@ -185,7 +207,10 @@ fn design_kind(project: &Project, index: usize) -> &'static str {
         Flavor::Enum => "enum",
         Flavor::Record => "data",
         Flavor::Class => {
-            let behaves = info.methods.iter().any(|method| !method.is_constructor() && !trivial(&project.ast, method));
+            let behaves = info
+                .methods
+                .iter()
+                .any(|method| !method.is_constructor() && !trivial(&project.ast, method));
             if behaves { "class" } else { "data" }
         }
     }
@@ -245,10 +270,18 @@ fn assign_ids(project: &mut Project, index: usize) {
         .iter()
         .zip(&short)
         .map(|(method, short)| {
-            let written = if counts[short.as_str()] > 1 { id(method, true) } else { short.clone() };
+            let written = if counts[short.as_str()] > 1 {
+                id(method, true)
+            } else {
+                short.clone()
+            };
             let ordinal = seen.entry(written.clone()).or_default();
             *ordinal += 1;
-            if *ordinal == 1 { written } else { format!("{written}~{ordinal}") }
+            if *ordinal == 1 {
+                written
+            } else {
+                format!("{written}~{ordinal}")
+            }
         })
         .collect();
     for (method, id) in project.types[index].methods.iter_mut().zip(chosen) {

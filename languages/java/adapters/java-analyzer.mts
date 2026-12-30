@@ -54,7 +54,6 @@ const ENTRY_FILES = [
 const PROGRAMS_ROOT = 'languages/java/gradle';
 const PROGRAM_DIRECTORIES = [
   'languages/java/gradle/kotlin-psi',
-  'languages/java/gradle/design',
   'languages/java/gradle/host',
   'languages/java/gradle/structure',
   'languages/java/gradle/errorprone/report',

@@ -80,8 +80,8 @@ class Rack {
   }
 }
 
-class Unreadable extends int.Part {
-  String[].Part held;
+class Unreadable extends inner.Part {
+  Strings.Part held;
 
   void use() {
     held.run();
