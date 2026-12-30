@@ -3,6 +3,7 @@
 //! types, symbols and signatures have the same numbers, and an answer names the same nodes.
 mod answers;
 mod questions;
+mod signatures;
 pub mod trees;
 
 use super::nodes::NodeTable;
@@ -56,7 +57,8 @@ pub struct Direct {
     by_path: FxHashMap<String, Arc<Tree>>,
     types: FxHashMap<u64, P<Type>>,
     symbols: FxHashMap<u64, P<Symbol>>,
-    signatures: FxHashMap<u64, P<Signature>>,
+    /// Each with the handle of its declaration: many calls resolve to one signature.
+    signatures: FxHashMap<u64, (P<Signature>, Option<String>)>,
     /// Keeps the program alive. The last field, so it goes after everything that points into the program.
     _snapshot: Arc<SnapshotData>,
 }

@@ -62,11 +62,8 @@ fn is_thenable(session: &mut Session, found: Type) -> Result<bool, String> {
 
 fn returns_promise(session: &mut Session, function: Type) -> Result<bool, String> {
     for part in parts(session, function)? {
-        let signatures = session.server.signatures_of(&session.project, part.id, false)?;
-        for signature in signatures {
-            let returned: Option<Type> =
-                session.ask("getReturnTypeOfSignature", json!({ "objectId": signature.id }))?;
-            if let Some(returned) = returned
+        for signature in session.signatures_of(&part, false)?.iter() {
+            if let Some(returned) = session.return_type(signature)?
                 && returned.flags & OPEN == 0
                 && is_thenable(session, returned)?
             {
@@ -104,8 +101,10 @@ fn declared_parameter(session: &mut Session, file: &str, argument: &Argument) ->
         call = call.or(session.handle(file, Some(call_kind), argument.start, argument.end)?);
     }
     let Some(call) = call else { return Ok(None) };
-    let resolved: Option<Signature> = session.ask("getResolvedSignature", json!({ "location": call }))?;
-    let Some(declaration) = resolved.and_then(|signature| signature.declaration) else {
+    let Some(declaration) = session
+        .resolved_signature(&call)?
+        .and_then(|signature| signature.declaration)
+    else {
         return Ok(None);
     };
     let declared: Option<Signature> = session.ask("getSignatureFromDeclaration", json!({ "location": declaration }))?;

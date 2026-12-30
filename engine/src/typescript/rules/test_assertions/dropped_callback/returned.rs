@@ -102,13 +102,14 @@ fn is_plain_function(types: &mut Types, returned: &Type) -> bool {
 }
 
 /// Whether the call drops a function: `None` when it does not, otherwise the path of the declaration of the
-/// signature it resolves to (relative to the folder of the tsconfig), which the caller judges.
+/// signature it resolves to (relative to the folder of the tsconfig), which the caller judges. What the call returns
+/// comes first: few calls return a function, and the types of the arguments take the most work.
 pub fn dropped(types: &mut Types, call: Node) -> Option<Option<String>> {
-    if REGISTRATIONS.is_match(&callee_name(call)) || takes_function_returning_void(types, call) {
+    if REGISTRATIONS.is_match(&callee_name(call)) {
         return None;
     }
     let returned = types.type_of_node(kind::CALL_EXPRESSION, call.start(), call.end())?;
-    if !is_plain_function(types, &returned) {
+    if !is_plain_function(types, &returned) || takes_function_returning_void(types, call) {
         return None;
     }
     let cleanup = types

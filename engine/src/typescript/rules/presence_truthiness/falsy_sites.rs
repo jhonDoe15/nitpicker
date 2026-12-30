@@ -7,10 +7,9 @@ use crate::typescript::rules::program_index::nodes::descendants_of;
 use crate::typescript::rules::program_index::{each_file, project_sources};
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::parse_handle;
-use crate::typescript::types::server::{Signature, Symbol, Type};
+use crate::typescript::types::server::Symbol;
 use crate::typescript::types::tables::kind as k;
 use regex::Regex;
-use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 
@@ -37,12 +36,16 @@ struct Writes {
     calls: Vec<Call>,
 }
 
+/// The declarations of the parameters that some call gives a falsy literal. They follow from the program alone, so one
+/// session resolves the calls for all of them.
+struct GivenByCalls(HashSet<String>);
+
 #[derive(Default)]
 pub struct FalsySites {
     writes: Option<Arc<Writes>>,
     resolved: HashSet<String>,
     has_unnamed: bool,
-    has_calls: bool,
+    calls: Option<Arc<GivenByCalls>>,
     sites: HashSet<String>,
 }
 
@@ -186,11 +189,8 @@ impl FalsySites {
             .filter_map(|node| node.literal.as_ref())
             .filter_map(|(literal, key)| Some((literal, key.as_ref()?)))
             .collect();
-        let questions = keyed
-            .iter()
-            .map(|(literal, _)| json!({ "location": literal }))
-            .collect();
-        let contextual: Result<Vec<Option<Type>>, String> = types.session.ask_many("getContextualType", questions);
+        let literals: Vec<&str> = keyed.iter().map(|(literal, _)| literal.as_str()).collect();
+        let contextual = types.session.contextual_types(&literals);
         for ((_, key), kind) in keyed.iter().zip(types.answered(contextual)) {
             let property = kind
                 .and_then(|kind| types.non_nullable(&kind))
@@ -211,20 +211,24 @@ impl FalsySites {
         }
     }
 
-    /// `resolveCalls`: the parameters that the calls give a falsy literal.
-    fn resolve_calls(&mut self, types: &mut Types, calls: &[Call]) {
-        if std::mem::replace(&mut self.has_calls, true) {
-            return;
-        }
-        let questions = calls.iter().map(|call| json!({ "location": call.call })).collect();
-        let signatures: Result<Vec<Option<Signature>>, String> =
-            types.session.ask_many("getResolvedSignature", questions);
+    fn holds(&self, declaration: &String) -> bool {
+        let by_calls = || self.calls.as_ref().is_some_and(|calls| calls.0.contains(declaration));
+        self.sites.contains(declaration) || by_calls()
+    }
+}
+
+impl GivenByCalls {
+    /// `resolveCalls`.
+    fn of(types: &mut Types, calls: &[Call]) -> GivenByCalls {
+        let mut declarations = HashSet::new();
+        let handles: Vec<&str> = calls.iter().map(|call| call.call.as_str()).collect();
+        let signatures = types.session.resolved_signatures(&handles);
         for (call, signature) in calls.iter().zip(types.answered(signatures)) {
             let parameters = signature.map_or_default(|signature| types.parameters_of(&signature));
-            for index in &call.falsy {
-                self.record(parameters.get(*index));
-            }
+            let given = call.falsy.iter().filter_map(|index| parameters.get(*index));
+            declarations.extend(given.flat_map(|parameter| parameter.declarations.iter().cloned()));
         }
+        GivenByCalls(declarations)
     }
 }
 
@@ -249,12 +253,10 @@ pub fn is_set_to_falsy(types: &mut Types, symbol: Option<&Symbol>) -> bool {
         .iter()
         .all(|declaration| is_member_declaration(declaration))
     {
-        index.resolve_calls(types, &writes.calls);
+        let calls = index.calls.take();
+        index.calls = Some(calls.unwrap_or_else(|| types.common(0, |types| GivenByCalls::of(types, &writes.calls))));
     }
-    let found = symbol
-        .declarations
-        .iter()
-        .any(|declaration| index.sites.contains(declaration));
+    let found = symbol.declarations.iter().any(|declaration| index.holds(declaration));
     if types.refused.is_none() {
         types.put_store(index);
     }

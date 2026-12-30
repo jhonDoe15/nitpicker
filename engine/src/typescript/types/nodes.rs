@@ -1,7 +1,7 @@
 //! The compiler's tree of one file, as the API server sends it: a table of 28 bytes per node, a string table
 //! and the file text. Checks walk it the way the JavaScript checks walk the compiler's tree: children by
 //! property name, lists, token kinds. A node is its index in the table, which is also how the server names it.
-pub use super::protocol::handles::parse_handle;
+pub use super::protocol::handles::{handle_of, parse_handle};
 use super::tables::kind::{JS_DOC, JSX_TEXT, SOURCE_FILE};
 use super::tables::node_flags::REPARSED;
 use super::tables::shape::child_properties;
@@ -408,7 +408,7 @@ impl NodeTable {
     }
     /// The server's name for a node of this table, as it names declarations: `index.kind.#file.path`.
     pub fn handle(&self, index: u32, path: &str) -> String {
-        format!("{index}.{}.#{}.{path}", self.kind(index), self.file_id())
+        handle_of((index, self.kind(index)), self.file_id(), path)
     }
 }
 

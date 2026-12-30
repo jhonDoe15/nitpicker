@@ -61,11 +61,12 @@ fn text_verdict(node: Option<Node>) -> Option<Verdict> {
     is_text_argument(node).then_some(Verdict::PartialOutput)
 }
 
-fn included_value_verdict(expected: Option<Node>, of_array: bool) -> Option<Verdict> {
+/// Whether the value is an array may take reading other files, so it is asked last.
+fn included_value_verdict(expected: Option<Node>, is_of_array: impl FnOnce() -> bool) -> Option<Verdict> {
     if expected.is_some_and(|expected| expected.is("ObjectExpression")) {
         return Some(Verdict::PartialMatcher);
     }
-    if of_array { None } else { text_verdict(expected) }
+    text_verdict(expected).filter(|_| !is_of_array())
 }
 
 fn argument(call: Node<'_>, index: usize) -> Option<Node<'_>> {
@@ -79,7 +80,7 @@ fn assert_verdict<'s>(call: Node<'s>, callee: Node<'s>, is_array: &IsArray<'_, '
         return Some(Verdict::PartialOutput);
     }
     match method {
-        "include" => included_value_verdict(argument(call, 1), is_array(argument(call, 0))),
+        "include" => included_value_verdict(argument(call, 1), || is_array(argument(call, 0))),
         "match" => is_fragment_pattern(argument(call, 1)).then_some(Verdict::PartialOutput),
         _ if ASSERT_PARTIAL_OUTPUT.contains(&method) => Some(Verdict::PartialOutput),
         _ => ASSERT_PARTIAL_MATCHERS
@@ -92,7 +93,7 @@ fn chai_method_verdict<'s>(
     call: Node<'s>,
     callee: Node<'s>,
     links: &[Option<String>],
-    of_array: bool,
+    is_of_array: impl FnOnce() -> bool,
 ) -> Option<Verdict> {
     let method = property_name(Some(callee)).unwrap_or_default();
     let method = method.as_str();
@@ -101,7 +102,7 @@ fn chai_method_verdict<'s>(
         return if has("deep") {
             Some(Verdict::PartialOutput)
         } else {
-            included_value_verdict(argument(call, 0), of_array)
+            included_value_verdict(argument(call, 0), is_of_array)
         };
     }
     match method {
@@ -123,8 +124,8 @@ fn chai_verdict<'s>(call: Node<'s>, callee: Node<'s>, is_array: &IsArray<'_, 's>
     if links.iter().any(|link| link.as_deref() == Some("not")) {
         return None;
     }
-    let subject = chain.last().and_then(|root| argument(*root, 0));
-    chai_method_verdict(call, callee, &links, is_array(subject))
+    let is_of_array = || is_array(chain.last().and_then(|root| argument(*root, 0)));
+    chai_method_verdict(call, callee, &links, is_of_array)
 }
 
 /// `runnerAssertionVerdict`.

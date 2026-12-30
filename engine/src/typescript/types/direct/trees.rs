@@ -1,5 +1,5 @@
 //! The trees of the program's files in the form the rules read, made once for every session of the call.
-use crate::typescript::types::nodes::NodeTable;
+use crate::typescript::types::nodes::{NodeTable, handle_of};
 use rustc_hash::FxHashMap;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use tsrs_api_codec::NodeIndexTable;
@@ -33,8 +33,8 @@ impl Tree {
 
     /// The name of a node of this file: `index.kind.#file.path`.
     pub fn handle(&self, node: P<Node>) -> String {
-        let (index, kind) = (self.numbers().get_index(node), node.kind() as u32);
-        format!("{index}.{kind}.#{}.{}", self.id, self.file.path().as_str())
+        let place = (self.numbers().get_index(node), node.kind() as u32);
+        handle_of(place, self.id, self.file.path().as_str())
     }
 
     fn encoded(&self) -> Result<NodeTable, String> {

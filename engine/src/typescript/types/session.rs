@@ -1,5 +1,7 @@
 //! One server and one loaded project for a whole engine run. Every typed check asks through the same session,
 //! so the program is loaded once, each type is computed once, and answers that several checks need are kept.
+mod signatures;
+
 use super::ahead::likely_nodes;
 use super::compiler;
 use super::direct::{Answer, Made};
@@ -21,14 +23,12 @@ const KEPT_ANSWERS: usize = 20_000;
 /// Bytes of source file tables kept between files before they are released.
 const KEPT_TABLE_BYTES: usize = 32 << 20;
 
-const KEPT_METHODS: [&str; 7] = [
+const KEPT_METHODS: [&str; 5] = [
     "getNonNullableType",
     "typeToString",
     "getTypeFromTypeNode",
     "getAliasSymbolOfType",
     "getApparentType",
-    "getResolvedSignature",
-    "getTypePredicateOfSignature",
 ];
 
 #[derive(Serialize, Default, Clone)]
@@ -66,6 +66,7 @@ pub struct Session {
     exports: FxHashMap<u64, Rc<Vec<Rc<Symbol>>>>,
     /// By the place of the method in `KEPT_METHODS`, the form of the answer and the question.
     answers: FxHashMap<(usize, TypeId, String), Box<dyn Any>>,
+    signatures: signatures::Signatures,
     pub counts: SessionCounts,
     baseline: Baseline,
 }
@@ -218,6 +219,7 @@ impl Session {
             aliased: FxHashMap::default(),
             exports: FxHashMap::default(),
             answers: FxHashMap::default(),
+            signatures: Default::default(),
             counts: SessionCounts::default(),
             baseline,
         }
@@ -267,6 +269,7 @@ impl Session {
     /// neighbouring files mostly reach the same callees. The kept answers are forgotten when there are many.
     pub fn release_tables_but_libraries(&mut self, current: &str) {
         self.typed.release_over(KEPT_ANSWERS);
+        self.signatures.release();
         if self.answers.len() > KEPT_ANSWERS {
             self.answers.clear();
         }
@@ -357,7 +360,7 @@ impl Session {
         if let Some(known) = self.type_symbols.get(&kind.id) {
             return Ok(known.clone());
         }
-        let symbol = self.server.symbol_of_type(&self.project, kind)?.map(Rc::new);
+        let symbol = self.server.symbol_of_type(&self.project, kind, &mut self.made)?;
         self.type_symbols.insert(kind.id, symbol.clone());
         Ok(symbol)
     }
@@ -367,7 +370,7 @@ impl Session {
         if let Some(known) = self.properties.get(&key) {
             return Ok(known.clone());
         }
-        let property = self.server.property_of(&self.project, kind, name)?.map(Rc::new);
+        let property = self.server.property_of(&self.project, kind, name, &mut self.made)?;
         self.properties.insert(key, property.clone());
         Ok(property)
     }

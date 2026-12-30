@@ -10,7 +10,7 @@ use std::rc::Rc;
 impl Types {
     /// `getDeclaredTypeOfSymbol`.
     pub fn declared_type_of(&mut self, symbol: &Symbol) -> Option<Type> {
-        self.about("getDeclaredTypeOfSymbol", symbol.id, json!({ "symbol": symbol.id }))
+        self.about("getDeclaredTypeOfSymbol", symbol.id, || json!({ "symbol": symbol.id }))
     }
 
     /// `aliasTypeArguments` of a type: the arguments of the type alias it was written as.
@@ -18,14 +18,17 @@ impl Types {
         if kind.alias_symbol.is_none() {
             return Vec::new();
         }
-        let found: Option<Vec<Type>> =
-            self.about("getAliasTypeArgumentsOfType", kind.id, json!({ "objectId": kind.id }));
+        let found: Option<Vec<Type>> = self.about(
+            "getAliasTypeArgumentsOfType",
+            kind.id,
+            || json!({ "objectId": kind.id }),
+        );
         found.unwrap_or_default()
     }
 
     /// `isArrayLikeType`.
     pub fn is_array_like(&mut self, kind: &Type) -> bool {
-        self.about("isArrayLikeType", kind.id, json!({ "type": kind.id }))
+        self.about("isArrayLikeType", kind.id, || json!({ "type": kind.id }))
     }
 
     /// The parameters of a signature, kept for the run.
@@ -33,7 +36,7 @@ impl Types {
         let found: Option<Vec<Symbol>> = self.about(
             "getParametersOfSignature",
             signature.id,
-            json!({ "objectId": signature.id }),
+            || json!({ "objectId": signature.id }),
         );
         found.unwrap_or_default()
     }

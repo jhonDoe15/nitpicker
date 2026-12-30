@@ -1,6 +1,6 @@
 //! The pieces a template, a concatenation or a string method puts together, and whether the text they make reads as
 //! SQL for the sink it goes to.
-use super::inert::{Piece, classify};
+use super::inert::{Piece, piece_of};
 use super::sinks::Sink;
 use super::text::{DYNAMIC, is_fragment_before_value, is_loose_statement, is_strong_statement, is_value_position};
 use crate::typescript::rules::security_values::{member_name, unwrapped};
@@ -22,7 +22,7 @@ fn template_pieces<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Vec<Piece<'s>
             node: None,
         });
         if let Some(value) = expressions.get(index) {
-            pieces.push(classify(scopes, Some(*value)));
+            pieces.push(piece_of(scopes, Some(*value)));
         }
     }
     pieces
@@ -37,11 +37,11 @@ fn concat_pieces<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Vec<Piec
     let has_text = leaves
         .iter()
         .any(|leaf| string_value(Some(*leaf)).is_some() || leaf.is("TemplateLiteral"));
-    has_text.then(|| leaves.into_iter().map(|leaf| classify(scopes, Some(leaf))).collect())
+    has_text.then(|| leaves.into_iter().map(|leaf| piece_of(scopes, Some(leaf))).collect())
 }
 
 fn classified<'s>(scopes: &Scopes<'_, 's>, parts: impl IntoIterator<Item = Option<Node<'s>>>) -> Vec<Piece<'s>> {
-    parts.into_iter().map(|part| classify(scopes, part)).collect()
+    parts.into_iter().map(|part| piece_of(scopes, part)).collect()
 }
 
 fn method_pieces<'s>(
@@ -134,7 +134,8 @@ fn sink_test(sink: Sink, text: &str, prefixes: &[(String, String)]) -> bool {
     }
 }
 
-/// `looksLikeSql`: the text starts like a statement or a clause, or reads as SQL for its sink.
+/// `looksLikeSql`: the text starts like a statement or a clause, or reads as SQL for its sink. Inert text and a runtime
+/// value read the same, and a runtime value more only makes more texts pass.
 pub fn looks_like_sql(pieces: &[Piece], sink: impl FnOnce() -> Option<Sink>) -> bool {
     let text: String = pieces.iter().map(piece_text).collect();
     is_strong_statement(&text) || sink().is_some_and(|sink| sink_test(sink, &text, &runtime_prefixes(pieces)))

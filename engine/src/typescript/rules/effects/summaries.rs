@@ -12,15 +12,31 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::kind as k;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 const MAX_HOPS: usize = 3;
+
+/// The effects of functions by the function's handle and the calls left to follow.
+type Known = HashMap<(String, usize), Arc<Effects>>;
+
+/// The summaries of all sessions, by the listing of test sources they rest on. A summary names functions and labels
+/// but no type, and follows from the program alone.
+#[derive(Default)]
+struct Shared(Mutex<HashMap<Option<String>, Known>>);
+
+impl Shared {
+    fn known(&self) -> MutexGuard<'_, HashMap<Option<String>, Known>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
 
 #[derive(Default)]
 pub struct State {
     implementations: Implementations,
     tests: Option<Rc<TestSources>>,
     descriptors: HashMap<String, Rc<Vec<Resolved>>>,
-    summaries: HashMap<(String, usize), Rc<Effects>>,
+    summaries: Known,
+    shared: Option<Arc<Shared>>,
     calls: HashMap<String, Rc<Effects>>,
 }
 
@@ -81,6 +97,7 @@ impl State {
         State {
             implementations: self.implementations,
             tests: self.tests,
+            shared: self.shared,
             ..State::default()
         }
     }
@@ -111,9 +128,9 @@ impl State {
             return effects.clone();
         }
         let targets = descriptor.targets.clone().unwrap_or_default();
-        let summaries: Vec<Rc<Effects>> = targets
+        let summaries: Vec<Arc<Effects>> = targets
             .iter()
-            .map(|target| budget.map_or_else(|| Rc::new(Vec::new()), |budget| self.summary(types, target, budget)))
+            .map(|target| budget.map_or_else(|| Arc::new(Vec::new()), |budget| self.summary(types, target, budget)))
             .collect();
         let Some((first, others)) = summaries.split_first() else {
             return Vec::new();
@@ -126,10 +143,19 @@ impl State {
         prefixed(&descriptor.view.label, &common)
     }
 
-    fn summary(&mut self, types: &mut Types, function: &str, budget: usize) -> Rc<Effects> {
+    fn summary(&mut self, types: &mut Types, function: &str, budget: usize) -> Arc<Effects> {
         let key = (function.to_string(), budget);
         if let Some(known) = self.summaries.get(&key) {
-            return Rc::clone(known);
+            return Arc::clone(known);
+        }
+        let shared = self.shared.take();
+        let shared = shared.unwrap_or_else(|| types.common(0, |_| Shared::default()));
+        self.shared = Some(Arc::clone(&shared));
+        let listing = self.tests.as_ref().and_then(|tests| tests.path.clone());
+        let known = shared.known().get(&listing).and_then(|known| known.get(&key).cloned());
+        if let Some(known) = known {
+            self.summaries.insert(key, Arc::clone(&known));
+            return known;
         }
         let mut effects: Effects = if budget == 0 {
             Vec::new()
@@ -147,8 +173,12 @@ impl State {
                 }
             }
         }
-        let effects = Rc::new(effects);
-        self.summaries.insert(key, Rc::clone(&effects));
+        let effects = Arc::new(effects);
+        self.summaries.insert(key.clone(), Arc::clone(&effects));
+        if types.refused.is_none() {
+            let mut shared = shared.known();
+            shared.entry(listing).or_default().insert(key, Arc::clone(&effects));
+        }
         effects
     }
 

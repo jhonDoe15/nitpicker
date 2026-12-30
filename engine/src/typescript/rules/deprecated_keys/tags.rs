@@ -13,7 +13,7 @@ struct Tag {
 }
 
 fn has_tag(types: &mut Types, symbol: &Symbol) -> bool {
-    let tags: Option<Vec<Tag>> = types.about("getJsDocTags", symbol.id, json!({ "symbol": symbol.id }));
+    let tags: Option<Vec<Tag>> = types.about("getJsDocTags", symbol.id, || json!({ "symbol": symbol.id }));
     tags.unwrap_or_default().iter().any(|tag| tag.name == "deprecated")
 }
 

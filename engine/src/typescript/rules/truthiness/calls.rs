@@ -6,10 +6,8 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::static_value::static_string;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
-use crate::typescript::types::server::Type;
+use crate::typescript::types::server::{Predicate, Type};
 use crate::typescript::types::tables::kind;
-use serde::Deserialize;
-use serde_json::json;
 use std::borrow::Cow;
 
 const PREDICATE_METHODS: &[&str] = &[
@@ -23,15 +21,6 @@ const PREDICATE_METHODS: &[&str] = &[
 ];
 const ASSERTS_IDENTIFIER: u32 = 3;
 
-#[derive(Deserialize, Default, Clone)]
-struct Predicate {
-    kind: u32,
-    #[serde(default, rename = "parameterIndex")]
-    parameter_index: Option<i64>,
-    #[serde(default, rename = "type")]
-    kind_type: Option<serde_json::Value>,
-}
-
 fn checkable_arguments(call: Node) -> Vec<Node> {
     call.nodes("arguments")
         .into_iter()
@@ -41,12 +30,8 @@ fn checkable_arguments(call: Node) -> Vec<Node> {
 
 fn type_predicate(types: &mut Types, call: Node) -> Option<Predicate> {
     let handle = types.handle_at(Some(kind::CALL_EXPRESSION), call.start(), call.end())?;
-    let signature: Result<Option<crate::typescript::types::server::Signature>, String> =
-        types.session.ask("getResolvedSignature", json!({ "location": handle }));
-    let signature = types.answered(signature)?;
-    let found: Result<Option<Predicate>, String> = types
-        .session
-        .ask("getTypePredicateOfSignature", json!({ "signature": signature.id }));
+    let signature = types.resolved_signature(&handle)?;
+    let found = types.session.predicate(&signature);
     types.answered(found)
 }
 
@@ -57,7 +42,7 @@ pub fn asserted_argument<'v>(types: &mut Types, call: Node<'v>) -> Option<Node<'
         return None;
     }
     let predicate = type_predicate(types, call)?;
-    if predicate.kind != ASSERTS_IDENTIFIER || predicate.kind_type.as_ref().is_some_and(|found| !found.is_null()) {
+    if predicate.kind != ASSERTS_IDENTIFIER || predicate.has_type {
         return None;
     }
     let index = predicate.parameter_index?;

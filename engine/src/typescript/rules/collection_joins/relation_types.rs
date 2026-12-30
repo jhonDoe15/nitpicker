@@ -4,9 +4,8 @@
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::parse_handle;
-use crate::typescript::types::server::{Signature, Symbol, Type};
+use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::{kind, type_flags};
-use serde_json::json;
 
 const COLLECTIONS: [&str; 2] = ["Collection", "LoadedCollection"];
 const WRAPPERS: [&str; 5] = ["Ref", "Reference", "IdentifiedReference", "LoadedReference", "Promise"];
@@ -197,13 +196,8 @@ pub fn type_argument_of(types: &mut Types, call: Node) -> Option<Type> {
 /// `instanceOf`: what the first construct signature of the node's type returns.
 pub fn instance_of(types: &mut Types, node: Node) -> Option<Type> {
     let found = type_of_node(types, node)?;
-    let signatures: Option<Vec<Signature>> = types.about(
-        "getSignaturesOfType:construct-list",
-        found.id,
-        json!({ "type": found.id, "kind": 1 }),
-    );
-    let signature = signatures.unwrap_or_default().into_iter().next()?;
-    types.return_type(&signature)
+    let signatures = types.signatures_of(&found, true);
+    types.return_type(signatures.first()?)
 }
 
 fn inner_list(types: &mut Types, plain: &Type) -> Option<Type> {

@@ -3,7 +3,6 @@
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::parse_handle;
 use crate::typescript::types::server::Type;
-use serde_json::json;
 
 /// `path.relative(from, to)` for absolute paths with forward slashes.
 fn relative(from: &str, to: &str) -> String {
@@ -27,8 +26,8 @@ impl Types {
 
     /// The same for a node of any file of the program, by its handle.
     pub fn contextual_type_at(&mut self, handle: &str) -> Option<Type> {
-        let found: Result<Option<Type>, String> = self.session.ask("getContextualType", json!({ "location": handle }));
-        self.answered(found)
+        let found = self.session.contextual_types(&[handle]);
+        self.answered(found).pop().flatten()
     }
 
     /// The file of a declaration, relative to the folder of the project's tsconfig.
