@@ -27,6 +27,7 @@ const PREPACK = `node ${EMIT} && node scripts/reference/gen-rules.mjs --data && 
 
 const TEST_ONLY_PATH =
   /(?:^|\/)(?:fixtures|test-support|__tests__|__pycache__)\/|\.test\.m[jt]s$|_test\.go$|\.pyc$/u;
+const TEST_DATA_PATH = /^shared\/(?:.+-cases|exceptions\/engine\/rule-tools)\.json$/u;
 const GENERATOR_ONLY_PATH = new RegExp(
   [
     '^core/reference/',
@@ -51,29 +52,32 @@ const REPOSITORY_CHECK_PATH = new RegExp(
 );
 
 function isNotShipped(relative: string): boolean {
-  return [TEST_ONLY_PATH, GENERATOR_ONLY_PATH, REPOSITORY_CHECK_PATH].some((pattern) =>
-    pattern.test(relative),
+  return [TEST_ONLY_PATH, TEST_DATA_PATH, GENERATOR_ONLY_PATH, REPOSITORY_CHECK_PATH].some(
+    (pattern) => pattern.test(relative),
   );
 }
 
-function sourceFiles(directory: string): string[] {
-  return readdirSync(path.join(PACKAGE_ROOT, directory), {
+function sourceFiles(root: string, directory: string): string[] {
+  return readdirSync(path.join(root, directory), {
     withFileTypes: true,
   }).flatMap((entry) => {
     const relative = `${directory}/${entry.name}`;
     if (isNotShipped(`${relative}${entry.isDirectory() ? '/' : ''}`)) return [];
     if (entry.isDirectory()) {
-      return sourceFiles(relative);
+      return sourceFiles(root, relative);
     }
-    if (entry.name === 'README.md') return [];
-    return statSync(path.join(PACKAGE_ROOT, relative)).isFile()
+    const source = path.join(root, relative.replace(/\.mjs$/u, '.mts'));
+    const emitted = relative.endsWith('.mjs') && existsSync(source);
+    if (entry.name === 'README.md' || emitted) return [];
+    return statSync(path.join(root, relative)).isFile()
       ? [relative.replace(/\.mts$/u, '.mjs')]
       : [];
   });
 }
 
-function assertRuntimeFiles(files: ReadonlySet<string>): void {
-  const expected = ['package.json', ...['core', 'shared', 'languages'].flatMap(sourceFiles)];
+function assertRuntimeFiles(root: string, files: ReadonlySet<string>): void {
+  const folders = ['core', 'shared', 'languages'];
+  const expected = ['package.json', ...folders.flatMap((folder) => sourceFiles(root, folder))];
   expect(
     expected.filter((relative) => !files.has(relative)),
     'missing runtime file',
@@ -188,10 +192,10 @@ describe('npm package contents', () => {
   it('fails when a runtime file is omitted from files', () => {
     const files = new Set(['package.json']);
     expect(() => {
-      assertRuntimeFiles(files);
+      assertRuntimeFiles(packedCopy(), files);
     }).toThrow('missing runtime file');
   });
-  it('classifies test-only paths, Go test files, generator-only reference sources and Python bytecode by folder and file name', () => {
+  it('classifies test-only paths, test data, Go test files, generator-only reference sources and Python bytecode by folder and file name', () => {
     expect(
       [
         'core/cli.mjs',
@@ -214,6 +218,9 @@ describe('npm package contents', () => {
         'languages/java/reference/kotlin/detekt-default-rules.json',
         'languages/go/inspect/inspect_test.go',
         'languages/go/inspect/body.go',
+        'shared/paths/glob-cases.json',
+        'shared/exceptions/engine/rule-tools.json',
+        'shared/unused-api/unused-api.json',
       ].filter(isNotShipped),
     ).toEqual([
       'core/cli.test.mjs',
@@ -231,10 +238,12 @@ describe('npm package contents', () => {
       'languages/python/ruff/ruff-rules.json',
       'languages/java/reference/kotlin/detekt-default-rules.json',
       'languages/go/inspect/inspect_test.go',
+      'shared/paths/glob-cases.json',
+      'shared/exceptions/engine/rule-tools.json',
     ]);
   });
   it('ships the complete runtime tree without tests, fixtures, test support, bytecode or the lockfile', () => {
-    assertRuntimeFiles(packedFiles);
+    assertRuntimeFiles(packedCopy(), packedFiles);
     expect(packedFiles.has('core/bin.mjs')).toBe(true);
     expect(packedFiles.has('shared/logic/sync/decide-sync.mjs')).toBe(true);
     expect([...packedFiles].filter((file) => file.endsWith('.mts'))).toEqual([]);
