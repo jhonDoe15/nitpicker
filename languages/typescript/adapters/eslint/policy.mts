@@ -18,8 +18,6 @@ type PolicyInstall = {
   readonly policyFiles: readonly string[];
   readonly policyRoot: string;
   readonly projectRoot: string;
-  readonly projectRootFiles: boolean;
-  readonly environment?: Readonly<Record<string, string | undefined>>;
 };
 
 export function linkDependencies({
@@ -81,8 +79,6 @@ export function installPolicyFiles({
   policyFiles,
   policyRoot,
   projectRoot,
-  projectRootFiles,
-  environment,
 }: PolicyInstall): LinkedPolicyFile[] {
   const installedFiles: LinkedPolicyFile[] = [];
   const layout = readLayout();
@@ -94,10 +90,7 @@ export function installPolicyFiles({
         relativePath,
         '--policy-file',
       ).canonicalPath;
-      const transform = layoutTransformFor(relativePath, layout, {
-        projectRootFiles,
-        ...(environment === undefined ? {} : { environment }),
-      });
+      const transform = layoutTransformFor(relativePath, layout);
       installedFiles.push(
         linkPolicyFile(
           sourcePath,
