@@ -18,7 +18,7 @@ static TEST_PATH: LazyLock<Regex> = LazyLock::new(|| {
 /// The listing at `path`, read on the first question: most files ask none.
 #[derive(Default)]
 pub struct TestSources {
-    path: Option<String>,
+    pub path: Option<String>,
     listing: OnceCell<Option<Listing>>,
 }
 
