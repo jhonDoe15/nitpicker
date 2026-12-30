@@ -71,7 +71,6 @@ function callLimitMs(
   return queued && timeoutMs !== undefined ? Math.max(timeoutMs, QUEUED_CALL_LIMIT_MS) : timeoutMs;
 }
 
-/** What has a lint call answer the lint of a check that it carries too. It comes after the call's own arguments. */
 async function besideArguments({ takeBeside }: EnginePass): Promise<readonly string[]> {
   const asked = await takeBeside?.();
   return asked === undefined ? [] : ['--beside', ...asked];

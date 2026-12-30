@@ -13,6 +13,8 @@ const TEXTS: [(&str, &str); 4] = [
     ("off.ts", "export const off = (turns: number) => turns * 99;\n"),
 ];
 
+const BAN: &str = r#"no-null.bans=[["null-literal","none"]]"#;
+
 fn listed(root: &Path, named: &[&str], settings: &[&str]) -> Vec<Listed> {
     let listed = |name: &&str| Listed {
         path: root.join(name).to_string_lossy().into_owned(),
@@ -39,7 +41,7 @@ fn a_second_lint_gets_the_answer_of_a_call_of_its_own() {
 
     ask(wanted(), &names).expect("a second lint");
     let main = lint_files(
-        &listed(&root, &["both.ts", "broken.ts", "off.ts"], &[]),
+        &listed(&root, &["both.ts", "broken.ts", "off.ts"], &[BAN]),
         &selected(Some(&["no-null".to_string()])),
         None,
     );

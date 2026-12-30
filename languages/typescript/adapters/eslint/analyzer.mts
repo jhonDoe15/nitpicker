@@ -4,7 +4,7 @@ import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts
 
 import { CODING_STANDARDS } from '../../preset/checks/constants.mts';
 import { CARRIED_VARIABLE } from '../../preset/eslint-config/production/carried-variable.mts';
-import { STANDARDS_OPTION } from './carried/beside-lint.mts';
+import { STANDARDS_OPTION } from './carried/standards/beside-lint.mts';
 
 const runnerPath = checkoutModulePath(
   path.join(fileURLToPath(new URL('../', import.meta.url)), 'eslint-runner.mjs'),

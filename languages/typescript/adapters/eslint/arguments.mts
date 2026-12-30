@@ -1,6 +1,6 @@
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { realpathSync, statSync } from 'node:fs';
-import { STANDARDS_OPTION } from './carried/beside-lint.mts';
+import { STANDARDS_OPTION } from './carried/standards/beside-lint.mts';
 import { normalizedRelativePath, assertContainedPath } from './paths.mts';
 import {
   validatedWorktreeRoot as validatedSnapshotRoot,

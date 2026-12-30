@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type LintMessage, type LintResult, lintPolicy } from './lint/policy-lint.mts';
 import { type Allowance, type Signal, standardsExit } from './verdict/standards-verdict.mts';
-import type { BesideLint } from '../../adapters/eslint/carried/beside-lint.mts';
+import type { BesideLint } from '../../adapters/eslint/carried/standards/beside-lint.mts';
 import { engineTrace } from '../../../../shared/engine/engine-rows.mts';
 import { withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { analyzePublicContractUsage } from '../architecture/public-contract-usage.mts';

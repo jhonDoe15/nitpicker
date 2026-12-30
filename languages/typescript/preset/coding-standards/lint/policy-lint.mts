@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { Trace } from '../../../../../shared/engine/engine-rows.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
-import type { BesideLint } from '../../../adapters/eslint/carried/beside-lint.mts';
+import type { BesideLint } from '../../../adapters/eslint/carried/standards/beside-lint.mts';
 import { standardsPlan } from '../../../adapters/oxlint/plan/engine-plan.mts';
 import type {
   LintMessage,

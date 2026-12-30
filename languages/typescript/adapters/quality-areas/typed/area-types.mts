@@ -1,4 +1,4 @@
-import type { BesideLint } from '../../eslint/carried/beside-lint.mts';
+import type { BesideLint } from '../../eslint/carried/standards/beside-lint.mts';
 import type { Finding } from '../../static-checks/shared.mts';
 
 export type QualityAreaOptions = {

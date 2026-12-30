@@ -5,7 +5,7 @@ import {
   trackTemporaryPath,
   untrackTemporaryPath,
 } from '../../../../core/tooling/temporary-files.mts';
-import type { TakeBeside } from '../eslint/carried/beside-lint.mts';
+import type { TakeBeside } from '../eslint/carried/standards/beside-lint.mts';
 import type { LintEngineOptions, RunEslintCli } from '../lint-engine/typed/tools.mts';
 import type { LintResult, OxlintPlan } from './plan/oxlint-shapes.mts';
 import { finishedPlan, type StartedPlan, startedPlan } from './plan/planned-lint.mts';

@@ -55,6 +55,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Build the rule reference's ESLint inventory in one child process                                             | a cold build 11 to 7 CPU s, same files; wall time unchanged; fresh clones and CI only                          |
 | Start building the rule reference when an `--all` run starts (#7159)                                         | about 4.6 s of a 49 s quick full check, 5 alternating pairs on 4 cores; fresh clones and CI only               |
 | Let git write the checkout with four workers                                                                 | full run 42.3 to 40.7 s on 4 cores, four runs each, no earlier checkout, same findings                         |
+| Answer the coding-standards check in the lint's engine call (#7146)                                          | about 4 CPU s of 127 and 1 s wall of 34 on 4 cores, 6 alternating pairs, same findings                         |
 
 ## What did not work or was dropped
 
@@ -78,6 +79,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Make convention checks cheaper by reusing each file's code lines   | Not done. About 0.1 of the 1.1 s that convention detection takes here                                                                                      |
 | Parse each file once in the copied-code step                       | Not done. All 23,207 TypeScript files here parse in 0.21 s on one core, so it saves 0.1 CPU s at most                                                      |
 | Put the checkout into `/dev/shm`                                   | Dropped. 40.8 s against 40.7 s with four workers on disk, about 300 MB more memory and some 600 lines                                                      |
+| Lint in one oxlint run instead of three                            | Dropped. The two large file groups run alone on purpose: one run costs 4.6 instead of 1.7 to 2.1 CPU s                                                     |
 
 ## What rounds five to seven showed
 
@@ -100,10 +102,9 @@ findings (fixed: the key holds a build id the engine reports).
 
 Three branches hold work that is not in this one. None is proven.
 
-| Branch                                     | What it holds                                                                                                              | What is missing                                                                                                                                         |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `experiment/open-one-typescript-program`   | the lint's type checkers share one program; design, cost split and memory plan for one process that loads the project once | never built into the whole engine, no findings compared. Also a formatter change that must be checked on real templates, because it could hide findings |
-| `experiment/open-coding-standards-in-lint` | coding standards judged in the lint's engine call                                                                          | the engine half was never compiled                                                                                                                      |
+| Branch                                   | What it holds                                                                                                              | What is missing                                                                                                                                         |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `experiment/open-one-typescript-program` | the lint's type checkers share one program; design, cost split and memory plan for one process that loads the project once | never built into the whole engine, no findings compared. Also a formatter change that must be checked on real templates, because it could hide findings |
 
 ## Ideas not started
 
@@ -118,7 +119,6 @@ and languages, not only this repository.
 | Unused code | Parse each file once when looking for loaded packages                           | about 7,000 of 10,500 parses are repeats of two stages, counted                                      |
 | Unused code | One engine call instead of four                                                 | saves 1.2 G and up to three starts, counted; more in workspaces                                      |
 | Lint        | Ask questions about single reports in a smaller program                         | 4.5 to 5.3 CPU s, 2.7 s of them in sequence, counted                                                 |
-| Lint        | One oxlint process instead of two                                               | 1.3 CPU s, counted                                                                                   |
 | Lint        | Profile the Node runner, the largest Node process left                          | 30.7 G, counted                                                                                      |
 | Start       | Load fewer modules: 975 of our own, about 250 for commands the run does not use | Measured again and not done, see the dropped attempts above                                          |
 | Start       | Cheaper convention checks, configuration hash in a worker                       | Measured again and not done, see the dropped attempts above                                          |

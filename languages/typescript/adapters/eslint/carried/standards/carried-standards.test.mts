@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { EslintOptions } from '../arguments.mts';
-import type { EslintFinding } from '../typed/engine.mts';
+import type { EslintOptions } from '../../arguments.mts';
+import type { EslintFinding } from '../../typed/engine.mts';
 import type { BesideLint, TakeBeside } from './beside-lint.mts';
 import { withCarriedStandards } from './carried-standards.mts';
 
@@ -32,6 +32,10 @@ function optionsWith(standards: readonly string[] | undefined): EslintOptions {
     environment: {},
     standards,
   };
+}
+
+function carrying(standards: readonly string[] | undefined) {
+  return { options: optionsWith(standards), inherited: {} };
 }
 
 function finding(tool: string, message: string): EslintFinding {
@@ -70,7 +74,7 @@ describe('the coding-standards check that a lint carries', () => {
   it('has its files linted by the engine call of the lint', async () => {
     const { lint, taken } = lintTaking(true);
 
-    const findings = await withCarriedStandards(optionsWith(['--kind', 'x']), lint, asking);
+    const findings = await withCarriedStandards(carrying(['--kind', 'x']), lint, asking);
 
     expect(taken).toEqual([CALL]);
     expect(messagesOf(findings)).toEqual([
@@ -80,16 +84,8 @@ describe('the coding-standards check that a lint carries', () => {
   });
 
   it('asks the engine itself when no engine call of the lint answered', async () => {
-    const withoutAnswer = await withCarriedStandards(
-      optionsWith([]),
-      lintTaking(false).lint,
-      asking,
-    );
-    const withoutCall = await withCarriedStandards(
-      optionsWith([]),
-      () => Promise.resolve([]),
-      asking,
-    );
+    const withoutAnswer = await withCarriedStandards(carrying([]), lintTaking(false).lint, asking);
+    const withoutCall = await withCarriedStandards(carrying([]), () => Promise.resolve([]), asking);
 
     expect([withoutAnswer.at(1)?.message, withoutCall.at(0)?.message]).toEqual([
       '[[],false]',
@@ -100,7 +96,7 @@ describe('the coding-standards check that a lint carries', () => {
   it('is not started for a lint that carries none', async () => {
     const { lint, taken } = lintTaking(false);
 
-    const findings = await withCarriedStandards(optionsWith(undefined), lint, asking);
+    const findings = await withCarriedStandards(carrying(undefined), lint, asking);
 
     expect([taken, findings.length]).toEqual([[undefined], 1]);
   });
@@ -108,7 +104,7 @@ describe('the coding-standards check that a lint carries', () => {
   it('lets the lint go on when it has nothing to ask', async () => {
     const { lint, taken } = lintTaking(false);
 
-    await withCarriedStandards(optionsWith([]), lint, () => Promise.resolve([]));
+    await withCarriedStandards(carrying([]), lint, () => Promise.resolve([]));
 
     expect(taken).toEqual([undefined]);
   });
@@ -117,7 +113,7 @@ describe('the coding-standards check that a lint carries', () => {
     const told: string[] = [];
 
     await withCarriedStandards(
-      optionsWith([]),
+      carrying([]),
       async (takeBeside) => {
         await takeBeside?.();
         told.push('taken');
@@ -137,7 +133,7 @@ describe('the coding-standards check that a lint carries', () => {
   it('keeps the findings of the lint when the check failed, with the reason as a tool error', async () => {
     const { lint } = lintTaking(true);
 
-    const findings = await withCarriedStandards(optionsWith([]), lint, () =>
+    const findings = await withCarriedStandards(carrying([]), lint, () =>
       Promise.reject(new Error('no inventory')),
     );
 
@@ -146,13 +142,13 @@ describe('the coding-standards check that a lint carries', () => {
       ['coding-standards', 'tool-error'],
     ]);
     expect(findings.at(1)?.message).toMatch(
-      /^The coding-standards check that eslint-lint runs failed: no inventory/u,
+      /^The coding-standards check that eslint-lint runs failed: no inventory[\s\S]*$/u,
     );
   });
 
   it('fails with the error of the lint', async () => {
     await expect(
-      withCarriedStandards(optionsWith([]), () => Promise.reject(new Error('no config')), asking),
+      withCarriedStandards(carrying([]), () => Promise.reject(new Error('no config')), asking),
     ).rejects.toThrow('no config');
   });
 });

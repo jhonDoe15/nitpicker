@@ -1,10 +1,11 @@
-import { existsSync } from 'node:fs';
+import { access } from 'node:fs/promises';
 import { setImmediate } from 'node:timers/promises';
-import { CODING_STANDARDS } from '../../../preset/checks/constants.mts';
-import type { EslintOptions } from '../arguments.mts';
-import type { EslintFinding } from '../typed/engine.mts';
+import type { Environment } from '../../../../../../shared/processes/environment.mts';
+import { CODING_STANDARDS } from '../../../../preset/checks/constants.mts';
+import type { EslintOptions } from '../../arguments.mts';
+import type { EslintFinding } from '../../typed/engine.mts';
 import type { BesideLint, TakeBeside } from './beside-lint.mts';
-import { failedCheck } from './carried-failure.mts';
+import { failedCheck } from '../carried-failure.mts';
 
 const FAILED = {
   tool: CODING_STANDARDS,
@@ -12,21 +13,24 @@ const FAILED = {
   name: 'coding-standards check',
 };
 
+type Carrying = { readonly options: EslintOptions; readonly inherited: Environment };
 type Lint = (takeBeside?: TakeBeside) => Promise<EslintFinding[]>;
 type Check = (
   argumentList: readonly string[],
   beside: BesideLint,
+  environment: Environment,
 ) => Promise<readonly EslintFinding[]>;
 
 async function runStandards(
   argumentList: readonly string[],
   beside: BesideLint,
+  environment: Environment,
 ): Promise<readonly EslintFinding[]> {
   const [{ runQualityAreaReport }, { parseArguments }] = await Promise.all([
-    import('../../quality-areas-runner.mts'),
-    import('../../quality-areas/arguments.mts'),
+    import('../../../quality-areas-runner.mts'),
+    import('../../../quality-areas/arguments.mts'),
   ]);
-  const options = { ...parseArguments(argumentList, process.env), beside };
+  const options = { ...parseArguments(argumentList, environment), beside };
   const { findings } = await runQualityAreaReport(options);
   return findings;
 }
@@ -37,7 +41,7 @@ async function runStandards(
  * the engine itself, as it does without a lint.
  */
 export async function withCarriedStandards(
-  { standards }: EslintOptions,
+  { options: { standards }, inherited }: Carrying,
   lint: Lint,
   check: Check = runStandards,
 ): Promise<EslintFinding[]> {
@@ -50,11 +54,16 @@ export async function withCarriedStandards(
   async function answered(argumentList: readonly string[], out: string): Promise<boolean> {
     asked.resolve(argumentList);
     await linted.promise;
-    return existsSync(out);
+    try {
+      await access(out);
+      return true;
+    } catch {
+      return false;
+    }
   }
   async function checked(): Promise<readonly EslintFinding[]> {
     try {
-      return await check(standards ?? [], { answered, told: taken.promise });
+      return await check(standards ?? [], { answered, told: taken.promise }, inherited);
     } catch (failure) {
       return [failedCheck(FAILED, failure)];
     } finally {
@@ -63,7 +72,7 @@ export async function withCarriedStandards(
   }
   async function take(): Promise<readonly string[] | undefined> {
     const argumentList = await asked.promise;
-    void setImmediate(undefined).then(taken.resolve);
+    taken.resolve(setImmediate(undefined));
     return argumentList;
   }
   const checking = checked();

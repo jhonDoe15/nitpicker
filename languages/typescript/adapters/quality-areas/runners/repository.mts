@@ -22,21 +22,25 @@ import { appendAll } from '../../../../../shared/lists/lists.mts';
 
 const CODING_STANDARDS = 'languages/typescript/preset/coding-standards/check.mjs';
 
-export async function runCodingStandards(options: QualityAreaOptions): Promise<Finding[]> {
+async function standardsSignals(options: QualityAreaOptions): Promise<readonly unknown[]> {
   const collectSignals = await policyExport(options, CODING_STANDARDS, 'collectSignals');
   const collectArchitectureSignals = await policyExport(
     options,
     CODING_STANDARDS,
     'collectArchitectureSignals',
   );
-  const compareSignals = await policyExport(options, CODING_STANDARDS, 'compareSignals');
-  const baselineRelativePath = options.legacyInventory;
-  const baseline = readOptionalBaseline(options.projectPolicyRoot, baselineRelativePath);
   const { projectRoot, beside } = options;
   const linting = Promise.resolve(collectSignals(projectRoot, undefined, beside));
   await Promise.race([beside?.told, linting]);
   const architecture = listOf(collectArchitectureSignals(projectRoot));
-  const collected = [...listOf(await linting), ...architecture];
+  return [...listOf(await linting), ...architecture];
+}
+
+export async function runCodingStandards(options: QualityAreaOptions): Promise<Finding[]> {
+  const compareSignals = await policyExport(options, CODING_STANDARDS, 'compareSignals');
+  const baselineRelativePath = options.legacyInventory;
+  const baseline = readOptionalBaseline(options.projectPolicyRoot, baselineRelativePath);
+  const collected = await standardsSignals(options);
   const signals = collected.filter((signal) => !isUnparsed(signal));
   const findings = listOf(compareSignals(signals, baseline)).map((signal) => ({
     tool: options.analyzerName,

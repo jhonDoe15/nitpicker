@@ -12,7 +12,7 @@ import {
 } from '../../../../shared/messages/troubleshooting.mts';
 import { incompatiblePackageMessage } from './compatibility/incompatible-package.mts';
 import { PROJECT_LAYER_VARIABLE } from './project-layer.mts';
-import type { TakeBeside } from '../eslint/carried/beside-lint.mts';
+import type { TakeBeside } from '../eslint/carried/standards/beside-lint.mts';
 import type { TestEnvironments } from '../eslint/typed/engine.mts';
 import { type LintEngineOptions, projectLayerValue } from './typed/tools.mts';
 import { readHeadPolicy } from '../../preset/head-policy.mts';
