@@ -1,36 +1,37 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathInside } from '../../../shared/filesystem.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { DUPLICATES_MODE } from '../../../shared/policy.mts';
 import { RENAMED_SETTINGS, withNormalizedTree } from '../../../shared/renamed-clones/tree.mts';
-import { parseJson } from '../../../shared/values/readers.mts';
+import { listOf, textOf } from '../../../shared/values/readers.mts';
 import { headJscpdSettings, layeredJscpdConfig, renamedJscpdSettings } from './config.mts';
 import type { JscpdSettings } from './config.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../temporary-files.mts';
-import { resolveTool } from '../tool-resolution.mts';
-import { jscpdBinary } from '../native-binary/jscpd-binary.mts';
-import { spawnJscpd } from '../native-binary/spawn-jscpd.mts';
 import { rootsPattern } from './skipped-folders.mts';
+import { type CopyScan, tokenCopies } from './token-copies/token-copies.mts';
 
+type Environment = Readonly<Record<string, string | undefined>>;
 type RenamedInput = { readonly syntax: string; readonly files: readonly string[] };
-type Run = { readonly root: string | undefined; readonly report: unknown };
-type ToolOptions = { readonly format: string; readonly together: boolean };
-type GroupOptions = ToolOptions & {
+type Scanned = {
   readonly cwd: string;
   readonly roots: readonly string[];
-  readonly settings: JscpdSettings;
+  readonly format: string;
+  readonly together: boolean;
   readonly ignore: readonly string[];
-  readonly names: { readonly config: string; readonly output: string };
+  readonly settings: JscpdSettings;
+};
+type Request = Omit<Scanned, 'settings'> & {
+  readonly environment: Environment;
   readonly reportRoot: string;
+  readonly reportFile?: string;
+  readonly renamed: RenamedInput | undefined;
 };
 
 export const DUPLICATES_TOOL = 'duplicates';
 export const DUPLICATES_REPORT = 'duplicates.json';
-const TOOL = 'jscpd';
-const JSCPD_CONFIG = 'jscpd-config.json';
-const RENAMED_CONFIG = 'jscpd-renamed-config.json';
 const JSCPD_SETTINGS = { minTokens: 50, minLines: 5, threshold: 100, mode: DUPLICATES_MODE };
+const PATTERN_WILDCARD = /[*?]/u;
 
 export function insideReportRoot(reportRoot: string, ...segments: string[]): string {
   const root = path.resolve(reportRoot);
@@ -41,170 +42,95 @@ export function insideReportRoot(reportRoot: string, ...segments: string[]): str
   return target;
 }
 
-export function jscpdVersion(): string {
-  return resolveTool(TOOL, { bin: 'run-jscpd.js' }).version;
-}
-
-function jscpdArguments({
-  paths,
-  config,
-  format,
-  output,
-  together,
-  mode,
-}: ToolOptions & {
-  readonly paths: readonly string[];
-  readonly config: string;
-  readonly output: string;
-  readonly mode: string;
-}): string[] {
-  return [
-    ...(together ? ['.', '--pattern', rootsPattern(paths)] : paths),
-    '--config',
-    config,
-    '--format',
-    format,
-    '--mode',
-    mode,
-    '--reporters',
-    'json',
-    '--output',
-    output,
-    '--silent',
-  ];
-}
-
-function runJscpdOnce({
-  binary,
-  cwd,
-  output,
-  args,
-}: {
-  readonly binary: string;
-  readonly cwd: string;
-  readonly output: string;
-  readonly args: readonly string[];
-}): unknown {
-  rmSync(output, { recursive: true, force: true });
-  mkdirSync(output, { recursive: true });
-  spawnJscpd({ binary, args, cwd, name: TOOL, where: cwd });
-  return parseJson(readFileSync(path.join(output, 'jscpd-report.json'), 'utf8'));
-}
-
-function runGroups({
-  cwd,
-  roots,
-  together,
-  settings,
-  ignore,
-  names,
-  reportRoot,
-  binary,
-  ...tool
-}: GroupOptions & { readonly binary: string }): Run[] {
-  const config = insideReportRoot(reportRoot, names.config);
-  const { mode = DUPLICATES_MODE, ...written } = settings;
-  writeFileSync(config, JSON.stringify({ ...written, ...(ignore.length > 0 ? { ignore } : {}) }));
-  const groups = together
-    ? [roots].filter((group) => group.length > 0)
-    : roots.map((root) => [root]);
-  return groups.map((paths, index) => {
-    const output = insideReportRoot(reportRoot, names.output, String(index));
-    const args = jscpdArguments({ paths, config, output, together, mode, ...tool });
-    const report = runJscpdOnce({ binary, cwd, output, args });
-    return together ? { root: '.', report } : { root: paths[0], report };
-  });
-}
-
 export function renamedReportFile(reportFile: string): string {
   return `renamed-${reportFile}`;
 }
 
-function runRenamedJscpd({
-  cwd,
-  roots,
-  renamed,
-  reportFile,
-  ignore,
-  reportRoot,
-  settings,
-  ...tool
-}: ToolOptions & {
-  readonly binary: string;
-  readonly cwd: string;
-  readonly roots: readonly string[];
-  readonly renamed: RenamedInput;
-  readonly reportFile: string;
-  readonly ignore: readonly string[];
-  readonly reportRoot: string;
-  readonly settings: JscpdSettings;
-}): void {
+function countedPatterns(settings: JscpdSettings): string[] {
+  return listOf(settings['ignorePattern'])
+    .map(textOf)
+    .filter((pattern) => PATTERN_WILDCARD.test(pattern) || path.isAbsolute(pattern));
+}
+
+function scansOf({ cwd, roots, format, together, ignore, settings }: Scanned): CopyScan[] {
+  const shared = {
+    ...settings,
+    project: path.resolve(cwd),
+    format: [format],
+    ignore,
+    ignorePattern: countedPatterns(settings),
+  };
+  if (together) {
+    return roots.length === 0 ? [] : [{ ...shared, path: ['.'], pattern: rootsPattern(roots) }];
+  }
+  return roots.map((root) => ({ ...shared, path: [root] }));
+}
+
+function writeRuns(file: string, scans: readonly CopyScan[], reports: readonly unknown[]): void {
+  const runs = scans
+    .slice(0, reports.length)
+    .map(({ path: [root] }, index) => ({ root, report: reports[index] }));
+  writeFileSync(file, `${JSON.stringify({ runs })}\n`);
+}
+
+function withRenamedScans(
+  scanned: Scanned,
+  renamed: RenamedInput,
+  run: (scans: readonly CopyScan[]) => void,
+): void {
+  const { cwd, roots, ignore, settings } = scanned;
   const ignored = ignore.map((glob) => globMatcher(glob));
   const files = renamed.files.filter((file) => !ignored.some((pattern) => pattern.test(file)));
-  const runs = withNormalizedTree(
+  withNormalizedTree(
     {
       projectRoot: cwd,
       files,
       syntaxOf: () => renamed.syntax,
       temporaryPaths: { track: trackTemporaryPath, untrack: untrackTemporaryPath },
     },
-    ({ tree }) =>
-      runGroups({
-        ...tool,
-        cwd: tree,
-        roots: roots.filter((folder) => {
-          const inTree = pathInside(tree, folder);
-          return inTree !== undefined && existsSync(inTree);
+    ({ tree }) => {
+      const inTree = roots.filter((folder) => {
+        const absolute = pathInside(tree, folder);
+        return absolute !== undefined && existsSync(absolute);
+      });
+      run(
+        scansOf({
+          ...scanned,
+          cwd: tree,
+          roots: inTree,
+          settings: renamedJscpdSettings(settings, RENAMED_SETTINGS),
         }),
-        ignore,
-        reportRoot,
-        settings: renamedJscpdSettings(settings, RENAMED_SETTINGS),
-        names: { config: RENAMED_CONFIG, output: 'jscpd-renamed' },
-      }),
-  );
-  writeFileSync(
-    insideReportRoot(reportRoot, renamedReportFile(reportFile)),
-    `${JSON.stringify({ runs })}\n`,
+      );
+    },
   );
 }
 
 export function runJscpd({
-  cwd,
-  roots,
-  format,
-  ignore,
+  environment,
   reportRoot,
   reportFile = DUPLICATES_REPORT,
-  together,
   renamed,
-  environment,
-}: ToolOptions & {
-  readonly environment: Readonly<Record<string, string | undefined>>;
-  readonly cwd: string;
-  readonly roots: readonly string[];
-  readonly ignore: readonly string[];
-  readonly reportRoot: string;
-  readonly reportFile?: string;
-  readonly renamed: RenamedInput | undefined;
-}): void {
+  ...scanned
+}: Request): void {
   const { ignore: projectIgnore = [], ...settings } = layeredJscpdConfig(
     JSCPD_SETTINGS,
     headJscpdSettings(environment),
   );
-  const ignores = [...new Set([...ignore, ...projectIgnore])];
   const shared = {
-    binary: jscpdBinary(environment),
-    cwd,
-    roots,
-    format,
-    ignore: ignores,
-    together,
-    reportRoot,
+    ...scanned,
+    ignore: [...new Set([...scanned.ignore, ...projectIgnore])],
     settings,
   };
-  const runs = runGroups({ ...shared, names: { config: JSCPD_CONFIG, output: 'jscpd' } });
-  writeFileSync(insideReportRoot(reportRoot, reportFile), `${JSON.stringify({ runs })}\n`);
-  if (renamed !== undefined) {
-    runRenamedJscpd({ ...shared, renamed, reportFile });
+  const plain = scansOf(shared);
+  const file = insideReportRoot(reportRoot, reportFile);
+  if (renamed === undefined) {
+    writeRuns(file, plain, tokenCopies(plain, environment) ?? []);
+    return;
   }
+  withRenamedScans(shared, renamed, (scans) => {
+    const reports = tokenCopies([...plain, ...scans], environment) ?? [];
+    writeRuns(file, plain, reports.slice(0, plain.length));
+    const renamedFile = insideReportRoot(reportRoot, renamedReportFile(reportFile));
+    writeRuns(renamedFile, scans, reports.slice(plain.length));
+  });
 }

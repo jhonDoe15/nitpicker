@@ -30,24 +30,18 @@ export function writeBlanked(
     projectRoot,
     tree,
     dropsRows,
-    copies,
     environment,
   }: {
     readonly projectRoot: string;
     readonly tree: string;
     readonly dropsRows: boolean;
-    readonly copies?: number | undefined;
     readonly environment: Environment;
   },
 ): readonly Unparsed[] | undefined {
   const listed = files
     .map((file) => ({ path: path.join(projectRoot, file), display: file }))
     .filter((file) => isListable(file));
-  const flags = [
-    ...['--tree', tree],
-    ...(dropsRows ? ['--drop-rows'] : []),
-    ...(copies === undefined ? [] : ['--copies', String(copies)]),
-  ];
+  const flags = [...['--tree', tree], ...(dropsRows ? ['--drop-rows'] : [])];
   const unparsed = engineStepOutput(
     'typescript-renamed',
     { files: listed, environment, flags, step: RENAMED_STEP },

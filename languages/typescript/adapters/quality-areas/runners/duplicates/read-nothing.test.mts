@@ -4,7 +4,7 @@ import { requireSourcesRead } from './read-nothing.mts';
 
 const tree = scratchTrees('duplicates-read-nothing-');
 
-const NOTHING_READ = { statistics: { total: { sources: 0 } } };
+const NOTHING_READ = { sources: 0 };
 
 function check(probed: unknown): void {
   requireSourcesRead({
@@ -24,7 +24,7 @@ describe('a duplicate check that reads no file', () => {
 
   it('passes where the files are only too small to hold a copy', () => {
     expect(() => {
-      check({ statistics: { total: { sources: 1 } } });
+      check({ sources: 1 });
     }).not.toThrow();
   });
 });

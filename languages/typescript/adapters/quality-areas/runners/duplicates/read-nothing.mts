@@ -17,7 +17,7 @@ const SHOWN_FILES = 3;
 const EVERY_FILE_COUNTS = { minTokens: 1, minLines: 1, noGitignore: true };
 
 function readNoFile(report: unknown): boolean {
-  return fieldOf(fieldOf(fieldOf(report, 'statistics'), 'total'), 'sources') === 0;
+  return fieldOf(report, 'sources') === 0;
 }
 
 function expectedFiles(projectRoot: string, config: JscpdConfig): string[] {

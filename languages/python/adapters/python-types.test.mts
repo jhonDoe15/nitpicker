@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fieldOf, parseJson, textsOf } from '../../../shared/values/readers.mts';
-import { jscpdVersion } from '../../../core/tooling/jscpd/run-jscpd.mts';
+import { JSCPD_VERSION } from '../../../core/tooling/jscpd/token-copies/token-copies.mts';
 import { createFakeProjects } from './test-support/fake-project.mts';
 import { toolVersions } from './python-tools.mts';
 import { PYRIGHT_TOOL, pyrightConfig } from './project-tools/pyright/pyright-config.mts';
@@ -336,7 +336,7 @@ describe('running basedpyright', () => {
     const root = fakes.project({ 'conftest.py': '' });
 
     expect(toolVersions(fakes.contextFor(root, { typeChecker: 'basedpyright' }).context)).toBe(
-      `ruff@0.9.9;basedpyright@1.40.2;coverage@7.6.1;pytest@8.3.1;jscpd@${jscpdVersion()}`,
+      `ruff@0.9.9;basedpyright@1.40.2;coverage@7.6.1;pytest@8.3.1;jscpd@${JSCPD_VERSION}`,
     );
   });
 });

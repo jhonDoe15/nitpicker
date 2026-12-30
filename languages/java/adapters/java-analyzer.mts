@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import { jscpdVersion } from '../../../core/tooling/jscpd/run-jscpd.mts';
+import { JSCPD_VERSION } from '../../../core/tooling/jscpd/token-copies/token-copies.mts';
 import { JAVA_TOOLS } from '../catalog/gradle-presets.mts';
 import { DOC_COMMENT_TOOL } from './doc-comments/doc-comment-findings.mts';
 import { INIT_SCRIPT, JAVA_BUILD_TOOLS, readPinnedTools } from '../catalog/java-build.mts';
@@ -146,8 +146,7 @@ function readPinnedVersions(): string {
   const versions = Object.entries(fieldsOf(pinned)).map(
     ([name, version]) => `${name}@${textOf(version)}`,
   );
-  const jscpd = jscpdVersion();
-  return [...versions, `jscpd@${textOf(jscpd)}`].join(';');
+  return [...versions, `jscpd@${JSCPD_VERSION}`].join(';');
 }
 
 export function javaRuntimeVersion(spawn: JavaSpawn = spawnSync): string {

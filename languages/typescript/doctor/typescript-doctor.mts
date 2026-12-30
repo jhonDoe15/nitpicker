@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { checked, ok, whenStarts, type Found } from '../../../core/doctor/doctor-checks.mts';
 import type { DoctorCheck, DoctorProject } from '../../../core/doctor/doctor-types.mts';
-import { jscpdBinary } from '../../../core/tooling/native-binary/jscpd-binary.mts';
 import { replacedToolNotices } from '../../../core/tooling/native-binary/replaced-tool-notice.mts';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
@@ -19,7 +18,6 @@ import {
 } from '../adapters/typed-engine/compiler-binary.mts';
 import { versionChecks } from './version-checks.mts';
 
-const JSCPD = 'jscpd';
 const TYPED_LINT = 'type-aware lint';
 
 const WITHOUT_ENGINE = 'the engine that drops wrong reports of the linter inside tsrs is missing';
@@ -57,13 +55,6 @@ function compilerCheck({ config, environment }: DoctorProject): DoctorCheck {
         ? replacedToolNotices(compiler)
         : [`${fallen.failure.tool} cannot start (${fallen.failure.reason}); ${compiler} is used`];
     return whenStarts(file, replacedOr(notices, ok(`${compiler} at ${file}`)));
-  });
-}
-
-function duplicatesCheck({ environment }: DoctorProject): DoctorCheck {
-  return checked(JSCPD, undefined, () => {
-    const file = jscpdBinary(environment);
-    return replacedOr(replacedToolNotices(JSCPD), ok(`${file} starts`));
   });
 }
 
@@ -106,7 +97,6 @@ export function typescriptDoctor(project: DoctorProject): readonly DoctorCheck[]
     dependenciesCheck(project),
     ...versionChecks(project),
     used('TypeScript compiler', ['typescript-typecheck'], compilerCheck),
-    used(JSCPD, ['duplicates'], duplicatesCheck),
     used(TYPED_LINT, ['eslint-lint', 'eslint-errors'], typedLintCheck),
   ];
 }

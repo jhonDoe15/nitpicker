@@ -1,0 +1,9 @@
+[package]
+name = "oxc_ast"
+version = "0.144.0"
+edition = "2024"
+license = "MIT"
+description = "Gives the copy detector the engine's own oxc_ast, so the engine holds one parser"
+
+[dependencies]
+engine_oxc = { package = "oxc_ast", version = "0.159.0" }

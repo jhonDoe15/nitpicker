@@ -29,6 +29,10 @@ oxc_estree = { version = "0.159.0", features = ["serialize"] }
 oxc_data_structures = { version = "0.159.0", features = ["code_buffer"] }
 oxc_syntax = "0.159.0"
 oxc_str = "0.159.0"
+cpd-core = "=0.1.9"
+cpd-finder = "=0.1.11"
+cpd-tokenizer = "=0.1.10"
+globset = "0.4"
 oxc_resolver = "11.24.3"
 icu_collator = "2.3"
 yaml-rust2 = { version = "0.13", default-features = false }
@@ -66,6 +70,12 @@ lto = "thin"
 codegen-units = 16
 
 [patch.crates-io]
+oxc_parser_for_copies = { package = "oxc_parser", path = "stubs/oxc_parser" }
+oxc_allocator_for_copies = { package = "oxc_allocator", path = "stubs/oxc_allocator" }
+oxc_span_for_copies = { package = "oxc_span", path = "stubs/oxc_span" }
+oxc_ast_for_copies = { package = "oxc_ast", path = "stubs/oxc_ast" }
+oxc_ast_visit_for_copies = { package = "oxc_ast_visit", path = "stubs/oxc_ast_visit" }
+oxc_syntax_for_copies = { package = "oxc_syntax", path = "stubs/oxc_syntax" }
 mimalloc-safe = { path = "stubs/mimalloc-safe" }
 
 [dev-dependencies]

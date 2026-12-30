@@ -99,15 +99,11 @@ nitpicker runs on Linux, macOS and Windows, each on x64 and arm64. On any other 
 nitpicker's engine is a static musl binary, so it runs on any glibc or musl Linux. The native tools
 nitpicker installs are not all static: npm picks each tool's `-gnu` or `-musl` build by libc family
 only, never by glibc version. Before it uses a native tool, nitpicker starts it once with
-`--version`. When the glibc build cannot load (the tsrs and jscpd glibc builds need glibc 2.34),
+`--version`. When the glibc build cannot load (the tsrs glibc build needs glibc 2.34),
 it uses the next working option and prints one line naming the tool, the loader error and what runs
 instead:
 
 - **tsrs**: the static musl build, then `tsgo`, and `tsgolint` for the type-aware lint rules.
-- **jscpd**: the static musl build. With no working build the duplicates analyzer reports a tool
-  error that names the loader error. The pinned jscpd publishes no arm64 musl build, so there
-  nitpicker downloads the one of jscpd 5.1.2. On x64, 5.1.2 and the pinned version report the same
-  clones on nitpicker's own sources.
 
 npm installs the musl builds only on musl systems, so on a glibc system nitpicker downloads the
 static build with `npm pack` into `~/.cache/nitpicker/native` (`NITPICKER_NATIVE_CACHE` changes the

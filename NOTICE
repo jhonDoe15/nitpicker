@@ -303,3 +303,18 @@ engine/licenses/dependency-cruiser-MIT.txt.
   dependency-cruiser 18.2.0, with its messages, and of safe-regex's test of a pattern (config/safety.rs).
   engine/src/typescript/imports/ gives the module names dependency-cruiser extracts from a file and resolves them as
   enhanced-resolve 5.24.5 and tsconfig-paths-webpack-plugin 4.2.0 do.
+
+jscpd (https://github.com/kucherenko/jscpd)
+Copyright (c) 2013-2024 Andrey Kucherenko
+Licensed under the MIT License; a copy is in engine/licenses/jscpd-MIT.txt.
+
+  The engine links the crates cpd-core 0.1.9, cpd-tokenizer 0.1.10 and cpd-finder 0.1.11 of jscpd 5.0.16 unmodified.
+  engine/src/token_copies/ runs them as jscpd's own command line program does, with that program's reading of sizes,
+  its names relative to the scanned folder and its threshold rewritten.
+
+oxc (https://github.com/oxc-project/oxc)
+Copyright (c) 2024-present VoidZero Inc. & Contributors; Copyright (c) 2023 Boshen.
+Licensed under the MIT License; a copy is in engine/licenses/oxlint-MIT.txt.
+
+  The engine links oxfmt's formatter, the crates oxc_formatter and oxc_formatter_core 0.78.0, unmodified.
+  engine/src/typescript/settled/options.rs maps Prettier's options to its own as oxfmt does.

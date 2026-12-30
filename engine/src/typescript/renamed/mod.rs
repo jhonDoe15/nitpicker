@@ -1,13 +1,13 @@
 //! Source with every name, value, type declaration and piece of markup blanked, so that the copy detector finds copies
 //! that differ only in those. Every line keeps its number.
 pub mod command;
-mod copies;
+pub mod copies;
 mod data;
 mod gaps;
 #[cfg(test)]
 mod tests;
 
-use super::tree::Tree;
+use super::{tree::Tree, with_parsed};
 use gaps::Edit;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Declaration, ExportDefaultDeclarationKind, JSXAttributeItem, JSXAttributeValue, JSXExpression};
@@ -244,4 +244,19 @@ pub fn normalized(text: &str, tree: &Tree, drops_rows: bool) -> String {
     };
     blanking.visit();
     gaps::applied(text, blanking.edits)
+}
+
+/// The text of a file with its names and values blanked, or why it cannot be read.
+pub fn blanked(path: &str, drops_rows: bool) -> Result<String, String> {
+    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+    let whole = String::from_utf8_lossy(&bytes);
+    let text = whole.strip_prefix('\u{feff}').unwrap_or(&whole);
+    let mark = &whole[..whole.len() - text.len()];
+    with_parsed(path, text, |file| {
+        if file.panicked {
+            return Err(file.errors.join("; "));
+        }
+        let blanked = normalized(text, &Tree::of(file.program), drops_rows);
+        Ok(format!("{mark}{blanked}"))
+    })
 }

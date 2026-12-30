@@ -225,7 +225,9 @@ nitpicker-engine java-design-facts --out <file> --project <folder> --files <list
     internal("typescript-functions", "the functions that may be copies or repeat a branch, as JSON lines", "\
 nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>"),
     internal("typescript-renamed", "copies of files with their names and values blanked, for the copy detector", "\
-nitpicker-engine typescript-renamed --files <list> --tree <folder> [--drop-rows] [--copies <tokens>] [--out <file>]"),
+nitpicker-engine typescript-renamed --files <list> --tree <folder> [--drop-rows] [--out <file>]"),
+    internal("token-copies", "copied code, as jscpd finds it", "\
+nitpicker-engine token-copies --in <settings, one scan per line> [--out <file>]"),
     internal("typescript-convention-evidence", "what source files say about a project's conventions", "\
 nitpicker-engine typescript-convention-evidence --requests <file> [--out <file>]"),
     internal("typescript-knip-report", "knip's report of a workspace, one per knip config", "\

@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
-import { jscpdVersion } from '../../tooling/jscpd/run-jscpd.mts';
+import { JSCPD_VERSION } from '../../tooling/jscpd/token-copies/token-copies.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import { LEGACY_VIOLATION, usePythonFixtures } from './test-support/python-cli-harness.mts';
 import { pickFields } from '../test-support/report-readers.mts';
@@ -57,7 +57,7 @@ describe('nitpicker with "preset": "python"', () => {
 
     expect(result.exitCode, result.text).toBe(0);
     expect(pickFields(fieldOf(result.json('summary.json'), 'tools'), 'name', 'version')).toEqual([
-      ['python', `ruff@0.9.9;mypy@1.13.0;coverage@7.6.1;unittest;jscpd@${jscpdVersion()}`],
+      ['python', `ruff@0.9.9;mypy@1.13.0;coverage@7.6.1;unittest;jscpd@${JSCPD_VERSION}`],
       ['mutation', 'mutmut@3.8.0;pytest@8.3.1;pytest-django@missing'],
       ['repository-hygiene', '1'],
     ]);

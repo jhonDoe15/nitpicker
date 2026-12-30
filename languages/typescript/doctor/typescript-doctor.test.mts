@@ -38,7 +38,7 @@ describe('the TypeScript checks of nitpicker doctor', () => {
     const found = checks({}, {}, new Set());
 
     expect(found.get('dependencies')?.status).toBe('ok');
-    expect(found.get('jscpd')?.status).toBe('skipped');
+    expect(found.get('type-aware lint')?.status).toBe('skipped');
   });
 
   it('checks every tool when the analyzers are not known', () => {
@@ -96,13 +96,14 @@ describe('the TypeScript checks of nitpicker doctor', () => {
   });
 
   it('shows a tool that was replaced', () => {
-    noteReplacedTool('jscpd (jscpd-test)', 'old library', 'the static musl build');
+    noteReplacedTool('tsrs (tsrs-test)', 'old library', 'the static musl build');
+    const working = { TSRS_BINARY: script('tsrs', 0) };
 
-    expect(checks().get('jscpd')).toEqual({
-      name: 'jscpd',
+    expect(checks(TSRS, working).get('TypeScript compiler')).toEqual({
+      name: 'TypeScript compiler',
       status: 'replaced',
-      found: 'jscpd (jscpd-test) cannot start (old library); using the static musl build instead.',
-      override: undefined,
+      found: 'tsrs (tsrs-test) cannot start (old library); using the static musl build instead.',
+      override: '"tools.typescript.compiler" in the config',
     });
   });
 });

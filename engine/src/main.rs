@@ -21,6 +21,7 @@ mod rust;
 mod solver;
 mod stated;
 mod time_zones;
+mod token_copies;
 mod typescript;
 mod wording;
 
@@ -109,6 +110,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-runner" => typescript::runner::command::run(rest),
         "typescript-functions" => typescript::functions::run(rest),
         "typescript-renamed" => typescript::renamed::command::run(rest),
+        "token-copies" => token_copies::run(rest),
         "files-with-words" => file_words::run(rest),
         "typescript-convention-evidence" => typescript::rules::convention_evidence::run(rest),
         "typescript-imports" => cli::typescript::imports(rest),

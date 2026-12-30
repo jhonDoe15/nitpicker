@@ -1,6 +1,5 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { jscpdBinary } from '../../core/tooling/native-binary/jscpd-binary.mts';
 import { PACKAGE_ROOT, resolveTool } from '../../core/tooling/tool-resolution.mts';
 import {
   compilerOf,
@@ -30,7 +29,6 @@ const CHECKS: readonly Check[] = [
       return `${compiler} ${started(nativeCompilerPath({ compiler, environment: process.env }), compiler)}`;
     },
   },
-  { name: 'jscpd', run: () => started(jscpdBinary(), 'jscpd') },
   { name: 'oxlint', run: () => nodeTool('oxlint') },
   {
     name: 'tsgolint',

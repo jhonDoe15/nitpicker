@@ -5,6 +5,7 @@ import {
   PACKAGE_ROOT,
   resolveTool,
 } from '../../../core/tooling/tool-resolution.mts';
+import { JSCPD_VERSION } from '../../../core/tooling/jscpd/token-copies/token-copies.mts';
 import { testRunnerFor } from './test-runner/detect-runner.mts';
 import { RUNNER_PACKAGES } from './test-runner/runners.mts';
 import { selectTypeScriptApi } from '../typescript-api/api-selection.mts';
@@ -27,7 +28,6 @@ const TOOL_BY_ANALYZER: Readonly<Record<string, string>> = {
   coupling: DEPENDENCY_CRUISER,
   'test-runtime': DEPENDENCY_CRUISER,
   structure: TYPESCRIPT_TOOL,
-  duplicates: 'jscpd',
   'dead-code': 'knip',
   crap: TYPESCRIPT_TOOL,
 };
@@ -125,6 +125,9 @@ export function resolveAnalyzerVersion(
   }
   if (analyzerName === 'typescript-typecheck') {
     return typeCheckVersion(liveProjectRoot, { resolve, bundled, installed });
+  }
+  if (analyzerName === 'duplicates') {
+    return JSCPD_VERSION;
   }
   const toolName = analyzerName.startsWith('eslint-') ? 'eslint' : TOOL_BY_ANALYZER[analyzerName];
   if (toolName === undefined) {
