@@ -5,9 +5,7 @@ import { workerBridge } from '../../processes/workers/worker-bridge.mts';
 const WORKER = checkoutModuleUrl(new URL('./listing-worker.mjs', import.meta.url));
 
 type StartedListings = {
-  /** Starts a worker that lists the repository at `top` and stores the listing for the run. */
   readonly start: (top: string) => void;
-  /** Waits for a listing that was started. Without one, or when it failed, the caller lists the repository itself. */
   readonly settle: (top: string) => void;
 };
 
@@ -30,4 +28,8 @@ function startedListings(): StartedListings {
   };
 }
 
+/**
+ * `start` lists the repository at `top` in a worker, which stores the listing for the run. `settle` waits for it. Without
+ * a started listing, or when it failed, the caller lists the repository itself.
+ */
 export const listingsAhead = startedListings();

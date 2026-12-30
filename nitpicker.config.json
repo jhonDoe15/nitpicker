@@ -17,6 +17,7 @@
       "languages/java/builds/host/gradle/host-job.mts",
       "languages/java/builds/host/calls/node-calls.mts",
       "shared/project-files/ahead/listing-worker.mts",
+      "core/command/all-snapshot/ahead/stamp-ahead.mts",
       "scripts/test-shards/repository-timeouts.mts",
       "scripts/test-coverage/coverage-provider.mts",
       "scripts/test-engine/global-setup.mts",

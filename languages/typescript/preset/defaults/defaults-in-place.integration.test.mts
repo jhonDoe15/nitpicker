@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
-import { createEntryPointAnalyzer } from '../../adapters/entry-points.mts';
+import { ANALYZER_NAME, createEntryPointAnalyzer } from '../../adapters/entry-points.mts';
 import { createEslintAnalyzer } from '../../adapters/eslint/analyzer.mts';
 import { createStaticCheckAnalyzer } from '../../adapters/static-checks/analyzer.mts';
 import { createQualityAreaAnalyzer } from '../../adapters/quality-areas/analyzer.mts';
@@ -198,8 +198,8 @@ describe('default configs used in place', () => {
 
     it('reports no error for entry points and ESLint when both layouts are absent', async () => {
       const run = await runEmptyProject();
-      expect(toolErrorsFor(run, ['entry-points', 'eslint-lint'])).toEqual([]);
-      expect(run.reports.get('entry-points')?.findings).toEqual([]);
+      expect(toolErrorsFor(run, [ANALYZER_NAME, 'eslint-lint'])).toEqual([]);
+      expect(run.reports.get(ANALYZER_NAME)?.findings).toEqual([]);
       expect(run.reports.get('eslint-lint')?.findings).toEqual([]);
     });
 
@@ -274,8 +274,8 @@ describe('default configs used in place', () => {
 
     it('builds the dependency graph with the policy TypeScript config without tool errors', async () => {
       const run = await runOldLayoutProject();
-      expect(run.toolErrors.filter(({ tool }) => tool === 'entry-points')).toEqual([]);
-      expect(run.reports.get('entry-points')?.findings).toEqual([]);
+      expect(run.toolErrors.filter(({ tool }) => tool === ANALYZER_NAME)).toEqual([]);
+      expect(run.reports.get(ANALYZER_NAME)?.findings).toEqual([]);
       expect(run.temporaryPolicyLinks).toEqual([]);
     });
   });
