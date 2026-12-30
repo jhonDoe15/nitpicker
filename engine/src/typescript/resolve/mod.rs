@@ -12,10 +12,11 @@ pub use side::{note_unread, recorded, side_parsed_in, take_unread, with_named_pa
 use compiler::config::{self, Options};
 pub use compiler::json::{Json, object as json_object};
 pub use compiler::paths::normalize as normalized;
+use rustc_hash::FxHashSet;
 pub use settings::{mapped_paths, strict_null_checks};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
 const CONFIG_NAMES: [&str; 2] = ["tsconfig.json", "jsconfig.json"];
 
@@ -26,6 +27,8 @@ _tls_wrap assert async_hooks buffer child_process cluster console constants cryp
 diagnostics_channel dns domain events fs http http2 https inspector module net os path perf_hooks \
 process punycode querystring readline repl stream string_decoder sys timers tls trace_events tty url \
 util v8 vm wasi worker_threads zlib";
+
+static LISTED: LazyLock<FxHashSet<&str>> = LazyLock::new(|| BUILTINS.split(' ').collect());
 
 /// How modules resolve for the files under one `tsconfig.json` or `jsconfig.json`, and what resolved so far, by
 /// folder and name.
@@ -80,8 +83,7 @@ fn is_package_specifier(specifier: &str) -> bool {
     };
     let name = unscoped.split('/').next().unwrap_or_default();
     let first = specifier.split('/').next().unwrap_or_default();
-    let builtin = BUILTINS.split(' ').any(|builtin| builtin == first);
-    !name.is_empty() && name.chars().all(is_word) && !specifier.starts_with("node:") && !builtin
+    !name.is_empty() && name.chars().all(is_word) && !specifier.starts_with("node:") && !LISTED.contains(first)
 }
 
 pub fn is_declaration(file: &Path) -> bool {
