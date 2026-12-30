@@ -1,5 +1,11 @@
 # Rust preset
 
+## Near-duplicate units (`languages/rust/adapters/structure/engine/engine-facts.mts`)
+
+The `rust-reuse` report excludes units on test lines or wholly inside an engine-marked test function.
+Test functions are grouped by their exact source path once per report, so a unit scans only the test
+functions of its own file. The bounds are inclusive; units crossing a function boundary remain eligible.
+
 ## Rust build folders (`languages/rust/adapters/execution/build-folders/`)
 
 Below `cargo-target/` (or `nitpicker/` in the `CARGO_TARGET_DIR` of the project):
