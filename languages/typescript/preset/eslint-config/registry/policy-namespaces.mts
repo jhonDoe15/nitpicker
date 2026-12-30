@@ -57,21 +57,31 @@ export function splitRuleId(ruleId: string): readonly [namespace: string, name: 
   return [ruleId.slice(0, Math.max(separator, 0)), ruleId.slice(separator + 1)];
 }
 
+/** The plugin of nitpicker's lint policy with this namespace, for these of its rules; undefined when it has none. */
+export async function namespacePlugin(
+  namespace: string,
+  ruleNames: readonly string[],
+): Promise<Plugin | undefined> {
+  return PLUGINS.get(namespace)?.(ruleNames);
+}
+
 /** The plugins of the lint policy that have these rules, by namespace. Only their modules are loaded. */
 export async function policyPluginsOf(
   ruleIds: Iterable<string>,
 ): Promise<ReadonlyMap<string, Plugin>> {
   const names = Map.groupBy(new Set(ruleIds), (ruleId) => splitRuleId(ruleId)[0]);
-  const loaded = [...names].flatMap(([namespace, ids]) => {
-    const load = PLUGINS.get(namespace);
-    return load === undefined ? [] : [{ namespace, load, ids }];
-  });
-  return new Map(
-    await Promise.all(
-      loaded.map(
-        async ({ namespace, load, ids }) =>
-          [namespace, await load(ids.map((ruleId) => splitRuleId(ruleId)[1]))] as const,
+  const loaded = await Promise.all(
+    [...names].map(async ([namespace, ids]) => ({
+      namespace,
+      plugin: await namespacePlugin(
+        namespace,
+        ids.map((ruleId) => splitRuleId(ruleId)[1]),
       ),
+    })),
+  );
+  return new Map(
+    loaded.flatMap(({ namespace, plugin }) =>
+      plugin === undefined ? [] : [[namespace, plugin] as const],
     ),
   );
 }
