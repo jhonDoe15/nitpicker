@@ -52,7 +52,7 @@ fn same_head(left: &Node, right: &Node) -> bool {
         && left.children.len() == right.children.len()
 }
 
-fn holds_jump(node: &Tree) -> bool {
+pub(crate) fn holds_jump(node: &Tree) -> bool {
     contains(node, &|node| node.is_jump(), &|node| node.is("lambda"))
 }
 
@@ -64,7 +64,7 @@ fn slot_label<'n>(node: &Node, child: &'n Node, at: usize) -> &'n str {
     if is_value { "expression" } else { &child.kind }
 }
 
-fn coarse_key(node: &Node) -> String {
+pub(crate) fn coarse_key(node: &Node) -> String {
     let mut key = format!(
         "{}={}/{}",
         node.kind,
@@ -79,7 +79,7 @@ fn coarse_key(node: &Node) -> String {
 }
 
 /// The places that the longest common subsequence pairs up, or the equal ones at the same place in long lists.
-fn common_places(left: &[String], right: &[String]) -> Vec<(usize, usize)> {
+pub(crate) fn common_places(left: &[String], right: &[String]) -> Vec<(usize, usize)> {
     if left.len() * right.len() > MAX_LIST_CELLS {
         let equal = |at: &usize| left[*at] == right[*at];
         return (0..left.len().min(right.len()))
