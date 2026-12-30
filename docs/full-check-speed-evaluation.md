@@ -55,6 +55,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Build the rule reference's ESLint inventory in one child process                                             | a cold build 11 to 7 CPU s, same files; wall time unchanged; fresh clones and CI only                          |
 | Start building the rule reference when an `--all` run starts (#7159)                                         | about 4.6 s of a 49 s quick full check, 5 alternating pairs on 4 cores; fresh clones and CI only               |
 | Let git write the checkout with four workers                                                                 | full run 42.3 to 40.7 s on 4 cores, four runs each, no earlier checkout, same findings                         |
+| Load the compute code of the JVM reuse helpers only where it computes                                        | each idle supervisor: 0.78 to 0.13 CPU s, 116 to 75 MB (#7175)                                                 |
 
 ## What did not work or was dropped
 
@@ -78,6 +79,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Make convention checks cheaper by reusing each file's code lines   | Not done. About 0.1 of the 1.1 s that convention detection takes here                                                                                      |
 | Parse each file once in the copied-code step                       | Not done. All 23,207 TypeScript files here parse in 0.21 s on one core, so it saves 0.1 CPU s at most                                                      |
 | Put the checkout into `/dev/shm`                                   | Dropped. 40.8 s against 40.7 s with four workers on disk, about 300 MB more memory and some 600 lines                                                      |
+| Keep Java syntax trees from one engine request to the next         | Not done. Kafka: 7,264 files, 24,929 parses, about 28 of 1,740 CPU s to save, partial run. All trees would stay in memory                                  |
 
 ## What rounds five to seven showed
 
