@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { firstOf } from '../eslint/test-support/finding-comparison.mts';
 import { oxlintBinary } from './oxlint-process.mts';
-import type { FirstReportsListener } from './oxlint-runner.mts';
+import type { FirstReports } from './oxlint-runner.mts';
 import type { LintResult } from './plan/oxlint-shapes.mts';
 import { OXLINT_REJECTED_DEFAULT_RULES, rejectedRuleIds } from './oxlint-translation.mts';
 import { useProjectFixtures } from '../../../../core/diff/git/test-support/projects/project-fixtures.mts';
@@ -77,7 +77,7 @@ const SOURCES = {
 
 let root: string;
 let results: readonly LintResult[];
-const onFirstReports = vi.fn<FirstReportsListener>();
+const heard: FirstReports[] = [];
 
 function messagesOf(relativePath: string) {
   const result = results.find((entry) => entry.filePath === path.join(root, relativePath));
@@ -86,7 +86,13 @@ function messagesOf(relativePath: string) {
 
 beforeAll(async () => {
   root = createProject('nitpicker-oxlint-test-', { 'policy.mjs': POLICY, ...SOURCES });
-  results = await lintProject({ root, patterns: ['src/**/*.ts'], onFirstReports });
+  results = await lintProject({
+    root,
+    patterns: ['src/**/*.ts'],
+    onFirstReports: (reports) => {
+      heard.push(reports);
+    },
+  });
 });
 
 afterAll(() => {
@@ -95,10 +101,10 @@ afterAll(() => {
 
 describe('lintWithOxlint', () => {
   it('tells the first reports of oxlint and of the engine once and together', () => {
-    const [{ rows, results: linted }] = firstOf(onFirstReports.mock.calls);
+    const { rows, results: linted } = firstOf(heard);
     const rules = linted.flatMap(({ messages }) => messages.map(({ ruleId }) => ruleId));
 
-    expect(onFirstReports).toHaveBeenCalledTimes(1);
+    expect(heard).toHaveLength(1);
     expect([...rows.keys()]).toContain('src/atomic.ts');
     expect(rules).toContain('no-debugger');
   });
