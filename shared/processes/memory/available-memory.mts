@@ -162,6 +162,18 @@ export function runMemoryEnvironment(
   return { [RUN_MEMORY_VARIABLE]: String(runMemoryMegabytes(measure, environment)) };
 }
 
+/** The ledger with `megabytes` less, for what the run itself keeps in memory until it ends. */
+export function reducedRunMemory(
+  environment: Environment,
+  megabytes: number,
+): Record<string, string> {
+  return {
+    [RUN_MEMORY_VARIABLE]: String(
+      Math.max(1, runMemoryMegabytes(availableMemory, environment) - megabytes),
+    ),
+  };
+}
+
 /** The part of the machine a run may plan with: 1 when no run handed one down, and never below half. */
 export function runMemoryShare(
   environment: Environment = process.env,

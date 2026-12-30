@@ -11,6 +11,9 @@ export const SNAPSHOT_DIRECTORY_NAMES: readonly string[] = ['base', 'head'];
 export const HEAD_CHECKOUTS_FOLDER = 'head-checkouts';
 export const REUSABLE_HEAD_PREFIX = 'nitpicker-diff-head';
 
+/** Where Linux keeps files in memory. */
+export const MEMORY_FOLDER = '/dev/shm';
+
 const TEMPORARY_PREFIX = 'nitpicker-diff-';
 const OWNER_ONLY = 0o700;
 const PROJECT_HASH = PROJECT_FOLDER;
@@ -67,8 +70,11 @@ function relativeInside(root: string, candidate: string): readonly string[] | un
   return relative.split(path.sep);
 }
 
-function temporarySnapshotFolder(candidate: string): string | undefined {
-  const temporaryRoot = realTemporaryDirectory();
+function temporaryRoots(): readonly string[] {
+  return [realTemporaryDirectory(), MEMORY_FOLDER];
+}
+
+function snapshotFolderBelow(temporaryRoot: string, candidate: string): string | undefined {
   const segments = relativeInside(temporaryRoot, candidate);
   if (
     segments === undefined ||
@@ -103,7 +109,9 @@ export function snapshotWorktreeFolder(
 ): string | undefined {
   for (const spelling of resolvedSpellings(candidate)) {
     const found =
-      temporarySnapshotFolder(spelling) ?? reusableSnapshotFolder(spelling, environment);
+      temporaryRoots()
+        .map((root) => snapshotFolderBelow(root, spelling))
+        .find((folder) => folder !== undefined) ?? reusableSnapshotFolder(spelling, environment);
     if (found !== undefined) {
       return found;
     }
@@ -122,11 +130,14 @@ function hasReusableCheckoutSegments(candidate: string): boolean {
 }
 
 export function isSnapshotWorktreeEntry(candidate: string): boolean {
-  return resolvedSpellings(candidate).some((spelling) => {
-    const temporarySegments = relativeInside(realTemporaryDirectory(), spelling);
-    return (
-      temporarySegments?.some((segment) => segment.startsWith(TEMPORARY_PREFIX)) === true ||
-      hasReusableCheckoutSegments(spelling)
-    );
-  });
+  return resolvedSpellings(candidate).some(
+    (spelling) =>
+      hasReusableCheckoutSegments(spelling) ||
+      temporaryRoots().some(
+        (root) =>
+          relativeInside(root, spelling)?.some((segment) =>
+            segment.startsWith(TEMPORARY_PREFIX),
+          ) === true,
+      ),
+  );
 }

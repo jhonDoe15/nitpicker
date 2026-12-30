@@ -7,6 +7,7 @@ import {
   HEAD_CHECKOUTS_FOLDER,
   headCheckoutsRoot,
   isSnapshotWorktreeEntry,
+  MEMORY_FOLDER,
   REUSABLE_HEAD_PREFIX,
   snapshotWorktreeFolder,
 } from './snapshot-worktree.mts';
@@ -76,8 +77,11 @@ describe('headCheckoutsRoot', () => {
 });
 
 describe('snapshotWorktreeFolder and isSnapshotWorktreeEntry', () => {
-  it('recognizes temporary worktree roots and nested files', () => {
-    const worktree = path.join(realTemporaryDirectory(), 'nitpicker-diff-abc', 'head');
+  it.each([
+    ['temporary', realTemporaryDirectory()],
+    ['memory', MEMORY_FOLDER],
+  ])('recognizes worktree roots in the %s folder and nested files', (_name, folder) => {
+    const worktree = path.join(folder, 'nitpicker-diff-abc', 'head');
     const nested = path.join(worktree, 'packages', 'app');
 
     expect(snapshotWorktreeFolder(worktree)).toBe(worktree);

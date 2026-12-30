@@ -4,7 +4,20 @@ import { fileURLToPath } from 'node:url';
 import { isStrictlyInside } from '../../../../shared/filesystem.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
-import { fieldOf, optionalText, parseJson, textOf } from '../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  numberOr,
+  optionalText,
+  parseJson,
+  textOf,
+} from '../../../../shared/values/readers.mts';
+import { reducedRunMemory } from '../../../../shared/processes/memory/available-memory.mts';
+import type { Trace } from '../../../../shared/engine/engine-rows.mts';
+import {
+  holdMemoryCheckout,
+  removeAbandonedCheckouts,
+} from '../../../diff/git/head-checkout/memory/memory-checkout.mts';
+import { hostRefusal } from '../../../diff/git/head-checkout/memory/memory-room.mts';
 import {
   type HeldCheckout,
   holdHeadCheckout,
@@ -18,13 +31,19 @@ type AheadRequest = {
   readonly projectRoot: string;
   readonly outputRoot: string;
   readonly environment: NodeJS.ProcessEnv;
+  /** Why the run wants its checkout on disk; without a reason it goes into memory where it fits. */
+  readonly onDisk?: string | undefined;
+  readonly trace?: Trace | undefined;
 };
 
 type Ahead = {
   readonly stamp: ReturnType<typeof runStamp>;
   readonly captured: CapturedSnapshot;
-  readonly worktree: Worktree;
+  /** Missing when the checkout did not fit in memory. */
+  readonly worktree: Worktree | undefined;
 };
+
+type Place = { readonly held: HeldCheckout; readonly onDisk: string | undefined };
 
 export type CheckoutAhead = {
   readonly take: () => Promise<Ahead | undefined>;
@@ -60,9 +79,6 @@ function aheadOf(text: string, held: HeldCheckout): Ahead | undefined {
   const stamp = fieldOf(value, 'stamp');
   const captured = fieldOf(value, 'captured');
   const worktreeRoot = optionalText(fieldOf(value, 'worktreeRoot'));
-  if (worktreeRoot === undefined) {
-    return undefined;
-  }
   const workingTree = optionalText(fieldOf(stamp, 'workingTree'));
   return {
     stamp: {
@@ -74,7 +90,7 @@ function aheadOf(text: string, held: HeldCheckout): Ahead | undefined {
       relativeProjectPath: textOf(fieldOf(captured, 'relativeProjectPath')),
       capturedSha: fieldOf(captured, 'capturedSha'),
     },
-    worktree: held.worktreeAt(worktreeRoot),
+    worktree: worktreeRoot === undefined ? undefined : held.worktreeAt(worktreeRoot),
   };
 }
 
@@ -90,23 +106,50 @@ function heldCheckout({
   projectRoot,
   outputRoot,
   environment,
-}: AheadRequest): HeldCheckout | undefined {
+  onDisk = hostRefusal(),
+}: AheadRequest): Place | undefined {
   const repository = attempt(() =>
     realpathSync(runGit(projectRoot, ['rev-parse', '--show-toplevel']).trim()),
   );
-  return repository.ok && !wouldBeCaptured(repository.value, outputRoot)
-    ? holdHeadCheckout(repository.value, environment)
-    : undefined;
+  if (!repository.ok || wouldBeCaptured(repository.value, outputRoot)) {
+    return undefined;
+  }
+  removeAbandonedCheckouts(repository.value);
+  const inMemory = onDisk === undefined ? holdMemoryCheckout(repository.value) : undefined;
+  if (inMemory !== undefined) {
+    return { held: inMemory, onDisk: undefined };
+  }
+  const held = holdHeadCheckout(repository.value, environment);
+  return held && { held, onDisk: onDisk ?? 'no folder could be made in memory' };
+}
+
+function placed(text: string | undefined, { held, onDisk }: Place, ahead: AheadRequest): void {
+  const answer = text === undefined ? undefined : parseJson(text);
+  const megabytes = numberOr(fieldOf(answer, 'heldMegabytes'), 0);
+  if (megabytes > 0) {
+    Object.assign(ahead.environment, reducedRunMemory(ahead.environment, megabytes));
+    ahead.trace?.(`head checkout in memory: ${held.lease.worktreeRoot}, ${String(megabytes)} MB`);
+    return;
+  }
+  const reason = onDisk ?? optionalText(fieldOf(answer, 'onDisk')) ?? 'the one in memory failed';
+  ahead.trace?.(`head checkout on disk: ${reason}`);
 }
 
 export function startCheckoutAhead(ahead: AheadRequest): CheckoutAhead | undefined {
-  const held = heldCheckout(ahead);
-  if (held === undefined) {
+  const place = heldCheckout(ahead);
+  if (place === undefined) {
     return undefined;
   }
+  const { held } = place;
   const { projectRoot, outputRoot } = ahead;
   const { temporaryRoot, worktreeRoot } = held.lease;
-  const request = JSON.stringify({ projectRoot, outputRoot, temporaryRoot, worktreeRoot });
+  const request = JSON.stringify({
+    projectRoot,
+    outputRoot,
+    temporaryRoot,
+    worktreeRoot,
+    inMemory: place.onDisk === undefined,
+  });
   const child = spawn(process.execPath, [PREPARE, request], {
     detached: OWN_GROUP,
     stdio: ['ignore', 'pipe', 'ignore'],
@@ -121,11 +164,12 @@ export function startCheckoutAhead(ahead: AheadRequest): CheckoutAhead | undefin
     take: async () => {
       const text = await written;
       isOver = true;
-      const ahead = text === undefined ? undefined : aheadOf(text, held);
-      if (ahead === undefined) {
+      placed(text, place, ahead);
+      const taken = text === undefined ? undefined : aheadOf(text, held);
+      if (taken?.worktree === undefined) {
         held.release();
       }
-      return ahead;
+      return taken;
     },
     cancel: async () => {
       if (isOver) {

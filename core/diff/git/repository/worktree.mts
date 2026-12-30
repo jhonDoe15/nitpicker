@@ -24,6 +24,13 @@ export type Worktree = {
   readonly remove: () => string | undefined;
 };
 
+type AddedWorktree = {
+  readonly added: Attempt<string>;
+  readonly worktreeRoot: string;
+  readonly temporaryRoot: string;
+  readonly created: boolean;
+};
+
 type WorktreeRequest = {
   readonly commitSha: string;
   readonly directoryName: string;
@@ -179,12 +186,21 @@ function addWorktree(
     registered.ok && sparse
       ? attempt(() => checkOutCone(repositoryRoot, worktreeRoot, { commitSha, cone }))
       : registered;
+  return trackedWorktree(repositoryRoot, {
+    added,
+    worktreeRoot,
+    temporaryRoot,
+    created: registered.ok,
+  });
+}
+
+/** A worktree in a temporary folder of its own, which goes with it, also when the run is stopped. */
+export function trackedWorktree(
+  repositoryRoot: string,
+  { added, worktreeRoot, temporaryRoot, created }: AddedWorktree,
+): Worktree {
   function discard(): unknown {
-    return removeWorktree(repositoryRoot, {
-      worktreeRoot,
-      temporaryRoot,
-      created: registered.ok,
-    });
+    return removeWorktree(repositoryRoot, { worktreeRoot, temporaryRoot, created });
   }
   const forget = trackCleanup(discard);
   function remove(): string | undefined {

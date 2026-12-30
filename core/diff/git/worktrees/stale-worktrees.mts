@@ -1,11 +1,11 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { isProcessAlive, isSameLiveProcess } from '../../../tooling/file-lock.mts';
 import {
   processIdentity,
   processNamespace,
 } from '../../../tooling/lock-owner/process-identity.mts';
-import { attempt } from '../../../../shared/values/attempt/attempt.mts';
+import { attempt, valueOr } from '../../../../shared/values/attempt/attempt.mts';
 
 const OWNER_FILE = 'owner';
 const LISTED = 'worktree ';
@@ -53,4 +53,24 @@ export function removeStaleWorktrees(git: Git, prefix: string): void {
   attempt(() => {
     removeListed(git, prefix);
   });
+}
+
+/**
+ * Removes the temporary folders in `parent` whose run was killed, whatever repository they are of. For a parent in
+ * memory: what stays there holds memory until the machine restarts.
+ */
+export function removeAbandonedFolders(git: Git, parent: string, prefix: string): void {
+  const abandoned = valueOr(() => readdirSync(parent), [])
+    .filter((name) => name.startsWith(prefix))
+    .map((name) => path.join(parent, name))
+    .filter(isAbandoned);
+  if (abandoned.length === 0) {
+    return;
+  }
+  removeStaleWorktrees(git, prefix);
+  for (const folder of abandoned) {
+    attempt(() => {
+      rmSync(folder, { recursive: true, force: true });
+    });
+  }
 }
