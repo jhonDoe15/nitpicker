@@ -49,11 +49,13 @@ afterEach(() => vi.unstubAllEnvs());
 const POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
 import { policyPart } from ${JSON.stringify(import.meta.resolve('../../test-support/policy-part.mts'))};
 
+const [typescript, ...untyped] = await policyPart(['untyped-javascript'], { root: import.meta.dirname });
 const parserOptions = { project: './tsconfig.json', tsconfigRootDir: import.meta.dirname };
 export default [
-  ...tseslint.configs.strictTypeChecked,
+  ...tseslint.configs.strictTypeChecked.map(({ plugins, ...entry }) => entry),
+  typescript,
   { files: ['src/**/*.{ts,mjs}'], languageOptions: { parserOptions } },
-  ...(await policyPart(['untyped-javascript'], { root: import.meta.dirname })).slice(1),
+  ...untyped,
 ];
 `;
 

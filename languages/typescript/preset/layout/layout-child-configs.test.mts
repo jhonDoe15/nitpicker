@@ -106,9 +106,11 @@ describe('package-owned child configs', () => {
       '**/__fixtures__/**/*',
       '**/__testfixtures__/**/*',
       '**/fixtures/**/*',
+      '**/node_modules/',
       '**/node_modules/**',
       '**/test-cases/**/*',
       '**/testdata/**/*',
+      '.git/',
       '.stryker-tmp/**',
       'build/**',
       'coverage/**',
@@ -121,7 +123,10 @@ describe('package-owned child configs', () => {
     const files = config.flatMap((entry) => entry.files ?? []).flat();
     expect(sortedUnique(files)).toEqual(
       [
+        '**/*.cjs',
         '**/*.cts',
+        '**/*.js',
+        '**/*.mjs',
         '**/*.mts',
         '**/*.ts',
         '**/*.tsx',
@@ -168,7 +173,7 @@ describe('package-owned child configs', () => {
 
     expect(scriptEntry?.rules).toEqual({
       'no-var': 'error',
-      'prefer-const': 'error',
+      'prefer-const': ['error', { destructuring: 'any', ignoreReadBeforeAssign: false }],
       'prefer-rest-params': 'error',
       'prefer-spread': 'error',
     });
@@ -253,12 +258,11 @@ describe('package-owned child configs', () => {
       variables: { NITPICKER_ESLINT_CARRIED: 'eslint-logging,eslint-module-effects,unknown' },
     });
     const ignores = [
-      'lib/**/__tests__/**',
-      'lib/**/__mocks__/**',
       'spec/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'lib/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'lib/**/*.e2e-spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
-      '.stryker-tmp/**',
+      'lib/**/__tests__/**',
+      'lib/**/__mocks__/**',
     ];
 
     expect(

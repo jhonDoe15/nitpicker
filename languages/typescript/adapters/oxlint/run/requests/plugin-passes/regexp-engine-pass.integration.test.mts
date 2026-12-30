@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../../shared/engine/engine-binary.mts';
 import { createProject, presetModule } from '../../../test-support/oxlint-project.mts';
+import { policyPart } from '../../../../../preset/test-support/policy-part.mts';
 import { removedAfterAll, reportedRows } from '../../../test-support/engine-stub.mts';
 
 const FIXTURES = new URL(
@@ -9,13 +10,18 @@ const FIXTURES = new URL(
   import.meta.url,
 );
 
+const regexpRules = Object.fromEntries(
+  (await policyPart(['production-policy']))
+    .flatMap(({ rules }) => Object.entries(rules ?? {}))
+    .filter(([rule]) => rule.startsWith('regexp/')),
+);
+
 const policy = [
   `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};`,
   `import { regexpPlugin } from ${presetModule('eslint-config/regexp/regexp-plugin.mjs')};`,
-  `import { regexpRules } from ${presetModule('eslint-config/regexp/regexp-rules.mjs')};`,
   'const base = { languageOptions: { parser: tseslint.parser }, plugins: { regexp: regexpPlugin } };',
   'export default [',
-  "  { ...base, files: ['src/**/*.{js,ts}'], rules: regexpRules() },",
+  `  { ...base, files: ['src/**/*.{js,ts}'], rules: ${JSON.stringify(regexpRules)} },`,
   "  { files: ['src/browser/**'], languageOptions: { globals: { window: 'readonly', self: 'readonly' } } },",
   '];',
 ].join('\n');

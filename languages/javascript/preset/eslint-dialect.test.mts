@@ -215,12 +215,15 @@ describe('applyJavascriptDialect', () => {
 });
 
 describe('the dialect applied to files', () => {
+  const [parser = {}] = strict;
   const restrictedSyntax = strict.flatMap((entry) => {
     const setting = entry.rules?.['no-restricted-syntax'];
     return setting === undefined ? [] : [{ ...entry, rules: { 'no-restricted-syntax': setting } }];
   });
   const linter = new Linter({ configType: 'flat' });
-  const config = applyJavascriptDialect(restrictedSyntax, javascript).filter(isLinterConfig);
+  const config = applyJavascriptDialect([parser, ...restrictedSyntax], javascript).filter(
+    isLinterConfig,
+  );
 
   function messages(filename: string, code: string) {
     return linter
