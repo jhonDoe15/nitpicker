@@ -8,7 +8,12 @@ const ENGINE_TEST = /(?:^|\/)tests(?:\.rs|\/)/u;
 const SOURCE_FILE = /\.(?:[cm]?js|mts|py|java|kt|kts|gradle)$/u;
 const TEST_FILE = /\.test\.(?:[cm]?js|mts)$/u;
 const ENGINE_SOURCES: Readonly<Record<string, readonly string[]>> = {
-  typescript: ['engine/src/project/limits', 'engine/src/typescript/structure'],
+  typescript: [
+    'engine/src/project/coupling',
+    'engine/src/project/limits',
+    'engine/src/typescript/import_graph/checks',
+    'engine/src/typescript/structure',
+  ],
 };
 
 export function repositoryFile(relative: string): string {
