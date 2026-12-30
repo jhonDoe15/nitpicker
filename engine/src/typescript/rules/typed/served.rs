@@ -209,7 +209,7 @@ pub fn findings(
         }
         None => {
             let sessions = sessions::useful(sessions, files.len());
-            sessions::findings(|| Some((files, selection)), (compiler, project), sessions, None)
+            sessions::findings(|| Some((files, selection)), (compiler, project), sessions, None).0
         }
     }
 }

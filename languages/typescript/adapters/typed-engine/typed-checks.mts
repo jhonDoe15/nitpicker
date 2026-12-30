@@ -193,13 +193,23 @@ export function runTypedChecks(request: TypedChecksRequest): TypedChecksOutcome 
   }
 }
 
+/** Asks an engine that has a program open anyway. Undefined when that is not the program of the request. */
+export type OpenProgram = (
+  request: TypedChecksRequest,
+) => Promise<Readonly<Record<string, unknown>> | undefined>;
+
 /** `runTypedChecks` for a caller that has other work to do meanwhile. */
 export async function runTypedChecksBeside(
   request: TypedChecksRequest,
+  open?: OpenProgram,
 ): Promise<TypedChecksOutcome> {
   const tools = typedTools(request);
   if ('unavailable' in tools) {
     return tools;
+  }
+  const checks = await open?.(request);
+  if (checks !== undefined) {
+    return { checks, report: { checks } };
   }
   const folder = trackTemporaryPath(requestFolder());
   try {

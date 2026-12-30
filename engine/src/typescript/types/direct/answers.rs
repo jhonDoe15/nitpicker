@@ -263,7 +263,7 @@ impl Direct {
         Ok(value)
     }
 
-    fn signature(&mut self, signature: P<Signature>) -> Result<server::Signature, String> {
+    pub(super) fn signature(&mut self, signature: P<Signature>) -> Result<server::Signature, String> {
         let id = signature.id().0 as u64;
         let declaration = match self.signatures.get(&id) {
             Some((_, declaration)) => declaration.clone(),

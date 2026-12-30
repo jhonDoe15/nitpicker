@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { runEngine } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
@@ -20,7 +21,7 @@ export async function engineAnswer(
 ): Promise<unknown> {
   const run = await runEngine([command], {
     binary: findEngine(environment),
-    input: Promise.resolve(`${JSON.stringify(about)}\n${told}`),
+    input: Readable.from([`${JSON.stringify(about)}\n${told}`]),
   });
   if (run.status !== 0) {
     throw new Error(run.stderr.replace(ENGINE_MESSAGE, '$<message>'));

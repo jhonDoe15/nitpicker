@@ -30,7 +30,7 @@ use std::path::PathBuf;
 use workspace::entries::Sources;
 use workspace::importers;
 use workspace::places::{Places, Repository};
-use workspace::{Package, Workspace};
+use workspace::Workspace;
 
 const UNUSED_API: &str = "unused-api";
 const DESIGN: &str = "design-signals";
