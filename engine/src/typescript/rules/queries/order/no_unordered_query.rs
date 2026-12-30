@@ -7,7 +7,7 @@ use super::uses::{is_order_free_chain, is_page_step, is_single_row, named, only_
 use crate::typescript::rules::Context;
 use crate::typescript::rules::database::modules::ModuleScope;
 use crate::typescript::rules::queries::chains::{
-    Step, chain_steps, is_opaque, is_ordered, is_outermost_step, is_write, query_chain, step_names,
+    Step, chain_steps, is_opaque, is_ordered, is_outermost_step, is_write, query_chain_with, step_names,
 };
 use crate::typescript::rules::queries::libraries::{Library, QueryScope};
 use crate::typescript::rules::queries::mongoose_models::unsorted_model_page;
@@ -193,11 +193,11 @@ fn check_chain<'s>(tracker: &mut Tracker<'_, '_, 's>, node: Node<'s>) {
     let chain = if inside_exists(node) {
         None
     } else {
-        query_chain(&tracker.scope, node)
+        query_chain_with(&tracker.scope, node, |steps, names| {
+            steps.iter().any(is_page_step) && !(is_write(names) || is_opaque(names) || is_ordered(names))
+        })
     };
-    if let Some(chain) =
-        chain.filter(|chain| !(is_write(&chain.names) || is_opaque(&chain.names) || is_ordered(&chain.names)))
-    {
+    if let Some(chain) = chain {
         let page = chain.steps.iter().find(|step| is_page_step(step));
         let existence = is_single_row(&chain.steps) && tracker.is_constant_selection(&chain.steps);
         if let Some(page) =

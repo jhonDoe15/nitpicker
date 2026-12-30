@@ -215,8 +215,21 @@ pub fn expanded_chain<'s>(
 
 /// `queryChain`: the query chain that ends at `node`, or none when it is no query builder or escapes the file.
 pub fn query_chain<'s>(scope: &QueryScope<'_, '_, 's>, node: Node<'s>) -> Option<QueryChain<'s>> {
+    query_chain_with(scope, node, |_, _| true)
+}
+
+/// `query_chain` of a chain whose steps, and the names of them and of the related ones, are wanted. The library may
+/// take the type of the root, so it is asked last.
+pub fn query_chain_with<'s>(
+    scope: &QueryScope<'_, '_, 's>,
+    node: Node<'s>,
+    is_wanted: impl FnOnce(&[Step<'s>], &[Option<String>]) -> bool,
+) -> Option<QueryChain<'s>> {
     let chain = expanded_chain(scope.module.scopes, node, |_| false)?;
     let names = step_names(chain.steps.iter().chain(&chain.related));
+    if !is_wanted(&chain.steps, &names) {
+        return None;
+    }
     let library = chain_library(scope, Some(chain.root), &names)?;
     Some(QueryChain {
         library,
