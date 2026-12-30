@@ -254,12 +254,14 @@ is its only caller.
 
 - Each input line is one scan: the settings of a jscpd config file that nitpicker sets, and `project`, the absolute
   folder that `path` starts from. Each output line is its report: `sources`, the number of files with enough tokens, and
-  `duplicates`, with the fields of jscpd's JSON report that nitpicker reads. A scan with more copied lines than
-  `threshold` allows answers `{ problem }`, where jscpd's program exits with 1.
+  `duplicates`, with the fields of jscpd's JSON report that nitpicker reads.
 - jscpd's crates want oxc 0.144. `engine/stubs/oxc_*` are crates of that version that only pass on the engine's own oxc,
   so there is one parser in the binary. An oxc update has to keep the few parts that `cpd-tokenizer` uses.
-- What only jscpd's program does is written again: the size limit of 1 MB with its units, names relative to the scanned
-  folder, and the threshold. The library fills in every other default.
+- What only jscpd's program does is written again: the size limit of 1 MB with its units, and names relative to the scanned
+  folder. The library fills in every other default.
+- jscpd's `threshold`, which fails a scan with a larger share of copied lines, is left out on purpose. Overlapping
+  copies count their lines more than once and the scan of blanked files reads only those that can hold a copy, so even
+  a threshold of 100 % could fail and hide every copy.
 - jscpd's program reads the tokens of each file twice, to count them and to compare them. `sources.rs` reads them once.
 - `renamed` names TypeScript and JavaScript files to compare once more with their names and values blanked
   (`engine/src/typescript/renamed/`). They stay in memory, and count as files of a folder that is scanned whole.

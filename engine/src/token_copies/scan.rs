@@ -63,27 +63,16 @@ fn written(text: &str, clone: &CpdClone) -> String {
     lines.join("\n")
 }
 
-fn copied_lines(clones: &[CpdClone]) -> u64 {
-    let lines = |clone: &CpdClone| clone.fragment_a.end.line.saturating_sub(clone.fragment_a.start.line);
-    clones.iter().map(|clone| u64::from(lines(clone))).sum()
-}
-
-pub fn copies(settings: &Settings, sources: Sources) -> Result<Copies, String> {
+pub fn copies(settings: &Settings, sources: Sources) -> Copies {
     let Sources { read, roots, mut texts } = sources;
-    let (count, lines) = (read.len(), read.iter().map(|source| source.lines).sum::<u64>());
+    let count = read.len();
     let filters = PathFilters {
         skip_local: false,
         scan_roots: &[],
         isolated_groups: &[],
     };
-    let pools = by_format(read.into_iter().map(|source| source.tokens).collect());
+    let pools = by_format(read);
     let clones = detect_prepared(pools, settings.min_tokens, settings.min_lines, &filters);
-    let share = 100.0 * (copied_lines(&clones) as f64 / lines.max(1) as f64);
-    if let Some(most) = settings.threshold.filter(|most| share > *most) {
-        return Err(format!(
-            "jscpd found too many duplicates ({share:.1}%) over threshold ({most:.1}%)"
-        ));
-    }
     let duplicates = clones
         .iter()
         .map(|clone| Duplicate {
@@ -94,10 +83,10 @@ pub fn copies(settings: &Settings, sources: Sources) -> Result<Copies, String> {
             second_file: side(&clone.fragment_b, &roots),
         })
         .collect();
-    Ok(Copies {
+    Copies {
         sources: count,
         duplicates,
-    })
+    }
 }
 
 fn text_of<'t>(texts: &'t mut HashMap<String, String>, file: &str) -> &'t str {
