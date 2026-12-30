@@ -7,7 +7,7 @@ mod sinks;
 mod text;
 
 use self::composition::{composition_kind, has_runtime_value, looks_like_sql, pieces_of};
-use self::inert::{Piece, classify};
+use self::inert::{Piece, judged, piece_of};
 use self::sinks::{Sink, sink_for, variable_sink};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::module_values::{Bindings, bindings_of, imported_function};
@@ -69,12 +69,18 @@ impl<'s> Builder<'_, '_, 's> {
         function.is_some_and(|function| FORMAT_FUNCTIONS.contains(&function.as_str()))
     }
 
-    fn check(&mut self, node: Node<'s>, pieces: Option<Vec<Piece<'s>>>, sink: impl FnOnce() -> Option<Sink>) {
-        let covered = node.ancestors().any(|owner| self.reported.contains(&owner.index));
-        let Some(pieces) = pieces.filter(|pieces| !covered && has_runtime_value(pieces)) else {
+    /// Reports a text that reads as SQL and holds a runtime value. Most texts are no SQL whatever their values are, so
+    /// the values are judged last.
+    fn check(&mut self, node: Node<'s>, pieces: Option<Vec<Piece<'s>>>, sink: impl Fn() -> Option<Sink>) {
+        let is_sql = |pieces: &[Piece<'s>]| has_runtime_value(pieces) && looks_like_sql(pieces, &sink);
+        let Some(pieces) = pieces.filter(|pieces| is_sql(pieces)) else {
             return;
         };
-        if looks_like_sql(&pieces, sink) {
+        if node.ancestors().any(|owner| self.reported.contains(&owner.index)) {
+            return;
+        }
+        let pieces: Vec<Piece> = pieces.into_iter().map(|piece| judged(self.scopes, piece)).collect();
+        if is_sql(&pieces) {
             self.reported.insert(node.index);
             self.found.push((node, composition_kind(node)));
         }
@@ -105,7 +111,7 @@ impl<'s> Builder<'_, '_, 's> {
             return Vec::new();
         };
         pieces_of(self.scopes, init, &|call| self.is_format_call(call))
-            .unwrap_or_else(|| vec![classify(self.scopes, Some(init))])
+            .unwrap_or_else(|| vec![piece_of(self.scopes, Some(init))])
     }
 
     fn check_append(&mut self, node: Node<'s>) {
@@ -116,7 +122,7 @@ impl<'s> Builder<'_, '_, 's> {
             return;
         };
         let mut pieces = self.initial_pieces(left);
-        pieces.push(classify(self.scopes, node.node("right")));
+        pieces.push(piece_of(self.scopes, node.node("right")));
         let scopes = self.scopes;
         self.check(node, Some(pieces), || variable_sink(scopes, variable_of(scopes, left)));
     }
