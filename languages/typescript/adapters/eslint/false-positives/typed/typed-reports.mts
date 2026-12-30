@@ -9,10 +9,11 @@ import {
   noteIfUnanswered,
   runTypedChecks,
   runTypedChecksBeside,
+  type OpenProgram,
   type TypedChecksOutcome,
   type TypedChecksRequest,
 } from '../../../typed-engine/typed-checks.mts';
-import type { FirstReports } from '../../../oxlint/oxlint-runner.mts';
+import type { FirstReportsListener } from '../../../oxlint/oxlint-runner.mts';
 import { parentOf, typescriptApi } from '../../../typed/typescript-program.mts';
 import { validatedProjectFile } from '../../paths.mts';
 import { scriptKind } from '../../syntax.mts';
@@ -149,6 +150,8 @@ function questionsOf(results: readonly unknown[], projectRoot: string): Asked[] 
 /** Whether a report can stay out, by the question asked about it. */
 export type TypedAnswers = ReadonlyMap<string, boolean>;
 
+type FirstReports = Parameters<FirstReportsListener>[0];
+type ReportTypes = Parameters<FirstReportsListener>[1];
 type Project = { readonly projectRoot: string; readonly environment: Environment };
 
 type TypedSeams = {
@@ -212,10 +215,23 @@ function firstResults({ rows, results }: FirstReports, projectRoot: string): unk
   }));
 }
 
-async function answersAbout(reports: FirstReports, project: Project): Promise<TypedAnswers> {
+function openProgram(reportTypes: ReportTypes): OpenProgram {
+  return async ({ project, inputs }) => {
+    const answers = await reportTypes?.(project, inputs?.[CHECK]);
+    return answers === undefined ? undefined : { [CHECK]: answers };
+  };
+}
+
+async function answersAbout(
+  reports: FirstReports,
+  reportTypes: ReportTypes,
+  project: Project,
+): Promise<TypedAnswers> {
   const asked = questionsOf(firstResults(reports, project.projectRoot), project.projectRoot);
   const request = requestFor(asked, { ...project, layout: readLayout });
-  return request === undefined ? new Map() : answersIn(asked, await runTypedChecksBeside(request));
+  return request === undefined
+    ? new Map()
+    : answersIn(asked, await runTypedChecksBeside(request, openProgram(reportTypes)));
 }
 
 /**
@@ -224,12 +240,14 @@ async function answersAbout(reports: FirstReports, project: Project): Promise<Ty
  */
 export async function withTypedAnswers<Result>(
   project: Project,
-  lint: (onFirstReports: (reports: FirstReports) => void) => Promise<Result>,
+  lint: (onFirstReports: FirstReportsListener) => Promise<Result>,
 ): Promise<{ readonly linted: Result; readonly known: TypedAnswers }> {
   const asked: Promise<PromiseSettledResult<TypedAnswers>[]>[] = [];
   const [linted] = await Promise.allSettled([
-    lint((reports) => {
-      asked.push(Promise.allSettled([answersAbout(reports, project)]));
+    lint((reports, reportTypes) => {
+      const answers = Promise.allSettled([answersAbout(reports, reportTypes, project)]);
+      asked.push(answers);
+      return answers;
     }),
   ]);
   const answered = (await Promise.all(asked)).flat();

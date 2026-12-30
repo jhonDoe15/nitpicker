@@ -6,6 +6,7 @@ use super::type_check::{Share, TypeCheck};
 use super::types::Types;
 use crate::engine::guard;
 use crate::typescript::rules::{Listed, Reported, Selection, lint_typed};
+use crate::typescript::types::session::Session;
 use std::cell::RefCell;
 use std::num::NonZeroUsize;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -90,8 +91,13 @@ fn trace_round_trips(types: &RefCell<Types>) {
 }
 
 /// Lints runs of files on one session until none waits, or until a file leaves the session unusable, which it notes in
-/// `failure`.
-fn worked(waiting: &Waiting, selection: &Selection, types: Types, failure: &OnceLock<String>) -> Vec<Reported> {
+/// `failure`. A session that is still good for questions is left in `open`.
+fn worked(
+    waiting: &Waiting,
+    selection: &Selection,
+    (types, open): (Types, &mut Option<Session>),
+    failure: &OnceLock<String>,
+) -> Vec<Reported> {
     let types = RefCell::new(types);
     let mut findings = Vec::new();
     while let Some(files) = waiting.next() {
@@ -99,10 +105,12 @@ fn worked(waiting: &Waiting, selection: &Selection, types: Types, failure: &Once
         findings.extend(found);
         if let Some(reason) = failed {
             let _ = failure.set(reason);
-            break;
+            trace_round_trips(&types);
+            return findings;
         }
     }
     trace_round_trips(&types);
+    *open = Some(types.into_inner().into_session());
     findings
 }
 
@@ -143,19 +151,20 @@ pub fn useful(sessions: usize, files: usize) -> usize {
 
 /// The typed rules' findings from `sessions` compilers. A session that does not open, or that a file breaks, leaves
 /// its share to the others; files that no session is left for get a `!types` row that says why. The sessions open the
-/// project, and check their shares of it, while `work` is still finding out what to lint.
+/// project, and check their shares of it, while `work` is still finding out what to lint. One session comes back open,
+/// for a caller that has questions left, unless a file broke it.
 pub fn findings<'w>(
     work: impl FnOnce() -> Option<Work<'w>> + Send,
     program: (&Path, &str),
     sessions: usize,
     type_check: Option<&TypeCheck>,
-) -> Vec<Reported> {
+) -> (Vec<Reported>, Option<Session>) {
     let known: OnceLock<Option<(Waiting, &Selection)>> = OnceLock::new();
     let failure = OnceLock::new();
     let common = Common::default();
-    let session = |share: Option<Share>| match opened(program, share) {
+    let session = |share: Option<Share>, open: &mut Option<Session>| match opened(program, share) {
         Ok(types) => match known.wait() {
-            Some((waiting, selection)) => worked(waiting, selection, types.sharing(&common), &failure),
+            Some((waiting, selection)) => worked(waiting, selection, (types.sharing(&common), open), &failure),
             None => Vec::new(),
         },
         Err(reason) => {
@@ -170,6 +179,7 @@ pub fn findings<'w>(
     let mut shares = shares.into_iter();
     let first = shares.next();
     let (session, known) = (&session, &known);
+    let mut open = None;
     let mut findings = std::thread::scope(|scope| {
         let thread = || std::thread::Builder::new().stack_size(guard::STACK);
         let listed = || {
@@ -182,13 +192,13 @@ pub fn findings<'w>(
         let others: Vec<_> = (1..sessions)
             .filter_map(|_| {
                 let share = shares.next();
-                thread().spawn_scoped(scope, move || session(share)).ok()
+                thread().spawn_scoped(scope, move || session(share, &mut None)).ok()
             })
             .collect();
         if let Some((check, shared)) = shared {
             let _ = thread().spawn_scoped(scope, move || check.answer(shared));
         }
-        let mut findings = session(first);
+        let mut findings = session(first, &mut open);
         for other in others {
             findings.extend(other.join().unwrap_or_else(|payload| resume_unwind(payload)));
         }
@@ -200,7 +210,7 @@ pub fn findings<'w>(
             findings.extend(selection.without_types(left, reason));
         }
     }
-    findings
+    (findings, open)
 }
 
 #[cfg(test)]

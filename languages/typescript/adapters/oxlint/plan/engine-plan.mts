@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { runEngine } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
@@ -21,7 +22,7 @@ const ENGINE_MESSAGE = /^nitpicker-engine: (?<message>.*)\n$/su;
 async function answered(environment: Environment, request: object, config = ''): Promise<unknown> {
   const run = await runEngine([COMMAND], {
     binary: findEngine(environment),
-    input: Promise.resolve(`${JSON.stringify(request)}\n${config}`),
+    input: Readable.from([`${JSON.stringify(request)}\n${config}`]),
   });
   if (run.status !== 0) {
     throw new Error(run.stderr.replace(ENGINE_MESSAGE, '$<message>'));

@@ -396,3 +396,28 @@ fn opens_and_checks_the_project_before_it_is_told_what_to_lint() {
     let project = fixture.told_later(1, "--project\nother.json");
     assert!(String::from_utf8_lossy(&project.stderr).contains("go before --rest-on-stdin"));
 }
+
+#[test]
+fn answers_questions_about_the_findings_on_the_program_it_linted() {
+    let text = "export const load: () => Promise<number> = async () => 1;\nexport const loose = async () => 1;\n";
+    let Some(fixture) = Fixture::of("questions", &[("src/a.ts", text)]) else {
+        return;
+    };
+    fixture.listed();
+    fixture.write("job.json", &fixture.job(&[]));
+    let question = |start: usize| {
+        let end = start + "async () => 1".len();
+        json!({ "file": fixture.root.join("src/a.ts"), "start": start, "end": end, "ask": "promise-context" })
+    };
+    let places: Vec<Value> = text.match_indices("async").map(|(start, _)| question(start)).collect();
+    let asked = json!({ "questions": places });
+    let told = [&TOLD, &["--out", "rows.json", "--told"][..]].concat().join("\n");
+    let output = fixture.told_later(2, &format!("{told}\n{asked}\n{asked}\n"));
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let answers = json!({ "answers": [true, false] });
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!("written\n{answers}\n{answers}\n")
+    );
+    assert!(fixture.root.join("rows.json").is_file());
+}

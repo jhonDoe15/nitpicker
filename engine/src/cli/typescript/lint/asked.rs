@@ -3,11 +3,12 @@ use crate::cli::args::{self, Args};
 use crate::typescript;
 use crate::typescript::rules::typed::type_check::TypeCheck;
 use crate::typescript::rules::{Setting, testing_library};
-use std::io::Read;
 use std::path::PathBuf;
 
 /// Says that the caller writes the rest of the arguments to stdin, one on each line, once it knows them.
 pub const REST_ON_STDIN: &str = "--rest-on-stdin";
+/// The line after the arguments on stdin of a caller that asks about the findings once they are written.
+const TOLD: &str = "--told";
 
 /// The arguments of a call.
 pub struct Asked {
@@ -21,6 +22,8 @@ pub struct Asked {
     pub sessions: usize,
     pub type_check: Option<TypeCheck>,
     pub custom_paths: Vec<PathBuf>,
+    /// Whether the caller keeps stdin open for questions about the findings.
+    pub has_questions: bool,
 }
 
 /// Reads the options that say how the rules for Testing Library work.
@@ -43,6 +46,12 @@ fn shared_setting(shared: &[Setting], number: &str) -> Setting {
     let named = number.parse().ok().and_then(|index: usize| shared.get(index));
     let missing = || args::fail(&format!("typescript-lint: --settings has no line {number}"));
     named.cloned().unwrap_or_else(missing)
+}
+
+/// What the caller writes to stdin, a line at a time.
+pub fn stdin_lines() -> impl Iterator<Item = String> {
+    let failed = |problem| args::fail(&format!("typescript-lint: cannot read stdin: {problem}"));
+    std::io::stdin().lines().map(move |line| line.unwrap_or_else(failed))
 }
 
 impl Asked {
@@ -91,20 +100,26 @@ impl Asked {
             sessions,
             type_check,
             custom_paths,
+            has_questions: false,
         }
     }
 
     /// The arguments the caller wrote to stdin; `None` when it closed it without any.
     pub fn told() -> Option<Asked> {
-        let mut text = String::new();
-        if let Err(problem) = std::io::stdin().read_to_string(&mut text) {
-            args::fail(&format!("typescript-lint: cannot read stdin: {problem}"));
-        }
-        let rest: Vec<String> = text.lines().map(String::from).collect();
+        let mut has_questions = false;
+        let rest: Vec<String> = stdin_lines()
+            .take_while(|line| {
+                has_questions = line == TOLD;
+                !has_questions
+            })
+            .collect();
         if rest.is_empty() {
             return None;
         }
-        let asked = Asked::read(&rest);
+        let asked = Asked {
+            has_questions,
+            ..Asked::read(&rest)
+        };
         if asked.compiler.is_some() || asked.project.is_some() || asked.server.is_some() || asked.type_check.is_some() {
             args::fail(&format!(
                 "typescript-lint: the flags of the compiler go before {REST_ON_STDIN}"
