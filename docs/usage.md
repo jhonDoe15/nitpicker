@@ -1246,7 +1246,8 @@ merge-base commit, project path, analyzer name and version, the analyzer's confi
 config-file overrides and the head policy (`exclude`, `layout`, `exceptions`, `thresholds`, `react`, `i18n`, `testConsole`, `protocols`, `history`) with the
 legacy inventory path, so changing any of them is a miss. A content fingerprint of nitpicker's
 package manifest and shipped code and tool configs is computed once per process and included in
-the key, so changing rules without a version bump also invalidates old findings. Only clean
+the key, so changing rules without a version bump also invalidates old findings. The engine is in the key by
+what it was built from, so a rebuilt engine does not reuse findings of the one before. Only clean
 reports are stored. When the base is reused, the progress line names the local cache directory
 (or the remote cache when there is no local directory); use `--no-cache` to rerun the analysis.
 

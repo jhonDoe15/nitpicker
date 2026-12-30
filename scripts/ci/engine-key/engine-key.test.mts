@@ -65,6 +65,7 @@ describe('the key the engine binary is stored under', () => {
       'engine/src/main.rs',
       'engine/stubs/mimalloc-safe/Cargo.toml',
       'engine/Cargo.toml',
+      'engine/build.rs',
       'engine/Cargo.lock',
       'engine/rust-toolchain.toml',
       '.github/actions/engine/action.yml',
@@ -104,6 +105,14 @@ describe('the key the engine binary is stored under', () => {
 });
 
 describe('the image the engine is built in', () => {
+  it("is where every file of the engine's build id lies", () => {
+    const script = readFileSync(path.join(root, 'engine/build.rs'), 'utf8');
+    const list = /EMBEDDED_FOLDERS[^=]*= \[([^\]]*)\]/u.exec(script)?.[1] ?? '';
+    const hashed = [...list.matchAll(/"([^"]+)"/g)].map(([, folder = '']) => folder);
+
+    expect(hashed).toEqual(copiedIntoEngineImage());
+  });
+
   it('holds every file the engine embeds outside its own tests', () => {
     const copied = copiedIntoEngineImage();
     const embedded = embeddedFiles().filter((file) => !EMBEDDED_BY_TESTS.includes(file));
