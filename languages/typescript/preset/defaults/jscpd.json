@@ -4,7 +4,6 @@
   "mode": "mild",
   "minTokens": 50,
   "minLines": 5,
-  "threshold": 100,
   "reporters": ["console", "json"],
   "output": "reports/quality/duplicates",
   "ignore": [

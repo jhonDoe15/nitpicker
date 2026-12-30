@@ -13,6 +13,7 @@ import { lintUntilAccepted } from './run/attempts/accepted-lint.mts';
 import { earlyLint, planWith } from './run/attempts/early-lint.mts';
 import { type StartedEngineLint, withEngineLint } from './run/engine-pass.mts';
 import { importEngineRequests } from './run/requests/engine-requests.mts';
+import { missingBaseOf, planWithoutTypes } from './run/missing-base/missing-base.mts';
 import type { NodeReplay } from './run/replay/node-replay.mts';
 import { type WaitingEngine, withWaitingEngine } from './run/typed-sessions/waiting-engine.mts';
 import { noteRefusedFiles } from './run/unanswered/unanswered-files.mts';
@@ -66,18 +67,32 @@ type PlannedLint = StartedLint & {
 type Place = { readonly stage: string; readonly treeFile: string };
 
 export function lintWithOxlint(request: StagedLint): Promise<LintResult[]> {
+  const readable = readableLint(request);
   const {
     options,
     environment,
     projectConfigPath,
     plan = startedPlan(options, environment),
-  } = request;
+  } = readable;
   const { projectRoot, timeoutMs } = options;
   const { typedFiles } = plan;
   return withWaitingEngine(
     { projectRoot, projectConfigPath, environment, timeoutMs, typedFiles },
-    (waiting) => lintPlanned({ ...request, plan, waiting }),
+    (waiting) => lintPlanned({ ...readable, plan, waiting }),
   );
+}
+
+function readableLint(request: StagedLint): StagedLint {
+  const { options, environment, projectConfigPath, plan } = request;
+  const missing = missingBaseOf(projectConfigPath);
+  if (missing === undefined) {
+    return request;
+  }
+  return {
+    ...request,
+    projectConfigPath: undefined,
+    plan: planWithoutTypes(plan ?? startedPlan(options, environment), missing),
+  };
 }
 
 async function engineIsTold(): Promise<void> {

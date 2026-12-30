@@ -15,6 +15,15 @@ const manifest: unknown = parseJson(
 );
 
 describe('withTypeScriptHint', () => {
+  it('says how to generate a tsconfig that a framework has yet to write', () => {
+    for (const file of ['.svelte-kit/tsconfig.json', '../../.nuxt/tsconfig.json']) {
+      expect(hinted(new Error(`error TS5083: Cannot read file '${file}'.`))).toContain(
+        'run "svelte-kit sync" or "nuxt prepare"',
+      );
+    }
+    expect(hinted(new Error("Cannot read file 'tsconfig.base.json'."))).not.toContain('svelte');
+  });
+
   it('knows every peer dependency of the package', () => {
     expect(PEER_TOOLS).toEqual(
       Object.keys(fieldsOf(fieldOf(manifest, 'peerDependencies'))).toSorted(),

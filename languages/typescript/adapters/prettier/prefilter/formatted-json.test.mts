@@ -1,9 +1,20 @@
 import { format } from 'prettier';
 import { describe, expect, it } from 'vitest';
-import { isFormattedJson, isJsonFile } from './formatted-json.mts';
+import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
+import { settledFiles } from './unsettled-files.mts';
 
 const WIDTH = 30;
 const FILE = 'values.json';
+const project = scratchTrees('nitpicker-prettier-json-');
+
+function isKept(file: string, text: string): boolean {
+  const settled = settledFiles({
+    projectRoot: project({ [file]: text }),
+    environment: process.env,
+    files: [{ file, prettierConfig: JSON.stringify({ printWidth: WIDTH }) }],
+  });
+  return settled?.has(file) === true;
+}
 
 const NUMBERS = '[1000, 2000, -3000, 4.5, 60000, 70000, 80000]';
 const TEXTS = [
@@ -32,9 +43,9 @@ describe('JSON that Prettier keeps', () => {
   it.each(TEXTS)('is told from JSON it changes: %j', async (text) => {
     const formatted = await format(text, { filepath: FILE, printWidth: WIDTH });
 
-    expect(isFormattedJson(FILE, formatted, WIDTH)).toBe(true);
-    expect(isFormattedJson(FILE, text, WIDTH)).toBe(formatted === text);
-    expect(isFormattedJson(FILE, `${formatted}\n`, WIDTH)).toBe(false);
+    expect(isKept(FILE, formatted)).toBe(true);
+    expect(isKept(FILE, text)).toBe(formatted === text);
+    expect(isKept(FILE, `${formatted}\n`)).toBe(false);
   });
 
   it.each([
@@ -46,7 +57,7 @@ describe('JSON that Prettier keeps', () => {
     ['Windows line ends', '{ "a": 1 }\r\n'],
     ['no value', ''],
   ])('is not claimed with %s', (_name, text) => {
-    expect(isFormattedJson(FILE, text, WIDTH)).toBe(false);
+    expect(isKept(FILE, text)).toBe(false);
   });
 
   it.each([
@@ -58,13 +69,6 @@ describe('JSON that Prettier keeps', () => {
     const file = 'b/package.json';
     const formatted = await format(text, { filepath: file, printWidth: WIDTH });
 
-    expect(isFormattedJson(file, text, WIDTH)).toBe(formatted === text && !text.includes('"2"'));
-  });
-
-  it('is not read from other files', () => {
-    expect(['a.json', 'b/package.json', 'a.jsonc', 'a.yaml'].filter(isJsonFile)).toEqual([
-      'a.json',
-      'b/package.json',
-    ]);
+    expect(isKept(file, text)).toBe(formatted === text && !text.includes('"2"'));
   });
 });

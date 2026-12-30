@@ -6,6 +6,7 @@ use crate::near::keys::{ABSTRACT, digest, key_of};
 use crate::near::text::{mapped_surrogates, without_lone};
 use crate::near::tree::{RawNode, Tree, is_jump, pre_order, size_of, write_json};
 use hashes::{skeleton_key, statement_hashes, token_label};
+pub use similarity::partner_limit;
 use similarity::{Searchable, candidate_pairs, searchable};
 use std::collections::{BTreeSet, HashMap};
 
