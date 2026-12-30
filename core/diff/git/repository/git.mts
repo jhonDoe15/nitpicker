@@ -40,22 +40,41 @@ export function resolveComparison(repositoryRoot: string, requestedBaseRef: stri
 }
 
 export function captureWorkingTree(repositoryRoot: string, headSha: string): string {
+  const indexPath = path.resolve(repositoryRoot, gitIndex(repositoryRoot));
+  const treeSha = withIndexCopy(indexPath, (environment) => {
+    runGit(repositoryRoot, ['add', '--all', '--', ':/'], { environment });
+    return writeTree(repositoryRoot, environment);
+  });
+  return commitTreeOverHead(repositoryRoot, treeSha, headSha);
+}
+
+/** The tree of an index. Git may lock an index to write its tree, so the projects of a run each use a copy. */
+export function indexTree(repositoryRoot: string, indexFile = gitIndex(repositoryRoot)): string {
+  return withIndexCopy(path.resolve(repositoryRoot, indexFile), (environment) =>
+    writeTree(repositoryRoot, environment),
+  );
+}
+
+type IndexEnvironment = { readonly GIT_INDEX_FILE: string };
+
+function gitIndex(repositoryRoot: string): string {
+  return runGit(repositoryRoot, [REV_PARSE, '--git-path', 'index']).trim();
+}
+
+function writeTree(repositoryRoot: string, environment: IndexEnvironment): string {
+  return runGit(repositoryRoot, ['write-tree'], { environment }).trim();
+}
+
+function withIndexCopy(indexPath: string, read: (environment: IndexEnvironment) => string): string {
   const temporaryRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-index-'));
   try {
-    const indexPath = path.resolve(
-      repositoryRoot,
-      runGit(repositoryRoot, [REV_PARSE, '--git-path', 'index']).trim(),
-    );
-    const temporaryIndexPath = path.join(temporaryRoot, 'index');
+    const copy = path.join(temporaryRoot, 'index');
     if (existsSync(indexPath)) {
       const { atimeNs, mtimeNs } = statSync(indexPath, { bigint: true });
-      copyFileSync(indexPath, temporaryIndexPath);
-      utimesSync(temporaryIndexPath, wholeSeconds(atimeNs), wholeSeconds(mtimeNs));
+      copyFileSync(indexPath, copy);
+      utimesSync(copy, wholeSeconds(atimeNs), wholeSeconds(mtimeNs));
     }
-    const environment = { GIT_INDEX_FILE: temporaryIndexPath };
-    runGit(repositoryRoot, ['add', '--all', '--', ':/'], { environment });
-    const treeSha = runGit(repositoryRoot, ['write-tree'], { environment }).trim();
-    return commitTreeOverHead(repositoryRoot, treeSha, headSha);
+    return read({ GIT_INDEX_FILE: copy });
   } finally {
     rmSync(temporaryRoot, { recursive: true, force: true });
   }

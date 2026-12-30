@@ -10,6 +10,7 @@ mod tests;
 
 use gitignore::{GLOBAL_IGNORES, Gitignores};
 use paths::{join, relative};
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -22,6 +23,8 @@ thread_local! {
 pub struct Globber {
     cwd: String,
     gitignores: Gitignores,
+    /// Every glob of a report asks about the same files again.
+    ignored: RefCell<FxHashMap<String, bool>>,
 }
 
 /// knip's `_syncGlob`: `patterns`, a negated one leaving out what it matches, without names that start with a dot and
@@ -47,6 +50,7 @@ impl Globber {
             Rc::new(Globber {
                 cwd: cwd.to_string(),
                 gitignores,
+                ignored: RefCell::default(),
             })
         });
         KNOWN.with_borrow_mut(|known| known.insert(cwd.to_string(), globber.clone()));
@@ -100,6 +104,11 @@ impl Globber {
 
     /// knip's `isGitIgnored` for an absolute path.
     pub fn is_ignored(&self, path: &str) -> Option<bool> {
-        self.gitignores.is_ignored(&self.cwd, path)
+        if let Some(answer) = self.ignored.borrow().get(path) {
+            return Some(*answer);
+        }
+        let answer = self.gitignores.is_ignored(&self.cwd, path)?;
+        self.ignored.borrow_mut().insert(path.to_string(), answer);
+        Some(answer)
     }
 }

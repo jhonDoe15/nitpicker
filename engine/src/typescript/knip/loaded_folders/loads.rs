@@ -9,7 +9,7 @@ use crate::typescript::knip::files::paths;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Expression};
 use oxc_semantic::NodeId;
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::path::{Path, PathBuf};
 
 const CONSTRUCTOR: &str = "constructor";
@@ -17,7 +17,7 @@ pub const CREATE_REQUIRE: &str = "createRequire";
 const LOADING_CALLBACKS: [&str; 3] = ["map", "forEach", "flatMap"];
 
 /// What the functions of the project load, by function: paths that start with a parameter.
-pub type Helpers = HashMap<Place, Vec<Text>>;
+pub type Helpers = FxHashMap<Place, Vec<Text>>;
 
 /// A text that may leave no fixed name between a bracket and the next, so a load worth reading for.
 pub fn has_open_load(text: &str) -> bool {
@@ -142,7 +142,7 @@ pub fn placed(text: Text, helper: &Path, root: &Path) -> Texts {
 }
 
 /// What the calls of the module run.
-pub fn all_called(module: &Module) -> HashSet<Origin> {
+pub fn all_called(module: &Module) -> FxHashSet<Origin> {
     let nodes = module.semantic.nodes().iter();
     nodes
         .filter_map(|node| Some(called(module, node.id(), node.kind())?.0))

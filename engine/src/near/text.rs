@@ -133,10 +133,16 @@ pub fn json_text(out: &mut String, value: Option<&str>) {
         return;
     };
     out.push('"');
-    for character in value.chars() {
+    let mut characters = value.chars().peekable();
+    while let Some(mut character) = characters.next() {
         if let Some(unit) = lone_unit(character) {
-            write!(out, "\\u{unit:04x}").expect("write");
-            continue;
+            let low = characters.peek().and_then(|next| lone_unit(*next));
+            let Some(whole) = low.and_then(|low| joined(unit, low)) else {
+                write!(out, "\\u{unit:04x}").expect("write");
+                continue;
+            };
+            characters.next();
+            character = whole;
         }
         match character {
             '"' => out.push_str("\\\""),
