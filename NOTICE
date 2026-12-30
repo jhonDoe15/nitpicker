@@ -320,8 +320,3 @@ Licensed under the MIT License; a copy is in engine/licenses/jscpd-MIT.txt.
   The engine links the crates cpd-core 0.1.9, cpd-tokenizer 0.1.10 and cpd-finder 0.1.11 of jscpd 5.0.16 unmodified.
   engine/src/token_copies/ runs them as jscpd's own command line program does, with that program's reading of sizes,
   its names relative to the scanned folder and its threshold rewritten.
-
-oxc (https://github.com/oxc-project/oxc)
-Copyright (c) 2024-present VoidZero Inc. & Contributors; Copyright (c) 2023 Boshen.
-Licensed under the MIT License; a copy is in engine/licenses/oxlint-MIT.txt.
-
