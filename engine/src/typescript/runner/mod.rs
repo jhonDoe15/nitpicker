@@ -225,6 +225,11 @@ impl Project {
         Exceptions::read(self.policy.at(&["exceptions"]))
     }
 
+    /// `fact` for a value that is only given to a run it is for.
+    pub fn given_fact<Fact: DeserializeOwned>(&self, name: &str) -> Result<Option<Fact>, String> {
+        self.facts.contains_key(name).then(|| self.fact(name)).transpose()
+    }
+
     /// A value only Node can work out, such as an evaluated config, by its name in the request.
     pub fn fact<Fact: DeserializeOwned>(&self, name: &str) -> Result<Fact, String> {
         let value = self

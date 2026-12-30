@@ -1,8 +1,8 @@
-import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { writeLines } from '../filesystem.mts';
 import { runTemporaryFolder } from '../processes/run-folder/run-folder.mts';
-import { writePieces } from '../values/json/pieces/json-pieces.mts';
+import { writePiecesFile } from '../values/json/pieces/pieces-file.mts';
 import { findEngine } from './engine-binary.mts';
 import { runEngineSync } from './engine-run.mts';
 import { requiredSwitchCheck, type Environment } from '../processes/environment.mts';
@@ -169,24 +169,13 @@ function* fileListLines(files: Run['files']): Generator<string> {
   }
 }
 
-function writeFileList(list: string, files: Run['files']): void {
-  const handle = openSync(list, 'w');
-  try {
-    writePieces(fileListLines(files), (text) => {
-      writeFileSync(handle, text);
-    });
-  } finally {
-    closeSync(handle);
-  }
-}
-
 function fileListArguments(
   files: Run['files'],
   flags: readonly string[] = [],
 ): Launch['argumentsIn'] {
   return (folder) => {
     const list = path.join(folder, 'files.tsv');
-    writeFileList(list, files);
+    writePiecesFile(list, fileListLines(files));
     return [...flags, '--files', list];
   };
 }

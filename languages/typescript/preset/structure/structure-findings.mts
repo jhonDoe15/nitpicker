@@ -50,8 +50,8 @@ export type StructureRequest = {
   readonly snapshot?: 'base' | 'head' | undefined;
   readonly baselineRoot?: string | undefined;
   readonly baselinePaths?: ReadonlyMap<string, string> | undefined;
-  /** What the checks that need the project's types are told, null when they are off. */
-  readonly typed?: Readonly<Record<string, unknown>> | null;
+  /** What the checks that need the project's types are told, absent when they are off. */
+  readonly typed?: Readonly<Record<string, unknown>> | undefined;
 };
 
 /** The checks that are off or lack their engine ask nothing, and say so. */
@@ -86,7 +86,7 @@ function runnerCheck(
     snapshot,
     baselineRoot,
     baselinePaths = new Map(),
-    typed = null,
+    typed,
   }: StructureRequest,
   environment: NodeJS.ProcessEnv,
 ): ProjectCheck {

@@ -134,9 +134,3 @@ export function isComponentCandidate({
     (COMPONENT_NAME.test(candidate.name) || candidate.name === DEFAULT_EXPORT)
   );
 }
-
-function isCheckable(candidate: Candidate, fileName: string, react: boolean): boolean {
-  return isComponentCandidate({ candidate, fileName, react })
-    ? candidate.fn.parameters.length > 0
-    : candidate.fn.parameters.some(isOptionsParameter);
-}

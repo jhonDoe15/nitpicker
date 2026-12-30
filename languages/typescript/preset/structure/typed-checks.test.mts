@@ -79,7 +79,11 @@ describe('the structure rules that need types', () => {
       ),
     );
 
-    expect(findings.map(({ rule }) => rule)).toContain('class-methods-limit');
+    expect(findings.map(({ rule }) => rule)).toEqual([
+      'class-methods-limit',
+      'unused-api',
+      'design-signals',
+    ]);
     expect(findings.filter(({ classification }) => classification === 'tool-error')).toEqual(
       toolErrors('no TypeScript 7 compiler'),
     );
@@ -93,8 +97,8 @@ describe('the structure rules that need types', () => {
     const errors = typedFindings(root, []);
 
     expect(errors.map(({ rule }) => rule)).toEqual(['unused-api', 'design-signals']);
-    expect(errors[0]?.message).toContain(
-      "Unknown compiler option 'strickt'. Did you mean 'strict'?",
+    expect(errors[0]?.message).toMatch(
+      /^unused-api could not run: .*Unknown compiler option 'strickt'\. Did you mean 'strict'\?.*$/su,
     );
   });
 });

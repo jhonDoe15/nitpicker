@@ -1,12 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  analyzeFiles,
-  analyzeProject,
-  createProject,
-  findingsIn,
-  removeProject,
-  summarize,
-} from '../test-support/project.mts';
+import { analyzeFiles, findingsIn, summarize } from '../test-support/project.mts';
 
 const UNSET = {
   'src/unset/run.ts': `export type RunOptions = { retries?: number; verbose?: boolean; label?: string };

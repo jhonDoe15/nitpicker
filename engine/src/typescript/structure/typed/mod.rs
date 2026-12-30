@@ -218,14 +218,14 @@ pub fn is_on(project: &Project) -> bool {
     struct Asked {
         unavailable: Option<String>,
     }
-    let asked: Result<Option<Asked>, String> = project.fact("typed");
+    let asked: Result<Option<Asked>, String> = project.given_fact("typed");
     matches!(asked, Ok(Some(Asked { unavailable: None })))
 }
 
 /// A project whose request names nothing for the typed checks has them turned off. `reads` waits for what others read
 /// of the files.
 pub fn rows(project: &Project, exceptions: &Exceptions, reads: impl FnOnce() -> Reads) -> Result<Judged, String> {
-    let Some(mut given): Option<Given> = project.fact("typed")? else {
+    let Some(mut given): Option<Given> = project.given_fact("typed")? else {
         return Ok(Judged::default());
     };
     let repository = std::mem::take(&mut given.repository);
