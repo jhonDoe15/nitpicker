@@ -205,6 +205,9 @@ give that much.
 - Split it into changes with an issue each, and one commit per issue.
 - Clean up the new findings: 53 enforceable ones in round 7, about 30 of them in the engine build scripts that came in
   from `integration`. The rest are style, no bug among them.
+- Close the known gap of the formatting step added here (the design is #6381): oxfmt accepts two forms that Prettier
+  would change, so they are no longer reported. They are an array of strings split over several lines that fits on one,
+  and a block comment directly after a type.
 - Run `--debug rule-gates=check` on real projects of other styles.
 - Run the full test suite, `npm run check:coverage`, `npm run check:engine` and two reviews.
 - Get the changed workflows green. Their first run in CI found four causes: the wait left over from the merge, Rust code
