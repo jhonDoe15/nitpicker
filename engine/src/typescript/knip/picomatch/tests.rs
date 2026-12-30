@@ -1,5 +1,5 @@
 use super::quick::Quick;
-use super::{Matcher, Options, make_re};
+use super::{Globs, Matcher, Options, make_re};
 
 fn source(glob: &str, dot: bool) -> String {
     make_re(glob, Options::new(dot, false)).expect("source")
@@ -170,4 +170,51 @@ fn an_expression_with_other_pieces_stays_with_the_javascript_matcher() {
         assert_eq!(any.is_match(path), None, "{path}");
     }
     assert!(matches("*", &long, false) && matches("*", "a\u{e9}", false));
+}
+
+#[test]
+fn globs_indexed_by_folder_answer_as_one_by_one() {
+    let globs = [
+        "core/**/*.d.ts",
+        "core/**",
+        "core",
+        "**/fixtures/**",
+        "coverage/**",
+        ".stryker-tmp/**",
+        ".nitpicker-*",
+        "evals/cases/*/fixture/**",
+        "a/{b,c}/*.ts",
+        "{d,e}/*.ts",
+        "f/g|h/i",
+        "j.k/*",
+        "src/?(x)/y",
+    ];
+    let paths = [
+        "core",
+        "core/a.d.ts",
+        "core/a/b.ts",
+        "cores/a.d.ts",
+        "x/fixtures/a",
+        "coverage",
+        ".stryker-tmp/a",
+        ".nitpicker-x",
+        "evals/cases/one/fixture/a",
+        "a/b/x.ts",
+        "a/d/x.ts",
+        "d/x.ts",
+        "h/i",
+        "f/g",
+        "j.k/l",
+        "jxk/l",
+        "src/y",
+        "src/x/y",
+    ];
+    let opts = Options::new(true, true);
+    let matchers: Vec<Matcher> = globs.iter().map(|glob| Matcher::new(glob, opts).unwrap()).collect();
+    let indexed: Globs = matchers.iter().cloned().collect();
+    assert_eq!(indexed.len(), globs.len());
+    for path in paths {
+        let one_by_one = matchers.iter().any(|matcher| matcher.is_match(path) == Some(true));
+        assert_eq!(indexed.any(path), Some(one_by_one), "{path}");
+    }
 }

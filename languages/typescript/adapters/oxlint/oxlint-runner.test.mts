@@ -57,6 +57,7 @@ export default [
     },
   },
   { files: ['src/strict/**/*.ts'], linterOptions: { noInlineConfig: true } },
+  { files: ['src/builtin/**/*.ts'], rules: { 'local/no-foo': 'off' } },
 ];
 `;
 
@@ -68,6 +69,7 @@ const SOURCES = {
   'src/strict/locked.ts': '/* eslint-disable */\ndebugger;\nexport const foo = 1;\n',
   'src/strict/marked.ts': '\uFEFF/* eslint-disable */\ndebugger;\nexport const foo = 1;\n',
   'src/[id].ts': 'debugger;\n',
+  'src/builtin/only.ts': 'debugger;\n',
   'src/bridged.ts':
     '// eslint-disable-next-line local/no-foo\nexport const foo = 1;\nexport const bar = foo;\n',
   'src/separators.ts': "export const s = 'a\u2028b';\r\ndebugger;\rdebugger;\n",

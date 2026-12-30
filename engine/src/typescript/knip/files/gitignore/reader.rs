@@ -95,10 +95,10 @@ impl Reader<'_> {
         for pattern in &self.unignores.items[self.compiled_unignores.len()..] {
             self.compiled_unignores.push(Matcher::new(pattern, opts)?);
         }
-        if !any(&self.compiled_ignores, relative)? {
+        if !self.compiled_ignores.any(relative)? {
             return Some(false);
         }
-        Some(!any(&self.compiled_unignores, relative)?)
+        Some(!self.compiled_unignores.any(relative)?)
     }
 
     /// Ignore globs that would match a folder on the way to an unignored path no longer count for globs.
@@ -138,13 +138,4 @@ impl Reader<'_> {
         }
         Some(())
     }
-}
-
-fn any(matchers: &[Matcher], path: &str) -> Option<bool> {
-    for matcher in matchers {
-        if matcher.is_match(path)? {
-            return Some(true);
-        }
-    }
-    Some(false)
 }

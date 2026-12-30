@@ -464,7 +464,10 @@ Before a pull request merges into `integration`, `npm run check:coverage` checks
 and CRAP locally. It first fails when a file that `npm run gen:rules` or `npm run gen:checks` writes
 is out of date, so merge `integration` before you run it, and run it for a rule or workflow change in
 any file type. When the change touches Rust code or a cargo file of the engine, it next fails on any compiler
-warning there, as the `engine` workflow does. It then runs the tests in the folders of the changed source files, plus the changed tests, and
+warning there, as the `engine` workflow does. When it adds or edits a file that decides what the npm package holds
+(`package.json`, `spec/`, `scripts/typescript/`, or a file other than a test under `core/`, `shared/` or `languages/`),
+it then runs `core/pack-contents.test.mts`, which fails when the npm package
+would leave out a file it needs; that takes about another minute. It then runs the tests in the folders of the changed source files, plus the changed tests, and
 judges what the change adds or edits, which takes a minute or two on four cores. As in
 CI, an unrun line that adds no branch is not a finding. A branch that only other tests reach reads as
 uncovered: test it beside the code, in the cheapest layer that works, or name those test files after

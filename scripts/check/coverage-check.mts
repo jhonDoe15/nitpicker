@@ -18,6 +18,15 @@ const GENERATED_FILE_CHECKS = [
   ['scripts/reference/gen-rules.mjs', '--check'],
   ['scripts/gen-checks.mts', '--check'],
 ];
+const PACKED =
+  /^(?:(?:package|CHANGELOG)\.(?:json|md)$|(?:core|shared|languages|spec|scripts\/typescript)\/|docs\/agents-snippet\.md$)/u;
+const PACK_CHECK = [
+  'node_modules/vitest/vitest.mjs',
+  'run',
+  '--config',
+  'vitest.config.mts',
+  'core/pack-contents.test.mts',
+];
 const GIT_TIMEOUT_MS = 60_000;
 
 export type CoverageCheckEffects = {
@@ -85,8 +94,13 @@ function upfrontProblem(
   if (stale.length > 0) {
     return 'generated files are out of date';
   }
-  return changed().some(buildsTheEngine) && !passes(ENGINE_WARNINGS_CHECK, environment)
-    ? 'the engine does not build without warnings'
+  const files = changed();
+  if (files.some(buildsTheEngine) && !passes(ENGINE_WARNINGS_CHECK, environment)) {
+    return 'the engine does not build without warnings';
+  }
+  const packed = files.some((file) => PACKED.test(file) && !TEST_FILE.test(file));
+  return packed && !passes(PACK_CHECK, environment)
+    ? 'the npm package contents test did not pass'
     : undefined;
 }
 

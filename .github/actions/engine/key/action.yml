@@ -23,7 +23,7 @@ runs:
         SYSTEM: ${{ runner.os }}-${{ runner.arch }}
         SOURCES: >-
           ${{ hashFiles('.github/actions/engine/**', 'engine/Cargo.toml', 'engine/Cargo.lock',
-          'engine/rust-toolchain.toml', 'engine/src/**', 'engine/stubs/**', 'engine/tests/rules/**',
+          'engine/rust-toolchain.toml', 'engine/build.rs', 'engine/src/**', 'engine/stubs/**', 'engine/tests/rules/**',
           'languages/java/gradle/*.xml', 'languages/java/gradle/errorprone/*.json', 'shared/library-behaviours/**/*.json',
           'shared/exceptions/engine/*.json', 'shared/report-output/engine/*.json', 'shared/paths/glob-cases.json',
           'shared/limits/**/*.json', 'shared/unused-api/*.json', 'shared/rules/facts/fixtures/reuse-cases.json',

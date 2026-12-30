@@ -84,15 +84,25 @@ fn an_import_named_by_a_string_is_followed() {
 }
 
 #[test]
-fn an_unknown_config_is_named_over_a_module_that_does_not_parse() {
+fn a_config_with_a_value_that_is_no_json_still_maps_its_paths() {
     let folder = std::env::temp_dir().join(format!("nitpicker-engine-small-config-{}", std::process::id()));
     std::fs::create_dir_all(folder.join("app")).expect("folder");
-    std::fs::write(
-        folder.join("app/tsconfig.json"),
-        "{ \"compilerOptions\": { \"paths\": oops } }",
-    )
-    .expect("config");
-    std::fs::write(folder.join("app/load.tsx"), "import { use } from 'react';\nimport { loadUser } from './user';\nexport function View() { const user = use(loadUser()); return <p>{user}</p>; }\n").expect("source");
+    for (file, text) in [
+        (
+            "tsconfig.json",
+            "{ \"compilerOptions\": { \"paths\": { \"@/*\": [\"./*\"], \"x\": oops } } }",
+        ),
+        (
+            "user.ts",
+            "export async function loadUser(): Promise<string> { return 'a'; }\n",
+        ),
+        (
+            "load.tsx",
+            "import { use } from 'react';\nimport { loadUser } from '@/user';\nexport function View() { const user = use(loadUser()); return <p>{user}</p>; }\n",
+        ),
+    ] {
+        std::fs::write(folder.join("app").join(file), text).expect("fixture");
+    }
     let list = folder.join("list.tsv");
     std::fs::write(
         &list,
@@ -107,11 +117,5 @@ fn an_unknown_config_is_named_over_a_module_that_does_not_parse() {
     let _ = std::fs::remove_dir_all(&folder);
     let rows: Vec<Row> = lint_rows::rows(&output.stdout);
     assert_eq!(rows.len(), 1, "{rows:?}");
-    assert_eq!(rows[0][1], "!parse");
-    assert!(
-        rows[0][4]
-            .as_str()
-            .is_some_and(|reason| reason.contains("tsconfig.json")),
-        "{rows:?}"
-    );
+    assert_eq!(rows[0][1], "nitpicker/react-no-uncached-use-promise");
 }

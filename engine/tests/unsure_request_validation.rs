@@ -378,15 +378,18 @@ fn rules_that_repeat_the_schema_do_not_count() {
 }
 
 #[test]
-fn a_configuration_that_cannot_be_read_is_handed_back() {
+fn a_configuration_with_a_syntax_error_counts_as_one_without_options() {
     let (controller, order) = (controller("@Body() order: Order"), order(LINES));
-    let files = [
-        MAIN,
-        LINE,
-        ("src/orders.controller.ts", controller.as_str()),
-        ("src/order.ts", order.as_str()),
-        ("tsconfig.json", "{ # broken\n}"),
-    ];
-    let output = answered("config", &files);
-    assert_eq!(output["handBacks"].as_array().expect("rows").len(), 1);
+    let files = |config| {
+        [
+            MAIN,
+            LINE,
+            ("src/orders.controller.ts", controller.as_str()),
+            ("src/order.ts", order.as_str()),
+            ("tsconfig.json", config),
+        ]
+    };
+    let output = answered("config", &files("{ # broken\n}"));
+    assert_eq!(output["findings"].as_array().expect("rows").len(), 1, "{output}");
+    assert_eq!(output, answered("config", &files("{}")));
 }
