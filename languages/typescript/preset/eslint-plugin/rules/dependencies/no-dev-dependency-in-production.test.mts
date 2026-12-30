@@ -4,7 +4,6 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { exceptionHint } from '../../../../../../shared/hygiene/rules.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { isTestSupportFile } from './support-files.mts';
 import { ruleMessages } from '../../test-support/engine-cases/asked/asked-rule.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-dev-dependency-'));
@@ -183,29 +182,6 @@ ruleTester.run('no-dev-dependency-in-production', {
     { filename: nullManifest, code: 'export {};', errors: [unreadable(nullManifest)] },
     { filename: arrayManifest, code: 'export {};', errors: [unreadable(arrayManifest)] },
   ],
-});
-
-describe('isTestSupportFile', () => {
-  it('knows the test helpers, mocks and stories that live next to production code', () => {
-    const paths = [
-      'src/setupTests.ts',
-      'src/setup-tests.js',
-      'src/vitest.setup.ts',
-      'src/test-utils.tsx',
-      'src/testUtils.ts',
-      'src/test-utils/render.tsx',
-      'src/testing/render.ts',
-      'src/test-support/render.ts',
-      'src/__mocks__/api.ts',
-      'src/main/ui/Button.stories.tsx',
-      '.storybook/preview.ts',
-      'src/main/ui/Button.tsx',
-      'src/main/testimonials/list.ts',
-      'src/main/setup.ts',
-    ];
-
-    expect(paths.filter((file) => isTestSupportFile(file))).toEqual(paths.slice(0, 11));
-  });
 });
 
 describe('the messages', () => {

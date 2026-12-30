@@ -41,7 +41,6 @@ export const POLICY_FILES = [
   'languages/typescript/preset/eslint-config/shipped/policy-values.mjs',
   'languages/typescript/preset/eslint-config/shipped/runner-values.mjs',
   'languages/typescript/preset/eslint-config/server/server-rules.mjs',
-  'languages/typescript/preset/libraries/file-libraries.mjs',
   'languages/typescript/preset/libraries/logger-libraries.mjs',
   'languages/typescript/preset/libraries/project-libraries.mjs',
   'languages/typescript/preset/libraries/validation-libraries.mjs',

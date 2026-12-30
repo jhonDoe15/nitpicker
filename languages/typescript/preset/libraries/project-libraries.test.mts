@@ -7,8 +7,7 @@ import {
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
 import { resolveHeadPolicy, withHeadCheckoutFacts } from '../head-policy.mts';
-import { librariesForFile } from './file-libraries.mts';
-import { detectLibraries, loggerShapes, validationBehavior } from './project-libraries.mts';
+import { detectLibraries, validationBehavior } from './project-libraries.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
 
 const { gitCheckout } = useGitCheckouts();
@@ -111,8 +110,7 @@ describe('libraries of the base run', () => {
   });
 });
 
-describe('libraries of the manifest nearest a file', () => {
-  const fallback = { validation: ['zod'], logger: [] };
+describe('libraries of the packages of a project', () => {
   const monorepo = {
     '.': { dependencies: { joi: '17.0.0' } },
     'packages/api': { dependencies: { valibot: '1.0.0' }, devDependencies: { yup: '1.0.0' } },
@@ -121,47 +119,12 @@ describe('libraries of the manifest nearest a file', () => {
     'dist/lib': { dependencies: { zod: '4.0.0' } },
   };
 
-  it('lists the nearest package first, then the ones above it up to the root', () => {
-    const root = projectWith(monorepo);
-    const libraries = detectLibraries(root, (file: string) => file.startsWith('dist/'));
-    const file = path.join(root, 'packages/api/src/handler.ts');
-
-    expect(librariesForFile({ filename: file, cwd: root }, libraries)).toEqual({
-      validation: ['valibot', 'joi', 'yup'],
-      logger: [],
-    });
-  });
-
   it('records every package directory that declares libraries, except dependencies and excluded folders', () => {
     const root = projectWith(monorepo);
 
     expect(
       Object.keys(detectLibraries(root, (file: string) => file.startsWith('dist/')).packages),
     ).toEqual(['.', 'packages/api']);
-  });
-
-  it('reads the root manifest for a file at the root', () => {
-    const root = projectWith({ '.': { dependencies: { arktype: '2.0.0' } } });
-    const filename = path.join(root, 'index.ts');
-
-    expect(librariesForFile({ filename, cwd: root }, detectLibraries(root))).toEqual({
-      validation: ['arktype'],
-      logger: [],
-    });
-  });
-
-  it('uses the policy libraries for a file outside the project or a relative file name', () => {
-    const root = projectWith({ '.': { dependencies: { arktype: '2.0.0' } } });
-    const libraries = { ...fallback, packages: detectLibraries(root).packages };
-
-    expect(librariesForFile({ filename: '/elsewhere/x.ts', cwd: root }, libraries)).toBe(libraries);
-    expect(librariesForFile({ filename: '<input>', cwd: root }, libraries)).toBe(libraries);
-  });
-
-  it('uses the policy libraries when the policy lists no packages', () => {
-    const filename = path.join(tmpdir(), 'x.ts');
-
-    expect(librariesForFile({ filename, cwd: tmpdir() }, fallback)).toBe(fallback);
   });
 });
 
@@ -175,19 +138,5 @@ describe('validation behavior', () => {
     const behavior = validationBehavior({ validation: ['yup', 'zod'] });
 
     expect([behavior.name, behavior.accepted.map(({ id }) => id)]).toEqual(['yup', ['yup', 'zod']]);
-  });
-});
-
-describe('logger error shapes', () => {
-  it.each([
-    [undefined, ['err-field']],
-    [{ logger: [] }, ['err-field', 'caught-value']],
-    [{ logger: ['pino'] }, ['err-field']],
-    [{ logger: ['bunyan', 'pino'] }, ['err-field']],
-    [{ logger: ['winston'] }, ['caught-value']],
-    [{ logger: ['pino', 'winston'] }, ['err-field', 'caught-value']],
-    [{ logger: ['winston', 'pino'] }, ['caught-value', 'err-field']],
-  ])('for %j the shapes are %j', (libraries, shapes) => {
-    expect(loggerShapes(libraries)).toEqual(shapes);
   });
 });

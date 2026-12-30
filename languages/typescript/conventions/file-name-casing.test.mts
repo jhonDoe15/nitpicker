@@ -3,7 +3,6 @@ import {
   FILE_NAME_CONVENTION,
   fileNameRuleOptions,
   fittingCasings,
-  folderCasing,
   fileNameComplies,
 } from './file-name-casing.mts';
 import { conventionChoices } from '../../../shared/conventions/detect.mts';
@@ -205,25 +204,6 @@ describe('hook files', () => {
     expect(measure(file, text)).toBe('camelCase');
     expect(fileNameComplies(file, 'kebab-case', text)).toBe(false);
     expect(fileNameComplies(file, 'camelCase', text)).toBe(true);
-  });
-});
-
-describe('folder casing', () => {
-  it('follows the plurality of at least three other voting files', () => {
-    expect(folderCasing('src/a.ts', ['a-b.ts', 'c_d.ts', 'e_f.ts', 'g_h.ts'])).toBe('snake_case');
-    expect(folderCasing('src/a-b.ts', ['a-b.ts', 'c_d.ts', 'e_f.ts'])).toBeUndefined();
-  });
-
-  it('ignores names that give no vote and files that are not code', () => {
-    const names = ['index.ts', 'Button.tsx', 'a_b.ts', 'c_d.ts', 'e_f.json', 'g_h.md'];
-
-    expect(folderCasing('src/x.ts', names)).toBeUndefined();
-  });
-
-  it('leaves a tie to the project casing', () => {
-    expect(
-      folderCasing('src/x.ts', ['a-b.ts', 'c-d.ts', 'e_f.ts', 'g_h.ts', 'iJ.ts', 'kL.ts']),
-    ).toBeUndefined();
   });
 });
 

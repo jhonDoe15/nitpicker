@@ -9,7 +9,6 @@ export const DEAD_CODE_CHECK_FILES = [
   'languages/typescript/preset/layout.mjs',
   'languages/typescript/preset/head-policy.mjs',
   'languages/typescript/preset/eslint-config/scope-support.mjs',
-  'languages/typescript/preset/libraries/file-libraries.mjs',
   'languages/typescript/preset/libraries/logger-libraries.mjs',
   'languages/typescript/preset/libraries/project-libraries.mjs',
   'languages/typescript/preset/libraries/validation-libraries.mjs',
