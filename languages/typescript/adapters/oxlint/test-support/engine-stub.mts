@@ -20,7 +20,7 @@ const REST_ON_STDIN = [
   "  IFS='",
   "'",
   '  set -f',
-  '  set -- "$@" $(sed \'/^--told$/q\')',
+  '  set -- "$@" $(cat)',
   '  unset IFS',
   'fi',
 ];

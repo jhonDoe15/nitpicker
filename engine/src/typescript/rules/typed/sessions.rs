@@ -7,7 +7,6 @@ use super::type_check::{Checked, Share, TypeCheck};
 use super::types::{Types, compiler_path};
 use crate::engine::guard;
 use crate::typescript::rules::{Listed, Reported, Selection, lint_typed};
-use crate::typescript::types::session::Session;
 use std::cell::RefCell;
 use std::num::NonZeroUsize;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -128,11 +127,11 @@ fn trace_round_trips(types: &RefCell<Types>) {
 }
 
 /// Lints runs of files on one session until none waits, or until a file leaves the session unusable, which it notes in
-/// `failure`. A session that is still good for questions is left in `open`.
+/// `failure`.
 fn worked(
     waiting: &Waiting,
     selection: &Selection,
-    ((types, checked), open): ((Types, Checked), &mut Option<Session>),
+    (types, checked): (Types, Checked),
     failure: &OnceLock<String>,
 ) -> Vec<Reported> {
     let types = RefCell::new(types);
@@ -143,12 +142,10 @@ fn worked(
         findings.extend(found);
         if let Some(reason) = failed {
             let _ = failure.set(reason);
-            trace_round_trips(&types);
-            return findings;
+            break;
         }
     }
     trace_round_trips(&types);
-    *open = Some(types.into_inner().into_session());
     findings
 }
 
@@ -192,23 +189,19 @@ pub fn useful(sessions: usize, files: usize) -> usize {
 
 /// The typed rules' findings from `sessions` compilers. A session that does not open, or that a file breaks, leaves
 /// its share to the others; files that no session is left for get a `!types` row that says why. The sessions open the
-/// project, and check their shares of it, while `work` is still finding out what to lint. One session comes back open,
-/// for a caller that has questions left, unless a file broke it.
+/// project, and check their shares of it, while `work` is still finding out what to lint.
 pub fn findings<'w>(
     work: impl FnOnce() -> Option<Work<'w>> + Send,
     program: (&Path, &str),
     sessions: usize,
     type_check: Option<&TypeCheck>,
-) -> (Vec<Reported>, Option<Session>) {
+) -> Vec<Reported> {
     let known: OnceLock<Option<(Waiting, &Selection)>> = OnceLock::new();
     let failure = OnceLock::new();
     let common = Common::default();
-    let session = |share: Option<Share>, open: &mut Option<Session>| match opened(program, share) {
+    let session = |share: Option<Share>| match opened(program, share) {
         Ok((types, checked)) => match known.wait() {
-            Some((waiting, selection)) => {
-                let types = types.sharing(&common);
-                worked(waiting, selection, ((types, checked), open), &failure)
-            }
+            Some((waiting, selection)) => worked(waiting, selection, (types.sharing(&common), checked), &failure),
             None => Vec::new(),
         },
         Err(reason) => {
@@ -223,7 +216,6 @@ pub fn findings<'w>(
     let mut shares = shares.into_iter();
     let first = shares.next();
     let (session, known) = (&session, &known);
-    let mut open = None;
     let mut findings = std::thread::scope(|scope| {
         let thread = || std::thread::Builder::new().stack_size(guard::STACK);
         let listed = || {
@@ -236,13 +228,13 @@ pub fn findings<'w>(
         let others: Vec<_> = (1..sessions)
             .filter_map(|_| {
                 let share = shares.next();
-                thread().spawn_scoped(scope, move || session(share, &mut None)).ok()
+                thread().spawn_scoped(scope, move || session(share)).ok()
             })
             .collect();
         if let Some((check, shared)) = shared {
             let _ = thread().spawn_scoped(scope, move || check.answer(shared));
         }
-        let mut findings = session(first, &mut open);
+        let mut findings = session(first);
         for other in others {
             findings.extend(other.join().unwrap_or_else(|payload| resume_unwind(payload)));
         }
@@ -254,7 +246,7 @@ pub fn findings<'w>(
             findings.extend(selection.without_types(&left, reason));
         }
     }
-    (findings, open)
+    findings
 }
 
 #[cfg(test)]

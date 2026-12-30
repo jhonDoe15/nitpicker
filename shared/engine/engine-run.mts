@@ -7,8 +7,6 @@ import {
 } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { createInterface } from 'node:readline';
-import type { Readable } from 'node:stream';
 import { runTemporaryFolder } from '../processes/run-folder/run-folder.mts';
 import { TOOL_RUN_CEILING_MS } from '../processes/deadlines.mts';
 
@@ -225,20 +223,18 @@ export function engineLaunch(
 }
 
 type BesideOptions = Omit<EngineOptions, 'input'> & {
-  readonly input?: Readable | undefined;
-  /** Hears each line the engine prints while it is still at work. */
-  readonly onLine?: ((line: string) => void) | undefined;
+  readonly input?: Promise<string> | undefined;
 };
 
-type Launched = Pick<ChildProcess, 'stdin' | 'stdout'> & { readonly ended: Promise<EngineRun> };
+type Launched = Pick<ChildProcess, 'stdin'> & { readonly ended: Promise<EngineRun> };
 
 function launchedBeside(
   binary: string,
   argumentList: readonly string[],
-  { cwd, timeoutMs, environment }: Omit<BesideOptions, 'binary' | 'input' | 'onLine'>,
+  { cwd, timeoutMs, environment }: Omit<BesideOptions, 'binary' | 'input'>,
 ): Launched {
   const { promise: ended, resolve } = Promise.withResolvers<EngineRun>();
-  const { stdin, stdout: printed } = execFile(
+  const { stdin } = execFile(
     binary,
     [...argumentList],
     {
@@ -259,23 +255,20 @@ function launchedBeside(
     },
   );
   stdin?.on('error', () => undefined);
-  return { stdin, stdout: printed, ended };
+  return { stdin, ended };
 }
 
-/** Runs the engine beside the caller's own work. The engine waits for what `input` does not hold yet. */
+/** Runs the engine beside the caller's own work. The engine waits for an `input` that is not known yet. */
 export async function runEngine(
   argumentList: readonly string[],
-  { binary, input, onLine, ...options }: BesideOptions,
+  { binary, input, ...options }: BesideOptions,
 ): Promise<EngineRun> {
   if (binary === undefined) {
     return NOT_FOUND;
   }
-  const { stdin, stdout, ended } = launchedBeside(binary, argumentList, options);
-  if (stdin !== null) {
-    input?.pipe(stdin);
-  }
-  if (onLine !== undefined && stdout !== null) {
-    createInterface({ input: stdout }).on('line', onLine);
+  const { stdin, ended } = launchedBeside(binary, argumentList, options);
+  if (input !== undefined) {
+    stdin?.end(await input);
   }
   return ended;
 }
