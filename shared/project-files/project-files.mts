@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ancestorDirectories } from '../filesystem.mts';
@@ -5,13 +6,16 @@ import type {
   ListingOptions,
   Repository,
   SkipDirectory,
+  TreeListing,
   TreeSources,
 } from './project-files-types.mts';
+import { trackedTree } from './ahead/tracked-tree.mts';
 import { listingsAhead } from './ahead/started-listing.mts';
 import { withGitAnswers } from './git-command.mts';
 import { settledTime } from './folders/entry-digests.mts';
 import { cachedTree, storeFreshListing } from './listing-cache.mts';
 import {
+  CHECKOUT_QUERIES,
   ignoredEntries,
   ignoredFolders,
   listFolders,
@@ -36,6 +40,8 @@ const GIT_SOURCES: TreeSources = {
   ignored: ignoredFolders,
   ignoredEntries,
 };
+
+const CHECKOUT_SOURCES: TreeSources = { ...GIT_SOURCES, load: trackedTree, ignored: () => [] };
 
 function repositoryAt(top: string, scope?: string): Repository | undefined {
   const tree = cachedTree(top, GIT_SOURCES, scope);
@@ -94,10 +100,32 @@ export function listCheckoutForRun(top: string): void {
   storeFreshListing(top, GIT_SOURCES);
 }
 
-/** `listCheckoutForRun` for a process with nothing else to do: git answers its questions side by side. */
+/**
+ * `listCheckoutForRun` for a process with nothing else to do: git answers its questions side by side, and only those
+ * that the folders of a finished checkout leave open.
+ */
 export async function listTreeForRun(top: string): Promise<void> {
   const startedAt = settledTime(top);
-  await withGitAnswers(top, TREE_QUERIES, () => storeFreshListing(top, GIT_SOURCES, startedAt));
+  const asTracked = await withGitAnswers(top, CHECKOUT_QUERIES, () =>
+    storeFreshListing(top, CHECKOUT_SOURCES, startedAt),
+  );
+  if (asTracked === undefined) {
+    await withGitAnswers(top, TREE_QUERIES, () => storeFreshListing(top, GIT_SOURCES, startedAt));
+  }
+}
+
+type TreeForRun = { readonly tree: TreeListing | undefined; readonly store: () => void };
+
+/** The files of a repository as soon as git named them. `store` stamps them for the other processes of the run. */
+export async function treeForRun(top: string): Promise<TreeForRun> {
+  const startedAt = settledTime(top);
+  return withGitAnswers(top, TREE_QUERIES, () => {
+    const tree = loadTree(top);
+    const store = AsyncLocalStorage.bind(() => {
+      storeFreshListing(top, { ...GIT_SOURCES, load: () => tree }, startedAt);
+    });
+    return { tree, store };
+  });
 }
 
 /** Starts listing the repository around `directory`. The first question about its files waits for the listing. */

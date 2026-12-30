@@ -7,9 +7,6 @@ const ROOT_DIRECTORY = '.';
 
 type Children = { readonly entries: Dirent[] } | { readonly kind: 'unreadable' };
 
-/** What the walk read of each folder, by its path below the top. */
-export type ReadFolders = ReadonlyMap<string, readonly Dirent[]>;
-
 export type FolderWalk = {
   readonly top: string;
   readonly isSkipped: (relative: string) => boolean;

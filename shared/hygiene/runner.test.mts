@@ -328,6 +328,7 @@ describe('the hygiene configuration hash', () => {
       'project-rules/typed/rule-types.mts',
       'text-order/by-text.mts',
       'traversal.mts',
+      'values/caching/frozen-reads.mts',
       'values/caching/latest-only.mts',
       'values/caching/memoized.mts',
       'values/config-types.mts',

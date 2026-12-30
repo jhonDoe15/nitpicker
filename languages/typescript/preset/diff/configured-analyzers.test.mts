@@ -65,9 +65,6 @@ describe('analyzer cache keys', () => {
         'languages/typescript/preset/architecture/strict-boundary-rules.mts',
         'languages/typescript/preset/architecture/strict-layout.mts',
         'languages/typescript/preset/eslint-plugin/rules/security/security-values.mts',
-        ...['package-manifest.mts', 'support-files.mts'].map(
-          (file) => `languages/typescript/preset/eslint-plugin/rules/dependencies/${file}`,
-        ),
       ]),
     ).toEqual([]);
     expect(missing('dependency-architecture', ['shared/paths/glob.mts'])).toEqual([]);

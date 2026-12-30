@@ -4,7 +4,7 @@ import { isAbsent } from '../filesystem.mts';
 import { neutralGit } from './git-command.mts';
 import { hasRepositoryMarker, inheritedRule, posixRelative } from './tree-walk.mts';
 import { byText } from '../text-order/by-text.mts';
-import type { GitResult, ListedEntry, TreeListing } from './project-files-types.mts';
+import type { GitResult, ListedEntry, ReadFolders, TreeListing } from './project-files-types.mts';
 import { isRunFile } from './folders/entry-digests.mts';
 
 const SUBMODULES_FILE = '.gitmodules';
@@ -27,6 +27,8 @@ const GIT_PATHS = ['index', 'info/exclude'];
 const FIND_GIT_PATHS = ['rev-parse', ...GIT_PATHS.flatMap((gitPath) => ['--git-path', gitPath])];
 /** What a listing of a whole repository asks git. */
 export const TREE_QUERIES = [FIND_GIT_PATHS, LIST_STAGED, LIST_CHANGED, LIST_IGNORED];
+/** What is left to ask when the disk holds what git tracks and nothing else. */
+export const CHECKOUT_QUERIES = [FIND_GIT_PATHS, LIST_STAGED];
 const CHECKED = 'checked';
 const STAGED_KINDS = new Map<string, string>([
   ['120000', 'link'],
@@ -57,6 +59,12 @@ function registeredSubmodules(directory: string): string[] {
     .filter((absolute) => hasRepositoryMarker(absolute));
 }
 
+/** What the index of a repository says its files are, by path. */
+export function trackedKinds(top: string): ReadonlyMap<string, string> | undefined {
+  const staged = neutralGit(top, LIST_STAGED);
+  return staged && stagedKinds(staged.stdout);
+}
+
 function stagedKinds(stdout: string): Map<string, string> {
   const kinds = new Map<string, string>();
   for (const entry of nullSeparated(stdout)) {
@@ -72,17 +80,18 @@ function stagedKinds(stdout: string): Map<string, string> {
 type OwnRequest = {
   readonly pathspecs?: readonly string[];
   readonly walked?: Pick<ReadonlySet<string>, 'has'> | undefined;
+  readonly isAsTracked?: boolean;
 };
 
 function ownEntries(
   directory: string,
-  { pathspecs = [], walked }: OwnRequest = {},
+  { pathspecs = [], walked, isAsTracked = false }: OwnRequest = {},
 ): [string, string][] | undefined {
   const staged = neutralGit(directory, [...LIST_STAGED, ...pathspecs]);
   if (staged === undefined) {
     return undefined;
   }
-  const changed = neutralGit(directory, [...LIST_CHANGED, ...pathspecs]);
+  const changed = isAsTracked ? undefined : neutralGit(directory, [...LIST_CHANGED, ...pathspecs]);
   const kinds = stagedKinds(staged.stdout);
   for (const file of nullSeparatedOutput(changed)) {
     kinds.set(file, CHECKED);
@@ -192,9 +201,11 @@ export function listFolders(top: string, folders: readonly string[]): ListedEntr
   return entries === undefined ? undefined : presentEntries(top, '', entries);
 }
 
+/** `isAsTracked` says that the disk holds what git tracks and nothing else, so git need not compare the two. */
 export function loadTree(
   top: string,
-  walked?: Pick<ReadonlySet<string>, 'has'>,
+  walked?: ReadFolders,
+  isAsTracked = false,
 ): TreeListing | undefined {
   const gitPaths = gitPathsOf(top);
   if (gitPaths === undefined) {
@@ -204,7 +215,7 @@ export function loadTree(
   const present: ListedEntry[][] = [];
   const pending = [{ directory: top, prefix: '' }];
   for (const { directory, prefix } of pending) {
-    const own = ownEntries(directory, directory === top ? { walked } : {});
+    const own = ownEntries(directory, directory === top ? { walked, isAsTracked } : {});
     present.push(presentEntries(top, prefix, own ?? []));
     for (const submodule of registeredSubmodules(directory)) {
       submodules.add(submodule);

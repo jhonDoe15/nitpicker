@@ -1,7 +1,6 @@
 import { numberOr } from '../../values/readers.mts';
 import { isRacy, stampedDigest, timeOf } from '../folders/entry-digests.mts';
-import type { ReadFolders } from '../folders/walked-folders.mts';
-import type { TreeListing } from '../project-files-types.mts';
+import type { ReadFolders, TreeListing } from '../project-files-types.mts';
 import { absoluteIn, type StampedListing, stampedPlaces } from '../stored/stored-listings.mts';
 import type { KeptStamps } from './observed-times.mts';
 
