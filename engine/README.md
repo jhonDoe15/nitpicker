@@ -176,8 +176,8 @@ The commands that write facts rather than findings start their JSON with the sam
   `spring-arch`): the header, `handBacks`, then the command's fields. `java-structure`'s structure file holds its
   entries as `functions`; nitpicker reads that file and the bare list StructureMetrics writes alike. `effects` hands
   back the project class files it cannot read.
-- JSON lines (`typescript-reuse`, `java-reuse`, `typescript-imports`, `typescript-import-extract`): the header is the
-  first line; a file the engine cannot read is a line `{"handBack": {file, reason, detail}}`.
+- JSON lines (`typescript-reuse`, `java-reuse`, `typescript-imports`): the header is the first line; a file the
+  engine cannot read is a line `{"handBack": {file, reason, detail}}`.
 
 `cpd` keeps PMD CPD's XML report, which nitpicker reads as CPD's own.
 

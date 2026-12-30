@@ -46,12 +46,6 @@ pub const SUBCOMMANDS: &[Subcommand] = &[
         may_leave: false,
     },
     Subcommand {
-        name: "typescript-import-extract",
-        language: Language::TypeScript,
-        output: Output::JsonLines,
-        may_leave: false,
-    },
-    Subcommand {
         name: "typescript-imports",
         language: Language::TypeScript,
         output: Output::JsonLines,
@@ -222,7 +216,7 @@ pub fn kept_ordinary(subcommand: &Subcommand, ran: &Ran) -> bool {
     match subcommand.name {
         "typescript-structure" => ran.output.contains("\"source\":\"ok.ts\"") && !handed_back_file(ran, "ok.ts"),
         "typescript-lint" => !handed_back_file(ran, "ok.ts"),
-        "typescript-reuse" | "typescript-import-extract" | "typescript-imports" => {
+        "typescript-reuse" | "typescript-imports" => {
             lines(ran).any(|line| line["handBack"].is_null() && (line["file"] == "ok.ts" || line["path"] == "ok.ts"))
                 && !handed_back_line(ran, "ok.ts")
         }
@@ -237,7 +231,7 @@ pub fn kept_ordinary(subcommand: &Subcommand, ran: &Ran) -> bool {
 pub fn handed_back(subcommand: &Subcommand, ran: &Ran) -> bool {
     match subcommand.name {
         "typescript-lint" | "typescript-structure" => handed_back_file(ran, "d.ts"),
-        "typescript-reuse" | "typescript-import-extract" => handed_back_line(ran, "d.ts"),
+        "typescript-reuse" => handed_back_line(ran, "d.ts"),
         "typescript-imports" => ran.output.lines().any(|line| line.contains("\"d.ts\"")),
         "java" => unparsed_java(ran, "A.java"),
         "java-structure" | "java-design-facts" => ran.status == Some(LEAVE_TO_JVM),

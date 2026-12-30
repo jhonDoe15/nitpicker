@@ -98,8 +98,6 @@ nitpicker-engine typescript-structure --files <list> [--out <file>]"),
 nitpicker-engine typescript-reuse --files <list> [--out <file>]"),
     public("typescript-imports", "the modules each listed file names and the files they resolve to", "\
 nitpicker-engine typescript-imports --files <list> [--out <file>]"),
-    public("typescript-import-extract", "dependency-cruiser's extraction of the listed files", "\
-nitpicker-engine typescript-import-extract --files <list> [--out <file>] [--extensions <a,b>] [--paths <file>]"),
     public("typescript-import-scan", "module names and re-exports per listed file, as the sibling scan reads them", "\
 nitpicker-engine typescript-import-scan --files <list> [--out <file>]"),
     public("typescript-sibling-files", "the files of other workspace packages a package's program takes in", "\

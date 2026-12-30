@@ -410,65 +410,6 @@
         }
       ]
     },
-    "typescript-import-extract": {
-      "description": "One line of `typescript-import-extract`: the header, a hand-back, or dependency-cruiser's extraction of one file.",
-      "oneOf": [
-        {
-          "type": "object",
-          "required": ["schemaVersion", "engine", "command"],
-          "properties": {
-            "schemaVersion": {
-              "const": 1,
-              "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
-            },
-            "engine": {
-              "$ref": "#/definitions/engine"
-            },
-            "command": {
-              "const": "typescript-import-extract"
-            }
-          },
-          "additionalProperties": false
-        },
-        {
-          "$ref": "#/definitions/handBackLine"
-        },
-        {
-          "type": "object",
-          "required": ["file", "dependencies", "kept"],
-          "properties": {
-            "file": {
-              "type": "string"
-            },
-            "dependencies": {
-              "type": "array",
-              "items": {
-                "type": "array"
-              }
-            },
-            "kept": {
-              "type": "array",
-              "items": {
-                "type": "array"
-              }
-            },
-            "resolved": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              }
-            },
-            "missing": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "additionalProperties": false
-        }
-      ]
-    },
     "typescript-typed": {
       "type": "object",
       "required": [
