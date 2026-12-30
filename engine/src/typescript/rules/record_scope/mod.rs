@@ -9,12 +9,13 @@ use crate::typescript::rules::program_index::{report_node, root_of};
 use ownership::{enclosing_function, has_ownership_check, is_exempt_context};
 use requests::is_from_request;
 use sites::{Index, Site, field_key, is_id_field, sites_in};
+use std::sync::Arc;
 
 const RULE: &str = "no-unscoped-record-access";
 
-/// The project's index, built the first time a file asks for it; `Err` keeps the reason it could not be built.
+/// The project's index, from the first time a file asks for it; `Err` keeps the reason it could not be built.
 #[derive(Default)]
-struct Store(Option<Result<std::rc::Rc<Index>, String>>);
+struct Store(Option<Result<Arc<Index>, String>>);
 
 fn message(site: &Site, id: &str, missing: &[(String, u32)]) -> String {
     let fields = missing
@@ -34,14 +35,11 @@ fn message(site: &Site, id: &str, missing: &[(String, u32)]) -> String {
     )
 }
 
-fn index(types: &mut crate::typescript::rules::typed::types::Types) -> Option<std::rc::Rc<Index>> {
+fn index(types: &mut crate::typescript::rules::typed::types::Types) -> Option<Arc<Index>> {
     let Store(stored) = types.take_store();
     let built = stored.unwrap_or_else(|| {
-        let index = sites::build(types);
-        match types.refused.clone() {
-            Some(reason) => Err(reason),
-            None => Ok(std::rc::Rc::new(index)),
-        }
+        let index = types.common(0, sites::build);
+        types.refused.clone().map_or(Ok(index), Err)
     });
     types.put_store(Store(Some(built.clone())));
     match built {

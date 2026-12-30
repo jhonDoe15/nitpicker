@@ -36,12 +36,16 @@ struct Writes {
     calls: Vec<Call>,
 }
 
+/// The declarations of the parameters that some call gives a falsy literal. They follow from the program alone, so one
+/// session resolves the calls for all of them.
+struct GivenByCalls(HashSet<String>);
+
 #[derive(Default)]
 pub struct FalsySites {
     writes: Option<Arc<Writes>>,
     resolved: HashSet<String>,
     has_unnamed: bool,
-    has_calls: bool,
+    calls: Option<Arc<GivenByCalls>>,
     sites: HashSet<String>,
 }
 
@@ -207,19 +211,24 @@ impl FalsySites {
         }
     }
 
-    /// `resolveCalls`: the parameters that the calls give a falsy literal.
-    fn resolve_calls(&mut self, types: &mut Types, calls: &[Call]) {
-        if std::mem::replace(&mut self.has_calls, true) {
-            return;
-        }
+    fn holds(&self, declaration: &String) -> bool {
+        let by_calls = || self.calls.as_ref().is_some_and(|calls| calls.0.contains(declaration));
+        self.sites.contains(declaration) || by_calls()
+    }
+}
+
+impl GivenByCalls {
+    /// `resolveCalls`.
+    fn of(types: &mut Types, calls: &[Call]) -> GivenByCalls {
+        let mut declarations = HashSet::new();
         let handles: Vec<&str> = calls.iter().map(|call| call.call.as_str()).collect();
         let signatures = types.session.resolved_signatures(&handles);
         for (call, signature) in calls.iter().zip(types.answered(signatures)) {
             let parameters = signature.map_or_default(|signature| types.parameters_of(&signature));
-            for index in &call.falsy {
-                self.record(parameters.get(*index));
-            }
+            let given = call.falsy.iter().filter_map(|index| parameters.get(*index));
+            declarations.extend(given.flat_map(|parameter| parameter.declarations.iter().cloned()));
         }
+        GivenByCalls(declarations)
     }
 }
 
@@ -244,12 +253,10 @@ pub fn is_set_to_falsy(types: &mut Types, symbol: Option<&Symbol>) -> bool {
         .iter()
         .all(|declaration| is_member_declaration(declaration))
     {
-        index.resolve_calls(types, &writes.calls);
+        let calls = index.calls.take();
+        index.calls = Some(calls.unwrap_or_else(|| types.common(0, |types| GivenByCalls::of(types, &writes.calls))));
     }
-    let found = symbol
-        .declarations
-        .iter()
-        .any(|declaration| index.sites.contains(declaration));
+    let found = symbol.declarations.iter().any(|declaration| index.holds(declaration));
     if types.refused.is_none() {
         types.put_store(index);
     }

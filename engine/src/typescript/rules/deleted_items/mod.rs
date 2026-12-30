@@ -8,14 +8,18 @@ mod iterations;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::program_index::{report_node, root_of};
 use crate::typescript::rules::typed::types::Types;
-use index::{Followed, Index};
+use index::{ByFile, Followed, Index};
 use iterations::{Iteration, iterations_in};
+use std::sync::Arc;
 
 const RULE: &str = "no-unguarded-deleted-items";
 
-/// The project's index, built the first time a file needs it; `Err` keeps the reason it could not be built.
+/// The project's index, from the first time a file needs it; `Err` keeps the reason it could not be built.
 #[derive(Default)]
-struct Store(Option<Result<Index, String>>);
+struct Store {
+    index: Option<Result<Arc<Index>, String>>,
+    by_file: ByFile,
+}
 
 fn allowed_forms(followed: &Followed) -> String {
     let mut forms = vec![format!("a guard on `{}`", followed.name)];
@@ -41,32 +45,26 @@ fn message(iteration: &Iteration, type_text: &str, followed: &Followed) -> Strin
     )
 }
 
-/// Runs `visit` with the project's index, building it first; refuses the file when it cannot be built.
-fn with_index<T>(types: &mut Types, visit: impl FnOnce(&mut Types, &mut Index) -> T) -> Option<T> {
-    let Store(stored) = types.take_store();
-    let mut built = stored.unwrap_or_else(|| {
-        let index = index::build(types);
+/// The project's index, built by the first session that needs it; refuses the file when it cannot be built.
+fn index_of(types: &mut Types) -> Option<Arc<Index>> {
+    let Store { index, mut by_file } = types.take_store();
+    let built = index.unwrap_or_else(|| {
+        let index = types.common(0, |types| index::build(types, &mut by_file));
         types.refused.clone().map_or(Ok(index), Err)
     });
-    let result = match &mut built {
-        Ok(index) => Some(visit(types, index)),
-        Err(reason) => {
-            types.refuse(&reason.clone());
-            None
-        }
-    };
-    types.put_store(Store(Some(built)));
-    result
+    types.put_store(Store {
+        index: Some(built.clone()),
+        by_file,
+    });
+    built.map_err(|reason| types.refuse(&reason)).ok()
 }
 
 fn findings(types: &mut Types, path: &str) -> Vec<(Iteration, String)> {
     let known: Option<Vec<Iteration>> = {
-        let Store(stored) = types.take_store();
-        let found = stored
-            .as_ref()
-            .and_then(|built| built.as_ref().ok())
-            .and_then(|index| index.by_file.get(path).cloned());
-        types.put_store(Store(stored));
+        let store: Store = types.take_store();
+        let is_built = store.index.as_ref().is_some_and(Result::is_ok);
+        let found = store.by_file.get(path).filter(|_| is_built).cloned();
+        types.put_store(store);
         found
     };
     let iterations = if let Some(iterations) = known {
@@ -79,14 +77,10 @@ fn findings(types: &mut Types, path: &str) -> Vec<(Iteration, String)> {
     };
     let mut found = Vec::new();
     for iteration in iterations.into_iter().filter(|iteration| !iteration.guarded) {
-        let followed = with_index(types, |types, index| {
-            if index.is_intended(&iteration.node) {
-                None
-            } else {
-                index.followed(types, &iteration.flag.key)
-            }
-        });
-        let Some(followed) = followed.flatten() else { continue };
+        let index = index_of(types).filter(|index| !index.is_intended(&iteration.node));
+        let Some(followed) = index.and_then(|index| index.followed(types, &iteration.flag.key)) else {
+            continue;
+        };
         let type_text = types.type_text(&iteration.element);
         let text = message(&iteration, &type_text, &followed);
         found.push((iteration, text));
