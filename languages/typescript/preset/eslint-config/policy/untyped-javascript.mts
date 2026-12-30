@@ -123,27 +123,36 @@ type JavascriptOptions = {
   readonly projectRoot: string;
 };
 
-export function untypedJavascriptConfig({
+/** The JavaScript files a TypeScript project checks, as globs; undefined where nothing says JavaScript is unchecked. */
+export function checkedJavascript({
   tsconfigFile,
   layout,
   projectRoot = path.dirname(tsconfigFile),
-}: Omit<JavascriptOptions, 'projectRoot'> & { readonly projectRoot?: string }): Linter.Config[] {
+}: Omit<JavascriptOptions, 'projectRoot'> & { readonly projectRoot?: string }):
+  | string[]
+  | undefined {
   if (layout.javascript) {
-    return [];
+    return undefined;
   }
-  const ignores =
-    typeof layout.projectCodeFiles === 'function'
-      ? checkedFiles({ projectRoot, tsconfigFile, layout }, layout.projectCodeFiles).map((file) =>
-          file.replace(GLOB_CHARACTER, '\\$&'),
-        )
-      : undefined;
-  if (ignores === undefined && checksJavascript(tsconfigFile)) {
+  if (typeof layout.projectCodeFiles === 'function') {
+    return checkedFiles({ projectRoot, tsconfigFile, layout }, layout.projectCodeFiles).map(
+      (file) => file.replace(GLOB_CHARACTER, '\\$&'),
+    );
+  }
+  return checksJavascript(tsconfigFile) ? undefined : [];
+}
+
+export function untypedJavascriptConfig(
+  options: Omit<JavascriptOptions, 'projectRoot'> & { readonly projectRoot?: string },
+): Linter.Config[] {
+  const ignores = checkedJavascript(options);
+  if (ignores === undefined) {
     return [];
   }
   return [
     {
       files: JAVASCRIPT_FILES,
-      ...(ignores === undefined || ignores.length === 0 ? {} : { ignores }),
+      ...(ignores.length === 0 ? {} : { ignores }),
       rules: Object.fromEntries(UNTYPED_JAVASCRIPT_RULES.map((rule) => [rule, 'off'])),
     },
   ];

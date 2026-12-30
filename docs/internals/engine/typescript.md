@@ -97,6 +97,24 @@ answered with the files in groups that have the same rules, globals and settings
 Globs are matched as minimatch matches them for ESLint, and listed as `globSync` of Node lists them
 (`engine/src/typescript/minimatch/`). That is another dialect than picomatch, which the project's own globs use.
 
+## Lint policy (`engine/src/typescript/lint_policy/`)
+
+`policy.json` is nitpicker's own lint policy for TypeScript and JavaScript: the entries of an ESLint config in order,
+as data. A request with `"shipped": true` gets its plan from it, so a project without lint rules of its own needs no
+config from Node. `typescript-lint-policy` answers with the same entries for ESLint itself.
+
+- `name` says which part of the policy an entry belongs to
+- `when` is the condition a project has to fulfil for the entry, such as `react & !nativeApp`; `each` repeats the entry
+  for every item of a list
+- `$name` stands for a value of the project, `...$name` puts a list in place, `$eachSourceRoot` repeats globs below
+  every source root, and `$when` picks one of several values
+- `typed` entries are parsed with the types of `tsconfig.quality.json`
+- `scopes` names the conditions whose rules an exception may name in a project without them, such as a React rule
+- `rules.generated.json` holds the message texts of each rule and whether it needs types
+
+The values come from the project's policy file, `package.json` and layout (`values/`). `policy-request.mts` adds what only
+Node works out so far, such as the installed React version, setup files and HTTP clients with a timeout for the project.
+
 ## Functions that may be copies (`engine/src/typescript/functions/`)
 
 `nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>` reads the functions of a project and

@@ -108,6 +108,9 @@ nitpicker-engine typescript-sibling-files --request <file> [--out <file>]"),
 nitpicker-engine typescript-import-graph < <request>
 Reads a request from the first line of stdin and writes the report as the last line of stdout. A line with questions
 before it wants a line with as many answers on stdin."),
+    internal("typescript-lint-policy", "the entries of nitpicker's own lint policy for a project, as ESLint reads them", "\
+nitpicker-engine typescript-lint-policy < <request>
+Reads the project's folder as a JSON text from the first line of stdin and what the policy asks from the rest."),
     internal("typescript-lint-plan", "the files of a lint, grouped by the rules an ESLint config turns on for them", "\
 nitpicker-engine typescript-lint-plan < <request>
 Reads what is linted from the first line of stdin and the config from the rest; without a config it lists the files."),

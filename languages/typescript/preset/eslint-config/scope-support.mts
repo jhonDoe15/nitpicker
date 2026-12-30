@@ -182,6 +182,11 @@ export function frameworkConventions(
   };
 }
 
+/** The project a lint config is evaluated for. */
+export function analyzedProjectRoot(environment: NodeJS.ProcessEnv = process.env): string {
+  return environment['NITPICKER_DIFF_ESLINT_PROJECT_ROOT'] ?? process.cwd();
+}
+
 export function readManifest(projectRoot: string): Manifest {
   try {
     const parsed: unknown = JSON.parse(

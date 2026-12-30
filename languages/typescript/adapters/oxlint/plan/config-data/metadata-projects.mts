@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Linter } from 'eslint';
-import { parsedTsconfig } from '../../../../preset/modules/tsconfig-files.mts';
+import { emitsMetadata } from '../../../../preset/eslint-config/shipped/policy-request.mts';
 import { fieldOf, isText } from '../../../../../../shared/values/readers.mts';
 
 type ParserProjects = {
@@ -20,11 +20,6 @@ export function parserProjectsOf(entry: Linter.Config): ParserProjects {
     ...(project === undefined ? {} : { projects: named.filter(isText) }),
     ...(isText(tsconfigRoot) ? { tsconfigRoot } : {}),
   };
-}
-
-function emitsMetadata(configFile: string): boolean {
-  const { options } = parsedTsconfig(configFile);
-  return options['experimentalDecorators'] === true && options['emitDecoratorMetadata'] === true;
 }
 
 /**

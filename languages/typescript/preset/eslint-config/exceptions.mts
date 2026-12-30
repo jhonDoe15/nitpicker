@@ -52,13 +52,10 @@ function withoutEmptyFileBlocks(configEntries: readonly Linter.Config[]): Linter
   return configEntries.filter(({ files }) => !Array.isArray(files) || files.length > 0);
 }
 
-export function applyRuleExceptions(
-  configEntries: readonly Linter.Config[],
-  allExceptions: readonly ExceptionRule[] = [],
-  { projectRules }: { readonly projectRules?: true } = {},
-): Linter.Config[] {
+/** The exceptions that can be for a rule of the lint: the others name rules of other tools. */
+export function lintExceptions(allExceptions: readonly ExceptionRule[]): ExceptionRule[] {
   const nonEslintRules = new Set<string>(NON_ESLINT_EXCEPTION_RULES);
-  const exceptions = allExceptions.filter(
+  return allExceptions.filter(
     ({ rule }) =>
       !(
         isAddedRule(rule) ||
@@ -66,6 +63,14 @@ export function applyRuleExceptions(
         boundaryRuleNames.includes(rule)
       ),
   );
+}
+
+export function applyRuleExceptions(
+  configEntries: readonly Linter.Config[],
+  allExceptions: readonly ExceptionRule[] = [],
+  { projectRules }: { readonly projectRules?: true } = {},
+): Linter.Config[] {
+  const exceptions = lintExceptions(allExceptions);
   const unknown = exceptions.filter(({ rule }) => !isKnownRule(configEntries, rule));
   if (!projectRules && unknown.length > 0) {
     throw unknownRulesError(unknown.map(({ rule }) => rule));
