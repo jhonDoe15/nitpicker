@@ -126,6 +126,11 @@ impl Server {
         }
     }
 
+    /// Whether the compiler is part of the engine. It has no round trips to save, so nothing is asked ahead of need.
+    pub fn is_linked(&self) -> bool {
+        self.channel.linked_compiler().is_some()
+    }
+
     /// The linked compiler's open project; `None` when another compiler answers over a pipe.
     fn directly(&mut self) -> Result<Option<&mut Direct>, String> {
         if self.direct.is_none()

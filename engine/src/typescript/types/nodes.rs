@@ -122,6 +122,10 @@ impl NodeTable {
         let lookup = self.by_end.get().map_or(0, |_| self.count as usize * LOOKUP_BYTES);
         self.bytes.len() + lookup + self.text.get().map_or(0, SourceText::size)
     }
+    /// About how many bytes the table holds once everything it makes on demand is made.
+    pub fn full_size(&self) -> usize {
+        self.bytes.len() * 2 + self.count as usize * LOOKUP_BYTES
+    }
     pub fn count(&self) -> u32 {
         self.count
     }

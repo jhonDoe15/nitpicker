@@ -55,6 +55,8 @@ pub struct Session {
     /// Every file of the program, as the compiler names it.
     pub files: Vec<String>,
     tables: FxHashMap<String, Arc<NodeTable>>,
+    /// About how many bytes the tables of files that are no declaration files hold.
+    source_bytes: usize,
     type_symbols: FxHashMap<u64, Option<Rc<Symbol>>>,
     properties: FxHashMap<(u64, String), Option<Rc<Symbol>>>,
     located: Kept<Rc<Symbol>>,
@@ -207,6 +209,7 @@ impl Session {
             root: String::new(),
             files: Vec::new(),
             tables: FxHashMap::default(),
+            source_bytes: 0,
             type_symbols: FxHashMap::default(),
             properties: FxHashMap::default(),
             located: Kept::default(),
@@ -237,6 +240,9 @@ impl Session {
         }
         let table = self.server.node_table(&self.project, path)?;
         self.tables.insert(path.to_string(), Arc::clone(&table));
+        if !is_declaration_file(path) {
+            self.source_bytes += table.full_size();
+        }
         self.counts.node_tables += 1;
         Ok(table)
     }
@@ -248,7 +254,11 @@ impl Session {
 
     /// Forgets the node table of a file, for checks that visit each file once.
     pub fn release_table(&mut self, path: &str) {
-        self.tables.remove(path);
+        if let Some(table) = self.tables.remove(path)
+            && !is_declaration_file(path)
+        {
+            self.source_bytes -= table.full_size().min(self.source_bytes);
+        }
     }
 
     /// Forgets the node tables of every file but the one being visited, keeping declaration files (the
@@ -260,14 +270,9 @@ impl Session {
         if self.answers.len() > KEPT_ANSWERS {
             self.answers.clear();
         }
-        let sources = self
-            .tables
-            .iter()
-            .filter(|(path, _)| !is_declaration_file(path))
-            .map(|(_, table)| table.size())
-            .sum::<usize>();
-        if sources > KEPT_TABLE_BYTES {
+        if self.source_bytes > KEPT_TABLE_BYTES {
             retain_libraries(&mut self.tables, current);
+            self.source_bytes = 0;
         }
     }
 

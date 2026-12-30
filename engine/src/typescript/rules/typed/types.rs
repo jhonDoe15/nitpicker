@@ -188,7 +188,7 @@ impl Types {
         let (start, end) = (self.offsets.at(start), self.offsets.at(end));
         let node = self.session.node(&file, None, start, end);
         let node = self.answered(node)?;
-        if self.ahead.is_due() {
+        if self.ahead.is_due() && !self.session.server.is_linked() {
             let asked = self.session.types_ahead(&file);
             self.answered(asked);
         }

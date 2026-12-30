@@ -3,12 +3,14 @@ use rustc_hash::FxHashMap;
 
 pub struct Kept<T> {
     files: FxHashMap<String, FxHashMap<u32, Option<T>>>,
+    count: usize,
 }
 
 impl<T> Default for Kept<T> {
     fn default() -> Kept<T> {
         Kept {
             files: FxHashMap::default(),
+            count: 0,
         }
     }
 }
@@ -21,8 +23,9 @@ impl<T: Clone> Kept<T> {
 
     /// Forgets every answer when more than `limit` are kept.
     pub fn release_over(&mut self, limit: usize) {
-        if self.files.values().map(FxHashMap::len).sum::<usize>() > limit {
+        if self.count > limit {
             self.files.clear();
+            self.count = 0;
         }
     }
 
@@ -31,7 +34,7 @@ impl<T: Clone> Kept<T> {
             self.files.insert(path.to_string(), FxHashMap::default());
         }
         if let Some(nodes) = self.files.get_mut(path) {
-            nodes.insert(node, found);
+            self.count += usize::from(nodes.insert(node, found).is_none());
         }
     }
 }
