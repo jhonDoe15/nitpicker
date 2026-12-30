@@ -1,7 +1,7 @@
 # Elapsed time measured with the wall clock
 
 A duration or timeout computed from two wall-clock readings is an enforceable `pmd/WallClockElapsed` finding
-(`languages/java/adapters/review-rules/value-checks/wall-clock/`), in the Java and Kotlin presets alike. The wall clock
+(`engine/src/java/review/value_checks/wall_clock.rs`), in the Java and Kotlin presets alike. The wall clock
 jumps with NTP corrections, manual changes and VM pauses, so the duration comes out negative or huge, a timeout fires
 early or never, and the metric reports nonsense: kestra's scheduler measured its evaluation-loop duration with
 `Duration.between(start, clock.instant())`. The rule prints as a PMD rule like the other cross-file rules. The finding

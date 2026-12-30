@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import { withHint } from '../../rules/rule-hints.mts';
@@ -239,6 +239,16 @@ describe('duplicates in Python sources', () => {
     const context = project({ 'examples/demo.py': CLONE, 'scripts/demo.py': CLONE }, ['.']);
 
     expect(clonesOf(context)).toEqual([]);
+  });
+
+  it('takes the engine setting of the process when the tools have variables of their own', () => {
+    const context = { ...project({ 'src/a.py': CLONE, 'src/b.py': CLONE }), env: {} };
+    vi.stubEnv('NITPICKER_ENGINE', 'off');
+
+    expect(clonesOf(context)).toEqual([]);
+
+    vi.unstubAllEnvs();
+    expect(clonesOf(context)).toHaveLength(1);
   });
 
   it('writes an empty report when no source root exists', () => {

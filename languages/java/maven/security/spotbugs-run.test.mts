@@ -43,6 +43,8 @@ type Scenario = {
   readonly configs?: unknown;
   readonly auxClasspath?: (classes: string, basedir: string) => string[];
   readonly compiled?: boolean;
+  readonly resources?: readonly string[];
+  readonly sources?: boolean;
   readonly generated?: boolean;
   readonly listed?: string;
   readonly engine?: {
@@ -81,9 +83,15 @@ function analyzed(scenario: Scenario = {}): Run {
   const classes = path.join(basedir, 'target/classes');
   mkdirSync(source, { recursive: true });
   mkdirSync(classes, { recursive: true });
-  writeFileSync(path.join(source, 'A.java'), 'class A {}');
+  if (scenario.sources !== false) {
+    writeFileSync(path.join(source, 'A.java'), 'class A {}');
+  }
   if (scenario.compiled !== false) {
     writeFileSync(path.join(classes, 'A.class'), '');
+  }
+  for (const resource of scenario.resources ?? []) {
+    mkdirSync(path.dirname(path.join(classes, resource)), { recursive: true });
+    writeFileSync(path.join(classes, resource), '');
   }
   if (scenario.generated === true) {
     mkdirSync(path.join(basedir, 'target/generated-sources/annotations'), { recursive: true });
@@ -179,6 +187,41 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
     expect(run.spotbugsRuns).toEqual([]);
     expect(run.helperRuns).toBe(0);
     expect(reportOf(run)).toBe(EMPTY_SARIF);
+  });
+
+  it('starts neither SpotBugs nor an engine for an output directory of resources and archives alone', () => {
+    const run = analyzed({
+      compiled: false,
+      sources: false,
+      resources: ['META-INF/LICENSE', 'plugins/bundled.jar'],
+      engine: { fails: false, alone: false },
+    });
+
+    expect(run.spotbugsRuns).toEqual([]);
+    expect(run.engineRan).toBe(false);
+    expect(reportOf(run)).toBe(EMPTY_SARIF);
+    expect(existsSync(path.join(run.reportDir, 'engine-notice-spotbugs.json'))).toBe(false);
+  });
+
+  it('still says why the engine left a module whose Java sources have no class file', () => {
+    const run = analyzed({
+      compiled: false,
+      resources: ['application.properties'],
+      engine: { fails: false, alone: false },
+    });
+
+    expect(noticeOf(run)).toEqual({
+      ...SPOTBUGS_NOTICE,
+      reason: `it found no class file for ${path.join(run.basedir, 'src', 'A.java')}`,
+      failed: false,
+      ranInstead: true,
+    });
+  });
+
+  it('runs SpotBugs for a class in a package folder of the output directory', () => {
+    const run = analyzed({ compiled: false, resources: ['example/app/A.class'] });
+
+    expect(run.spotbugsRuns).toHaveLength(1);
   });
 
   it('hands SpotBugs the whole output directory and no auxiliary file when there is nothing to add', () => {

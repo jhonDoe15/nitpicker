@@ -63,13 +63,22 @@ fn a_copy_is_given_with_its_places_and_its_first_text() {
     std::fs::remove_dir_all(&root).expect("remove");
 }
 
+/// Copies that overlap count their lines more than once, so a scan can hold more copied lines than its files have.
 #[test]
-fn a_scan_with_more_copied_lines_than_allowed_fails() {
-    let root = project("threshold", &[("a.ts", &TOTAL.repeat(9)), ("b.ts", &TOTAL.repeat(9))]);
-    let settings = json!({ "minTokens": 9, "minLines": 1, "threshold": 10 });
+fn a_scan_with_more_copied_lines_than_lines_is_answered() {
+    let texts: Vec<(String, String)> = (0..6).map(|at| (format!("{at}.ts"), TOTAL.repeat(9))).collect();
+    let mut files: Vec<(&str, &str)> = texts
+        .iter()
+        .map(|(file, text)| (file.as_str(), text.as_str()))
+        .collect();
+    files.push(("other.ts", "class Empty {}\n"));
+    let root = project("many", &files);
+    let names: Vec<&str> = files.iter().map(|(file, _)| *file).collect();
+    let renamed = json!({ "files": names, "minTokens": 9, "minLines": 1 });
+    let settings = json!({ "minTokens": 9, "minLines": 1, "threshold": 100, "renamed": renamed });
     let found = copies(&root, &[settings]);
-    let problem = found[0]["problem"].as_str().expect("a problem");
-    assert!(problem.contains("over threshold (10.0%)"), "{problem}");
+    assert!(places(&found[0]).len() > 1);
+    assert!(places(&found[0]["renamed"]).len() > 1);
     std::fs::remove_dir_all(&root).expect("remove");
 }
 

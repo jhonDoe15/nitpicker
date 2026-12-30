@@ -1,7 +1,7 @@
 # Sums that overflow a maximum value
 
 An integer `+`, `*` or `+=` with an operand that can hold the maximum of its type is an enforceable
-`pmd/MaxValueOverflow` finding (`languages/java/adapters/review-rules/max-value-sums/`), in the Java and
+`pmd/MaxValueOverflow` finding (`engine/src/java/review/max_values/`), in the Java and
 Kotlin presets alike. A "no limit" value such as `Integer.MAX_VALUE` overflows as soon as it is added to
 something, and the negative result goes on as an index, a length or a bound: apache/commons-cli's
 `Math.min(startPos + width, text.length())` threw `StringIndexOutOfBoundsException` for the default

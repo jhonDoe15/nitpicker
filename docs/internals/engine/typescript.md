@@ -92,6 +92,11 @@ that are on, and drops what a function that serves several rules still reports f
 turns on (`typed::PROBES`) and rows that start with `!` or `_` are not touched. A file without the setting gets every
 rule of the call. Settings are shared strings (`Setting`), because thousands of files have the same lines.
 
+`--files`, `--settings`, `--rules` and `--out` after `--beside` belong to a second lint of the same call
+(`rules/beside.rs`), which takes no compiler and no custom rules and whose rules need no types. Its report is the one a
+call of its own would give, but a file of both lints is read and parsed once. A file that the first lint does not get
+through, or does not list, is linted at the end. A process answers one such question at most.
+
 ## What a rule is told about a file (`engine/src/typescript/lint_facts/`)
 
 Some rules need more than the text of a file: its place in the layout, the manifests and libraries around it, or the
@@ -140,7 +145,8 @@ answered with the files in groups that have the same rules, globals and settings
   `import type` is off then, because a type that metadata names has to stay an import
 
 Globs are matched as minimatch matches them for ESLint, and listed as `globSync` of Node lists them
-(`engine/src/typescript/minimatch/`). That is another dialect than picomatch, which the project's own globs use.
+(`engine/src/typescript/minimatch/`), except that a link to a missing file is left out, because every listed file is
+read. That is another dialect than picomatch, which the project's own globs use.
 
 ## Lint policy (`engine/src/typescript/lint_policy/`)
 
@@ -253,12 +259,14 @@ is its only caller.
 
 - Each input line is one scan: the settings of a jscpd config file that nitpicker sets, and `project`, the absolute
   folder that `path` starts from. Each output line is its report: `sources`, the number of files with enough tokens, and
-  `duplicates`, with the fields of jscpd's JSON report that nitpicker reads. A scan with more copied lines than
-  `threshold` allows answers `{ problem }`, where jscpd's program exits with 1.
+  `duplicates`, with the fields of jscpd's JSON report that nitpicker reads.
 - jscpd's crates want oxc 0.144. `engine/stubs/oxc_*` are crates of that version that only pass on the engine's own oxc,
   so there is one parser in the binary. An oxc update has to keep the few parts that `cpd-tokenizer` uses.
-- What only jscpd's program does is written again: the size limit of 1 MB with its units, names relative to the scanned
-  folder, and the threshold. The library fills in every other default.
+- What only jscpd's program does is written again: the size limit of 1 MB with its units, and names relative to the scanned
+  folder. The library fills in every other default.
+- jscpd's `threshold`, which fails a scan with a larger share of copied lines, is left out on purpose. Overlapping
+  copies count their lines more than once and the scan of blanked files reads only those that can hold a copy, so even
+  a threshold of 100 % could fail and hide every copy.
 - jscpd's program reads the tokens of each file twice, to count them and to compare them. `sources.rs` reads them once.
 - `renamed` names TypeScript and JavaScript files to compare once more with their names and values blanked
   (`engine/src/typescript/renamed/`). They stay in memory, and count as files of a folder that is scanned whole.
@@ -276,9 +284,14 @@ shorter.
 
 ## Formatted scripts (`engine/src/typescript/settled/`)
 
-`nitpicker-engine settled-scripts --files <list> --options <json> --out <file>` lists the scripts that Prettier would leave
-as they are, so that it only has to read the others. A script is settled when oxfmt's formatter prints it as it stands.
-`adapters/prettier/prefilter/settled-scripts.mts` is the only caller.
+`nitpicker-engine settled-files --files <list> --options <json> --out <file>` lists the scripts and JSON files that
+Prettier would leave as they are, so that it only has to read the others. A script is settled when oxfmt's formatter
+prints it as it stands. `adapters/prettier/prefilter/settled-files.mts` is the only caller.
+
+- JSON is not judged with the formatter, because oxfmt keeps arrays that Prettier joins. `json/` prints it as Prettier's
+  `json` printer does, and `package.json`, `package-lock.json` and `composer.json` as `JSON.stringify` does. Anything
+  else in the file (a comment, a number written another way, a wide character near the line end, an array index as a key
+  of a package file, more than 200 levels) leaves it to Prettier.
 
 - The formatter is `oxc_formatter` 0.83.0, unmodified. It is not on crates.io, so Cargo takes it from the tag
   `oxfmt_v0.83.0`; `[patch]` in `Cargo.toml` gives it the published crates of its release, oxc 0.163.0. The engine's rules

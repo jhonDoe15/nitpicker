@@ -210,6 +210,7 @@ function prepareTasks(
       analyzer,
       {
         ...sizedContext,
+        carriedAnalyzers: plan.carriedBy.get(analyzer) ?? [],
         carried: carriedNames(plan, analyzer).map((carried) => ({
           name: carried,
           checkpoint: checkpoints.get(carried),

@@ -1,5 +1,6 @@
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { realpathSync, statSync } from 'node:fs';
+import { STANDARDS_OPTION } from './carried/standards/beside-lint.mts';
 import { normalizedRelativePath, assertContainedPath } from './paths.mts';
 import {
   validatedWorktreeRoot as validatedSnapshotRoot,
@@ -12,6 +13,7 @@ import {
   analyzerDeadlineMs,
   sizeAllowanceMs,
 } from '../../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
+import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { DRIVE_ROOT } from '../../../../shared/patterns/file-patterns.mts';
 
 const CONFIG_OPTION = '--config';
@@ -30,6 +32,7 @@ export type EslintOptions = {
   readonly environment: Readonly<Record<string, string>>;
   readonly patterns: readonly string[];
   readonly policyFiles: readonly string[];
+  readonly standards?: readonly string[] | undefined;
 };
 
 type CollectedArguments = { readonly values: Map<string, string>; readonly patterns: string[] };
@@ -47,6 +50,7 @@ const VALUE_ARGUMENTS = new Set([
   CONFIG_OPTION,
   TIMEOUT_OPTION,
   ESLINT_CLI_OPTION,
+  STANDARDS_OPTION,
   '--environment',
 ]);
 
@@ -116,6 +120,7 @@ export function parseArguments(
     throw new Error('ESLint adapter requires at least one --pattern');
   }
   const environment = Object.fromEntries(prefixedValues(values, 'environment:'));
+  const standards = values.get(STANDARDS_OPTION);
   const policyFiles = prefixedValues(values, 'policy-file:').map(([, value]) => value);
   return {
     analyzerName: requiredArgument(values, '--analyzer-name'),
@@ -146,6 +151,7 @@ export function parseArguments(
     environment,
     patterns: patterns.map(validatePattern),
     policyFiles: policyFiles.map((value) => normalizedRelativePath(value, '--policy-file')),
+    standards: standards === undefined ? undefined : textsOf(parseJson(standards)),
   };
 }
 

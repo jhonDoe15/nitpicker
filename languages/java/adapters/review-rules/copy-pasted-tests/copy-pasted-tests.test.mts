@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
-import { COPY_PASTED_TEST_RULE, readCopyPastedTestFindings } from './copy-pasted-tests.mts';
+import { COPY_PASTED_TEST_RULE } from '../../../catalog/rules/review-rule-names.mts';
+import { readCopyPastedTestFindings } from './copy-pasted-tests.mts';
 
 const { temporaryRoot } = useGitFixtures();
 const PROJECT = {

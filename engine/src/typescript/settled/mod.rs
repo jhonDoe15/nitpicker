@@ -1,9 +1,10 @@
-//! `settled-scripts --files <list> --options <json> [--out <file>]`: the scripts that are formatted, so that Prettier
-//! does not have to read them. Those are the ones that oxfmt's formatter prints as they stand
-//! and that hold nothing the two are known to print in different ways. The options are Prettier's, all of them; with
-//! an option or a value that the formatter does not have, no script is settled. The output is one display path a line.
+//! `settled-files --files <list> --options <json> [--out <file>]`: the scripts and JSON files that are formatted, so
+//! that Prettier does not have to read them. A script is one when oxfmt's formatter prints it as it stands and it holds
+//! nothing the two are known to print in different ways. The options are Prettier's, all of them; with an option or a
+//! value that the formatter does not have, no file is settled. The output is one display path a line.
 mod apart;
 mod embedded;
+mod json;
 mod options;
 mod unions;
 
@@ -11,12 +12,12 @@ use super::depth::text_too_deep;
 use crate::cli::args::{self, Args};
 use crate::engine::guard;
 use formatter_allocator::Allocator;
-use options::Options;
+use options::{JsonLayout, Options};
 use oxc_formatter::{JsFormatOptions, Source, SourceType, format_program, parse_for_format};
 use oxc_parser::ParseOptions;
 use rayon::prelude::*;
 
-const PASS: &str = "settled-scripts";
+const PASS: &str = "settled-files";
 
 /// The text as the formatter prints it; nothing for a text that does not parse or that holds another language.
 fn printed(file: &str, text: &str, options: JsFormatOptions) -> Option<String> {
@@ -37,15 +38,18 @@ fn printed(file: &str, text: &str, options: JsFormatOptions) -> Option<String> {
     Some(formatted.print().ok()?.into_code())
 }
 
-fn is_settled(file: &str, text: &str, options: &JsFormatOptions) -> bool {
+fn is_settled(file: &str, text: &str, (options, layout): &(JsFormatOptions, JsonLayout)) -> bool {
+    if file.ends_with(".json") {
+        return json::is_settled(file, text, layout);
+    }
     let width = usize::from(options.line_width.value());
     !apart::is_printed_apart(file, text, width)
         && printed(file, text, options.clone())
             .is_some_and(|print| text == print || unions::differs_only_in_joined(text, &print, width))
 }
 
-/// The display paths of the settled scripts among pairs of a path and a display path.
-fn settled<'f>(files: &'f [(String, String)], options: &JsFormatOptions) -> Vec<&'f str> {
+/// The display paths of the settled files among pairs of a path and a display path.
+fn settled<'f>(files: &'f [(String, String)], options: &(JsFormatOptions, JsonLayout)) -> Vec<&'f str> {
     let is_kept = |(path, display): &&(String, String)| {
         let settled = guard::file(PASS, display, || {
             std::fs::read_to_string(path).is_ok_and(|text| is_settled(path, &text, options))

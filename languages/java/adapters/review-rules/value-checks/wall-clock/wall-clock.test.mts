@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { namesOf } from '../../test-support/check-runner.mts';
-import { WALL_CLOCK_CHECK } from './wall-clock.mts';
+import { WALL_CLOCK_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 
-const names = namesOf(WALL_CLOCK_CHECK);
+const names = namesOf(WALL_CLOCK_RULE);
 
 describe('WallClockElapsed in Java', () => {
   it('reports a timeout measured with currentTimeMillis', () => {
