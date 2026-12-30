@@ -86,28 +86,6 @@ describe('analyzers carried by another analyzer', () => {
     expect([result.timings.get('errors'), result.metadata.has(errors)]).toEqual([0, true]);
   });
 
-  it('tells the carrier how each carried analyzer would be called', async () => {
-    const contexts: unknown[] = [];
-    const lint = analyzer('lint', {
-      carries: true,
-      createInvocation: (context: unknown) => {
-        contexts.push(fieldOf(context, 'carriedArguments'));
-        return { command: 'node', args: [] };
-      },
-    });
-    const errors = analyzer('errors', {
-      carriedBy: 'lint',
-      createInvocation: (context: unknown) => ({
-        command: 'node',
-        args: ['runner.mjs', '--project-root', textOf(fieldOf(context, 'projectRoot'))],
-      }),
-    });
-
-    await run([lint, errors], {});
-
-    expect(contexts).toEqual([{ errors: ['--project-root', '/project'] }]);
-  });
-
   it('runs a carried analyzer by itself when its carrier is not in the run', async () => {
     const errors = analyzer('errors', { carriedBy: 'lint' });
 

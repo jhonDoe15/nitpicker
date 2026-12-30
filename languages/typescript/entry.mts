@@ -7,7 +7,7 @@ import { fixTypeScript } from './fix/typescript-fix.mts';
 import { configuredAnalyzers, javascriptAnalyzers } from './preset/diff/configured-analyzers.mts';
 import {
   lintsWithoutEngine,
-  withoutEngineCarrier,
+  withoutTypecheckCarrier,
 } from './preset/diff/compiler/typecheck-carrier.mts';
 import { withOwnTypecheckProgram } from './preset/diff/memory-scales.mts';
 import { outsideRootsNotices } from './preset/notices/outside-roots-notice.mts';
@@ -25,7 +25,9 @@ export const entry: LanguageEntry = {
     ),
   configureAnalyzer(analyzer, config) {
     const checked = withOwnTypecheckProgram(analyzer, config.tools?.['typescript']);
-    return lintsWithoutEngine(config.tools?.['eslint']) ? withoutEngineCarrier(checked) : checked;
+    return lintsWithoutEngine(config.tools?.['eslint'])
+      ? withoutTypecheckCarrier(checked)
+      : checked;
   },
   fix: fixTypeScript,
   notices: (config, headPolicy) => (changedFiles) =>

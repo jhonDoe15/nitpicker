@@ -33,8 +33,6 @@ use std::time::Instant;
 /// With `--rest-on-stdin` as the last argument, the call's own compilers open the project, and check it, while the
 /// caller still works out what to lint. It writes the other arguments, `--files`, `--rules` and `--out` among them, to
 /// stdin, one on each line, and closes it. An empty stdin leaves nothing to lint.
-/// After `--beside` come `--files`, `--settings`, `--rules` and `--out` of a second lint. Its answer is the one of a call
-/// of its own without a compiler, but a file of both lints is read and parsed once.
 pub fn lint(rest: &[String]) {
     match rest.split_last() {
         Some((last, start)) if last == REST_ON_STDIN => lint_when_told(start),
@@ -114,11 +112,6 @@ impl Work {
             });
             crate::custom::typescript::activate(rules);
         }
-        if let Some(beside) = &asked.beside {
-            beside.check_rules();
-            typescript::rules::beside::ask(beside.files(), beside.only.as_deref().unwrap_or_default())
-                .unwrap_or_else(|problem| args::fail(&format!("typescript-lint: the lint after --beside {problem}")));
-        }
         let rules = typescript::rules::selected(asked.only.as_deref());
         Work {
             asked,
@@ -145,12 +138,6 @@ impl Work {
             serde_json::to_string(&lint_report(findings, (&typed, self.custom), format)).expect("json")
         });
         args::emit(self.asked.out.as_deref(), &written);
-        if let Some(beside) = &self.asked.beside {
-            let written = typescript::rules::written(&typescript::rules::beside::answer(), |findings| {
-                serde_json::to_string(&lint_report(findings, (&[], false), format)).expect("json")
-            });
-            args::emit(beside.out.as_deref(), &written);
-        }
         crate::custom::typescript::write_stats();
         typescript::rules::rule_times::write();
         eprintln!(
