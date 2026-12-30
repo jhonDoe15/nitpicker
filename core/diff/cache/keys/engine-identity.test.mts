@@ -41,7 +41,7 @@ describe('engine identity', () => {
     (script) => {
       const binary = engine(script);
       const before = identityOf(binary);
-      expect(before).toMatch(/^engine-file:/u);
+      expect(before).toMatch(/^engine-file:\[.+\]$/u);
       expect(identityOf(binary)).toBe(before);
 
       utimesSync(binary, new Date(0), new Date(0));

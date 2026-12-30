@@ -6,29 +6,39 @@ import type { Environment } from '../../../../shared/processes/environment.mts';
 
 const BUILD_ID = /^[0-9a-f]{64}$/u;
 
-const known = new Map<string, string>();
+type Answer =
+  | { readonly kind: 'answered'; readonly text: string }
+  | { readonly kind: 'refused'; readonly error: unknown };
+
+export function engineFile(environment: Environment): string | undefined {
+  const binary = findEngine(environment);
+  if (binary === undefined) {
+    return undefined;
+  }
+  const { size, mtimeMs } = statSync(binary);
+  return JSON.stringify([binary, size, mtimeMs]);
+}
 
 export function engineIdentity(environment: Environment): string {
   const binary = findEngine(environment);
   if (binary === undefined) {
     return 'no-engine';
   }
-  const { size, mtimeMs } = statSync(binary);
-  const file = JSON.stringify([binary, size, mtimeMs]);
-  const identity = known.get(file) ?? buildIdOf(binary) ?? `engine-file:${file}`;
-  known.set(file, identity);
-  return identity;
+  const answer = askBuildId(binary);
+  return answer.kind === 'answered' && BUILD_ID.test(answer.text)
+    ? `engine-build:${answer.text}`
+    : `engine-file:${String(engineFile(environment))}`;
 }
 
-function buildIdOf(binary: string): string | undefined {
+function askBuildId(binary: string): Answer {
   try {
-    const answer = execFileSync(binary, ['--build-id'], {
+    const output = execFileSync(binary, ['--build-id'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       timeout: PROBE_TIMEOUT_MS,
-    }).trim();
-    return BUILD_ID.test(answer) ? `engine-build:${answer}` : undefined;
-  } catch {
-    return undefined;
+    });
+    return { kind: 'answered', text: output.trim() };
+  } catch (error) {
+    return { kind: 'refused', error };
   }
 }

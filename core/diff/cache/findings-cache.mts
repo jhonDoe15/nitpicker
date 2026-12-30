@@ -8,7 +8,7 @@ import type { TaskCheckpoint } from '../execution/tasks.mts';
 import { nitpickerCodeFingerprint } from './code-fingerprint.mts';
 import type { AnalyzerReport } from '../../../shared/values/findings.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
-import { engineIdentity } from './keys/engine-identity.mts';
+import { engineFile, engineIdentity } from './keys/engine-identity.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 
 export type FindingsCache = {
@@ -111,6 +111,7 @@ export function createFindingsCache({
   ...keyed
 }: CacheRequest): FindingsCache {
   const environment = keyed.environment ?? process.env;
+  const started = engineFile(environment);
   const engine = engineIdentity(environment);
   const backend =
     store ?? (directory === undefined ? UNAVAILABLE_STORE : createDirectoryStore(directory));
@@ -132,7 +133,7 @@ export function createFindingsCache({
     },
     write(analyzer: unknown, report: AnalyzerReport, resolved?: AnalyzerMetadata): boolean {
       const outcome = attempt(() => {
-        if (engineIdentity(environment) !== engine) {
+        if (engineFile(environment) !== started) {
           return false;
         }
         const key = keyFor(analyzer, resolved);

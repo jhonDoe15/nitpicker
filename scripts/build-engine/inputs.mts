@@ -4,7 +4,11 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { engineInputPatterns } from '../ci/engine-key/inputs.mts';
 
-const LOCAL_INPUTS = ['scripts/build-engine/**/*.mts', 'scripts/ci/engine-key/inputs.mts'];
+const LOCAL_INPUTS = [
+  'engine/build.rs',
+  'scripts/build-engine/**/*.mts',
+  'scripts/ci/engine-key/inputs.mts',
+];
 const BUILD_VARIABLE =
   /^(?:CARGO_|RUST|CC(?:_|$)|CXX(?:_|$)|AR(?:_|$)|CFLAGS|CXXFLAGS|LDFLAGS|LD$)/u;
 
