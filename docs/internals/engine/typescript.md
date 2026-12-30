@@ -106,11 +106,13 @@ the test, or a test imports the file), `not-entry-point` (whether the options na
 `no-global-trimmer` (whether the project trims all request text in one place). Only `no-ui-framework-in-domain` is still
 told its fact by Node, because it follows imports with TypeScript's own resolution.
 
-One rule used to ask Node about nearly every test file, and nearly every answer was "no finding". It now looks for the
-common answer itself, and asks only without it. It never decides that there is a finding:
+Two rules used to ask Node about nearly every finding, and nearly every answer was "no finding". They now look for the
+common answer themselves, and ask only without it. Neither ever decides that there is a finding:
 
 - `test-must-use-production-runtime` is settled when an import names a file below a source root by its text alone. Node
   still resolves aliases, packages and helpers that import production code in their turn
+- `untested-round-trip` is settled when a test named like the file (`store.test.ts` for `store.ts`) has one test call
+  that names both functions. Node still reads all tests of the project and follows their helpers
 
 ## Lint plan (`engine/src/typescript/lint_config/`)
 

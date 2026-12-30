@@ -113,16 +113,24 @@ impl Project {
         relative(&self.root, file)
     }
 
-    /// Whether the file is code of the repository around the project.
-    pub fn lists(&self, file: &str) -> bool {
-        let listed = self.listed.get_or_init(|| {
+    fn listed(&self) -> &FxHashSet<String> {
+        self.listed.get_or_init(|| {
             let text = std::fs::read_to_string(&self.listing).unwrap_or_default();
             text.lines()
                 .filter(|file| CODE.is_match(file))
                 .map(String::from)
                 .collect()
-        });
-        listed.contains(file)
+        })
+    }
+
+    /// Whether the file is code of the repository around the project.
+    pub fn lists(&self, file: &str) -> bool {
+        self.listed().contains(file)
+    }
+
+    /// The code of the repository around the project, in no order.
+    pub fn code_files(&self) -> impl Iterator<Item = &str> {
+        self.listed().iter().map(String::as_str)
     }
 
     /// The path that the globs of a test runner are matched against: from the root, or for a file outside it from the
