@@ -24,12 +24,10 @@ export { compareSignals };
 
 export async function collectSignals(
   root = projectRoot,
-  policyRoot = root,
   layout: ProjectLayout = readLayout(),
 ): Promise<Signal[]> {
   const results = await lintPolicy({
     root,
-    policyRoot,
     files: layout.projectCodeFiles(root),
     environment: process.env,
     trace: engineTrace(process.env, (line) => process.stderr.write(line)),

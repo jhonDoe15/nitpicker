@@ -7,12 +7,12 @@ mod packages;
 mod places;
 mod project;
 #[cfg(test)]
-mod tests;
+pub mod tests;
 mod timeouts;
 
 use crate::typescript::rules::{Listed, Setting};
 use packages::{dependencies, libraries, load_strategy};
-pub use project::{Project, project_at};
+pub use project::{Project, lexical, project_at};
 use rayon::prelude::*;
 use rustc_hash::FxHashSet;
 use serde_json::Value;

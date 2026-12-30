@@ -33,7 +33,7 @@ export async function runCodingStandards(options: QualityAreaOptions): Promise<F
   const baselineRelativePath = options.legacyInventory;
   const baseline = readOptionalBaseline(options.projectPolicyRoot, baselineRelativePath);
   const collected = [
-    ...listOf(await collectSignals(options.projectRoot, options.policyRoot)),
+    ...listOf(await collectSignals(options.projectRoot)),
     ...listOf(collectArchitectureSignals(options.projectRoot)),
   ];
   const signals = collected.filter((signal) => !isUnparsed(signal));

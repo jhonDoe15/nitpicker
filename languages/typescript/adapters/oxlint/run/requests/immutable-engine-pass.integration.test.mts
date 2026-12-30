@@ -5,9 +5,10 @@ import { nativeCompilerPath } from '../../../typed-engine/compiler-binary.mts';
 import { createProject, lintProject, presetModule } from '../../test-support/oxlint-project.mts';
 import { removedAfterAll } from '../../test-support/engine-stub.mts';
 import { isFunctionalRuleOnEngine } from '../../../../preset/eslint-plugin/type-identity/functional-engine.mts';
-import { typedDomainRules } from '../../../../preset/eslint-config/test-support/typed-domain-rules.mts';
+import { typedDomainPolicy } from '../../../../preset/eslint-config/test-support/typed-domain-rules.mts';
 import { type EngineRequests, functionalRulesOnEngine } from './engine-requests.mts';
 
+const typedDomainRules = await typedDomainPolicy();
 const ENGINE_TESTS = new URL('../../../../../../engine/tests/', import.meta.url);
 const FIXTURE = 'src/basics/parameters.ts';
 

@@ -4,9 +4,9 @@ import loggingConfig from '../../eslint-config/policies/logging.config.mts';
 import type { FailureMessageCase } from './typed/case-types.mts';
 import { domainFailureMessageCases } from './domain-cases.mts';
 import {
-  strictDomainConfig,
+  strictDomainPolicy,
   strictPresetConfig,
-  strictSyntaxConfig,
+  strictSyntaxPolicy,
 } from '../../eslint-config/test-support/strict-scopes.mts';
 import { adapterFailureMessageCases, adapterSyntaxFailureMessageCases } from './adapter-cases.mts';
 import { productionPolicyConfig } from '../../eslint-config/policies/base.mts';
@@ -15,6 +15,7 @@ import { reactFailureMessageCases } from './react-cases.mts';
 import { testFailureMessageCases } from './test-cases.mts';
 import { signatureFailureMessageCases } from './signatures/signature-cases.mts';
 import { testHonestyFailureMessageCases } from './honesty/test-honesty-cases.mts';
+import { withPolicies } from './typed/case-policies.mts';
 import { FIXTURE_ROOT } from './project/fixture-root.mts';
 
 const UNDEFINED_HINT = '`undefined`';
@@ -42,18 +43,16 @@ function strictCase([
   allowed = '',
   filename = 'src/fixture.ts',
 ]: string[]): FailureMessageCase {
-  return { name, config: strictSyntaxConfig, filename, banned, allowed };
+  return { name, config: strictSyntaxPolicy, filename, banned, allowed };
 }
 
 const typedFixture = 'src/fixture.ts';
 
-const typedStrictConfig = await strictPresetConfig({
-  parserOptions: {
-    project: 'tsconfig.json',
-    tsconfigRootDir: FIXTURE_ROOT,
-    disallowAutomaticSingleRunInference: true,
-  },
-});
+async function typedStrictPolicy() {
+  const project = { project: 'tsconfig.json', tsconfigRootDir: FIXTURE_ROOT };
+  const parserOptions = { ...project, disallowAutomaticSingleRunInference: true };
+  return strictPresetConfig({ parserOptions });
+}
 
 const failureMessageCases: FailureMessageCase[] = [
   {
@@ -165,14 +164,14 @@ const failureMessageCases: FailureMessageCase[] = [
   ].map(strictCase),
   {
     name: 'floating promise in shared code names awaiting it',
-    config: typedStrictConfig,
+    config: typedStrictPolicy,
     filename: typedFixture,
     banned: 'export async function load() { return 1; }\nexport function run() { load(); }',
     allowed: 'awaited',
   },
   {
     name: 'non-exhaustive switch names exhaustive handling',
-    config: typedStrictConfig,
+    config: typedStrictPolicy,
     filename: typedFixture,
     banned:
       "type Shape = { kind: 'a' } | { kind: 'b' };\nexport function read(shape: Shape) { switch (shape.kind) { case 'a': return 1; } return 0; }",
@@ -183,7 +182,7 @@ const failureMessageCases: FailureMessageCase[] = [
     ['partial union test names the Record lookup', 'Record<Union, boolean>'],
   ].map(([name = '', allowed = '']) => ({
     name,
-    config: typedStrictConfig,
+    config: typedStrictPolicy,
     filename: typedFixture,
     banned:
       "type Kind = 'a' | 'b' | 'c';\nexport const isEarly = (kind: Kind) => kind === 'a' || kind === 'b';",
@@ -194,7 +193,7 @@ const failureMessageCases: FailureMessageCase[] = [
     ['forwarding wrapper names the re-export', 'export { fetchOne as readOne }'],
   ].map(([name = '', allowed = '']) => ({
     name,
-    config: typedStrictConfig,
+    config: typedStrictPolicy,
     filename: typedFixture,
     banned:
       'export function fetchOne(id: string): string { return id; }\nexport function readOne(id: string): string { return fetchOne(id); }',
@@ -202,7 +201,7 @@ const failureMessageCases: FailureMessageCase[] = [
   })),
   {
     name: 'forwarding method alias names the direct call',
-    config: typedStrictConfig,
+    config: typedStrictPolicy,
     filename: typedFixture,
     banned:
       'export class Cart {\n  sum(items: string[]): number { return items.length; }\n  total(items: string[]): number { return this.sum(items); }\n}',
@@ -210,34 +209,34 @@ const failureMessageCases: FailureMessageCase[] = [
   },
   {
     name: 'forwarding method alias of a less visible method names the rename',
-    config: typedStrictConfig,
+    config: typedStrictPolicy,
     filename: typedFixture,
     banned:
       'export class Cart {\n  private sum(items: string[]): number { return items.length; }\n  total(items: string[]): number { return this.sum(items); }\n}',
     allowed: 'rename `sum` to `total` and delete the alias',
   },
   ...signatureFailureMessageCases({
-    typedConfig: typedStrictConfig,
+    typedConfig: typedStrictPolicy,
     typedFile: typedFixture,
   }),
   ...domainFailureMessageCases,
   {
     name: 'domain recursion names flatMap',
-    config: strictSyntaxConfig,
+    config: strictSyntaxPolicy,
     filename: 'src/main/features/billing/domain/total.ts',
     banned: 'function total(items) { return items.length === 0 ? 0 : 1 + total(items.slice(1)); }',
     allowed: 'flatMap',
   },
   {
     name: 'domain arrow recursion names flatMap',
-    config: strictSyntaxConfig,
+    config: strictSyntaxPolicy,
     filename: 'src/main/features/billing/domain/walk.ts',
     banned: 'const walk = (node) => node.children.flatMap((child) => walk(child));',
     allowed: 'flatMap',
   },
   {
     name: 'domain throw names the discriminated-union result',
-    config: strictDomainConfig,
+    config: strictDomainPolicy,
     filename: 'src/main/features/billing/domain/parse.ts',
     banned: 'function parse(input) { if (!input) { throw new Error("empty"); } return input; }',
     allowed: 'discriminated-union failure result',
@@ -291,10 +290,11 @@ const failureMessageCases: FailureMessageCase[] = [
   ...i18nFailureMessageCases,
 ];
 
+/** Every case, with the parts of the lint policy that the cases name read once each. */
 export async function allFailureMessageCases(): Promise<FailureMessageCase[]> {
-  return [
+  return withPolicies([
     ...failureMessageCases,
     ...(await reactFailureMessageCases()),
     ...testHonestyFailureMessageCases,
-  ];
+  ]);
 }

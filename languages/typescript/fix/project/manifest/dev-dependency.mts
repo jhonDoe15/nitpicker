@@ -31,10 +31,10 @@ function movedValid(text: string, edits: readonly ProjectEdit[], packageName: st
 }
 
 function manifestOf(context: FixContext, name: string): string | undefined {
-  const found = nearestManifest(path.dirname(path.resolve(context.projectRoot, name)));
-  return found?.kind === 'manifest'
-    ? path.relative(context.projectRoot, found.file).split(path.sep).join('/')
-    : undefined;
+  const file = nearestManifest(path.dirname(path.resolve(context.projectRoot, name)));
+  return file === undefined
+    ? undefined
+    : path.relative(context.projectRoot, file).split(path.sep).join('/');
 }
 
 function movingEdits(

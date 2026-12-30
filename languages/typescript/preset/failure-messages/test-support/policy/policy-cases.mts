@@ -5,27 +5,35 @@ const NEST_MODULE = '@nestjs/common';
 
 const PARTS = ['production-policy', 'layout'];
 
-const config = await policyPart([...PARTS, 'syntax']);
+async function syntaxPolicy() {
+  return policyPart([...PARTS, 'syntax']);
+}
 
-const databaseConfig = await policyPart(PARTS, {
-  manifest: { dependencies: { typeorm: '0.3.0' } },
-  policy: { conventions: { 'typescript.transactions': 'used' } },
-});
+async function databasePolicy() {
+  return policyPart(PARTS, {
+    manifest: { dependencies: { typeorm: '0.3.0' } },
+    policy: { conventions: { 'typescript.transactions': 'used' } },
+  });
+}
 
-const routeAuthConfig = await policyPart(PARTS, {
-  policy: { conventions: { 'typescript.routeAuth': ['nest__Authenticated__permission'] } },
-});
+async function routeAuthPolicy() {
+  return policyPart(PARTS, {
+    policy: { conventions: { 'typescript.routeAuth': ['nest__Authenticated__permission'] } },
+  });
+}
 
-const softDeleteConfig = await policyPart(PARTS, {
-  manifest: { dependencies: { kysely: '0.28.0' } },
-  policy: {
-    conventions: { 'typescript.softDeleteFilters': ['asset__helper__withDefaultVisibility'] },
-  },
-});
+async function softDeletePolicy() {
+  return policyPart(PARTS, {
+    manifest: { dependencies: { kysely: '0.28.0' } },
+    policy: {
+      conventions: { 'typescript.softDeleteFilters': ['asset__helper__withDefaultVisibility'] },
+    },
+  });
+}
 
 function casesIn(filename: string) {
   return function policyCase(name: string, banned: string, allowed: string): FailureMessageCase {
-    return { name: `policy: ${name}`, config, filename, banned, allowed };
+    return { name: `policy: ${name}`, config: syntaxPolicy, filename, banned, allowed };
   };
 }
 
@@ -116,7 +124,7 @@ export const policyFailureMessageCases: FailureMessageCase[] = [
       'export class Store { async run(o) { await this.orderRepository.save(o); await this.itemRepository.save(o); } }',
       'one transaction',
     ),
-    config: databaseConfig,
+    config: databasePolicy,
   },
   {
     ...adapterCase(
@@ -124,7 +132,7 @@ export const policyFailureMessageCases: FailureMessageCase[] = [
       'export class Store { async run(o) { await this.dataSource.transaction(async (manager) => { await this.roleRepository.save(o); }); } }',
       'callback parameter',
     ),
-    config: databaseConfig,
+    config: databasePolicy,
   },
   {
     ...adapterCase(
@@ -132,7 +140,7 @@ export const policyFailureMessageCases: FailureMessageCase[] = [
       "export function reads(db) { return db.selectFrom('asset').selectAll().execute(); }",
       'withDefaultVisibility',
     ),
-    config: softDeleteConfig,
+    config: softDeletePolicy,
   },
   {
     ...adapterCase(
@@ -140,7 +148,7 @@ export const policyFailureMessageCases: FailureMessageCase[] = [
       `import { Controller, Get } from '${NEST_MODULE}'; @Controller('orders') export class Orders { @Get() list() { return []; } }`,
       '@Authenticated({ permission })',
     ),
-    config: routeAuthConfig,
+    config: routeAuthPolicy,
   },
   adapterCase(
     'resolver map query names the DataLoader',

@@ -54,9 +54,7 @@ async function fingerprint(): Promise<unknown> {
   };
 }
 
-const fingerprints: unknown[] = [];
 for (const policyFile of process.argv.slice(2)) {
   process.env[HEAD_POLICY_ENV] = policyFile;
-  fingerprints.push(await fingerprint());
+  process.stdout.write(`${JSON.stringify(await fingerprint())}\n`);
 }
-process.stdout.write(JSON.stringify(fingerprints));

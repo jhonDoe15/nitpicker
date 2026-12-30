@@ -1,24 +1,18 @@
 import type { ESLint, Linter } from 'eslint';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
-import { policyPluginsOf, splitRuleId } from '../registry/policy-namespaces.mts';
+import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
+import { policyPluginsOf, splitRuleId } from '../namespaces/policy-namespaces.mts';
 import { tseslint } from '../registry/policy-plugins.mts';
 import { hasFields } from '../runner/node-test-plugin.mts';
 import { engineAnswer } from './engine-question.mts';
 import { policyRequest } from './policy-request.mts';
 
-/** An entry of the lint policy as the engine writes it. */
-type PolicyEntry = {
-  readonly name: string | null;
-  readonly scope: {
-    readonly files: NonNullable<Linter.Config['files']> | null;
-    readonly ignores: NonNullable<Linter.Config['ignores']> | null;
-    readonly onlyIgnores: boolean;
-  };
+type PolicyEntry = Pick<Linter.Config, 'name' | 'settings'> & {
+  readonly scope: Pick<Linter.Config, 'files' | 'ignores'> & { readonly onlyIgnores: boolean };
   readonly rules: Linter.RulesRecord;
-  readonly settings: NonNullable<Linter.Config['settings']> | null;
   readonly globals: Linter.Globals;
-  readonly noInlineConfig: boolean | null;
-  readonly projects: readonly string[] | null;
+  readonly noInlineConfig?: true;
+  readonly projects?: readonly string[];
 };
 
 type Plugins = ReadonlyMap<string, ESLint.Plugin>;
@@ -32,6 +26,21 @@ function isPolicyEntry(value: unknown): value is PolicyEntry {
   return hasFields(value, ['scope', 'rules', 'globals']);
 }
 
+function withoutNulls(value: unknown): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(Object.entries(fieldsOf(value)).filter(([, field]) => field !== null));
+}
+
+function entriesIn(answer: unknown): PolicyEntry[] {
+  const entries = listOf(answer).map((entry) => ({
+    ...withoutNulls(entry),
+    scope: withoutNulls(fieldOf(entry, 'scope')),
+  }));
+  if (Array.isArray(answer) && entries.every(isPolicyEntry)) {
+    return entries;
+  }
+  throw new TypeError('The engine did not answer with the entries of the lint policy');
+}
+
 function pluginsOf(
   { rules }: PolicyEntry,
   plugins: Plugins,
@@ -42,24 +51,24 @@ function pluginsOf(
 
 function languageOptionsOf({ globals, projects }: PolicyEntry, folder: string) {
   const parserOptions = { project: projects, tsconfigRootDir: folder };
-  return { globals, ...(projects === null ? {} : { parserOptions }) };
+  return { globals, ...(projects === undefined ? {} : { parserOptions }) };
 }
 
 function eslintEntry(entry: PolicyEntry, plugins: Plugins, folder: string): Linter.Config {
   const { name, scope, rules, settings, noInlineConfig } = entry;
+  const { onlyIgnores, ...globs } = scope;
   return {
-    ...(name === null ? {} : { name }),
-    ...(scope.files === null ? {} : { files: scope.files }),
-    ...(scope.ignores === null ? {} : { ignores: scope.ignores }),
-    ...(scope.onlyIgnores
+    ...(name === undefined ? {} : { name }),
+    ...globs,
+    ...(onlyIgnores
       ? {}
       : {
           rules,
           languageOptions: languageOptionsOf(entry, folder),
           plugins: pluginsOf(entry, plugins),
         }),
-    ...(settings === null ? {} : { settings }),
-    ...(noInlineConfig === null ? {} : { linterOptions: { noInlineConfig } }),
+    ...(settings === undefined ? {} : { settings }),
+    ...(noInlineConfig === undefined ? {} : { linterOptions: { noInlineConfig } }),
   };
 }
 
@@ -70,15 +79,14 @@ function eslintEntry(entry: PolicyEntry, plugins: Plugins, folder: string): Lint
 export async function policyEntries(
   root: string,
   { environment, folder }: { readonly environment: Environment; readonly folder: string },
+  asked: (root: string, environment: Environment) => Promise<string> | string = policyRequest,
 ): Promise<Linter.Config[]> {
   const answer = await engineAnswer(environment, {
     command: 'typescript-lint-policy',
     about: root,
-    told: await policyRequest(root, environment),
+    told: await asked(root, environment),
   });
-  if (!Array.isArray(answer) || !answer.every(isPolicyEntry)) {
-    throw new TypeError('The engine did not answer with the entries of the lint policy');
-  }
-  const plugins = await policyPluginsOf(answer.flatMap(({ rules }) => Object.keys(rules)));
-  return [TYPESCRIPT_ENTRY, ...answer.map((entry) => eslintEntry(entry, plugins, folder))];
+  const entries = entriesIn(answer);
+  const plugins = await policyPluginsOf(entries.flatMap(({ rules }) => Object.keys(rules)));
+  return [TYPESCRIPT_ENTRY, ...entries.map((entry) => eslintEntry(entry, plugins, folder))];
 }

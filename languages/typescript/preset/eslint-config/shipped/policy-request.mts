@@ -15,13 +15,25 @@ export function emitsMetadata(configFile: string): boolean {
   return options['experimentalDecorators'] === true && options['emitDecoratorMetadata'] === true;
 }
 
-/** What the engine's lint policy asks about the project in `root`, as JSON. */
+/** What the engine asks about a project to say which files its coding standards are for. */
+export function standardsRequest(environment: Environment): string {
+  return JSON.stringify({
+    policy: environment[HEAD_POLICY_ENV] || undefined,
+    exceptions: lintExceptions(readHeadPolicy(environment).exceptions),
+    codingStandards: true,
+  });
+}
+
+/**
+ * What the engine's lint policy asks about the project in `root`, as JSON. The engine wants every value by name, so
+ * one that the project does not have is null in it.
+ */
 export async function policyRequest(root: string, environment: Environment): Promise<string> {
   const policy = readHeadPolicy(environment);
   const listed = readLayout(environment);
   const layout = withRunnerTestPaths(listed, root);
   const tsconfig = path.resolve(root, environment[TSCONFIG] ?? '');
-  return JSON.stringify({
+  const request = {
     policy: environment[HEAD_POLICY_ENV] || undefined,
     values: {
       ...(await policyValues({ root, policy, layout, environment })),
@@ -29,5 +41,6 @@ export async function policyRequest(root: string, environment: Environment): Pro
     },
     exceptions: lintExceptions(policy.exceptions),
     emitsDecoratorMetadata: emitsMetadata(tsconfig),
-  });
+  };
+  return JSON.stringify(request, (_name, value: unknown) => value ?? null);
 }

@@ -4,7 +4,7 @@ import { syntaxBans } from '../../test-support/strict-scopes.mts';
 import { isReportOnly } from '../../../../adapters/eslint/report-only/report-only.mts';
 
 const ADVICE = /^(?:Return|Leave) early instead of using `else`/u;
-const ELSE_BANS = syntaxBans(ADVICE);
+const ELSE_BANS = await syntaxBans(ADVICE);
 
 function reportedLines(code: string): number[] {
   const messages = new Linter().verify(code, [

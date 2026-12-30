@@ -5,7 +5,6 @@ import { createProject } from '../../../adapters/oxlint/test-support/oxlint-proj
 import type { EngineLinted } from './engine-lint.mts';
 import { lintPolicy } from './policy-lint.mts';
 
-const policyRoot = path.resolve(import.meta.dirname, '../../../../..');
 const root = createProject('coding-standards-routes-', {
   'src/a.ts': 'export const = ;\n',
   'src/b.ts': 'export const b = 1;\n',
@@ -18,7 +17,6 @@ const soundResult = { filePath: sound, messages: [] };
 async function fatalMessages(answer: EngineLinted): Promise<readonly [string, string[]][]> {
   const results = await lintPolicy({
     root,
-    policyRoot,
     files,
     environment: {},
     engine: () => Promise.resolve(answer),

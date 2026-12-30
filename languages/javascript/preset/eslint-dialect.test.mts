@@ -2,11 +2,7 @@ import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import { strictPresetConfig } from '../../typescript/preset/eslint-config/test-support/strict-scopes.mts';
-import {
-  JAVASCRIPT_ONLY_RULES,
-  JSDOC_RULE_OPTIONS,
-  applyJavascriptDialect,
-} from './eslint-dialect.mts';
+import { JSDOC_RULE_OPTIONS, applyJavascriptDialect } from './eslint-dialect.mts';
 
 type ConfigEntry = Linter.Config;
 
@@ -215,12 +211,15 @@ describe('applyJavascriptDialect', () => {
 });
 
 describe('the dialect applied to files', () => {
+  const [parser = {}] = strict;
   const restrictedSyntax = strict.flatMap((entry) => {
     const setting = entry.rules?.['no-restricted-syntax'];
     return setting === undefined ? [] : [{ ...entry, rules: { 'no-restricted-syntax': setting } }];
   });
   const linter = new Linter({ configType: 'flat' });
-  const config = applyJavascriptDialect(restrictedSyntax, javascript).filter(isLinterConfig);
+  const config = applyJavascriptDialect([parser, ...restrictedSyntax], javascript).filter(
+    isLinterConfig,
+  );
 
   function messages(filename: string, code: string) {
     return linter

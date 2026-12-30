@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { restrictedSyntaxOf, strictSyntaxConfig } from '../test-support/strict-scopes.mts';
+import { restrictedSyntaxOf, strictSyntaxPolicy } from '../test-support/strict-scopes.mts';
 
+const strictSyntaxConfig = await strictSyntaxPolicy();
 const escapeHatchBans = [
   {
     selector: "TSAsExpression:not([typeAnnotation.typeName.name='const'])",

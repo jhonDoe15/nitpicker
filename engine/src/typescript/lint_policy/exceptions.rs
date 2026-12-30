@@ -45,10 +45,7 @@ impl Scopes {
         entries: &[Entry],
         known: Option<&FxHashSet<&str>>,
     ) -> Result<Vec<Entry>, String> {
-        let configured: FxHashSet<&str> = entries
-            .iter()
-            .flat_map(|entry| entry.rules.0.iter().map(|(rule, _)| rule.as_str()))
-            .collect();
+        let configured = configured(entries);
         let plugins: FxHashSet<&str> = configured.iter().filter_map(|rule| plugin_of(rule)).collect();
         let has_rule = |rule: &str, known: &FxHashSet<&str>| {
             configured.contains(rule)
@@ -64,6 +61,20 @@ impl Scopes {
         }
         Ok(lifted.into_iter().map(entry).collect())
     }
+}
+
+fn configured(entries: &[Entry]) -> FxHashSet<&str> {
+    let rules = entries.iter().flat_map(|entry| &entry.rules.0);
+    rules.map(|(rule, _)| rule.as_str()).collect()
+}
+
+/// The entries for the exceptions that lift a rule of these entries.
+pub fn of_rules(exceptions: Vec<Lifted>, entries: &[Entry]) -> Vec<Entry> {
+    let configured = configured(entries);
+    let lifted = exceptions
+        .into_iter()
+        .filter(|lifted| configured.contains(lifted.rule.as_str()));
+    lifted.map(entry).collect()
 }
 
 fn entry(lifted: Lifted) -> Entry {

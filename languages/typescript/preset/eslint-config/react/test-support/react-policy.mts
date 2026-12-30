@@ -13,5 +13,3 @@ export async function reactPolicy(project: PolicyProject = {}): Promise<Linter.C
 export async function reactSyntaxPolicy(project: PolicyProject = {}): Promise<Linter.Config[]> {
   return policyPart(['react'], { ...REACT_PROJECT, ...project });
 }
-
-export const reactSyntaxConfig = await reactSyntaxPolicy();

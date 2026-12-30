@@ -5,8 +5,10 @@ import { ESLint } from 'eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { lintFixture } from '../failure-messages/test-support/harness.mts';
 import { policyPart } from '../test-support/policy-part.mts';
-import { strictAdaptersConfig, strictSyntaxConfig } from './test-support/strict-scopes.mts';
+import { strictAdaptersPolicy, strictSyntaxPolicy } from './test-support/strict-scopes.mts';
 
+const strictSyntaxConfig = await strictSyntaxPolicy();
+const strictAdaptersConfig = await strictAdaptersPolicy();
 const adapterFile = 'src/main/features/billing/adapters/store.ts';
 
 function ruleIds(filename: string, code: string) {

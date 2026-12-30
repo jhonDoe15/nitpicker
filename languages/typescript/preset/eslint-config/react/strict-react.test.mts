@@ -3,13 +3,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { reactRuleIds, reactTestRuleIds, restrictedBrowserGlobals } from './react-rules.mts';
-import { restrictedSyntaxOf, strictSyntaxConfig } from '../test-support/strict-scopes.mts';
+import { restrictedSyntaxOf, strictSyntaxPolicy } from '../test-support/strict-scopes.mts';
 import { failureMessagesFor } from '../../failure-messages/test-support/harness.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { usePresetConfig } from '../../test-support/preset-config-import.mts';
 import { policyPart } from '../../test-support/policy-part.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 
+const strictSyntaxConfig = await strictSyntaxPolicy();
 const { linterConfigFor } = usePresetConfig('project');
 const { projectWith } = useTemporaryProjects('nitpicker-react-preset-');
 const reactConfig = await policyPart(['syntax'], {

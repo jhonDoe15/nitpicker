@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { lintFixture } from '../../../failure-messages/test-support/harness.mts';
-import { strictSyntaxConfig } from '../../../eslint-config/test-support/strict-scopes.mts';
+import { strictSyntaxPolicy } from '../../../eslint-config/test-support/strict-scopes.mts';
 import { policyPart } from '../../../test-support/policy-part.mts';
 
+const strictSyntaxConfig = await strictSyntaxPolicy();
 const code = [
   'export const value = null;',
   'export function load(x: Promise<number>) { return x.then((m) => m + 1); }',

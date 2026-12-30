@@ -206,7 +206,9 @@ describe('facts the engine rules get from the project', () => {
 
     expect(projectDescription({ ...project })).toBe(file);
     expect(projectDescription({ ...project, base: '/elsewhere' })).not.toBe(file);
-    expect(readFileSync(String(listing), 'utf8').split('\n')).toContain(`${directory}/notes.md`);
+    const notes = `${directory}/notes.md`;
+    const listed = readFileSync(String(listing), 'utf8').split('\n');
+    expect(listed.filter((name) => name === notes)).toEqual([notes]);
     expect(Object.keys(fieldsOf(libraries))).toEqual(['validation', 'logger']);
     expect(described).toEqual({
       root: directory,

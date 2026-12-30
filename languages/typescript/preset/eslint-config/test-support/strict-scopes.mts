@@ -17,19 +17,30 @@ export async function strictPresetConfig(project: PolicyProject = {}): Promise<L
 }
 
 /** The bans on the syntax of production code. */
-export const strictSyntaxConfig = await policyPart(['syntax']);
+export async function strictSyntaxPolicy(): Promise<Linter.Config[]> {
+  return policyPart(['syntax']);
+}
 
-function scopeConfig(folder: string): Linter.Config[] {
-  return strictSyntaxConfig.filter(
+async function strictPolicyIn(folder: string): Promise<Linter.Config[]> {
+  return (await strictSyntaxPolicy()).filter(
     ({ files }) => files === undefined || JSON.stringify(files).includes(`/${folder}/`),
   );
 }
 
-export const strictDomainConfig = scopeConfig('domain');
+/** Those bans in domain code. */
+export async function strictDomainPolicy(): Promise<Linter.Config[]> {
+  return strictPolicyIn('domain');
+}
 
-export const strictAdaptersConfig = scopeConfig('adapters');
+/** Those bans in adapters. */
+export async function strictAdaptersPolicy(): Promise<Linter.Config[]> {
+  return strictPolicyIn('adapters');
+}
 
-export const strictTestsConfig = await policyPart(['tests']);
+/** The rules for tests. */
+export async function strictTestsPolicy(): Promise<Linter.Config[]> {
+  return policyPart(['tests']);
+}
 
 /** The options of a rule, for each entry that gives it some. */
 export function ruleOptions(config: readonly Linter.Config[], rule: string): unknown[][] {
@@ -45,7 +56,7 @@ export function restrictedSyntaxOf(config: readonly Linter.Config[]): unknown[][
 }
 
 /** The bans on syntax in production code whose message matches. */
-export function syntaxBans(message: RegExp): unknown[] {
-  const [source = []] = restrictedSyntaxOf(strictSyntaxConfig);
+export async function syntaxBans(message: RegExp): Promise<unknown[]> {
+  const [source = []] = restrictedSyntaxOf(await strictSyntaxPolicy());
   return source.filter((ban) => message.test(textOf(fieldOf(ban, 'message'))));
 }

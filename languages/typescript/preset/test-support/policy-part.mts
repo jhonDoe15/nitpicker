@@ -33,9 +33,11 @@ export async function wholePolicy(project: PolicyProject = {}): Promise<Linter.C
   const { manifest = {}, policy = {}, files = {}, variables = {}, parserOptions } = project;
   const folder = await mkdtemp(path.join(tmpdir(), 'nitpicker-policy-part-'));
   try {
-    const written = { 'package.json': manifest, 'policy.json': policy };
-    const texts = Object.entries(written).map(([file, value]) => [file, JSON.stringify(value)]);
-    writeFiles(folder, { ...Object.fromEntries(texts), ...files });
+    writeFiles(folder, {
+      'package.json': JSON.stringify(manifest),
+      'policy.json': JSON.stringify(policy),
+      ...files,
+    });
     const policyFile = { [HEAD_POLICY_ENV]: path.join(folder, 'policy.json') };
     const environment = { ...process.env, ...policyFile, ...variables };
     const entries = await policyEntries(project.root ?? folder, { environment, folder });

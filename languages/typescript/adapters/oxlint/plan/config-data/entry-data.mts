@@ -86,12 +86,14 @@ function withoutScopeAndOptions(entry: Linter.Config): Linter.Config {
   return { ...rest, rules: rulesWhere(entry, (setting) => !hasSeverity(setting)) };
 }
 
-async function refusal(entry: Linter.Config): Promise<string | undefined> {
+type Refusal = { readonly refused?: string };
+
+async function refusal(entries: readonly Linter.Config[]): Promise<Refusal> {
   try {
-    await configMadeOf([withoutScopeAndOptions(entry)]);
-    return undefined;
+    await configMadeOf(entries.map(withoutScopeAndOptions));
+    return {};
   } catch (error) {
-    return reasonOf(error);
+    return { refused: reasonOf(error) };
   }
 }
 
@@ -99,10 +101,10 @@ async function refusal(entry: Linter.Config): Promise<string | undefined> {
 export async function refusedEntries(
   entries: readonly Linter.Config[],
 ): Promise<readonly (string | undefined)[]> {
-  try {
-    await configMadeOf(entries.map(withoutScopeAndOptions));
+  const together = await refusal(entries);
+  if (together.refused === undefined) {
     return [];
-  } catch {
-    return Promise.all(entries.map(refusal));
   }
+  const alone = await Promise.all(entries.map((entry) => refusal([entry])));
+  return alone.map(({ refused }) => refused);
 }

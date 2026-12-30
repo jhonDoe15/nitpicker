@@ -1,4 +1,4 @@
-import { closeSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { engineStepRequest } from '../../../../../shared/engine/engine-files.mts';
@@ -13,7 +13,7 @@ import type { Environment } from '../../../../../shared/processes/environment.mt
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import {
   compactJsonLines,
-  writePieces,
+  writePiecesTo,
 } from '../../../../../shared/values/json/pieces/json-pieces.mts';
 import { readLayout } from '../../../preset/head-policy.mts';
 import {
@@ -41,24 +41,16 @@ type ReportedRunner = ProjectRequest & { readonly failurePrefix: string };
 
 const ENGINE_PREFIX = /^nitpicker-engine: /u;
 
-function writeInPieces(file: string, value: object): void {
-  const descriptor = openSync(file, 'w');
-  try {
-    writePieces(compactJsonLines(value), (text) => {
-      writeFileSync(descriptor, text);
-    });
-  } finally {
-    closeSync(descriptor);
-  }
-}
-
 function writeListing(file: string, projectRoot: string, roots: readonly string[]): void {
   const existing = existingRoots(projectRoot, roots);
-  writeInPieces(file, {
-    all: filesUnderRoot(projectRoot, '.'),
-    roots: Object.fromEntries(existing.map((root) => [root, filesUnderRoot(projectRoot, root)])),
-    missing: roots.filter((root) => !existing.includes(root)),
-  });
+  writePiecesTo(
+    file,
+    compactJsonLines({
+      all: filesUnderRoot(projectRoot, '.'),
+      roots: Object.fromEntries(existing.map((root) => [root, filesUnderRoot(projectRoot, root)])),
+      missing: roots.filter((root) => !existing.includes(root)),
+    }),
+  );
 }
 
 /** Writes the request into the folder and says which file it is. */
@@ -84,16 +76,19 @@ export function writeProjectRequest(
   if (hasLiveFiles) {
     writeListing(liveFiles, liveProjectRoot, graphRoots);
   }
-  writeInPieces(request, {
-    runner,
-    analyzer,
-    projectRoot,
-    liveProjectRoot,
-    ...(policy === undefined || policy === '' ? {} : { policy }),
-    files,
-    ...(hasLiveFiles ? { liveFiles } : {}),
-    facts: facts(),
-  });
+  writePiecesTo(
+    request,
+    compactJsonLines({
+      runner,
+      analyzer,
+      projectRoot,
+      liveProjectRoot,
+      ...(policy === undefined || policy === '' ? {} : { policy }),
+      files,
+      ...(hasLiveFiles ? { liveFiles } : {}),
+      facts: facts(),
+    }),
+  );
   return request;
 }
 

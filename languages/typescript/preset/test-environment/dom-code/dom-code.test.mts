@@ -4,7 +4,7 @@ import { resolveLayout } from '../../layout.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 import type { Environments } from '../typed/environment-types.mts';
 import { policyPart } from '../../test-support/policy-part.mts';
-import { TEST_ENVIRONMENTS_VARIABLE } from '../files/environments.mts';
+import { DEFAULT_ENVIRONMENT, TEST_ENVIRONMENTS_VARIABLE } from '../files/environments.mts';
 import { domTestedProductionFiles } from './dom-code.mts';
 import { hasDomDirective, hasDomDirectiveTests, projectText } from './directives/dom-tests.mts';
 
@@ -66,7 +66,7 @@ describe('the browser globals of production code in a DOM-tested project', () =>
 
   it('follows only the tests a DOM scope or a DOM directive puts in the DOM', () => {
     const scoped = {
-      environment: 'node',
+      environment: DEFAULT_ENVIRONMENT,
       scopes: [{ files: ['tests/ui/**/*.test.js'], ignores: [], environment: 'happy-dom' }],
     };
     const files = {
@@ -85,7 +85,10 @@ describe('the browser globals of production code in a DOM-tested project', () =>
   });
 
   it('gives no production code the browser globals when no test runs in a DOM', async () => {
-    const policy = await domPolicy(browserProject, { environment: 'node', scopes: [] });
+    const policy = await domPolicy(browserProject, {
+      environment: DEFAULT_ENVIRONMENT,
+      scopes: [],
+    });
 
     expect(policy).toHaveLength(1);
     expect(messagesUnder(policy, 'src/ui/label.js', RENDER)).toEqual([
@@ -124,7 +127,7 @@ describe('DOM environment directives in test files', () => {
 
   it('reads the first environment directive in the file, as Vitest does', () => {
     const later = directive('vitest', 'jsdom').replace('/** ', '').replace(' */\n', '');
-    const nodeFirst = `${directive('vitest', 'node')}const text = '${later}';\n`;
+    const nodeFirst = `${directive('vitest', DEFAULT_ENVIRONMENT)}const text = '${later}';\n`;
 
     expect(hasDomDirectiveTests(layout, projectWith({ 'tests/a.test.js': nodeFirst }))).toBe(false);
   });

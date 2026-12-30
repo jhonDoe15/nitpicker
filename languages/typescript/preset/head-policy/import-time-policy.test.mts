@@ -13,6 +13,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
+import { parseJson } from '../../../../shared/values/readers.mts';
 
 const LANGUAGE_ROOT = path.resolve(import.meta.dirname, '../..');
 const IMPORTER = path.join(import.meta.dirname, 'test-support/import-modules.mts');
@@ -100,8 +101,7 @@ function fingerprints(policyFiles: readonly string[]): unknown[] {
     timeout: 60_000,
   });
   expect(result.status).toBe(0);
-  const parsed: unknown = JSON.parse(result.stdout);
-  return Array.isArray(parsed) ? parsed : [];
+  return result.stdout.trimEnd().split('\n').map(parseJson);
 }
 
 afterAll(() => {

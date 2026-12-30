@@ -79,17 +79,15 @@ describe('plugin rules handed to the engine', () => {
       const silentCatch = lines.filter((line) => line.includes('nitpicker/no-silent-catch'));
       const engineArguments = readFileSync(argumentsFile, 'utf8').split(' ');
 
-      const listed = readFileSync(listFile, 'utf8');
+      const listed = readFileSync(listFile, 'utf8').replaceAll(/project=[^\t]+/gu, 'project');
 
       expect(engineArguments[engineArguments.indexOf('--rules') + 1]).toBe(
         'no-production-console,no-silent-catch',
       );
+      const facts = 'facts:no-production-console=[{"allowStandardStreams":true}]';
       expect(listed).toBe(
         ['src/first.ts', 'src/second.ts']
-          .map((file) =>
-            [path.join(root, file), file, 'no-production-console.streams-allowed=true'].join('\t'),
-          )
-          .map((line) => `${line}\n`)
+          .map((file) => `${[path.join(root, file), file, 'project', facts].join('\t')}\n`)
           .join(''),
       );
       expect(engineArguments).not.toContain('--testing-library-scope');

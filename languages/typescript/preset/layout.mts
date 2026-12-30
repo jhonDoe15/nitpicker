@@ -11,7 +11,7 @@ import {
   existingRoots,
   DEPENDENCY_PATH_PATTERN,
 } from './layout/code-files/project-code-files.mts';
-export { existingRoots, DEPENDENCY_PATH_PATTERN } from './layout/code-files/project-code-files.mts';
+export { existingRoots } from './layout/code-files/project-code-files.mts';
 import { escapeRegExp, globMatcher } from '../../../shared/paths/glob.mts';
 import { memoized } from '../../../shared/values/caching/memoized.mts';
 import { excludePatternOf } from './layout/exclude/exclude-pattern.mts';
@@ -83,8 +83,6 @@ const DEPENDENCY_PATH = new RegExp(DEPENDENCY_PATH_PATTERN);
 export function mayBeGenerated(file: string): boolean {
   return GENERATED_CANDIDATE.test(toPosix(file)) && !DEPENDENCY_PATH.test(toPosix(file));
 }
-
-export { FIXTURE_PATH } from './layout/tool-inputs/lint-ignores.mts';
 
 export function prettierPatterns(layout: {
   readonly formatExtensions: readonly string[];

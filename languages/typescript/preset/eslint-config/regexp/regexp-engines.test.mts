@@ -8,7 +8,7 @@ import {
 import { policyPart } from '../../test-support/policy-part.mts';
 import { regexpRuleCases } from './test-support/regexp-cases.mts';
 
-const production = await policyPart(['production']);
+const production = await policyPart(['production-policy']);
 const regexpRules = production
   .flatMap(({ rules }) => Object.entries(rules ?? {}))
   .filter(([rule]) => rule.startsWith('regexp/'));

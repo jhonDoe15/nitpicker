@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { failureMessagesFor } from '../failure-messages/test-support/harness.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
-import { restrictedSyntaxOf, strictSyntaxConfig } from './test-support/strict-scopes.mts';
+import { restrictedSyntaxOf, strictSyntaxPolicy } from './test-support/strict-scopes.mts';
+
+const strictSyntaxConfig = await strictSyntaxPolicy();
 
 function messages(code: string, filename: string = 'src/fixture.ts') {
   return failureMessagesFor({ config: strictSyntaxConfig, filename, code });

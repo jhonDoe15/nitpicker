@@ -36,7 +36,7 @@ it('compares both sides using the head coding inventory when that inventory entr
   writeProject(headProjectRoot);
 
   const legacySignals = [
-    ...(await collectSignals(baseProjectRoot, PACKAGE_ROOT)),
+    ...(await collectSignals(baseProjectRoot)),
     ...collectArchitectureSignals(baseProjectRoot),
   ];
   expect(legacySignals).toEqual([

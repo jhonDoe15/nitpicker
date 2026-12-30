@@ -6,20 +6,16 @@ import {
 import { moduleReferencesOf } from '../../../../modules/module-sources.mts';
 import { readLayout, perLayout } from '../../../../head-policy.mts';
 import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
-import { isTestsAsAWhole } from '../../../../layout/source-root/root-paths.mts';
 import { resolvesToPackageProduction } from './production-targets/package-production.mts';
 
-function testRootPatternsFor({ testRoots }: { readonly testRoots: readonly string[] }) {
+function testSupportPattern({ testRoots }: { readonly testRoots: readonly string[] }) {
   const roots = testRoots.map(escapeRegExp).join('|');
-  return {
-    exempt: String.raw`/(?:${roots})/contract/|\.policy\.test\.[cm]?[jt]s$`,
-    testSupport: new RegExp(
-      `(?:^|/)(?:__tests__|fixtures)(?:/|$)|^(?:${roots})(?:/|$)|\\.(?:test|spec)\\.[cm]?[jt]sx?$`,
-    ),
-  };
+  return new RegExp(
+    `(?:^|/)(?:__tests__|fixtures)(?:/|$)|^(?:${roots})(?:/|$)|\\.(?:test|spec)\\.[cm]?[jt]sx?$`,
+  );
 }
 
-const testRootPatterns = perLayout(testRootPatternsFor);
+const testSupport = perLayout(testSupportPattern);
 
 const relativeModule = /^\.{1,2}\//u;
 const MAX_REEXPORT_DEPTH = 3;
@@ -73,7 +69,7 @@ function isProductionPath(resolved: string): boolean {
   const rootRelative = layout.sourcePathOf(`${resolved.replaceAll('\\', '/')}/`);
   return !(
     rootRelative === undefined ||
-    testRootPatterns().testSupport.test(rootRelative) ||
+    testSupport().test(rootRelative) ||
     layout.isTestFile(rootRelative)
   );
 }
@@ -97,23 +93,4 @@ export function reachesProduction(filename: string, source: string): boolean {
     return true;
   }
   return helperReaches(filename, source);
-}
-
-function exemptPatternOf(options: readonly unknown[]): string {
-  const pattern: unknown = Reflect.get(Object(options[0]), 'exemptPattern');
-  return typeof pattern === 'string' ? pattern : testRootPatterns().exempt;
-}
-
-export function isExemptPath(
-  context: { readonly cwd: string; readonly options: readonly unknown[] },
-  filename: string,
-): boolean {
-  const exemptTest = new RegExp(exemptPatternOf(context.options));
-  const projectFile = path.relative(context.cwd, filename).replaceAll('\\', '/');
-  return (
-    isTestsAsAWhole(readLayout()) ||
-    !(readLayout().isRunnerTestFile(projectFile) || readLayout().isRunnerTestFile(filename)) ||
-    exemptTest.test(filename) ||
-    readLayout().isEndToEndTest(projectFile)
-  );
 }

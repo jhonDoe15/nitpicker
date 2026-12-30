@@ -226,7 +226,6 @@ export function engineLaunch(
 
 type BesideOptions = Omit<EngineOptions, 'input'> & {
   readonly input?: Readable | undefined;
-  /** Hears each line the engine prints while it is still at work. */
   readonly onLine?: ((line: string) => void) | undefined;
 };
 
@@ -262,7 +261,10 @@ function launchedBeside(
   return { stdin, stdout: printed, ended };
 }
 
-/** Runs the engine beside the caller's own work. The engine waits for what `input` does not hold yet. */
+/**
+ * Runs the engine beside the caller's own work. The engine waits for what `input` does not hold yet. `onLine` hears
+ * each line that the engine prints while it is still at work.
+ */
 export async function runEngine(
   argumentList: readonly string[],
   { binary, input, onLine, ...options }: BesideOptions,

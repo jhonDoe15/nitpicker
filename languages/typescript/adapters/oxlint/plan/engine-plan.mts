@@ -51,6 +51,15 @@ export async function shippedPlan(
   return planOf(await answered(environment, { root, patterns, shipped: true }, project));
 }
 
+/** The rules of nitpicker's coding standards for these files, given what `standardsRequest` tells about the project. */
+export async function standardsPlan(
+  { root, environment }: Asked,
+  files: readonly string[],
+  project: string,
+): Promise<ConfigPlan> {
+  return planOf(await answered(environment, { root, files, shipped: true }, project));
+}
+
 /** What a config, given as `ConfigData` writes it, says about files of the root. */
 export async function configPlan(
   { root, environment }: Asked,

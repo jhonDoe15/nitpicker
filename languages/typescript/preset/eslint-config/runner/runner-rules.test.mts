@@ -17,7 +17,10 @@ function lint(runner: string, code: string) {
       files: ['**/*.js'],
       plugins: config?.plugins ?? {},
       settings: config?.settings ?? {},
-      languageOptions: { sourceType: 'module', globals: config?.languageOptions?.['globals'] ?? {} },
+      languageOptions: {
+        sourceType: 'module',
+        globals: config?.languageOptions?.['globals'] ?? {},
+      },
       rules: config?.rules ?? {},
     },
   ]);

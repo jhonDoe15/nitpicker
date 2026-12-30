@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { fieldOf, textOf } from '../../../../../../../shared/values/readers.mts';
 import { accessibilityRuleNames } from '../../react-rules.mts';
 import { lintFixture } from '../../../../failure-messages/test-support/harness.mts';
-import { reactSyntaxConfig } from '../../test-support/react-policy.mts';
+import { reactSyntaxPolicy } from '../../test-support/react-policy.mts';
 import { accessibilityHints, extraAccessibilityRuleNames } from './accessibility-rules.mts';
+
+const reactSyntaxConfig = await reactSyntaxPolicy();
 
 function ruleIdsFor(markup: string) {
   return lintFixture({

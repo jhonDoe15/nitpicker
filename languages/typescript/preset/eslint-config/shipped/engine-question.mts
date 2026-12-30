@@ -8,13 +8,14 @@ const ENGINE_MESSAGE = /^nitpicker-engine: (?<message>.*)\n$/su;
 
 type Question = {
   readonly command: string;
-  /** What the first line of stdin says. */
   readonly about: unknown;
-  /** The rest of stdin, which is JSON already. */
   readonly told?: string;
 };
 
-/** What the engine answers to a question on its stdin. Without an engine, or when it fails, this throws. */
+/**
+ * What the engine answers to a question on its stdin: `about` as JSON on the first line, then `told`, which is JSON
+ * already. Without an engine, or when it fails, this throws.
+ */
 export async function engineAnswer(
   environment: Environment,
   { command, about, told = '' }: Question,

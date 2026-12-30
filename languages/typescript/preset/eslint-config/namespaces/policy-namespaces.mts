@@ -1,7 +1,7 @@
 import type { ESLint } from 'eslint';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { policyPlugin } from './policy-plugins.mts';
+import { policyPlugin } from '../registry/policy-plugins.mts';
 
 type Plugin = ESLint.Plugin;
 type Loader = (ruleNames: readonly string[]) => Plugin | Promise<Plugin>;
@@ -18,18 +18,18 @@ async function browserTestPlugins() {
   return (await import('../test-honesty/browser-tests/browser-test-rules.mts')).browserTestPlugins;
 }
 
-/** The plugins of nitpicker's lint policy, by the namespace of their rules. */
+const JEST_PLUGIN = 'eslint-plugin-jest';
 const PLUGINS: ReadonlyMap<string, Loader> = new Map<string, Loader>([
   ['nitpicker', () => nitpickerRules],
   ['@typescript-eslint', () => policyPlugin('typescript-eslint')],
   ['vitest', () => policyPlugin('@vitest/eslint-plugin')],
-  ['jest', () => policyPlugin('eslint-plugin-jest')],
-  ['mocha', () => ({ rules: policyPlugin('eslint-plugin-jest').rules })],
+  ['jest', () => policyPlugin(JEST_PLUGIN)],
+  ['mocha', () => ({ rules: policyPlugin(JEST_PLUGIN).rules })],
   [
     'node-test',
     async (ruleNames) =>
       (await import('../runner/node-test-plugin.mts')).nodeTestPlugin(
-        policyPlugin('eslint-plugin-jest'),
+        policyPlugin(JEST_PLUGIN),
         ruleNames,
       ),
   ],

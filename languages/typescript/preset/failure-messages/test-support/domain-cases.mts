@@ -1,5 +1,5 @@
 import type { FailureMessageCase } from './typed/case-types.mts';
-import { strictDomainConfig } from '../../eslint-config/test-support/strict-scopes.mts';
+import { strictDomainPolicy } from '../../eslint-config/test-support/strict-scopes.mts';
 import { policyFailureMessageCases } from './policy/policy-cases.mts';
 
 const PARAMETER_HINT = 'as a parameter';
@@ -7,7 +7,7 @@ const PARAMETER_HINT = 'as a parameter';
 const filename = 'src/main/features/billing/domain/invoice.ts';
 
 function domainCase(name: string, banned: string, allowed: string): FailureMessageCase {
-  return { name: `domain: ${name}`, config: strictDomainConfig, filename, banned, allowed };
+  return { name: `domain: ${name}`, config: strictDomainPolicy, filename, banned, allowed };
 }
 
 export const domainFailureMessageCases: FailureMessageCase[] = [

@@ -1,6 +1,9 @@
 //! `untested-round-trip`: exported inverse pairs (`encodeX`/`decodeX`, `toJson`/`fromJson` methods). Whether a test
 //! runs one on the output of the other is the caller's question (`untested-pair`), asked with the project root and
-//! both names.
+//! both names, unless a test named like the file answers it (`tested`).
+mod tested;
+#[cfg(test)]
+mod tests;
 mod words;
 
 use crate::typescript::rules::Context;
@@ -170,7 +173,11 @@ pub fn untested_round_trip(context: &mut Context) {
         }
     }
     let root = context.setting(ROOT).unwrap_or(".").to_string();
+    let tests = tested::TestsBeside::of(context, &root);
     for (node, text, earlier, later) in reports {
+        if tests.as_ref().is_some_and(|tests| tests.run_both([&earlier, &later])) {
+            continue;
+        }
         let question = serde_json::json!([root, earlier, later]).to_string();
         context.report_when(
             RULE,
