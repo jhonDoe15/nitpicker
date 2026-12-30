@@ -157,7 +157,6 @@ async function lintStage(
     treeFile,
     early,
   });
-  await closed;
   const linted = withoutNarrowedKeys(results, narrowedKeys);
   return reportedResults([...linted, ...inlineConfig.results, ...residual], refused, projectRoot);
 }
