@@ -67,6 +67,9 @@ The biggest savings came from work nobody needed, not from faster code.
 | Port Prettier's YAML and remaining JSON handling                   | Not worth it for about 1.2 CPU s                                                                                                                           |
 | Update jscpd from 5.0.16 to 5.5.0 while linking it                 | Ruled out. It changes findings, here from 3 to 21. The crates of 5.0.16 are linked instead                                                                 |
 | Link oxlint 1.88 into the engine                                   | Dropped. Saves about 0.1 CPU s per call for about 90 more crates and 15 MB. Version 1.98 also loses 26 and adds 102 of about 15,700 findings on other code |
+| Load fewer modules at start                                        | Not done. The shipped build imports the main program's 885 modules in about 0.2 s, so dropping the 250 unused ones would save about 0.05 s                 |
+| Hash the configuration in a worker                                 | Not done. The hash costs 0.1 to 0.2 s, and starting a worker takes back part of that                                                                       |
+| Make convention checks cheaper by reusing each file's code lines   | Not done. About 0.1 of the 1.1 s that convention detection takes here                                                                                      |
 
 ## What rounds five to seven showed
 
@@ -112,8 +115,8 @@ and languages, not only this repository.
 | Lint        | Ask questions about single reports in a smaller program                         | 4.5 to 5.3 CPU s, 2.7 s of them in sequence, counted                                                 |
 | Lint        | One oxlint process instead of two                                               | 1.3 CPU s, counted                                                                                   |
 | Lint        | Profile the Node runner, the largest Node process left                          | 30.7 G, counted                                                                                      |
-| Start       | Load fewer modules: 975 of our own, about 250 for commands the run does not use | 1.65 s, counted on a busy machine                                                                    |
-| Start       | Cheaper convention checks, configuration hash in a worker                       | 2.0 s and 1.0 s, counted on a busy machine                                                           |
+| Start       | Load fewer modules: 975 of our own, about 250 for commands the run does not use | Measured again and not done, see the dropped attempts above                                          |
+| Start       | Cheaper convention checks, configuration hash in a worker                       | Measured again and not done, see the dropped attempts above                                          |
 | Git         | The cheap file listing also for diffs and runs of many packages                 | guess                                                                                                |
 | Node        | Share a host between the 14 Node processes                                      | not split up yet                                                                                     |
 | End of run  | Start the search for loaded packages and Knip earlier                           | both run alone at the end                                                                            |
