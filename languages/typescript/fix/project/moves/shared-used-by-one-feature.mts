@@ -10,11 +10,14 @@ import type {
 } from '../typed/project-types.mts';
 import { planFileMove } from '../edits/file-move.mts';
 import { recordPlan } from '../plan/record-plan.mts';
-import { productionFilter } from '../../../preset/coupling/analyze.mts';
+import { graphFindings } from '../../../adapters/dependency-graph/engine-graph/graph-findings.mts';
+import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { projectGraph } from '../model/project-graph.mts';
-import { sharedUsedByOneFeature } from '../../../preset/coupling/shared-usage.mts';
 import type { PlanResult } from '../typed/reuse-views.mts';
 
+type FeatureUse = { readonly source: string; readonly directory: string };
+
+const MOVE_INTO = /^Move it into (.+)\.$/u;
 const RULE = { tool: 'coupling', rule: 'shared-used-by-one-feature' };
 
 function productionImporters(layout: FixLayout, project: Project, target: string): string[] {
@@ -36,7 +39,7 @@ function planMove({
   readonly context: FixContext;
   readonly project: Project;
   readonly layout: FixLayout;
-  readonly entry: { readonly source: string; readonly directory: string };
+  readonly entry: FeatureUse;
 }): Planned {
   const outside = productionImporters(layout, project, entry.source).find((importer) =>
     path.posix.relative(entry.directory, importer).startsWith('../'),
@@ -46,6 +49,23 @@ function planMove({
   }
   const to = path.posix.join(entry.directory, path.posix.basename(entry.source));
   return planFileMove(context, project, { from: entry.source, to });
+}
+
+function featureUses(context: FixContext, project: Project): FeatureUse[] {
+  const policy = context.inputs?.headPolicy;
+  const findings = graphFindings(
+    projectGraph(project),
+    { projectRoot: context.projectRoot, policy },
+    RULE.tool,
+  );
+  return findings
+    .filter((finding) => fieldOf(finding, 'rule') === RULE.rule)
+    .flatMap((finding) => {
+      const directory = MOVE_INTO.exec(textOf(fieldOf(finding, 'allowedForm')))?.[1];
+      return directory === undefined
+        ? []
+        : [{ source: textOf(fieldOf(finding, 'path')), directory }];
+    });
 }
 
 export const sharedUsedByOneFeatureRecipe: ProjectRecipe = {
@@ -58,14 +78,8 @@ export const sharedUsedByOneFeatureRecipe: ProjectRecipe = {
     const layout = layoutOf(context.inputs);
     const changed = new Set(context.files.map(({ path: name }) => name));
     return withProject(context, (project) => {
-      const graph = projectGraph(project);
       const result: PlanResult = { fixes: [], notes: [] };
-      const entries = layout.sourceRoots.flatMap((sourceRoot: string) =>
-        sharedUsedByOneFeature(graph, {
-          sourceRoot,
-          isProduction: productionFilter(layout, sourceRoot),
-        }).filter(({ source }) => changed.has(source)),
-      );
+      const entries = featureUses(context, project).filter(({ source }) => changed.has(source));
       for (const entry of entries) {
         const planned = planMove({ context, project, layout, entry });
         const finding = { ...RULE, path: entry.source, line: 1 };

@@ -24,6 +24,44 @@ can work out, by name. A missing fact is a tool error. Nothing falls back to Typ
 - `?` in a glob takes one UTF-16 code unit, as in JavaScript. The matcher replaces a character outside the Basic
   Multilingual Plane with two stand-ins, in the glob and in the path.
 
+## The import graph and its checks (`engine/src/typescript/import_graph/`)
+
+`typescript-import-graph` makes the graph dependency-cruiser 18.2.0 makes, and in the same call the reports of the
+checks that read it: `dependency-architecture`, `coupling`, `entry-points` and `test-runtime`. It reads one request line
+from stdin and answers with one line. `engine-graph/engine-cruise.mts` writes the request and `graph-checks.mts` names
+the report files.
+
+- **What Node does before the call.** The config is code: it is loaded, merged with the project's own config and
+  normalized by the modules of dependency-cruiser, and the tsconfig is read by `typescript`. The engine gets the result.
+- **Questions.** Some files only dependency-cruiser can read (`.vue`, `.svelte`, CoffeeScript, a file the engine's
+  parser and TypeScript read differently), and some names only it can look up (`imports` and `exports` of a package,
+  a mapping of tsconfig paths the engine does not follow). The engine writes a line `{"questions": [...]}` with those of
+  a whole step of the walk and reads a line with as many answers. dependency-cruiser is loaded at the first question.
+  A file it fails on is left out of the graph with a notice, as before.
+- **When dependency-cruiser makes the graph.** The engine answers `{"uncovered": "<reason>"}`, the reason goes to
+  stderr, and the real tool runs in the same process:
+  - an option of the project's own config that `config/options.rs` does not list as followed or without effect:
+    `webpackConfig`, `babelConfig`, another `parser` or `externalModuleResolutionStrategy`, `detectJSDocImports`,
+    `detectProcessBuiltinModuleCalls`, `exoticRequireStrings`, or a key of `enhancedResolveOptions` besides
+    `extensions`. Options nitpicker owns, such as `focus` or `cache`, never get that far;
+  - a rule about folders (`scope`), licenses, instability or the dependency type `deprecated`;
+  - a pattern that dependency-cruiser refuses as unsafe, so that its own message is reported;
+  - a list under `via.pathNot` or `viaOnly.pathNot`. dependency-cruiser joins that list with commas, or fails with
+    `pAll.replaceAll is not a function` when the pattern refers to a group: a known upstream bug;
+  - a source given as a glob or an absolute path, or one outside the project with `combinedDependencies`;
+  - a project on Plug'n'Play.
+
+  The engine then checks that graph (`--report <file> --checks <file>`), so each check has one implementation.
+
+- **One graph per side.** The four checks are written by the call that makes the graph. The first analyzer that asks
+  makes it (`buildOnceAsync`), the others read their file. A check that cannot be made fails alone: its reason is in
+  `failed`, under the name of its analyzer.
+- **Order.** Violations keep dependency-cruiser's order. Findings are sorted by the project's fixed collation
+  (`engine/src/engine/collation.rs`), which does not change with the language of the machine. That is a known
+  difference: the TypeScript these checks replaced sorted by the machine's own language.
+- **A name nobody can place.** The test runtime check reads the module names of test files itself. When a tsconfig of
+  the project cannot be read as the compiler reads it, the check fails and names that tsconfig: it does not guess.
+
 ## Checks that read one script at a time (`engine/src/typescript/script_checks.rs`)
 
 `nitpicker-engine script-checks --rules <rule,rule> --out <file> --project <folder> --files <list>` answers several

@@ -10,7 +10,7 @@ import { openMutationChecker } from './mutation-checker/survivors/check-survivor
 import { mutationSkipFor } from './quality-areas/runners/skips/mutation-skips.mts';
 import { normalizeCrap } from './quality-areas/reporting/tests.mts';
 import { parseArguments } from './quality-areas/arguments.mts';
-import { runQualityAreaReport } from './quality-areas-runner.mts';
+import { hostedRun, runQualityAreaReport } from './quality-areas-runner.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../shared/messages/troubleshooting.mts';
 import type { QualityAreaOptions } from './quality-areas/typed/area-types.mts';
 import type { CrapEntry } from './quality-areas/typed/reporting.mts';
@@ -27,29 +27,24 @@ function snapshotWith(files: Readonly<Record<string, string>>): string {
   return root;
 }
 
-function optionsFor(
+function argumentsFor(
   kind: string,
   projectRoot: string,
   extra: readonly string[] = [],
+): readonly string[] {
+  return [
+    ...['--analyzer-name', kind, '--kind', kind, '--project-root', projectRoot],
+    ...['--policy-root', PACKAGE_ROOT, '--tool-root', PACKAGE_ROOT, '--snapshot', 'head'],
+    ...extra,
+  ];
+}
+
+function optionsFor(
+  kind: string,
+  projectRoot: string,
+  extra?: readonly string[],
 ): QualityAreaOptions {
-  return parseArguments(
-    [
-      '--analyzer-name',
-      kind,
-      '--kind',
-      kind,
-      '--project-root',
-      projectRoot,
-      '--policy-root',
-      PACKAGE_ROOT,
-      '--tool-root',
-      PACKAGE_ROOT,
-      '--snapshot',
-      'head',
-      ...extra,
-    ],
-    process.env,
-  );
+  return parseArguments(argumentsFor(kind, projectRoot, extra), process.env);
 }
 
 async function runKind(
@@ -99,7 +94,14 @@ describe('areas that do not depend on the project code files', () => {
     });
 
     expect(await runKind('crap', empty)).toEqual([]);
-    expect(await runKind('test-runtime', sourcesOnly)).toEqual([]);
+    const written: string[] = [];
+    const output = { write: (text: string) => written.push(text) };
+    const status = await hostedRun(
+      argumentsFor('test-runtime', sourcesOnly),
+      { stdout: output, stderr: output },
+      process.env,
+    );
+    expect([status, ...written]).toEqual([0, '{"findings":[]}\n']);
   });
 
   it('rejects an area it does not know', async () => {

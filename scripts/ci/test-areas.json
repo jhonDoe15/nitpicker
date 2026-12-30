@@ -368,13 +368,6 @@
       "reason": "Loads the API entry of the installed @typescript/native package."
     },
     {
-      "file": "languages/typescript/adapters/typed/entry-points.mts",
-      "kind": "repo-files",
-      "calls": ["import(url)"],
-      "loads": ["languages/typescript/preset/entry-points/analyze.m?s"],
-      "reason": "Loads the URL entry-points-runner passes: the preset entry-points analyzer under the policy root."
-    },
-    {
       "file": "languages/typescript/adapters/typed/checks/prettier-layers.mts",
       "kind": "package",
       "calls": ["import(url)"],
@@ -755,7 +748,7 @@
       "reason": "Source of a stand-in vite package held in a string; it loads the temporary Vite config the test writes."
     },
     {
-      "file": "languages/typescript/adapters/dependency-graph/graph-entry/cruiser-source.mts",
+      "file": "languages/typescript/adapters/dependency-graph/cruiser/cruiser-source.mts",
       "kind": "package",
       "calls": ["import(hookedUrl(root, relative))"],
       "reason": "Loads modules of the installed dependency-cruiser package by their path inside it."
@@ -817,27 +810,11 @@
       "reason": "Runs the two architecture commands it names in constants."
     },
     {
-      "file": "languages/typescript/preset/architecture/entry/report-scripts.test.mts",
-      "kind": "repo-files",
-      "calls": ["import(script)"],
-      "loads": [
-        "languages/typescript/preset/test-runtime/report.mts",
-        "languages/typescript/preset/entry-points/report.mts"
-      ],
-      "reason": "Runs the two report commands it names in constants."
-    },
-    {
       "file": "languages/typescript/preset/test-pins/policy/vitest-config-inputs.test.mts",
       "kind": "repo-files",
       "calls": ["import(CONFIG)"],
       "loads": ["languages/typescript/preset/defaults/vitest.quality.config.ts"],
       "reason": "Loads the preset quality Vitest config by a URL held in a constant."
-    },
-    {
-      "file": "languages/typescript/preset/test-runtime/test-runtime-policy.test.mts",
-      "kind": "not-a-call",
-      "calls": ["import(name)"],
-      "reason": "Code under test held in a string literal; the test runs no import."
     }
   ],
   "languageGates": [

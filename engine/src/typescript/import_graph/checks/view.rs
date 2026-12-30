@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 const DECLARATIONS: &str = ".d.ts";
 const TYPE_ONLY: &str = "type-only";
 
-static LEFT_OUT: LazyLock<Regex> = LazyLock::new(|| {
+pub static LEFT_OUT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"^(?:dist|build|generated|coverage|reports/quality|target)(?:/|$)",
         r"|(?:^|/)(?:node_modules|\.yarn)(?:/|$)"

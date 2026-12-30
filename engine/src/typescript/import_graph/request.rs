@@ -36,6 +36,9 @@ struct Written {
     base_url: Option<String>,
     #[serde(default)]
     paths: Vec<String>,
+    /// The file with the checks whose reports are wanted in the place of the graph.
+    #[serde(default)]
+    checks: Option<PathBuf>,
 }
 
 pub struct Request {
@@ -53,6 +56,7 @@ pub struct Cruise {
     pub options: Options,
     pub rules: RuleSet,
     pub patterns: Patterns,
+    pub checks: Option<PathBuf>,
 }
 
 /// `path.normalize` without a slash at the end, for a path below or beside the base directory.
@@ -100,6 +104,7 @@ impl Cruise {
             options: Options::read(&options, &written.scannable)?,
             rules: RuleSet::read(&written.config)?,
             patterns: Patterns::default(),
+            checks: written.checks,
             request: Request {
                 base: written.base_directory,
                 patterns: written
@@ -146,7 +151,8 @@ mod tests {
 
     fn read(options: &str) -> Result<Cruise, String> {
         let request = format!(
-            "{{\"baseDirectory\":\"/p\",\"patterns\":[\"src\"],\"exclude\":\"^out/\",\"config\":{{\"options\":{options}}},\
+            "{{\"baseDirectory\":\"/p\",\"patterns\":[\"src\"],\"exclude\":\"^out/\",\
+             \"config\":{{\"options\":{options}}},\
              \"scannable\":[\".ts\"],\"builtinModules\":[],\"transpile\":\"\",\"mapping\":null}}"
         );
         Cruise::read(&request).expect("a request")

@@ -1,22 +1,17 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { importEntryPointAnalyzer } from './typed/entry-points.mts';
-import type { CruiseReport } from './typed/checks/static-checks.mts';
-import { type AdapterOutput, writeAdapterFindings } from './typed/output/adapter-output.mts';
+import {
+  type AdapterOutput,
+  NOTHING_FOUND,
+  writeAdapterText,
+} from './typed/output/adapter-output.mts';
 import { isInvokedModule } from './typed/output/invoked-module.mts';
-import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
-import type { Finding } from './static-checks/shared.mts';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
-import type { Layout } from './typed/head-policy.mts';
-import { loadProjectModules } from './dependency-graph/shared-graph/project-modules.mts';
+import { loadGraphReport } from './dependency-graph/project-dependency-graph.mts';
 import { snapshotWorktreeFolder } from '../../../core/tooling/cache-folder/snapshot-worktree.mts';
-import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
-import { toEntryPointDiffFindings } from './entry-points.mts';
+import { ANALYZER_NAME } from './entry-points.mts';
 import { existingRoots } from '../preset/layout.mts';
 import { readLayout } from '../preset/head-policy.mts';
-import { appendAll } from '../../../shared/lists/lists.mts';
-import { containedPath } from '../../../shared/paths/contained-path.mts';
 
 import { PROJECT_ROOT_OPTION, POLICY_ROOT_OPTION } from './static-checks/arguments.mts';
 
@@ -35,72 +30,27 @@ export function hostedRun(
   output: AdapterOutput,
   environment: Readonly<Record<string, string | undefined>> = {},
 ): Promise<number> {
-  return writeAdapterFindings(
+  return writeAdapterText(
     'Entry-point differential adapter failed',
-    () => entryPointFindings(parseArguments(args, environment)),
+    () => entryPointReport(parseArguments(args, environment)),
     output,
   );
 }
 
-async function entryPointFindings(options: EntryPointOptions): Promise<Finding[]> {
-  const analyzeEntryPoints = await loadPolicyModules(options.policyRoot);
-  const layout = readLayout();
-  const graphFor = graphLoader(options, layout);
-  const findings: Finding[] = [];
-  for (const sourceRoot of options.sourceRoots) {
-    const graph = await graphFor(sourceRoot);
-    appendAll(
-      findings,
-      toEntryPointDiffFindings(analyzeEntryPoints(graph, sourceRoot, { layout })),
-    );
+async function entryPointReport(options: EntryPointOptions): Promise<string> {
+  const { projectRoot, policyRoot, sourceRoots } = options;
+  if (existingRoots(projectRoot, sourceRoots).length === 0) {
+    return NOTHING_FOUND;
   }
-  return applyAreaExceptions(findings);
-}
-
-async function loadPolicyModules(policyRoot: string) {
-  const entryPointsModule = path.join(
-    policyRoot,
-    'languages/typescript/preset/entry-points/analyze.mjs',
+  return loadGraphReport(
+    {
+      projectRoot,
+      policyRoot,
+      patterns: existingRoots(projectRoot, readLayout().graphRoots),
+      exclude: undefined,
+    },
+    ANALYZER_NAME,
   );
-  return importEntryPointAnalyzer(pathToFileURL(checkoutModulePath(entryPointsModule)).href);
-}
-
-function graphLoader(
-  options: EntryPointOptions,
-  layout: Layout,
-): (sourceRoot: string) => Promise<CruiseReport> {
-  const graphs = new Map<string, Promise<CruiseReport>>();
-  return (sourceRoot) => {
-    const directory = containedPath(path.resolve(options.projectRoot), sourceRoot, {
-      includeRoot: true,
-      outside: (outside) => `--source-root ${outside} must stay within the analyzed snapshot`,
-    });
-    if (!existsSync(directory)) {
-      return Promise.resolve({ modules: [] });
-    }
-    const patterns = layout.graphRoots.includes(sourceRoot)
-      ? existingRoots(options.projectRoot, layout.graphRoots)
-      : [sourceRoot];
-    const key = patterns.join('\0');
-    const cached = graphs.get(key);
-    if (cached !== undefined) {
-      return cached;
-    }
-    const graph = loadModules(options, patterns);
-    graphs.set(key, graph);
-    return graph;
-  };
-}
-
-function loadModules(
-  options: EntryPointOptions,
-  patterns: readonly string[],
-): Promise<CruiseReport> {
-  return loadProjectModules({
-    projectRoot: options.projectRoot,
-    policyRoot: options.policyRoot,
-    patterns,
-  });
 }
 
 function collectArguments(argumentList: readonly string[]) {

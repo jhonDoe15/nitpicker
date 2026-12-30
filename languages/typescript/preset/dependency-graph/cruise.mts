@@ -14,7 +14,7 @@ import type { Layout } from '../../adapters/typed/head-policy.mts';
 import {
   cruiserNodeArguments,
   reportSkippedFiles,
-} from '../../adapters/dependency-graph/shared-graph/cruiser-process.mts';
+} from '../../adapters/dependency-graph/cruiser/cruiser-process.mts';
 import type {
   DependencyGraph,
   GraphDependency,

@@ -21,7 +21,6 @@ import {
   TYPESCRIPT_TYPECHECK,
   vitestVersion,
 } from './checks/constants.mts';
-import { COUPLING_CHECK_FILES } from './coupling/check-files.mts';
 import { STRUCTURE_CHECK_FILES } from './structure/check-files.mts';
 import { SIZE_SCALED_DEADLINE, repositoryChecksFor } from './checks/areas/repository-checks.mts';
 import { PROJECT_TOOL_FILES } from './project-tools/project-config-files.mts';
@@ -127,7 +126,6 @@ function entryPointsCheckFor(
     logicalFiles: [
       LAYOUT_FILE,
       HEAD_POLICY_FILE,
-      'languages/typescript/preset/entry-points/analyze.mjs',
       'languages/typescript/preset/dependency-graph/cruise.mjs',
       ARCHITECTURE_CONFIG,
       POLICY_TYPESCRIPT_CONFIG,
@@ -253,7 +251,10 @@ function graphChecksFor(exclusions: CheckExclusions): QualityCheck[] {
       exclusions: exclusions.production,
       ...SIZE_SCALED_DEADLINE,
       shardWeight: 7,
-      configurationFiles: [...DEPENDENCY_GRAPH_FILES, ...COUPLING_CHECK_FILES],
+      configurationFiles: [
+        ...DEPENDENCY_GRAPH_FILES,
+        'shared/history/co-change/dependencies/module-imports.mjs',
+      ],
     },
     {
       name: 'test-runtime',
@@ -262,12 +263,7 @@ function graphChecksFor(exclusions: CheckExclusions): QualityCheck[] {
       exclusions: exclusions.general,
       ...SIZE_SCALED_DEADLINE,
       shardWeight: 9,
-      configurationFiles: [
-        ...DEPENDENCY_GRAPH_FILES,
-        'languages/typescript/preset/test-runtime/analyze.mjs',
-        'languages/typescript/adapters/quality-areas/hashing/whole-file-hash.mjs',
-        'shared/paths/script-stem.mjs',
-      ],
+      configurationFiles: DEPENDENCY_GRAPH_FILES,
     },
     {
       name: 'structure',

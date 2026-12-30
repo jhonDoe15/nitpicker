@@ -23,7 +23,8 @@ import {
 import { withTypeScriptHint } from '../../hints/tool-failure-hint.mts';
 import type { AdapterOutput } from '../output/adapter-output.mts';
 
-export type EngineRunner = {
+/** What the engine has to know of a project before a runner starts. */
+export type ProjectRequest = {
   /** The runner's name in the engine. */
   readonly runner: string;
   readonly analyzerName: string;
@@ -36,7 +37,7 @@ export type EngineRunner = {
   readonly facts?: () => Readonly<Record<string, unknown>>;
 };
 
-type ReportedRunner = EngineRunner & { readonly failurePrefix: string };
+type ReportedRunner = ProjectRequest & { readonly failurePrefix: string };
 
 const ENGINE_PREFIX = /^nitpicker-engine: /u;
 
@@ -57,7 +58,8 @@ function writeListing(file: string, projectRoot: string, roots: readonly string[
   }
 }
 
-function writeRequest(
+/** Writes the request into the folder and says which file it is. */
+export function writeProjectRequest(
   folder: string,
   {
     runner,
@@ -67,7 +69,7 @@ function writeRequest(
     environment,
     readsLiveProject = false,
     facts = () => ({}),
-  }: EngineRunner,
+  }: ProjectRequest,
 ): string {
   const files = path.join(folder, 'files.json');
   const request = path.join(folder, 'request.json');
@@ -95,7 +97,7 @@ function writeRequest(
   return request;
 }
 
-async function engineReport(folder: string, options: EngineRunner): Promise<string> {
+async function engineReport(folder: string, options: ProjectRequest): Promise<string> {
   const { environment } = options;
   const binary = findEngine(environment);
   if (binary === undefined) {
@@ -103,7 +105,7 @@ async function engineReport(folder: string, options: EngineRunner): Promise<stri
   }
   const out = path.join(folder, 'report.json');
   const { status, stderr } = await runEngine(
-    ['typescript-runner', '--request', writeRequest(folder, options), '--out', out],
+    ['typescript-runner', '--request', writeProjectRequest(folder, options), '--out', out],
     { binary, environment, timeoutMs: TOOL_RUN_CEILING_MS },
   );
   if (status !== 0) {
@@ -116,11 +118,11 @@ async function engineReport(folder: string, options: EngineRunner): Promise<stri
 const parseReport: (text: string) => { readonly findings: readonly Finding[] } = JSON.parse;
 
 /** The findings of a runner that is part of the engine, for a caller that adds its own. */
-export function engineFindings(options: EngineRunner, step: NoticeStep): readonly Finding[] {
+export function engineFindings(options: ProjectRequest, step: NoticeStep): readonly Finding[] {
   const request = {
     environment: options.environment,
     step,
-    argumentsIn: (folder: string) => ['--request', writeRequest(folder, options)],
+    argumentsIn: (folder: string) => ['--request', writeProjectRequest(folder, options)],
   };
   const report = engineStepRequest('typescript-runner', request, (out) =>
     parseReport(readFileSync(out, 'utf8')),

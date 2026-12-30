@@ -12,15 +12,8 @@ const REQUIRED: &str = "required";
 
 type Fields = Map<String, Value>;
 
-fn pattern(value: Option<&Value>, joined_by: &str) -> Result<Option<String>, String> {
-    let text = match value {
-        None => None,
-        Some(Value::Array(items)) if joined_by != "|" => {
-            Some(texts(Some(&Value::Array(items.clone())))?.join(joined_by))
-        }
-        Some(value) => pattern_text(value)?,
-    };
-    match text.filter(|text| !text.is_empty()) {
+fn pattern(value: Option<&Value>) -> Result<Option<String>, String> {
+    match value.map(pattern_text).transpose()?.flatten() {
         Some(text) if !is_accepted(&text, RULE_REPETITIONS) || !crate::typescript::js_regex::is_valid(&text, "") => {
             Err(format!("dependency-cruiser refuses the pattern {text:?}"))
         }
@@ -30,8 +23,8 @@ fn pattern(value: Option<&Value>, joined_by: &str) -> Result<Option<String>, Str
 
 fn paths(fields: &Fields) -> Result<Paths, String> {
     Ok(Paths {
-        path: pattern(fields.get("path"), "|")?,
-        path_not: pattern(fields.get("pathNot"), "|")?,
+        path: pattern(fields.get("path"))?,
+        path_not: pattern(fields.get("pathNot"))?,
     })
 }
 
@@ -87,25 +80,26 @@ fn dependents(fields: &Fields) -> Result<Dependents, String> {
     })
 }
 
-/// `via` or `viaOnly`, with the older `viaSomeNot` or `viaNot` as its `pathNot` unless it has one of its own. A list
-/// under a `pathNot` written in the object is not joined to one pattern: JavaScript puts commas between its items.
+/// `via` or `viaOnly`, with the older `viaSomeNot` or `viaNot` as its `pathNot` unless it has one of its own.
+/// dependency-cruiser does not make one pattern of a list under a `pathNot` in the object: it puts commas between the
+/// items, or fails when the `from` of the rule has groups. It keeps that config.
 fn via(to: &Fields, name: &str, older: &str) -> Result<Option<Via>, String> {
     let mut found = match to.get(name).filter(|value| is_set(value)) {
         None => None,
         Some(Value::Object(fields)) => {
             only(fields, &["path", "pathNot", "dependencyTypes", "dependencyTypesNot"])?;
+            if fields.get("pathNot").is_some_and(Value::is_array) {
+                return Err(format!("a list as {name}.pathNot"));
+            }
             Some(Via {
-                paths: Paths {
-                    path: pattern(fields.get("path"), "|")?,
-                    path_not: pattern(fields.get("pathNot"), ",")?,
-                },
+                paths: paths(fields)?,
                 types: listed(fields, "dependencyTypes")?,
                 types_not: listed(fields, "dependencyTypesNot")?,
             })
         }
         Some(value) => Some(Via {
             paths: Paths {
-                path: pattern(Some(value), "|")?,
+                path: pattern(Some(value))?,
                 path_not: None,
             },
             ..Via::default()
@@ -114,7 +108,7 @@ fn via(to: &Fields, name: &str, older: &str) -> Result<Option<Via>, String> {
     if let Some(not) = to.get(older).filter(|value| is_set(value)) {
         let via = found.get_or_insert_default();
         if via.paths.path_not.is_none() {
-            via.paths.path_not = pattern(Some(not), "|")?;
+            via.paths.path_not = pattern(Some(not))?;
         }
     }
     Ok(found)
@@ -247,5 +241,23 @@ impl RuleSet {
             allowed_severity,
             required: reported(rules(config, REQUIRED)?),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RuleSet;
+    use serde_json::json;
+
+    #[test]
+    fn a_list_of_what_a_cycle_leaves_out_is_dependency_cruisers() {
+        let read = |path_not: serde_json::Value| {
+            let to = json!({ "circular": true, "via": { "pathNot": path_not } });
+            let config = json!({ "forbidden": [{ "name": "ring", "from": {}, "to": to }] });
+            RuleSet::read(config.as_object().expect("a config")).map(|_| ())
+        };
+        assert_eq!(read(json!("^a|^b")), Ok(()));
+        let reason = "the forbidden rule ring: a list as via.pathNot".to_string();
+        assert_eq!(read(json!(["^a", "^b"])), Err(reason));
     }
 }

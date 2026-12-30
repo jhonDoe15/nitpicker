@@ -34,16 +34,21 @@ type NodeToolInvocation = NodeToolSpawn & {
 
 const MAX_OUTPUT_BYTES = 100 * 1024 * 1024;
 
-export function runDependencyCruiser(
-  options: QualityAreaOptions,
-  layout: Layout,
-): Promise<CruiseReport> {
-  return loadProjectModules({
+export function projectModulesRequest(options: QualityAreaOptions, layout: Layout) {
+  return {
     projectRoot: options.projectRoot,
     policyRoot: options.policyRoot,
     liveProjectRoot: options.liveProjectRoot,
     patterns: existingRoots(options.projectRoot, layout.graphRoots),
-  });
+    exclude: undefined,
+  };
+}
+
+export function runDependencyCruiser(
+  options: QualityAreaOptions,
+  layout: Layout,
+): Promise<CruiseReport> {
+  return loadProjectModules(projectModulesRequest(options, layout));
 }
 
 export function runNodeTool({

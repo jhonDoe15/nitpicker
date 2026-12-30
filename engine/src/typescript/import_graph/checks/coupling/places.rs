@@ -3,17 +3,12 @@ use crate::project::coupling::stability::{Place, Places};
 use crate::project::features::{Role, Roles};
 use crate::typescript::import_graph::checks::view::View;
 use crate::typescript::runner::layout::roots::{below_root, under_root};
-use regex::Regex;
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
-use std::sync::LazyLock;
 
 const WIRING: &str = "composition-root";
 /// The name of the part that files directly in the source root make up.
 const AT_ROOT: &str = "(root)";
-
-static WIRING_FILE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^composition-root\.[cm]?[jt]sx?$").expect("a file name"));
 
 /// The first folder below the source root.
 pub fn package_of(file: &str, root: &str) -> String {

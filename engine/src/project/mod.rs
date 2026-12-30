@@ -1,5 +1,7 @@
 //! What every runner needs to know about a project, whatever its language.
 #![allow(dead_code, reason = "the runners that use this move here one by one")]
+pub mod coupling;
+pub mod cycles;
 pub mod design;
 pub mod exceptions;
 pub mod facts;

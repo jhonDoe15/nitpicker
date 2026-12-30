@@ -3,7 +3,8 @@ import { analyzeFixedSources } from '../test-support/analyze-fixed-sources.mts';
 import { useFixtureProjects } from '../test-support/fixture-project.mts';
 import type { FixedProject } from '../test-support/fixture-project.mts';
 import { projectGraph } from '../model/project-graph.mts';
-import { sharedUsedByOneFeature } from '../../../preset/coupling/shared-usage.mts';
+import { graphFindings } from '../../../adapters/dependency-graph/engine-graph/graph-findings.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { sharedUsedByOneFeatureRecipe as recipe } from './shared-used-by-one-feature.mts';
 
 const projects = useFixtureProjects();
@@ -12,12 +13,10 @@ const BILLING = 'src/main/features/billing';
 const SHARED = 'src/main/shared';
 
 function remaining(result: FixedProject) {
-  return analyzeFixedSources(result, (project) =>
-    sharedUsedByOneFeature(projectGraph(project), {
-      sourceRoot: 'src',
-      isProduction: (file: string) => file.startsWith('src/'),
-    }),
+  const found = analyzeFixedSources(result, (project) =>
+    graphFindings(projectGraph(project), { projectRoot: result.projectRoot }, 'coupling'),
   );
+  return found.filter((finding) => fieldOf(finding, 'rule') === 'shared-used-by-one-feature');
 }
 
 describe('sharedUsedByOneFeatureRecipe', () => {

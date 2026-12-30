@@ -1,43 +1,20 @@
 //! The findings of the dependency rules, one for each violation that starts in the project.
+use super::Found;
+use super::view::is_type_only;
 use crate::engine::collation::locale_compare;
 use crate::project::identity::Occurrences;
 use crate::project::rows::{Classification, Row};
-use crate::typescript::import_graph::checks::view::is_type_only;
-use crate::typescript::import_graph::config::rules::RuleSet;
 use crate::typescript::import_graph::rules::{Reported, Violation};
+use crate::typescript::knip::files::paths::normalize;
 use crate::typescript::runner::layout::Layout;
-use crate::typescript::runner::layout::roots::prefix_alternatives;
+use crate::typescript::runner::layout::roots::{prefix_alternatives, to_posix};
 use regex::Regex;
 use std::collections::{HashMap, HashSet, VecDeque};
 
 const REACH_THROUGH_SHARED: &str = "domain-does-not-reach-io-through-shared";
 
-/// `path.posix.normalize(path)`, without the `./` it may start with.
 fn displayed(path: &str) -> String {
-    let path = path.replace('\\', "/");
-    let absolute = path.starts_with('/');
-    let mut parts: Vec<&str> = Vec::new();
-    for part in path.split('/') {
-        match part {
-            "" | "." => {}
-            ".." if parts.last().is_some_and(|last| *last != "..") => {
-                parts.pop();
-            }
-            ".." if absolute => {}
-            part => parts.push(part),
-        }
-    }
-    let text = parts.join("/");
-    let end = if path.ends_with('/') && !text.is_empty() {
-        "/"
-    } else {
-        ""
-    };
-    match (absolute, text.is_empty()) {
-        (true, _) => format!("/{text}{end}"),
-        (false, true) => ".".to_string(),
-        (false, false) => format!("{text}{end}"),
-    }
+    normalize(&to_posix(path))
 }
 
 fn is_in_project(path: &str) -> bool {
@@ -173,23 +150,15 @@ fn starts_in_project(violation: &Violation) -> bool {
     is_in_project(&displayed(violation.from)) || steps.map(|step| displayed(step.name)).any(|step| is_in_project(&step))
 }
 
-/// The violations as findings, in their order. `modules` are those of the report, among which a way is looked for.
-pub fn findings(
-    violations: &[Violation],
-    rules: &RuleSet,
-    (modules, layout): (&[Reported], &Layout),
-) -> Result<Vec<Row>, String> {
-    let named = rules.forbidden.iter().chain(&rules.required);
-    let comments: HashMap<&str, &str> = named
-        .filter_map(|rule| Some((rule.name.as_str(), rule.comment.as_deref()?)))
-        .collect();
+/// The violations as findings, in their order.
+pub fn findings(found: &Found, layout: &Layout) -> Result<Vec<Row>, String> {
     let mut ways: Option<SharedWays> = None;
     let mut occurrences = Occurrences::default();
     let mut rows = Vec::new();
-    for violation in violations.iter().filter(|violation| starts_in_project(violation)) {
+    for violation in found.violations.iter().filter(|violation| starts_in_project(violation)) {
         let rule = violation.rule.name;
         let via: Vec<&str> = if rule == REACH_THROUGH_SHARED {
-            let ways = ways.get_or_insert_with(|| SharedWays::new(modules, layout));
+            let ways = ways.get_or_insert_with(|| SharedWays::new(&found.modules, layout));
             match ways.find(violation.from, violation.to) {
                 Some(way) => way,
                 None => continue,
@@ -203,7 +172,7 @@ pub fn findings(
         }
         let told = told(violation, &via, &context)?;
         let count = occurrences.next(&format!("{rule}\0{}\0{}", told.path, told.identity));
-        let message = match comments.get(rule) {
+        let message = match found.comments.get(rule) {
             Some(comment) => format!("{}. {comment}", told.message),
             None => told.message,
         };

@@ -13,6 +13,9 @@ export type AdapterOutput = {
   readonly stderr: { write(text: string): unknown };
 };
 
+/** The report of a run that has nothing to look at. */
+export const NOTHING_FOUND = '{"findings":[]}\n';
+
 type AdapterRun = string | { readonly failurePrefix: string; readonly args: readonly string[] };
 
 export async function writeAdapterFindings(
@@ -33,6 +36,21 @@ type AdapterReport = {
   readonly findings: readonly Finding[];
   readonly runNotes?: readonly RunNote[];
 };
+
+/** Writes a report that is text already, as the engine gives it. */
+export async function writeAdapterText(
+  failurePrefix: string,
+  textOf: () => Promise<string>,
+  output: AdapterOutput,
+): Promise<number> {
+  try {
+    output.stdout.write(await textOf());
+    return 0;
+  } catch (failure) {
+    output.stderr.write(`${failurePrefix}: ${withTypeScriptHint(failure).message}\n`);
+    return 2;
+  }
+}
 
 export async function writeAdapterReport(
   adapter: AdapterRun,

@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { normalizeArchitectureViolations } from '../../../../languages/typescript/adapters/static-checks-runner.mts';
+import { architectureFindings } from '../../../../languages/typescript/adapters/test-support/graph-check-findings.mts';
 import { cruiseStrict } from '../../../../languages/typescript/preset/architecture/test-support/strict-cruise.mts';
 import { compareFindings } from '../../comparison/test-support/typed-compare.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
@@ -184,10 +184,7 @@ async function runScenarios(): Promise<Runs> {
     const own = violations
       .filter((violation) => violation.from.startsWith(prefix))
       .map((violation) => relocatedViolation(violation, prefix));
-    const findings = normalizeArchitectureViolations(
-      { summary: { violations: own } },
-      'architecture-strict',
-    );
+    const findings = architectureFindings({ summary: { violations: own } });
     if (scenario.kind === 'moved') {
       runs.moved.set(`${scenario.name}\0${textOf(scenario.file)}`, {
         findings,

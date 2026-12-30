@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
@@ -9,6 +9,7 @@ import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
 import { realDirectoryMaker } from '../../test-support/temporary-roots.mts';
 import { loadDependencyGraph } from '../project-dependency-graph.mts';
+import { graphFileBeside } from '../engine-graph/graph-checks.mts';
 import { loadProjectModules, withoutExcludedModules } from './project-modules.mts';
 
 const temporaryDirectory = realDirectoryMaker(afterAll);
@@ -23,15 +24,17 @@ function request() {
   return { projectRoot, policyRoot: PACKAGE_ROOT, liveProjectRoot: PACKAGE_ROOT, patterns: ['.'] };
 }
 
-function answering(stdout: string, asked: unknown[] = []) {
+function answering(graph: string, asked: unknown[] = []) {
   return (host: RunHostRequest) => {
-    asked.push(parseJson(readFileSync(textOf(host.args[0]), 'utf8')));
-    return Promise.resolve({ status: 0, signal: undefined, stdout, stderr: '' });
+    const entry = parseJson(readFileSync(textOf(host.args[0]), 'utf8'));
+    asked.push(entry);
+    writeFileSync(graphFileBeside(textOf(fieldOf(entry, 'checks'))), graph);
+    return Promise.resolve({ status: 0, signal: undefined, stdout: '{}', stderr: '' });
   };
 }
 
 describe('a graph answered by a host', () => {
-  it('reads an answer that is not an object as an empty report', async () => {
+  it('reads a graph that is not an object as an empty report', async () => {
     const graph = await loadDependencyGraph({ ...request(), exclude: undefined }, answering('1'));
 
     expect(graph).toEqual({});

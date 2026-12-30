@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   normalizeBaselineExpansions,
-  normalizeCoupling,
   normalizeTestRuntime,
 } from '../../../../../languages/typescript/adapters/quality-areas/reporting/repository.mts';
 import { normalizeDeadCode } from '../../../../../languages/typescript/adapters/quality-areas/reporting/dead-code.mts';
 import { evaluateStructure } from '../../../../../shared/rules/structure.mts';
 import { compareFindings } from '../../../comparison/test-support/typed-compare.mts';
 import { fieldAt } from '../../../../../scripts/json/fields.mts';
-
-const closeToHalf: unknown = expect.closeTo(0.5, 10);
 
 describe('repository-level findings in the quality-area analyzers', () => {
   it('reports coding-standard baseline growth as enforceable', () => {
@@ -33,53 +30,6 @@ describe('repository-level findings in the quality-area analyzers', () => {
       },
     ]);
     expect(normalizeBaselineExpansions([site], [site], 'coding-standards')).toEqual([]);
-  });
-  it('enforces new coupling stability-direction reversals', () => {
-    const findings = normalizeCoupling(
-      {
-        stabilityDirection: [{ source: 'stable', target: 'volatile', delta: 0.5 }],
-      },
-      'coupling',
-    );
-
-    expect(findings).toEqual([
-      {
-        tool: 'coupling',
-        rule: 'stability-direction',
-        path: 'stable',
-        identity: 'package-edge:stable->volatile',
-        message: 'stable depends on less stable package volatile',
-        classification: 'enforceable',
-      },
-      {
-        tool: 'coupling',
-        rule: 'stability-direction-metric',
-        path: '.',
-        identity: 'package-edge:stable->volatile',
-        message: 'stable depends on less stable package volatile',
-        classification: 'descriptive',
-        metric: { name: 'instabilityDelta', value: closeToHalf },
-      },
-    ]);
-    expect(findings).toEqual([
-      {
-        tool: 'coupling',
-        rule: 'stability-direction',
-        path: 'stable',
-        identity: 'package-edge:stable->volatile',
-        message: 'stable depends on less stable package volatile',
-        classification: 'enforceable',
-      },
-      {
-        tool: 'coupling',
-        rule: 'stability-direction-metric',
-        path: '.',
-        identity: 'package-edge:stable->volatile',
-        message: 'stable depends on less stable package volatile',
-        classification: 'descriptive',
-        metric: { name: 'instabilityDelta', value: closeToHalf },
-      },
-    ]);
   });
   it('enforces tests without a production runtime', () => {
     const findings = normalizeTestRuntime(

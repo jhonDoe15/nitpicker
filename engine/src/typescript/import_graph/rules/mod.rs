@@ -1,12 +1,12 @@
 //! What a cruise finds: every place that breaks a rule, in the order and with the repeats left out as
 //! dependency-cruiser reports it.
-mod links;
+pub mod links;
 mod matching;
 mod reaching;
 mod report;
 #[cfg(test)]
 mod tests;
-mod validate;
+pub mod validate;
 
 use super::config::options::Options;
 use super::config::patterns::Patterns;
@@ -24,7 +24,7 @@ use validate::{Broken, BrokenDependency, Validation};
 #[serde(rename_all = "camelCase")]
 pub struct Violation<'g> {
     #[serde(rename = "type")]
-    pub kind: &'static str,
+    pub kind: &'g str,
     pub from: &'g str,
     pub to: &'g str,
     #[serde(skip_serializing_if = "Option::is_none")]

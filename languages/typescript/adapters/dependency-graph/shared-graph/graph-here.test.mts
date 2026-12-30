@@ -1,10 +1,11 @@
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { afterAll, describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
-import type { GraphEntryRequest } from './cruiser-process.mts';
+import type { GraphEntryRequest } from '../cruiser/cruiser-process.mts';
 import { builtGraphText } from './graph-build.mts';
 import { graphRunInProcess } from './graph-here.mts';
 
@@ -39,9 +40,10 @@ describe('a graph built in the process that asks for it', () => {
 
     expect(await graphRunInProcess(request('plain.mjs'))).toEqual({
       status: 0,
-      signal: null,
+      signal: undefined,
       stdout: spawned,
-      stderr: '',
+      stderr:
+        'dependency-cruiser makes the import graph itself: preserveSymlinks other than true\n',
     });
     expect(process.cwd()).toBe(folder);
   });
@@ -49,9 +51,9 @@ describe('a graph built in the process that asks for it', () => {
   it('reports a failure as a child does', async () => {
     const run = await graphRunInProcess(request('plain.mjs', ['missing']));
 
-    expect({ ...run, stderr: run.stderr.replaceAll(/\u001B\[\d+m/gu, '') }).toEqual({
+    expect({ ...run, stderr: stripVTControlCharacters(run.stderr) }).toEqual({
       status: 1,
-      signal: null,
+      signal: undefined,
       stdout: '',
       stderr: "\n  ERROR: Can't open 'missing' for reading. Does it exist?\n\n",
     });

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import type { ResolvedHeadPolicy } from '../typed/head-policy-views.mts';
 import { resolveHeadPolicy, withHeadCheckoutFacts } from '../../../preset/head-policy.mts';
-import { normalizeArchitectureViolations } from '../../static-checks-runner.mts';
+import { architectureFindings, statedMessage } from '../../test-support/graph-check-findings.mts';
 import { loadDependencyGraph } from '../project-dependency-graph.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
 
@@ -77,7 +77,7 @@ function architecture(
       exclude: undefined,
       reportsConfigErrors,
     });
-    return normalizeArchitectureViolations(report, 'dependency-architecture')
+    return architectureFindings(report)
       .map(({ rule, path: file, classification }) => `${rule} ${file} ${classification}`)
       .toSorted();
   });
@@ -171,8 +171,8 @@ describe('dependency-cruiser project config precedence', () => {
         patterns: ['src'],
         exclude: undefined,
       });
-      return normalizeArchitectureViolations(report, 'dependency-architecture').map(
-        ({ message, classification }) => `${classification}: ${message}`,
+      return architectureFindings(report).map(
+        (finding) => `${finding.classification}: ${statedMessage(finding)}`,
       );
     });
     expect(messages).toEqual([
@@ -181,6 +181,22 @@ describe('dependency-cruiser project config precedence', () => {
       'enforceable: Dependency cycle: src/legacy/old.ts -> src/legacy/older.ts -> src/legacy/old.ts',
       'descriptive: src/orphan.ts breaks the no-orphans rule',
     ]);
+  });
+
+  it('gives the graph too when only dependency-cruiser follows the config', async () => {
+    const deprecated = {
+      name: 'no-deprecated',
+      severity: 'error',
+      from: {},
+      to: { dependencyTypes: ['deprecated'] },
+    };
+    const root = createProject({
+      ...SOURCES,
+      '.dependency-cruiser.json': JSON.stringify({ forbidden: [deprecated] }),
+    });
+    const policy = resolveHeadPolicy(cruiserConfig(['project', 'nitpicker']), root);
+
+    expect(await architecture(root, policy)).toEqual(NITPICKER_ONLY);
   });
 
   it('applies the head config to the base snapshot', async () => {

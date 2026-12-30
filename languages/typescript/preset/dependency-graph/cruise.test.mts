@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
-import { parseArguments } from '../../adapters/quality-areas/arguments.mts';
-import { runQualityAreaReport } from '../../adapters/quality-areas-runner.mts';
-import { fieldOf } from '../../../../shared/values/readers.mts';
+import { hostedRun } from '../../adapters/quality-areas-runner.mts';
+import { expandMetricFindings } from '../../../../shared/report-output/metric-groups.mts';
+import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
 import {
   assertSuccessful,
@@ -31,17 +31,20 @@ function projectWith(files: Readonly<Record<string, string>>): string {
   return root;
 }
 
-function coupling(projectRoot: string) {
-  return runQualityAreaReport(
-    parseArguments(
-      [
-        ...['--analyzer-name', 'coupling', '--kind', 'coupling'],
-        ...['--project-root', projectRoot, '--policy-root', PACKAGE_ROOT],
-        ...['--tool-root', PACKAGE_ROOT, '--snapshot', 'head'],
-      ],
-      process.env,
-    ),
+async function coupling(projectRoot: string): Promise<unknown> {
+  const written: string[] = [];
+  const output = { write: (text: string) => written.push(text) };
+  const status = await hostedRun(
+    [
+      ...['--analyzer-name', 'coupling', '--kind', 'coupling'],
+      ...['--project-root', projectRoot, '--policy-root', PACKAGE_ROOT],
+      ...['--tool-root', PACKAGE_ROOT, '--snapshot', 'head'],
+    ],
+    { stdout: output, stderr: output },
+    process.env,
   );
+  expect(status, written.join('')).toBe(0);
+  return parseJson(written.join(''));
 }
 
 describe('project imports from the dependency graph', () => {
@@ -86,7 +89,7 @@ describe('project imports from the dependency graph', () => {
       { from: 'src/billing/invoice.ts', to: 'src/invoicing' },
     ]);
     expect(disabled).not.toHaveProperty('moduleImports');
-    expect(disabled.findings).toEqual(enabled.findings);
+    expect(fieldOf(disabled, 'findings')).toEqual(fieldOf(enabled, 'findings'));
   });
 
   it('follows package-name imports of workspace packages to their source files', async () => {
@@ -121,7 +124,7 @@ describe('project imports from the dependency graph', () => {
     );
     vi.stubEnv(HEAD_POLICY_ENV, policyFile);
 
-    const { moduleImports } = await coupling(projectRoot);
+    const moduleImports = fieldOf(await coupling(projectRoot), 'moduleImports');
 
     expect(moduleImports).toEqual([
       { from: 'packages/billing/src/invoice.ts', package: 'packages/tax' },
@@ -153,11 +156,12 @@ describe('project imports from the dependency graph', () => {
     writeFileSync(policyFile, JSON.stringify({}));
     vi.stubEnv(HEAD_POLICY_ENV, policyFile);
 
-    const { findings } = await coupling(projectRoot);
+    const report = await coupling(projectRoot);
+    const findings = expandMetricFindings(listOf(fieldOf(report, 'findings')));
 
     const fanIn = findings.find(
       (finding) =>
-        finding.path === 'src/invoicing/ledger.ts' &&
+        fieldOf(finding, 'path') === 'src/invoicing/ledger.ts' &&
         fieldOf(fieldOf(finding, 'metric'), 'name') === 'runtimeFanIn',
     );
 

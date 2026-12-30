@@ -1,4 +1,4 @@
-import { SKIPPED_FILE_MARKER, STDERR_OUTPUT } from '../shared-graph/cruiser-process.mts';
+import { SKIPPED_FILE_MARKER, STDERR_OUTPUT } from '../cruiser/cruiser-process.mts';
 
 type Extract = (fileName: string, ...options: unknown[]) => unknown[];
 type TextOutput = { write(text: string): unknown };

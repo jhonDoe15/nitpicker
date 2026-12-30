@@ -14,7 +14,7 @@ import {
   cruiserNodeArguments,
   reportSkippedFiles,
   skippedFiles,
-} from '../shared-graph/cruiser-process.mts';
+} from '../cruiser/cruiser-process.mts';
 import { failureReason, isolatedExtract } from './extract-dependencies.mts';
 import { shimUrl } from './hook-shims.mts';
 import { normalizedManifest } from './merge-manifests.mts';
@@ -183,7 +183,7 @@ describe('the files that the TypeScript config includes', () => {
       const [hooked, plain] = runs;
 
       expect(hooked).toEqual(plain);
-      expect(hooked).toMatchObject({ status, stderr: status === 0 ? '' : NO_INPUTS });
+      expect([hooked?.status, hooked?.stderr]).toEqual([status, status === 0 ? '' : NO_INPUTS]);
     });
   });
 
@@ -200,10 +200,9 @@ describe('the files that the TypeScript config includes', () => {
     const wrapped = withNearListing(compiler);
 
     expect(withNearListing(false)).toBe(false);
-    expect(['near', 'deep'].map((folder) => wrapped && wrapped.sys.readDirectory(folder))).toEqual([
-      ['a.ts'],
-      ['a.ts'],
-    ]);
+    expect(
+      ['near', 'deep'].map((folder) => wrapped !== false && wrapped.sys.readDirectory(folder)),
+    ).toEqual([['a.ts'], ['a.ts']]);
     expect(depths).toEqual([
       ['near', 3],
       ['deep', 3],
@@ -390,11 +389,11 @@ describe('the resolve hook', () => {
   });
 
   it('replaces a package-internal import with a shim', () => {
-    const context = contextOf(`${SOURCE}main/cruise.mjs`);
-    const result = resolve('#extract/index.mjs', context, passThrough);
+    const context = contextOf(`${SOURCE}config-utl/extract-ts-config.mjs`);
+    const result = resolve('#utl/try-import.mjs', context, passThrough);
 
     expect(result).toEqual({
-      url: shimUrl('extract-index', `${SOURCE}extract/index.mjs`),
+      url: shimUrl('config-typescript', `${SOURCE}utl/try-import.mjs`),
       shortCircuit: true,
     });
   });
@@ -403,12 +402,6 @@ describe('the resolve hook', () => {
 describe('the hook shims', () => {
   it('has no shim for an unknown name', () => {
     expect(shimUrl('nothing', 'file:///a.mjs')).toBeUndefined();
-  });
-
-  it('refuses to place a sibling next to an original that is not a URL', () => {
-    expect(() => shimUrl('extract-index', 'not a url')).toThrow(
-      'Cannot place ./gather-initial-sources.mjs next to not a url',
-    );
   });
 });
 

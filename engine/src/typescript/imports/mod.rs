@@ -18,14 +18,7 @@ use std::io::Write;
 use std::path::Path;
 use std::time::Instant;
 
-/// `typescript-import-extract --files <list> [--out <file>]`: the header line, then one JSON line per listed file,
-/// with `dependencies` in the order the TypeScript extraction of dependency-cruiser lists them and `kept` the
-/// `[module, dynamic, moduleSystem]` that the extraction from the transpiled JavaScript finds, or with `handBack` and
-/// the reason the caller has to extract the file itself. With `--extensions <comma list>` each line also carries `resolved`, the
-/// absolute file for every relative module name the engine resolves like enhanced-resolve, and `missing`, the names
-/// enhanced-resolve finds nothing for; the rest is left out.
-/// `--paths <file>` adds bare names: the file holds the tsconfig path mapping entries (an empty list when there is no
-/// tsconfig path plugin), and names are looked up there first, then in `node_modules`.
+/// The modules a parsed file names, each with the kind of its statement.
 pub(crate) fn listed(parsed: &crate::typescript::ParsedFile) -> Result<Vec<(String, &'static str)>, String> {
     extract::dependencies(parsed)
 }
@@ -37,6 +30,14 @@ pub struct FileImports {
     pub kept: Vec<(String, bool)>,
 }
 
+/// `typescript-import-extract --files <list> [--out <file>]`: the header line, then one JSON line per listed file,
+/// with `dependencies` in the order the TypeScript extraction of dependency-cruiser lists them and `kept` the
+/// `[module, dynamic, moduleSystem]` that the extraction from the transpiled JavaScript finds, or with `handBack` and
+/// the reason the caller has to extract the file itself. With `--extensions <comma list>` each line also carries
+/// `resolved`, the absolute file for every relative module name the engine resolves like enhanced-resolve, and
+/// `missing`, the names enhanced-resolve finds nothing for; the rest is left out.
+/// `--paths <file>` adds bare names: the file holds the tsconfig path mapping entries (an empty list when there is no
+/// tsconfig path plugin), and names are looked up there first, then in `node_modules`.
 pub fn run(args: &[String]) {
     let started = Instant::now();
     let (options, args) = split_options(args);
@@ -112,7 +113,9 @@ fn split_options(args: &[String]) -> (Options, Vec<String>) {
 /// names enhanced-resolve finds to their files, `missing` lists the names it finds nothing for.
 fn resolved(path: &str, imports: &FileImports, resolver: &resolve::Resolver) -> (Value, Value) {
     let named = imports.dependencies.iter().map(|(module, _)| module.as_str());
-    let modules: BTreeSet<&str> = named.chain(imports.kept.iter().map(|(module, _)| module.as_str())).collect();
+    let modules: BTreeSet<&str> = named
+        .chain(imports.kept.iter().map(|(module, _)| module.as_str()))
+        .collect();
     let dir = Path::new(path).parent().unwrap_or(Path::new("/"));
     let mut found = serde_json::Map::new();
     let mut missing = Vec::new();

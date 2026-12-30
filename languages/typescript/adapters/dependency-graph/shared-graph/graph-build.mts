@@ -15,14 +15,14 @@ import {
 import { isAnalyzerHost } from '../../../../../shared/processes/run-hosts/analyzer-host-process.mts';
 import { graphRunInProcess } from './graph-here.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import { MAX_GRAPH_OUTPUT_BYTES } from './compact-graph.mts';
+import { MAX_GRAPH_OUTPUT_BYTES } from '../cruiser/compact-graph.mts';
 import {
   GRAPH_ENTRY,
   type GraphEntryRequest,
   cruiserNodeArguments,
   reportSkippedFiles,
   withGraphRequestFile,
-} from './cruiser-process.mts';
+} from '../cruiser/cruiser-process.mts';
 
 export type GraphRun = Pick<SpawnSyncReturns<string>, 'stdout' | 'stderr' | 'error'> &
   ProcessResult;
@@ -108,6 +108,11 @@ function graphRun(request: GraphEntryRequest, host: GraphHost): Promise<GraphRun
   );
 }
 
+/** A graph lists its modules, and the answer for its checks only counts them. */
+function moduleCount(modules: unknown): number {
+  return typeof modules === 'number' ? modules : listOf(modules).length;
+}
+
 /**
  * Builds one graph on one of the run's hosts, which keep dependency-cruiser loaded for the next package. A run
  * without hosts builds it in the analyzer host that asks, and otherwise, or when no host could finish it, in a graph
@@ -119,9 +124,8 @@ export async function builtGraphText(
 ): Promise<string> {
   const result = await graphRun(request, host);
   assertCruised(result);
-  reportSkippedFiles(
-    result.stderr,
-    () => listOf(fieldOf(JSON.parse(result.stdout), 'modules')).length,
+  reportSkippedFiles(result.stderr, () =>
+    moduleCount(fieldOf(JSON.parse(result.stdout), 'modules')),
   );
   return result.stdout;
 }

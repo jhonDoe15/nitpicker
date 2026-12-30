@@ -4,11 +4,10 @@ import { pathToFileURL } from 'node:url';
 import { styleText } from 'node:util';
 import { fieldOf, listOf, optionalText, textOf } from '../../../../../shared/values/readers.mts';
 import { seedTreesFrom } from '../../../../../shared/project-files/seeded/seeded-trees.mts';
-import { ENGINE_SWITCH } from '../engine-extract/engine-dependencies.mts';
-import { type GraphRequest, cliSettings, property } from './cli-steps.mts';
+import { type GraphRequest, cliSettings, property } from '../cruiser/cli-steps.mts';
 import { cruiseGraph } from './cruise-steps.mts';
-import { cruiserAt } from './cruiser-source.mts';
-import { REGISTER_HOOKS } from '../shared-graph/cruiser-process.mts';
+import { cruiserAt } from '../cruiser/cruiser-source.mts';
+import { REGISTER_HOOKS } from '../cruiser/cruiser-process.mts';
 
 type TextSink = { readonly write: (text: string) => unknown };
 type GraphOutput = { readonly stdout: TextSink; readonly stderr: TextSink };
@@ -34,6 +33,7 @@ function requestOf(file: string): SeededRequest {
     config: textOf(fieldOf(parsed, 'config')),
     exclude: optionalText(fieldOf(parsed, 'exclude')),
     includeOnly: optionalText(fieldOf(parsed, 'includeOnly')),
+    checks: optionalText(fieldOf(parsed, 'checks')),
     treeSeed: optionalText(fieldOf(parsed, 'treeSeed')),
   };
 }
@@ -41,8 +41,8 @@ function requestOf(file: string): SeededRequest {
 async function graphText(request: GraphRequest): Promise<string> {
   const cruiser = cruiserAt(path.resolve(request.cruiser));
   const settings = await cliSettings(request, cruiser);
-  const ownSteps = process.env[ENGINE_SWITCH] !== 'off';
-  return cruiseGraph({ patterns: request.patterns, settings, ownSteps }, cruiser);
+  const { patterns, checks } = request;
+  return cruiseGraph({ patterns, settings, checks }, cruiser);
 }
 
 function failureText(error: unknown): string {

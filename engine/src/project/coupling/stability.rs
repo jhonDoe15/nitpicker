@@ -148,8 +148,9 @@ impl Direction<'_> {
         let is_feature = |file: &str| *level == Level::Unit && places.places[file].feature.is_some();
         let message = if is_feature(edge.source) || is_feature(edge.target) {
             format!(
-                "Keep feature dependencies pointing at more stable units: {} (instability {}) depends on {} (instability \
-                 {}). Depend on the other side's public face, or move the code that joins them into the composition root.",
+                "Keep feature dependencies pointing at more stable units: {} (instability {}) depends on {} \
+                 (instability {}). Depend on the other side's public face, or move the code that joins them into the \
+                 composition root.",
                 places.label(Level::Unit, edge.source),
                 self.instabilities.0,
                 places.label(Level::Unit, edge.target),

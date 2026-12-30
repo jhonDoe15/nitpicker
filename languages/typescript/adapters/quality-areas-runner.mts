@@ -1,4 +1,8 @@
-import { QUALITY_AREA_RUNNERS } from './quality-areas/registry.mts';
+import {
+  type LoadReport,
+  QUALITY_AREA_REPORTS,
+  QUALITY_AREA_RUNNERS,
+} from './quality-areas/registry.mts';
 import { readLayout } from '../preset/head-policy.mts';
 import type {
   AreaReport,
@@ -7,7 +11,12 @@ import type {
   TextOutput,
 } from './quality-areas/typed/area-types.mts';
 import { parseArguments } from './quality-areas/arguments.mts';
-import { type AdapterOutput, writeAdapterReport } from './typed/output/adapter-output.mts';
+import {
+  type AdapterOutput,
+  NOTHING_FOUND,
+  writeAdapterReport,
+  writeAdapterText,
+} from './typed/output/adapter-output.mts';
 import { isInvokedModule } from './typed/output/invoked-module.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import {
@@ -15,6 +24,7 @@ import {
   TEST_RESULTS_VARIABLE,
 } from './quality-areas/runners/prepared/results-variables.mts';
 
+const FAILURE_PREFIX = 'Quality area adapter failed';
 const STDERR_OUTPUT: TextOutput = {
   write(text: string): void {
     process.stderr.write(text);
@@ -61,13 +71,26 @@ export async function runQualityAreaReport(options: QualityAreaOptions): Promise
     : { ...result, findings: applyAreaExceptions(result.findings) };
 }
 
+async function engineReport(options: QualityAreaOptions, load: LoadReport): Promise<string> {
+  const nothing = await hasNothingToAnalyze(options);
+  return nothing ? NOTHING_FOUND : (await load())(options);
+}
+
 export function hostedRun(
   args: readonly string[],
   output: AdapterOutput,
   environment: NodeJS.ProcessEnv,
 ): Promise<number> {
+  const load = QUALITY_AREA_REPORTS.get(args[args.indexOf('--kind') + 1] ?? '');
+  if (load !== undefined) {
+    return writeAdapterText(
+      FAILURE_PREFIX,
+      () => engineReport(parseArguments(args, environment), load),
+      output,
+    );
+  }
   return writeAdapterReport(
-    { failurePrefix: 'Quality area adapter failed', args },
+    { failurePrefix: FAILURE_PREFIX, args },
     () =>
       runQualityAreaReport({
         ...parseArguments(args, environment),

@@ -6,22 +6,18 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
-import { compactGraphText } from '../shared-graph/compact-graph.mts';
+import { compactGraphText } from '../cruiser/compact-graph.mts';
 import {
   type GraphEntryRequest,
   cruiserNodeArguments,
   GRAPH_ENTRY,
   withGraphRequestFile,
-} from '../shared-graph/cruiser-process.mts';
+} from '../cruiser/cruiser-process.mts';
 
 type Run = { readonly status: number | null; readonly stdout: string; readonly stderr: string };
 type Case = Omit<GraphEntryRequest, 'cruiser' | 'config' | 'projectRoot'> & {
   readonly config: string;
 };
-type Switches = Readonly<Record<string, string>>;
-
-const OWN_STEPS: Switches = { NITPICKER_ENGINE: 'off' };
-const CLI_FALLBACK: Switches = { NITPICKER_IMPORT_GRAPH_ENGINE: 'off' };
 
 const CRUISER = path.join(PACKAGE_ROOT, 'node_modules', 'dependency-cruiser');
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-graph-entry-')));
@@ -65,12 +61,12 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function run(spawnArguments: string[], switches: Switches): Run {
+function run(spawnArguments: string[]): Run {
   rmSync(path.join(root, 'cache'), { recursive: true, force: true });
   const result = spawnSync(process.execPath, spawnArguments, {
     cwd: root,
     encoding: 'utf8',
-    env: { ...process.env, ...switches },
+    env: process.env,
     timeout: 60_000,
   });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
@@ -90,10 +86,7 @@ function cliArguments({ patterns, config: file, exclude, includeOnly }: Case): s
   ];
 }
 
-async function bothRuns(
-  request: Case,
-  switches = OWN_STEPS,
-): Promise<{ readonly cli: Run; readonly entry: Run }> {
+async function bothRuns(request: Case): Promise<{ readonly cli: Run; readonly entry: Run }> {
   const entryRequest = {
     ...request,
     cruiser: CRUISER,
@@ -101,9 +94,9 @@ async function bothRuns(
     config: path.join(root, request.config),
   };
   const entry = await withGraphRequestFile(entryRequest, async (requestFile) =>
-    run([...cruiserNodeArguments(), GRAPH_ENTRY, requestFile], switches),
+    run([...cruiserNodeArguments(), GRAPH_ENTRY, requestFile]),
   );
-  return { cli: run(cliArguments(request), switches), entry };
+  return { cli: run(cliArguments(request)), entry };
 }
 
 function withoutRevision(text: string): unknown {
@@ -111,6 +104,10 @@ function withoutRevision(text: string): unknown {
   return JSON.parse(JSON.stringify(report), (key: string, value: unknown) =>
     key === 'revisionData' ? undefined : value,
   );
+}
+
+function withoutReason(stderr: string): string {
+  return stderr.replace(/^dependency-cruiser makes the import graph itself: .*\n/u, '');
 }
 
 describe('graph entry', () => {
@@ -125,17 +122,7 @@ describe('graph entry', () => {
     const { cli, entry } = await bothRuns(request);
 
     expect(cli.status).toBe(0);
-    expect([entry.status, entry.stderr]).toEqual([0, cli.stderr]);
-    expect(withoutRevision(entry.stdout)).toEqual(withoutRevision(compactGraphText(cli.stdout)));
-  });
-
-  it("runs dependency-cruiser's own cruise when the engine switch is off", async () => {
-    const { cli, entry } = await bothRuns(
-      { patterns: ['src', 'test'], config: 'base.mjs' },
-      CLI_FALLBACK,
-    );
-
-    expect([cli.status, entry.status, entry.stderr]).toEqual([0, 0, cli.stderr]);
+    expect([entry.status, withoutReason(entry.stderr)]).toEqual([0, cli.stderr]);
     expect(withoutRevision(entry.stdout)).toEqual(withoutRevision(compactGraphText(cli.stdout)));
   });
 

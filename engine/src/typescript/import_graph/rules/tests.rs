@@ -80,7 +80,10 @@ fn a_cycle_is_told_once() {
 #[test]
 fn a_cycle_has_to_lead_through_what_the_rule_names() {
     let modules: &[(&str, &[&str])] = &[("a.ts", &["@b.ts"]), ("b.ts", &["a.ts"])];
-    let rule = |via: Value| json!({ "forbidden": [{ "name": "ring", "from": {}, "to": { "circular": true, "viaOnly": via } }] });
+    let rule = |via: Value| {
+        let to = json!({ "circular": true, "viaOnly": via });
+        json!({ "forbidden": [{ "name": "ring", "from": {}, "to": to }] })
+    };
     assert_eq!(
         found(modules, rule(json!({ "dependencyTypesNot": ["type-only"] }))),
         Vec::<String>::new()

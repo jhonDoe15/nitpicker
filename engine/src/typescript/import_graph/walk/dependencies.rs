@@ -11,8 +11,8 @@ use crate::typescript::imports::{self, FileImports};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-/// The extensions the engine reads as dependency-cruiser does. A declaration file, a `.jsx` one and the languages with a
-/// compiler of their own are read there.
+/// The extensions the engine reads as dependency-cruiser does. A declaration file, a `.jsx` one and the languages with
+/// a compiler of their own are read there.
 const READ: [&str; 7] = [".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs"];
 const TYPE_ONLY: &str = "type-only";
 

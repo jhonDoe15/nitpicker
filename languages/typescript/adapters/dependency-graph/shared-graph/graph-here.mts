@@ -1,14 +1,18 @@
 import type { GraphRun } from './graph-build.mts';
-import type { GraphEntryRequest } from './cruiser-process.mts';
+import type { GraphEntryRequest } from '../cruiser/cruiser-process.mts';
 
 type Stream = Pick<NodeJS.WriteStream, 'write'>;
 type Streams = { readonly stdout: Stream; readonly stderr: Stream };
 
 const WRITE_METHOD = 'write';
 
+function methodOf(stream: Stream): unknown {
+  return Reflect.get(stream, WRITE_METHOD);
+}
+
 function collectedFrom(stream: Stream): { readonly text: () => string; readonly end: () => void } {
   const written: string[] = [];
-  const original: unknown = Reflect.get(stream, WRITE_METHOD);
+  const original = methodOf(stream);
   Reflect.set(stream, WRITE_METHOD, (chunk: unknown) => {
     written.push(chunk instanceof Uint8Array ? Buffer.from(chunk).toString('utf8') : String(chunk));
     return true;
@@ -34,7 +38,7 @@ export async function graphRunInProcess(
   process.chdir(request.projectRoot);
   try {
     const status = await graphRunHere(request, streams);
-    return { status, signal: null, stdout: stdout.text(), stderr: stderr.text() };
+    return { status, signal: undefined, stdout: stdout.text(), stderr: stderr.text() };
   } finally {
     process.chdir(folder);
     stdout.end();

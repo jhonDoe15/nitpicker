@@ -6,7 +6,6 @@ import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
 import { isIntegrationTest } from '../../../adapters/slow-tests/integration-tests.mts';
 import { resolveLayoutFor } from '../../layout.mts';
 import { layoutKnipProductionConfig } from '../../unused-api/test-only/production-config.mts';
-import { analyzeTestRuntime } from '../../test-runtime/analyze.mts';
 import { TEST_ENGINE_RULES } from '../../eslint-plugin/engine/test-rules/test-rule-facts.mts';
 import { isInRootFolder } from './root-paths.mts';
 
@@ -49,18 +48,6 @@ describe('a project that is a test root as a whole', () => {
     expect(
       ['integration/db.test.ts', 'unit/db.test.ts'].map((file) => isIntegrationTest(file, layout)),
     ).toEqual([true, false]);
-  });
-
-  it('judges no test for running production code', () => {
-    const graph = { modules: [{ source: 'unit/a.test.ts', dependencies: [] }] };
-
-    const report = analyzeTestRuntime(graph, { layout });
-
-    expect([report.findings, report.tests, report.exclusions]).toEqual([
-      [],
-      [],
-      ['unit/a.test.ts'],
-    ]);
   });
 
   it('has no production entries for knip', () => {
