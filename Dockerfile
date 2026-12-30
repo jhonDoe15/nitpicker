@@ -17,6 +17,7 @@ COPY engine/ /src/engine/
 COPY shared/library-behaviours/ /src/shared/library-behaviours/
 COPY shared/exceptions/engine/ /src/shared/exceptions/engine/
 COPY shared/limits/ /src/shared/limits/
+COPY shared/unused-api/ /src/shared/unused-api/
 RUN cd /src/engine \
     && CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release --locked \
     && cp target/release/nitpicker-engine /nitpicker-engine \
