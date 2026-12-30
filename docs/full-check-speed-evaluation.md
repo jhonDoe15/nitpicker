@@ -211,6 +211,11 @@ give that much.
 - Close the known gap of the formatting step added here (the design is #6381): oxfmt accepts two forms that Prettier
   would change, so they are no longer reported. They are an array of strings split over several lines that fits on one,
   and a block comment directly after a type.
+- Follow-up: the step now also runs under followed conventions and project configs (#6381). It had not, so Prettier read
+  every file of most projects. On about 34,000 scripts of five projects it passes none that Prettier would change, after
+  two more forms are left to Prettier. Those projects' formatting findings are unchanged. The formatting check alone
+  takes 9 s instead of 19 s on one, 53 s instead of 66 s on Backstage, and as long as before where many files are not
+  formatted.
 - Run `--debug rule-gates=check` on real projects of other styles.
 - Run the full test suite, `npm run check:coverage`, `npm run check:engine` and two reviews.
 - Get the changed workflows green. Their first run in CI found four causes: the wait left over from the merge, Rust code

@@ -290,7 +290,7 @@ as they are, so that it only has to read the others. A script is settled when ox
   `@Component`, ...) in the spelling of Prettier's own print, since a script that spells them otherwise is not formatted.
 - Some forms are kept by the formatter and printed in another way by Prettier (`apart.rs`): a broken union that fits on
   one line, JSX as the value of a class field, a cast comment before a bracket, `(infer X)`, a dotted base after type
-  parameters on lines of their own, and a comment after `&`. A script with one of them is left to Prettier. The last
+  parameters on lines of their own, a comment after `&`, a comment between `=` and a parenthesis, and a split union followed by `= value`. A script with one of them is left to Prettier. The last
   lines of a union whose earlier member spans several lines are not such a form: that union can never fit on one line.
 - A union that is too long for the line it starts on and fits on the next one stays on that line in Prettier and gets a
   line per member in the formatter. A script whose only differences are such unions (`unions.rs`: the joined members are
