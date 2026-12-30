@@ -53,11 +53,11 @@ The biggest savings came from work nobody needed, not from faster code.
 | Correct the memory estimates that decide which checks may overlap                                            | checks run side by side instead of one after another                                                           |
 | Start the lint engine before its questions are known                                                         | it opens the project while the plan is still being made                                                        |
 | Build the rule reference's ESLint inventory in one child process                                             | a cold build 11 to 7 CPU s, same files; wall time unchanged; fresh clones and CI only                          |
-| Start building the rule reference when an `--all` run starts (#7159)                                         | about 4.6 s of a 49 s quick full check, 5 alternating pairs on 4 cores; fresh clones and CI only               |
 | Let git write the checkout with four workers                                                                 | full run 42.3 to 40.7 s on 4 cores, four runs each, no earlier checkout, same findings                         |
 | Answer the coding-standards check in the lint's engine call (#7146)                                          | about 4 CPU s of 127 and 1 s wall of 34 on 4 cores, 6 alternating pairs, same findings                         |
 | Load the compute code of the JVM reuse helpers only where it computes                                        | each idle supervisor: 0.78 to 0.13 CPU s, 116 to 75 MB (#7175)                                                 |
 | Read each imported file once in `ignored-falsy-value`                                                        | that step: 0.79 to 0.56 CPU s here, 1.61 to 1.49 on Backstage (5 alternating runs, 4 cores); Spring Boot none  |
+| `request-without-route` walks the repository only for a package that may be in an app (#7186)                | Its own CPU s over every package: Backstage 123 to 6, Cal.com 15 to 3, nitpicker 43 to 2. Same output          |
 
 ## What did not work or was dropped
 
@@ -86,6 +86,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Cut the encoding of file trees for type lookups                                   | Not done. Trees are already shared between the type checkers, 0.5 CPU s                                                                                             |
 | Faster selector matching for `no-restricted-syntax`                               | Not done. All of it is 1.4 CPU s of the lint call, so a part of that would be saved                                                                                 |
 | Give the lint config the type check's root files, so both use one program (#7167) | Taken out again. A declaration in an added file changes the lint's types, so type-aware findings were lost and added. The saving stays open in the issue            |
+| Build the rule reference as an `--all` run starts (#7159)                         | Taken out. 4.6 s of 49 s in a fresh clone only; slower failed and clean runs, one build per monorepo project                                                        |
 | Lint in one oxlint run instead of three                                           | Dropped. The two large file groups run alone on purpose: one run costs 4.6 instead of 1.7 to 2.1 CPU s                                                              |
 
 ## What rounds five to seven showed
