@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../git/test-support/git-repository.mts';
 import { engineIdentity } from './engine-identity.mts';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 
 const fixtures = useGitFixtures();
 
@@ -19,6 +20,10 @@ const identityOf = (binary: string): string => engineIdentity({ NITPICKER_ENGINE
 describe('engine identity', () => {
   it('says that there is no engine', () => {
     expect(identityOf('off')).toBe('no-engine');
+  });
+
+  it.skipIf(findEngine({}) === undefined)('gets a build id from the built engine', () => {
+    expect(engineIdentity({})).toMatch(/^engine-build:[0-9a-f]{64}$/u);
   });
 
   it.skipIf(process.platform === 'win32')('follows the build id across rebuilds', () => {

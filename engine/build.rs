@@ -11,6 +11,13 @@ const INPUTS: [&str; 6] = [
     "src",
     "stubs",
 ];
+const EMBEDDED_FOLDERS: [&str; 5] = [
+    "engine/",
+    "shared/library-behaviours/",
+    "shared/exceptions/engine/",
+    "shared/limits/",
+    "shared/unused-api/",
+];
 
 fn main() {
     let engine = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("set by cargo"));
@@ -32,12 +39,19 @@ fn main() {
             .unwrap_or(file)
             .to_string_lossy()
             .replace('\\', "/");
+        if !shipped(&name) {
+            continue;
+        }
         let mut content = std::fs::read(file).expect("an input of the engine");
         content.retain(|byte| *byte != b'\r');
         hash.update(format!("{name}\0{}\0", content.len()));
         hash.update(content);
     }
     println!("cargo:rustc-env=NITPICKER_ENGINE_BUILD_ID={:x}", hash.finalize());
+}
+
+fn shipped(name: &str) -> bool {
+    EMBEDDED_FOLDERS.iter().any(|folder| name.starts_with(folder)) && !name.split('/').any(|part| part == "fixtures")
 }
 
 fn collect(path: &Path, files: &mut BTreeSet<PathBuf>) {
@@ -49,7 +63,6 @@ fn collect(path: &Path, files: &mut BTreeSet<PathBuf>) {
     }
 }
 
-/// The files a source file takes into the binary with `include_str!` or `include_bytes!` and a path in quotes.
 fn embedded_by(source: &Path) -> Vec<PathBuf> {
     if source.extension().is_none_or(|extension| extension != "rs") {
         return Vec::new();

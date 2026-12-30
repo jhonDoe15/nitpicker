@@ -33,6 +33,7 @@ type CacheKeyRequest = {
   readonly configOverrides?: unknown;
   readonly headPolicy?: unknown;
   readonly codeFingerprint?: string;
+  readonly engine?: string;
   readonly environment?: Environment;
 };
 
@@ -67,6 +68,7 @@ export function cacheKey({
   headPolicy = {},
   codeFingerprint = nitpickerCodeFingerprint(),
   environment = process.env,
+  engine = engineIdentity(environment),
 }: CacheKeyRequest): string {
   return createHash('sha256')
     .update(
@@ -82,7 +84,7 @@ export function cacheKey({
         headPolicy,
         fieldOf(analyzer, 'legacyInventory'),
         ...(fieldOf(analyzer, 'quick') === true ? ['quick'] : []),
-        engineIdentity(environment),
+        engine,
         ...STEP_SWITCHES.filter((name) => environment[name] === 'off'),
       ]),
     )
@@ -108,6 +110,8 @@ export function createFindingsCache({
   codeFingerprint = nitpickerCodeFingerprint(),
   ...keyed
 }: CacheRequest): FindingsCache {
+  const environment = keyed.environment ?? process.env;
+  const engine = engineIdentity(environment);
   const backend =
     store ?? (directory === undefined ? UNAVAILABLE_STORE : createDirectoryStore(directory));
   function keyFor(analyzer: unknown, resolved: AnalyzerMetadata | undefined): string {
@@ -118,6 +122,7 @@ export function createFindingsCache({
       configOverrides: keyed.configOverrides ?? [],
       headPolicy: keyed.headPolicy ?? {},
       codeFingerprint,
+      engine,
     });
   }
   return {
@@ -127,6 +132,9 @@ export function createFindingsCache({
     },
     write(analyzer: unknown, report: AnalyzerReport, resolved?: AnalyzerMetadata): boolean {
       const outcome = attempt(() => {
+        if (engineIdentity(environment) !== engine) {
+          return false;
+        }
         const key = keyFor(analyzer, resolved);
         return backend.put(key, cacheEntryText(key, report));
       });
