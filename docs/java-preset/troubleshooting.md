@@ -22,6 +22,6 @@ finding. The ones this preset meets:
 - [A project tool config is missing or broken](../troubleshooting.md#a-project-tool-config-is-missing-or-broken):
   a Checkstyle or PMD config named by `precedence`.
 - [A step did not run because the engine is off or failed](../troubleshooting.md#a-step-did-not-run-because-the-engine-is-off-or-failed):
-  PMD CPD, nitpicker's PMD rules, Checkstyle, the structure metrics, the Spring architecture rules
+  PMD CPD, nitpicker's PMD rules, ten of its [source rules](../internals/engine/java.md#source-rules-enginesrcjavareview), Checkstyle, the structure metrics, the Spring architecture rules
   and the SpotBugs patterns run on the engine, and without it they write a notice instead.
 - Every preset: [Exit code 2 and tool errors](../troubleshooting.md#exit-code-2-and-tool-errors), [no merge base](../troubleshooting.md#no-merge-base) (a shallow clone), [tests fail](../troubleshooting.md#tests-fail), [on the base](../troubleshooting.md#tests-fail-on-the-base) and [another run is in progress](../troubleshooting.md#another-run-is-in-progress).

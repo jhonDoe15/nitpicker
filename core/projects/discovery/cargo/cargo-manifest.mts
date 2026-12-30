@@ -41,6 +41,10 @@ export function cargoWorkspaceTable(manifest: unknown): CargoWorkspaceTable | un
       };
 }
 
+export function holdsCargoWorkspace(directory: string): boolean {
+  return workspaceTable(readCargoManifest(directory)) !== undefined;
+}
+
 export function declaresCargoWorkspace(text: string): boolean {
   return workspaceTable(parsedManifest(text).value) !== undefined;
 }

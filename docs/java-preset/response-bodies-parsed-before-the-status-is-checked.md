@@ -1,7 +1,7 @@
 # Response bodies parsed before the status is checked
 
 A response body that is passed to a JSON parser before the status of the response is read is an enforceable
-`pmd/UncheckedResponseBody` finding (`languages/java/adapters/review-rules/value-checks/response-body/`), in the Java
+`pmd/UncheckedResponseBody` finding (`engine/src/java/review/value_checks/responses.rs`), in the Java
 and Kotlin presets alike. An error status from a proxy, a gateway or a CDN usually carries an HTML or empty body, so the
 parser throws an opaque error and the real status is lost, or the success path runs on an error body. The rule is read
 from the main sources of every module and printed as a PMD rule. The finding is on the line of the first read of the body.

@@ -25,7 +25,18 @@ function failureAnchor(message: string): string {
     : TROUBLESHOOTING_ANCHORS.typescriptToolFails;
 }
 
+const GENERATED_BASE = /Cannot read file '(?:[^']*[\\/])?\.(?:svelte-kit|nuxt)[\\/][^']*'/u;
+
+/** What to do about a tsconfig that SvelteKit or Nuxt has yet to generate; nothing for any other message. */
+export function generatedConfigAdvice(message: string): string | undefined {
+  return GENERATED_BASE.test(message)
+    ? 'The framework generates that tsconfig: run "svelte-kit sync" or "nuxt prepare" and run again.'
+    : undefined;
+}
+
 export function withTypeScriptHint(error: unknown): Error {
   const message = error instanceof Error ? error.message : String(error);
-  return new Error(failureText(error, failureAnchor(message)), { cause: error });
+  const text = failureText(error, failureAnchor(message));
+  const advice = generatedConfigAdvice(message);
+  return new Error(advice === undefined ? text : `${text}\n${advice}`, { cause: error });
 }
