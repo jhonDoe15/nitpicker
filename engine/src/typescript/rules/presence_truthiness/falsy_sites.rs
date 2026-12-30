@@ -7,10 +7,9 @@ use crate::typescript::rules::program_index::nodes::descendants_of;
 use crate::typescript::rules::program_index::{each_file, project_sources};
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::parse_handle;
-use crate::typescript::types::server::{Signature, Symbol, Type};
+use crate::typescript::types::server::Symbol;
 use crate::typescript::types::tables::kind as k;
 use regex::Regex;
-use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 
@@ -186,11 +185,8 @@ impl FalsySites {
             .filter_map(|node| node.literal.as_ref())
             .filter_map(|(literal, key)| Some((literal, key.as_ref()?)))
             .collect();
-        let questions = keyed
-            .iter()
-            .map(|(literal, _)| json!({ "location": literal }))
-            .collect();
-        let contextual: Result<Vec<Option<Type>>, String> = types.session.ask_many("getContextualType", questions);
+        let literals: Vec<&str> = keyed.iter().map(|(literal, _)| literal.as_str()).collect();
+        let contextual = types.session.contextual_types(&literals);
         for ((_, key), kind) in keyed.iter().zip(types.answered(contextual)) {
             let property = kind
                 .and_then(|kind| types.non_nullable(&kind))
@@ -216,9 +212,8 @@ impl FalsySites {
         if std::mem::replace(&mut self.has_calls, true) {
             return;
         }
-        let questions = calls.iter().map(|call| json!({ "location": call.call })).collect();
-        let signatures: Result<Vec<Option<Signature>>, String> =
-            types.session.ask_many("getResolvedSignature", questions);
+        let handles: Vec<&str> = calls.iter().map(|call| call.call.as_str()).collect();
+        let signatures = types.session.resolved_signatures(&handles);
         for (call, signature) in calls.iter().zip(types.answered(signatures)) {
             let parameters = signature.map_or_default(|signature| types.parameters_of(&signature));
             for index in &call.falsy {

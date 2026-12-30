@@ -5,7 +5,7 @@ pub mod readonly;
 
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::direct::Answer;
-use crate::typescript::types::server::{Signature, Type};
+use crate::typescript::types::server::Type;
 use serde::Deserialize;
 use serde_json::json;
 use std::any::TypeId;
@@ -69,7 +69,8 @@ struct ConditionalRoot {
 impl Types {
     /// `getPropertiesOfType`, the names as stored.
     pub fn members(&mut self, kind: &Type) -> Rc<Vec<Member>> {
-        let found: Option<Vec<Member>> = self.about("getPropertiesOfType:members", kind.id, json!({ "type": kind.id }));
+        let found: Option<Vec<Member>> =
+            self.about("getPropertiesOfType:members", kind.id, || json!({ "type": kind.id }));
         Rc::new(found.unwrap_or_default())
     }
 
@@ -93,13 +94,13 @@ impl Types {
         } else {
             "getIndexInfoOfType:string"
         };
-        self.about(method, kind.id, json!({ "type": kind.id, "kind": u8::from(number) }))
+        self.about(method, kind.id, || json!({ "type": kind.id, "kind": u8::from(number) }))
     }
 
     /// The generic target of a reference, when the type is one.
     pub fn target_shape(&mut self, kind: &Type) -> Option<Target> {
         kind.target?;
-        self.about("getTargetOfType:shape", kind.id, json!({ "objectId": kind.id }))
+        self.about("getTargetOfType:shape", kind.id, || json!({ "objectId": kind.id }))
     }
 
     /// `checker.getTypeOfPropertyOfType(type, name)`.
@@ -134,7 +135,7 @@ impl Types {
     /// The check and extends types of the root of a conditional type.
     pub fn conditional_root(&mut self, kind: &Type) -> Option<(Type, Type)> {
         let found: Option<ConditionalRoot> =
-            self.about("getRootOfConditionalType", kind.id, json!({ "objectId": kind.id }));
+            self.about("getRootOfConditionalType", kind.id, || json!({ "objectId": kind.id }));
         found.map(|root| (root.check, root.extends))
     }
 
@@ -143,7 +144,7 @@ impl Types {
         self.about(
             "typeToString:overrides",
             kind.id,
-            json!({ "type": kind.id, "flags": OVERRIDE_TEXT_FLAGS }),
+            || json!({ "type": kind.id, "flags": OVERRIDE_TEXT_FLAGS }),
         )
     }
 
@@ -156,11 +157,9 @@ impl Types {
 
     /// The return types of the call signatures of a type.
     pub fn call_return_types(&mut self, kind: &Type) -> Vec<Type> {
-        let signatures: Option<Vec<Signature>> =
-            self.about("getSignaturesOfType", kind.id, json!({ "type": kind.id, "kind": 0 }));
         let mut found = Vec::new();
-        for signature in signatures.unwrap_or_default() {
-            match self.return_type(&signature) {
+        for signature in self.signatures_of(kind, false).iter() {
+            match self.return_type(signature) {
                 Some(returned) => found.push(returned),
                 None => self.refuse("a call signature has no return type"),
             }
@@ -170,7 +169,7 @@ impl Types {
 
     /// `getTypeOfSymbol`.
     pub fn symbol_type(&mut self, symbol: u64) -> Option<Type> {
-        self.about("getTypeOfSymbol", symbol, json!({ "symbol": symbol }))
+        self.about("getTypeOfSymbol", symbol, || json!({ "symbol": symbol }))
     }
 
     /// The parameters of the signature `getResolvedSignature` picks for a call, by its handle.

@@ -1,5 +1,7 @@
 //! The questions the engine asks the API server, one method each. Answers are plain data: ids of types
 //! and symbols stay valid for the life of the snapshot.
+mod signatures;
+
 use super::channel::Channel;
 use super::compiler::Supported;
 use super::direct::{self, Answer, Direct, Made};
@@ -74,6 +76,22 @@ pub struct Signature {
     pub id: u64,
     #[serde(default)]
     pub declaration: Option<String>,
+}
+
+/// What a call of a function with a type predicate says of an argument.
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
+pub struct Predicate {
+    pub kind: u32,
+    /// The parameter it is about; below zero for `this`.
+    #[serde(default, rename = "parameterIndex")]
+    pub parameter_index: Option<i64>,
+    /// Whether it names a type, as `asserts value` does not.
+    #[serde(default, rename = "type", deserialize_with = "is_given")]
+    pub has_type: bool,
+}
+
+fn is_given<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    Option::<serde::de::IgnoredAny>::deserialize(deserializer).map(|given| given.is_some())
 }
 
 pub struct Project {
@@ -346,29 +364,12 @@ impl Server {
         Some(found.map_err(|error| format!("{method}: {error}")))
     }
 
-    pub fn symbol_of_type(&mut self, project: &Project, kind: &Type) -> Result<Option<Symbol>, String> {
-        if kind.symbol.is_none() {
-            return Ok(None);
-        }
-        self.read(
-            "getSymbolOfType",
-            json!({ "snapshot": self.snapshot, "project": project.id, "objectId": kind.id }),
-        )
-    }
-
     pub fn properties_of(&mut self, project: &Project, kind: u64) -> Result<Vec<Symbol>, String> {
         let found: Option<Vec<Symbol>> = self.read(
             "getPropertiesOfType",
             json!({ "snapshot": self.snapshot, "project": project.id, "type": kind }),
         )?;
         Ok(found.unwrap_or_default())
-    }
-
-    pub fn property_of(&mut self, project: &Project, kind: u64, name: &str) -> Result<Option<Symbol>, String> {
-        self.read(
-            "getPropertyOfType",
-            json!({ "snapshot": self.snapshot, "project": project.id, "type": kind, "name": name }),
-        )
     }
 
     pub fn type_of_symbol_at(
@@ -381,15 +382,6 @@ impl Server {
             "getTypeOfSymbolAtLocation",
             json!({ "snapshot": self.snapshot, "project": project.id, "symbol": symbol, "location": location }),
         )
-    }
-
-    /// `construct` false asks for call signatures.
-    pub fn signatures_of(&mut self, project: &Project, kind: u64, construct: bool) -> Result<Vec<Signature>, String> {
-        let found: Option<Vec<Signature>> = self.read(
-            "getSignaturesOfType",
-            json!({ "snapshot": self.snapshot, "project": project.id, "type": kind, "kind": u8::from(construct) }),
-        )?;
-        Ok(found.unwrap_or_default())
     }
 
     /// Any other question, decoded: `parameters` without the snapshot and the project.

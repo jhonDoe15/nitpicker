@@ -169,11 +169,8 @@ fn narrowed_keys(types: &mut Types, names: &Names, literal: Node, expected: &Typ
 fn found_in<'v>(types: &mut Types, nodes: impl Iterator<Item = Node<'v>>) -> Vec<u32> {
     let mut names: Names = types.take_store();
     let candidates = candidates(types, &mut names, nodes);
-    let questions = candidates
-        .iter()
-        .map(|candidate| json!({ "location": candidate.handle }))
-        .collect();
-    let expected: Result<Vec<Option<Type>>, String> = types.session.ask_many("getContextualType", questions);
+    let handles: Vec<&str> = candidates.iter().map(|candidate| candidate.handle.as_str()).collect();
+    let expected = types.session.contextual_types(&handles);
     let expected = types.answered(expected);
     let typed = candidates
         .iter()

@@ -30,9 +30,7 @@ impl Types {
     }
 
     pub fn return_type(&mut self, signature: &Signature) -> Option<Type> {
-        let found: Result<Option<Type>, String> = self
-            .session
-            .ask("getReturnTypeOfSignature", json!({ "objectId": signature.id }));
+        let found = self.session.return_type(signature);
         self.answered(found)
     }
 
@@ -65,9 +63,7 @@ impl Types {
     }
 
     pub fn has_predicate(&mut self, signature: &Signature) -> bool {
-        let found: Result<Option<serde_json::Value>, String> = self
-            .session
-            .ask("getTypePredicateOfSignature", json!({ "signature": signature.id }));
+        let found = self.session.predicate(signature);
         self.answered(found).is_some()
     }
 

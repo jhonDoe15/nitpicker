@@ -3,6 +3,7 @@
 //! types, symbols and signatures have the same numbers, and an answer names the same nodes.
 mod answers;
 mod questions;
+mod signatures;
 pub mod trees;
 
 use super::nodes::NodeTable;

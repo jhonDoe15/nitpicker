@@ -32,21 +32,19 @@ impl Types {
     }
 
     pub fn call_signatures(&mut self, kind: &Type) -> Vec<Signature> {
-        let question = json!({ "type": kind.id, "kind": 0 });
-        let found: Option<Vec<Signature>> = self.about("getSignaturesOfType:list", kind.id, question);
-        found.unwrap_or_default()
+        self.signatures_of(kind, false).to_vec()
     }
 
     fn first_parameter(&mut self, signature: &Signature) -> Option<Type> {
         self.about(
             "getParameterType",
             signature.id,
-            json!({ "signature": signature.id, "index": 0 }),
+            || json!({ "signature": signature.id, "index": 0 }),
         )
     }
 
     pub fn type_of_symbol(&mut self, symbol: &Symbol) -> Option<Type> {
-        self.about("getTypeOfSymbol", symbol.id, json!({ "symbol": symbol.id }))
+        self.about("getTypeOfSymbol", symbol.id, || json!({ "symbol": symbol.id }))
     }
 
     fn callback_arguments(&mut self, thenable: &Type) -> Vec<Type> {

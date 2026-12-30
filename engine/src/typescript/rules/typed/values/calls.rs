@@ -3,7 +3,6 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Signature;
 use crate::typescript::types::tables::kind;
-use serde_json::json;
 
 pub fn compiler_kind(call: Node) -> u32 {
     if call.is("NewExpression") {
@@ -16,8 +15,7 @@ pub fn compiler_kind(call: Node) -> u32 {
 impl Types {
     /// `getResolvedSignature` of a call or `new` expression, by its handle.
     pub fn resolved_signature(&mut self, call: &str) -> Option<Signature> {
-        let found: Result<Option<Signature>, String> =
-            self.session.ask("getResolvedSignature", json!({ "location": call }));
+        let found = self.session.resolved_signature(call);
         self.answered(found)
     }
 
