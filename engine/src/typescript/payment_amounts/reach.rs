@@ -24,7 +24,7 @@ const PROVIDERS: [&str; 4] = ["stripe", "paypal", "razorpay", "mercadopago"];
 const LOADED_LATE: [&str; 2] = ["import(", "require("];
 
 fn pays(text: &str) -> bool {
-    let joined: String = text.chars().filter(|found| !found.is_whitespace()).collect();
+    let joined: String = text.split_whitespace().collect();
     PAYING.iter().any(|word| joined.contains(word))
 }
 
