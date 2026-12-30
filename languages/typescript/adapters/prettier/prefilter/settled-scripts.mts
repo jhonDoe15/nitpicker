@@ -27,6 +27,6 @@ export function settledScripts(
   return engineOutput(
     'settled-scripts',
     request,
-    (out) => new Set(readFileSync(out, 'utf8').split('\n')),
+    (out) => new Set(readFileSync(out, 'utf8').split(/\r?\n/u)),
   );
 }
