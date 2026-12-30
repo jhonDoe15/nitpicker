@@ -1,7 +1,5 @@
 import path from 'node:path';
 import picomatch from 'picomatch';
-import type { Linter } from 'eslint';
-import { restrictedBrowserGlobals as untypedRestrictedBrowserGlobals } from '../../eslint-config/react/react-rules.mts';
 import { isDomEnvironment } from '../files/environments.mts';
 import { hasDomDirective, projectText } from './directives/dom-tests.mts';
 import type { EnvironmentScope, Environments } from '../typed/environment-types.mts';
@@ -16,11 +14,6 @@ type DomLayout = Pick<ResolvedLayout, 'sourceGlobs' | 'testGlobs' | 'sourceTestD
 };
 
 type ProjectFiles = { readonly projectRoot: string; readonly files: readonly string[] };
-
-const restrictedBrowserGlobals: Linter.RuleEntry = [
-  'error',
-  ...untypedRestrictedBrowserGlobals.slice(1),
-];
 
 const RELATIVE_IMPORT = /\b(?:from|import|require)[\s(]*['"](?<specifier>\.{1,2}\/[^'"\n]*)['"]/gu;
 const SCRIPT_EXTENSION = /\.(?:[cm]?js|jsx)$/u;

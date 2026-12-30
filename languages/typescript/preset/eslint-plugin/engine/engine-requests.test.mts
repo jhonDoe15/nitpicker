@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as regexp from '../../eslint-config/regexp/regexp-engine.mts';
 import * as accessibility from '../../eslint-config/react/rules/accessibility/accessibility-engine.mts';
-import { typedDomainRules } from '../../eslint-config/test-support/typed-domain-rules.mts';
+import { typedDomainPolicy } from '../../eslint-config/test-support/typed-domain-rules.mts';
 import * as i18n from '../../eslint-config/i18n/i18n-engine.mts';
 import * as jest from '../../eslint-config/test-runner-engine/jest-engine.mts';
 import * as vitest from '../../eslint-config/vitest/vitest-engine.mts';
@@ -41,6 +41,8 @@ import {
   vitestRulesOnEngine,
   vitestSettings,
 } from './engine-requests.mts';
+
+const typedDomainRules = await typedDomainPolicy();
 
 describe('requests for plugin rules on the engine', () => {
   it('hands the oxlint run the Cypress and Playwright engine gate by name', () => {

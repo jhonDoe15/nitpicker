@@ -147,7 +147,10 @@ describe('testEnvironmentsFromVariables', () => {
   it('gives the blocks of a DOM environment the browser globals', async () => {
     const scopes = [{ files: ['src/ui/**/*.test.ts'], ignores: [], environment: 'happy-dom' }];
     const { blocks } = await environmentPolicy({ environment: 'node', scopes });
-    expect(blocks.map((block) => block.languageOptions?.['globals'])).toEqual([{}, globals.browser]);
+    expect(blocks.map((block) => block.languageOptions?.['globals'])).toEqual([
+      {},
+      globals.browser,
+    ]);
   });
 
   it.each([undefined, 'not json', 'null', '{"environment":"jsdom"}'])(

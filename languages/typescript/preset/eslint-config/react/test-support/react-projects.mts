@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -22,14 +22,6 @@ export function temporaryProjects(): {
       }
     },
   };
-}
-
-export function installReact(projectRoot: string, version: string): void {
-  mkdirSync(path.join(projectRoot, 'node_modules/react'), { recursive: true });
-  writeFileSync(
-    path.join(projectRoot, 'node_modules/react/package.json'),
-    JSON.stringify({ name: 'react', version }),
-  );
 }
 
 export function manifestWith(fields: object): string {

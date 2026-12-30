@@ -7,6 +7,7 @@ import { isReactProject, reactMajorOf, testsCleanUpAutomatically } from '../scop
 import { securityFactsFor } from '../policy/security-facts.mts';
 import { checkedJavascript } from '../policy/untyped-javascript.mts';
 import { validationBehavior } from '../../libraries/project-libraries.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import type { HeadLayout, HeadPolicy } from '../../typed/head-policy-types.mts';
 
 /** A project to lint by nitpicker's own policy. The layout's test globs name the files a runner finds by a regex. */
@@ -20,12 +21,12 @@ export type Shipped = {
 function reactValues({ root, policy, layout }: Shipped): object {
   const { react } = policy;
   if (!isReactProject({ projectRoot: root, react })) {
-    return { reactVersion: null, manualCleanup: false, styling: null };
+    return { reactVersion: undefined, manualCleanup: false, styling: undefined };
   }
-  const major = react['major'] ?? reactMajorOf(root);
+  const major = react['major'] === undefined ? reactMajorOf(root) : textOf(react['major']);
   const cleansUp = react['autoCleanup'];
   return {
-    reactVersion: major === undefined ? null : `${String(major)}.0.0`,
+    reactVersion: major === undefined ? undefined : `${String(major)}.0.0`,
     manualCleanup: !(typeof cleansUp === 'boolean' ? cleansUp : testsCleanUpAutomatically(root)),
     styling: stylingApproachFor({ projectRoot: root, react, layout }),
   };
@@ -40,7 +41,10 @@ function javascriptValues({ root, layout }: Shipped): object {
   return { untypedJavascript: checked !== undefined, checkedJavascript: checked ?? [] };
 }
 
-/** The values of the lint policy that the engine does not work out itself, by the names the policy gives them. */
+/**
+ * The values of the lint policy that the engine does not work out itself, by the names the policy gives them. One
+ * that the project does not have is undefined.
+ */
 export async function policyValues(shipped: Shipped): Promise<object> {
   const { root, policy, layout, environment } = shipped;
   const security = securityFactsFor(root, layout);
@@ -52,5 +56,5 @@ export async function policyValues(shipped: Shipped): Promise<object> {
     carried: (environment[CARRIED_VARIABLE] ?? '').split(','),
   };
   const { yamlMajor, nodeFetchTimeout, httpDefaults } = await security;
-  return { ...values, yamlMajor: yamlMajor ?? null, nodeFetchTimeout, httpDefaults };
+  return { ...values, yamlMajor, nodeFetchTimeout, httpDefaults };
 }

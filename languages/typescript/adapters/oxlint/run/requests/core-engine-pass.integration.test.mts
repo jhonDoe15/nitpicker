@@ -18,7 +18,7 @@ const CORE_RULES = new Set(['no-restricted-syntax', 'preserve-caught-error']);
 const restricted = [
   { selector: 'ForStatement', message: 'for...of is the only loop.' },
   { selector: 'TSEnumDeclaration', message: 'Do not declare an `enum`.' },
-  ...syntaxBans(/^Use a for\.\.\.of loop instead of forEach/u),
+  ...(await syntaxBans(/^Use a for\.\.\.of loop instead of forEach/u)),
 ];
 
 const codemod = [

@@ -3,9 +3,11 @@ import type { FailureMessageCase } from './typed/case-types.mts';
 import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { policyPart } from '../../test-support/policy-part.mts';
-import { strictTestsConfig } from '../../eslint-config/test-support/strict-scopes.mts';
+import { strictTestsPolicy } from '../../eslint-config/test-support/strict-scopes.mts';
 
-const productionRulesConfig = await policyPart(['data-and-state']);
+async function productionRulesPolicy() {
+  return policyPart(['data-and-state']);
+}
 
 const partialAssertionConfig = [
   {
@@ -25,7 +27,7 @@ function testCase({
   allowed,
   filename = testFile,
 }: Omit<FailureMessageCase, 'config'>): FailureMessageCase {
-  return { name, config: strictTestsConfig, filename, banned, allowed };
+  return { name, config: strictTestsPolicy, filename, banned, allowed };
 }
 
 export const testFailureMessageCases: FailureMessageCase[] = [
@@ -83,7 +85,7 @@ export const testFailureMessageCases: FailureMessageCase[] = [
   }),
   {
     name: 'uninjectable delay names the option with the constant as its default',
-    config: productionRulesConfig,
+    config: productionRulesPolicy,
     filename: 'src/service.ts',
     banned:
       'const KILL_DELAY_MS = 1_000;\nexport function stop() { setTimeout(kill, KILL_DELAY_MS); }',
@@ -91,7 +93,7 @@ export const testFailureMessageCases: FailureMessageCase[] = [
   },
   {
     name: 'uninjectable delay names when an exception fits',
-    config: productionRulesConfig,
+    config: productionRulesPolicy,
     filename: 'src/service.ts',
     banned:
       'const KILL_DELAY_MS = 1_000;\nexport function stop() { setTimeout(kill, KILL_DELAY_MS); }',
@@ -99,14 +101,14 @@ export const testFailureMessageCases: FailureMessageCase[] = [
   },
   {
     name: 'z.unknown() object field names validating the field in the schema',
-    config: productionRulesConfig,
+    config: productionRulesPolicy,
     filename: 'src/service.ts',
     banned: "import { z } from 'zod';\nexport const schema = z.object({ name: z.unknown() });",
     allowed: 'z.string().trim().min(1)',
   },
   {
     name: 'z.any() object field names z.email()',
-    config: productionRulesConfig,
+    config: productionRulesPolicy,
     filename: 'src/service.ts',
     banned: "import { z } from 'zod';\nexport const schema = z.object({ email: z.any() });",
     allowed: 'z.email()',
@@ -126,21 +128,21 @@ export const testFailureMessageCases: FailureMessageCase[] = [
     ] as const
   ).map(([kind, banned]) => ({
     name: `singular and plural ${kind} name the one-element array`,
-    config: productionRulesConfig,
+    config: productionRulesPolicy,
     filename: 'src/service.ts',
     banned,
     allowed: 'pass a single item as a one-element array',
   })),
   {
     name: 'v.any() object field names the valibot pipe that validates it',
-    config: productionRulesConfig,
+    config: productionRulesPolicy,
     filename: 'src/service.ts',
     banned: "import * as v from 'valibot';\nexport const schema = v.object({ email: v.any() });",
     allowed: 'v.pipe(v.string(), v.email())',
   },
   {
     name: 'Joi .unknown() names Joi.object as it is',
-    config: productionRulesConfig,
+    config: productionRulesPolicy,
     filename: 'src/service.ts',
     banned:
       "import Joi from 'joi';\nexport const schema = Joi.object({ a: Joi.string() }).unknown();",
@@ -148,7 +150,7 @@ export const testFailureMessageCases: FailureMessageCase[] = [
   },
   {
     name: 'additionalProperties: true in an ajv schema names additionalProperties: false',
-    config: productionRulesConfig,
+    config: productionRulesPolicy,
     filename: 'src/service.ts',
     banned:
       "import Ajv from 'ajv';\nconst ajv = new Ajv();\nexport const check = ajv.compile({ type: 'object', additionalProperties: true });",
@@ -156,7 +158,7 @@ export const testFailureMessageCases: FailureMessageCase[] = [
   },
   {
     name: 'eager TypeORM relation names loading it per query',
-    config: productionRulesConfig,
+    config: productionRulesPolicy,
     filename: 'src/orders/order.entity.ts',
     banned:
       "import { ManyToOne } from 'typeorm';\nexport class Order { @ManyToOne(() => Customer, { eager: true }) customer: Customer; }",
@@ -164,7 +166,7 @@ export const testFailureMessageCases: FailureMessageCase[] = [
   },
   {
     name: 'unordered page names the order on a unique key',
-    config: productionRulesConfig,
+    config: productionRulesPolicy,
     filename: 'src/assets/asset.repository.ts',
     banned:
       "import { Kysely } from 'kysely';\nexport const list = (db: Kysely<DB>) => db.selectFrom('asset').selectAll().limit(20).execute();",
@@ -172,7 +174,7 @@ export const testFailureMessageCases: FailureMessageCase[] = [
   },
   {
     name: 'runtime array in an in list names the any() parameter',
-    config: productionRulesConfig,
+    config: productionRulesPolicy,
     filename: 'src/assets/asset.repository.ts',
     banned:
       "import { Kysely } from 'kysely';\nexport const byIds = (db: Kysely<DB>, ids: string[]) => db.selectFrom('asset').selectAll().where('id', 'in', ids).execute();",
@@ -180,7 +182,7 @@ export const testFailureMessageCases: FailureMessageCase[] = [
   },
   {
     name: 'many-to-many cascade remove names the persist-only cascade',
-    config: productionRulesConfig,
+    config: productionRulesPolicy,
     filename: 'src/posts/post.entity.ts',
     banned:
       "import { ManyToMany } from 'typeorm';\nexport class Post { @ManyToMany(() => Tag, { cascade: true }) tags: Tag[]; }",

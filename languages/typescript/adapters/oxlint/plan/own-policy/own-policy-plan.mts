@@ -2,7 +2,7 @@ import type { Environment } from '../../../../../../shared/processes/environment
 import {
   policyPluginsOf,
   ruleIn,
-} from '../../../../preset/eslint-config/registry/policy-namespaces.mts';
+} from '../../../../preset/eslint-config/namespaces/policy-namespaces.mts';
 import { policyRequest } from '../../../../preset/eslint-config/shipped/policy-request.mts';
 import { readLayout } from '../../../../preset/head-policy.mts';
 import { END_TO_END_ROOT } from '../../../../preset/layout/end-to-end.mts';
@@ -36,7 +36,9 @@ async function groupedByEngine(lint: LintedFiles): Promise<ConfigPlan> {
   const plan = await shippedPlan(lint, patterns, await policyRequest(root, environment));
   const ruleIds = plan.groups.flatMap(({ rules }) => Object.keys(rules));
   const plugins = await policyPluginsOf(ruleIds.filter((ruleId) => !isUnwrappedRule(ruleId)));
-  const definition = (ruleId: string): unknown => ruleIn(plugins, ruleId);
+  function definition(ruleId: string): unknown {
+    return ruleIn(plugins, ruleId);
+  }
   return { ...plan, groups: plan.groups.map((group) => withReplayDecorations(group, definition)) };
 }
 

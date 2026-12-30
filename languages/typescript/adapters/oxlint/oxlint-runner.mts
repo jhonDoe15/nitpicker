@@ -31,12 +31,14 @@ import { createStage, hideNestedTypeScriptConfigs } from './stage/oxlint-stage.m
 
 type ReportSpawner = Parameters<typeof lintConfigs>[0]['spawnReport'];
 
-/** What is known before the lint is over: first what oxlint's own rules found, then what the engine did. */
-export type FirstReports = {
+type FirstReports = {
   readonly rows: NodeReplay['rows'];
   readonly results: readonly LintResult[];
 };
-/** Hears the reports, and how to ask the engine about them on the program it still has open. */
+/**
+ * Hears what is known before the lint is over: first what oxlint's own rules found, then what the engine did, and
+ * how to ask the engine about it on the program it still has open.
+ */
 export type FirstReportsListener = (
   reports: FirstReports,
   reportTypes?: WaitingEngine['reportTypes'],
@@ -149,7 +151,7 @@ async function lintStage(
   ]);
   const run = { stage, projectRoot, spawnReport, timeoutMs, neutralized, directiveFiles };
   const early = await earlyLint(expected, { ...run, plan, environment: request.environment });
-  const engine = await withFirstReports(request, early?.results ?? [], answer);
+  const { engine, closed } = await withFirstReports(request, early?.results ?? [], answer);
   const { replay, narrowedKeys, refused } = engine;
   const { results, residual } = await lintUntilAccepted({
     ...run,
@@ -161,16 +163,21 @@ async function lintStage(
     treeFile,
     early,
   });
+  await closed;
   const linted = withoutNarrowedKeys(results, narrowedKeys);
   return reportedResults([...linted, ...inlineConfig.results, ...residual], refused, projectRoot);
 }
 
-/** An engine that stays open is asked about oxlint's reports and its own at once. Another one is not waited for. */
+async function closedAfter(answers: unknown, { close }: WaitingEngine): Promise<void> {
+  await Promise.allSettled([answers]);
+  close();
+}
+
 async function withFirstReports(
   { onFirstReports, waiting }: PlannedLint,
   results: readonly LintResult[],
   answer: StartedEngineLint['answer'],
-): Promise<EngineLint> {
+): Promise<{ readonly engine: EngineLint; readonly closed?: Promise<void> }> {
   const open = (await waiting?.staysOpen()) === true ? waiting : undefined;
   if (open === undefined) {
     onFirstReports?.({ rows: new Map(), results });
@@ -179,12 +186,10 @@ async function withFirstReports(
   const rows = engine.replay?.rows ?? new Map();
   if (open === undefined) {
     onFirstReports?.({ rows, results: [] });
-  } else {
-    void Promise.allSettled([onFirstReports?.({ rows, results }, open.reportTypes)]).then(
-      open.close,
-    );
+    return { engine };
   }
-  return engine;
+  const answers = onFirstReports?.({ rows, results }, open.reportTypes);
+  return { engine, closed: closedAfter(answers, open) };
 }
 
 function reportedResults(

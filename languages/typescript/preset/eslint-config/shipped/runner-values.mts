@@ -51,11 +51,11 @@ function testEnvironments({ layout }: Shipped, environments: Environments): obje
     .map((scope) => ({
       files: scope.files,
       ignores: 'ignores' in scope ? (scope.ignores ?? []) : [],
-      environment: scope.environment ?? null,
+      environment: scope.environment,
       setupFiles: scope.setupFiles ?? [],
       dom: isDomEnvironment(scope.environment),
       aliases,
-      globalDom: globalDom ?? null,
+      globalDom,
     }));
 }
 

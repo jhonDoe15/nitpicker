@@ -114,10 +114,12 @@ describe('strict rule exceptions', () => {
     const tools = { eslint: { precedence: ['nitpicker', 'project'] } };
     const config = await wholePolicy({ policy: { exceptions, tools } });
 
-    expect(config.at(-1)).toMatchObject({
+    expect(config.at(-1)).toEqual({
       name: RULE_EXCEPTION_ENTRY,
       files: ['src/legacy/**'],
       rules: { 'no-alert': 'off' },
+      languageOptions: { globals: {} },
+      plugins: {},
     });
     expect(() => {
       checkExceptionRules(presetConfig, config.slice(-1));

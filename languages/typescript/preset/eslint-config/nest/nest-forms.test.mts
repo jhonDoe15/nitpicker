@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { policyPart } from '../../test-support/policy-part.mts';
-import { strictSyntaxConfig } from '../test-support/strict-scopes.mts';
+import { strictSyntaxPolicy } from '../test-support/strict-scopes.mts';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 
+const strictSyntaxConfig = await strictSyntaxPolicy();
 const NEST_CLASSES =
   'Classes are only for `Error` subclasses and, with NestJS, `*Exception` subclasses';
 
@@ -93,7 +94,8 @@ describe('NestJS class forms', () => {
   });
 
   it.each(Object.entries(BANNED_FORMS))('bans a %s and names the NestJS forms', (_form, code) => {
-    expect(restricted(code)).toEqual([{ line: 1, message: expect.stringContaining(NEST_CLASSES) }]);
+    expect(linesNaming(code, NEST_CLASSES)).toEqual([1]);
+    expect(restricted(code)).toHaveLength(1);
   });
 
   it('keeps every class out of domain/', () => {

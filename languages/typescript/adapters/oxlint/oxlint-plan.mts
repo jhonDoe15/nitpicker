@@ -57,7 +57,6 @@ function planningFailure(error: unknown): string {
   return incompatiblePackageMessage(error.stack ?? '', { cwd: process.cwd() }) ?? error.message;
 }
 
-/** Plans a lint whose config only ESLint can evaluate, in a process that ends with the plugins it loaded. */
 async function evaluatedPlan({ root, patterns, environment }: LintedFiles): Promise<ConfigPlan> {
   const files = await lintedFiles({ root, environment }, patterns);
   if (files.length === 0) {

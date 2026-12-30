@@ -7,9 +7,10 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { replayEngineFindingsFrom } from '../../../../../shared/engine/engine-findings-file.mts';
 import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import { writeReplay } from '../../eslint-plugin/replay/replay-file.mts';
-import { reactSyntaxConfig } from './test-support/react-policy.mts';
+import { reactSyntaxPolicy } from './test-support/react-policy.mts';
 import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
+const reactSyntaxConfig = await reactSyntaxPolicy();
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-user-event-setup-'));
 
 afterAll(() => {

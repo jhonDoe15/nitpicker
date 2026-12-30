@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { failureMessagesFor } from '../../failure-messages/test-support/harness.mts';
-import { strictSyntaxConfig } from '../test-support/strict-scopes.mts';
+import { strictSyntaxPolicy } from '../test-support/strict-scopes.mts';
 
+const strictSyntaxConfig = await strictSyntaxPolicy();
 const asserted = 'export const value = input as string;';
 const loop = 'export function run(items) { for (const item of items) { use(item); } }';
 const thenChain = 'export function run(task) { return task.then(use); }';

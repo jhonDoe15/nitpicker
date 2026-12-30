@@ -7,7 +7,7 @@ import { shareLintRunState } from '../lint-run-state/lint-run-state.mts';
 import { guardedEntries } from '../../preset/eslint-config/fix-guards/guarded-plugins.mts';
 import { ENGINE_CORE_RULES } from '../../preset/eslint-plugin/engine/engine-requests.mts';
 import { replayedByEngine } from '../../preset/eslint-plugin/replay/engine-replay.mts';
-import { namespacePlugin } from '../../preset/eslint-config/registry/policy-namespaces.mts';
+import { namespacePlugin } from '../../preset/eslint-config/namespaces/policy-namespaces.mts';
 import { preloadLazy } from '../../preset/eslint-config/registry/lazy-rules.mts';
 
 type BridgeRequest = {

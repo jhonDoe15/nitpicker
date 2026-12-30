@@ -4,7 +4,7 @@ import { policyEntries } from '../shipped/policy-entries.mts';
 import { standardsRequest } from '../shipped/policy-request.mts';
 
 const entries = await policyEntries(
-  analyzedProjectRoot(),
+  analyzedProjectRoot(process.env),
   { environment: process.env, folder: import.meta.dirname },
   (_root, environment) => standardsRequest(environment),
 );

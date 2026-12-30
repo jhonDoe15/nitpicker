@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { lintFixture } from '../../../failure-messages/test-support/harness.mts';
-import { reactSyntaxConfig } from '../test-support/react-policy.mts';
+import { reactSyntaxPolicy } from '../test-support/react-policy.mts';
+
+const reactSyntaxConfig = await reactSyntaxPolicy();
 
 function ruleIdsFor(body: string) {
   const code = `import { withTheme } from 'theme';\nexport function Panel() { ${body} }`;

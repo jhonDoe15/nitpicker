@@ -5,8 +5,9 @@ import { TEST_TIMEOUT_CEILING_MS } from '../../../../shared/test-timeouts/resolv
 import { testTimeouts } from '../../adapters/test-runners/test-run.mts';
 import { isTypescriptStrictRule } from '../strict-rules.mts';
 import { policyPart } from '../test-support/policy-part.mts';
-import { strictPresetConfig, strictTestsConfig } from './test-support/strict-scopes.mts';
+import { strictPresetConfig, strictTestsPolicy } from './test-support/strict-scopes.mts';
 
+const strictTestsConfig = await strictTestsPolicy();
 const raisedTimeout = "it('slow', () => {}, 60_000);";
 const loopMessage =
   'for...of is the only loop; iterate the items with for...of, or give each case its own test with it.each.';

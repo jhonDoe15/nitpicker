@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { failureMessagesFor } from '../../languages/typescript/preset/failure-messages/test-support/harness.mts';
-import { strictTestsConfig } from '../../languages/typescript/preset/eslint-config/test-support/strict-scopes.mts';
+import { strictTestsPolicy } from '../../languages/typescript/preset/eslint-config/test-support/strict-scopes.mts';
 import { detectCodeShortcuts } from './code-shortcuts.mts';
 
+const strictTestsConfig = await strictTestsPolicy();
 const testFile = 'test/a.test.ts';
 
 function shortcutsFor(code: string) {

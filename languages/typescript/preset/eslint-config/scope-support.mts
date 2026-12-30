@@ -182,7 +182,7 @@ export function frameworkConventions(
 }
 
 /** The project a lint config is evaluated for. */
-export function analyzedProjectRoot(environment: NodeJS.ProcessEnv = process.env): string {
+export function analyzedProjectRoot(environment: NodeJS.ProcessEnv): string {
   return environment['NITPICKER_DIFF_ESLINT_PROJECT_ROOT'] ?? process.cwd();
 }
 

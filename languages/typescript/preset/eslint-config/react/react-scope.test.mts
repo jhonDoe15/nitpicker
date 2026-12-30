@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ruleNamed } from '../typed/rule-views.mts';
-import { reactPolicy, reactSyntaxConfig } from './test-support/react-policy.mts';
+import { reactPolicy, reactSyntaxPolicy } from './test-support/react-policy.mts';
 import { temporaryProjects } from './test-support/react-projects.mts';
 import { extraAccessibilityRuleNames } from './rules/accessibility/accessibility-rules.mts';
 import {
@@ -19,6 +19,8 @@ import { fileURLToPath } from 'node:url';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { runnerVocabulary } from '../../test-runner/vocabulary/runner-vocabulary.mts';
 import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
+
+const reactSyntaxConfig = await reactSyntaxPolicy();
 
 function rulesOf(
   entry: Linter.Config | undefined,
@@ -158,7 +160,7 @@ describe('the React scope config', () => {
     ]);
   });
 
-  it('allows an error boundary, which React supports only as a class, and flags other classes', async () => {
+  it('allows an error boundary, which React supports only as a class, and flags other classes', () => {
     const rulesFlaggedIn = (body: string) =>
       lintFixture({
         config: reactSyntaxConfig,
@@ -268,7 +270,7 @@ describe('the React scope config', () => {
       'an unrelated helper',
       "import { helper } from './helpers'; fireEvent.click(helper()); screen.getByTestId('a');",
     ],
-  ])('reports nothing in %s that imports no React test module', async (_name, code) => {
+  ])('reports nothing in %s that imports no React test module', (_name, code) => {
     expect(lintFixture({ config: reactSyntaxConfig, filename: 'test/ui/a.test.ts', code })).toEqual(
       [],
     );
@@ -280,7 +282,7 @@ describe('the React scope config', () => {
     ['react-dom', "import { flushSync } from 'react-dom';"],
     ['enzyme', "import { mount } from 'enzyme';"],
     ['react-test-renderer', "import renderer from 'react-test-renderer';"],
-  ])('reports in a test that imports %s', async (_name, importLine) => {
+  ])('reports in a test that imports %s', (_name, importLine) => {
     const rules = lintFixture({
       config: reactSyntaxConfig,
       filename: 'test/ui/a.test.ts',
@@ -301,7 +303,7 @@ describe('the React scope config', () => {
     ['a screen query', "render(<A />); screen.getByRole('button');", 0],
     ['a within query', "render(<A />); within(screen.getByRole('list')).getByRole('listitem');", 0],
     ['an unrelated render result use', 'const { rerender } = render(<A />); rerender(<A />);', 0],
-  ])('prefers screen queries: %s', async (_name, code, count) => {
+  ])('prefers screen queries: %s', (_name, code, count) => {
     const rules = lintFixture({
       config: reactSyntaxConfig,
       filename: 'test/ui/a.test.tsx',
@@ -324,7 +326,7 @@ describe('the React scope config', () => {
       'toMatchSnapshot on asFragment',
       'const { asFragment } = render(<A />); expect(asFragment()).toMatchSnapshot();',
     ],
-  ])('allows a snapshot-only test: %s', async (_name, body) => {
+  ])('allows a snapshot-only test: %s', (_name, body) => {
     expect(
       lintFixture({
         config: reactSyntaxConfig,
@@ -334,7 +336,7 @@ describe('the React scope config', () => {
     ).toEqual([]);
   });
 
-  it('reaches container queries made through a project test-utils wrapper', async () => {
+  it('reaches container queries made through a project test-utils wrapper', () => {
     const rules = lintFixture({
       config: reactSyntaxConfig,
       filename: 'test/ui/a.test.tsx',

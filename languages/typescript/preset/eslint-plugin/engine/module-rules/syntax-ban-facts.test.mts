@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   ruleOptions,
-  strictSyntaxConfig,
+  strictSyntaxPolicy,
 } from '../../../eslint-config/test-support/strict-scopes.mts';
 import { policyPart } from '../../../test-support/policy-part.mts';
 import { runsOnEngine } from '../engine-requests.mts';
 import { knownSelectors, syntaxBanFacts } from './syntax-ban-facts.mts';
 
+const strictSyntaxConfig = await strictSyntaxPolicy();
 const reactSyntaxConfig = await policyPart(['syntax'], {
   manifest: { dependencies: { react: '19.0.0' } },
 });

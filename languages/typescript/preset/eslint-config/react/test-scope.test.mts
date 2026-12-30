@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
-import { reactSyntaxConfig } from './test-support/react-policy.mts';
+import { reactSyntaxPolicy } from './test-support/react-policy.mts';
 import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
+const reactSyntaxConfig = await reactSyntaxPolicy();
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-react-test-scope-'));
 const files = {
   'test/support/render-app.tsx':

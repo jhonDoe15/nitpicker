@@ -42,6 +42,7 @@
       "languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs",
       "languages/typescript/preset/*/report.mts",
       "languages/typescript/preset/defaults/crap.config.mts",
+      "languages/typescript/preset/defaults/eslint.config.mts",
       "languages/typescript/preset/defaults/stryker.config.mts",
       "languages/typescript/preset/eslint-config/policies/coding-standards.config.mts",
       "languages/typescript/preset/eslint-config/policies/errors.config.mts",
@@ -126,7 +127,9 @@
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": [
-        "languages/typescript/preset/eslint-plugin/test-support/engine-cases/answers/engine-answers.mts"
+        "languages/typescript/adapters/oxlint/test-support/engine-stub.mts",
+        "languages/typescript/preset/eslint-plugin/test-support/engine-cases/answers/engine-answers.mts",
+        "languages/typescript/preset/test-support/policy-part.mts"
       ],
       "reason": "Test support: the engine and its settings are found in the environment of the test process, which has no composition root."
     },

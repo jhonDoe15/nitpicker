@@ -11,8 +11,7 @@ const SHIPPED_CONFIG = fileURLToPath(
   checkoutModuleUrl(new URL('../../../../preset/defaults/eslint.config.mjs', import.meta.url)),
 );
 const POLICY_CONFIG = 'NITPICKER_DIFF_ESLINT_POLICY_CONFIG';
-/** What makes a lint config of more than nitpicker's own policy, which only ESLint can evaluate. */
-const ADDITIONS = [
+const ADDITIONS_TO_THE_POLICY = [
   'NITPICKER_DIFF_ESLINT_EXTRA_POLICY_CONFIG',
   'NITPICKER_DIFF_ESLINT_ONLY_RULES',
   PROJECT_LAYER_VARIABLE,
@@ -22,6 +21,6 @@ const ADDITIONS = [
 export function isShippedPolicy(environment: Environment): boolean {
   return (
     checkoutModulePath(path.resolve(environment[POLICY_CONFIG] ?? '')) === SHIPPED_CONFIG &&
-    ADDITIONS.every((name) => (environment[name] ?? '') === '')
+    ADDITIONS_TO_THE_POLICY.every((name) => (environment[name] ?? '') === '')
   );
 }

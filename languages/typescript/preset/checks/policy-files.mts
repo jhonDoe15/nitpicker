@@ -32,7 +32,7 @@ export const POLICY_FILES = [
   'languages/typescript/preset/structure/reuse/reuse-paths.mjs',
   'languages/typescript/preset/eslint-config/strict/strict-declarations.mjs',
   'languages/typescript/preset/eslint-config/strict-tests.mjs',
-  'languages/typescript/preset/eslint-config/registry/policy-namespaces.mjs',
+  'languages/typescript/preset/eslint-config/namespaces/policy-namespaces.mjs',
   'languages/typescript/preset/eslint-config/scope-support.mjs',
   'languages/typescript/preset/eslint-config/shipped/engine-question.mjs',
   'languages/typescript/preset/eslint-config/shipped/policy-entries.mjs',

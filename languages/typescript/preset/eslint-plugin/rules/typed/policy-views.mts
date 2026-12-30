@@ -1,5 +1,3 @@
-import type { ProjectLibraries } from '../../../libraries/typed/library-types.mts';
-
 export type PluginLayout = {
   readonly extensions: readonly string[];
   readonly sourceGlobs: readonly string[];
@@ -19,5 +17,3 @@ export type PluginLayout = {
   readonly sourceRootOf: (file: string) => string | undefined;
   readonly sourcePathOf: (file: string) => string | undefined;
 };
-
-export type LibraryChoices = ProjectLibraries | undefined;

@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from '../../test-support/rule-tester.mts';
 import { lintFixture } from '../../../failure-messages/test-support/harness.mts';
-import { strictDomainConfig } from '../../../eslint-config/test-support/strict-scopes.mts';
+import { strictDomainPolicy } from '../../../eslint-config/test-support/strict-scopes.mts';
 
+const strictDomainConfig = await strictDomainPolicy();
 const tester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
 });

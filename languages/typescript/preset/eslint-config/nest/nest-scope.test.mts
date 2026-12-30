@@ -143,16 +143,17 @@ describe('NestJS scope', () => {
 describe('the preset config with NestJS', () => {
   const ADAPTER = 'src/main/features/cats/adapters/cats.ts';
 
-  function classMessages(rules: unknown) {
+  function nestClassMessages(rules: unknown) {
     return listOf(fieldOf(rules, 'no-restricted-syntax'))
       .slice(1)
-      .map((entry) => textOf(fieldOf(entry, 'message')));
+      .map((entry) => textOf(fieldOf(entry, 'message')))
+      .filter((message) => message.startsWith(NEST_CLASSES));
   }
 
   it('turns on the NestJS forms and the empty decorated class', async () => {
     const rules = await presetRulesFor(NEST, ADAPTER);
 
-    expect(classMessages(rules)).toContainEqual(expect.stringContaining(NEST_CLASSES));
+    expect(nestClassMessages(rules)).toHaveLength(1);
     expect(fieldOf(rules, '@typescript-eslint/no-extraneous-class')).toEqual([
       2,
       { allowWithDecorator: true },
@@ -162,7 +163,7 @@ describe('the preset config with NestJS', () => {
   it('keeps them off without NestJS', async () => {
     const rules = await presetRulesFor({ dependencies: { express: '^5.0.0' } }, ADAPTER);
 
-    expect(classMessages(rules)).not.toContainEqual(expect.stringContaining(NEST_CLASSES));
+    expect(nestClassMessages(rules)).toEqual([]);
     expect(fieldOf(rules, '@typescript-eslint/no-extraneous-class')).toEqual([2]);
   });
 });
