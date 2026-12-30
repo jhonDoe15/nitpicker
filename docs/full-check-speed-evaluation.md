@@ -52,6 +52,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Let oxfmt settle scripts and give Prettier only what may differ                                              | Prettier files 111 to 46                                                                                       |
 | Correct the memory estimates that decide which checks may overlap                                            | checks run side by side instead of one after another                                                           |
 | Start the lint engine before its questions are known                                                         | it opens the project while the plan is still being made                                                        |
+| Build the rule reference's ESLint inventory in one child process                                             | a cold build 11 to 7 CPU s, same files; wall time unchanged; fresh clones and CI only                          |
 
 ## What did not work or was dropped
 
@@ -120,7 +121,6 @@ and languages, not only this repository.
 | Git         | The cheap file listing also for diffs and runs of many packages                 | guess                                                                                                |
 | Node        | Share a host between the 14 Node processes                                      | not split up yet                                                                                     |
 | End of run  | Start the search for loaded packages and Knip earlier                           | both run alone at the end                                                                            |
-| Fresh clone | Build the rule reference in one process instead of five                         | 47 G, about 20 CPU s, counted. Clones and CI only, the package ships it                              |
 | Rust        | `no-unused-public-item` reads every file once per root                          | read in the code                                                                                     |
 | Python      | The rule script stays at three worker processes on any machine                  | read in the code                                                                                     |
 | Structure   | One pass over the files for Rust, as TypeScript has now                         | about six calls parse the same files; the first three cost 31, 50 and 84 G on 864,000 lines, counted |

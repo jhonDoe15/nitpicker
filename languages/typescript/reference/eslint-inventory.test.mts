@@ -44,6 +44,15 @@ describe('the built ESLint inventory of the rule reference', () => {
     },
   );
 
+  it('turns the React rules on for the React variants only', () => {
+    const inventory = readEslintInventory();
+    expect(
+      Object.keys(ESLINT_VARIANTS).filter((variant) =>
+        Object.keys(inventory[variant] ?? {}).some((rule) => rule.startsWith('react-x/')),
+      ),
+    ).toEqual(['typescript-react', 'javascript-react']);
+  });
+
   it('has an inventory for each variant and nothing else', () => {
     expect(Object.keys(readEslintInventory())).toEqual(Object.keys(ESLINT_VARIANTS));
   });
