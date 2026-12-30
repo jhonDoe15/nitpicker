@@ -7,6 +7,7 @@ mod effects;
 pub mod facts;
 mod flow;
 pub mod helpers;
+mod places;
 pub mod scan;
 
 use crate::typescript::rules::Context;
@@ -201,7 +202,7 @@ impl<'s> Scan<'s, '_> {
                 Check::Condition(condition, facts) => {
                     let facts = joined(initial, &facts);
                     self.check_chain(condition, &facts);
-                    for site in flow::sites::coercion_sites(condition) {
+                    for site in flow::sites::coercion_sites(self.places(), condition) {
                         self.check_coercion(&site, &facts);
                     }
                 }
@@ -210,7 +211,7 @@ impl<'s> Scan<'s, '_> {
                     for site in self.sites_in(expression) {
                         self.check_chain(site.node, &joined(&facts, &site.extra));
                     }
-                    for site in flow::sites::coercion_sites(expression) {
+                    for site in flow::sites::coercion_sites(self.places(), expression) {
                         self.check_coercion(&site, &facts);
                     }
                 }
@@ -240,10 +241,13 @@ pub fn check(context: &mut Context) {
         return;
     }
     let scan = Scan::new(view, scopes, context.semantic, context.file, Some(types));
+    if scan.places().is_empty() {
+        return;
+    }
     for node in view.nodes() {
         if node.is("Program") {
             scan.analyze(node.nodes("body"), &[]);
-        } else if is_function(node) {
+        } else if is_function(node) && scan.places().any_in(node) {
             scan.analyze_function(node);
         }
         if types.borrow().refused.is_some() {

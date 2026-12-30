@@ -2,6 +2,7 @@
 //! the facts each function captures where it is created.
 use super::effects::Effects;
 use super::facts::{Condition, Fact};
+use super::places::Places;
 use crate::typescript::ParsedFile;
 use crate::typescript::rules::logic_terms::ValueModel;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in_value};
@@ -12,10 +13,10 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::{symbol_flags, type_flags};
 use oxc_semantic::Semantic;
-use std::borrow::Cow;
-use std::cell::RefCell;
-use std::cell::OnceCell;
 use rustc_hash::{FxHashMap, FxHashSet};
+use std::borrow::Cow;
+use std::cell::OnceCell;
+use std::cell::RefCell;
 use std::rc::Rc;
 
 pub struct Scan<'s, 'a> {
@@ -31,6 +32,7 @@ pub struct Scan<'s, 'a> {
     pub effects: RefCell<FxHashMap<u32, Rc<Effects>>>,
     pub captured: RefCell<FxHashMap<u32, Vec<Fact>>>,
     pub no_effects: Rc<Effects>,
+    places: OnceCell<Places>,
     /// What each condition reads as, by node.
     pub conditions: RefCell<FxHashMap<u32, Rc<Condition>>>,
     plain: OnceCell<FxHashSet<u32>>,
@@ -92,11 +94,17 @@ impl<'s, 'a> Scan<'s, 'a> {
             effects: RefCell::new(FxHashMap::default()),
             captured: RefCell::new(FxHashMap::default()),
             no_effects: Rc::default(),
+            places: OnceCell::new(),
             conditions: RefCell::default(),
             plain: OnceCell::new(),
             found: RefCell::new(Vec::new()),
             reported: RefCell::new(FxHashSet::default()),
         }
+    }
+
+    /// Where the file has something to decide.
+    pub fn places(&self) -> &Places {
+        self.places.get_or_init(|| Places::of(self.view))
     }
 
     pub fn text(&self, node: Node) -> &'s str {

@@ -326,6 +326,12 @@ impl<'v> Node<'v> {
             .filter(|node| !node.kind().is_empty())
     }
 
+    /// Whether the node or a node inside it is one of `places`, the numbers of nodes in order.
+    pub fn spans_one_of(&self, places: &[u32]) -> bool {
+        let from = places.partition_point(|place| *place < self.index);
+        places.get(from).is_some_and(|place| *place < self.data().last)
+    }
+
     /// `nameOf` of the ESLint helpers: the `name` of any node that has one as a string.
     #[inline]
     pub fn name(&self) -> Option<Cow<'v, str>> {
