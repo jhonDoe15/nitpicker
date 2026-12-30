@@ -146,6 +146,11 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   `JAVA_TOOL_OPTIONS` to restore all tiers. Full runs add no flag. A reused daemon keeps its
   original compiler settings, even for later builds outside nitpicker. Run `./gradlew --stop`
   before switching if you need the new setting to take effect immediately.
+- **Tests of the build logic.** Gradle builds `buildSrc` and the included builds before it configures the
+  first project, and a build whose `buildSrc` jar depends on `check` runs their tests there. A `--quick`
+  run turns the `Test` tasks of these nested builds off, as it does the project's own tests; a full run
+  keeps them. A nested build does not get the run's `-P` properties, so the init script reads
+  `nitpicker.quick` from the root build.
 - **Gradle task state.** In a temporary checkout nitpicker's own tasks and the Checkstyle tasks do
   not track state: the checkout is new on every run, so Gradle would fingerprint their inputs,
   keep the file records in the daemon's memory and never read them again. Compilation and the

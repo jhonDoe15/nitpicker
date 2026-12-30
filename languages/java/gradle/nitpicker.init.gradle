@@ -645,8 +645,17 @@ def compilerOf = { compile ->
     ]
 }
 
+def rootBuild = gradle
+while (rootBuild.parent != null) {
+    rootBuild = rootBuild.parent
+}
+def quickRootRun = rootBuild.startParameter.projectProperties['nitpicker.quick'] == 'true'
+
 allprojects {
     if (gradle.parent != null) {
+        if (quickRootRun) {
+            tasks.withType(Test).configureEach { enabled = false }
+        }
         return
     }
     configurations.matching { it.name.startsWith('nitpicker') || it.name in ['jacocoAgent', 'jacocoAnt'] }
