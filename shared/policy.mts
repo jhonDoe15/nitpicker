@@ -81,7 +81,10 @@ export const RULE_IDS = {
 export const FUNCTION_STRUCTURE_LIMITS = {
   lines: { limit: LIMITS.functions.lines.limit, ruleId: RULE_IDS.functionLines },
   statements: { limit: LIMITS.functions.statements.limit, ruleId: RULE_IDS.functionStatements },
-  maxControlNesting: { limit: LIMITS.functions.maxControlNesting.limit, ruleId: RULE_IDS.functionControlNesting },
+  maxControlNesting: {
+    limit: LIMITS.functions.maxControlNesting.limit,
+    ruleId: RULE_IDS.functionControlNesting,
+  },
   parameters: { limit: LIMITS.functions.parameters.limit, ruleId: RULE_IDS.functionParameters },
   complexity: { limit: LIMITS.functions.complexity.limit, ruleId: RULE_IDS.functionComplexity },
 };
