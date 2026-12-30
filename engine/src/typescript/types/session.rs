@@ -5,7 +5,7 @@ mod signatures;
 use super::ahead::likely_nodes;
 use super::compiler;
 use super::direct::{Answer, Made};
-use super::forgotten::is_forgotten;
+use super::forgotten::is_harmless;
 use super::kept_types::Kept;
 use super::nodes::{NodeTable, parse_handle};
 use super::server::{Project, Server, Symbol, Type};
@@ -131,7 +131,7 @@ fn load(server: &mut Server, tsconfig: &str) -> Result<(Project, String, Vec<Str
     let problems = server.raw(&project, "getConfigFileParsingDiagnostics", serde_json::json!({}))?;
     let is_real = |problem: &&serde_json::Value| {
         let text = problem["text"].as_str().unwrap_or_default();
-        !is_forgotten(problem["code"].as_i64().unwrap_or_default(), text, &written_at(problem))
+        !is_harmless(problem["code"].as_i64().unwrap_or_default(), text, &written_at(problem))
     };
     if let Some(first) = problems.as_array().and_then(|problems| problems.iter().find(is_real)) {
         return Err(format!(

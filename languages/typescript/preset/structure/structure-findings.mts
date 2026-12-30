@@ -7,13 +7,12 @@ import {
 import { scriptChecks } from '../../../../shared/engine-checks/project-checks/script-checks.mts';
 import { serverActionCheck } from '../../../../shared/engine-checks/project-checks/server-actions/server-actions.mts';
 import { statedValueCheck } from '../../../../shared/engine-checks/stated-values/stated-values.mts';
-import { structureEngine } from '../../../../shared/engine/engine-files.mts';
+import { noteNoEngine, structureEngine } from '../../../../shared/engine/engine-files.mts';
 import { NOT_FOUND } from '../../../../shared/engine/engine-run.mts';
 import type { EngineQuestion } from '../../../../shared/engine/model/engine-answers.mts';
 import type { NoticeStep } from '../../../../shared/engine/notices/engine-notices.mts';
 import {
   noteFailedEngine,
-  noteMissingEngine,
 } from '../../../../shared/engine/notices/notice-scope.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { withFrozenProject } from '../../../../shared/project-files/scope/frozen-checks.mts';
@@ -60,7 +59,7 @@ function switchedCheck(environment: Environment, check: StructureCheck): Project
     return {
       questions: [],
       findings: () => {
-        noteMissingEngine(check.step, engine.missing);
+        noteNoEngine(check.step, engine);
         return [];
       },
     };
