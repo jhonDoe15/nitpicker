@@ -85,6 +85,19 @@ fn a_script_with_a_template_in_another_language_is_not_settled() {
 }
 
 #[test]
+fn a_text_that_only_mentions_another_language_is_settled() {
+    let files = [
+        ("java.ts", "const a = `@Component\nclass A {}`;\n"),
+        ("markup.ts", "const a = `<style>a{}</style>`;\n"),
+        ("tag.ts", "const a = 'css`a{}`';\nconst b = `/* HTML */`;\n"),
+        ("style.tsx", "const a = <p style={{ color: `red` }} />;\n"),
+        ("call.ts", "const a = html(`<a   b></a>`);\n"),
+    ];
+    let names: Vec<&str> = files.iter().map(|(name, _)| *name).collect();
+    assert_eq!(settled("mentions", &files, OPTIONS), names);
+}
+
+#[test]
 fn no_script_is_settled_with_options_the_formatter_does_not_have() {
     let files = [("plain.ts", "const a = 1;\n")];
     let auto = OPTIONS.replace("\"lf\"", "\"auto\"");

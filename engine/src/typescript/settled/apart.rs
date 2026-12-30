@@ -42,6 +42,11 @@ fn joins_within(lines: &[&str], start: usize, width: usize) -> bool {
     !has_long_last && joined <= width + "| ".len() + 1
 }
 
+/// Whether the text holds a part that every match of `OTHER_FORM` has; most texts hold none.
+fn may_have_other_form(text: &str) -> bool {
+    ["(infer ", "> extends ", "&\n"].iter().any(|part| text.contains(part))
+}
+
 fn has_short_union(text: &str, width: usize) -> bool {
     if !text.contains("| ") {
         return false;
@@ -74,6 +79,6 @@ fn is_word(character: char) -> bool {
 pub fn is_printed_apart(file: &str, text: &str, width: usize) -> bool {
     text.contains(OWN_DIRECTIVE)
         || has_short_union(text, width)
-        || OTHER_FORM.is_match(text)
+        || may_have_other_form(text) && OTHER_FORM.is_match(text)
         || (file.ends_with("sx") || file.ends_with("js")) && has_inner_markup(text)
 }
