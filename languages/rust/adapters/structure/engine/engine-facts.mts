@@ -81,13 +81,12 @@ export function engineFunctions(
   return answered.map(functionOf);
 }
 
-function inTestFunction(
+function testFunctionsByFile(
   functions: readonly RustFunction[],
-  file: string,
-  { start, end }: FactUnit,
-): boolean {
-  return functions.some(
-    (found) => found.test && found.file === file && found.start <= start && end <= found.end,
+): ReadonlyMap<string, readonly RustFunction[]> {
+  return Map.groupBy(
+    functions.filter((found) => found.test),
+    (found) => found.file,
   );
 }
 
@@ -109,6 +108,7 @@ export function engineUnits(
 ): FactUnit[] | undefined {
   const files = listedFiles(context, sources);
   const bySource = new Map(sources.map((source) => [source.path, source]));
+  const tests = testFunctionsByFile(functions);
   const answered = engineStepOutput(
     'rust-reuse',
     { files, environment: context.environment, step: STEP },
@@ -119,10 +119,15 @@ export function engineUnits(
   }
   return answered.flatMap(({ path: file = '', nearDuplicateUnits = [] }) => {
     const source = bySource.get(file);
+    const inTests = tests.get(file) ?? [];
     return source === undefined
       ? []
       : nearDuplicateUnits.filter(
-          (unit) => !(isTestLine(source, unit.start) || inTestFunction(functions, file, unit)),
+          ({ start, end }) =>
+            !(
+              isTestLine(source, start) ||
+              inTests.some((found) => found.start <= start && end <= found.end)
+            ),
         );
   });
 }
