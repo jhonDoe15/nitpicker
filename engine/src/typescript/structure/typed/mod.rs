@@ -1,5 +1,6 @@
 //! The checks that need the compiler's types: props and options nobody uses, and the design rules. This side works out
 //! which files belong to the project's program and what each of them is, has the compiler answer, and judges.
+mod checkable;
 mod config;
 mod model;
 mod program;
@@ -84,12 +85,15 @@ fn module(file: &str) -> Module {
     }
 }
 
+fn has_components(project: &Project) -> bool {
+    !project.layout.javascript && uses_react(project.policy.at(&["react", "enabled"]), &Packages::of(&project.root))
+}
+
 impl Plan<'_> {
     fn asked(&self, files: &Files, framework_defaults: &[String], published: bool) -> Result<Asked, String> {
         let project = self.places.project();
         let config = &self.program.config;
-        let react = !project.layout.javascript
-            && uses_react(project.policy.at(&["react", "enabled"]), &Packages::of(&project.root));
+        let react = has_components(project);
         let prefix = |pattern: &String| pattern.strip_suffix('*').unwrap_or(pattern).to_string();
         Ok(Asked {
             config: config.text(&self.places.root, &self.program.root_names),
@@ -206,9 +210,11 @@ pub fn rows(project: &Project, exceptions: &Exceptions) -> Result<Judged, String
     };
     Ok(judged.unwrap_or_else(|problem| {
         let mut failed = Judged::default();
-        for rule in [UNUSED_API, DESIGN] {
-            failed.add(rule, Err(problem.clone()));
+        let files: Vec<&str> = project.files.iter().map(String::as_str).collect();
+        if checkable::any(project, &files, has_components(project)) {
+            failed.add(UNUSED_API, Err(problem.clone()));
         }
+        failed.add(DESIGN, Err(problem));
         failed
     }))
 }

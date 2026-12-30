@@ -24,7 +24,7 @@ mod targets;
 mod uses;
 
 use crate::typescript::typed::sources::is_declaration_file;
-use crate::typescript::types::nodes::{NodeTable, parse_handle};
+use crate::typescript::types::nodes::{NodeTable, ROOT, parse_handle};
 use crate::typescript::types::session::Session;
 use regex::Regex;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -46,6 +46,18 @@ pub struct FileInput {
 pub struct Input {
     pub react: bool,
     pub files: HashMap<String, FileInput>,
+}
+
+/// Whether the file declares a component with props or a function with options, as its tree alone tells.
+pub fn is_checkable(table: &NodeTable, file: &str, react: bool) -> bool {
+    syntax::candidates_of(table, ROOT).iter().any(|candidate| {
+        let parameters = table.listed(candidate.function, "parameters");
+        if syntax::is_component_candidate(&candidate.name, file, react) {
+            return !parameters.is_empty();
+        }
+        let is_options = |parameter: &u32| syntax::is_options_parameter(table, *parameter);
+        parameters.iter().any(is_options)
+    })
 }
 
 #[derive(Serialize, Clone, Debug)]
