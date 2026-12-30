@@ -150,7 +150,10 @@ impl Asked {
         };
         let missing = || args::fail("typescript-lint: --files is required");
         let list = self.list.as_deref().unwrap_or_else(missing);
-        args::lines(list).into_iter().map(listed).collect()
+        let mut files: Vec<_> = args::lines(list).into_iter().map(listed).collect();
+        typescript::lint_facts::answer(&mut files)
+            .unwrap_or_else(|problem| args::fail(&format!("typescript-lint: {problem}")));
+        files
     }
 
     /// Stops when `--rules` names no rule or one nobody knows.

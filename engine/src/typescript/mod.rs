@@ -14,6 +14,7 @@ pub mod js_regex;
 pub mod knip;
 pub mod lines;
 pub mod lint_config;
+pub mod lint_facts;
 pub mod lint_policy;
 pub mod lossy_json;
 pub mod minimatch;

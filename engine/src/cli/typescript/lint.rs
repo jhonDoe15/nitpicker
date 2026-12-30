@@ -14,7 +14,8 @@ use std::time::Instant;
 /// `typescript-lint --files <list> [--settings <list>] [--rules <a,b>] [--out <file>]
 /// [--testing-library-utils-module <suffix>] [--compiler <tsc of TypeScript 7> --project <tsconfig.json> [--server <address>] [--typed-sessions <n>] [--type-check <job> --type-check-out <file>]]`: each line
 /// of the list is the path to read, the path to report and `key=value` settings for that file, tabs between them; a
-/// setting `<rule>.<fact>=<answer>` is a fact the caller worked out for that rule and file from its options. A setting
+/// setting `<rule>.<fact>=<answer>` is a fact the caller worked out for that rule and file from its options, and with
+/// `project=<file>` the engine works out the facts of each `facts:<rule>=<options>` itself. A setting
 /// many files share is written once, as a line of the `--settings` file, and `#<n>` stands for line n, from 0. The
 /// setting `rules=<a,b>` names the rules of the call that are on for the file; without it all of them are. The
 /// module suffix is `test-utils` unless given, and empty for none; `testing-library/utils-module=<suffix>` sets it for

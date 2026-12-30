@@ -96,7 +96,13 @@
   34,
   "name comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   4,
-  67
+  67,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "src/no-wasted-collection-step/missed.ts",

@@ -24,25 +24,11 @@ function factsOf(rule: string, filename: string, options: readonly unknown[] = [
 }
 
 describe('facts of the test rules on the engine', () => {
-  it('marks a file under a test root integration folder as an integration test', () => {
-    expect(
-      factsOf(
-        'integration-test-uses-approved-harness',
-        'C:\\project\\test\\integration\\a.test.ts',
-      ),
-    ).toEqual({
-      integration: 'true',
-      'approved-functions': 'null',
-      'approved-subprocesses': 'null',
-    });
-  });
-
   it('passes the approved harness names on', () => {
     const facts = factsOf('integration-test-uses-approved-harness', '/project/src/a.test.ts', [
       { approvedFunctions: ['boot'], approvedSubprocesses: [] },
     ]);
     expect(facts).toEqual({
-      integration: 'false',
       'approved-functions': '["boot"]',
       'approved-subprocesses': '[]',
     });
@@ -54,7 +40,6 @@ describe('facts of the test rules on the engine', () => {
     ).toEqual({
       'wait-on-condition': 'an awaited event or promise, or mock.timers.tick',
       'advance-fake-time': 'mock.timers.tick',
-      fixture: 'false',
     });
   });
 
@@ -83,17 +68,6 @@ describe('facts of the test rules on the engine', () => {
     });
   });
 
-  it('tells a file the runner collects from one it does not', () => {
-    expect(factsOf('no-uncollected-tests', '/project/test/a.test.ts')).toEqual({
-      'collect-it': 'Rename it `*.test.ts` (or `*.spec.ts`).',
-      collected: 'true',
-    });
-    expect(factsOf('no-uncollected-tests', '/project/test/helpers/a.ts')).toEqual({
-      'collect-it': 'Rename it `*.test.ts` (or `*.spec.ts`).',
-      collected: 'false',
-    });
-  });
-
   it('keeps only production modules as mocked subjects and setup imports', () => {
     const subject = conditionOf('no-mocking-subject-under-test', 'production-subject');
     expect(subject('../src/orders', 'C:\\project\\test\\a.test.ts')).toBe(true);
@@ -115,30 +89,6 @@ describe('facts of the test rules on the engine', () => {
     expect(inTests('src/a.test.ts', '/project/src/a.test.ts')).toBe(true);
     expect(inTests('src/library.ts', '/project/src/a.test.ts')).toBe(false);
     expect(inTests('../shared/test/checks.ts', '/project/src/a.test.ts')).toBe(false);
-  });
-
-  it.each(['bounded-container-teardown', 'container-pause-requires-finally-unpause'])(
-    'skips the container teardown fixture module for %s',
-    (rule) => {
-      expect(factsOf(rule, '/project/test/fixtures/container-teardown.ts')).toEqual({
-        fixture: 'true',
-      });
-      expect(factsOf(rule, '/project/test/a.test.ts')).toEqual({ fixture: 'false' });
-    },
-  );
-
-  it('resolves the timeout ceilings of the test project for the file', () => {
-    expect(factsOf('no-raised-test-timeout', '/project/test/a.test.ts')).toEqual({
-      'test-ceiling': '10000',
-      'hook-ceiling': '10000',
-    });
-    expect(factsOf('no-raised-test-timeout', '/project/test/a.e2e.test.ts')).toEqual({
-      'test-ceiling': '180000',
-      'hook-ceiling': '300000',
-    });
-    expect(factsOf('require-test-process-timeout', '/project/test/a.e2e.test.ts')).toEqual({
-      timeout: '10000',
-    });
   });
 
   it('passes the stub options of fake-timers-require-restore on', () => {
@@ -167,9 +117,8 @@ describe('facts of the test rules on the engine', () => {
     expect(listed).toEqual(expected);
   });
 
-  it('gives the facts of the DOM environment rule for a runnable test file only', () => {
+  it('gives the DOM environment rule the environment of the tests', () => {
     const rule = 'no-unused-dom-environment';
-    expect(factsOf(rule, '/project/src/a.ts')).toEqual({ runnable: 'false' });
     expect(
       factsOf(rule, '/project/test/a.test.ts', [
         {
@@ -180,7 +129,6 @@ describe('facts of the test rules on the engine', () => {
         },
       ]),
     ).toEqual({
-      runnable: 'true',
       runner: 'mocha',
       environment: 'jsdom',
       'global-dom': 'x/y',

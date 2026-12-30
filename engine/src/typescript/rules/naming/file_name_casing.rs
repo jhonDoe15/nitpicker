@@ -8,6 +8,8 @@ use std::sync::LazyLock;
 
 const RULE: &str = "file-name-casing";
 const PIN_EXAMPLE: &str = r#""conventions": { "typescript.fileNames": "camelCase" }"#;
+/// In the order that a tie is looked at.
+pub const CASINGS: [&str; 3] = ["kebab-case", "camelCase", "snake_case"];
 const RESERVED_BASES: [&str; 5] = [
     "not-found",
     "global-error",
@@ -52,16 +54,17 @@ fn exports_name(text: &str, name: &str) -> bool {
         .any(|pattern| Regex::new(pattern).is_ok_and(|pattern| pattern.is_match(&code)))
 }
 
-fn is_hook_file(base: &str, text: &str) -> bool {
+fn is_hook_file(base: &str, text: Option<&str>) -> bool {
     let mut characters = base.strip_prefix("use").unwrap_or("").chars();
     characters
         .next()
         .is_some_and(|character| character.is_ascii_uppercase())
         && base.starts_with("use")
-        && exports_name(text, base)
+        && text.is_none_or(|text| exports_name(text, base))
 }
 
-fn is_exempt(file: &str, text: &str) -> bool {
+/// Without the file's text, a name like that of a hook is taken for one.
+fn is_exempt(file: &str, text: Option<&str>) -> bool {
     if GENERATED_NAME.is_match(file) || FIXTURE_PATH.is_match(file) {
         return true;
     }
@@ -90,6 +93,16 @@ fn fits(base: &str, casing: &str) -> bool {
     }
 }
 
+/// The casing that the name of a file speaks for: the one it fits, when it fits no other.
+pub fn vote(name: &str) -> Option<&'static str> {
+    if is_exempt(name, None) {
+        return None;
+    }
+    let base = name.split('.').next().unwrap_or("");
+    let mut fitting = CASINGS.into_iter().filter(|casing| fits(base, casing));
+    fitting.next().filter(|_| fitting.next().is_none())
+}
+
 pub fn check(context: &mut Context) {
     let setting = |key: &str| context.setting(&format!("{RULE}.{key}")).map(str::to_string);
     if setting("generated").as_deref() == Some("true") {
@@ -100,7 +113,7 @@ pub fn check(context: &mut Context) {
     let file = project_parts(context.display()).join("/").replace('\\', "/");
     let name = file.rsplit('/').next().unwrap_or("").to_string();
     let base = name.split('.').next().unwrap_or("");
-    if is_exempt(&file, context.file.text) || fits(base, &casing) {
+    if is_exempt(&file, Some(context.file.text)) || fits(base, &casing) {
         return;
     }
     let message = if folder {

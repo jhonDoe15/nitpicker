@@ -73,7 +73,6 @@ impl Judged {
 /// The project as the checks see it, before the compiler has said anything.
 struct Plan<'p> {
     places: &'p Places<'p>,
-    workspace: &'p Workspace,
     sources: Sources,
     program: Program,
 }
@@ -148,7 +147,6 @@ fn judged(project: &Project, given: &Given, exceptions: &Exceptions, repository:
     let program = Program::of(&places, &workspace, &sources, given)?;
     let plan = Plan {
         places: &places,
-        workspace: &workspace,
         sources,
         program,
     };

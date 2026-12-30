@@ -1,5 +1,5 @@
-import { isInRootFolder } from '../../../layout/source-root/root-paths.mts';
-import { vocabularyOf } from '../../rules/runner-apis/runner-option.mts';
+import { parseJson, textsOf } from '../../../../../../shared/values/readers.mts';
+import { runnerOf, vocabularyOf } from '../../rules/runner-apis/runner-option.mts';
 import { readLayout } from '../../../head-policy.mts';
 import path from 'node:path';
 import { isCollected } from '../../test-isolation/no-uncollected-tests.mts';
@@ -7,10 +7,9 @@ import { startsTestCall } from '../../test-isolation/top-level-test-call.mts';
 import { loadsProductionModule } from '../../test-isolation/production-source.mts';
 import type { RunnerVocabulary } from '../../../test-runner/typed/vocabulary-types.mts';
 import { kebab } from '../fact-builders.mts';
-import { TIMEOUT_ENGINE_RULES } from './timeout-facts.mts';
 import { isOutsideTests } from '../../test-assertions/dropped-callback/declaration-paths.mts';
 import type { EngineRule, GroupSettings } from '../typed/rule-facts.mts';
-import { domEnvironmentConditions, domEnvironmentFacts } from './dom-environment-facts.mts';
+import { domEnvironmentConditions, domEnvironmentSettings } from './dom-environment-facts.mts';
 
 function isProductionModule(filename: string, source: string): boolean {
   if (!source.startsWith('.')) {
@@ -32,17 +31,9 @@ function optionJson(options: readonly unknown[], name: string): string {
   return JSON.stringify(Reflect.get(Object(options[0]), name) ?? null);
 }
 
-function isIntegrationTest(filename: string, cwd: string): boolean {
-  return isInRootFolder(filename, { roots: readLayout().testRoots, folder: 'integration', cwd });
-}
-
-function containerFixtureFact(filename: string): Record<string, string> {
-  return { fixture: String(readLayout().isTestFixture(filename, 'container-teardown.ts')) };
-}
-
 export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
-  ['bounded-container-teardown', { facts: containerFixtureFact }],
-  ['container-pause-requires-finally-unpause', { facts: containerFixtureFact }],
+  ['bounded-container-teardown', { asks: true }],
+  ['container-pause-requires-finally-unpause', { asks: true }],
   ['hermetic-git-in-tests', {}],
   [
     'integration-test-uses-approved-harness',
@@ -51,9 +42,7 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
         'approved-functions': optionJson(options, 'approvedFunctions'),
         'approved-subprocesses': optionJson(options, 'approvedSubprocesses'),
       }),
-      facts: (filename, _options, { root }) => ({
-        integration: String(isIntegrationTest(filename, root)),
-      }),
+      asks: true,
     },
   ],
   [
@@ -76,7 +65,7 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
     'no-fixed-sleep-synchronization',
     {
       settings: runnerWords('waitOnCondition', 'advanceFakeTime'),
-      facts: (filename) => ({ fixture: String(readLayout().isTestFixture(filename)) }),
+      asks: true,
     },
   ],
   ['no-listing-order-in-assertions', {}],
@@ -134,17 +123,24 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   [
     'no-uncollected-tests',
     {
-      settings: runnerWords('collectIt'),
-      facts: (filename, options, project) => ({
-        collected: String(isCollected({ options, filename, cwd: project.root }, startsTestCall)),
+      asks: true,
+      settings: (options, project) => ({
+        ...runnerWords('collectIt')(options, project),
+        runner: JSON.stringify([runnerOf({ options }), project.root]),
       }),
+      conditions: {
+        'not-collected': (value, filename) => {
+          const [runner = '', cwd = ''] = textsOf(parseJson(value));
+          return !isCollected({ options: [{ runner }], filename, cwd }, startsTestCall);
+        },
+      },
     },
   ],
   ['no-uninjectable-delay', {}],
   ['no-unpinned-assertion', {}],
   [
     'no-unused-dom-environment',
-    { facts: domEnvironmentFacts, conditions: domEnvironmentConditions },
+    { asks: true, settings: domEnvironmentSettings, conditions: domEnvironmentConditions },
   ],
   ['no-wall-clock-bound-in-tests', {}],
   ['no-weak-assertion', {}],
@@ -157,5 +153,6 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
     },
   ],
   ['test-tsconfig-pins-lib-and-types', {}],
-  ...TIMEOUT_ENGINE_RULES,
+  ['no-raised-test-timeout', { asks: true }],
+  ['require-test-process-timeout', { asks: true }],
 ];

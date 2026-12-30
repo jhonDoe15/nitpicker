@@ -1,20 +1,11 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
+import { describe, expect, it } from 'vitest';
 import { isIntegrationTest } from '../../../adapters/slow-tests/integration-tests.mts';
 import { resolveLayoutFor } from '../../layout.mts';
 import { layoutKnipProductionConfig } from '../../unused-api/test-only/production-config.mts';
-import { TEST_ENGINE_RULES } from '../../eslint-plugin/engine/test-rules/test-rule-facts.mts';
 import { isInRootFolder } from './root-paths.mts';
 
 const layout = resolveLayoutFor({ layout: { sourceRoots: ['.'], testRoots: ['.'] } });
 const CWD = '/repo/test';
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
 
 describe('a project that is a test root as a whole', () => {
   it('finds a folder of the root from the project folder only', () => {
@@ -29,19 +20,6 @@ describe('a project that is a test root as a whole', () => {
       inFolder('/repo/test/integration/a.ts', ['test']),
       inFolder(`${CWD}/unit/a.ts`, ['test']),
     ]).toEqual([true, true, false, false, true, false]);
-  });
-
-  it('finds its integration tests from the project the engine names, not from where it runs', () => {
-    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-test-root-'));
-    const policy = path.join(folder, 'policy.json');
-    writeFileSync(policy, JSON.stringify({ layout: { sourceRoots: ['.'], testRoots: ['.'] } }));
-    vi.stubEnv(HEAD_POLICY_ENV, policy);
-    const facts = new Map(TEST_ENGINE_RULES).get('integration-test-uses-approved-harness')?.facts;
-
-    const found = facts?.(`${CWD}/integration/a.test.ts`, [], { root: CWD, environment: {} });
-    rmSync(folder, { recursive: true });
-
-    expect(found?.['integration']).toBe('true');
   });
 
   it('counts its integration folder as integration tests', () => {

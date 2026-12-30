@@ -156,7 +156,13 @@
   1,
   "This file defines tests but the test runner does not collect it, so they never run. Rename it `*.test.ts` (or `*.spec.ts`). An exception fits only when another test file runs it on purpose.",
   3,
-  22
+  22,
+  [
+   [
+    "not-collected",
+    ""
+   ]
+  ]
  ],
  [
   "no-uncollected-tests/02.ts",
@@ -165,7 +171,13 @@
   1,
   "This file defines tests but the test runner does not collect it, so they never run. Rename it `*.test.ts` (or `*.spec.ts`). An exception fits only when another test file runs it on purpose.",
   3,
-  4
+  4,
+  [
+   [
+    "not-collected",
+    ""
+   ]
+  ]
  ],
  [
   "no-uncollected-tests/04.ts",
@@ -174,7 +186,13 @@
   1,
   "This file defines tests but the test runner does not collect it, so they never run. Rename it `*.test.ts` (or `*.spec.ts`). An exception fits only when another test file runs it on purpose.",
   2,
-  36
+  36,
+  [
+   [
+    "not-collected",
+    ""
+   ]
+  ]
  ],
  [
   "no-wall-clock-bound-in-tests/01.ts",
