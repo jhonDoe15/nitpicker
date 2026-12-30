@@ -74,6 +74,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Load fewer modules at start                                        | Not done. The shipped build imports the main program's 885 modules in about 0.2 s, so dropping the 250 unused ones would save about 0.05 s                 |
 | Hash the configuration in a worker                                 | Not done. The hash costs 0.1 to 0.2 s, and starting a worker takes back part of that                                                                       |
 | Make convention checks cheaper by reusing each file's code lines   | Not done. About 0.1 of the 1.1 s that convention detection takes here                                                                                      |
+| Parse each file once in the copied-code step                       | Not done. All 23,207 TypeScript files here parse in 0.21 s on one core, so it saves 0.1 CPU s at most                                                      |
 
 ## What rounds five to seven showed
 
