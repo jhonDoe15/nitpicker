@@ -19,7 +19,7 @@ impl Direct {
     }
 
     fn known_signature(&self, id: u64) -> Result<P<Signature>, String> {
-        let known = self.signatures.get(&id).copied();
+        let known = self.signatures.get(&id).map(|(signature, _)| *signature);
         known.ok_or_else(|| format!("signature {id} was never named in an answer"))
     }
 

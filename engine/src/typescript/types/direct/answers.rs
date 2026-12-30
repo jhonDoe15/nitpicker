@@ -265,8 +265,14 @@ impl Direct {
 
     fn signature(&mut self, signature: P<Signature>) -> Result<server::Signature, String> {
         let id = signature.id().0 as u64;
-        self.signatures.insert(id, signature);
-        let declaration = signature.declaration().map(|node| self.handle(node)).transpose()?;
+        let declaration = match self.signatures.get(&id) {
+            Some((_, declaration)) => declaration.clone(),
+            None => {
+                let declaration = signature.declaration().map(|node| self.handle(node)).transpose()?;
+                self.signatures.insert(id, (signature, declaration.clone()));
+                declaration
+            }
+        };
         Ok(server::Signature { id, declaration })
     }
 

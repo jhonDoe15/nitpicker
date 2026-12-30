@@ -40,7 +40,7 @@ impl Direct {
         let id = number(question, field)?;
         self.signatures
             .get(&id)
-            .copied()
+            .map(|(signature, _)| *signature)
             .ok_or_else(|| format!("signature {id} was never named in an answer"))
     }
 
