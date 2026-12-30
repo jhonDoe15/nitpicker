@@ -10,6 +10,8 @@ import {
 } from '../../../../../../shared/messages/troubleshooting.mts';
 import { repositoryListing } from '../../../../../../shared/project-files/project-files.mts';
 import { readLayout } from '../../../../preset/head-policy.mts';
+import { generatedConfigAdvice } from '../../../hints/tool-failure-hint.mts';
+import { missingBaseOf } from '../../../oxlint/run/missing-base/missing-base.mts';
 import { policyFile } from '../../typed/tooling.mts';
 
 const TYPESCRIPT_CONFIG = 'languages/typescript/preset/defaults/tsconfig.quality.json';
@@ -29,6 +31,14 @@ function repositoryAround(projectRoot: string): unknown {
   return root === path.resolve(projectRoot) ? { submodules } : { root, files, submodules };
 }
 
+function configHelp(projectRoot: string, url: string | undefined): string | undefined {
+  const missing = missingBaseOf(path.join(projectRoot, 'tsconfig.json'));
+  const advice =
+    missing === undefined ? undefined : generatedConfigAdvice(`Cannot read file '${missing}'`);
+  const help = [advice, url === undefined ? undefined : `See ${url}`].filter(Boolean).join(' ');
+  return help === '' ? undefined : help;
+}
+
 /** Runs `check` with the project's strict config beside its own, since `extends` and globs start from there. */
 export function withTypedFacts<T>(options: Options, check: (typed: TypedFacts) => T): T {
   const { projectRoot, policyRoot, environment } = options;
@@ -46,7 +56,7 @@ export function withTypedFacts<T>(options: Options, check: (typed: TypedFacts) =
     return check({
       ...compiler,
       config: installed.targetPath,
-      configHelp: url === undefined ? undefined : `See ${url}`,
+      configHelp: configHelp(projectRoot, url),
       scans: environment[IMPORT_SCANS_VARIABLE],
       repository: repositoryAround(projectRoot),
     });

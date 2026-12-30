@@ -22,12 +22,14 @@ export class GitCommandError extends Error {
   }
 }
 
+const PARALLEL_CHECKOUT = ['-c', 'checkout.workers=4'];
+
 export function runGit(
   repositoryRoot: string,
   args: readonly string[],
   { environment }: { readonly environment?: Readonly<Record<string, string>> | undefined } = {},
 ): string {
-  const result = spawnSync('git', [...args], {
+  const result = spawnSync('git', [...PARALLEL_CHECKOUT, ...args], {
     cwd: repositoryRoot,
     encoding: 'utf8',
     maxBuffer: GIT_OUTPUT_LIMIT_BYTES,

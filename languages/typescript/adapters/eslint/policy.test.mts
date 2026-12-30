@@ -39,6 +39,7 @@ describe('the TypeScript config typescript-eslint reads', () => {
       policyFiles: ['languages/typescript/preset/defaults/tsconfig.quality.json'],
       policyRoot: PACKAGE_ROOT,
       projectRoot,
+      projectRootFiles: false,
     });
 
     const text = installed.map(({ targetPath }) => readFileSync(targetPath, 'utf8')).join('');
@@ -47,6 +48,32 @@ describe('the TypeScript config typescript-eslint reads', () => {
     const compilerOptions = fieldsOf(fieldOf(parseJson(text), 'compilerOptions'));
     expect(compilerOptions['jsxImportSource']).toBe('kept');
     expect(Object.keys(compilerOptions)).not.toContain('checkers');
+  });
+});
+
+describe('the root files of the lint project', () => {
+  function installedFiles(projectRootFiles: boolean): unknown {
+    const projectRoot = temporaryDirectory('nitpicker-policy-files-');
+    writeFileSync(path.join(projectRoot, 'tsconfig.json'), '{ "include": ["**/*.ts"] }');
+    mkdirSync(path.join(projectRoot, 'outside'));
+    writeFileSync(path.join(projectRoot, 'outside', 'a.ts'), 'export const a = 1;\n');
+    const installed = installPolicyFiles({
+      policyFiles: ['languages/typescript/preset/defaults/tsconfig.quality.json'],
+      policyRoot: PACKAGE_ROOT,
+      projectRoot,
+      projectRootFiles,
+    });
+    const text = installed.map(({ targetPath }) => readFileSync(targetPath, 'utf8')).join('');
+    restorePolicyFiles(installed);
+    return fieldOf(parseJson(text), 'files');
+  }
+
+  it('are those of the project tsconfig when a type check runs beside the lint', () => {
+    expect(installedFiles(true)).toEqual(['./outside/a.ts']);
+  });
+
+  it('are left to the quality config otherwise', () => {
+    expect(installedFiles(false)).toBeUndefined();
   });
 });
 
@@ -60,6 +87,7 @@ describe('a policy file the project layout does not change', () => {
       policyFiles: ['rules.txt'],
       policyRoot,
       projectRoot,
+      projectRootFiles: false,
     });
     const written = installed.map(({ targetPath }) => [
       targetPath,

@@ -51,6 +51,18 @@ describe('stageConfigOptions', () => {
     });
   });
 
+  it('unsets a rootDir inside the project', () => {
+    const { options } = optionsFor({}, { compilerOptions: { rootDir: 'src' } });
+
+    expect(options['rootDir']).toEqual(UNSET);
+  });
+
+  it('unsets the output folder too when rootDir reaches sibling packages', () => {
+    const { options } = optionsFor({}, { compilerOptions: { rootDir: '../', outDir: 'dist' } });
+
+    expect(options).toMatchObject({ rootDir: UNSET, outDir: UNSET, declarationDir: UNSET });
+  });
+
   it('rewrites paths relative to a dot baseUrl and unsets baseUrl', () => {
     const { root, options } = optionsFor(
       {},

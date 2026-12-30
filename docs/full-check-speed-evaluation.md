@@ -53,6 +53,9 @@ The biggest savings came from work nobody needed, not from faster code.
 | Correct the memory estimates that decide which checks may overlap                                            | checks run side by side instead of one after another                                                           |
 | Start the lint engine before its questions are known                                                         | it opens the project while the plan is still being made                                                        |
 | Build the rule reference's ESLint inventory in one child process                                             | a cold build 11 to 7 CPU s, same files; wall time unchanged; fresh clones and CI only                          |
+| Start building the rule reference when an `--all` run starts (#7159)                                         | about 4.6 s of a 49 s quick full check, 5 alternating pairs on 4 cores; fresh clones and CI only               |
+| Let git write the checkout with four workers                                                                 | full run 42.3 to 40.7 s on 4 cores, four runs each, no earlier checkout, same findings                         |
+| Load the compute code of the JVM reuse helpers only where it computes                                        | each idle supervisor: 0.78 to 0.13 CPU s, 116 to 75 MB (#7175)                                                 |
 
 ## What did not work or was dropped
 
@@ -68,11 +71,15 @@ The biggest savings came from work nobody needed, not from faster code.
 | Port Prettier's YAML and remaining JSON handling                   | Not worth it for about 1.2 CPU s                                                                                                                           |
 | Update jscpd from 5.0.16 to 5.5.0 while linking it                 | Ruled out. It changes findings, here from 3 to 21. The crates of 5.0.16 are linked instead                                                                 |
 | Link oxlint 1.88 into the engine                                   | Dropped. Saves about 0.1 CPU s per call for about 90 more crates and 15 MB. Version 1.98 also loses 26 and adds 102 of about 15,700 findings on other code |
+| Cut the largest structure command (`typescript-runner`)            | Dropped. 13.6 of 23 CPU s, about 45 % of it typed checks, no large waste. No symbols ahead: no gain. Facts in memory: 0.5 s at most                        |
 | Give structure's memory back once its engine call has ended        | Not done. The check ends about 1 s after its engine call since the structure checks became one call                                                        |
 | Lower what the small checks reserve                                | Not done. No gain measured here, and on other projects some of them use close to what they reserve                                                         |
 | Load fewer modules at start                                        | Not done. The shipped build imports the main program's 885 modules in about 0.2 s, so dropping the 250 unused ones would save about 0.05 s                 |
 | Hash the configuration in a worker                                 | Not done. The hash costs 0.1 to 0.2 s, and starting a worker takes back part of that                                                                       |
 | Make convention checks cheaper by reusing each file's code lines   | Not done. About 0.1 of the 1.1 s that convention detection takes here                                                                                      |
+| Parse each file once in the copied-code step                       | Not done. All 23,207 TypeScript files here parse in 0.21 s on one core, so it saves 0.1 CPU s at most                                                      |
+| Put the checkout into `/dev/shm`                                   | Dropped. 40.8 s against 40.7 s with four workers on disk, about 300 MB more memory and some 600 lines                                                      |
+| Keep Java syntax trees from one engine request to the next         | Not done. Kafka: 7,264 files, 24,929 parses, about 28 of 1,740 CPU s to save, partial run. All trees would stay in memory                                  |
 
 ## What rounds five to seven showed
 
@@ -88,8 +95,8 @@ The biggest savings came from work nobody needed, not from faster code.
 | Structure checks of TypeScript read and parse each file once               | 113 to 98 G for eleven former engine calls, which are now one                                                                                                                                      |
 
 Two bugs came to light on the way: a hanging check crashed its host on Node 26 instead of stopping at its deadline
-(fixed), and the cache key of findings does not hold the engine, so a rebuilt engine of the same version can reuse old
-findings (open).
+(fixed), and the cache key of findings did not hold the engine, so a rebuilt engine of the same version could reuse old
+findings (fixed: the key holds a build id the engine reports).
 
 ## Unfinished work
 
@@ -98,8 +105,12 @@ Three branches hold work that is not in this one. None is proven.
 | Branch                                     | What it holds                                                                                                              | What is missing                                                                                                                                         |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `experiment/open-one-typescript-program`   | the lint's type checkers share one program; design, cost split and memory plan for one process that loads the project once | never built into the whole engine, no findings compared. Also a formatter change that must be checked on real templates, because it could hide findings |
-| `experiment/open-copy-in-memory`           | the copy of the repository in memory instead of on disk                                                                    | a real run that ends in memory, a real kill, two runs at once, small containers                                                                         |
 | `experiment/open-coding-standards-in-lint` | coding standards judged in the lint's engine call                                                                          | the engine half was never compiled                                                                                                                      |
+
+`experiment/open-one-typescript-program` was then built into the whole engine and is not merged
+([#7147](https://github.com/jhonDoe15/nitpicker/issues/7147)). With four checkers on one program the checker panicked,
+and all five full runs of this repository ended with tool errors and other findings, so no time or memory saving is
+proven. Its second commit, parsed files shared between config folders, was not measured on its own.
 
 ## Ideas not started
 
@@ -125,9 +136,7 @@ and languages, not only this repository.
 | Python      | The rule script stays at three worker processes on any machine                  | read in the code                                                                                     |
 | Structure   | One pass over the files for Rust, as TypeScript has now                         | about six calls parse the same files; the first three cost 31, 50 and 84 G on 864,000 lines, counted |
 | Structure   | One pass over the files for Java                                                | 21, 34 and 13 G on 10,093 test files, counted; about 10 G per saved parse, estimated                 |
-| Structure   | Split the largest structure command by part                                     | 64.5 G, counted; what is in it is unknown                                                            |
 | Structure   | Judge near duplicates in the engine for all languages                           | guess                                                                                                |
-| Cache       | Put the engine into the cache key of findings                                   | a hash of the engine costs 0.65 CPU s per process, counted; a build id would be cheaper              |
 
 ## Where the work of a full run is now
 
