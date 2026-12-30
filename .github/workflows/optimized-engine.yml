@@ -12,6 +12,7 @@ on:
       - '.github/workflows/optimized-engine.yml'
       - 'engine/Cargo.toml'
       - 'engine/Cargo.lock'
+      - 'engine/build.rs'
       - 'engine/rust-toolchain.toml'
       - 'engine/src/**'
       - 'engine/stubs/**'

@@ -61,6 +61,27 @@ describe('cache key', () => {
   });
 });
 
+describe('an engine rebuilt during a run', () => {
+  it('keeps the findings of the engine before out of the cache', () => {
+    const root = temporaryRoot();
+    const binary = path.join(root, 'engine');
+    writeFileSync(binary, 'before');
+    const options = {
+      store: undefined,
+      directory: path.join(root, 'cache'),
+      mergeBaseSha: 'abc',
+      projectRelativePath: '.',
+      environment: { NITPICKER_ENGINE: binary },
+    };
+    const running = createFindingsCache(options);
+
+    writeFileSync(binary, 'rebuilt since');
+
+    expect(running.write(analyzer, { findings: [] })).toBe(false);
+    expect(createFindingsCache(options).read(analyzer)).toBeUndefined();
+  });
+});
+
 describe('cache directory', () => {
   it('prefers NITPICKER_CACHE_DIR, then node_modules/.cache/nitpicker, else none', () => {
     const root = temporaryRoot();

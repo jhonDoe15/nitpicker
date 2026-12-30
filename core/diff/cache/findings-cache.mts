@@ -8,7 +8,7 @@ import type { TaskCheckpoint } from '../execution/tasks.mts';
 import { nitpickerCodeFingerprint } from './code-fingerprint.mts';
 import type { AnalyzerReport } from '../../../shared/values/findings.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
-import { findEngine } from '../../../shared/engine/engine-binary.mts';
+import { engineFile, engineIdentity } from './keys/engine-identity.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 
 export type FindingsCache = {
@@ -33,6 +33,7 @@ type CacheKeyRequest = {
   readonly configOverrides?: unknown;
   readonly headPolicy?: unknown;
   readonly codeFingerprint?: string;
+  readonly engine?: string;
   readonly environment?: Environment;
 };
 
@@ -67,6 +68,7 @@ export function cacheKey({
   headPolicy = {},
   codeFingerprint = nitpickerCodeFingerprint(),
   environment = process.env,
+  engine = engineIdentity(environment),
 }: CacheKeyRequest): string {
   return createHash('sha256')
     .update(
@@ -82,7 +84,7 @@ export function cacheKey({
         headPolicy,
         fieldOf(analyzer, 'legacyInventory'),
         ...(fieldOf(analyzer, 'quick') === true ? ['quick'] : []),
-        ...(findEngine(environment) === undefined ? ['no-engine'] : []),
+        engine,
         ...STEP_SWITCHES.filter((name) => environment[name] === 'off'),
       ]),
     )
@@ -108,6 +110,9 @@ export function createFindingsCache({
   codeFingerprint = nitpickerCodeFingerprint(),
   ...keyed
 }: CacheRequest): FindingsCache {
+  const environment = keyed.environment ?? process.env;
+  const started = engineFile(environment);
+  const engine = engineIdentity(environment);
   const backend =
     store ?? (directory === undefined ? UNAVAILABLE_STORE : createDirectoryStore(directory));
   function keyFor(analyzer: unknown, resolved: AnalyzerMetadata | undefined): string {
@@ -118,6 +123,7 @@ export function createFindingsCache({
       configOverrides: keyed.configOverrides ?? [],
       headPolicy: keyed.headPolicy ?? {},
       codeFingerprint,
+      engine,
     });
   }
   return {
@@ -127,6 +133,9 @@ export function createFindingsCache({
     },
     write(analyzer: unknown, report: AnalyzerReport, resolved?: AnalyzerMetadata): boolean {
       const outcome = attempt(() => {
+        if (engineFile(environment) !== started) {
+          return false;
+        }
         const key = keyFor(analyzer, resolved);
         return backend.put(key, cacheEntryText(key, report));
       });
