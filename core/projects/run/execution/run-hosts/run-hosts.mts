@@ -2,7 +2,10 @@ import type { PackageChecks } from '../capacity.mts';
 import { createWeightedSemaphore, type Semaphore } from '../../../../diff/execution/capacity.mts';
 import { SHARE_CHECKS } from '../../../../diff/execution/processes/packages/package-host.mts';
 import type { Keeping } from '../../../../diff/execution/processes/idle-hosts.mts';
-import { resolveMaxParallel } from '../../../../../shared/processes/machine-capacity.mts';
+import {
+  PROJECT_CORES_ENVIRONMENT,
+  resolveMaxParallel,
+} from '../../../../../shared/processes/machine-capacity.mts';
 import { type Server, type Socket, createServer } from 'node:net';
 import {
   boundSocket,
@@ -199,10 +202,11 @@ export async function startRunHosts(
     return NO_HOSTS;
   }
   const parallel = resolveMaxParallel(environment);
+  const perProject = resolveMaxParallel({ ...environment, ...PROJECT_CORES_ENVIRONMENT });
   const slots = checks === 'single' ? 1 : parallel;
   const pools: Pools = {
     checks: { maxIdle: slots, lingerMs: IDLE_EXIT_MS, memory },
-    tools: { maxIdle: parallel * Math.max(1, workers), lingerMs: IDLE_EXIT_MS, memory },
+    tools: { maxIdle: perProject * Math.max(1, workers), lingerMs: IDLE_EXIT_MS, memory },
     slots: createWeightedSemaphore(slots),
   };
   const sockets = new Set<Socket>();

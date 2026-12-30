@@ -31,8 +31,8 @@ function release(releases: ReadonlyMap<string, () => void>, name: string): void 
 }
 
 describe('analyzer scheduler', () => {
-  it('caps the default and accepts an explicit slot count', () => {
-    expect(resolveMaxParallel({}, 16)).toBe(4);
+  it('takes every core and accepts an explicit slot count', () => {
+    expect(resolveMaxParallel({}, 16)).toBe(16);
     expect(resolveMaxParallel({}, 2)).toBe(2);
     expect(resolveMaxParallel({ NITPICKER_MAX_PARALLEL: '6' }, 2)).toBe(6);
     expect(() => resolveMaxParallel({ NITPICKER_MAX_PARALLEL: '0' }, 4)).toThrow(

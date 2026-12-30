@@ -1,9 +1,9 @@
 import { availableParallelism } from 'node:os';
+import { CORES_PER_PROJECT } from '../../../../shared/processes/machine-capacity.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import type { MonorepoCli, ProjectRow } from '../../project-types.mts';
 
 const SMALL_TYPESCRIPT_RUN = 12;
-const CPUS_PER_PROJECT = 4;
 const SMALL_PROJECT_FILES = 100;
 const MEDIUM_PROJECT_FILES = 500;
 
@@ -14,7 +14,7 @@ function sizedWeight(row: ProjectRow, slots: number): number {
   if (files <= SMALL_PROJECT_FILES) {
     return 1;
   }
-  return Math.min(slots, files <= MEDIUM_PROJECT_FILES ? 2 : CPUS_PER_PROJECT);
+  return Math.min(slots, files <= MEDIUM_PROJECT_FILES ? 2 : CORES_PER_PROJECT);
 }
 
 export type PackageChecks = 'local' | 'single' | 'parallel';

@@ -232,7 +232,7 @@ test suite that waits on the network, or a project larger than the budget allows
 **Fix.**
 
 - Run it again on an idle machine first, to rule out contention. `NITPICKER_MAX_PARALLEL` caps how
-  many analyzers run at once, which helps on a small runner.
+  many analyzers run at once and how many type checkers the lint opens, which helps on a small runner.
 - Split the work: `--shard-count`/`--shard-index` over parallel jobs, followed by `nitpicker aggregate`,
   as described in [sharding](usage.md#sharding-in-ci).
 - For Gradle, `NITPICKER_GRADLE_TIMEOUT_MINUTES` raises the budget (see

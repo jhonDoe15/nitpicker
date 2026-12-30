@@ -5330,10 +5330,12 @@ npx nitpicker aggregate --input-root shards --shard-count 3
 - The Python steps after linting, formatting and the tests, such as the type check, run beside the
   rule script, one at a time, unless `NITPICKER_MAX_PARALLEL` is 1, or is unset on a machine with
   one CPU.
-- Set `NITPICKER_MAX_PARALLEL` to a positive integer to cap how many analyzers run at once within
-  one job. It also sizes the heap of every built-in Node analyzer (and of the Node tools it starts,
+- As many analyzers run at once as the machine has cores, and the lint opens up to that many type
+  checkers, as long as their memory estimates fit. When the packages of a monorepo run side by side, each
+  package gets up to 4. Set `NITPICKER_MAX_PARALLEL` to a positive integer to cap how many analyzers run
+  at once within one job. It also sizes the heap of every built-in Node analyzer (and of the Node tools it starts,
   ESLint among them): three quarters of the memory less 1.5 GB for each other analyzer that can run at
-  once, unless `NODE_OPTIONS` already sets `--max-old-space-size`, and a 64 MB young generation
+  once (counting at most 4 when the variable is unset), unless `NODE_OPTIONS` already sets `--max-old-space-size`, and a 64 MB young generation
   (`--max-semi-space-size=64`, which cuts garbage collection time on large programs) unless
   `NODE_OPTIONS` already sets one. The built-in TypeScript analyzers also carry a memory estimate for
   their whole process tree (the TypeScript API servers and linters they start included): a base per
