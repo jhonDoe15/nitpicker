@@ -11,7 +11,6 @@ import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notic
 import {
   noteEngineFailure,
   noteMissingEngine,
-  UNANSWERED,
 } from '../../../../shared/engine/notices/notice-scope.mts';
 import { traceArguments } from '../../../../shared/engine/engine-rows.mts';
 import { type EngineRun, runEngine, runEngineSync } from '../../../../shared/engine/engine-run.mts';
@@ -28,7 +27,7 @@ import { configuredCompiler, nativeCompilerPath, type CompilerRoots } from './co
 import { javascriptOracle } from '../../../../shared/engine/notices/javascript-oracle.mts';
 
 export type TypedChecksRequest = {
-  readonly project: string | ((folder: string) => string);
+  readonly project: string;
   readonly checks: readonly string[];
   readonly inputs?: Readonly<Record<string, unknown>>;
   readonly environment: Environment;
@@ -88,7 +87,7 @@ function engineArguments(
     '--compiler',
     compiler,
     '--project',
-    typeof project === 'string' ? project : project(folder),
+    project,
     '--checks',
     checks.join(','),
     ...inputArguments(folder, inputs),
@@ -141,8 +140,10 @@ function outcomeOf(
   return { failed: true, unavailable };
 }
 
+type ToolsRequest = Pick<TypedChecksRequest, 'environment' | 'compilerRoots'>;
+
 function toolsIn(
-  request: TypedChecksRequest,
+  request: ToolsRequest,
 ): Tools | { readonly unavailable: string; readonly missing?: true } {
   const { environment } = request;
   const engine = findEngine(environment);
@@ -163,7 +164,7 @@ function toolsIn(
   return engine === undefined ? { unavailable: NO_ENGINE_REASON, missing: true } : { unavailable };
 }
 
-function toolsFor(request: TypedChecksRequest): ReturnType<typeof toolsIn> {
+export function typedTools(request: ToolsRequest): ReturnType<typeof toolsIn> {
   if (javascriptOracle()) {
     return { unavailable: 'the JavaScript oracle answers' };
   }
@@ -177,7 +178,7 @@ function requestFolder(): string {
 }
 
 export function runTypedChecks(request: TypedChecksRequest): TypedChecksOutcome {
-  const tools = toolsFor(request);
+  const tools = typedTools(request);
   if ('unavailable' in tools) {
     return tools;
   }
@@ -196,7 +197,7 @@ export function runTypedChecks(request: TypedChecksRequest): TypedChecksOutcome 
 export async function runTypedChecksBeside(
   request: TypedChecksRequest,
 ): Promise<TypedChecksOutcome> {
-  const tools = toolsFor(request);
+  const tools = typedTools(request);
   if ('unavailable' in tools) {
     return tools;
   }
@@ -229,50 +230,4 @@ export function noteIfUnanswered(outcome: TypedChecksOutcome): boolean {
     return true;
   }
   return false;
-}
-
-export type TypedCheckPart = {
-  readonly check: string;
-  readonly input: unknown;
-  readonly project: unknown;
-};
-
-type IndexedPart = { readonly index: number; readonly part: TypedCheckPart };
-
-function projectGroups(parts: readonly TypedCheckPart[]): Map<string, IndexedPart[]> {
-  const groups = new Map<string, IndexedPart[]>();
-  for (const [index, part] of parts.entries()) {
-    const key = JSON.stringify(part.project);
-    const group = groups.get(key);
-    if (group === undefined) {
-      groups.set(key, [{ index, part }]);
-    } else {
-      group.push({ index, part });
-    }
-  }
-  return groups;
-}
-
-export function runTypedCheckParts(
-  parts: readonly TypedCheckPart[],
-  environment: Environment,
-): unknown[] {
-  const results: unknown[] = parts.map(() => undefined);
-  for (const grouped of projectGroups(parts).values()) {
-    const outcome = runTypedChecks({
-      project(folder) {
-        const configPath = path.join(folder, 'tsconfig.json');
-        writeFileSync(configPath, `${JSON.stringify(grouped[0]?.part.project, null, 2)}\n`);
-        return configPath;
-      },
-      checks: grouped.map(({ part }) => part.check),
-      inputs: Object.fromEntries(grouped.map(({ part }) => [part.check, part.input])),
-      environment,
-    });
-    const unanswered = noteIfUnanswered(outcome);
-    for (const { index, part } of grouped) {
-      results[index] = unanswered ? UNANSWERED : outcome.checks?.[part.check];
-    }
-  }
-  return results;
 }

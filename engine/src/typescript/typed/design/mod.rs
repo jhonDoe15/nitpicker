@@ -21,12 +21,12 @@ use crate::typescript::types::nodes::{NodeTable, ROOT, parse_handle};
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::session::Session;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::rc::Rc;
 use std::sync::Arc;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct FileInput {
     /// The path findings name the file by.
     pub path: String,
@@ -35,7 +35,7 @@ pub struct FileInput {
     pub framework_default: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct Input {
     /// The files whose declarations are judged, by absolute name, in the order facts are reported in.
     pub files: Vec<(String, FileInput)>,

@@ -396,8 +396,9 @@ be added to a published type without breaking its users.
 The Java design facts bundle (`produceDesignFacts`) carries the rows as `depth`, from one `context` call over the
 same main files as the design program (paths normalized as the program writes them), for Gradle and Maven alike.
 With the engine off or missing, or when the call fails, the list is empty, so `shallow-module` makes no finding and
-the other design rules run as before (#4778 adds a notice). The TypeScript design analysis asks the same way
-(`preset/design/model/model-facts.mts`), one call per project over the files its design facts own.
+the other design rules run as before (#4778 adds a notice). For TypeScript the design rules run in the
+engine themselves (`engine/src/typescript/structure/typed/model/`) and read the same model over the files whose
+declarations they judge.
 
 ## State facts (`engine/src/context/state/`)
 

@@ -5,7 +5,7 @@ mod definition;
 pub mod files;
 pub mod links;
 mod persistence;
-mod rules;
+pub mod rules;
 #[cfg(test)]
 mod tests;
 
@@ -139,7 +139,7 @@ impl Modules {
 }
 
 /// Whether the project renders with React: what it says itself, else whether it depends on it.
-fn uses_react(enabled: &Value, packages: &Packages) -> bool {
+pub fn uses_react(enabled: &Value, packages: &Packages) -> bool {
     match enabled {
         Value::Null => packages.first_of(REACT_PACKAGES).is_some(),
         enabled => *enabled != Value::Bool(false),

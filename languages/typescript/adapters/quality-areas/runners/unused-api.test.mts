@@ -12,8 +12,8 @@ let options: QualityAreaOptions;
 beforeEach(() => {
   ({ directory, options } = createAnalyzerRunnerProject({
     name: 'unused-api',
-    analyzer: 'languages/typescript/preset/unused-api/analyze.mjs',
-    analyzerFunction: 'analyzeUnusedApi',
+    analyzer: 'languages/typescript/preset/unused-api/findings.mjs',
+    analyzerFunction: 'unusedApiFindings',
     extraFiles: { 'project/src/a.test.ts': 'export const a = 1;\n' },
   }));
 });

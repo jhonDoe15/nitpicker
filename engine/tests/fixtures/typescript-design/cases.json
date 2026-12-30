@@ -1,0 +1,6057 @@
+[
+  {
+    "name": "a function with more parameters than its type",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @type {(a: string) => number} */\nexport const f = (a, b) => a.length + b;"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "a"
+          },
+          {
+            "name": "b"
+          }
+        ],
+        "returns": "number"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a field assigned later in the constructor and in a method",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export class K { constructor(load) { load(() => { this.parts = []; }); } m() { this.parts = 1; } }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/case.js#K",
+        "file": "src/case.js",
+        "name": "K",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "parts"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#K.constructor",
+        "file": "src/case.js",
+        "name": "constructor",
+        "line": 1,
+        "kind": "constructor",
+        "exported": true,
+        "owner": "src/case.js#K",
+        "params": [
+          {
+            "name": "load"
+          }
+        ],
+        "ownFields": [
+          "parts"
+        ]
+      },
+      {
+        "id": "src/case.js#K.m",
+        "file": "src/case.js",
+        "name": "m",
+        "line": 1,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/case.js#K",
+        "ownFields": [
+          "parts"
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a prototype that is replaced",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export function Store() {}\nStore.prototype = { size() { return 1; } };"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#Store",
+        "file": "src/case.js",
+        "name": "Store",
+        "line": 1,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "parameter types",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @param {string} a @param {number} b */\nexport function f(a, b) { return a + b; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "a",
+            "type": "string"
+          },
+          {
+            "name": "b",
+            "type": "number"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "generic return type",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @returns {Promise<Map<string, string>>} */\nexport async function f() { return new Map(); }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "returns": "Promise",
+        "generics": "Promise<Map<string,string>>"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "project types",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "import { Cart } from './model.js';\n/** @param {Cart[]} carts @returns {Cart | undefined} */\nexport function f(carts) { return carts[0]; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 3,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "carts",
+            "type": "Cart[]"
+          }
+        ],
+        "returns": "src/model.js#Cart"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "arrow return type",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @returns {string} */\nexport const f = () => \"a\";"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "returns": "string"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "method and accessor types",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export class K {\n  #v = 1;\n  /** @param {number} n @returns {number} */\n  twice(n) { return n * 2; }\n  /** @returns {number} */\n  get v() { return this.#v; }\n}"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/case.js#K",
+        "file": "src/case.js",
+        "name": "K",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "#v",
+            "private": true
+          }
+        ]
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#K.twice",
+        "file": "src/case.js",
+        "name": "twice",
+        "line": 4,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/case.js#K",
+        "params": [
+          {
+            "name": "n",
+            "type": "number"
+          }
+        ],
+        "returns": "number"
+      },
+      {
+        "id": "src/case.js#K.v",
+        "file": "src/case.js",
+        "name": "v",
+        "line": 6,
+        "kind": "accessor",
+        "exported": true,
+        "owner": "src/case.js#K",
+        "returns": "number",
+        "ownFields": [
+          "#v"
+        ],
+        "returnsField": "#v"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "inline parameter type",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export function k(/** @type {string} */ s) { return s; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#k",
+        "file": "src/case.js",
+        "name": "k",
+        "line": 1,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "s",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "variable type",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @type {Map<string, number>} */\nexport const m = new Map();"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "m",
+            "mutable": true
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "import type",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @param {import('./model.js').Cart} cart */\nexport function f(cart) { return cart; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "cart",
+            "type": "src/model.js#Cart"
+          }
+        ],
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [],
+            "forwards": [],
+            "opaque": true
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "literal and tuple types",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @param {'a' | 'b'} k @returns {[string, number]} */\nexport function f(k) { return [k, 1]; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "k",
+            "type": "\"a\"|\"b\""
+          }
+        ],
+        "returns": "[string,number]"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "callback type",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @param {(x: string) => void} cb */\nexport function f(cb) { cb(\"a\"); }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "cb",
+            "type": "(x:string)=>void"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "Object, which JavaScript reads as any",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @param {Object} o */\nexport function f(o) { return o; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "o",
+            "type": "Object"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "object, where implicit any is an error",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @param {object} o */\nexport function f(o) { return o; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "o",
+            "type": "object"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "nullable types",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @param {?string} s @param {number?} n */\nexport function f(s, n) { return s ?? n; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "s",
+            "type": "null|string"
+          },
+          {
+            "name": "n",
+            "type": "null|number"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "an optional parameter",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @param {string} [s] */\nexport function f(s) { return s; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "s",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a function type on a variable",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @type {(x: string) => number} */\nexport const f = (x) => x.length;"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "x"
+          }
+        ],
+        "returns": "number"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a call signature on a variable",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @type {{ (x: string): number }} */\nexport const f = function (x) { return x.length; };"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "x"
+          }
+        ],
+        "returns": "number"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a function type on a default export",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @type {(x: string) => number} */\nexport default (x) => x.length;"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#default",
+        "file": "src/case.js",
+        "name": "default",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "x"
+          }
+        ],
+        "returns": "number"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a named function type on a variable",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @type {MutationCallback} */\nexport const f = (records) => { records.at(0); };"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "records"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a template",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @template T @param {T} t @returns {T} */\nexport function f(t) { return t; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "t",
+            "type": "T"
+          }
+        ],
+        "returns": "T"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "nested parameter properties",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @param {object} options @param {string} options.a */\nexport function f(options) { return options.a; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "options"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "nested generic parameter properties",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @param {object} options @param {Map<string, string>} options.a */\nexport function f(options) { return options.a; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "options"
+          }
+        ],
+        "generics": "@param{Map<string,string>}options.a;"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a type alias",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "import { Cart } from './model.js';\n/** @typedef {{ cart: Cart, name?: string }} Shape */\n/** @param {Shape} shape */\nexport function f(shape) { return shape.cart.lines(); }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 4,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "shape",
+            "type": "Shape"
+          }
+        ],
+        "calls": [
+          {
+            "target": "src/model.js#Cart.lines",
+            "line": 4
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "parameter tags above a property that is no function",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export const props = {\n  /** @param {object} event @param {string} [reason] */\n  onChange: String,\n};"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "props",
+            "mutable": true
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "the result of a function that returns plain data in nested parameter properties",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "function measure(all) { return [{ size: all.length }]; }\n/** @param {object} o @param {ReturnType<measure>} o.sizes */\nexport function f({ sizes }) { return sizes.map((one) => one.size); }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#measure",
+        "file": "src/case.js",
+        "name": "measure",
+        "line": 1,
+        "kind": "function",
+        "exported": false,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "all"
+          }
+        ]
+      },
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 3,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "arg0",
+            "pattern": true
+          }
+        ],
+        "generics": "@param{ReturnType<measure>}o.sizes;"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a rest parameter",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @param {...string} names */\nexport function f(...names) { return names; }\n/** @param {...number} sizes */\nexport const g = (...sizes) => sizes;"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "names",
+            "type": "string[]",
+            "variadic": true
+          }
+        ]
+      },
+      {
+        "id": "src/case.js#g",
+        "file": "src/case.js",
+        "name": "g",
+        "line": 4,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "sizes",
+            "type": "number[]",
+            "variadic": true
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a default callback that returns a literal",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export const f = (allow = () => false, { size = () => -1 }) => allow() || size();"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 1,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "allow",
+            "type": "()=>boolean",
+            "optional": true
+          },
+          {
+            "name": "arg1",
+            "pattern": true
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "tags in the order of the parameters",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @param {object} options @param {string} ref */\nexport function f({ a }, ref) { return [a, ref]; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "arg0",
+            "type": "object",
+            "pattern": true
+          },
+          {
+            "name": "ref",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a member read from a prototype",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export class K { m() { return 1; } }\nexport const f = (k) => K.prototype.m.call(k);"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/case.js#K",
+        "file": "src/case.js",
+        "name": "K",
+        "line": 1,
+        "kind": "class",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#K.m",
+        "file": "src/case.js",
+        "name": "m",
+        "line": 1,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/case.js#K"
+      },
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "k"
+          }
+        ],
+        "references": [
+          "src/case.js#K.m"
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "type definitions that name library types",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @typedef {Partial<{ a: number }>} Some */\n/** @typedef {Map<string, number>} Sizes */\n/** @param {Some} some @param {Sizes} sizes */\nexport function f(some, sizes) { return [some, sizes]; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 4,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "some",
+            "type": "Partial"
+          },
+          {
+            "name": "sizes",
+            "type": "Sizes"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a member of a namespace that nothing declares",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @param {utils.Key} key */\nexport function f(key) { return key; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "key",
+            "type": "utils.Key"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a name of a module that is not there",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "import { Gone } from './gone.js';\n/** @param {Gone} gone */\nexport function f(gone) { return gone; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 3,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "gone",
+            "type": "Gone"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "members with documented modifiers",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export class K {\n  /** @private */ parts = [];\n  /** @protected */ add() { this.parts.push(1); }\n  /** @override */ toJSON() { return this.parts; }\n}"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/case.js#K",
+        "file": "src/case.js",
+        "name": "K",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "parts",
+            "mutable": true,
+            "private": true
+          }
+        ]
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#K.add",
+        "file": "src/case.js",
+        "name": "add",
+        "line": 3,
+        "kind": "method",
+        "exported": false,
+        "owner": "src/case.js#K",
+        "ownFields": [
+          "parts"
+        ]
+      },
+      {
+        "id": "src/case.js#K.toJSON",
+        "file": "src/case.js",
+        "name": "toJSON",
+        "line": 4,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/case.js#K",
+        "entry": true,
+        "ownFields": [
+          "parts"
+        ],
+        "returnsField": "parts"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "fields a constructor assigns over inherited ones",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "class Base { constructor() { this.parts = []; } }\nexport class K extends Base { constructor() { super(); this.parts = [1]; this.name = 1; } }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/case.js#Base",
+        "file": "src/case.js",
+        "name": "Base",
+        "line": 1,
+        "kind": "data",
+        "exported": false,
+        "fields": [
+          {
+            "name": "parts",
+            "mutable": true
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/case.js#K",
+        "file": "src/case.js",
+        "name": "K",
+        "line": 2,
+        "kind": "data",
+        "exported": true,
+        "fields": [
+          {
+            "name": "parts",
+            "mutable": true
+          },
+          {
+            "name": "name"
+          }
+        ],
+        "supertypes": [
+          "src/case.js#Base"
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#Base.constructor",
+        "file": "src/case.js",
+        "name": "constructor",
+        "line": 1,
+        "kind": "constructor",
+        "exported": false,
+        "owner": "src/case.js#Base",
+        "ownFields": [
+          "parts"
+        ]
+      },
+      {
+        "id": "src/case.js#K.constructor",
+        "file": "src/case.js",
+        "name": "constructor",
+        "line": 2,
+        "kind": "constructor",
+        "exported": true,
+        "owner": "src/case.js#K",
+        "calls": [
+          {
+            "target": "src/case.js#Base.constructor",
+            "line": 2
+          }
+        ],
+        "ownFields": [
+          "parts",
+          "name"
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "members that only refuse to run",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export class K {\n  go() { throw new Error(`go is not implemented`); }\n  run() { throw new NotImplementedError(); }\n  stop() { throw new Error(\"stopped\"); }\n  end() { throw this.error; }\n}"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/case.js#K",
+        "file": "src/case.js",
+        "name": "K",
+        "line": 1,
+        "kind": "class",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#K.go",
+        "file": "src/case.js",
+        "name": "go",
+        "line": 2,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/case.js#K",
+        "refuses": true
+      },
+      {
+        "id": "src/case.js#K.run",
+        "file": "src/case.js",
+        "name": "run",
+        "line": 3,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/case.js#K",
+        "refuses": true
+      },
+      {
+        "id": "src/case.js#K.stop",
+        "file": "src/case.js",
+        "name": "stop",
+        "line": 4,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/case.js#K"
+      },
+      {
+        "id": "src/case.js#K.end",
+        "file": "src/case.js",
+        "name": "end",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/case.js#K"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "fields that are only assigned",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export class K {\n  constructor(name) { this.name = name; this.parts = []; }\n  /** @returns {string[]} */\n  add() { this['extra'] = {}; this.parts.push('a'); return this.parts; }\n}"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/case.js#K",
+        "file": "src/case.js",
+        "name": "K",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "name"
+          },
+          {
+            "name": "parts",
+            "mutable": true
+          },
+          {
+            "name": "'extra'",
+            "mutable": true
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#K.constructor",
+        "file": "src/case.js",
+        "name": "constructor",
+        "line": 2,
+        "kind": "constructor",
+        "exported": true,
+        "owner": "src/case.js#K",
+        "params": [
+          {
+            "name": "name"
+          }
+        ],
+        "ownFields": [
+          "name",
+          "parts"
+        ]
+      },
+      {
+        "id": "src/case.js#K.add",
+        "file": "src/case.js",
+        "name": "add",
+        "line": 4,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/case.js#K",
+        "returns": "string[]",
+        "ownFields": [
+          "parts"
+        ],
+        "returnsField": "parts"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a type above a function",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @type {(x: string) => number} */\nexport function f(x) { return x.length; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "x"
+          }
+        ],
+        "returns": "number"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a type above a property",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export const all = { /** @type {(x: string) => number} */ size: (x) => x.length };"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "all",
+            "mutable": true
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a type above a method",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export class K { /** @type {(x: string) => number} */ size(x) { return x.length; } }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/case.js#K",
+        "file": "src/case.js",
+        "name": "K",
+        "line": 1,
+        "kind": "class",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#K.size",
+        "file": "src/case.js",
+        "name": "size",
+        "line": 1,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/case.js#K",
+        "params": [
+          {
+            "name": "x"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a type above a cast",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export const size = /** @type {(x: string) => number} */ ((x) => x.length);\nexport const one = size(\"a\");"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "one"
+          }
+        ],
+        "adorned": true,
+        "references": [
+          "src/case.js#size"
+        ]
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#size",
+        "file": "src/case.js",
+        "name": "size",
+        "line": 1,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "params": [
+          {
+            "name": "x"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a type above a returned function",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export function make() { /** @type {(x: string) => number} */\n  return (x) => x.length; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#make",
+        "file": "src/case.js",
+        "name": "make",
+        "line": 1,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a type above an assignment",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "/** @type {(x: string) => number} */\nmake.size = (x) => x.length;\nexport function make() {}"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#make",
+        "file": "src/case.js",
+        "name": "make",
+        "line": 3,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a type above a caught error",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export function f() { try { f(); } catch (/** @type {Error} */ error) { return error; } }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 1,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js",
+        "calls": [
+          {
+            "target": "src/case.js#f",
+            "line": 1
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a type above an inline variable",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export function f() { let /** @type {string} */ a = \"\"; return a; }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#f",
+        "file": "src/case.js",
+        "name": "f",
+        "line": 1,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/case.js"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a type above an inline parameter",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "export class K { add(/** @type {string} */ name) { this.name = name; } }"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/case.js#K",
+        "file": "src/case.js",
+        "name": "K",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "name"
+          }
+        ]
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#K.add",
+        "file": "src/case.js",
+        "name": "add",
+        "line": 1,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/case.js#K",
+        "params": [
+          {
+            "name": "name",
+            "type": "string"
+          }
+        ],
+        "ownFields": [
+          "name"
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "gives the refusals of a TypeScript class on the engine",
+    "files": {
+      "src/port.ts": "export class Port {\n  send(): void { throw new Error(\"Not supported\"); }\n  read(): void { throw new Error(`${this.name} is not yet implemented`); }\n  open(): void { throw new Error(\"unsupported\"); }\n  close(): void { throw new Error(\"closed\"); }\n  name = \"\";\n}"
+    },
+    "types": [
+      {
+        "id": "src/port.ts",
+        "file": "src/port.ts",
+        "name": "port",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/port.ts#Port",
+        "file": "src/port.ts",
+        "name": "Port",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "name"
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/port.ts#Port.send",
+        "file": "src/port.ts",
+        "name": "send",
+        "line": 2,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/port.ts#Port",
+        "returns": "void",
+        "refuses": true
+      },
+      {
+        "id": "src/port.ts#Port.read",
+        "file": "src/port.ts",
+        "name": "read",
+        "line": 3,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/port.ts#Port",
+        "returns": "void",
+        "refuses": true,
+        "ownFields": [
+          "name"
+        ]
+      },
+      {
+        "id": "src/port.ts#Port.open",
+        "file": "src/port.ts",
+        "name": "open",
+        "line": 4,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/port.ts#Port",
+        "returns": "void",
+        "refuses": true
+      },
+      {
+        "id": "src/port.ts#Port.close",
+        "file": "src/port.ts",
+        "name": "close",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/port.ts#Port",
+        "returns": "void"
+      }
+    ]
+  },
+  {
+    "name": "overloads, accessor pairs, renamed imports and script globals",
+    "files": {
+      "src/shapes.ts": "export interface Point { x: number; y: number }\nexport class Box {\n  constructor(public size: number) {}\n  get area(): number { return this.size * this.size; }\n  set area(value: number) { this.size = Math.sqrt(value); }\n  grow(by: number): void;\n  grow(by: string): void;\n  grow(by: number | string): void { this.size += Number(by); }\n}\nexport class Quoted {\n  get 'side'(): number { return 1; }\n  set side(value: number) { void value; }\n}\nexport function sideOf(quoted: Quoted): number { return quoted.side; }",
+      "src/overloads.ts": "import { Box } from './shapes';\nexport function measured(box: Box): number { return box.area; }\nexport function pick(value: string): string;\nexport function pick(value: number): number;\nexport function pick(value: string | number): string | number { return value; }",
+      "src/renamed.ts": "import { type Point as Spot, Box } from './shapes';\nimport * as shapes from './shapes';\nimport { LIMITS as BOUNDS } from './constants';\nexport function spotX(spot: Spot): number { return spot.x; }\nexport function boxed(box: shapes.Box): number { return box.size; }\nexport function firstX(points: Spot[]): number { const first = points[0]; return first ? first.x + first.y : 0; }\nexport function viaLocal(box: Box): number { const other = box; return other.area + BOUNDS.max; }\nexport function bounded(value: number): boolean { return value < BOUNDS.max; }\nexport function resize(box: Box): void { box.area = 4; box.grow(1); }\nexport function chosen(): string { return pick('a'); }",
+      "src/constants.ts": "export const LIMITS = { max: 3 };\nexport function limited(value: number): boolean { return value < LIMITS.max; }",
+      "src/global-script.ts": "const SCRIPT_LIMIT = 3;\nfunction scriptHelper(value: number): number { return value + SCRIPT_LIMIT; }",
+      "src/uses-global.ts": "export function useLimit(): number { return SCRIPT_LIMIT + scriptHelper(1); }\n",
+      "src/passes.ts": "export class Index { size = 3; knows(name: string) { return name.length < this.size; } }\nexport class Money { isZero() { return true; } equals(other: Money) { return other === this; } }\nexport interface Clock { isPast(time: number): boolean }\nexport class Ctx {\n  readonly index = new Index();\n  next = new Index();\n  readonly spare?: Index;\n  readonly price = new Money();\n  constructor(readonly own: Index, readonly clock: Clock) {}\n  usable() { return this.index.knows(\"a\"); }\n}\nexport function asks(ctx: Ctx) { if (ctx.index.knows(\"a\") && (ctx.own).knows(\"b\") && ctx.clock.isPast(1) && ctx.spare!.knows(\"c\")) return 1; }\nexport function decides(ctx: Ctx) { if (ctx.next.knows(\"a\") || ctx.price.isZero() || ctx.spare?.knows(\"b\")) return 1; }\nexport function compares(ctx: Ctx) { if (ctx.index === ctx.own || ctx[\"index\"].knows(\"a\")) return 1; }",
+      "src/steps.ts": "export class Job { open(): void {} async send(): Promise<void> {} close(): void {} }\nexport async function run(job: Job, mode: number): Promise<void> {\n  job.open();\n  try {\n    await job.send();\n    try { job.send(); } finally { job.open(); job.close(); }\n    job.open();\n  } catch { job.close(); } finally { job.close(); }\n  switch (mode) { case 1: job.open(); job.close(); break; default: job.close(); }\n  void job.open();; (await job.send()); job.close()!;\n  if (mode > 2) job.close();\n  return job.send();\n}",
+      "src/wired.ts": "declare const register: ClassDecorator;\ndeclare const lookup: () => unknown;\n@register export class Decorated {}\nexport class Cast { held = lookup() as string; }\nexport class Bang { held = (lookup())!; }\nexport class Shared { static readonly limit = 1; }\n/** @deprecated */ export class Retired {}\nexport class Plain { constructor(private readonly inner: Cast) {} }\nexport class Overloaded { at(x: string): void; at(x: unknown): void { void x; } }\nexport function narrowed(value: Map<string, number>): Promise<Array<{ id: string }>> {\n  return Promise.resolve([{ id: String(value.size) }]);\n}"
+    },
+    "types": [
+      {
+        "id": "src/constants.ts",
+        "file": "src/constants.ts",
+        "name": "constants",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "LIMITS",
+            "mutable": true
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/global-script.ts",
+        "file": "src/global-script.ts",
+        "name": "global-script",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "SCRIPT_LIMIT",
+            "private": true
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/overloads.ts",
+        "file": "src/overloads.ts",
+        "name": "overloads",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/passes.ts",
+        "file": "src/passes.ts",
+        "name": "passes",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/passes.ts#Index",
+        "file": "src/passes.ts",
+        "name": "Index",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "size"
+          }
+        ]
+      },
+      {
+        "id": "src/passes.ts#Money",
+        "file": "src/passes.ts",
+        "name": "Money",
+        "line": 2,
+        "kind": "class",
+        "exported": true
+      },
+      {
+        "id": "src/passes.ts#Clock",
+        "file": "src/passes.ts",
+        "name": "Clock",
+        "line": 3,
+        "kind": "data",
+        "exported": true
+      },
+      {
+        "id": "src/passes.ts#Ctx",
+        "file": "src/passes.ts",
+        "name": "Ctx",
+        "line": 4,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "index"
+          },
+          {
+            "name": "next"
+          },
+          {
+            "name": "spare"
+          },
+          {
+            "name": "price"
+          },
+          {
+            "name": "own"
+          },
+          {
+            "name": "clock"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/renamed.ts",
+        "file": "src/renamed.ts",
+        "name": "renamed",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/shapes.ts",
+        "file": "src/shapes.ts",
+        "name": "shapes",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/shapes.ts#Point",
+        "file": "src/shapes.ts",
+        "name": "Point",
+        "line": 1,
+        "kind": "data",
+        "exported": true,
+        "fields": [
+          {
+            "name": "x"
+          },
+          {
+            "name": "y"
+          }
+        ]
+      },
+      {
+        "id": "src/shapes.ts#Box",
+        "file": "src/shapes.ts",
+        "name": "Box",
+        "line": 2,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "size"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/shapes.ts#Quoted",
+        "file": "src/shapes.ts",
+        "name": "Quoted",
+        "line": 10,
+        "kind": "data",
+        "exported": true
+      },
+      {
+        "id": "src/steps.ts",
+        "file": "src/steps.ts",
+        "name": "steps",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/steps.ts#Job",
+        "file": "src/steps.ts",
+        "name": "Job",
+        "line": 1,
+        "kind": "class",
+        "exported": true
+      },
+      {
+        "id": "src/uses-global.ts",
+        "file": "src/uses-global.ts",
+        "name": "uses-global",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/wired.ts",
+        "file": "src/wired.ts",
+        "name": "wired",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "register",
+            "private": true
+          },
+          {
+            "name": "lookup",
+            "private": true
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/wired.ts#Decorated",
+        "file": "src/wired.ts",
+        "name": "Decorated",
+        "line": 3,
+        "kind": "data",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/wired.ts#Cast",
+        "file": "src/wired.ts",
+        "name": "Cast",
+        "line": 4,
+        "kind": "data",
+        "exported": true,
+        "fields": [
+          {
+            "name": "held"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/wired.ts#Bang",
+        "file": "src/wired.ts",
+        "name": "Bang",
+        "line": 5,
+        "kind": "data",
+        "exported": true,
+        "fields": [
+          {
+            "name": "held"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/wired.ts#Shared",
+        "file": "src/wired.ts",
+        "name": "Shared",
+        "line": 6,
+        "kind": "data",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/wired.ts#Retired",
+        "file": "src/wired.ts",
+        "name": "Retired",
+        "line": 7,
+        "kind": "data",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/wired.ts#Plain",
+        "file": "src/wired.ts",
+        "name": "Plain",
+        "line": 8,
+        "kind": "data",
+        "exported": true,
+        "fields": [
+          {
+            "name": "inner",
+            "private": true
+          }
+        ]
+      },
+      {
+        "id": "src/wired.ts#Overloaded",
+        "file": "src/wired.ts",
+        "name": "Overloaded",
+        "line": 9,
+        "kind": "class",
+        "exported": true,
+        "adorned": true
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/constants.ts#limited",
+        "file": "src/constants.ts",
+        "name": "limited",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/constants.ts",
+        "params": [
+          {
+            "name": "value",
+            "type": "number"
+          }
+        ],
+        "returns": "boolean",
+        "ownFields": [
+          "LIMITS"
+        ]
+      },
+      {
+        "id": "src/global-script.ts#scriptHelper",
+        "file": "src/global-script.ts",
+        "name": "scriptHelper",
+        "line": 2,
+        "kind": "function",
+        "exported": false,
+        "owner": "src/global-script.ts",
+        "params": [
+          {
+            "name": "value",
+            "type": "number"
+          }
+        ],
+        "returns": "number",
+        "ownFields": [
+          "SCRIPT_LIMIT"
+        ]
+      },
+      {
+        "id": "src/overloads.ts#measured",
+        "file": "src/overloads.ts",
+        "name": "measured",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/overloads.ts",
+        "params": [
+          {
+            "name": "box",
+            "type": "src/shapes.ts#Box"
+          }
+        ],
+        "returns": "number",
+        "calls": [
+          {
+            "target": "src/shapes.ts#Box.area",
+            "line": 2,
+            "receiver": "box"
+          }
+        ],
+        "references": [
+          "src/shapes.ts#Box.area"
+        ],
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [
+              "area"
+            ],
+            "forwards": []
+          }
+        ]
+      },
+      {
+        "id": "src/overloads.ts#pick",
+        "file": "src/overloads.ts",
+        "name": "pick",
+        "line": 5,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/overloads.ts",
+        "params": [
+          {
+            "name": "value",
+            "type": "number|string"
+          }
+        ],
+        "returns": "number|string"
+      },
+      {
+        "id": "src/passes.ts#Index.knows",
+        "file": "src/passes.ts",
+        "name": "knows",
+        "line": 1,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/passes.ts#Index",
+        "params": [
+          {
+            "name": "name",
+            "type": "string"
+          }
+        ],
+        "ownFields": [
+          "size"
+        ]
+      },
+      {
+        "id": "src/passes.ts#Money.isZero",
+        "file": "src/passes.ts",
+        "name": "isZero",
+        "line": 2,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/passes.ts#Money"
+      },
+      {
+        "id": "src/passes.ts#Money.equals",
+        "file": "src/passes.ts",
+        "name": "equals",
+        "line": 2,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/passes.ts#Money",
+        "params": [
+          {
+            "name": "other",
+            "type": "src/passes.ts#Money"
+          }
+        ],
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [],
+            "forwards": [],
+            "opaque": true
+          }
+        ]
+      },
+      {
+        "id": "src/passes.ts#Clock.isPast",
+        "file": "src/passes.ts",
+        "name": "isPast",
+        "line": 3,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/passes.ts#Clock",
+        "params": [
+          {
+            "name": "time",
+            "type": "number"
+          }
+        ],
+        "returns": "boolean"
+      },
+      {
+        "id": "src/passes.ts#Ctx.constructor",
+        "file": "src/passes.ts",
+        "name": "constructor",
+        "line": 9,
+        "kind": "constructor",
+        "exported": true,
+        "owner": "src/passes.ts#Ctx",
+        "params": [
+          {
+            "name": "own",
+            "type": "src/passes.ts#Index"
+          },
+          {
+            "name": "clock",
+            "type": "src/passes.ts#Clock"
+          }
+        ],
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [],
+            "forwards": [],
+            "opaque": true
+          },
+          {
+            "param": 1,
+            "fields": [],
+            "forwards": [],
+            "opaque": true
+          }
+        ]
+      },
+      {
+        "id": "src/passes.ts#Ctx.usable",
+        "file": "src/passes.ts",
+        "name": "usable",
+        "line": 10,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/passes.ts#Ctx",
+        "calls": [
+          {
+            "target": "src/passes.ts#Index.knows",
+            "line": 10,
+            "receiver": "this.index"
+          }
+        ],
+        "ownFields": [
+          "index"
+        ]
+      },
+      {
+        "id": "src/passes.ts#asks",
+        "file": "src/passes.ts",
+        "name": "asks",
+        "line": 12,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/passes.ts",
+        "params": [
+          {
+            "name": "ctx",
+            "type": "src/passes.ts#Ctx"
+          }
+        ],
+        "calls": [
+          {
+            "target": "src/passes.ts#Index.knows",
+            "line": 12
+          },
+          {
+            "target": "src/passes.ts#Index.knows",
+            "line": 12
+          },
+          {
+            "target": "src/passes.ts#Clock.isPast",
+            "line": 12
+          },
+          {
+            "target": "src/passes.ts#Index.knows",
+            "line": 12
+          }
+        ],
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [
+              "index",
+              "own",
+              "clock",
+              "spare"
+            ],
+            "forwards": []
+          }
+        ],
+        "reads": [
+          {
+            "type": "src/passes.ts#Ctx",
+            "fields": [
+              "index",
+              "own",
+              "clock",
+              "spare"
+            ],
+            "line": 12
+          }
+        ]
+      },
+      {
+        "id": "src/passes.ts#decides",
+        "file": "src/passes.ts",
+        "name": "decides",
+        "line": 13,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/passes.ts",
+        "params": [
+          {
+            "name": "ctx",
+            "type": "src/passes.ts#Ctx"
+          }
+        ],
+        "calls": [
+          {
+            "target": "src/passes.ts#Index.knows",
+            "line": 13
+          },
+          {
+            "target": "src/passes.ts#Money.isZero",
+            "line": 13
+          },
+          {
+            "target": "src/passes.ts#Index.knows",
+            "line": 13
+          }
+        ],
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [
+              "next",
+              "price",
+              "spare"
+            ],
+            "forwards": []
+          }
+        ],
+        "reads": [
+          {
+            "type": "src/passes.ts#Ctx",
+            "fields": [
+              "next",
+              "price",
+              "spare"
+            ],
+            "line": 13,
+            "decided": [
+              "next",
+              "price",
+              "spare"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "src/passes.ts#compares",
+        "file": "src/passes.ts",
+        "name": "compares",
+        "line": 14,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/passes.ts",
+        "params": [
+          {
+            "name": "ctx",
+            "type": "src/passes.ts#Ctx"
+          }
+        ],
+        "calls": [
+          {
+            "target": "src/passes.ts#Index.knows",
+            "line": 14
+          }
+        ],
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [
+              "index",
+              "own"
+            ],
+            "forwards": []
+          }
+        ],
+        "reads": [
+          {
+            "type": "src/passes.ts#Ctx",
+            "fields": [
+              "index",
+              "own"
+            ],
+            "line": 14,
+            "decided": [
+              "index",
+              "own"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "src/renamed.ts#spotX",
+        "file": "src/renamed.ts",
+        "name": "spotX",
+        "line": 4,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/renamed.ts",
+        "params": [
+          {
+            "name": "spot",
+            "type": "src/shapes.ts#Point"
+          }
+        ],
+        "returns": "number",
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [
+              "x"
+            ],
+            "forwards": []
+          }
+        ],
+        "reads": [
+          {
+            "type": "src/shapes.ts#Point",
+            "fields": [
+              "x"
+            ],
+            "line": 4
+          }
+        ]
+      },
+      {
+        "id": "src/renamed.ts#boxed",
+        "file": "src/renamed.ts",
+        "name": "boxed",
+        "line": 5,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/renamed.ts",
+        "params": [
+          {
+            "name": "box",
+            "type": "src/shapes.ts#Box"
+          }
+        ],
+        "returns": "number",
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [
+              "size"
+            ],
+            "forwards": []
+          }
+        ],
+        "reads": [
+          {
+            "type": "src/shapes.ts#Box",
+            "fields": [
+              "size"
+            ],
+            "line": 5
+          }
+        ]
+      },
+      {
+        "id": "src/renamed.ts#firstX",
+        "file": "src/renamed.ts",
+        "name": "firstX",
+        "line": 6,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/renamed.ts",
+        "params": [
+          {
+            "name": "points",
+            "type": "Point[]"
+          }
+        ],
+        "returns": "number",
+        "reads": [
+          {
+            "type": "src/shapes.ts#Point",
+            "fields": [
+              "x",
+              "y"
+            ],
+            "line": 6
+          }
+        ]
+      },
+      {
+        "id": "src/renamed.ts#viaLocal",
+        "file": "src/renamed.ts",
+        "name": "viaLocal",
+        "line": 7,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/renamed.ts",
+        "params": [
+          {
+            "name": "box",
+            "type": "src/shapes.ts#Box"
+          }
+        ],
+        "returns": "number",
+        "calls": [
+          {
+            "target": "src/shapes.ts#Box.area",
+            "line": 7,
+            "receiver": "other"
+          }
+        ],
+        "references": [
+          "src/shapes.ts#Box.area"
+        ],
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [],
+            "forwards": [],
+            "opaque": true
+          }
+        ]
+      },
+      {
+        "id": "src/renamed.ts#bounded",
+        "file": "src/renamed.ts",
+        "name": "bounded",
+        "line": 8,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/renamed.ts",
+        "params": [
+          {
+            "name": "value",
+            "type": "number"
+          }
+        ],
+        "returns": "boolean"
+      },
+      {
+        "id": "src/renamed.ts#resize",
+        "file": "src/renamed.ts",
+        "name": "resize",
+        "line": 9,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/renamed.ts",
+        "params": [
+          {
+            "name": "box",
+            "type": "src/shapes.ts#Box"
+          }
+        ],
+        "returns": "void",
+        "calls": [
+          {
+            "target": "src/shapes.ts#Box.grow",
+            "line": 9,
+            "receiver": "box",
+            "statement": "594:1"
+          }
+        ],
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [
+              "area",
+              "grow"
+            ],
+            "forwards": []
+          }
+        ]
+      },
+      {
+        "id": "src/renamed.ts#chosen",
+        "file": "src/renamed.ts",
+        "name": "chosen",
+        "line": 10,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/renamed.ts",
+        "returns": "string"
+      },
+      {
+        "id": "src/shapes.ts#Box.constructor",
+        "file": "src/shapes.ts",
+        "name": "constructor",
+        "line": 3,
+        "kind": "constructor",
+        "exported": true,
+        "owner": "src/shapes.ts#Box",
+        "params": [
+          {
+            "name": "size",
+            "type": "number"
+          }
+        ]
+      },
+      {
+        "id": "src/shapes.ts#Box.area",
+        "file": "src/shapes.ts",
+        "name": "area",
+        "line": 4,
+        "kind": "accessor",
+        "exported": true,
+        "owner": "src/shapes.ts#Box",
+        "returns": "number",
+        "ownFields": [
+          "size"
+        ]
+      },
+      {
+        "id": "src/shapes.ts#Box.grow",
+        "file": "src/shapes.ts",
+        "name": "grow",
+        "line": 8,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/shapes.ts#Box",
+        "params": [
+          {
+            "name": "by",
+            "type": "number|string"
+          }
+        ],
+        "returns": "void",
+        "ownFields": [
+          "size"
+        ]
+      },
+      {
+        "id": "src/shapes.ts#Quoted.'side'",
+        "file": "src/shapes.ts",
+        "name": "'side'",
+        "line": 11,
+        "kind": "accessor",
+        "exported": true,
+        "owner": "src/shapes.ts#Quoted",
+        "returns": "number"
+      },
+      {
+        "id": "src/shapes.ts#sideOf",
+        "file": "src/shapes.ts",
+        "name": "sideOf",
+        "line": 14,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/shapes.ts",
+        "params": [
+          {
+            "name": "quoted",
+            "type": "src/shapes.ts#Quoted"
+          }
+        ],
+        "returns": "number",
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [
+              "side"
+            ],
+            "forwards": []
+          }
+        ]
+      },
+      {
+        "id": "src/steps.ts#Job.open",
+        "file": "src/steps.ts",
+        "name": "open",
+        "line": 1,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/steps.ts#Job",
+        "returns": "void"
+      },
+      {
+        "id": "src/steps.ts#Job.send",
+        "file": "src/steps.ts",
+        "name": "send",
+        "line": 1,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/steps.ts#Job",
+        "returns": "Promise",
+        "generics": "Promise<void>"
+      },
+      {
+        "id": "src/steps.ts#Job.close",
+        "file": "src/steps.ts",
+        "name": "close",
+        "line": 1,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/steps.ts#Job",
+        "returns": "void"
+      },
+      {
+        "id": "src/steps.ts#run",
+        "file": "src/steps.ts",
+        "name": "run",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/steps.ts",
+        "params": [
+          {
+            "name": "job",
+            "type": "src/steps.ts#Job"
+          },
+          {
+            "name": "mode",
+            "type": "number"
+          }
+        ],
+        "returns": "Promise",
+        "generics": "Job;number;Promise<void>",
+        "calls": [
+          {
+            "target": "src/steps.ts#Job.open",
+            "line": 3,
+            "receiver": "job",
+            "statement": "149:0"
+          },
+          {
+            "target": "src/steps.ts#Job.send",
+            "line": 5,
+            "receiver": "job",
+            "statement": "149:1"
+          },
+          {
+            "target": "src/steps.ts#Job.send",
+            "line": 6,
+            "receiver": "job",
+            "statement": "149:2"
+          },
+          {
+            "target": "src/steps.ts#Job.open",
+            "line": 6,
+            "receiver": "job",
+            "statement": "149:3",
+            "cleanup": true
+          },
+          {
+            "target": "src/steps.ts#Job.close",
+            "line": 6,
+            "receiver": "job",
+            "statement": "149:4",
+            "cleanup": true
+          },
+          {
+            "target": "src/steps.ts#Job.open",
+            "line": 7,
+            "receiver": "job",
+            "statement": "149:5"
+          },
+          {
+            "target": "src/steps.ts#Job.close",
+            "line": 8,
+            "receiver": "job",
+            "statement": "282:0"
+          },
+          {
+            "target": "src/steps.ts#Job.close",
+            "line": 8,
+            "receiver": "job",
+            "statement": "149:6",
+            "cleanup": true
+          },
+          {
+            "target": "src/steps.ts#Job.open",
+            "line": 9,
+            "receiver": "job",
+            "statement": "342:0"
+          },
+          {
+            "target": "src/steps.ts#Job.close",
+            "line": 9,
+            "receiver": "job",
+            "statement": "342:1"
+          },
+          {
+            "target": "src/steps.ts#Job.close",
+            "line": 9,
+            "receiver": "job",
+            "statement": "382:0"
+          },
+          {
+            "target": "src/steps.ts#Job.open",
+            "line": 10,
+            "receiver": "job",
+            "statement": "149:8"
+          },
+          {
+            "target": "src/steps.ts#Job.send",
+            "line": 10,
+            "receiver": "job",
+            "statement": "149:9"
+          },
+          {
+            "target": "src/steps.ts#Job.close",
+            "line": 10,
+            "receiver": "job",
+            "statement": "149:10"
+          },
+          {
+            "target": "src/steps.ts#Job.close",
+            "line": 11,
+            "receiver": "job",
+            "branch": [
+              "0:then"
+            ]
+          },
+          {
+            "target": "src/steps.ts#Job.send",
+            "line": 12,
+            "receiver": "job"
+          }
+        ],
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [
+              "open",
+              "send",
+              "close"
+            ],
+            "forwards": []
+          }
+        ]
+      },
+      {
+        "id": "src/uses-global.ts#useLimit",
+        "file": "src/uses-global.ts",
+        "name": "useLimit",
+        "line": 1,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/uses-global.ts",
+        "returns": "number",
+        "calls": [
+          {
+            "target": "src/global-script.ts#scriptHelper",
+            "line": 1
+          }
+        ]
+      },
+      {
+        "id": "src/wired.ts#Plain.constructor",
+        "file": "src/wired.ts",
+        "name": "constructor",
+        "line": 8,
+        "kind": "constructor",
+        "exported": true,
+        "owner": "src/wired.ts#Plain",
+        "params": [
+          {
+            "name": "inner",
+            "type": "src/wired.ts#Cast"
+          }
+        ],
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [],
+            "forwards": [],
+            "opaque": true
+          }
+        ]
+      },
+      {
+        "id": "src/wired.ts#Overloaded.at",
+        "file": "src/wired.ts",
+        "name": "at",
+        "line": 9,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/wired.ts#Overloaded",
+        "params": [
+          {
+            "name": "x",
+            "type": "unknown"
+          }
+        ],
+        "returns": "void"
+      },
+      {
+        "id": "src/wired.ts#narrowed",
+        "file": "src/wired.ts",
+        "name": "narrowed",
+        "line": 10,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/wired.ts",
+        "params": [
+          {
+            "name": "value",
+            "type": "Map"
+          }
+        ],
+        "returns": "Promise",
+        "generics": "Map<string,number>;Promise<Array<{id:string}>>"
+      }
+    ]
+  },
+  {
+    "name": "a module it requires",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "const c = require(\"./model.js\");\nexport { c };"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "c",
+            "private": true
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "names exported one by one",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "exports.size = () => 1;",
+      "src/reader.js": "const { size } = require('./case.js');\nexports.read = () => size();"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      },
+      {
+        "id": "src/reader.js",
+        "file": "src/reader.js",
+        "name": "reader",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "size",
+            "private": true
+          }
+        ],
+        "adorned": true
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "names listed in one object",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "const one = () => 1;\nfunction two() {}\nclass K { run() {} }\nmodule.exports = { one, two, K };",
+      "src/reader.js": "const { one, two, K } = require('./case.js');\nconst all = require('./case.js');\nfunction go() { return [one(), two(), new K().run(), all.one()].map(one); }\nmodule.exports = { go };"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true,
+        "references": [
+          "src/case.js#one",
+          "src/case.js#two"
+        ]
+      },
+      {
+        "id": "src/case.js#K",
+        "file": "src/case.js",
+        "name": "K",
+        "line": 3,
+        "kind": "class",
+        "exported": false
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      },
+      {
+        "id": "src/reader.js",
+        "file": "src/reader.js",
+        "name": "reader",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "one",
+            "private": true
+          },
+          {
+            "name": "two",
+            "private": true
+          },
+          {
+            "name": "K",
+            "private": true
+          },
+          {
+            "name": "all",
+            "private": true
+          }
+        ],
+        "adorned": true,
+        "references": [
+          "src/reader.js#go"
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#one",
+        "file": "src/case.js",
+        "name": "one",
+        "line": 1,
+        "kind": "function",
+        "exported": false,
+        "owner": "src/case.js"
+      },
+      {
+        "id": "src/case.js#two",
+        "file": "src/case.js",
+        "name": "two",
+        "line": 2,
+        "kind": "function",
+        "exported": false,
+        "owner": "src/case.js"
+      },
+      {
+        "id": "src/case.js#K.run",
+        "file": "src/case.js",
+        "name": "run",
+        "line": 3,
+        "kind": "method",
+        "exported": false,
+        "owner": "src/case.js#K"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      },
+      {
+        "id": "src/reader.js#go",
+        "file": "src/reader.js",
+        "name": "go",
+        "line": 3,
+        "kind": "function",
+        "exported": false,
+        "owner": "src/reader.js",
+        "calls": [
+          {
+            "target": "src/case.js#one",
+            "line": 3
+          },
+          {
+            "target": "src/case.js#two",
+            "line": 3
+          },
+          {
+            "target": "src/case.js#K.run",
+            "line": 3
+          },
+          {
+            "target": "src/case.js#one",
+            "line": 3
+          }
+        ],
+        "references": [
+          "src/case.js#one"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "names a TypeScript file imports",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "function one() { return 1; }\nmodule.exports = { one };",
+      "src/reader.ts": "import { one } from './case.js';\nimport * as all from './case.js';\nexport const go = () => one() + all.one();"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true,
+        "references": [
+          "src/case.js#one"
+        ]
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      },
+      {
+        "id": "src/reader.ts",
+        "file": "src/reader.ts",
+        "name": "reader",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#one",
+        "file": "src/case.js",
+        "name": "one",
+        "line": 1,
+        "kind": "function",
+        "exported": false,
+        "owner": "src/case.js"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      },
+      {
+        "id": "src/reader.ts#go",
+        "file": "src/reader.ts",
+        "name": "go",
+        "line": 3,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/reader.ts",
+        "calls": [
+          {
+            "target": "src/case.js#one",
+            "line": 3
+          },
+          {
+            "target": "src/case.js#one",
+            "line": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "an object that is not only a list of names",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "function one() { return 1; }\nmodule.exports = { one, two: one };",
+      "src/reader.js": "const { one } = require('./case.js');\nexport const go = () => one();"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true,
+        "references": [
+          "src/case.js#one"
+        ]
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      },
+      {
+        "id": "src/reader.js",
+        "file": "src/reader.js",
+        "name": "reader",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "one",
+            "private": true
+          }
+        ],
+        "adorned": true
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#one",
+        "file": "src/case.js",
+        "name": "one",
+        "line": 1,
+        "kind": "function",
+        "exported": false,
+        "owner": "src/case.js"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      },
+      {
+        "id": "src/reader.js#go",
+        "file": "src/reader.js",
+        "name": "go",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/reader.js"
+      }
+    ]
+  },
+  {
+    "name": "an exported class",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "class K { run() { return 1; } }\nmodule.exports = K;",
+      "src/reader.js": "const K = require('./case.js');\n/** @param {K} k */\nexport const go = (k) => k.run() + new K().run();"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/case.js#K",
+        "file": "src/case.js",
+        "name": "K",
+        "line": 1,
+        "kind": "class",
+        "exported": false
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      },
+      {
+        "id": "src/reader.js",
+        "file": "src/reader.js",
+        "name": "reader",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "K",
+            "private": true
+          }
+        ],
+        "adorned": true
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/case.js#K.run",
+        "file": "src/case.js",
+        "name": "run",
+        "line": 1,
+        "kind": "method",
+        "exported": false,
+        "owner": "src/case.js#K"
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      },
+      {
+        "id": "src/reader.js#go",
+        "file": "src/reader.js",
+        "name": "go",
+        "line": 3,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/reader.js",
+        "params": [
+          {
+            "name": "k",
+            "type": "src/case.js#K"
+          }
+        ],
+        "calls": [
+          {
+            "target": "src/case.js#K.run",
+            "line": 3,
+            "receiver": "k"
+          },
+          {
+            "target": "src/case.js#K.run",
+            "line": 3
+          }
+        ],
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [
+              "run"
+            ],
+            "forwards": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "an exported function",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "module.exports = (all) => all.length;"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a documented type of another file",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "const { read } = require('./between');\nexports.read = read;",
+      "src/between.ts": "import { Cart } from './model.js';\nexport const read = (cart: Cart) => cart;"
+    },
+    "types": [
+      {
+        "id": "src/between.ts",
+        "file": "src/between.ts",
+        "name": "between",
+        "line": 1,
+        "kind": "module",
+        "exported": true
+      },
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "read",
+            "private": true
+          }
+        ],
+        "adorned": true,
+        "references": [
+          "src/between.ts#read"
+        ]
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/between.ts#read",
+        "file": "src/between.ts",
+        "name": "read",
+        "line": 2,
+        "kind": "function",
+        "exported": true,
+        "owner": "src/between.ts",
+        "params": [
+          {
+            "name": "cart",
+            "type": "src/model.js#Cart"
+          }
+        ],
+        "paramUses": [
+          {
+            "param": 0,
+            "fields": [],
+            "forwards": [],
+            "opaque": true
+          }
+        ]
+      },
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a script whose names are global",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "exports.size = 1;",
+      "src/all.js": "/** @type {number} */\nvar all = 1;"
+    },
+    "types": [
+      {
+        "id": "src/all.js",
+        "file": "src/all.js",
+        "name": "all",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "all",
+            "private": true
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  },
+  {
+    "name": "a file nothing resolves",
+    "files": {
+      "src/model.js": "export class Cart {\n  /** @type {string[]} */\n  items = [];\n  /** @returns {string[]} */\n  lines() { return this.items; }\n}\nexport const KEY = 'parts';",
+      "src/case.js": "const gone = require('./gone');\nexports.gone = gone;"
+    },
+    "types": [
+      {
+        "id": "src/case.js",
+        "file": "src/case.js",
+        "name": "case",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "gone",
+            "private": true
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js",
+        "file": "src/model.js",
+        "name": "model",
+        "line": 1,
+        "kind": "module",
+        "exported": true,
+        "fields": [
+          {
+            "name": "KEY"
+          }
+        ],
+        "adorned": true
+      },
+      {
+        "id": "src/model.js#Cart",
+        "file": "src/model.js",
+        "name": "Cart",
+        "line": 1,
+        "kind": "class",
+        "exported": true,
+        "fields": [
+          {
+            "name": "items",
+            "mutable": true
+          }
+        ]
+      }
+    ],
+    "callables": [
+      {
+        "id": "src/model.js#Cart.lines",
+        "file": "src/model.js",
+        "name": "lines",
+        "line": 5,
+        "kind": "method",
+        "exported": true,
+        "owner": "src/model.js#Cart",
+        "returns": "string[]",
+        "ownFields": [
+          "items"
+        ],
+        "returnsField": "items"
+      }
+    ]
+  }
+]

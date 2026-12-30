@@ -49,7 +49,6 @@ const POLICY_PATHS = [
   'languages/typescript/preset/architecture/outside-roots/outside-roots.mjs',
   'languages/typescript/preset/architecture/outside-roots/gated-elsewhere.mjs',
   'languages/typescript/preset/unused-api/workspace',
-  'languages/typescript/preset/unused-api/inputs/shared-inputs.mjs',
   'languages/typescript/preset/architecture/strict-boundary-rules.mjs',
   'languages/typescript/preset/architecture/domain-packages.mjs',
   'languages/typescript/preset/architecture/strict-layout.mjs',

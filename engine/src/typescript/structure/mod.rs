@@ -9,6 +9,7 @@ pub mod names;
 pub mod project;
 pub mod reuse;
 pub mod shape;
+mod typed;
 
 use super::tree::Tree;
 use super::{ParsedFile, with_parsed};

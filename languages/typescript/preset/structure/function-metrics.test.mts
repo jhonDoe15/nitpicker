@@ -206,7 +206,7 @@ describe('the structure check without the engine', () => {
 
     expect(value).toEqual([]);
     expect(runNotes.map(({ message }) => message.split(' did not run')[0])).toContain(
-      'The size limits and the checks across all modules of the project',
+      'The size limits, the checks across all modules of the project and those that need its types',
     );
     expect(() =>
       structureFindings(request, {

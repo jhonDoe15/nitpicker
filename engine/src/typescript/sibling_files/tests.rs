@@ -1,8 +1,9 @@
 use super::reach::{Package, Resolution, relevant_files};
 use super::scans::scans_of;
-use super::text::{glob_is_supported, glob_matches, relative, replace_first_star, resolve};
+use super::text::{Pattern, glob_matches, relative, replace_first_star, resolve};
 use super::walk::Walk;
 use crate::typescript::import_scan::Scanned;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 #[test]
@@ -29,13 +30,21 @@ fn matches_globs_like_node() {
     for (path, glob, expected) in cases {
         assert_eq!(glob_matches(glob, path), expected, "{path} {glob}");
     }
-    assert!(glob_is_supported("reports/quality/**"));
-    assert!(!glob_is_supported("src/{a,b}/**"));
-    assert!(!glob_is_supported("src/page?.ts"));
-    assert!(!glob_is_supported("src//x"));
-    assert!(!glob_is_supported("x/./a"));
-    assert!(!glob_is_supported("x/../a"));
-    assert!(glob_is_supported("../../a/**"));
+}
+
+#[test]
+fn a_glob_with_more_than_the_basic_form_is_read_in_the_dialect_of_the_option() {
+    let cases = [
+        ("reports/quality/**", "reports/quality/a.ts", true),
+        ("src/{a,b}/**", "src/b/x.ts", true),
+        ("src/{a,b}/**", "src/c/x.ts", false),
+        ("src/page?.ts", "src/pages.ts", true),
+        ("src/page?.ts", "src/page.ts", false),
+        ("../../a/**", "../../a/x", true),
+    ];
+    for (glob, path, expected) in cases {
+        assert_eq!(Pattern::new(glob).unwrap().is_match(path), expected, "{path} {glob}");
+    }
 }
 
 #[test]
@@ -174,7 +183,7 @@ fn leads_a_path_to_the_closest_package_and_a_name_to_the_longest_match() {
 }
 
 #[test]
-fn walks_code_files_in_utf16_order_and_hands_back_nested_repositories() {
+fn walks_code_files_in_utf16_order_and_only_submodules_of_nested_repositories() {
     let root = std::env::temp_dir().join(format!("sibling-walk-{}", std::process::id()));
     let package = root.join("pkg");
     for directory in ["src/b", ".cache", "node_modules/m"] {
@@ -196,12 +205,15 @@ fn walks_code_files_in_utf16_order_and_hands_back_nested_repositories() {
         root.join("app").to_string_lossy().to_string(),
         package.to_string_lossy().to_string(),
     );
-    let globs = ["**/node_modules/**".to_string()];
-    let walk = Walk {
-        project_root: &project,
-        excluded_globs: &globs,
+    let nested = package.join("src/b").to_string_lossy().to_string();
+    let walked = |submodules: &HashSet<String>| {
+        let walk = Walk {
+            project_root: &project,
+            excluded: vec![Pattern::new("**/node_modules/**").unwrap()],
+            submodules,
+        };
+        walk.code_files(std::slice::from_ref(&sibling)).unwrap()
     };
-    let found = walk.code_files(std::slice::from_ref(&sibling)).unwrap();
     let expected: Vec<String> = [
         "node_modules/m/i.js",
         "src/a.tsx",
@@ -212,9 +224,15 @@ fn walks_code_files_in_utf16_order_and_hands_back_nested_repositories() {
     .iter()
     .map(|file| format!("{sibling}/{file}"))
     .collect();
-    assert_eq!(found, expected);
+    assert_eq!(walked(&HashSet::new()), expected);
     std::fs::create_dir_all(package.join("src/b/.git")).unwrap();
-    assert!(walk.code_files(std::slice::from_ref(&sibling)).is_err());
+    assert_eq!(walked(&HashSet::from([nested])), expected);
+    let own: Vec<String> = expected
+        .iter()
+        .filter(|file| !file.contains("/src/b/"))
+        .cloned()
+        .collect();
+    assert_eq!(walked(&HashSet::new()), own);
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -245,7 +263,8 @@ fn skips_the_report_folder_of_a_package_but_not_a_folder_that_only_shares_its_na
     );
     let walk = Walk {
         project_root: &project,
-        excluded_globs: &[],
+        excluded: Vec::new(),
+        submodules: &HashSet::new(),
     };
     let found = walk.code_files(std::slice::from_ref(&sibling)).unwrap();
     std::fs::remove_dir_all(root).unwrap();

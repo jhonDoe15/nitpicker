@@ -102,8 +102,6 @@ nitpicker-engine typescript-imports --files <list> [--out <file>]"),
 nitpicker-engine typescript-import-extract --files <list> [--out <file>] [--extensions <a,b>] [--paths <file>]"),
     public("typescript-import-scan", "module names and re-exports per listed file, as the sibling scan reads them", "\
 nitpicker-engine typescript-import-scan --files <list> [--out <file>]"),
-    public("typescript-sibling-files", "the files of other workspace packages a package's program takes in", "\
-nitpicker-engine typescript-sibling-files --request <file> [--out <file>]"),
     internal("typescript-import-graph", "the import graph of a project and the places that break its rules", "\
 nitpicker-engine typescript-import-graph < <request>
 Reads a request from the first line of stdin and writes the report as the last line of stdout. A line with questions

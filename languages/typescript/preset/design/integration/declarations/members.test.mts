@@ -194,17 +194,4 @@ describe('merged declarations and namespaces', () => {
       { target: 'src/space.ts#Outer.hidden', line: 5 },
     ]);
   });
-
-  it('publishes what an exported namespace of a published entry exports', () => {
-    const facts = factsOfFiles(spaces, {
-      manifest: { name: 'lib', main: 'src/space.ts' },
-    });
-
-    expect(facts.callables.map(({ id, published }) => ({ id, published }))).toEqual([
-      { id: 'src/space.ts#Outer.Cart.total', published: undefined },
-      { id: 'src/space.ts#Outer.make', published: true },
-      { id: 'src/space.ts#Outer.hidden', published: undefined },
-      { id: 'src/space.ts#Outer.Inner.deep', published: true },
-    ]);
-  });
 });

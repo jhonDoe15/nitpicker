@@ -142,6 +142,19 @@ function filePathsIn(directory: string, options: ListingOptions): string[] {
   return listedPaths(repository, directory, { skipDirectory, keepFile, includeLinks });
 }
 
+/** The repository that holds a folder, with the files that listings give, relative to it, and its submodules. */
+export function repositoryListing(
+  directory: string,
+): { readonly root: string; readonly files: string[]; readonly submodules: string[] } | undefined {
+  const repository = repositoryOf(path.resolve(directory));
+  if (repository === undefined) {
+    return undefined;
+  }
+  const { top, tree } = repository;
+  const files = tree.files.filter((file) => !tree.links.has(file));
+  return { root: top, files, submodules: [...tree.submodules] };
+}
+
 export function projectFilePaths(root: string, options: ListingOptions = {}): string[] {
   return filePathsIn(path.resolve(root), options);
 }

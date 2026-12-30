@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { codeFilesUnder, walkRules } from '../program.mts';
+import { codeFilesUnder, walkRules } from '../walked-files.mts';
 import { publicEntryGlobs, publicEntryGlobsUnder } from '../workspace/entries.mts';
 import type { PackagesInfo, ProgramLayout } from '../workspace/workspace-types.mts';
 import { entriesOf, keyOf } from './knip-report.mts';

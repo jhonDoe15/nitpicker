@@ -15,7 +15,8 @@ const STEP = {
   step: 'typescript-structure',
   tool: 'structure',
   label: 'the JavaScript structure analyzer',
-  unchecked: 'The size limits and the checks across all modules of the project',
+  unchecked:
+    'The size limits, the checks across all modules of the project and those that need its types',
 };
 
 type StructureRequest = {
@@ -26,6 +27,8 @@ type StructureRequest = {
   readonly snapshot?: 'base' | 'head' | undefined;
   readonly baselineRoot?: string | undefined;
   readonly baselinePaths?: ReadonlyMap<string, string> | undefined;
+  /** What the checks that need the project's types are told, null when they are off. */
+  readonly typed?: Readonly<Record<string, unknown>> | null;
 };
 
 type FunctionRequest = Pick<StructureRequest, 'projectRoot' | 'analyzerName'> & {
@@ -42,6 +45,7 @@ function projectFindings(
     snapshot,
     baselineRoot,
     baselinePaths = new Map(),
+    typed = null,
   }: StructureRequest,
   environment: NodeJS.ProcessEnv,
 ): readonly Finding[] {
@@ -57,7 +61,7 @@ function projectFindings(
       liveProjectRoot,
       readsLiveProject: true,
       environment,
-      facts: () => ({ baseline }),
+      facts: () => ({ baseline, typed }),
     },
     STEP,
   );
@@ -84,7 +88,7 @@ function functionFindings({
   );
 }
 
-/** The findings of the structure check, without those that need the project's types. */
+/** The findings of the structure check. */
 export function structureFindings(
   request: StructureRequest,
   environment: NodeJS.ProcessEnv,

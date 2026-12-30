@@ -148,6 +148,15 @@ impl Row {
         Row::new(Classification::Descriptive, parts)
     }
 
+    /// A check that could not run.
+    pub fn tool_error(rule: &str, problem: &str) -> Row {
+        let message = format!("{rule} could not run: {problem}");
+        Row::new(
+            Classification::ToolError,
+            [rule.into(), ".".into(), rule.into(), message],
+        )
+    }
+
     pub fn metric(mut self, name: impl Into<String>, value: f64) -> Row {
         self.metric = Some(Metric {
             name: name.into(),

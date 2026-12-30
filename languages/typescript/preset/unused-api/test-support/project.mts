@@ -1,18 +1,14 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Finding } from '../../../../../shared/values/findings.mts';
-import { withHeadPolicyFile, headPolicyEnvironment } from '../../head-policy.mts';
-import { resolveLayoutFor } from '../../layout.mts';
-import { layoutTransformFor } from '../../tool-configs.mts';
-import { unusedApiPlan } from '../analyze.mts';
-import { runTypedPlan } from '../engine/typed-plans.mts';
+import { typedFindings } from '../../structure/test-support/typed-findings.mts';
 
 type Files = Readonly<Record<string, unknown>>;
 type Policy = Readonly<Record<string, unknown>>;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
-const TYPESCRIPT_CONFIG = 'languages/typescript/preset/defaults/tsconfig.quality.json';
+const RULES = ['unused-prop', 'unused-option'];
 const PRIVATE_APP = { name: 'app', private: true, dependencies: { react: '19.2.0' } };
 
 function writeFiles(root: string, files: Files): void {
@@ -36,33 +32,8 @@ export function removeProject(root: string): void {
   rmSync(root, { recursive: true, force: true });
 }
 
-export function analyzeProject(
-  root: string,
-  policy: Policy = {},
-  { configSource }: { configSource?: string } = {},
-): Finding[] {
-  const fullPolicy = {
-    exclude: [],
-    layout: {},
-    exceptions: [],
-    thresholds: {},
-    react: { enabled: true },
-    ...policy,
-  };
-  return withHeadPolicyFile(fullPolicy, (policyFile) => {
-    const environment = { ...process.env, ...headPolicyEnvironment(policyFile) };
-    const configPath = path.join(root, '.nitpicker-test-tsconfig.json');
-    const transform = layoutTransformFor(TYPESCRIPT_CONFIG, resolveLayoutFor(fullPolicy));
-    const source = readFileSync(path.join(packageRoot, TYPESCRIPT_CONFIG), 'utf8');
-    writeFileSync(configPath, configSource ?? transform?.(source, configPath) ?? source);
-    const plan = unusedApiPlan({
-      projectRoot: root,
-      configPath,
-      analyzerName: 'structure',
-      environment,
-    });
-    return runTypedPlan(plan, environment);
-  });
+export function analyzeProject(root: string, policy: Policy = {}): Finding[] {
+  return typedFindings(root, RULES, { react: { enabled: true }, ...policy });
 }
 
 export function summarize(findings: readonly Finding[]): string[] {

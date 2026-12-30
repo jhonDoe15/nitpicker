@@ -555,10 +555,7 @@
     },
     {
       "rule": "nitpicker/no-unsafe-path-join",
-      "paths": [
-        "languages/typescript/preset/architecture/runtime-dependency-boundaries.mts",
-        "languages/typescript/preset/unused-api/analyze.mts"
-      ],
+      "paths": ["languages/typescript/preset/architecture/runtime-dependency-boundaries.mts"],
       "reason": "The joined parts are files that nitpicker itself listed under the project, or parent folders of those files, passed in as parameters, so they cannot leave it (#5108)."
     },
     {
@@ -598,11 +595,6 @@
       "rule": "nitpicker/no-module-level-mutable-state",
       "paths": ["languages/typescript/adapters/oxlint/oxlint-bridge.mts"],
       "reason": "Per-process singleton: oxlint's plugin host loads one stage file per plugin, and the run state those plugins read is shared once per host process, as the ESLint wrapper does when it loads."
-    },
-    {
-      "rule": "nitpicker/no-null",
-      "paths": ["languages/typescript/preset/unused-api/engine/project-inputs.mts"],
-      "reason": "A tsconfig unsets an option it inherits through extends only with null; this object is written as the engine's tsconfig JSON."
     },
     {
       "rule": "large-file",
@@ -995,11 +987,6 @@
       "rule": "nitpicker/no-buffered-growing-output",
       "paths": ["languages/typescript/preset/eslint-config/policy/security-facts.mts"],
       "reason": "git grep -l prints only the names of files that set a client default, not their lines, so the output stays far below the limit."
-    },
-    {
-      "rule": "nitpicker/no-ambiguous-lookup-key",
-      "paths": ["languages/typescript/preset/design/types/declarations.mts"],
-      "reason": "The id is shown to users and looked up by the same text; a type name cannot hold '#', so it splits only one way (#5150)."
     },
     {
       "rule": "nitpicker/no-known-value-widening",

@@ -33,7 +33,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use syntax::Passes;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct FileInput {
     pub role: String,
     #[serde(default, rename = "packageDir")]
@@ -42,7 +42,7 @@ pub struct FileInput {
 }
 
 /// What the Node side knows about the project: whether components count, and each root file's role.
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct Input {
     pub react: bool,
     pub files: HashMap<String, FileInput>,
@@ -145,6 +145,9 @@ pub fn check(session: &mut Session, input: &Input) -> Result<Registry, String> {
         }
     }
     targets::collect(&mut analysis)?;
+    if analysis.registry.targets.is_empty() {
+        return Ok(analysis.registry);
+    }
     targets::register_wrapper_aliases(&mut analysis)?;
     references::collect(&mut analysis)?;
     outside::settle_element_reads(&mut analysis)?;
