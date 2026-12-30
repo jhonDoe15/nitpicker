@@ -10,7 +10,7 @@ use super::view::{File, Import, LEFT_OUT, View, is_type_only};
 use crate::project::by_code_units;
 use crate::project::rows::Row;
 use crate::typescript::import_graph::walk::dependencies::Dependency;
-use crate::typescript::resolve::{is_config, take_unread};
+use crate::typescript::resolve::take_unread;
 use crate::typescript::runner::Project;
 use crate::typescript::runner::layout::Layout;
 use crate::typescript::runner::layout::roots::is_project_root;
@@ -190,11 +190,8 @@ pub fn findings(view: &View, project: &Project) -> Result<Vec<Row>, String> {
     let layout = &project.layout;
     let skipped = Skipped::new(layout)?;
     let check = Check::new(view, project);
-    take_unread();
     let (edges, packages) = check.edges();
-    if let Some(config) = take_unread().filter(|file| is_config(file)) {
-        return Err(format!("cannot tell where the imports lead in the files of {config}"));
-    }
+    take_unread();
     let is_production = |file: &str| packages.contains(file) || check.is_source(file);
     let reach = Reach::new(&edges, &is_production);
     let bridges = bridges(layout);
