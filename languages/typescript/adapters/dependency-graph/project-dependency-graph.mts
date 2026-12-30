@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { engineEnvironment } from '../../../../shared/engine/engine-environment.config.mts';
-import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { unlinkSync, writeFileSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildOnceAsync } from '../../../../core/tooling/build-once/build-once-async.mts';
@@ -14,10 +15,12 @@ import { readLayout } from '../../preset/head-policy.mts';
 import { revivedExpression } from '../../preset/project-tools/config-values.mts';
 import { linkPolicyFile } from '../../../../core/tooling/policy-links.mts';
 import {
+  inTemporaryFolder,
   trackTemporaryPath,
   untrackTemporaryPath,
 } from '../../../../core/tooling/temporary-files.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { fieldsOf, textOf } from '../../../../shared/values/readers.mts';
 import { policyPath } from '../static-checks/policy/policy-path.mts';
 import {
@@ -31,14 +34,10 @@ import {
   configModuleUrl,
 } from '../../../../shared/processes/run-hosts/fresh-modules.mts';
 import { type GraphHost, builtGraphText } from './shared-graph/graph-build.mts';
-import {
-  inTemporaryFolder,
-  readGraph,
-  readReport,
-  writeChecks,
-} from './engine-graph/graph-checks.mts';
+import { readGraph, readReport, writeChecks } from './engine-graph/graph-checks.mts';
 
 const GRAPH_KEY_LENGTH = 32;
+const GRAPH_FOLDER = 'nitpicker-checked-graph-';
 
 export type CruiseViolation = {
   readonly rule?: unknown;
@@ -105,10 +104,10 @@ async function checkedGraph<Result>(
   }
   const shared = engineEnvironment()[SHARED_BUILD_DIRECTORY_ENVIRONMENT];
   if (!shared) {
-    return inTemporaryFolder(async (folder) => read(await checked(folder)));
+    return inTemporaryFolder(GRAPH_FOLDER, async (folder) => read(await checked(folder)));
   }
-  const folder = path.join(shared, key);
-  mkdirSync(folder, { recursive: true });
+  const folder = insideFolder(shared, key, 'the graph folder');
+  await mkdir(folder, { recursive: true });
   return read(await checked(folder));
 }
 

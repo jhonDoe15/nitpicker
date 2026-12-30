@@ -12,12 +12,14 @@ import { checkedCruise, engineGraphText } from '../engine-graph/engine-cruise.mt
 type CruiseInputs = {
   readonly patterns: readonly string[];
   readonly settings: CliSettings;
-  /** The file that names the checks whose reports are wanted in the place of the graph. */
   readonly checks?: string | undefined;
 };
 
 /** The graph as dependency-cruiser's own cruise makes it. */
-export async function cruiserCruise({ patterns, settings }: CruiseInputs, cruiser: Cruiser) {
+export async function cruiserCruise(
+  { patterns, settings }: CruiseInputs,
+  cruiser: Cruiser,
+): Promise<string> {
   const cruise = await cruiser.exported('main/cruise.mjs');
   const { options, resolveOptions, transpileOptions } = settings;
   const reported = await call(cruise, [patterns, options, resolveOptions, transpileOptions]);

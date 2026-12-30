@@ -163,12 +163,12 @@ export function cruise(
   return graph;
 }
 
-export function normalizePath(value: string): string {
+function normalizePath(value: string): string {
   const slashed = value.includes('\\') ? value.replaceAll('\\', '/') : value;
   return slashed.startsWith('./') ? slashed.slice(2) : slashed;
 }
 
-export function isExcludedPath(value: string): boolean {
+function isExcludedPath(value: string): boolean {
   const normalized = normalizePath(value);
   return excludedPath.test(normalized) || normalized.endsWith('.d.ts');
 }

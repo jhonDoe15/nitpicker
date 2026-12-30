@@ -5,7 +5,13 @@ import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { engineEnvironment } from '../../../../../shared/engine/engine-environment.config.mts';
 import { NOT_FOUND, runEngineSync } from '../../../../../shared/engine/engine-run.mts';
 import { engineConversation } from '../../../../../shared/engine/conversation/engine-conversation.mts';
-import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  listOf,
+  parseJson,
+  textOf,
+} from '../../../../../shared/values/readers.mts';
 import {
   SKIPPED_FILE_MARKER,
   STDERR_OUTPUT,
@@ -36,7 +42,7 @@ const RULE_LISTS = ['forbidden', 'allowed', 'allowedSeverity', 'required'];
 
 function configOf(options: Options): Options {
   const rules = fields(options['ruleSet']);
-  const lists = RULE_LISTS.filter((name) => rules[name] !== undefined);
+  const lists = RULE_LISTS.filter((name) => Object.hasOwn(rules, name));
   return {
     ...Object.fromEntries(lists.map((name) => [name, rules[name]])),
     options: Object.fromEntries(Object.entries(options).filter(([name]) => !OWN_FIELDS.has(name))),
@@ -58,8 +64,8 @@ async function requestOf(
     config: configOf(options),
     scannable: extensions,
     builtinModules,
-    transpile: transpileProfile(transpileOptions) ?? null,
-    mapping: (hasReferences ? undefined : pathMapping(options)) ?? null,
+    transpile: transpileProfile(transpileOptions),
+    mapping: hasReferences ? undefined : pathMapping(options),
     ...(typeof baseUrl === 'string' ? { baseUrl } : {}),
     ...(checks === undefined ? {} : { checks }),
     paths: Object.keys(fieldsOf(fieldOf(compilerOptions, 'paths'))),
@@ -74,13 +80,13 @@ function engineBinary(): string {
   return binary;
 }
 
-/** The engine asks for the files of a whole step of its walk at once, and lists them as dependency-cruiser meets them. */
 function inWalkOrder(skipped: ReadonlyMap<string, SkippedFile>, text: string): SkippedFile[] {
   if (skipped.size < 2) {
     return [...skipped.values()];
   }
-  const walked = listOf(fieldOf(JSON.parse(text), 'handedOver'));
-  return walked.flatMap((file) => skipped.get(textOf(file)) ?? []);
+  const walked = listOf(fieldOf(parseJson(text), 'handedOver')).map(textOf);
+  const files = new Set([...walked, ...skipped.keys()]);
+  return [...files].flatMap((file) => skipped.get(file) ?? []);
 }
 
 /**
@@ -105,7 +111,7 @@ export async function engineGraphText(
         })
       : PLUG_AND_PLAY;
   if (text.startsWith(UNCOVERED)) {
-    const reason = textOf(fieldOf(JSON.parse(text), 'uncovered'));
+    const reason = textOf(fieldOf(parseJson(text), 'uncovered'));
     output.write(`dependency-cruiser makes the import graph itself: ${reason}\n`);
     return undefined;
   }

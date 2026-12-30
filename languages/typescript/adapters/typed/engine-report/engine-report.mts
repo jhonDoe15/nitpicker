@@ -31,8 +31,8 @@ export type ProjectRequest = {
   readonly projectRoot: string;
   readonly liveProjectRoot: string;
   readonly environment: Environment;
-  /** Whether the runner also looks at the files of the live project. */
-  readonly readsLiveProject?: boolean;
+  /** Set for a runner that also looks at the files of the live project. */
+  readonly liveListing?: 'wanted';
   /** Works out, by name, what the engine cannot: what evaluating the project's own code gives. */
   readonly facts?: () => Readonly<Record<string, unknown>>;
 };
@@ -41,21 +41,24 @@ type ReportedRunner = ProjectRequest & { readonly failurePrefix: string };
 
 const ENGINE_PREFIX = /^nitpicker-engine: /u;
 
-function writeListing(file: string, projectRoot: string, roots: readonly string[]): void {
-  const existing = existingRoots(projectRoot, roots);
-  const listing = {
-    all: filesUnderRoot(projectRoot, '.'),
-    roots: Object.fromEntries(existing.map((root) => [root, filesUnderRoot(projectRoot, root)])),
-    missing: roots.filter((root) => !existing.includes(root)),
-  };
+function writeInPieces(file: string, value: object): void {
   const descriptor = openSync(file, 'w');
   try {
-    writePieces(compactJsonLines(listing), (text) => {
+    writePieces(compactJsonLines(value), (text) => {
       writeFileSync(descriptor, text);
     });
   } finally {
     closeSync(descriptor);
   }
+}
+
+function writeListing(file: string, projectRoot: string, roots: readonly string[]): void {
+  const existing = existingRoots(projectRoot, roots);
+  writeInPieces(file, {
+    all: filesUnderRoot(projectRoot, '.'),
+    roots: Object.fromEntries(existing.map((root) => [root, filesUnderRoot(projectRoot, root)])),
+    missing: roots.filter((root) => !existing.includes(root)),
+  });
 }
 
 /** Writes the request into the folder and says which file it is. */
@@ -67,7 +70,7 @@ export function writeProjectRequest(
     projectRoot,
     liveProjectRoot,
     environment,
-    readsLiveProject = false,
+    liveListing,
     facts = () => ({}),
   }: ProjectRequest,
 ): string {
@@ -77,23 +80,20 @@ export function writeProjectRequest(
   const { graphRoots } = readLayout(environment);
   writeListing(files, projectRoot, graphRoots);
   const liveFiles = path.join(folder, 'live-files.json');
-  const hasLiveFiles = readsLiveProject && liveProjectRoot !== projectRoot;
+  const hasLiveFiles = liveListing === 'wanted' && liveProjectRoot !== projectRoot;
   if (hasLiveFiles) {
     writeListing(liveFiles, liveProjectRoot, graphRoots);
   }
-  writeFileSync(
-    request,
-    JSON.stringify({
-      runner,
-      analyzer,
-      projectRoot,
-      liveProjectRoot,
-      ...(policy === undefined || policy === '' ? {} : { policy }),
-      files,
-      ...(hasLiveFiles ? { liveFiles } : {}),
-      facts: facts(),
-    }),
-  );
+  writeInPieces(request, {
+    runner,
+    analyzer,
+    projectRoot,
+    liveProjectRoot,
+    ...(policy === undefined || policy === '' ? {} : { policy }),
+    files,
+    ...(hasLiveFiles ? { liveFiles } : {}),
+    facts: facts(),
+  });
   return request;
 }
 
