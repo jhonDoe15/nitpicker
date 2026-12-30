@@ -1,6 +1,7 @@
 //! What the limits read of each file.
 use super::classes::links::Names;
 use super::classes::measures::{Measure, measures};
+use super::refused;
 use super::stories::components::{Component, components};
 use crate::typescript::runner::Project;
 use crate::typescript::structure::shape::Shape;
@@ -30,9 +31,11 @@ pub fn of_file<Found>(
 ) -> Result<Result<Found, String>, String> {
     let text = project.text(file)?;
     let path = project.root.join(file);
+    let path = path.to_string_lossy();
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     let read = |parsed: &ParsedFile| {
         if !parsed.has_tree {
-            return Err(parsed.errors.join("; "));
+            return Err(refused::reason(&path, text).unwrap_or_else(|| parsed.errors.join("; ")));
         }
         let tree = Tree::of(parsed.program);
         Ok(find(&Shape {
@@ -40,8 +43,7 @@ pub fn of_file<Found>(
             tree: &tree,
         }))
     };
-    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-    let find = || with_parsed(&path.to_string_lossy(), text, read);
+    let find = || with_parsed(&path, text, read);
     Ok(crate::engine::guard::file(PASS, file, find).and_then(|found| found))
 }
 

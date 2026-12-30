@@ -126,7 +126,8 @@ colliding names, edits of one of two copies, modules that repeat parts, another 
 with React components of a library and icons. The limits of the next section run beside it. The structure check calls it
 (`preset/structure/structure-findings.mts`) and adds the rules whose code is still in TypeScript.
 
-- A file without a syntax tree is left out: the limits of the same runner name it as `unparsed-file`. A file whose tree
+- A file without a syntax tree is left out: the limits of the same runner name it as `unparsed-file`, with TypeScript's
+  own words for the problem (`structure/limits/refused.rs` has its parser read such a file once more). A file whose tree
   the parser recovered past an error is read.
 - `files.rs` says which files count as production code and which package each one belongs to: the nearest folder with a
   `package.json`, else its source root.
