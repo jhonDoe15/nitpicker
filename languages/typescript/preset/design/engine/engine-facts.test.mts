@@ -172,5 +172,30 @@ describe.runIf(hasEngine(process.env))(
       ]);
       expect(engine).toEqual(node);
     });
+
+    it('counts no method as decided state on the engine, also one named like a field', () => {
+      const { engine, node } = bothFacts({
+        'src/job.ts': [
+          'export class Job {',
+          '  tries = 0;',
+          '  get late(): boolean { return this.tries > 3; }',
+          '  active(): boolean { return this.tries > 0; }',
+          '}',
+          'export class Switch { active = false; late = false; }',
+        ].join('\n'),
+        'src/run.ts': [
+          "import type { Job } from './job.ts';",
+          'export function run(job: Job): number {',
+          '  return job.active() && job.late && job.tries < 3 ? 1 : 0;',
+          '}',
+        ].join('\n'),
+      });
+      const reads = engine.callables.flatMap((callable) => callable.reads ?? []);
+
+      expect(reads.map(({ fields, decided }) => ({ fields, decided }))).toEqual([
+        { fields: ['active', 'late', 'tries'], decided: ['late', 'tries'] },
+      ]);
+      expect(engine).toEqual(node);
+    });
   },
 );
