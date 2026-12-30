@@ -68,11 +68,13 @@ The biggest savings came from work nobody needed, not from faster code.
 | Port Prettier's YAML and remaining JSON handling                   | Not worth it for about 1.2 CPU s                                                                                                                           |
 | Update jscpd from 5.0.16 to 5.5.0 while linking it                 | Ruled out. It changes findings, here from 3 to 21. The crates of 5.0.16 are linked instead                                                                 |
 | Link oxlint 1.88 into the engine                                   | Dropped. Saves about 0.1 CPU s per call for about 90 more crates and 15 MB. Version 1.98 also loses 26 and adds 102 of about 15,700 findings on other code |
+| Cut the largest structure command (`typescript-runner`)            | Dropped. 13.6 of 23 CPU s, about 45 % of it typed checks, no large waste. No symbols ahead: no gain. Facts in memory: 0.5 s at most                        |
 | Give structure's memory back once its engine call has ended        | Not done. The check ends about 1 s after its engine call since the structure checks became one call                                                        |
 | Lower what the small checks reserve                                | Not done. No gain measured here, and on other projects some of them use close to what they reserve                                                         |
 | Load fewer modules at start                                        | Not done. The shipped build imports the main program's 885 modules in about 0.2 s, so dropping the 250 unused ones would save about 0.05 s                 |
 | Hash the configuration in a worker                                 | Not done. The hash costs 0.1 to 0.2 s, and starting a worker takes back part of that                                                                       |
 | Make convention checks cheaper by reusing each file's code lines   | Not done. About 0.1 of the 1.1 s that convention detection takes here                                                                                      |
+| Parse each file once in the copied-code step                       | Not done. All 23,207 TypeScript files here parse in 0.21 s on one core, so it saves 0.1 CPU s at most                                                      |
 
 ## What rounds five to seven showed
 
@@ -125,7 +127,6 @@ and languages, not only this repository.
 | Python      | The rule script stays at three worker processes on any machine                  | read in the code                                                                                     |
 | Structure   | One pass over the files for Rust, as TypeScript has now                         | about six calls parse the same files; the first three cost 31, 50 and 84 G on 864,000 lines, counted |
 | Structure   | One pass over the files for Java                                                | 21, 34 and 13 G on 10,093 test files, counted; about 10 G per saved parse, estimated                 |
-| Structure   | Split the largest structure command by part                                     | 64.5 G, counted; what is in it is unknown                                                            |
 | Structure   | Judge near duplicates in the engine for all languages                           | guess                                                                                                |
 | Cache       | Put the engine into the cache key of findings                                   | a hash of the engine costs 0.65 CPU s per process, counted; a build id would be cheaper              |
 
