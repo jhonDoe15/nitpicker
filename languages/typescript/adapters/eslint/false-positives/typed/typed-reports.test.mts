@@ -160,26 +160,4 @@ describe.skipIf(engine === undefined)('type-aware report filters', () => {
     expect(keptLines(kept)).toStrictEqual([12]);
     expect(keptLines(Array.isArray(kept) ? kept.slice(1) : [])).toStrictEqual([8]);
   });
-
-  it('asks the engine that still has the program open', async () => {
-    const reported = results('loaders.ts', LOADERS, '@typescript-eslint/require-await', [
-      "async () => 'fixed'",
-      'async (item)',
-    ]);
-    const project = { projectRoot: root, environment: process.env };
-    const asked: unknown[] = [];
-    const { known } = await withTypedAnswers(project, async (onFirstReports) => {
-      const rows = reported.flatMap(({ messages }) => messages.map(engineRow));
-      await onFirstReports(
-        { rows: new Map([['loaders.ts', rows]]), results: [] },
-        (config, input) => {
-          asked.push(config, fieldOf(fieldOf(fieldOf(input, 'questions'), '0'), 'ask'));
-          return Promise.resolve({ answers: [false, true] });
-        },
-      );
-    });
-
-    expect(asked).toEqual([path.join(root, 'tsconfig.json'), 'promise-context']);
-    expect([...known.values()]).toEqual([false, true]);
-  });
 });

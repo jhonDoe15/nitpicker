@@ -1441,7 +1441,7 @@ pub fn lint_files_in_sessions(
     let rules = &*rules;
     let findings = |files: &[&Listed]| {
         let sessions = typed::sessions::useful(sessions, files.len());
-        typed::sessions::findings(|| Some((files, rules)), compiler, sessions, type_check).0
+        typed::sessions::findings(|| Some((files, rules)), compiler, sessions, type_check)
     };
     if rules.together {
         sorted(findings(&files.iter().collect::<Vec<_>>()))
@@ -1451,16 +1451,14 @@ pub fn lint_files_in_sessions(
 }
 
 /// `lint_files_in_sessions` for a caller that is still finding out what to lint: the sessions open the project and
-/// check it meanwhile. The rules of `work` run in the sessions, and without work there are no findings. The session that
-/// comes back is still open, for questions about the findings.
+/// check it meanwhile. The rules of `work` run in the sessions, and without work there are no findings.
 pub fn lint_in_waiting_sessions<'w>(
     work: impl FnOnce() -> Option<typed::sessions::Work<'w>> + Send,
     compiler: (&std::path::Path, &str),
     sessions: usize,
     type_check: Option<&typed::type_check::TypeCheck>,
-) -> (Vec<Reported>, Option<super::types::session::Session>) {
-    let (findings, open) = typed::sessions::findings(work, compiler, sessions, type_check);
-    (sorted(findings), open)
+) -> Vec<Reported> {
+    sorted(typed::sessions::findings(work, compiler, sessions, type_check))
 }
 
 /// A `!types` row for each file, and the findings of the typed rules that also answer without types.

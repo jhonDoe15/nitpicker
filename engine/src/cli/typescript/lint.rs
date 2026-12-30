@@ -5,9 +5,7 @@ use super::super::java::custom_rules;
 use crate::cli::args;
 use crate::engine::report::{self, Reason};
 use crate::typescript;
-use crate::typescript::typed::report_types;
-use crate::typescript::types::session::Session;
-use asked::{Asked, REST_ON_STDIN, stdin_lines};
+use asked::{Asked, REST_ON_STDIN};
 use std::sync::OnceLock;
 use std::time::Instant;
 
@@ -34,10 +32,7 @@ use std::time::Instant;
 /// the project before they lint it, and the answer the server would give goes to `--type-check-out`.
 /// With `--rest-on-stdin` as the last argument, the call's own compilers open the project, and check it, while the
 /// caller still works out what to lint. It writes the other arguments, `--files`, `--rules` and `--out` among them, to
-/// stdin, one on each line, and closes it. An empty stdin leaves nothing to lint. A caller that writes the line
-/// `--told` after them may ask about the findings on the program that is open anyway: the call prints the line `written`
-/// once they are in `--out`, and then answers each line of stdin, an input of the `report-types` check, with a line, which
-/// is `null` when no compiler is left to ask.
+/// stdin, one on each line, and closes it. An empty stdin leaves nothing to lint.
 pub fn lint(rest: &[String]) {
     match rest.split_last() {
         Some((last, start)) if last == REST_ON_STDIN => lint_when_told(start),
@@ -92,22 +87,9 @@ fn lint_when_told(start: &[String]) {
     };
     let program = (compiler.as_path(), project.as_str());
     let type_check = start.type_check.as_ref();
-    let (findings, open) = typescript::rules::lint_in_waiting_sessions(work, program, start.sessions, type_check);
+    let findings = typescript::rules::lint_in_waiting_sessions(work, program, start.sessions, type_check);
     if let Some(Some(work)) = told.get() {
         work.write(&findings, started);
-        if work.asked.has_questions {
-            println!("written");
-            answer_questions(open);
-        }
-    }
-}
-
-fn answer_questions(mut open: Option<Session>) {
-    for line in stdin_lines() {
-        let questions: report_types::Input = serde_json::from_str(&line)
-            .unwrap_or_else(|problem| args::fail(&format!("typescript-lint: cannot read the questions: {problem}")));
-        let answers = open.as_mut().map(|session| report_types::check(session, &questions));
-        println!("{}", answers.unwrap_or_default());
     }
 }
 

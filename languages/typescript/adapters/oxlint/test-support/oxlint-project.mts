@@ -58,7 +58,8 @@ export function planByOwnEngine(options: LintEngineOptions, environment: Environ
 }
 
 export function lintProject(request: LintProjectRequest): ReturnType<typeof lintWithOxlint> {
-  const { root, patterns, projectConfigName, runEslintCli = noResidualRun, spawnReport } = request;
+  const { root, patterns, projectConfigName, runEslintCli = noResidualRun } = request;
+  const { spawnReport, onFirstReports } = request;
   const projectConfigPath =
     projectConfigName === undefined ? undefined : path.join(root, projectConfigName);
   const options = oxlintOptions(root, patterns);
@@ -77,5 +78,6 @@ export function lintProject(request: LintProjectRequest): ReturnType<typeof lint
     plan: planByOwnEngine(options, environment),
     runEslintCli,
     spawnReport,
+    onFirstReports,
   });
 }

@@ -10,7 +10,7 @@ import type { LintResult, OxlintPlan } from './plan/oxlint-shapes.mts';
 import { finishedPlan, type StartedPlan, startedPlan } from './plan/planned-lint.mts';
 import { lintUntilAccepted } from './run/attempts/accepted-lint.mts';
 import { earlyLint, planWith } from './run/attempts/early-lint.mts';
-import { type EngineLint, type StartedEngineLint, withEngineLint } from './run/engine-pass.mts';
+import { type StartedEngineLint, withEngineLint } from './run/engine-pass.mts';
 import { importEngineRequests } from './run/requests/engine-requests.mts';
 import type { NodeReplay } from './run/replay/node-replay.mts';
 import { type WaitingEngine, withWaitingEngine } from './run/typed-sessions/waiting-engine.mts';
@@ -31,18 +31,12 @@ import { createStage, hideNestedTypeScriptConfigs } from './stage/oxlint-stage.m
 
 type ReportSpawner = Parameters<typeof lintConfigs>[0]['spawnReport'];
 
-type FirstReports = {
+/** What oxlint's own rules and the engine found before the lint is over. The listener hears it once. */
+export type FirstReports = {
   readonly rows: NodeReplay['rows'];
   readonly results: readonly LintResult[];
 };
-/**
- * Hears what is known before the lint is over: first what oxlint's own rules found, then what the engine did, and
- * how to ask the engine about it on the program it still has open.
- */
-export type FirstReportsListener = (
-  reports: FirstReports,
-  reportTypes?: WaitingEngine['reportTypes'],
-) => unknown;
+export type FirstReportsListener = (reports: FirstReports) => void;
 
 type StagedLint = {
   readonly options: LintEngineOptions;
@@ -78,9 +72,8 @@ export function lintWithOxlint(request: StagedLint): Promise<LintResult[]> {
   } = request;
   const { projectRoot, timeoutMs } = options;
   const { typedFiles } = plan;
-  const hasQuestions = request.onFirstReports !== undefined;
   return withWaitingEngine(
-    { projectRoot, projectConfigPath, environment, timeoutMs, typedFiles, hasQuestions },
+    { projectRoot, projectConfigPath, environment, timeoutMs, typedFiles },
     (waiting) => lintPlanned({ ...request, plan, waiting }),
   );
 }
@@ -151,8 +144,9 @@ async function lintStage(
   ]);
   const run = { stage, projectRoot, spawnReport, timeoutMs, neutralized, directiveFiles };
   const early = await earlyLint(expected, { ...run, plan, environment: request.environment });
-  const { engine, closed } = await withFirstReports(request, early?.results ?? [], answer);
+  const engine = await answer;
   const { replay, narrowedKeys, refused } = engine;
+  request.onFirstReports?.({ rows: replay?.rows ?? new Map(), results: early?.results ?? [] });
   const { results, residual } = await lintUntilAccepted({
     ...run,
     plan: planWith(plan, engine),
@@ -166,30 +160,6 @@ async function lintStage(
   await closed;
   const linted = withoutNarrowedKeys(results, narrowedKeys);
   return reportedResults([...linted, ...inlineConfig.results, ...residual], refused, projectRoot);
-}
-
-async function closedAfter(answers: unknown, { close }: WaitingEngine): Promise<void> {
-  await Promise.allSettled([answers]);
-  close();
-}
-
-async function withFirstReports(
-  { onFirstReports, waiting }: PlannedLint,
-  results: readonly LintResult[],
-  answer: StartedEngineLint['answer'],
-): Promise<{ readonly engine: EngineLint; readonly closed?: Promise<void> }> {
-  const open = (await waiting?.staysOpen()) === true ? waiting : undefined;
-  if (open === undefined) {
-    onFirstReports?.({ rows: new Map(), results });
-  }
-  const engine = await answer;
-  const rows = engine.replay?.rows ?? new Map();
-  if (open === undefined) {
-    onFirstReports?.({ rows, results: [] });
-    return { engine };
-  }
-  const answers = onFirstReports?.({ rows, results }, open.reportTypes);
-  return { engine, closed: closedAfter(answers, open) };
 }
 
 function reportedResults(
