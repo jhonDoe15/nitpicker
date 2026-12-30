@@ -10,6 +10,7 @@ const TEST_FILE = /\.test\.(?:[cm]?js|mts)$/u;
 const ENGINE_SOURCES: Readonly<Record<string, readonly string[]>> = {
   typescript: [
     'engine/src/project/coupling',
+    'engine/src/project/design',
     'engine/src/project/limits',
     'engine/src/typescript/import_graph/checks',
     'engine/src/typescript/structure',

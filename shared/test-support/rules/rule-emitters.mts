@@ -40,7 +40,7 @@ const NON_EMITTING_FILES: readonly RegExp[] = [
   /^shared\/library-behaviours\/behaviours\.json$/u,
   /^shared\/messages\//u,
   /^shared\/exceptions\//u,
-  /^shared\/unused-api\/unused-api-policy\.mts$/u,
+  /^shared\/unused-api\/unused-api(?:-policy\.mts|\.json)$/u,
   /^languages\/[a-z]+\/catalog\//u,
 ];
 const ID_TABLES: readonly Readonly<Record<string, string>>[] = [
@@ -61,6 +61,8 @@ const RULES_BUILT_FROM = new Map<string, string>([
   [RULE_IDS.componentStoryMissing, 'LIMITS\\.files\\.component_story'],
   [RULE_IDS.javascriptInTypescriptProject, 'LIMITS\\.files\\.script'],
   [PACKAGE_RULE_IDS.unusedDependency, 'unused-declared-dependency'],
+  [RULE_IDS.unusedProp, 'TEXTS\\.unused_prop'],
+  [RULE_IDS.unusedOption, 'TEXTS\\.unused_option'],
   [STATED_RULE_IDS.repeatedFormat, STATED_TABLE],
   [STATED_RULE_IDS.restatedList, STATED_TABLE],
   [STATED_RULE_IDS.secondLibrary, STATED_TABLE],
