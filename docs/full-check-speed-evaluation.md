@@ -53,6 +53,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Correct the memory estimates that decide which checks may overlap                                            | checks run side by side instead of one after another                                                           |
 | Start the lint engine before its questions are known                                                         | it opens the project while the plan is still being made                                                        |
 | Build the rule reference's ESLint inventory in one child process                                             | a cold build 11 to 7 CPU s, same files; wall time unchanged; fresh clones and CI only                          |
+| Let git write the checkout with four workers                                                                 | full run 42.3 to 40.7 s on 4 cores, four runs each, no earlier checkout, same findings                         |
 
 ## What did not work or was dropped
 
@@ -75,6 +76,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Hash the configuration in a worker                                 | Not done. The hash costs 0.1 to 0.2 s, and starting a worker takes back part of that                                                                       |
 | Make convention checks cheaper by reusing each file's code lines   | Not done. About 0.1 of the 1.1 s that convention detection takes here                                                                                      |
 | Parse each file once in the copied-code step                       | Not done. All 23,207 TypeScript files here parse in 0.21 s on one core, so it saves 0.1 CPU s at most                                                      |
+| Put the checkout into `/dev/shm`                                   | Dropped. 40.8 s against 40.7 s with four workers on disk, about 300 MB more memory and some 600 lines                                                      |
 
 ## What rounds five to seven showed
 
@@ -90,8 +92,8 @@ The biggest savings came from work nobody needed, not from faster code.
 | Structure checks of TypeScript read and parse each file once               | 113 to 98 G for eleven former engine calls, which are now one                                                                                                                                      |
 
 Two bugs came to light on the way: a hanging check crashed its host on Node 26 instead of stopping at its deadline
-(fixed), and the cache key of findings does not hold the engine, so a rebuilt engine of the same version can reuse old
-findings (open).
+(fixed), and the cache key of findings did not hold the engine, so a rebuilt engine of the same version could reuse old
+findings (fixed: the key holds a build id the engine reports).
 
 ## Unfinished work
 
@@ -100,7 +102,6 @@ Three branches hold work that is not in this one. None is proven.
 | Branch                                     | What it holds                                                                                                              | What is missing                                                                                                                                         |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `experiment/open-one-typescript-program`   | the lint's type checkers share one program; design, cost split and memory plan for one process that loads the project once | never built into the whole engine, no findings compared. Also a formatter change that must be checked on real templates, because it could hide findings |
-| `experiment/open-copy-in-memory`           | the copy of the repository in memory instead of on disk                                                                    | a real run that ends in memory, a real kill, two runs at once, small containers                                                                         |
 | `experiment/open-coding-standards-in-lint` | coding standards judged in the lint's engine call                                                                          | the engine half was never compiled                                                                                                                      |
 
 ## Ideas not started
@@ -128,7 +129,6 @@ and languages, not only this repository.
 | Structure   | One pass over the files for Rust, as TypeScript has now                         | about six calls parse the same files; the first three cost 31, 50 and 84 G on 864,000 lines, counted |
 | Structure   | One pass over the files for Java                                                | 21, 34 and 13 G on 10,093 test files, counted; about 10 G per saved parse, estimated                 |
 | Structure   | Judge near duplicates in the engine for all languages                           | guess                                                                                                |
-| Cache       | Put the engine into the cache key of findings                                   | a hash of the engine costs 0.65 CPU s per process, counted; a build id would be cheaper              |
 
 ## Where the work of a full run is now
 
