@@ -205,13 +205,12 @@ impl<'v> Node<'v> {
         std::iter::successors(self.parent(), Node::parent)
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn get(&self, key: &str) -> Value {
-        let (start, end) = self.data().fields;
-        self.view.table.fields[start as usize..end as usize]
-            .iter()
-            .find(|field| field.key == key)
-            .map_or(Value::Null, |field| field.value)
+        let table = &self.view.table;
+        table
+            .slot(self.index, key)
+            .map_or(Value::Null, |slot| table.fields[slot].value)
     }
 
     /// `node.value === null` on a typescript-estree `Literal`: the `null` literal, or a regular expression literal
@@ -231,12 +230,9 @@ impl<'v> Node<'v> {
         )
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn has(&self, key: &str) -> bool {
-        let (start, end) = self.data().fields;
-        self.view.table.fields[start as usize..end as usize]
-            .iter()
-            .any(|field| field.key == key)
+        self.view.table.slot(self.index, key).is_some()
     }
 
     /// The field when it is a node with a type.
