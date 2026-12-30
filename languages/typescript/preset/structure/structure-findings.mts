@@ -54,7 +54,6 @@ export type StructureRequest = {
   readonly typed?: Readonly<Record<string, unknown>> | undefined;
 };
 
-/** The checks that are off or lack their engine ask nothing, and say so. */
 function switchedCheck(environment: Environment, check: StructureCheck): ProjectCheck {
   const engine = structureEngine(environment);
   if ('missing' in engine) {

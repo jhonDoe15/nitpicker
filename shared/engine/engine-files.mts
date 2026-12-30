@@ -145,12 +145,10 @@ export function engineStepLines<Result>(
   {
     lines,
     environment,
-    flags = [],
     step,
   }: {
     readonly lines: readonly unknown[];
     readonly environment: Environment;
-    readonly flags?: readonly string[];
     readonly step: NoticeStep;
   },
   read: (out: string) => Result,
@@ -158,7 +156,7 @@ export function engineStepLines<Result>(
   function argumentsIn(folder: string): string[] {
     const input = path.join(folder, 'in.jsonl');
     writeLines(input, lines, (line) => JSON.stringify(line));
-    return [...flags, '--in', input];
+    return ['--in', input];
   }
   return stepOutput(command, { environment, step, isEmpty: lines.length === 0, argumentsIn }, read);
 }

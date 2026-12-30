@@ -185,12 +185,13 @@ async function runRowsInParallel(
     workers: capacity.slots,
     checks,
   });
+  const jobEnvironment = {
+    ...PROJECT_CORES_ENVIRONMENT,
+    ...typedServer.environment,
+    ...runHosts.environment,
+  };
   const pool: Pool = {
-    context: withJobEnvironment(context, {
-      ...PROJECT_CORES_ENVIRONMENT,
-      ...typedServer.environment,
-      ...runHosts.environment,
-    }),
+    context: withJobEnvironment(context, jobEnvironment),
     acquire: (row) => semaphore.acquire(capacity.weightOf(row)),
     ordered: inOrder(),
     resultsRoot,
@@ -199,9 +200,7 @@ async function runRowsInParallel(
       environment: {
         ...colorEnvironment(context.cli),
         ...broker.environment,
-        ...PROJECT_CORES_ENVIRONMENT,
-        ...typedServer.environment,
-        ...runHosts.environment,
+        ...jobEnvironment,
         ...importScansEnvironment(resultsRoot),
         ...ambientFilesEnvironment(resultsRoot),
         ...siblingImportsEnvironment(resultsRoot),
