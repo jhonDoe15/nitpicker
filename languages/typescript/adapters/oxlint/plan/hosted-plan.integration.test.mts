@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { RUN_ALONE_STATUS } from '../../../../../shared/processes/run-hosts/run-host-client.mts';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { hostedRun } from '../oxlint-plan.mts';
 import { createProject } from '../test-support/oxlint-project.mts';
 
@@ -97,7 +97,9 @@ afterAll(() => {
   }
 });
 
-describe('a planner process that serves several packages', () => {
+const hasEngine = findEngine(process.env) !== undefined;
+
+describe.skipIf(!hasEngine)('a planner process that serves several packages', () => {
   it("plans each package with that package's own policy, in any order", async () => {
     const a = await planned(first);
     const b = await planned(second);
@@ -117,9 +119,11 @@ describe('a planner process that serves several packages', () => {
     expect(again.stdout).toBe(a.stdout);
   });
 
-  it('asks for a process of its own when ESLint must read the configuration from its file', async () => {
+  it('plans a policy that names files with a function', async () => {
     const outcome = await planned(perFile);
-    expect(outcome).toEqual({ status: RUN_ALONE_STATUS, stdout: '', stderr: '' });
+    expect(groupsOf(outcome)).toEqual([
+      { files: ['src/d.ts'], rules: { 'no-debugger': [2] }, globals: {}, settings: {} },
+    ]);
   });
 
   it('plans like a planner process of its own with the shipped policy, whichever package came first', async () => {
@@ -133,7 +137,7 @@ describe('a planner process that serves several packages', () => {
   }, 60_000);
 });
 
-describe('the planner run as a script', () => {
+describe.skipIf(!hasEngine)('the planner run as a script', () => {
   it('plans the package named on its command line', async () => {
     const written: string[] = [];
     const stdout = vi.spyOn(process.stdout, 'write').mockImplementation((text) => {

@@ -107,6 +107,7 @@ fn run(command: &str, rest: &[String]) {
         "list-rules" => cli::rules::list(rest),
         "typescript-structure" => cli::typescript::structure(rest),
         "typescript-reuse" => cli::typescript::reuse(rest),
+        "typescript-lint-plan" => typescript::lint_config::command::run(rest),
         "typescript-runner" => typescript::runner::command::run(rest),
         "typescript-functions" => typescript::functions::run(rest),
         "typescript-renamed" => typescript::renamed::command::run(rest),

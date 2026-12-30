@@ -40,6 +40,7 @@ export function fixReplay(
   const plan = fixPlanner({
     projectRoot,
     configPath,
+    environment,
     inJavaScript: fixesInJavaScript(selectedRulesOf(environment)),
   });
   return async (files, directory) => {

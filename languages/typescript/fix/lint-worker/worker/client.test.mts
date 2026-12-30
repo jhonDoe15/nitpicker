@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import { NO_VAR_CONFIG, ruleIdsOf } from './test-support/lint-fixture.mts';
 import { answerOf, commandLinePass, lintThroughWorker } from './client.mts';
@@ -25,11 +26,11 @@ function lint(
     files,
     cwd: root,
     owner: process.pid,
-    environment: { ...process.env, NITPICKER_ENGINE: 'off' },
+    environment: process.env,
   });
 }
 
-describe('the ESLint fix worker', () => {
+describe.skipIf(findEngine(process.env) === undefined)('the ESLint fix worker', () => {
   it('answers each pass from one long-lived process and stops when its directory goes', async () => {
     const worker = project({
       'eslint.config.mjs': NO_VAR_CONFIG,

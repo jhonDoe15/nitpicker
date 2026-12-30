@@ -1,11 +1,5 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  RUN_ALONE_STATUS,
-  type RunHostAnswer,
-} from '../../../../shared/processes/run-hosts/run-host-client.mts';
+import type { RunHostAnswer } from '../../../../shared/processes/run-hosts/run-host-client.mts';
 import {
   hostedJson,
   spawnCollected,
@@ -100,31 +94,6 @@ describe('a JSON subprocess', () => {
     expect(await run('process.stdout.write(\'{"a":1}\')')).toEqual({ a: 1 });
   });
 
-  it('tells how the output starts while the process still runs', async () => {
-    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-first-output-'));
-    const heard = path.join(folder, 'heard');
-    const script =
-      'const { existsSync } = require("node:fs"); process.stdout.write(\'{"a":1,\');' +
-      `const wait = () => existsSync(${JSON.stringify(heard)}) ` +
-      '? process.stdout.write(\'"b":2}\') : setTimeout(wait, 5); wait();';
-    try {
-      const starts: string[] = [];
-      const parsed = await spawnJsonAsync(['-e', script], {
-        cwd: process.cwd(),
-        env: process.env,
-        context: 'probe run',
-        timeoutMs: 10_000,
-        onFirstOutput: (start) => {
-          starts.push(start);
-          writeFileSync(heard, '');
-        },
-      });
-      expect([starts, parsed]).toEqual([['{"a":1,'], { a: 1, b: 2 }]);
-    } finally {
-      rmSync(folder, { recursive: true, force: true });
-    }
-  });
-
   it('fails with the process error when it cannot finish', async () => {
     await expect(run('setTimeout(() => {}, 60_000);', 200)).rejects.toThrow(
       `probe run failed: spawn ${process.execPath} ETIMEDOUT`,
@@ -179,12 +148,6 @@ describe('a JSON script that runs on a shared host of the run', () => {
 
   it('starts a process of its own when the run has no hosts', async () => {
     expect(await hostedJson(printed, { ...run, env: {} })).toEqual({ own: true });
-  });
-
-  it('starts a process of its own when the script asks to run alone', async () => {
-    answered({ status: RUN_ALONE_STATUS });
-
-    expect(await hostedJson(printed, run)).toEqual({ own: true });
   });
 
   it('asks the host for the script with the arguments after it and a day without a limit', async () => {

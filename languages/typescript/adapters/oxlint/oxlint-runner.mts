@@ -78,10 +78,10 @@ export function lintWithOxlint(request: StagedLint): Promise<LintResult[]> {
   );
 }
 
-/**
- * Tells the engine what to lint as soon as the plan is there, and lays out oxlint's stage while the engine works. The
- * stage keeps this thread busy, so the message to the engine gets a turn before it.
- */
+async function engineIsTold(): Promise<void> {
+  await setImmediate();
+}
+
 async function lintPlanned(request: StartedLint): Promise<LintResult[]> {
   const [oxlintPlan, requests] = await Promise.all([
     finishedPlan(request.plan),
@@ -90,7 +90,7 @@ async function lintPlanned(request: StartedLint): Promise<LintResult[]> {
   const files = oxlintPlan.groups.flatMap((group) => group.files);
   const planned = { ...request, oxlintPlan, requests, files };
   return withEngineLint(enginePassOf(planned), async (engine) => {
-    await setImmediate();
+    await engineIsTold();
     return onStage(planned, (place) => lintStage(planned, place, engine));
   });
 }

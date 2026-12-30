@@ -78,6 +78,25 @@ that are on, and drops what a function that serves several rules still reports f
 turns on (`typed::PROBES`) and rows that start with `!` or `_` are not touched. A file without the setting gets every
 rule of the call. Settings are shared strings (`Setting`), because thousands of files have the same lines.
 
+## Lint plan (`engine/src/typescript/lint_config/`)
+
+`nitpicker-engine typescript-lint-plan` reads a request from stdin. Its first line is `{"root", "patterns"}`, which is
+answered with the files the globs name, or `{"root", "files"}`, followed by an evaluated ESLint config as data, which is
+answered with the files in groups that have the same rules, globals and settings:
+
+- `entries`: the entries of the flat config in order, ESLint's default ones first. `scope` holds `files`, `ignores` and
+  whether there is nothing but `ignores` (`onlyIgnores`); a pattern is a glob or, for one that is a function, the
+  `{"paths"}` it takes. `refused` is why ESLint takes no file with the entry
+- `accepted`: for each rule, the options that run in another form than they are written in (`runs`), or that ESLint
+  refuses (`refused`)
+- `rules`: message texts of each rule and whether it needs types. A rule of a plugin whose name stands for several
+  plugins is listed as `<rule>#<number>`, and `pluginCopies` of an entry says which number it means
+- `metadataProjects`: the tsconfig files that emit decorator metadata. In a file with a decorator the rule that wants
+  `import type` is off then, because a type that metadata names has to stay an import
+
+Globs are matched as minimatch matches them for ESLint, and listed as `globSync` of Node lists them
+(`engine/src/typescript/minimatch/`). That is another dialect than picomatch, which the project's own globs use.
+
 ## Functions that may be copies (`engine/src/typescript/functions/`)
 
 `nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>` reads the functions of a project and

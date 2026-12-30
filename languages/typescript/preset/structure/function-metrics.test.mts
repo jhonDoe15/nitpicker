@@ -98,7 +98,7 @@ describe('the metrics of a project', () => {
     findingsOfRules(['structure', 'distribution'], {
       projectRoot: root,
       policy: { metrics: true },
-    }).map(({ identity, metric }) => [identity, metric?.value]);
+    }).map((finding) => [finding.identity, fieldOf(fieldOf(finding, 'metric'), 'value')]);
 
   it('counts a class with its constructor and accessors as methods', () => {
     const text =

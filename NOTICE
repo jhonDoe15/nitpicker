@@ -53,6 +53,15 @@ Licensed under the ISC License; a copy with its copyright notice is in engine/li
   getImportsAndExports, graph explorer and analyze, and dependencies/ its DependencyDeputy, PackagePeeker and
   analyzeSourceFile.
 
+minimatch (https://github.com/isaacs/minimatch)
+Licensed under the ISC License; a copy with its copyright notice is in engine/licenses/minimatch-ISC.txt.
+brace-expansion (https://github.com/juliangruber/brace-expansion)
+balanced-match (https://github.com/juliangruber/balanced-match)
+Licensed under the MIT License; a copy with their copyright notices is in engine/licenses/brace-expansion-MIT.txt.
+
+  engine/src/typescript/minimatch/ matches globs as minimatch 9.0 does with its brace-expansion 2.1 and
+  balanced-match 1.0, rewritten in Rust.
+
 Prettier (https://prettier.io)
 Copyright © James Long and contributors
 Licensed under the MIT License; a copy is in engine/licenses/prettier-MIT.txt.
@@ -316,5 +325,3 @@ oxc (https://github.com/oxc-project/oxc)
 Copyright (c) 2024-present VoidZero Inc. & Contributors; Copyright (c) 2023 Boshen.
 Licensed under the MIT License; a copy is in engine/licenses/oxlint-MIT.txt.
 
-  The engine links oxfmt's formatter, the crates oxc_formatter and oxc_formatter_core 0.78.0, unmodified.
-  engine/src/typescript/settled/options.rs maps Prettier's options to its own as oxfmt does.

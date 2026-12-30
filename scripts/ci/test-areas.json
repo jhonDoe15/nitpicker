@@ -277,10 +277,10 @@
       "reason": "Loads the ESLint wrapper config of this repository."
     },
     {
-      "file": "languages/typescript/adapters/oxlint/plan/configs/config-resolver.mts",
+      "file": "languages/typescript/adapters/oxlint/plan/config-data/evaluated-config.mts",
       "kind": "repo-files",
       "calls": [
-        "import(metadataConfigModuleUrl(configPath, { [FRESH_MODULES_VARIABLE]: fresh }) )"
+        "import(metadataConfigModuleUrl(configPath, { [FRESH_MODULES_VARIABLE]: environment[FRESH_MODULES_VARIABLE], }) )"
       ],
       "loads": ["languages/typescript/adapters/eslint-wrapper.config.m?s"],
       "reason": "Loads its config path argument: the ESLint wrapper config of this repository in production (oxlint-plan.mts), a test's own temporary config in tests."

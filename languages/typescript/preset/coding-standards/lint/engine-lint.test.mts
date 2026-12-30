@@ -32,24 +32,15 @@ function stubEngine(name: string, rows: readonly (readonly unknown[])[], status 
   return stub;
 }
 
-const CONFIGS: Readonly<Record<string, unknown>> = {
+const PLANNED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   [file('a.ts')]: {
-    rules: {
-      'nitpicker/no-silent-catch': ['warn'],
-      'nitpicker/report-module-load-effects': 2,
-      'nitpicker/no-dual-write': 'off',
-      'nitpicker/no-double-decode': 'unknown',
-    },
+    'nitpicker/no-silent-catch': ['warn'],
+    'nitpicker/report-module-load-effects': 2,
   },
-  [file('b.ts')]: { rules: { 'nitpicker/no-silent-catch': 'error' } },
-  [file('c.ts')]: { rules: { 'nitpicker/no-silent-catch': 'error' } },
-  [file('d.ts')]: { rules: {} },
+  [file('b.ts')]: { 'nitpicker/no-silent-catch': 'error' },
+  [file('c.ts')]: { 'nitpicker/no-silent-catch': 'error' },
+  [file('d.ts')]: {},
 };
-
-function configsOf(configs: Readonly<Record<string, unknown>>) {
-  return (name: string): Promise<unknown> =>
-    Promise.resolve(name.endsWith('ignored.ts') ? undefined : configs[name]);
-}
 
 const ROWS = [
   [file('a.ts'), 'nitpicker/no-silent-catch', 4, 2, 'later', 4, 9],
@@ -78,11 +69,10 @@ const ROWS = [
   [file('c.ts'), '!parse', 1, 1, ''],
 ];
 
-function request(engine: string, files: readonly string[], configs = CONFIGS) {
+function request(engine: string, planned = PLANNED) {
   return {
-    configOf: configsOf(configs),
+    rulesByFile: () => Promise.resolve(new Map(Object.entries(planned))),
     root,
-    files,
     environment: { ...process.env, NITPICKER_ENGINE: engine },
   };
 }
@@ -91,16 +81,7 @@ describe.skipIf(process.platform === 'win32')('coding standards linted on the en
   const working = stubEngine('working.sh', ROWS);
 
   it('reports the enabled rules whose conditions hold, in place order, and lists unparsed files', async () => {
-    const linted = await lintWithEngine(
-      request(working, [
-        'src/a.ts',
-        'src/b.ts',
-        'src/c.ts',
-        'src/d.ts',
-        'src/ignored.ts',
-        'src/a.ts',
-      ]),
-    );
+    const linted = await lintWithEngine(request(working));
 
     expect(linted).toEqual({
       results: [
@@ -141,9 +122,7 @@ describe.skipIf(process.platform === 'win32')('coding standards linted on the en
   it('lints nothing and notes a failure when the engine fails', async () => {
     const failing = stubEngine('failing.sh', [], 1);
 
-    const { value, failures } = await withEngineNotices(() =>
-      lintWithEngine(request(failing, ['src/b.ts'])),
-    );
+    const { value, failures } = await withEngineNotices(() => lintWithEngine(request(failing)));
 
     expect(value).toEqual({ results: [], unparsed: [] });
     expect(
@@ -159,7 +138,7 @@ describe.skipIf(process.platform === 'win32')('coding standards linted on the en
   });
 
   it('lints nothing and notes it when the engine is missing', async () => {
-    const missing = request(path.join(root, 'missing'), ['src/b.ts']);
+    const missing = request(path.join(root, 'missing'));
 
     const { value, runNotes, failures } = await withEngineNotices(() => lintWithEngine(missing));
 
@@ -167,13 +146,13 @@ describe.skipIf(process.platform === 'win32')('coding standards linted on the en
   });
 
   it('fails when a rule does not run on the engine', async () => {
-    const configs = { [file('b.ts')]: { rules: { eqeqeq: 'error' } } };
+    const planned = { [file('b.ts')]: { eqeqeq: 'error' } };
 
-    await expect(lintWithEngine(request(working, ['src/b.ts'], configs))).rejects.toThrow('eqeqeq');
+    await expect(lintWithEngine(request(working, planned))).rejects.toThrow('eqeqeq');
   });
 
   it('reports nothing when no file has an enabled rule', async () => {
-    expect(await lintWithEngine(request(working, ['src/d.ts', 'src/ignored.ts']))).toEqual({
+    expect(await lintWithEngine(request(working, { [file('d.ts')]: {} }))).toEqual({
       results: [],
       unparsed: [],
     });

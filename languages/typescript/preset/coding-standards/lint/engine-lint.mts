@@ -18,8 +18,6 @@ import {
 } from '../../../../../shared/engine/engine-rows.mts';
 import { runEngine } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
-import { memoized } from '../../../../../shared/values/caching/memoized.mts';
-import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import {
   conditionsHold,
   engineRuleName,
@@ -36,9 +34,8 @@ import {
 type Rules = Readonly<Record<string, unknown>>;
 type Planned = { readonly file: string; readonly rules: Rules };
 export type EngineLint = {
-  readonly configOf: (file: string) => Promise<unknown>;
+  readonly rulesByFile: () => Promise<ReadonlyMap<string, Rules>>;
   readonly root: string;
-  readonly files: readonly string[];
   readonly environment: Environment;
   readonly trace?: Trace | undefined;
 };
@@ -61,14 +58,6 @@ const SEVERITIES: Readonly<Record<string, number>> = { off: 0, warn: 1, error: 2
 function severityOf(setting: unknown): number {
   const level: unknown = Array.isArray(setting) ? setting[0] : setting;
   return typeof level === 'number' ? level : (SEVERITIES[String(level)] ?? 0);
-}
-
-function enabledRules(config: unknown): Rules {
-  return Object.fromEntries(
-    Object.entries(fieldsOf(fieldOf(config, 'rules'))).filter(
-      ([, setting]) => severityOf(setting) > 0,
-    ),
-  );
 }
 
 function messageOf(finding: EngineFinding, setting: unknown): LintMessage {
@@ -174,23 +163,16 @@ async function runPlanned(
 }
 
 export async function lintWithEngine(request: EngineLint): Promise<EngineLinted> {
-  const files = [...new Set(request.files.map((file) => path.resolve(request.root, file)))];
-  const rulesOf = memoized(enabledRules);
-  const plans = await Promise.all(
-    files.map(async (file) => ({ file, rules: rulesOf(await request.configOf(file)) })),
-  );
-  assertKnownOptions(
-    plans.flatMap(({ rules }) => Object.entries(rules)),
-    runsOnEngine,
-  );
-  const linted = plans.filter(({ rules }) => Object.keys(rules).length > 0);
-  if (linted.length === 0) {
-    return NOTHING_LINTED;
-  }
   const binary = findEngine(request.environment);
   if (binary === undefined) {
     noteMissingEngine(STANDARDS_STEP);
     return NOTHING_LINTED;
   }
-  return runPlanned(request, binary, linted);
+  const plans = Array.from(await request.rulesByFile(), ([file, rules]) => ({ file, rules }));
+  assertKnownOptions(
+    plans.flatMap(({ rules }) => Object.entries(rules)),
+    runsOnEngine,
+  );
+  const linted = plans.filter(({ rules }) => Object.keys(rules).length > 0);
+  return linted.length === 0 ? NOTHING_LINTED : runPlanned(request, binary, linted);
 }

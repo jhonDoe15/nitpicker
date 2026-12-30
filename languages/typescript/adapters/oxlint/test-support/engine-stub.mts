@@ -5,6 +5,7 @@ import { lintReport } from '../../../../../shared/engine/report/test-support/wri
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import type { LintMessage } from '../plan/oxlint-shapes.mts';
 import { lintWithOxlint } from '../oxlint-runner.mts';
+import { planByOwnEngine } from './oxlint-project.mts';
 import { oxlintOptions } from './oxlint-runs.mts';
 
 const EXECUTABLE = 0o755;
@@ -86,15 +87,18 @@ export async function reportedLines(
   }: { root: string; patterns: readonly string[]; engine: string; environment: Environment },
   line: (file: string, message: LintMessage) => string | undefined,
 ): Promise<string[]> {
+  const options = oxlintOptions(root, patterns);
+  const lintEnvironment = {
+    ...environment,
+    ...(engine === 'off' ? {} : { NITPICKER_ENGINE: engine }),
+    NITPICKER_DIFF_ESLINT_POLICY_CONFIG: path.join(root, 'policy.mjs'),
+    NITPICKER_DIFF_ESLINT_PROJECT_ROOT: root,
+  };
   const results = await lintWithOxlint({
-    options: oxlintOptions(root, patterns),
+    options,
     projectConfigPath: undefined,
-    environment: {
-      ...environment,
-      ...(engine === 'off' ? {} : { NITPICKER_ENGINE: engine }),
-      NITPICKER_DIFF_ESLINT_POLICY_CONFIG: path.join(root, 'policy.mjs'),
-      NITPICKER_DIFF_ESLINT_PROJECT_ROOT: root,
-    },
+    environment: lintEnvironment,
+    plan: planByOwnEngine(options, lintEnvironment),
     runEslintCli: () => Promise.resolve([]),
     ...(engine === 'off' ? { parityOracle: 'original-plugins' as const } : {}),
   });
