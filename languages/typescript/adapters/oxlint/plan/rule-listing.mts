@@ -1,8 +1,10 @@
-import { oxlintBinary, spawnJson } from '../oxlint-process.mts';
+import { oxlintBinary, spawnJsonAsync } from '../oxlint-process.mts';
+import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { PROBE_TIMEOUT_MS } from '../../../../../shared/processes/deadlines.mts';
 
-export function listNativeRules(env?: NodeJS.ProcessEnv): unknown {
-  return spawnJson([oxlintBinary(), '--rules', '--format', 'json', import.meta.filename], {
+/** The rules oxlint has without a plugin. */
+export async function listNativeRules(env?: Environment): Promise<unknown> {
+  return spawnJsonAsync([oxlintBinary(), '--rules', '--format', 'json', import.meta.filename], {
     cwd: import.meta.dirname,
     env,
     context: 'oxlint --rules',

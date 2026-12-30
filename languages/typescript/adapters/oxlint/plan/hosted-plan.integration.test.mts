@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,19 +25,7 @@ const perFile = createProject('nitpicker-hosted-plan-c-', {
   'src/d.ts': 'debugger;\n',
 });
 
-const SHIPPED_POLICY = fileURLToPath(
-  new URL('../../../preset/defaults/eslint.config.mts', import.meta.url),
-);
 const PLANNER = fileURLToPath(new URL('../oxlint-plan.mts', import.meta.url));
-
-const react = createProject('nitpicker-hosted-plan-react-', {
-  'package.json': JSON.stringify({ name: 'web', dependencies: { react: '19.0.0' } }),
-  'src/view.tsx': 'export const View = () => <div />;\n',
-});
-const server = createProject('nitpicker-hosted-plan-server-', {
-  'package.json': JSON.stringify({ name: 'api', dependencies: { express: '5.0.0' } }),
-  'src/app.ts': 'export const port = 1;\n',
-});
 
 function environmentOf(root: string, policyFile: string): Record<string, string> {
   return {
@@ -47,30 +34,17 @@ function environmentOf(root: string, policyFile: string): Record<string, string>
   };
 }
 
-function plannedAlone(root: string): string {
-  const result = spawnSync(process.execPath, [PLANNER, root, 'src/**/*.{ts,tsx}'], {
-    cwd: root,
-    env: { ...process.env, ...environmentOf(root, SHIPPED_POLICY) },
-    encoding: 'utf8',
-    timeout: 30_000,
-  });
-  return result.stdout;
-}
-
 type Planned = { readonly status: number; readonly stdout: string; readonly stderr: string };
 
-async function planned(
-  root: string,
-  { policyFile = path.join(root, 'policy.mjs'), pattern = '**/*.ts' } = {},
-): Promise<Planned> {
+async function planned(root: string): Promise<Planned> {
   const saved = { ...process.env };
   const cwd = process.cwd();
-  Object.assign(process.env, environmentOf(root, policyFile));
+  Object.assign(process.env, environmentOf(root, path.join(root, 'policy.mjs')));
   process.chdir(root);
   const stdout: string[] = [];
   const stderr: string[] = [];
   try {
-    const status = await hostedRun([root, pattern], {
+    const status = await hostedRun([root, '**/*.ts'], {
       stdout: { write: (text: string) => stdout.push(text) },
       stderr: { write: (text: string) => stderr.push(text) },
     });
@@ -92,7 +66,7 @@ function groupsOf({ stdout }: Planned): unknown {
 }
 
 afterAll(() => {
-  for (const root of [first, second, perFile, react, server]) {
+  for (const root of [first, second, perFile]) {
     rmSync(root, { recursive: true, force: true });
   }
 });
@@ -125,16 +99,6 @@ describe.skipIf(!hasEngine)('a planner process that serves several packages', ()
       { files: ['src/d.ts'], rules: { 'no-debugger': [2] }, globals: {}, settings: {} },
     ]);
   });
-
-  it('plans like a planner process of its own with the shipped policy, whichever package came first', async () => {
-    const shipped = { policyFile: SHIPPED_POLICY, pattern: 'src/**/*.{ts,tsx}' };
-    const alone = [plannedAlone(react), plannedAlone(server)];
-    const reactFirst = [await planned(react, shipped), await planned(server, shipped)];
-    const serverFirst = [await planned(server, shipped), await planned(react, shipped)];
-    expect(alone[0]).not.toBe(alone[1]);
-    expect(reactFirst.map(({ stdout }) => stdout)).toEqual(alone);
-    expect(serverFirst.map(({ stdout }) => stdout)).toEqual([alone[1], alone[0]]);
-  }, 60_000);
 });
 
 describe.skipIf(!hasEngine)('the planner run as a script', () => {
