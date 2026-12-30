@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { Trace } from '../../../../../shared/engine/engine-rows.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
+import type { BesideLint } from '../../../adapters/eslint/carried/beside-lint.mts';
 import { standardsPlan } from '../../../adapters/oxlint/plan/engine-plan.mts';
 import type {
   LintMessage,
@@ -18,6 +19,7 @@ type PolicyLint = {
   readonly environment: Environment;
   readonly trace?: Trace | undefined;
   readonly engine?: typeof lintWithEngine;
+  readonly beside?: BesideLint | undefined;
 };
 
 async function rulesByAbsolutePath({
@@ -65,7 +67,7 @@ function refusedByEngine(file: string, reason: string): LintResult {
 }
 
 export async function lintPolicy(request: PolicyLint): Promise<LintResult[]> {
-  const { root, files, environment, trace, engine = lintWithEngine } = request;
+  const { root, files, environment, trace, beside, engine = lintWithEngine } = request;
   if (files.length === 0) {
     return [];
   }
@@ -74,6 +76,7 @@ export async function lintPolicy(request: PolicyLint): Promise<LintResult[]> {
     root,
     environment,
     trace,
+    beside,
   });
   return [...linted.results, ...(await unreadResults(root, linted.unparsed))].sort(byFile);
 }

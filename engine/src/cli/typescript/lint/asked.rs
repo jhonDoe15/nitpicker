@@ -9,6 +9,8 @@ use std::path::PathBuf;
 pub const REST_ON_STDIN: &str = "--rest-on-stdin";
 /// The line after the arguments on stdin of a caller that asks about the findings once they are written.
 const TOLD: &str = "--told";
+/// The arguments after this one are those of a second lint, which the call answers on the same parse.
+const BESIDE: &str = "--beside";
 
 /// The arguments of a call.
 pub struct Asked {
@@ -24,6 +26,8 @@ pub struct Asked {
     pub custom_paths: Vec<PathBuf>,
     /// Whether the caller keeps stdin open for questions about the findings.
     pub has_questions: bool,
+    /// The second lint that the caller asks for beside this one.
+    pub beside: Option<Box<Asked>>,
 }
 
 /// Reads the options that say how the rules for Testing Library work.
@@ -55,7 +59,24 @@ pub fn stdin_lines() -> impl Iterator<Item = String> {
 }
 
 impl Asked {
+    /// The arguments of a call, with those of the lint beside it.
     pub fn read(rest: &[String]) -> Asked {
+        let Some(at) = rest.iter().position(|argument| argument == BESIDE) else {
+            return Asked::one(rest);
+        };
+        let beside = Asked::one(&rest[at + 1..]);
+        if beside.compiler.is_some() || beside.custom() {
+            args::fail(&format!(
+                "typescript-lint: the lint after {BESIDE} takes no compiler and no custom rules"
+            ));
+        }
+        Asked {
+            beside: Some(Box::new(beside)),
+            ..Asked::one(&rest[..at])
+        }
+    }
+
+    fn one(rest: &[String]) -> Asked {
         let mut arguments = Args::new("typescript-lint", rest);
         let (mut list, mut out, mut only) = (None, None, None::<Vec<String>>);
         let (mut compiler, mut project, mut server, mut sessions) = (None, None, None, 1);
@@ -101,6 +122,7 @@ impl Asked {
             type_check,
             custom_paths,
             has_questions: false,
+            beside: None,
         }
     }
 

@@ -24,7 +24,7 @@ import { eslintVersion } from '../checks/constants.mts';
 import { hashFiles } from '../checks/hash.mts';
 import { EXECUTION_INPUTS, sourceInputs } from '../../../../shared/input-sets/inputs.mts';
 import { executionPriorityOf } from './compiler/program-sizes.mts';
-import { withTypecheckCarrier } from './compiler/typecheck-carrier.mts';
+import { withStandardsCarrier, withTypecheckCarrier } from './compiler/typecheck-carrier.mts';
 import { withSizeScales } from './memory-scales.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 
@@ -195,7 +195,7 @@ function withPackagePolicy(analyzer: PackageAnalyzer): PackageAnalyzer {
 function buildPackageAnalyzers(layout: ResolvedLayout, env: Environment): PackageAnalyzer[] {
   return buildAnalyzers(createQualityChecks(layout))
     .map((analyzer) => withSizeScales(withPackagePolicy(analyzer), env, layout.isExcluded))
-    .map((analyzer) => withTypecheckCarrier(analyzer, env))
+    .map((analyzer) => withStandardsCarrier(withTypecheckCarrier(analyzer, env)))
     .map((analyzer) =>
       analyzer.name === 'coding-standards'
         ? withLegacyInventory(analyzer, DEFAULT_LEGACY_INVENTORY)
