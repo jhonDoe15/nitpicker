@@ -1,7 +1,7 @@
 use super::effects::is_pure;
 use super::library::{as_reference, collapsed_negation, library_match, same_reference};
 use crate::near::keys::{KeyMode, key_of};
-use crate::near::tree::{Node, Tree, compare_text, make, with_children};
+use crate::near::tree::{Node, Tree, compare_text, make, rebuilt, with_children};
 use std::cmp::Ordering;
 use std::sync::Arc;
 
@@ -113,6 +113,9 @@ pub fn rewrite_expression(node: &Tree, mode: &KeyMode) -> Tree {
 fn as_condition(node: &Tree) -> Tree {
     if node.is("binary") && is_logical(node.value.as_deref()) {
         let children = node.children.iter().map(as_condition).collect();
+        if node.commutes == Some(true) {
+            return rebuilt(node, children);
+        }
         return Arc::new(Node {
             commutes: Some(true),
             children,
@@ -120,7 +123,7 @@ fn as_condition(node: &Tree) -> Tree {
         });
     }
     if negation_of(node).is_some() {
-        return with_children(node, node.children.iter().map(as_condition).collect());
+        return rebuilt(node, node.children.iter().map(as_condition).collect());
     }
     node.clone()
 }
@@ -133,15 +136,15 @@ fn condition_position(kind: &str) -> Option<usize> {
     }
 }
 
-pub fn with_conditions(node: &Node, children: Vec<Tree>) -> Tree {
+pub fn with_conditions(node: &Tree, children: Vec<Tree>) -> Tree {
     let Some(position) = condition_position(&node.kind) else {
-        return with_children(node, children);
+        return rebuilt(node, children);
     };
     let children = children
         .into_iter()
         .enumerate()
         .map(|(index, child)| if index == position { as_condition(&child) } else { child });
-    with_children(node, children.collect())
+    rebuilt(node, children.collect())
 }
 
 pub fn mark_conditions(node: &Tree) -> Tree {

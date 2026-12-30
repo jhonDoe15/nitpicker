@@ -242,6 +242,15 @@ pub fn with_children(node: &Node, children: Vec<Tree>) -> Tree {
     })
 }
 
+/// The node with these children: the same node when they are its own.
+pub fn rebuilt(node: &Tree, children: Vec<Tree>) -> Tree {
+    let own = &node.children;
+    if own.len() == children.len() && own.iter().zip(&children).all(|(one, other)| Arc::ptr_eq(one, other)) {
+        return node.clone();
+    }
+    with_children(node, children)
+}
+
 pub fn spanning(mut node: Node, first: &Node, last: &Node) -> Tree {
     node.start = first.start;
     node.end = last.end;

@@ -13,15 +13,9 @@ function absolute(file: string): string {
 /** The layout's lists and settings, by the names the engine's test gives them. */
 export function layoutLists(policy: LayoutPolicy): Record<string, unknown> {
   const layout = resolveLayoutFor(policy);
-  return {
-    ...Object.fromEntries(
-      Object.entries(layout).filter(
-        ([name, value]) => typeof value !== 'function' && isShared(name),
-      ),
-    ),
-    excludePattern: layout.excludePattern ?? null,
-    generatedFilePattern: layout.generatedFilePattern ?? null,
-  };
+  return Object.fromEntries(
+    Object.entries(layout).filter(([name, value]) => typeof value !== 'function' && isShared(name)),
+  );
 }
 
 function isShared(name: string): boolean {

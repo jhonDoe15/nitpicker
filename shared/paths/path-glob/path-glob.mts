@@ -16,8 +16,7 @@ function segmentLiterals(segment: string): readonly string[] {
     .filter((literal) => literal !== '' && literal !== '/');
 }
 
-/** Texts a path must hold, written as `rootedPath` does, before the pattern can match it; none when that is unclear. */
-export function requiredLiterals(pattern: string): readonly string[] {
+function requiredLiterals(pattern: string): readonly string[] {
   const outside = pattern.replaceAll(BRACES, '*');
   const undecided =
     DOT_PART.test(pattern) ||
@@ -27,7 +26,7 @@ export function requiredLiterals(pattern: string): readonly string[] {
   return undecided ? [] : outside.split('/').flatMap(segmentLiterals);
 }
 
-export function rootedPath(value: string): string {
+function rootedPath(value: string): string {
   return `/${value}`.toUpperCase();
 }
 

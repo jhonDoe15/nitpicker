@@ -22,7 +22,7 @@ function isWrapper(node: TypeScript.Node): node is Wrapper {
   );
 }
 
-export function isFunctionLike(node: TypeScript.Node): node is FunctionLike {
+function isFunctionLike(node: TypeScript.Node): node is FunctionLike {
   return (
     ts.isFunctionDeclaration(node) ||
     ts.isFunctionExpression(node) ||

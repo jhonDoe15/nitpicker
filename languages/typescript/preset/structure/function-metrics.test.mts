@@ -185,9 +185,8 @@ describe('a file with a syntax error', () => {
         rule: 'unparsed-file',
         path: 'src/broken.ts',
         identity: 'unparsed-file',
-        message: expect.stringMatching(
-          /^structure could not parse src\/broken\.ts \(.+\), so it measured the other files only\.$/u,
-        ),
+        message:
+          'structure could not parse src/broken.ts (Expected `}` but found `EOF`), so it measured the other files only.',
         classification: 'descriptive',
       },
     ]);

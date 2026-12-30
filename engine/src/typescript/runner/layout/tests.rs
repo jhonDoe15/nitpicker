@@ -30,9 +30,10 @@ struct Cases {
     layouts: Vec<Case>,
 }
 
+/// The layout's lists and settings. A pattern the project does not have is left out, as in the cases.
 fn lists(policy: &Policy, layout: &Layout) -> Value {
     let (globs, files) = (&layout.globs, &layout.test_files);
-    json!({
+    let mut lists = json!({
         "testFiles": {
             "include": files.include,
             "exclude": files.exclude,
@@ -65,7 +66,11 @@ fn lists(policy: &Policy, layout: &Layout) -> Value {
         "endToEndGlobs": globs.end_to_end,
         "excludePattern": layout.exclude_pattern,
         "generatedFilePattern": layout.generated_file_pattern,
-    })
+    });
+    if let Value::Object(fields) = &mut lists {
+        fields.retain(|_, value| !value.is_null());
+    }
+    lists
 }
 
 fn answer(layout: &Layout, written: &str) -> String {
