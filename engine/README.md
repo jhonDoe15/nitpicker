@@ -957,7 +957,8 @@ x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating,
   the compiler from turning a loop into a call of the function it is part of. `engine-binaries.yml`, which runs for a
   release or by hand, checks that the linked binary uses the replacements.
 - The binaries of the npm package are compiled twice (`engine-binaries.yml`): the first build records which code is busy
-  while `scripts/release/engine-recording/` runs it over files of this repository, and the second is arranged by that
+  while `scripts/release/engine-recording/` runs it over files of this repository and of a pinned Java project (the
+  Java fixtures alone are too small to stand for one), and the second is arranged by that
   recording. The container images have a build of their own without one. The recording also runs this repository's own
   check (`node core/cli.mts --all --quick --no-cache`), so every command that a run on a TypeScript project starts is in
   it, and stops when that run has a tool error. A command or rule family for another language that takes long belongs in

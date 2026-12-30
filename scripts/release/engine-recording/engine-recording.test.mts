@@ -106,6 +106,28 @@ describe('recordingCalls', () => {
     });
   });
 
+  it('also records the Java commands on every fourth file of real Java code', () => {
+    const lists = repository({});
+    const files = ['a/A.java', 'a/B.java', 'a/C.java', 'a/D.java', 'b/E.java'];
+
+    const calls = recordingCalls(listing(), lists, { folder: 'real', files });
+
+    const own = recordingCalls(listing(), repository({}));
+    const real = calls.filter((call) => call.some((part) => part.includes('real')));
+    expect(real.map(([command]) => command)).toEqual([
+      ...Array.from({ length: 6 }, () => 'java'),
+      'java-reuse',
+      'context',
+      'call-sites',
+    ]);
+    expect(calls).toHaveLength(own.length + real.length);
+    expect(lines(path.join(lists, 'real-java-from-root.txt'))).toEqual([
+      'real/a/A.java',
+      'real/b/E.java',
+    ]);
+    expect(lines(path.join(lists, 'real-java-from-folder.txt'))).toEqual(['a/A.java', 'b/E.java']);
+  });
+
   it('fails when a language has no file to record on', () => {
     const tracked = listing(['engine/tests/fixtures/a/A.java', 'core/cli.mts']);
 
@@ -206,6 +228,7 @@ describe('main', () => {
     const code = main(args, {
       root,
       tracked: listing(),
+      javaFiles: () => ['A.java'],
       environment: engineEnvironment(),
       out: { write: (text) => out.push(text) },
       err: { write: (text) => err.push(text) },
@@ -222,11 +245,20 @@ describe('main', () => {
     });
   });
 
+  it('records on the folder of real Java code it is given', () => {
+    expect(run(engineWith(), 'recordings', 'real').out).toEqual([
+      'Recorded 29 calls of the engine and the check of this repository\n',
+    ]);
+  });
+
   it.each([[[]], [['engine']]])('asks for what is missing after %j', (args) => {
     expect(run(...args)).toEqual({
       code: 2,
       out: [],
-      err: ['usage: cli.mts <engine built with -Cprofile-generate> <folder for the recordings>\n'],
+      err: [
+        'usage: cli.mts <engine built with -Cprofile-generate> <folder for the recordings>' +
+          ' [<folder of real Java code>]\n',
+      ],
       made: false,
     });
   });

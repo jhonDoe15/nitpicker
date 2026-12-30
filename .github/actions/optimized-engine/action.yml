@@ -31,6 +31,18 @@ runs:
     - if: runner.os == 'Windows'
       shell: bash
       run: git config --global core.longpaths true
+    # Real Java for the recording: the fixtures of the engine are too small to stand for a project.
+    - name: Fetch the Java code the engine is recorded on
+      shell: bash
+      env:
+        REPOSITORY: https://github.com/spring-projects/spring-framework.git
+        COMMIT: e800fef560027f0508e7c82af2115d7efa446e13
+        FOLDER: engine/target/recording-java
+      run: |
+        set -euo pipefail
+        git init --quiet "$FOLDER"
+        git -C "$FOLDER" fetch --quiet --depth 1 "$REPOSITORY" "$COMMIT"
+        git -C "$FOLDER" checkout --quiet FETCH_HEAD
     - name: Build
       shell: bash
       env:
@@ -44,7 +56,7 @@ runs:
         build() { (cd engine && RUSTFLAGS="$1" cargo build --profile dist --locked --target "$TARGET"); }
         (cd engine && rustup target add "$TARGET" && rustup component add llvm-tools)
         build "-Cprofile-generate=$WORKSPACE/$RECORDINGS"
-        node scripts/release/engine-recording/cli.mts "$BINARY" "$RECORDINGS"
+        node scripts/release/engine-recording/cli.mts "$BINARY" "$RECORDINGS" engine/target/recording-java
         profdata="$(cd engine && rustc --print target-libdir)/../bin/llvm-profdata"
         "$profdata" merge --sparse -o "$RECORDINGS/engine.profdata" "$RECORDINGS"/*.profraw
         "$profdata" show --all-functions "$RECORDINGS/engine.profdata" > "$RECORDINGS/functions.txt"

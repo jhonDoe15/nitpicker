@@ -14,7 +14,10 @@ type Source = {
   readonly fromFolder: string;
 };
 
+type RealJava = { readonly folder: string; readonly files: readonly string[] };
+
 type Recording = {
+  readonly realJava?: RealJava | undefined;
   readonly engine: string;
   readonly root: string;
   readonly recordings: string;
@@ -27,6 +30,7 @@ type Place = Pick<Recording, 'root' | 'recordings' | 'environment'>;
 type Output = { readonly write: (text: string) => unknown };
 
 type Context = Pick<Recording, 'root' | 'tracked' | 'environment'> & {
+  readonly javaFiles: (folder: string) => readonly string[];
   readonly out: Output;
   readonly err: Output;
 };
@@ -39,6 +43,7 @@ const NO_TOOL_ERRORS = '[]';
 const JAVA_FIXTURES = 'engine/tests/fixtures';
 const RUST_SOURCES = 'engine/src';
 const FILES = '--files';
+const REAL_JAVA_EVERY = 4;
 const RULE_FAMILIES = [
   ['_ErrorProne'],
   ['_XPath', '--xpath-rules', 'engine/tests/rules/all.json'],
@@ -98,17 +103,35 @@ function factCalls({ language, folder, fromFolder }: Source): string[][] {
   ]);
 }
 
-export function recordingCalls(tracked: Tracked, lists: string): string[][] {
-  const { java, typescript, rust } = sources(tracked, lists);
-  for (const source of [java, typescript, rust]) {
-    writeLists(source);
-  }
-  const javaRules = ['java', FILES, java.fromRoot];
+function realJavaSource({ folder, files }: RealJava, lists: string): Source {
+  return {
+    language: 'java',
+    folder,
+    files: files.map((file) => path.posix.join(folder, file)),
+    every: REAL_JAVA_EVERY,
+    fromRoot: path.join(lists, 'real-java-from-root.txt'),
+    fromFolder: path.join(lists, 'real-java-from-folder.txt'),
+  };
+}
+
+function javaCalls(java: Source): string[][] {
+  const rules = ['java', FILES, java.fromRoot];
   return [
-    javaRules,
-    ...RULE_FAMILIES.map((family) => [...javaRules, '--rules', ...family]),
+    rules,
+    ...RULE_FAMILIES.map((family) => [...rules, '--rules', ...family]),
     ['java-reuse', FILES, java.fromRoot],
     ...factCalls(java),
+  ];
+}
+
+export function recordingCalls(tracked: Tracked, lists: string, realJava?: RealJava): string[][] {
+  const { java, typescript, rust } = sources(tracked, lists);
+  const javas = realJava === undefined ? [java] : [java, realJavaSource(realJava, lists)];
+  for (const source of [...javas, typescript, rust]) {
+    writeLists(source);
+  }
+  return [
+    ...javas.flatMap(javaCalls),
     ['typescript-lint', FILES, typescript.fromRoot],
     ['typescript-reuse', FILES, typescript.fromRoot],
     ['typescript-structure', FILES, typescript.fromRoot],
@@ -138,11 +161,11 @@ function recordedStatus(
 }
 
 export function recordEngine(recording: Recording): number {
-  const { engine, recordings, tracked } = recording;
+  const { engine, recordings, tracked, realJava } = recording;
   const answers = path.join(recordings, 'answers');
   mkdirSync(answers, { recursive: true });
   const calls = [
-    ...recordingCalls(tracked, answers).map((call, at) => [
+    ...recordingCalls(tracked, answers, realJava).map((call, at) => [
       ...call,
       '--out',
       path.join(answers, `${String(at)}.json`),
@@ -174,11 +197,15 @@ export function recordOwnCheck({ engine, ...place }: Omit<Recording, 'tracked'>)
   }
 }
 
-export function main(args: readonly string[], { out, err, ...context }: Context): number {
-  const [engine, recordings] = args;
+export function main(
+  args: readonly string[],
+  { out, err, javaFiles, ...context }: Context,
+): number {
+  const [engine, recordings, javaFolder] = args;
   if (engine === undefined || recordings === undefined) {
     err.write(
-      'usage: cli.mts <engine built with -Cprofile-generate> <folder for the recordings>\n',
+      'usage: cli.mts <engine built with -Cprofile-generate> <folder for the recordings>' +
+        ' [<folder of real Java code>]\n',
     );
     return USAGE_EXIT_CODE;
   }
@@ -186,6 +213,8 @@ export function main(args: readonly string[], { out, err, ...context }: Context)
     ...context,
     engine: path.resolve(context.root, engine),
     recordings: path.resolve(context.root, recordings),
+    realJava:
+      javaFolder === undefined ? undefined : { folder: javaFolder, files: javaFiles(javaFolder) },
   };
   const calls = recordEngine(recording);
   recordOwnCheck(recording);
