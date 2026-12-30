@@ -82,8 +82,8 @@ The biggest savings came from work nobody needed, not from faster code.
 | Structure checks of TypeScript read and parse each file once               | 113 to 98 G for eleven former engine calls, which are now one                                                                                                                                      |
 
 Two bugs came to light on the way: a hanging check crashed its host on Node 26 instead of stopping at its deadline
-(fixed), and the cache key of findings does not hold the engine, so a rebuilt engine of the same version can reuse old
-findings (open).
+(fixed), and the cache key of findings did not hold the engine, so a rebuilt engine of the same version could reuse old
+findings (fixed: the key holds a build id the engine reports).
 
 ## Unfinished work
 
@@ -124,7 +124,6 @@ and languages, not only this repository.
 | Structure   | One pass over the files for Java                                                | 21, 34 and 13 G on 10,093 test files, counted; about 10 G per saved parse, estimated                 |
 | Structure   | Split the largest structure command by part                                     | 64.5 G, counted; what is in it is unknown                                                            |
 | Structure   | Judge near duplicates in the engine for all languages                           | guess                                                                                                |
-| Cache       | Put the engine into the cache key of findings                                   | a hash of the engine costs 0.65 CPU s per process, counted; a build id would be cheaper              |
 
 ## Where the work of a full run is now
 

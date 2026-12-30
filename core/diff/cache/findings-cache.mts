@@ -8,7 +8,7 @@ import type { TaskCheckpoint } from '../execution/tasks.mts';
 import { nitpickerCodeFingerprint } from './code-fingerprint.mts';
 import type { AnalyzerReport } from '../../../shared/values/findings.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
-import { findEngine } from '../../../shared/engine/engine-binary.mts';
+import { engineIdentity } from './keys/engine-identity.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 
 export type FindingsCache = {
@@ -82,7 +82,7 @@ export function cacheKey({
         headPolicy,
         fieldOf(analyzer, 'legacyInventory'),
         ...(fieldOf(analyzer, 'quick') === true ? ['quick'] : []),
-        ...(findEngine(environment) === undefined ? ['no-engine'] : []),
+        engineIdentity(environment),
         ...STEP_SWITCHES.filter((name) => environment[name] === 'off'),
       ]),
     )
