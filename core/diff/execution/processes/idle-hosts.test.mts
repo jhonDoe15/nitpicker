@@ -194,20 +194,48 @@ describe('idle hosts of one process', () => {
     expect(memory.held()).toBe(0);
   });
 
-  it('ends an idle host whose resident size is not free at once, so waiting tasks get the memory', async () => {
+  it('ends an idle host whose resident size does not get free within a second', async () => {
     const memory = ledger(250);
     keepIdleHosts({ maxIdle: 4, lingerMs: 5_000, memory });
     const kept = fakeHost('a', 1_000, 200);
     const refused = fakeHost('b', 1_000, 200);
     shelveHost(kept);
     shelveHost(refused);
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(refused.ended()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
     expect([kept.ended(), refused.ended(), memory.held(), idleHostCount()]).toEqual([
       false,
       true,
       200,
       1,
     ]);
+  });
+
+  it('keeps a refused host that gets its lease once the memory of a finished task is free', async () => {
+    const memory = ledger(250);
+    keepIdleHosts({ maxIdle: 4, lingerMs: 5_000, memory });
+    startJob();
+    const finishedTask = await memory.tryAcquire(200, () => undefined);
+    const host = fakeHost('a', 1_000, 200);
+    shelveHost(host);
+    await vi.advanceTimersByTimeAsync(0);
+    finishedTask?.();
+    await vi.advanceTimersByTimeAsync(50);
+    expect([host.ended(), memory.held()]).toEqual([false, 200]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect([host.ended(), memory.asked]).toEqual([false, [200, 200, 200]]);
+  });
+
+  it('stops asking for a refused host that was taken', async () => {
+    const memory = ledger(100);
+    keepIdleHosts({ maxIdle: 4, lingerMs: 5_000, memory });
+    const host = fakeHost('a', 1_000, 200);
+    shelveHost(host);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(takeIdleHost('a', 'work')).toBe(host);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect([host.ended(), memory.asked]).toEqual([false, [200]]);
   });
 
   it('ends an idle host whose lease gets no answer', async () => {
