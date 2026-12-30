@@ -1,12 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import {
-  engineStepOutput,
-  isListable,
-  type ListedFile,
-} from '../../../../../shared/engine/engine-files.mts';
+import { isListable, type ListedFile } from '../../../../../shared/engine/engine-files.mts';
 import { readEngineLinesSync } from '../../../../../shared/engine/engine-rows.mts';
-import { isUnanswered } from '../../../../../shared/engine/notices/notice-scope.mts';
+import { type Asked, listedQuestion } from '../../../../../shared/engine/model/listed-question.mts';
 import {
   fieldOf,
   listOf,
@@ -65,20 +61,16 @@ function functionOf(entry: unknown): RustFunction {
  * them, test functions included (`test`). Undefined when the engine did not answer; a notice then
  * says which check did not run.
  */
-export function engineFunctions(
+export function functionsAsked(
   context: RustContext,
   sources: readonly RustSource[],
-): RustFunction[] | undefined {
+): Asked<RustFunction[]> {
   const files = listedFiles(context, sources);
-  const answered = engineStepOutput(
+  return listedQuestion(
     'rust-structure',
     { files, environment: context.environment, step: STEP },
-    (out) => listOf(fieldOf(parseJson(readFileSync(out, 'utf8')), 'functions')),
+    (out) => listOf(fieldOf(parseJson(readFileSync(out, 'utf8')), 'functions')).map(functionOf),
   );
-  if (answered === undefined || isUnanswered(answered)) {
-    return undefined;
-  }
-  return answered.map(functionOf);
 }
 
 function testFunctionsByFile(
@@ -97,27 +89,14 @@ type ReuseLine = {
 
 const parseLine: (text: string) => ReuseLine = JSON.parse;
 
-/**
- * The near-duplicate units of the production functions, from the engine's `rust-reuse` command:
- * units inside test code, by the engine's test flag of the functions, are left out.
- */
-export function engineUnits(
-  context: RustContext,
+function productionUnits(
+  lines: readonly ReuseLine[],
   sources: readonly RustSource[],
   functions: readonly RustFunction[],
-): FactUnit[] | undefined {
-  const files = listedFiles(context, sources);
+): FactUnit[] {
   const bySource = new Map(sources.map((source) => [source.path, source]));
   const tests = testFunctionsByFile(functions);
-  const answered = engineStepOutput(
-    'rust-reuse',
-    { files, environment: context.environment, step: STEP },
-    (out) => [...readEngineLinesSync(out, parseLine)],
-  );
-  if (answered === undefined || isUnanswered(answered)) {
-    return undefined;
-  }
-  return answered.flatMap(({ path: file = '', nearDuplicateUnits = [] }) => {
+  return lines.flatMap(({ path: file = '', nearDuplicateUnits = [] }) => {
     const source = bySource.get(file);
     const inTests = tests.get(file) ?? [];
     return source === undefined
@@ -130,4 +109,29 @@ export function engineUnits(
             ),
         );
   });
+}
+
+/**
+ * The near-duplicate units of the production functions, from the engine's `rust-reuse` command:
+ * units inside test code, by the engine's test flag of the functions, are left out.
+ */
+export function unitsAsked(
+  context: RustContext,
+  sources: readonly RustSource[],
+): Asked<(functions: readonly RustFunction[]) => FactUnit[]> {
+  const files = listedFiles(context, sources);
+  const asked = listedQuestion(
+    'rust-reuse',
+    { files, environment: context.environment, step: STEP },
+    (out) => [...readEngineLinesSync(out, parseLine)],
+  );
+  return {
+    questions: asked.questions,
+    result: (answers) => {
+      const lines = asked.result(answers);
+      return lines === undefined
+        ? undefined
+        : (functions) => productionUnits(lines, sources, functions);
+    },
+  };
 }

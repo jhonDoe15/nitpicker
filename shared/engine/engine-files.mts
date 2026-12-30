@@ -167,7 +167,7 @@ function* fileListLines(files: Run['files']): Generator<string> {
   }
 }
 
-function fileListArguments(
+export function fileListArguments(
   files: Run['files'],
   flags: readonly string[] = [],
 ): Launch['argumentsIn'] {
