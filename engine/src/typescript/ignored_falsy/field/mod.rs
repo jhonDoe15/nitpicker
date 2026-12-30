@@ -110,7 +110,6 @@ fn models_of(nodes: &Nodes, shapes: &Shapes, models: &mut HashMap<String, Shape>
     }
 }
 
-/// What an imported file declares, read once a run however many files import it.
 struct Imported {
     default: Option<Shape>,
     models: HashMap<String, Shape>,

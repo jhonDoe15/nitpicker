@@ -804,8 +804,8 @@ month set on today's date, and a step through a date library are not reported.
 a value from a caller: a request body, a procedure or resolver argument, a server action or a parameter of a function
 that writes to the database. It reports where the value reaches a stored record, a search or a refusal and where `0`,
 `false` or empty text can be meant. It needs no types. It reads zod and Mongoose schemas, class-validator classes,
-TypeScript types and enums from the file and the modules it imports. What an imported file declares is read once a run
-and kept by its path, however many files import it; its syntax tree is not kept.
+TypeScript types and enums from the file and the modules it imports. What an imported file declares is kept by its path for
+the run, so the files that import it share one reading; its syntax tree is not kept.
 
 A declared limit decides first, then the declared type, then the name. A price, discount, stock, quantity or position
 can be `0` by its name. Any other number needs a sign that `0` is a value: a limit that allows it, a default of `0`, an
