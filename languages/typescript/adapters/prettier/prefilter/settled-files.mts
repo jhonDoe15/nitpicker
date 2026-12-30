@@ -3,15 +3,15 @@ import { engineOutput, isListable } from '../../../../../shared/engine/engine-fi
 import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 
-type ScriptRequest = {
+type SettleListRequest = {
   readonly projectRoot: string;
   readonly environment: Environment;
   readonly files: readonly string[];
 };
 
-/** The scripts that Prettier would leave as they are, as far as the engine can tell; nothing without an engine. */
-export function settledScripts(
-  { projectRoot, environment, files }: ScriptRequest,
+/** The scripts and JSON files that Prettier would leave as they are, as far as the engine can tell; nothing without an engine. */
+export function listedAsSettled(
+  { projectRoot, environment, files }: SettleListRequest,
   options: string,
 ): ReadonlySet<string> | undefined {
   if (files.length === 0) {
@@ -25,7 +25,7 @@ export function settledScripts(
     .filter(isListable);
   const request = { files: listed, environment, flags: ['--options', options] };
   return engineOutput(
-    'settled-scripts',
+    'settled-files',
     request,
     (out) => new Set(readFileSync(out, 'utf8').split(/\r?\n/u).filter(Boolean)),
   );
