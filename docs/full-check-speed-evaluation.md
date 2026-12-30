@@ -70,16 +70,16 @@ The biggest savings came from work nobody needed, not from faster code.
 
 ## What rounds five to seven showed
 
-| Change                                                                     | Effect                                                                                                               |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Typed structure checks and call sites judged in the engine                 | that step 107 to 81 G instructions                                                                                   |
-| Knip: exclude patterns tested on whole paths, exports collected once       | 51 to 24 G                                                                                                           |
-| The lint answers the type check, one program instead of two                | about 14 G                                                                                                           |
-| Lint policy as data in the engine                                          | the Node process that planned the lint is gone, about 10 G                                                           |
-| Eleven smaller changes to lint rules and type lookups                      | about 12 G together, a fifth of what was expected                                                                    |
-| oxfmt's formatter linked into the engine                                   | 18.4 to 20.4 G, so no gain. Over 90 % of it is printing, starting Node was a small part. Open: fix it or take it out |
-| Checks and type checkers follow the number of cores (both stopped at four) | helps larger machines, not measured there                                                                            |
-| Structure checks of TypeScript read and parse each file once               | 113 to 98 G for eleven former engine calls, which are now one                                                        |
+| Change                                                                     | Effect                                                                                                                                                                                             |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typed structure checks and call sites judged in the engine                 | that step 107 to 81 G instructions                                                                                                                                                                 |
+| Knip: exclude patterns tested on whole paths, exports collected once       | 51 to 24 G                                                                                                                                                                                         |
+| The lint answers the type check, one program instead of two                | about 14 G                                                                                                                                                                                         |
+| Lint policy as data in the engine                                          | the Node process that planned the lint is gone, about 10 G                                                                                                                                         |
+| Eleven smaller changes to lint rules and type lookups                      | about 12 G together, a fifth of what was expected                                                                                                                                                  |
+| oxfmt's formatter linked into the engine                                   | 18.4 to 20.4 G, so no gain. Over 90 % of it is printing, starting Node was a small part. Its git dependency also broke the Windows build, whose path limit it exceeds. Open: fix it or take it out |
+| Checks and type checkers follow the number of cores (both stopped at four) | helps larger machines, not measured there                                                                                                                                                          |
+| Structure checks of TypeScript read and parse each file once               | 113 to 98 G for eleven former engine calls, which are now one                                                                                                                                      |
 
 Two bugs came to light on the way: a hanging check crashed its host on Node 26 instead of stopping at its deadline
 (fixed), and the cache key of findings does not hold the engine, so a rebuilt engine of the same version can reuse old
@@ -207,5 +207,7 @@ give that much.
   from `integration`. The rest are style, no bug among them.
 - Run `--debug rule-gates=check` on real projects of other styles.
 - Run the full test suite, `npm run check:coverage`, `npm run check:engine` and two reviews.
-- Run the changed workflows once; they have never run in CI. The Windows arm64 build needs jscpd linked first.
+- Get the changed workflows green. Their first run in CI found four causes: the wait left over from the merge, Rust code
+  that was not formatted, jobs that now need an engine and did not get one, and the Windows path limit. The jobs that
+  start the check with the engine off (old C libraries, container samples) still need one.
 - Measure a truly cold run with a release build.
