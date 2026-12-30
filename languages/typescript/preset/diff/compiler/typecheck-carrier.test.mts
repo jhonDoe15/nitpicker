@@ -14,7 +14,21 @@ function carrierWith(tools: Readonly<Record<string, Readonly<Record<string, unkn
   return fieldOf(entry.configureAnalyzer(carried, { preset: 'typescript', tools }), 'carriedBy');
 }
 
+function presetCarrier(environment: Record<string, string>): unknown {
+  const typecheck = entry
+    .analyzers({ preset: 'typescript' }, environment)
+    .find((analyzer) => fieldOf(analyzer, 'name') === TYPECHECK.name);
+  return fieldOf(typecheck, 'carriedBy');
+}
+
 describe('which analyzer runs the type check', () => {
+  it('is the lint in the preset, unless packages share a compiler server', () => {
+    expect([
+      presetCarrier({}),
+      presetCarrier({ NITPICKER_TYPED_SERVER: '/run/server.sock' }),
+    ]).toEqual(['eslint-lint', undefined]);
+  });
+
   it('is the lint, for the type check only', () => {
     expect([
       fieldOf(carried, 'carriedBy'),
