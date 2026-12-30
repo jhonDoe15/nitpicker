@@ -3,6 +3,7 @@ import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { type Accepted, acceptedOptions, type RuleOptions } from './accepted-options.mts';
 import { entryData, refusedEntries } from './entry-data.mts';
 import { metadataProjectsOf } from './metadata-projects.mts';
+import { optionsOf } from '../../../../preset/eslint-plugin/type-identity/functional-engine.mts';
 import { type Definition, type PluginCopies, pluginCopies } from './plugin-copies.mts';
 
 /** An evaluated ESLint config for the engine, which works out what it means for each file. */
@@ -13,10 +14,6 @@ export type ConfigData = {
 };
 
 type Asked = RuleOptions & { readonly definition: Definition; readonly round: string };
-
-function optionsOf(setting: unknown): readonly unknown[] {
-  return Array.isArray(setting) ? setting.slice(1) : [];
-}
 
 function writtenOptions(entries: readonly Linter.Config[]): Map<string, Map<string, unknown[]>> {
   const written = new Map<string, Map<string, unknown[]>>();
@@ -48,16 +45,19 @@ function isWorthTelling(accepted: Accepted): boolean {
   );
 }
 
+function toldBy(round: readonly Asked[], answers: readonly Accepted[]): [string, Accepted][] {
+  return round.flatMap(({ definition }, index): [string, Accepted][] => {
+    const accepted = answers[index];
+    return accepted !== undefined && isWorthTelling(accepted) ? [[definition.name, accepted]] : [];
+  });
+}
+
 async function acceptedByRule(asked: readonly Asked[]): Promise<Record<string, Accepted[]>> {
   const rounds = [...Map.groupBy(asked, ({ round }) => round).values()];
   const told: Record<string, Accepted[]> = {};
   for (const round of rounds) {
-    const answers = await acceptedOptions(round);
-    for (const [index, accepted] of answers.entries()) {
-      const name = round[index]?.definition.name;
-      if (name !== undefined && isWorthTelling(accepted)) {
-        (told[name] ??= []).push(accepted);
-      }
+    for (const [name, accepted] of toldBy(round, await acceptedOptions(round))) {
+      (told[name] ??= []).push(accepted);
     }
   }
   return told;

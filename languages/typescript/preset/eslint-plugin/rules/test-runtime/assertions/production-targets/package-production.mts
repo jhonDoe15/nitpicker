@@ -70,7 +70,7 @@ function isPackageProductionFile(file: string): boolean {
   return !(relative.startsWith('..') || outsideSourceRoots(root, relative) || isTestPart(relative));
 }
 
-export function packageProductionFile(importer: string, source: string): string | undefined {
+function packageProductionFile(importer: string, source: string): string | undefined {
   const target = resolveModuleSpecifier(source, importer).path;
   return target !== undefined && isPackageProductionFile(target) ? target : undefined;
 }
