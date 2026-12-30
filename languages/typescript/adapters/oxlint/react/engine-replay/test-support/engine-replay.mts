@@ -11,11 +11,11 @@ import {
 
 const REACT_POLICY = [
   `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};`,
-  `import { reactScopeConfigFor } from ${presetModule('eslint-config/react/react-scope.mjs')};`,
-  `import { resolveLayout } from ${presetModule('layout.mjs')};`,
+  `import { reactPolicy } from ${presetModule('eslint-config/react/test-support/react-policy.mjs')};`,
+  "import manifest from './package.json' with { type: 'json' };",
   'export default [',
   "  { files: ['**/*.{ts,tsx}'], languageOptions: { parser: tseslint.parser } },",
-  '  ...(await reactScopeConfigFor(resolveLayout())),',
+  '  ...(await reactPolicy({ manifest })),',
   '];',
 ].join('\n');
 

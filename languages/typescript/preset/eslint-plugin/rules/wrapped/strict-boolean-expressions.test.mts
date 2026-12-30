@@ -5,10 +5,13 @@ import path from 'node:path';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
-import { truthinessRuleOptions } from '../../../eslint-config/truthiness/truthiness-rules.mts';
+import { policyPart } from '../../../test-support/policy-part.mts';
 import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
 
 const rule = askedRule('strict-boolean-expressions');
+const RULE_ID = 'nitpicker/strict-boolean-expressions';
+const settings = (await policyPart(['typed'])).map(({ rules }) => rules?.[RULE_ID]);
+const setting = settings.find((each) => each !== undefined) ?? 'off';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-truthiness-')));
 writeFileSync(
@@ -43,7 +46,7 @@ const config: Linter.Config[] = [
       parserOptions: { project: './tsconfig.json', tsconfigRootDir: root },
     },
     plugins: { nitpicker: { rules: { 'strict-boolean-expressions': rule } } },
-    rules: { 'nitpicker/strict-boolean-expressions': ['error', truthinessRuleOptions] },
+    rules: { [RULE_ID]: setting },
   },
 ];
 

@@ -1,4 +1,4 @@
-export type ProductionScope = { readonly react: boolean; readonly routeHandlers: boolean };
+type ProductionScope = { readonly react: boolean; readonly routeHandlers: boolean };
 
 const CAMEL_CASE = 'camelCase';
 const PASCAL_CASE = 'PascalCase';

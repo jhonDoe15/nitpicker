@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { failureMessagesFor } from '../failure-messages/test-support/harness.mts';
-import { defaultResolvedLayout } from '../layout.mts';
-import { restrictedSyntaxFor, strictSyntaxConfig, strictSyntaxConfigFor } from './strict.mts';
+import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
+import { restrictedSyntaxOf, strictSyntaxConfig } from './test-support/strict-scopes.mts';
 
 function messages(code: string, filename: string = 'src/fixture.ts') {
-  return failureMessagesFor({ config: strictSyntaxConfig(), filename, code });
+  return failureMessagesFor({ config: strictSyntaxConfig, filename, code });
 }
 
 describe('strict escape-hatch rules', () => {
@@ -96,7 +96,9 @@ describe('strict declaration and control-flow rules', () => {
 
   describe('the interface ban', () => {
     const messageStartingWith = (prefix: string) =>
-      restrictedSyntaxFor().source.find(({ selector }) => selector.startsWith(prefix))?.message;
+      restrictedSyntaxOf(strictSyntaxConfig)[0]
+        ?.filter((ban) => textOf(fieldOf(ban, 'selector')).startsWith(prefix))
+        .map((ban) => fieldOf(ban, 'message'))[0];
     const interfaceBan = messageStartingWith('TSInterfaceDeclaration');
     const namespaceBan = messageStartingWith('TSModuleDeclaration');
 
@@ -118,19 +120,5 @@ describe('strict declaration and control-flow rules', () => {
 
   it('still bans other forms in a config file', () => {
     expect(messages('enum A { B }', 'src/app.config.ts')).toHaveLength(1);
-  });
-});
-
-describe('the files the strict config ignores', () => {
-  it('are the lint ignores of the layout, or its excluded files when it has none', () => {
-    const withIgnores = { ...defaultResolvedLayout, excludedGlobs: ['out/**'] };
-    const withoutIgnores = { ...withIgnores };
-    Reflect.deleteProperty(withoutIgnores, 'lintIgnoredGlobs');
-    withIgnores.lintIgnoredGlobs = ['gen/**'];
-
-    expect([withIgnores, withoutIgnores].map((own) => strictSyntaxConfigFor(own)[0])).toEqual([
-      { ignores: ['gen/**'] },
-      { ignores: ['out/**'] },
-    ]);
   });
 });

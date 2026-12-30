@@ -6,20 +6,24 @@ import { hostedJson } from '../oxlint-process.mts';
 import { isOwnRule } from '../run/replay/decorations/replayed-rules.mts';
 import { isTypeScriptFile } from './early/early-types.mts';
 import { type OxlintPlan, planOf } from './oxlint-shapes.mts';
+import { ownPolicyPlan } from './own-policy/own-policy-plan.mts';
+import { isShippedPolicy } from './own-policy/shipped-policy.mts';
 
 const PLAN_PATH = fileURLToPath(checkoutModuleUrl(new URL('../oxlint-plan.mjs', import.meta.url)));
 
 export async function planFor(
-  options: LintEngineOptions,
+  { projectRoot, patterns, timeoutMs }: LintEngineOptions,
   environment: Environment,
 ): Promise<OxlintPlan> {
   return planOf(
-    await hostedJson([PLAN_PATH, options.projectRoot, ...options.patterns], {
-      cwd: options.projectRoot,
-      env: environment,
-      context: 'oxlint planning',
-      timeoutMs: options.timeoutMs,
-    }),
+    isShippedPolicy(environment)
+      ? await ownPolicyPlan({ root: projectRoot, patterns, environment })
+      : await hostedJson([PLAN_PATH, projectRoot, ...patterns], {
+          cwd: projectRoot,
+          env: environment,
+          context: 'oxlint planning',
+          timeoutMs,
+        }),
   );
 }
 

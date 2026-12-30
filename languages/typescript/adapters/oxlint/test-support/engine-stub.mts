@@ -1,6 +1,7 @@
 import { chmodSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll } from 'vitest';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { lintReport } from '../../../../../shared/engine/report/test-support/written-report.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import type { LintMessage } from '../plan/oxlint-shapes.mts';
@@ -9,6 +10,7 @@ import { planByOwnEngine } from './oxlint-project.mts';
 import { oxlintOptions } from './oxlint-runs.mts';
 
 const EXECUTABLE = 0o755;
+const ASKS_FOR_POLICY = '[ "$1" = typescript-lint-policy ]';
 
 type Recorded = { readonly argumentsFile: string; readonly listFile: string };
 
@@ -55,6 +57,7 @@ export function writeStubEngine(
     stub,
     [
       '#!/bin/sh',
+      `if ${ASKS_FOR_POLICY}; then exec ${JSON.stringify(findEngine(process.env) ?? 'false')} "$@"; fi`,
       ...REST_ON_STDIN,
       ...recording(recorded),
       'while [ $# -gt 0 ]; do',

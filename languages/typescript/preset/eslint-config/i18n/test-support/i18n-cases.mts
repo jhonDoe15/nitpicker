@@ -1,11 +1,8 @@
-import * as typescriptParser from '@typescript-eslint/parser';
-import { resolveLayout } from '../../../layout.mts';
-import { i18nScopeConfigFor } from '../i18n-scope.mts';
+import { policyPart } from '../../../test-support/policy-part.mts';
 
-const i18nConfig = [
-  { languageOptions: { parser: typescriptParser } },
-  ...(await i18nScopeConfigFor(resolveLayout())),
-];
+const i18nConfig = await policyPart(['i18n'], {
+  manifest: { dependencies: { 'react-intl': '7.0.0' } },
+});
 
 function i18nCase([name, banned, allowed]: readonly [string, string, string]) {
   return {

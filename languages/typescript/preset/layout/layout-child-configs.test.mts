@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { securitySupportGlobs } from '../eslint-config/policy/security-facts.mts';
+import { policyPart } from '../test-support/policy-part.mts';
 import {
   customPolicy as policy,
   loadConfig,
@@ -46,14 +46,6 @@ function buildProduction(module: object): ConfigEntry[] {
     throw new TypeError('The policy does not export productionPolicyConfig');
   }
   return build({});
-}
-
-function buildCarried(module: object, names: string): ConfigEntry[] {
-  const build: unknown = Reflect.get(module, 'carriedPolicyConfigFor');
-  if (!isProductionPolicyConfig(build)) {
-    throw new TypeError('The policy does not export carriedPolicyConfigFor');
-  }
-  return build({ NITPICKER_ESLINT_CARRIED: names });
 }
 
 afterEach(() => {
@@ -149,7 +141,19 @@ describe('package-owned child configs', () => {
         'spec/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
         'spec/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
         'spec/unit/**/*.ts',
-        ...securitySupportGlobs(),
+        '**/__mocks__/**',
+        '**/__fixtures__/**',
+        '**/fixtures/**',
+        '**/stories/**',
+        '**/test-support/**',
+        '**/.storybook/**',
+        '**/mocks/**',
+        '**/setupTests.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+        '**/setup-tests.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+        '**/test-setup.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+        '**/vitest.setup.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+        '**/jest.setup.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+        '**/*.{stories,story}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       ].sort(),
     );
     expect(files.filter((glob) => glob.startsWith('src/') || glob.startsWith('test'))).toEqual([]);
@@ -244,9 +248,10 @@ describe('package-owned child configs', () => {
       ...policy,
       layout: { ...policy.layout, entryPoints: ['lib/tools/run.mjs'] },
     };
-    const carried = await loadConfig('eslint-config/policies/base.mjs', entryPolicy, (module) =>
-      buildCarried(module, 'eslint-logging,eslint-module-effects,unknown'),
-    );
+    const [, ...carried] = await policyPart(['errors', 'logging', 'module-effects'], {
+      policy: entryPolicy,
+      variables: { NITPICKER_ESLINT_CARRIED: 'eslint-logging,eslint-module-effects,unknown' },
+    });
     const ignores = [
       'lib/**/__tests__/**',
       'lib/**/__mocks__/**',

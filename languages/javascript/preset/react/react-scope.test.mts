@@ -1,22 +1,21 @@
 import { ESLint } from 'eslint';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { usePresetConfig } from '../../../typescript/preset/test-support/preset-config-import.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { lintFixture } from '../../../typescript/preset/failure-messages/test-support/harness.mts';
-import { reactSyntaxConfigFor } from '../../../typescript/preset/eslint-config/react/react-scope.mts';
+import { policyPart } from '../../../typescript/preset/test-support/policy-part.mts';
 import { isReactProject } from '../../../typescript/preset/eslint-config/scope-support.mts';
 import { resolveLayout } from '../../../typescript/preset/layout.mts';
 
 const fixtureRoot = path.join(import.meta.dirname, '../fixtures/react-project');
 const layout = resolveLayout({}, [], { javascript: true });
 const { linterConfigFor } = usePresetConfig('javascript-react');
-const config = [
-  { languageOptions: { parser: tseslint.parser } },
-  ...(await reactSyntaxConfigFor(layout, { styling: 'class-names' })),
-];
+const config = await policyPart(['react'], {
+  manifest: { dependencies: { react: '19.0.0' } },
+  policy: { preset: 'javascript', react: { styling: 'class-names' } },
+});
 
 function ruleIdsOf(directory: string): Record<string, string[]> {
   const folder = path.join(fixtureRoot, directory);

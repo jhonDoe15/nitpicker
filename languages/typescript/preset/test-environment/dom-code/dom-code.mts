@@ -1,11 +1,7 @@
 import path from 'node:path';
-import globals from 'globals';
 import picomatch from 'picomatch';
 import type { Linter } from 'eslint';
 import { restrictedBrowserGlobals as untypedRestrictedBrowserGlobals } from '../../eslint-config/react/react-rules.mts';
-import { productionScope } from '../../eslint-config/scope-support.mts';
-import { domainGlobsFor } from '../../eslint-config/strict/strict-domain.mts';
-import { escapedGlob } from '../../test-runner/test-files/test-file-patterns.mts';
 import { isDomEnvironment } from '../files/environments.mts';
 import { hasDomDirective, projectText } from './directives/dom-tests.mts';
 import type { EnvironmentScope, Environments } from '../typed/environment-types.mts';
@@ -105,23 +101,4 @@ export function domTestedProductionFiles(
   }
   const reached = importClosure(projectRoot, tests, new Set(files));
   return reached.filter((file) => layout.isSourceFile(file));
-}
-
-export function domProductionConfigFor(
-  layout: DomLayout,
-  environments: Environments,
-  projectRoot: string,
-): Linter.Config[] {
-  const production = domTestedProductionFiles(layout, environments, projectRoot).map(escapedGlob);
-  if (production.length === 0) {
-    return [];
-  }
-  return [
-    { files: production, languageOptions: { globals: globals.browser } },
-    {
-      files: [...production, ...productionScope(layout).ignores],
-      ignores: [...layout.excludedGlobs, ...domainGlobsFor(layout.sourceRoots)],
-      rules: { 'no-restricted-globals': restrictedBrowserGlobals },
-    },
-  ];
 }

@@ -18,12 +18,12 @@ afterAll(() => {
 writeFileTree(root, {
   'policy.mjs': [
     `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};`,
-    `import { reactScopeConfigFor } from ${presetModule('eslint-config/react/react-scope.mjs')};`,
-    `import { resolveLayout } from ${presetModule('layout.mjs')};`,
+    `import { reactPolicy } from ${presetModule('eslint-config/react/test-support/react-policy.mjs')};`,
+    "import manifest from './package.json' with { type: 'json' };",
     'const parserOptions = { project: true, tsconfigRootDir: import.meta.dirname };',
     'export default [',
     "  { files: ['**/*.{ts,tsx}'], languageOptions: { parser: tseslint.parser, parserOptions } },",
-    '  ...(await reactScopeConfigFor(resolveLayout())),',
+    '  ...(await reactPolicy({ manifest })),',
     '];',
   ],
   'package.json': JSON.stringify({

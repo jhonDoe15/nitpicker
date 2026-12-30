@@ -5,13 +5,12 @@ import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { POLICY_FILES } from '../../checks/policy-files.mts';
-import { resolveLayout } from '../../layout.mts';
 import { strictEslintRuleIds } from '../policy/strict-rule-ids.mts';
 import { isTypescriptStrictRule } from '../../strict-rules.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import { resolveHeadPolicy } from '../../head-policy.mts';
 import { i18nRuleIds, i18nRuleNames, i18nRules } from './i18n-rules.mts';
-import { i18nScopeConfigFor, isI18nProject } from './i18n-scope.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
 import { usePresetConfig } from '../../test-support/preset-config-import.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 
@@ -27,13 +26,26 @@ const i18nOffRules = [
   'prefer-formatted-message',
 ];
 
-const layout = resolveLayout();
 const { linterConfigFor } = usePresetConfig('i18n');
 const { emptyProject, projectWith: projectWithFiles } =
   useTemporaryProjects('nitpicker-i18n-scope-');
 
 function projectWith(manifest: string | undefined) {
   return manifest === undefined ? emptyProject() : projectWithFiles({ 'package.json': manifest });
+}
+
+const INTL = { dependencies: { 'react-intl': '7.0.0' } };
+
+type Project = Parameters<typeof policyPart>[1];
+
+async function hasI18nRules(project: Project): Promise<boolean> {
+  const entries = await policyPart(['i18n'], project);
+  return entries.some(({ plugins }) => plugins?.['formatjs'] !== undefined);
+}
+
+async function i18nEntry(policy: object = {}) {
+  const entries = await policyPart(['i18n'], { manifest: INTL, policy });
+  return entries.find(({ plugins }) => plugins?.['formatjs'] !== undefined);
 }
 
 function manifestWith(fields: object) {
@@ -47,46 +59,50 @@ describe('i18n detection', () => {
     ['@formatjs/intl in dependencies', { dependencies: { '@formatjs/intl': '3.0.0' } }],
     ['@formatjs/intl in devDependencies', { devDependencies: { '@formatjs/intl': '3.0.0' } }],
     ['react-intl as a peer dependency of a library', { peerDependencies: { 'react-intl': '7' } }],
-  ])('turns on with %s', (_name, fields) => {
-    expect(isI18nProject({ projectRoot: projectWith(manifestWith(fields)) })).toBe(true);
+  ])('turns on with %s', async (_name, manifest) => {
+    expect(await hasI18nRules({ manifest })).toBe(true);
+  });
+
+  it.each([
+    ['a manifest without dependencies', {}],
+    ['react without an i18n library', { dependencies: { react: '19.0.0' } }],
+    ['another i18n library', { dependencies: { i18next: '25.0.0' } }],
+    [
+      'react-intl only as an optional peer dependency',
+      {
+        peerDependencies: { 'react-intl': '7' },
+        peerDependenciesMeta: { 'react-intl': { optional: true } },
+      },
+    ],
+    ['a similarly named package', { dependencies: { 'react-intl-extra': '1.0.0' } }],
+  ])('stays off with %s', async (_name, manifest) => {
+    expect(await hasI18nRules({ manifest })).toBe(false);
   });
 
   it.each([
     ['no manifest', undefined],
-    ['a manifest without dependencies', manifestWith({})],
-    ['react without an i18n library', manifestWith({ dependencies: { react: '19.0.0' } })],
-    ['another i18n library', manifestWith({ dependencies: { i18next: '25.0.0' } })],
-    [
-      'react-intl only as an optional peer dependency',
-      manifestWith({
-        peerDependencies: { 'react-intl': '7' },
-        peerDependenciesMeta: { 'react-intl': { optional: true } },
-      }),
-    ],
-    ['a similarly named package', manifestWith({ dependencies: { 'react-intl-extra': '1.0.0' } })],
     ['a malformed manifest', '{ not json'],
-  ])('stays off with %s', (_name, manifest) => {
-    expect(isI18nProject({ projectRoot: projectWith(manifest) })).toBe(false);
+  ])('stays off with %s', async (_name, manifest) => {
+    const config = await linterConfigFor({ root: projectWith(manifest) });
+    expect(config.some(({ plugins }) => plugins?.['formatjs'] !== undefined)).toBe(false);
   });
 
-  it('stays off for the JavaScript preset whatever package.json or the config says', () => {
-    const withIntl = projectWith(manifestWith({ dependencies: { 'react-intl': '7.0.0' } }));
+  it('stays off for the JavaScript preset whatever package.json or the config says', async () => {
+    const policy = { preset: 'javascript' };
 
-    expect(isI18nProject({ projectRoot: withIntl, javascript: true })).toBe(false);
+    expect(await hasI18nRules({ manifest: INTL, policy })).toBe(false);
     expect(
-      isI18nProject({ projectRoot: withIntl, i18n: { enabled: true }, javascript: true }),
+      await hasI18nRules({ manifest: INTL, policy: { ...policy, i18n: { enabled: true } } }),
     ).toBe(false);
-    expect(isI18nProject({ projectRoot: withIntl, javascript: false })).toBe(true);
   });
 
-  it('lets the config switch the scope on or off whatever package.json says', () => {
-    const withIntl = projectWith(manifestWith({ dependencies: { 'react-intl': '7.0.0' } }));
-    const withoutIntl = projectWith(manifestWith({}));
-
-    expect(isI18nProject({ projectRoot: withIntl, i18n: { enabled: false } })).toBe(false);
-    expect(isI18nProject({ projectRoot: withoutIntl, i18n: { enabled: true } })).toBe(true);
-    expect(isI18nProject({ projectRoot: withIntl, i18n: {} })).toBe(true);
-    expect(isI18nProject({ projectRoot: withoutIntl, i18n: {} })).toBe(false);
+  it('lets the config switch the scope on or off whatever package.json says', async () => {
+    expect(await hasI18nRules({ manifest: INTL, policy: { i18n: { enabled: false } } })).toBe(
+      false,
+    );
+    expect(await hasI18nRules({ policy: { i18n: { enabled: true } } })).toBe(true);
+    expect(await hasI18nRules({ manifest: INTL, policy: { i18n: {} } })).toBe(true);
+    expect(await hasI18nRules({ policy: { i18n: {} } })).toBe(false);
   });
 });
 
@@ -171,7 +187,7 @@ async function calculatedConfig(
 
 describe('the i18n scope config', () => {
   it('configures exactly the listed rule ids and implements each one', async () => {
-    const [entry] = await i18nScopeConfigFor(layout);
+    const entry = await i18nEntry();
 
     expect(Object.keys(entry?.rules ?? {}).toSorted()).toEqual(i18nRuleIds.toSorted());
     expect(
@@ -180,7 +196,7 @@ describe('the i18n scope config', () => {
   });
 
   it('applies to production source only, not to tests', async () => {
-    const entries = await i18nScopeConfigFor(layout);
+    const entries = await policyPart(['i18n'], { manifest: INTL });
 
     const production = ['src/ui/panel.tsx', 'src/ui/messages.ts'];
     const tests = ['src/ui/panel.test.tsx', 'test/panel.tsx', 'src/ui/__tests__/panel.tsx'];
@@ -197,7 +213,7 @@ describe('the i18n scope config', () => {
   });
 
   it('skips story files, which hold literal arguments on purpose', async () => {
-    const entries = await i18nScopeConfigFor(layout);
+    const entries = await policyPart(['i18n'], { manifest: INTL });
 
     const files = ['src/ui/panel.stories.tsx', 'src/ui/panel.story.jsx'];
     const configs = await Promise.all(files.map((file) => calculatedConfig(entries, file)));
@@ -207,10 +223,9 @@ describe('the i18n scope config', () => {
   });
 
   it('hands the wrapper names to the plugin as settings, and nothing when unset', async () => {
-    const [plain] = await i18nScopeConfigFor(layout);
-    const [named] = await i18nScopeConfigFor(layout, {
-      functionNames: ['translate'],
-      componentNames: ['Text'],
+    const plain = await i18nEntry();
+    const named = await i18nEntry({
+      i18n: { functionNames: ['translate'], componentNames: ['Text'] },
     });
 
     expect(plain?.settings).toEqual({ formatjs: {} });
@@ -230,7 +245,7 @@ describe('the i18n scope config', () => {
     const repositoryRoot = path.resolve(import.meta.dirname, '../../../../..');
 
     const files = [...sources, 'languages/typescript/preset/eslint-config/scope-support.mjs'];
-    expect(sources).toHaveLength(5);
+    expect(sources).toHaveLength(4);
     expect(files.filter((file) => !POLICY_FILES.includes(file))).toEqual([]);
     expect(
       files.filter(
@@ -240,7 +255,10 @@ describe('the i18n scope config', () => {
   });
 
   it('follows a custom layout', async () => {
-    const entries = await i18nScopeConfigFor(resolveLayout({ sourceRoots: ['lib'] }));
+    const entries = await policyPart(['i18n'], {
+      manifest: INTL,
+      policy: { layout: { sourceRoots: ['lib'] } },
+    });
 
     expect(await calculatedConfig(entries, 'lib/panel.tsx')).toHaveProperty(
       'formatjs/enforce-description',
@@ -259,8 +277,6 @@ function ruleIdsOf(config: readonly Linter.Config[]) {
   return new Set(config.flatMap((entry) => Object.keys(entry.rules ?? {})));
 }
 
-const intlManifest = { dependencies: { 'react-intl': '7.0.0' } };
-
 describe('the preset config', () => {
   it('has no i18n rule or plugin in a project without react-intl', async () => {
     const config = await presetConfigFor({ manifest: { dependencies: { react: '19.0.0' } } });
@@ -270,7 +286,7 @@ describe('the preset config', () => {
   });
 
   it('turns the i18n scope on when package.json lists react-intl', async () => {
-    const config = await presetConfigFor({ manifest: intlManifest });
+    const config = await presetConfigFor({ manifest: INTL });
 
     expect(i18nRuleIds.filter((id) => id === 'formatjs/no-offset')).toEqual(['formatjs/no-offset']);
     expect(i18nRuleIds.filter((id) => !ruleIdsOf(config).has(id))).toEqual([]);
@@ -278,7 +294,7 @@ describe('the preset config', () => {
 
   it('follows the config override over package.json in both directions', async () => {
     const off = await presetConfigFor({
-      manifest: intlManifest,
+      manifest: INTL,
       policy: { i18n: { enabled: false } },
     });
     const on = await presetConfigFor({ manifest: {}, policy: { i18n: { enabled: true } } });
@@ -288,7 +304,7 @@ describe('the preset config', () => {
   });
 
   it('keeps the i18n scope independent of the React scope', async () => {
-    const config = await presetConfigFor({ manifest: intlManifest });
+    const config = await presetConfigFor({ manifest: INTL });
 
     expect(ruleIdsOf(config).has('react-hooks/rules-of-hooks')).toBe(false);
     expect(ruleIdsOf(config).has('formatjs/enforce-description')).toBe(true);
@@ -296,7 +312,7 @@ describe('the preset config', () => {
 
   it('lifts an i18n rule only for the configured paths', async () => {
     const config = await presetConfigFor({
-      manifest: intlManifest,
+      manifest: INTL,
       policy: {
         exceptions: [
           {
@@ -344,7 +360,7 @@ describe('the preset config', () => {
     async (rule) => {
       await expect(
         presetConfigFor({
-          manifest: intlManifest,
+          manifest: INTL,
           policy: { exceptions: [{ rule, paths: ['src/**'], reason: 'Typo' }] },
         }),
       ).rejects.toThrow(`unknown rules: ${rule}`);

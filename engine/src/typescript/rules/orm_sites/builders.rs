@@ -1,4 +1,4 @@
-//! `builders.mts`: the reads and writes of the query builders (Kysely, Drizzle, Knex and TypeORM's query builder)
+//! The reads and writes of the query builders (Kysely, Drizzle, Knex and TypeORM's query builder)
 //! and the table each names.
 use super::table_names::table_key;
 use super::{CallChain, ChainStep, OrmKind, OrmSite, first_string};

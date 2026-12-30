@@ -1,17 +1,24 @@
 import { Linter, type Rule } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { nodeTestPlugin } from './node-test-plugin.mts';
-import { testRunnerLintConfig } from './runner-rules.mts';
+import { RUNNER_RULES, runnerPolicy } from './test-support/runner-policy.mts';
+
+const RUNNERS = ['vitest', 'jest', 'mocha', 'node'];
+const configs = new Map(
+  await Promise.all(
+    RUNNERS.map(async (runner) => [runner, await runnerPolicy(runner, RUNNER_RULES)] as const),
+  ),
+);
 
 function lint(runner: string, code: string) {
-  const config = testRunnerLintConfig(runner);
+  const config = configs.get(runner);
   return new Linter().verify(code, [
     {
       files: ['**/*.js'],
-      plugins: config.plugins,
-      settings: config.settings,
-      languageOptions: { sourceType: 'module', globals: config.globals },
-      rules: config.rules,
+      plugins: config?.plugins ?? {},
+      settings: config?.settings ?? {},
+      languageOptions: { sourceType: 'module', globals: config?.languageOptions?.['globals'] ?? {} },
+      rules: config?.rules ?? {},
     },
   ]);
 }
@@ -194,7 +201,7 @@ describe('the test file rules follow the runner', () => {
 });
 
 describe('the runner lint config', () => {
-  it('rejects a runner it does not know', () => {
-    expect(() => testRunnerLintConfig('ava')).toThrow('Unknown test runner: ava');
+  it('rejects a runner it does not know', async () => {
+    await expect(runnerPolicy('ava', RUNNER_RULES)).rejects.toThrow('Unknown test runner: ava');
   });
 });

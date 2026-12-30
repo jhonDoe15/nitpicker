@@ -7,8 +7,7 @@ import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { compareFindings as untypedCompareFindings } from '../../../../../../core/diff/comparison/compare.mts';
 import { normalizeEslintResults } from '../../../../adapters/eslint/normalize.mts';
-import { strictPresetConfig } from '../../../eslint-config/strict.mts';
-import { resolveLayout } from '../../../layout.mts';
+import { strictPresetConfig } from '../../../eslint-config/test-support/strict-scopes.mts';
 import { linterConfigs } from '../../../eslint-config/typed/config-types.mts';
 import { nitpickerRules } from '../../index.mts';
 import { verifyOnEngine } from '../../test-support/engine-cases/asked/asked-lint.mts';
@@ -363,9 +362,8 @@ describe('stable identity', () => {
   });
 });
 
-describe('generated code', () => {
-  const layout = resolveLayout({}, ['src/gen/**']);
-  const config = linterConfigs(strictPresetConfig(layout, parserOptions));
+describe('generated code', async () => {
+  const config = await strictPresetConfig({ policy: { exclude: ['src/gen/**'] }, parserOptions });
 
   it('is reported in a hand-written source file', () => {
     expect(aliasMessages(ALIAS_SOURCE, 'src/cart.ts', config).messages).toHaveLength(1);

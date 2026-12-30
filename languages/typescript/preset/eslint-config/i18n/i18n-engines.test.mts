@@ -9,14 +9,11 @@ import {
   lintProject,
 } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
 
-const POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
-import { i18nScopeConfigFor } from ${JSON.stringify(checkoutModuleUrl(new URL('./i18n-scope.mjs', import.meta.url)).href)};
-import { resolveLayout } from ${JSON.stringify(import.meta.resolve('../../layout.mts'))};
+const POLICY = `import { policyPart } from ${JSON.stringify(checkoutModuleUrl(new URL('../../test-support/policy-part.mjs', import.meta.url)).href)};
 
-export default [
-  { languageOptions: { parser: tseslint.parser } },
-  ...(await i18nScopeConfigFor(resolveLayout())),
-];
+export default await policyPart(['i18n'], {
+  manifest: { dependencies: { 'react-intl': '7.0.0' } },
+});
 `;
 
 const SOURCES = {

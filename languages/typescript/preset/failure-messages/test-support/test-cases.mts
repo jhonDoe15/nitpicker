@@ -2,17 +2,10 @@ import { OWNED_CONSTANT } from './project/fixture-root.mts';
 import type { FailureMessageCase } from './typed/case-types.mts';
 import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
-import { strictProductionRules } from '../../eslint-config/strict.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
 import { strictTestsConfig } from '../../eslint-config/test-support/strict-scopes.mts';
 
-const productionRulesConfig = [
-  {
-    files: ['src/**/*.ts'],
-    languageOptions: { parser: typescriptParser },
-    plugins: { nitpicker: nitpickerRules },
-    rules: strictProductionRules,
-  },
-];
+const productionRulesConfig = await policyPart(['data-and-state']);
 
 const partialAssertionConfig = [
   {

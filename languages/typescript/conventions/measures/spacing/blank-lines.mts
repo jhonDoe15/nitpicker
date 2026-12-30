@@ -1,4 +1,3 @@
-import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { startEngineEvidence } from '../engine/engine-evidence.mts';
 
 const PADDED = 'padded';
@@ -20,8 +19,3 @@ export const BLANK_LINES_CONVENTION = {
   measure: (_text: string, _file: string, evidence: readonly string[] = []): string | undefined =>
     evidence[0],
 };
-
-export function readableSpacingLevel(conventions: object = {}): 'error' | 'off' {
-  const choice = fieldOf(conventions, BLANK_LINES_CONVENTION.id) ?? BLANK_LINES_CONVENTION.fallback;
-  return choice === PADDED ? 'error' : 'off';
-}

@@ -2,9 +2,10 @@
 
 Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
 
-- `languages/typescript/preset/defaults/eslint.config.mjs` (the `eslint-lint` analyzer) adds `strictPresetConfig()` from
-  `languages/typescript/preset/eslint-config/strict.mjs` to typescript-eslint's strict type-checked config. Rules that
-  strict replaces are removed: `consistent-type-assertions`, `explicit-member-accessibility` and
+- The `eslint-lint` analyzer runs the lint policy in
+  `engine/src/typescript/lint_policy/policy.json`, which adds the strict rules to typescript-eslint's strict
+  type-checked config; `languages/typescript/preset/defaults/eslint.config.mjs` is the same policy as an ESLint
+  config. Each entry names the part it belongs to (`nitpicker/syntax`). Rules that strict replaces are removed: `consistent-type-assertions`, `explicit-member-accessibility` and
   `no-unsafe-type-assertion` (the `as`, class and member bans cover them), and `no-explicit-any` and
   `no-non-null-assertion` are off in production code because the strict selectors report the same
   sites with a message that names the allowed form.
@@ -39,29 +40,26 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   does not fail every change.
 - `no-restricted-syntax` is one rule with one list per scope. ESLint flat config replaces a rule's
   options when several config objects match the same file, so each scope carries the complete list:
-  `restrictedSyntaxByScope` in `eslint-config/strict.mjs` has `source`, `configFile`, `domain` and `adapters`, and
-  the `domain` and `adapters` lists contain the `source` list plus their own selectors. Default
+  the `nitpicker/syntax` entries have one for production code, config files, `domain/` and `adapters/`, and
+  the `domain` and `adapters` lists contain the one for production code plus their own selectors. Default
   exports, `null`, promise chains and the domain/ UI-framework ban left these lists for rules of
   their own (`nitpicker/no-default-export`, `nitpicker/no-null`, `nitpicker/no-promise-chain`,
-  `nitpicker/no-ui-framework-in-domain`). The loop and `forEach` selectors live in
-  `strict-control-flow.mjs` and are part of `source`; `domain` drops
-  the loop and `forEach` ones because its own selectors report those nodes with a stricter message. Add a
+  `nitpicker/no-ui-framework-in-domain`). The `domain` list has no loop and
+  `forEach` selectors of the production one, because its own selectors report those nodes with a stricter message. Add a
   selector to the list of its scope; a test proves that a file under `features/x/domain/` gets both
   the global and the domain bans.
-- The React scope lives in `languages/typescript/preset/eslint-config/react/react-scope.mjs`; see "React"
+- The React scope is the `nitpicker/react` entries; see "React"
   above and `docs/internals/presets/typescript.md`. Its rules are strict rules too (`react-rules.mjs` lists them).
-- The i18n scope lives in `languages/typescript/preset/eslint-config/i18n/i18n-scope.mjs`; see
+- The i18n scope is the `nitpicker/i18n` entry; see
   "Internationalized messages" above and `docs/internals/presets/typescript.md`. Its rules are strict rules too
   (`i18n-rules.mjs` lists them).
-- The server scope lives in `languages/typescript/preset/eslint-config/server/server-scope.mjs`; see
+- The server scope is the `nitpicker/server` entries; see
   "Server code" above. Its rules, `nitpicker/no-local-time-zone` and
-  `nitpicker/no-uncoerced-request-input`, are strict rules too. The same file turns on the boolean-cast
+  `nitpicker/no-uncoerced-request-input`, are strict rules too. The same entries turn on the boolean-cast
   part of the second rule for browser apps.
-- The test rules live in `languages/typescript/preset/eslint-config/strict-tests.mts` (`strictTestConfigFor(layout)`),
-  which `strictPresetConfig()` includes. They follow the layout's test roots and are strict rules,
+- The test rules are the `nitpicker/tests` and `nitpicker/test-honesty` entries. They follow the layout's test roots and are strict rules,
   so the differential gate holds touched test code to them. The test `no-restricted-syntax` list
-  (`testRestrictedSyntax`) reuses the `as` selectors of `strict-escape-hatches.mjs` and the
-  loop and `forEach` selectors of `strict-control-flow.mjs`, whose loop message also names
+  has the `as`, loop and `forEach` selectors too, and its loop message also names
   `it.each`; promise chains in tests are `nitpicker/no-promise-chain`.
   `evals/detectors/gate-agreement.test.mts` checks that the evaluation harness's code-shortcuts
   detector and this list report the same constructs in a test file.

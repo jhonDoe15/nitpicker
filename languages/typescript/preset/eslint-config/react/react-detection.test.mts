@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { analyzedProjectRoot, isReactProject } from './react-scope.mts';
-import { reactMajorOf } from '../scope-support.mts';
+import { isReactProject, reactMajorOf } from '../scope-support.mts';
 import { manifestWith, temporaryProjects } from './test-support/react-projects.mts';
 
 const { projectWith, removeProjects } = temporaryProjects();
@@ -49,13 +48,6 @@ describe('React detection', () => {
     expect(isReactProject({ projectRoot: withoutReact, react: { enabled: true } })).toBe(true);
     expect(isReactProject({ projectRoot: withReact, react: { styling: 'css-in-js' } })).toBe(true);
     expect(isReactProject({ projectRoot: withoutReact, react: {} })).toBe(false);
-  });
-
-  it('reads the analyzed project from the ESLint wrapper environment, else the working directory', () => {
-    expect(analyzedProjectRoot({ NITPICKER_DIFF_ESLINT_PROJECT_ROOT: '/analyzed' })).toBe(
-      '/analyzed',
-    );
-    expect(analyzedProjectRoot({})).toBe(process.cwd());
   });
 
   it('targets the lowest React major a published library supports, and what an app installs', () => {

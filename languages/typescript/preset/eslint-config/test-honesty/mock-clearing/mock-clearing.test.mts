@@ -1,15 +1,14 @@
 import { ESLint } from 'eslint';
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
-import { resolveLayout } from '../../../layout.mts';
-import { linterConfigs } from '../../typed/config-types.mts';
 import { lintFixture } from '../../../failure-messages/test-support/harness.mts';
-import { testHonestyConfigFor } from '../index.mts';
+import { policyPart } from '../../../test-support/policy-part.mts';
 import { useTemporaryProjects } from '../../../test-support/temporary-projects.mts';
 import { mockClearingScopes } from './mock-clearing.mts';
 
 const { projectWith } = useTemporaryProjects('nitpicker-mock-clearing-');
+const CLEARS = 'export default { test: { clearMocks: true } };';
+const RESTORES = 'export default { test: { restoreMocks: true } };';
 const SHARED_MOCK = [
   "import { expect, it, vi } from 'vitest';",
   'const send = vi.fn();',
@@ -126,14 +125,9 @@ describe('folders whose runner clears mocks between tests', () => {
     expect(mockClearingScopes(projectWith(files))).toEqual(expected);
   });
 
-  it('turn the shared mock check off in those folders only', () => {
-    const layout = resolveLayout();
-    const config = linterConfigs([
-      { languageOptions: { parser: tseslint.parser } },
-      ...testHonestyConfigFor(layout, {
-        mockClearingScopes: [{ scope: 'test/web', clearing: 'clears' }],
-      }),
-    ]);
+  it('turn the shared mock check off in those folders only', async () => {
+    const files = { 'test/web/vitest.config.ts': CLEARS };
+    const config = await policyPart(['test-honesty'], { files });
     const ruleIds = (filename: string) =>
       lintFixture({ config, filename, code: SHARED_MOCK }).map(({ ruleId }) => ruleId);
 
@@ -148,18 +142,14 @@ describe('folders whose runner clears mocks between tests', () => {
     ['src/api/a.ts', undefined],
     ['scripts/a.ts', undefined],
   ])('sets the shared mock rule for %s', async (file, expected) => {
+    const files = {
+      'vitest.config.ts': RESTORES,
+      'test/api/vitest.config.ts': RESTORES,
+      'test/web/vitest.config.ts': CLEARS,
+    };
     const eslint = new ESLint({
       overrideConfigFile: true,
-      overrideConfig: linterConfigs([
-        { files: ['**/*.ts'] },
-        ...testHonestyConfigFor(resolveLayout(), {
-          mockClearingScopes: [
-            { scope: '.', clearing: 'restores' },
-            { scope: 'test/api', clearing: 'restores' },
-            { scope: 'test/web', clearing: 'clears' },
-          ],
-        }),
-      ]),
+      overrideConfig: [{ files: ['**/*.ts'] }, ...(await policyPart(['test-honesty'], { files }))],
     });
     const config: unknown = await eslint.calculateConfigForFile(file);
 

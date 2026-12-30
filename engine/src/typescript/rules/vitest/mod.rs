@@ -62,8 +62,8 @@ pub const JEST_RULES: [&str; 13] = [
     "jest/valid-expect-in-promise",
 ];
 
-/// The rules of `JEST_RULES` the preset runs in its `node-test` and `mocha` namespaces (`STRUCTURE_RULES` of
-/// `runner-rules.mts`), under the jest names the walk knows them by.
+/// The rules of `JEST_RULES` the preset runs in its `node-test` and `mocha` namespaces, under the jest names the
+/// walk knows them by.
 const STRUCTURE_RULES: [&str; 11] = [
     "jest/expect-expect",
     "jest/no-commented-out-tests",

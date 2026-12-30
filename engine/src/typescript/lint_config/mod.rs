@@ -6,3 +6,5 @@ mod groups;
 mod matching;
 #[cfg(test)]
 mod tests;
+
+pub use entries::ordered::Ordered;

@@ -1,16 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
-import type { Environment } from '../../../../shared/processes/environment.mts';
 import { FRESH_MODULES_VARIABLE } from '../../../../shared/processes/run-hosts/fresh-modules.mts';
-import { readLayout } from '../../preset/head-policy.mts';
-import { END_TO_END_ROOT } from '../../preset/layout/end-to-end.mts';
 import { incompatiblePackageMessage } from '../lint-engine/compatibility/incompatible-package.mts';
 import { isInvokedModule } from '../typed/output/invoked-module.mts';
 import { evaluatedConfig } from './plan/config-data/evaluated-config.mts';
 import { withReplayDecorations } from './plan/decorations/group-decorations.mts';
 import { type ConfigPlan, configPlan, lintedFiles } from './plan/engine-plan.mts';
-import { listNativeRules } from './plan/rule-listing.mts';
+import { completePlan, type LintedFiles } from './plan/own-policy/own-policy-plan.mts';
 
 const wrapperConfigPath = fileURLToPath(
   checkoutModuleUrl(new URL('../eslint-wrapper.config.mjs', import.meta.url)),
@@ -25,11 +22,9 @@ const NOTHING_LINTED: ConfigPlan = {
 
 type TextSink = { readonly write: (text: string) => unknown };
 
-type PlanOutput = {
+type PlanOutput = NonNullable<Parameters<typeof completePlan>[2]> & {
   readonly stdout: TextSink;
   readonly stderr: TextSink;
-  readonly nativeRules?: typeof listNativeRules;
-  readonly layout?: typeof readLayout;
 };
 
 if (isInvokedModule(import.meta.url)) {
@@ -45,7 +40,8 @@ export async function hostedRun(args: readonly string[], output: PlanOutput): Pr
 async function planned(args: readonly string[], output: PlanOutput): Promise<number> {
   const [root = '', ...patterns] = args;
   try {
-    const plan = await lintPlan({ root, patterns, environment: process.env }, output);
+    const lint = { root, patterns, environment: process.env };
+    const plan = await completePlan(() => evaluatedPlan(lint), lint, output);
     output.stdout.write(`${JSON.stringify(plan)}\n`);
     return 0;
   } catch (error) {
@@ -61,24 +57,8 @@ function planningFailure(error: unknown): string {
   return incompatiblePackageMessage(error.stack ?? '', { cwd: process.cwd() }) ?? error.message;
 }
 
-type Lint = {
-  readonly root: string;
-  readonly patterns: readonly string[];
-  readonly environment: Environment;
-};
-
-async function lintPlan(
-  lint: Lint,
-  { nativeRules = listNativeRules, layout = readLayout }: PlanOutput,
-): Promise<object> {
-  const [listed, plan] = await Promise.all([nativeRules(process.env), filePlan(lint)]);
-  const endToEnd = layout().isEndToEndTest(`${END_TO_END_ROOT}/`)
-    ? { endToEndRoot: END_TO_END_ROOT }
-    : {};
-  return { ...plan, ...endToEnd, nativeRules: listed };
-}
-
-async function filePlan({ root, patterns, environment }: Lint): Promise<ConfigPlan> {
+/** Plans a lint whose config only ESLint can evaluate, in a process that ends with the plugins it loaded. */
+async function evaluatedPlan({ root, patterns, environment }: LintedFiles): Promise<ConfigPlan> {
   const files = await lintedFiles({ root, environment }, patterns);
   if (files.length === 0) {
     return NOTHING_LINTED;

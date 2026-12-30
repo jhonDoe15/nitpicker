@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Linter } from 'eslint';
-import { declarationSelectorsFor } from '../strict-declarations.mts';
+import { syntaxBans } from '../../test-support/strict-scopes.mts';
 import { isReportOnly } from '../../../../adapters/eslint/report-only/report-only.mts';
 
 const ADVICE = /^(?:Return|Leave) early instead of using `else`/u;
+const ELSE_BANS = syntaxBans(ADVICE);
 
 function reportedLines(code: string): number[] {
   const messages = new Linter().verify(code, [
-    { rules: { 'no-restricted-syntax': ['error', ...declarationSelectorsFor()] } },
+    { rules: { 'no-restricted-syntax': ['error', ...ELSE_BANS] } },
   ]);
   expect(messages.filter(({ fatal }) => fatal)).toEqual([]);
   return messages.filter(({ message }) => ADVICE.test(message)).map(({ line }) => line);
@@ -122,7 +123,7 @@ describe('the level of an else that is not needed', () => {
     ['break', '  for (;;) if (item) break;\n    else send(item);', true],
   ])('after %s', (_jump, body, reportOnly) => {
     const messages = new Linter().verify(inFunction(body), [
-      { rules: { 'no-restricted-syntax': ['error', ...declarationSelectorsFor()] } },
+      { rules: { 'no-restricted-syntax': ['error', ...ELSE_BANS] } },
     ]);
 
     expect(messages.map(({ ruleId, message }) => isReportOnly(String(ruleId), message))).toEqual([

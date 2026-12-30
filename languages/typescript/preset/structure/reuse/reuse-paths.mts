@@ -7,10 +7,6 @@ import { globMatcher } from '../../layout.mts';
 const NON_PRODUCTION_FOLDERS = new Set(['__mocks__', '__fixtures__', 'fixtures', 'stories']);
 const STORY_FILES = storyGlobs.map(globMatcher);
 
-export function nonProductionFolders(): string[] {
-  return [...NON_PRODUCTION_FOLDERS];
-}
-
 function isNonProductionFolder(file: string): boolean {
   return file.split('/').some((segment) => NON_PRODUCTION_FOLDERS.has(segment));
 }

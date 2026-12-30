@@ -1,21 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
-import { defaultResolvedLayout } from '../../layout.mts';
-import { strictSyntaxConfigFor } from '../strict.mts';
-import { productionLayoutConfigFor, productionPolicyConfigFor } from './production-policy.mts';
-
-const layout = { ...defaultResolvedLayout, entryPoints: ['src/scripts/*.ts'] };
+import { policyPart } from '../../test-support/policy-part.mts';
 
 const RETURN_TYPE_RULE = '@typescript-eslint/explicit-module-boundary-types';
+
+const policyFor = async (dependencies: object) =>
+  policyPart(['production-policy', 'layout', 'syntax'], {
+    manifest: { dependencies },
+    policy: { frameworks: { entryPoints: ['src/scripts/*.ts'] } },
+  });
+const configs = {
+  plain: await policyFor({}),
+  react: await policyFor({ react: '19.0.0' }),
+  routeHandlers: await policyFor({ next: '16.0.0' }),
+};
 
 type RuleOptions = { react?: true | undefined; routeHandlers?: true | undefined };
 
 function allRuleIds(filename: string, code: string, { react, routeHandlers }: RuleOptions = {}) {
-  const config = [
-    ...productionPolicyConfigFor(layout, { react, routeHandlers }),
-    ...productionLayoutConfigFor(layout, { react }),
-    ...strictSyntaxConfigFor(layout, { react }),
-  ];
+  const withReact = react === true ? configs.react : configs.plain;
+  const config = routeHandlers === true ? configs.routeHandlers : withReact;
   return lintFixture({ config, filename, code })
     .map((message) => message.ruleId)
     .filter(Boolean);
@@ -81,7 +85,7 @@ describe('production policy scope', () => {
     const code = 'export const roll = Math.random();';
     const message = (file: string) =>
       lintFixture({
-        config: [...productionPolicyConfigFor(layout), ...strictSyntaxConfigFor(layout)],
+        config: configs.plain,
         filename: file,
         code,
       })[0]?.message;
@@ -96,7 +100,7 @@ describe('production policy scope', () => {
 
   it('names the exception route for I/O in domain/', () => {
     const findings = lintFixture({
-      config: [...productionPolicyConfigFor(layout), ...strictSyntaxConfigFor(layout)],
+      config: configs.plain,
       filename: domain,
       code: 'export function load() { return fetch("/x"); }',
     });

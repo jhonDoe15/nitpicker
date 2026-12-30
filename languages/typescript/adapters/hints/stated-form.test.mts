@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultResolvedLayout } from '../../preset/layout.mts';
-import { strictPresetConfig } from '../../preset/eslint-config/strict.mts';
+import { strictPresetConfig } from '../../preset/eslint-config/test-support/strict-scopes.mts';
 import { nitpickerRules } from '../../preset/eslint-plugin/index.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { routedEslintFields } from './test-support/hint-input.mts';
@@ -24,10 +23,10 @@ function pluginMessages(): [string, string, string][] {
   );
 }
 
-function restrictedSyntaxMessages(): [string, string, string][] {
-  const configs = [{}, { react: true } as const].flatMap((options) =>
-    strictPresetConfig(defaultResolvedLayout, {}, options),
-  );
+async function restrictedSyntaxMessages(): Promise<[string, string, string][]> {
+  const manifests = [{}, { dependencies: { react: '19.0.0' } }];
+  const policies = manifests.map((manifest) => strictPresetConfig({ manifest }));
+  const configs = (await Promise.all(policies)).flat();
   const messages = configs.flatMap((config) => {
     const setting = config.rules?.['no-restricted-syntax'];
     return listOf(setting)
@@ -41,6 +40,7 @@ function restrictedSyntaxMessages(): [string, string, string][] {
   ]);
 }
 
+const MESSAGES = [...pluginMessages(), ...(await restrictedSyntaxMessages())];
 const IMPERATIVE_START = /^[A-Za-z]+\b/u;
 
 describe('statedAllowedForm', () => {
@@ -77,7 +77,7 @@ describe('statedAllowedForm', () => {
 });
 
 describe('withStatedForm', () => {
-  it.each([...pluginMessages(), ...restrictedSyntaxMessages()])(
+  it.each(MESSAGES)(
     'gives %s %s an allowed form that its message states: %s',
     (ruleId, _id, message) => {
       const { allowedForm = '' } = withStatedForm(ruleId, { message });

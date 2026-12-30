@@ -1,7 +1,6 @@
-import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { runEngine } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
-import { parseJson, textsOf } from '../../../../../shared/values/readers.mts';
+import { textsOf } from '../../../../../shared/values/readers.mts';
+import { engineAnswer } from '../../../preset/eslint-config/shipped/engine-question.mts';
 import { hasFields } from '../../../preset/eslint-config/runner/node-test-plugin.mts';
 import type { PlanGroup, RuleMessages } from './oxlint-shapes.mts';
 
@@ -16,17 +15,12 @@ export type ConfigPlan = {
 };
 
 const COMMAND = 'typescript-lint-plan';
-const ENGINE_MESSAGE = /^nitpicker-engine: (?<message>.*)\n$/su;
-
-async function answered(environment: Environment, request: object, config = ''): Promise<unknown> {
-  const run = await runEngine([COMMAND], {
-    binary: findEngine(environment),
-    input: Promise.resolve(`${JSON.stringify(request)}\n${config}`),
+function answered(environment: Environment, about: object, told?: string): Promise<unknown> {
+  return engineAnswer(environment, {
+    command: COMMAND,
+    about,
+    ...(told === undefined ? {} : { told }),
   });
-  if (run.status !== 0) {
-    throw new Error(run.stderr.replace(ENGINE_MESSAGE, '$<message>'));
-  }
-  return parseJson(run.stdout);
 }
 
 function isConfigPlan(value: unknown): value is ConfigPlan {
@@ -41,15 +35,27 @@ export async function lintedFiles(
   return textsOf(await answered(environment, { root, patterns }));
 }
 
+function planOf(answer: unknown): ConfigPlan {
+  if (!isConfigPlan(answer)) {
+    throw new TypeError(`The engine did not answer ${COMMAND} with a plan`);
+  }
+  return answer;
+}
+
+/** What nitpicker's own policy, given what `policyRequest` tells about the project, says about the globs' files. */
+export async function shippedPlan(
+  { root, environment }: Asked,
+  patterns: readonly string[],
+  project: string,
+): Promise<ConfigPlan> {
+  return planOf(await answered(environment, { root, patterns, shipped: true }, project));
+}
+
 /** What a config, given as `ConfigData` writes it, says about files of the root. */
 export async function configPlan(
   { root, environment }: Asked,
   files: readonly string[],
   config: string,
 ): Promise<ConfigPlan> {
-  const plan = await answered(environment, { root, files }, config);
-  if (!isConfigPlan(plan)) {
-    throw new TypeError(`The engine did not answer ${COMMAND} with a plan`);
-  }
-  return plan;
+  return planOf(await answered(environment, { root, files }, config));
 }

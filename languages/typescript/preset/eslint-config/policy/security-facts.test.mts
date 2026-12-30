@@ -3,8 +3,8 @@ import { tempProjects } from '../test-support/temp-projects.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { defaultResolvedLayout } from '../../layout.mts';
-import { productionPolicyConfigFor } from './production-policy.mts';
-import { securityFactsFor, securityRules } from './security-facts.mts';
+import { type PolicyProject, policyPart } from '../../test-support/policy-part.mts';
+import { securityFactsFor } from './security-facts.mts';
 
 const projectWith = tempProjects('nitpicker-security-facts-');
 
@@ -12,16 +12,22 @@ const manifest = (dependencies: Readonly<Record<string, string>>) => ({
   'package.json': { dependencies },
 });
 
-function securityRuleIds(filename: string, code: string, options: object = {}) {
-  const config = productionPolicyConfigFor(defaultResolvedLayout, options);
+const policyOf = async (project: PolicyProject = {}) => policyPart(['production-policy'], project);
+const defaultPolicy = await policyOf();
+
+async function optionsOf(rule: string, project: PolicyProject) {
+  const settings = (await policyOf(project)).map(({ rules }) => rules?.[rule]);
+  return listOf(settings.find((setting) => setting !== undefined))[1];
+}
+
+function securityRuleIds(filename: string, code: string, config = defaultPolicy) {
   return lintFixture({ config, filename, code })
     .map((message) => message.ruleId)
     .filter((ruleId) => /tls|timeout|sql|hash|deserialization/u.test(ruleId ?? ''));
 }
 
 function secretRuleIds(filename: string, code: string) {
-  const config = productionPolicyConfigFor(defaultResolvedLayout);
-  return lintFixture({ config, filename, code })
+  return lintFixture({ config: defaultPolicy, filename, code })
     .map((message) => message.ruleId)
     .filter((ruleId) => /secret/u.test(ruleId ?? ''));
 }
@@ -30,50 +36,31 @@ describe('security facts', () => {
   it.each(['vue', 'svelte', 'preact', 'solid-js', '@angular/core', 'react'])(
     'checks fetch only in the server code of a %s project',
     async (name) => {
-      const facts = await securityFactsFor(
-        projectWith(manifest({ [name]: '1.0.0' })),
-        defaultResolvedLayout,
-      );
+      const project = { manifest: { dependencies: { [name]: '1.0.0' } } };
 
-      expect(facts.browser).toBe(true);
-      const timeoutRule = fieldOf(
-        securityRules({ react: false, security: facts }),
-        'nitpicker/require-http-timeout',
+      expect(fieldOf(await optionsOf('nitpicker/require-http-timeout', project), 'fetch')).toBe(
+        'server-code',
       );
-      expect(fieldOf(listOf(timeoutRule)[1], 'fetch')).toBe('server-code');
     },
   );
 
   it('checks fetch in a server project', async () => {
-    const facts = await securityFactsFor(
-      projectWith(manifest({ express: '4.0.0' })),
-      defaultResolvedLayout,
-    );
+    const server = await policyOf({ manifest: { dependencies: { express: '4.0.0' } } });
 
-    expect(facts.browser).toBe(false);
     expect(
-      securityRuleIds('src/x.ts', 'export const get = (u: string) => fetch(u);', {
-        security: facts,
-      }),
+      securityRuleIds('src/x.ts', 'export const get = (u: string) => fetch(u);', server),
     ).toEqual(['nitpicker/require-http-timeout']);
   });
 
-  it('reads the installed js-yaml and node-fetch majors and the tagged-template library', async () => {
+  it('reads the installed js-yaml and node-fetch majors', async () => {
     const root = projectWith({
-      ...manifest({ 'js-yaml': '^4.1.0', 'node-fetch': '^3.0.0', 'drizzle-orm': '0.30.0' }),
+      ...manifest({ 'js-yaml': '^4.1.0', 'node-fetch': '^3.0.0' }),
       'node_modules/js-yaml/package.json': { version: '3.14.1' },
     });
 
-    const { yamlMajor, nodeFetchTimeout, sqlLibrary } = await securityFactsFor(
-      root,
-      defaultResolvedLayout,
-    );
+    const { yamlMajor, nodeFetchTimeout } = await securityFactsFor(root, defaultResolvedLayout);
 
-    expect({ yamlMajor, nodeFetchTimeout, sqlLibrary }).toEqual({
-      yamlMajor: 3,
-      nodeFetchTimeout: false,
-      sqlLibrary: 'drizzle-orm',
-    });
+    expect({ yamlMajor, nodeFetchTimeout }).toEqual({ yamlMajor: 3, nodeFetchTimeout: false });
   });
 
   it('accepts the node-fetch 2 timeout option', async () => {
@@ -108,16 +95,13 @@ describe('security facts', () => {
     expect((await securityFactsFor(root, defaultResolvedLayout)).httpDefaults).toEqual(['axios']);
   });
 
-  it('passes the SQL library and the YAML major to their rules', () => {
-    const rules = securityRules({ react: false, security: { sqlLibrary: 'pg', yamlMajor: 3 } });
+  it('passes the SQL library and the YAML major to their rules', async () => {
+    const project = { manifest: { dependencies: { postgres: '3.4.0', 'js-yaml': '^3.14.1' } } };
 
     expect([
-      rules['nitpicker/no-sql-string-building'],
-      rules['nitpicker/no-unsafe-deserialization'],
-    ]).toEqual([
-      ['error', { sqlLibrary: 'pg' }],
-      ['error', { yamlMajor: 3 }],
-    ]);
+      await optionsOf('nitpicker/no-sql-string-building', project),
+      await optionsOf('nitpicker/no-unsafe-deserialization', project),
+    ]).toEqual([{ sqlLibrary: 'postgres' }, { yamlMajor: 3 }]);
   });
 
   it('looks in every source root, whatever its name, and nowhere else', async () => {

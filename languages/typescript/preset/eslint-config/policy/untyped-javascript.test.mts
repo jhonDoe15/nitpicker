@@ -8,13 +8,8 @@ import { normalizeEslintResults } from '../../../adapters/eslint/normalize.mts';
 import { lintWithOxlint } from '../../../adapters/oxlint/oxlint-runner.mts';
 import { createProject } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
 import { oxlintOptions } from '../../../adapters/oxlint/test-support/oxlint-runs.mts';
-import {
-  UNSAFE_ANY_RULES,
-  UNTYPED_JAVASCRIPT_RULES,
-  untypedJavascriptConfig,
-  loadTypeScript,
-  type JavascriptLayout,
-} from './untyped-javascript.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
+import { checkedJavascript, loadTypeScript, type JavascriptLayout } from './untyped-javascript.mts';
 import { resolveHeadPolicy } from '../../head-policy.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { resolveLayout } from '../../layout.mts';
@@ -33,13 +28,15 @@ function configEntries(value: unknown): Linter.Config[] {
 
 const UNCHECKED_LAYOUT: JavascriptLayout = { javascript: false, isExcluded: () => false };
 
-function firstEntry(entries: readonly Linter.Config[]): Linter.Config {
-  const [entry] = entries;
-  if (entry === undefined) {
-    throw new Error('The config has no entry.');
-  }
-  return entry;
-}
+const UNSAFE_ANY_RULES = [
+  '@typescript-eslint/no-unsafe-member-access',
+  '@typescript-eslint/no-unsafe-assignment',
+  '@typescript-eslint/no-unsafe-call',
+  '@typescript-eslint/no-unsafe-argument',
+  '@typescript-eslint/no-unsafe-return',
+  '@typescript-eslint/restrict-template-expressions',
+  '@typescript-eslint/restrict-plus-operands',
+];
 
 const PATTERNS = ['src/**/*.{ts,mjs}'];
 const roots: string[] = [];
@@ -50,17 +47,13 @@ afterAll(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 const POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
-import { untypedJavascriptConfig } from ${JSON.stringify(checkoutModuleUrl(new URL('./untyped-javascript.mjs', import.meta.url)).href)};
-import { resolveLayout } from ${JSON.stringify(import.meta.resolve('../../layout.mts'))};
+import { policyPart } from ${JSON.stringify(import.meta.resolve('../../test-support/policy-part.mts'))};
 
 const parserOptions = { project: './tsconfig.json', tsconfigRootDir: import.meta.dirname };
 export default [
   ...tseslint.configs.strictTypeChecked,
   { files: ['src/**/*.{ts,mjs}'], languageOptions: { parserOptions } },
-  ...untypedJavascriptConfig({
-    tsconfigFile: new URL('tsconfig.json', import.meta.url).pathname,
-    layout: resolveLayout(),
-  }),
+  ...(await policyPart(['untyped-javascript'], { root: import.meta.dirname })).slice(1),
 ];
 `;
 
@@ -268,35 +261,33 @@ describe('no-unnecessary-condition on JavaScript in a TypeScript project', () =>
   });
 });
 
-describe('untypedJavascriptConfig', () => {
+describe('checkedJavascript', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'nitpicker-untyped-config-'));
   roots.push(dir);
 
-  function config(
+  function checked(
     options: Readonly<Record<string, unknown>>,
     layout: JavascriptLayout = UNCHECKED_LAYOUT,
-  ): Linter.Config[] {
+  ): string[] | undefined {
     writeFileSync(path.join(dir, 'tsconfig.json'), tsconfig(options));
-    return untypedJavascriptConfig({ tsconfigFile: path.join(dir, 'tsconfig.json'), layout });
+    return checkedJavascript({ tsconfigFile: path.join(dir, 'tsconfig.json'), layout });
   }
 
-  it('turns the type-driven rules off for JavaScript files without checkJs', () => {
-    const entry = firstEntry(config({}));
+  it('turns the type-driven rules off for JavaScript files without checkJs', async () => {
+    const [, entry] = await policyPart(['untyped-javascript']);
+    const rules = [...UNSAFE_ANY_RULES, '@typescript-eslint/no-unnecessary-condition'];
 
-    expect(Object.keys(entry.rules ?? {}).sort()).toEqual([...UNTYPED_JAVASCRIPT_RULES].sort());
-    expect(new Set(Object.values(entry.rules ?? {}))).toEqual(new Set(['off']));
-    expect(entry.files).toEqual(['**/*.{js,mjs,cjs,jsx}']);
+    expect(checked({})).toEqual([]);
+    expect(entry?.rules).toEqual(Object.fromEntries(rules.map((rule) => [rule, 'off'])));
+    expect(entry?.files).toEqual(['**/*.{js,mjs,cjs,jsx}']);
   });
 
-  it('adds nothing with checkJs, in the JavaScript preset, or when the tsconfig is missing', () => {
-    expect(config({ checkJs: true })).toEqual([]);
-    expect(config({}, { ...UNCHECKED_LAYOUT, javascript: true })).toEqual([]);
-    expect(
-      untypedJavascriptConfig({
-        tsconfigFile: path.join(dir, 'missing.json'),
-        layout: UNCHECKED_LAYOUT,
-      }),
-    ).toHaveLength(1);
+  it('says nothing with checkJs or in the JavaScript preset, unlike without a tsconfig', () => {
+    const tsconfigFile = path.join(dir, 'missing.json');
+
+    expect(checked({ checkJs: true })).toBeUndefined();
+    expect(checked({}, { ...UNCHECKED_LAYOUT, javascript: true })).toBeUndefined();
+    expect(checkedJavascript({ tsconfigFile, layout: UNCHECKED_LAYOUT })).toEqual([]);
   });
 
   it('follows a selected solution config to checked JavaScript in a referenced project', () => {
@@ -310,15 +301,13 @@ describe('untypedJavascriptConfig', () => {
       path.join(root, 'config/app.json'),
       '{ "compilerOptions": { "checkJs": true }, "include": ["../src"] }',
     );
-    const entry = firstEntry(
-      untypedJavascriptConfig({
-        tsconfigFile: path.join(root, 'config/solution.json'),
-        projectRoot: root,
-        layout: { ...resolveLayout(), typescriptProject: 'config/solution.json' },
-      }),
-    );
+    const checkedFiles = checkedJavascript({
+      tsconfigFile: path.join(root, 'config/solution.json'),
+      projectRoot: root,
+      layout: { ...resolveLayout(), typescriptProject: 'config/solution.json' },
+    });
 
-    expect(entry.ignores).toEqual(['src/untyped.mjs']);
+    expect(checkedFiles).toEqual(['src/untyped.mjs']);
   });
 
   it('checks an imported JavaScript file outside the project include pattern', () => {
@@ -328,14 +317,12 @@ describe('untypedJavascriptConfig', () => {
       '{ "compilerOptions": { "checkJs": true }, "include": ["src/typed.ts"] }',
     );
     writeFileSync(path.join(root, 'src/typed.ts'), "import './untyped.mjs';\n");
-    const entry = firstEntry(
-      untypedJavascriptConfig({
-        tsconfigFile: path.join(root, 'tsconfig.json'),
-        layout: resolveLayout(),
-      }),
-    );
+    const checkedFiles = checkedJavascript({
+      tsconfigFile: path.join(root, 'tsconfig.json'),
+      layout: resolveLayout(),
+    });
 
-    expect(entry.ignores).toEqual(['src/untyped.mjs']);
+    expect(checkedFiles).toEqual(['src/untyped.mjs']);
   });
 
   it('leaves JavaScript outside the checked include pattern untyped', () => {
@@ -344,14 +331,12 @@ describe('untypedJavascriptConfig', () => {
       path.join(root, 'tsconfig.json'),
       '{ "compilerOptions": { "checkJs": true }, "include": ["src/typed.ts"] }',
     );
-    const entry = firstEntry(
-      untypedJavascriptConfig({
-        tsconfigFile: path.join(root, 'tsconfig.json'),
-        layout: resolveLayout(),
-      }),
-    );
+    const checkedFiles = checkedJavascript({
+      tsconfigFile: path.join(root, 'tsconfig.json'),
+      layout: resolveLayout(),
+    });
 
-    expect(entry.ignores).toBeUndefined();
+    expect(checkedFiles).toEqual([]);
   });
 });
 

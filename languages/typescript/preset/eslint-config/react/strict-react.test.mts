@@ -2,20 +2,22 @@ import { ESLint, type Linter } from 'eslint';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { defaultResolvedLayout } from '../../layout.mts';
 import { reactRuleIds, reactTestRuleIds, restrictedBrowserGlobals } from './react-rules.mts';
-import { restrictedSyntaxFor, strictSyntaxConfig, strictSyntaxConfigFor } from '../strict.mts';
+import { restrictedSyntaxOf, strictSyntaxConfig } from '../test-support/strict-scopes.mts';
 import { failureMessagesFor } from '../../failure-messages/test-support/harness.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { usePresetConfig } from '../../test-support/preset-config-import.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 
 const { linterConfigFor } = usePresetConfig('project');
 const { projectWith } = useTemporaryProjects('nitpicker-react-preset-');
-const reactConfig = strictSyntaxConfigFor(defaultResolvedLayout, { react: true });
-const classBanMessage = restrictedSyntaxFor().source.find(({ selector }) =>
-  selector.startsWith('ClassDeclaration'),
-)?.message;
+const reactConfig = await policyPart(['syntax'], {
+  manifest: { dependencies: { react: '19.0.0' } },
+});
+const classBanMessage = restrictedSyntaxOf(strictSyntaxConfig)[0]
+  ?.filter((ban) => textOf(fieldOf(ban, 'selector')).startsWith('ClassDeclaration'))
+  .map((ban) => fieldOf(ban, 'message'))[0];
 const defaultsDirectory = path.resolve(
   fileURLToPath(new URL('../', import.meta.url)),
   '../defaults',
@@ -50,7 +52,7 @@ describe('class components in the strict syntax rules', () => {
   it.each(['Component', 'PureComponent', 'React.Component', 'React.PureComponent'])(
     'still bans a class extending %s without React',
     (superclass) => {
-      const messages = classMessages(strictSyntaxConfig(), 'src/main/ui/panel.tsx', superclass);
+      const messages = classMessages(strictSyntaxConfig, 'src/main/ui/panel.tsx', superclass);
 
       expect(messages).toEqual([classBanMessage]);
     },
@@ -59,7 +61,7 @@ describe('class components in the strict syntax rules', () => {
   it.each(['Base', 'ComponentBase', 'MyComponent', 'React.Base'])(
     'bans a class extending %s whether or not React is on',
     (superclass) => {
-      const configs = [strictSyntaxConfig(), reactConfig];
+      const configs = [strictSyntaxConfig, reactConfig];
       expect(
         configs.map((config) => classMessages(config, 'src/main/ui/panel.tsx', superclass)),
       ).toEqual(configs.map(() => [classBanMessage]));
@@ -67,7 +69,7 @@ describe('class components in the strict syntax rules', () => {
   );
 
   it('keeps allowing Error subclasses', () => {
-    const configs = [strictSyntaxConfig(), reactConfig];
+    const configs = [strictSyntaxConfig, reactConfig];
     expect(
       configs.map((config) => classMessages(config, 'src/main/ui/panel.tsx', 'Error')),
     ).toEqual(configs.map(() => []));
@@ -89,7 +91,7 @@ describe('null in a React project', () => {
     'export const ref = useRef<number | null>(null);',
   ])('allows %s only with the React scope on', (code) => {
     expect(nullMessages(reactConfig, code)).toEqual([]);
-    expect(nullMessages(strictSyntaxConfig(), code)).toHaveLength(code.split('null').length - 1);
+    expect(nullMessages(strictSyntaxConfig, code)).toHaveLength(code.split('null').length - 1);
   });
 
   it.each([

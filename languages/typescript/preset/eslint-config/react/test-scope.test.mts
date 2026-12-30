@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
-import { defaultResolvedLayout } from '../../layout.mts';
-import { reactSyntaxConfigFor } from './react-scope.mts';
+import { reactSyntaxConfig } from './test-support/react-policy.mts';
 import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-react-test-scope-'));
@@ -34,7 +33,7 @@ const eslint = new ESLint({
   overrideConfigFile: true,
   overrideConfig: [
     { files: ['**/*.{ts,tsx,jsx}'], languageOptions: { parser: tseslint.parser } },
-    ...(await reactSyntaxConfigFor(defaultResolvedLayout)),
+    ...reactSyntaxConfig,
   ],
 });
 

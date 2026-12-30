@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { evidenceIn } from '../test-support/evidence-in.mts';
-import { BLANK_LINES_CONVENTION, readableSpacingLevel } from './blank-lines.mts';
+import { wholePolicy } from '../../../preset/test-support/policy-part.mts';
+import { BLANK_LINES_CONVENTION } from './blank-lines.mts';
 
 function vote(text: string, file = 'src/a.ts'): string | undefined {
   return BLANK_LINES_CONVENTION.measure(text, file, evidenceIn('blank-lines', text, file));
@@ -89,9 +90,17 @@ describe('the blank lines convention', () => {
     expect(vote('export const a = 1;\n\nexport const b = 2;')).toBeUndefined();
   });
 
-  it('turns the rule on only for projects that pad their code', () => {
-    expect(readableSpacingLevel({})).toBe('off');
-    expect(readableSpacingLevel({ 'typescript.blankLines': 'padded' })).toBe('error');
-    expect(readableSpacingLevel({ 'typescript.blankLines': 'compact' })).toBe('off');
+  it.each([
+    [undefined, 'off'],
+    ['padded', 'error'],
+    ['compact', 'off'],
+  ])('turns the rule on only for projects that pad their code: %s', async (blankLines, level) => {
+    const conventions = { 'typescript.blankLines': blankLines };
+    const entries = await wholePolicy({ policy: { conventions } });
+    const levels = entries.flatMap(
+      ({ rules }) => rules?.['nitpicker/require-readable-spacing'] ?? [],
+    );
+
+    expect(levels).toEqual([level]);
   });
 });

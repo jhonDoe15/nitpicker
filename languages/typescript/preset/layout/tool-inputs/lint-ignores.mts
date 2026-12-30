@@ -15,7 +15,7 @@ const FIXTURE_GLOBS = [
   '**/*.{bundle,min}.{js,cjs,mjs}',
 ];
 
-export function literalGlob(file: string): string {
+function literalGlob(file: string): string {
   return file.replaceAll(GLOB_SYNTAX, (character) => `\\${character}`);
 }
 
