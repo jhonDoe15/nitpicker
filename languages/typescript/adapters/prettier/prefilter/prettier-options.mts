@@ -18,15 +18,15 @@ const PRETTIER_DEFAULTS = {
   useTabs: false,
 };
 
-/** The same options for oxfmt, all of them written out so that no `.editorconfig` fills one in. */
-export function oxfmtConfig(prettierConfig: string): string | undefined {
+/** All options of a config, written out; nothing when it has one that is not listed above. */
+export function fullOptions(prettierConfig: string): string | undefined {
   const options = fieldsOf(parseJson(prettierConfig));
   return Object.keys(options).every((name) => Object.hasOwn(PRETTIER_DEFAULTS, name))
     ? JSON.stringify({ ...PRETTIER_DEFAULTS, ...options })
     : undefined;
 }
 
-/** The line width of a config that `oxfmtConfig` accepts. */
+/** The line width of a config that `fullOptions` accepts. */
 export function printWidthOf(prettierConfig: string): number {
   const { printWidth } = fieldsOf(parseJson(prettierConfig));
   return typeof printWidth === 'number' ? printWidth : PRETTIER_DEFAULTS.printWidth;

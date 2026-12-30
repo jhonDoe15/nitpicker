@@ -5,7 +5,6 @@ import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
 import { checkedFindings, configNotLoaded } from '../prettier/formatting-findings.mts';
 import { writeFileTree } from '../test-support/file-tree.mts';
 import { realDirectoryMaker } from '../test-support/temporary-roots.mts';
-import type { StaticCheckOptions } from './arguments.mts';
 import { runPrettier } from './prettier.mts';
 import type { NodeToolResult } from './shared.mts';
 
@@ -15,7 +14,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function options(files: Readonly<Record<string, string>>): StaticCheckOptions {
+function options(files: Readonly<Record<string, string>>): Parameters<typeof runPrettier>[0] {
   const root = temporaryDirectory('nitpicker-prettier-check-');
   writeFileTree(root, { 'prettier.json': '{}', ignore: '', ...files });
   return {
@@ -30,6 +29,7 @@ function options(files: Readonly<Record<string, string>>): StaticCheckOptions {
     includeOnly: undefined,
     exclude: undefined,
     patterns: ['src/**/*.ts'],
+    environment: process.env,
   };
 }
 

@@ -228,6 +228,8 @@ nitpicker-engine java-design-facts --out <file> --project <folder> --files <list
 nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>"),
     internal("typescript-renamed", "copies of files with their names and values blanked, for the copy detector", "\
 nitpicker-engine typescript-renamed --files <list> --tree <folder> [--drop-rows] [--out <file>]"),
+    internal("settled-scripts", "the scripts that Prettier does not have to judge", "\
+nitpicker-engine settled-scripts --files <list> --options <json> [--out <file>]"),
     internal("token-copies", "copied code, as jscpd finds it", "\
 nitpicker-engine token-copies --in <settings, one scan per line> [--out <file>]"),
     internal("typescript-convention-evidence", "what source files say about a project's conventions", "\
