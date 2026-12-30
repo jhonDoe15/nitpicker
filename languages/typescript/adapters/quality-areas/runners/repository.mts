@@ -32,10 +32,11 @@ export async function runCodingStandards(options: QualityAreaOptions): Promise<F
   const compareSignals = await policyExport(options, CODING_STANDARDS, 'compareSignals');
   const baselineRelativePath = options.legacyInventory;
   const baseline = readOptionalBaseline(options.projectPolicyRoot, baselineRelativePath);
-  const collected = [
-    ...listOf(await collectSignals(options.projectRoot)),
-    ...listOf(collectArchitectureSignals(options.projectRoot)),
-  ];
+  const { projectRoot, beside } = options;
+  const linting = Promise.resolve(collectSignals(projectRoot, undefined, beside));
+  await Promise.race([beside?.told, linting]);
+  const architecture = listOf(collectArchitectureSignals(projectRoot));
+  const collected = [...listOf(await linting), ...architecture];
   const signals = collected.filter((signal) => !isUnparsed(signal));
   const findings = listOf(compareSignals(signals, baseline)).map((signal) => ({
     tool: options.analyzerName,

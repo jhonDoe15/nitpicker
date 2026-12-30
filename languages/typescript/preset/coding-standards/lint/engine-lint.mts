@@ -24,6 +24,7 @@ import {
   engineSettings,
   runsOnEngine,
 } from '../../eslint-plugin/engine/engine-requests.mts';
+import type { BesideLint } from '../../../adapters/eslint/carried/beside-lint.mts';
 import type { LintMessage, LintResult } from '../../../adapters/oxlint/plan/oxlint-shapes.mts';
 import { assertKnownOptions } from '../../../adapters/oxlint/run/requests/engine-requests.mts';
 import {
@@ -38,6 +39,7 @@ export type EngineLint = {
   readonly root: string;
   readonly environment: Environment;
   readonly trace?: Trace | undefined;
+  readonly beside?: BesideLint | undefined;
 };
 type UnparsedFile = { readonly file: string; readonly reason: string };
 export type EngineLinted = {
@@ -145,10 +147,12 @@ async function runPlanned(
     const list = await writtenList(request, plans, { directory, chosen });
     const out = path.join(directory, 'findings.json');
     const rules = [...chosen].map(engineRuleName).sort().join(',');
+    const call = ['--files', list, '--rules', rules, '--out', out];
+    if (await request.beside?.answered(call, out)) {
+      return lintedFrom(out, plans, request.trace);
+    }
     const run = await runEngine(
-      ['typescript-lint', '--files', list, '--rules', rules, '--out', out].concat(
-        traceArguments(request.environment),
-      ),
+      ['typescript-lint', ...call, ...traceArguments(request.environment)],
       { binary, cwd: request.root },
     );
     if (run.status === 0) {

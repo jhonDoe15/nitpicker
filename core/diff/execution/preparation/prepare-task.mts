@@ -37,6 +37,7 @@ export type TaskContext = {
   readonly logRoot: unknown;
   readonly countFiles?: FileCounter;
   readonly carried?: readonly CarriedTask[];
+  readonly carriedAnalyzers?: readonly unknown[];
 };
 
 export type PreparedTask = {
@@ -171,8 +172,26 @@ function createTask(
   };
 }
 
+type Invocable = Pick<ValidAnalyzer, 'name' | 'createInvocation'> &
+  Readonly<Record<string, unknown>>;
+
+function isInvocable(analyzer: unknown): analyzer is Invocable {
+  return typeof fieldOf(analyzer, 'createInvocation') === 'function';
+}
+
+/** How each carried analyzer would be called on its own, for a carrier that needs its options. */
+function carriedArguments(context: TaskContext): Readonly<Record<string, readonly string[]>> {
+  return Object.fromEntries(
+    (context.carriedAnalyzers ?? []).filter(isInvocable).map((carried) => {
+      const invocation = carried.createInvocation(invocationContext(carried, context, []));
+      validateInvocation(carried.name, invocation);
+      return [carried.name, invocation.args.slice(1)];
+    }),
+  );
+}
+
 function invocationContext(
-  analyzer: ValidAnalyzer,
+  analyzer: Readonly<Record<string, unknown>>,
   context: TaskContext,
   carried: NonNullable<TaskContext['carried']>,
 ): object {
@@ -187,7 +206,12 @@ function invocationContext(
     baselineMovesFile: context.baselineMovesFile,
     liveProjectRoot,
     ...(context.mutationScope === undefined ? {} : { mutationScope: context.mutationScope }),
-    ...(carried.length === 0 ? {} : { carried: carried.map(({ name }) => name) }),
+    ...(carried.length === 0
+      ? {}
+      : {
+          carried: carried.map(({ name }) => name),
+          carriedArguments: carriedArguments(context),
+        }),
     ...logLocation(context.logRoot, liveProjectRoot),
   };
 }

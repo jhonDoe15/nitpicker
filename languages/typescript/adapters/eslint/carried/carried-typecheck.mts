@@ -5,20 +5,19 @@ import {
   trackTemporaryPath,
   untrackTemporaryPath,
 } from '../../../../../core/tooling/temporary-files.mts';
-import { withInternalFrames } from '../../../../../shared/messages/crashes/internal-error.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import { TSCONFIG_QUALITY_FILE, TYPESCRIPT_TYPECHECK } from '../../../preset/checks/constants.mts';
 import { CARRIED_VARIABLE } from '../../../preset/eslint-config/production/carried-variable.mts';
-import { withTypeScriptHint } from '../../hints/tool-failure-hint.mts';
 import type { TypecheckOptions } from '../../static-checks/arguments.mts';
 import type { BesideAnswerer } from '../../typecheck/served/beside-answerer.mts';
 import type { EslintOptions } from '../arguments.mts';
 import type { EslintFinding } from '../typed/engine.mts';
+import { failedCheck } from './carried-failure.mts';
 import { answerFile, TYPE_CHECK_JOB } from './type-check-job.mts';
 
-const TYPECHECK_FAILED = 'typecheck-failed';
+const FAILED = { tool: TYPESCRIPT_TYPECHECK, rule: 'typecheck-failed', name: 'type check' };
 const CHECK_FAILED_STATUS = 1;
 
 type Lint = (options: EslintOptions) => Promise<EslintFinding[]>;
@@ -51,18 +50,6 @@ function typecheckOptions(
     patterns: [],
     environment: { ...inherited, ...options.environment },
     beside,
-  };
-}
-
-function failedTypecheck(failure: unknown): EslintFinding {
-  const error = withTypeScriptHint(failure);
-  return {
-    tool: TYPESCRIPT_TYPECHECK,
-    rule: TYPECHECK_FAILED,
-    path: '.',
-    identity: TYPECHECK_FAILED,
-    message: `The type check that eslint-lint runs failed: ${withInternalFrames(error.message, failure)}`,
-    classification: 'tool-error',
   };
 }
 
@@ -115,7 +102,7 @@ async function besideLint(
   }
   return [
     ...lintFindings.value,
-    ...(checked.status === 'fulfilled' ? checked.value : [failedTypecheck(checked.reason)]),
+    ...(checked.status === 'fulfilled' ? checked.value : [failedCheck(FAILED, checked.reason)]),
   ];
 }
 
