@@ -50,7 +50,7 @@ export function cruiserAnswers(
   cruiser: Cruiser,
 ): CruiserAnswers {
   const skipped = new Map<string, SkippedFile>();
-  let reader: Reader | undefined;
+  let loading: Promise<Reader> | undefined;
   function unlessFailed(file: string, read: () => unknown, failed: object): unknown {
     try {
       return read();
@@ -62,8 +62,8 @@ export function cruiserAnswers(
   return {
     skipped,
     async answer(questions) {
-      const read = reader ?? (await readerOf(settings, options, cruiser));
-      reader = read;
+      loading ??= readerOf(settings, options, cruiser);
+      const read = await loading;
       return questions.map((question) => {
         const file = textOf(fieldOf(question, 'file'));
         const dependency = fieldOf(question, 'dependency');
