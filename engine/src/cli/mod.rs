@@ -31,6 +31,10 @@ pub fn command(args: Vec<String>) -> (&'static str, Vec<String>) {
             println!("{}", help::version());
             std::process::exit(args::DONE);
         }
+        Some("--build-id") => {
+            println!("{}", env!("NITPICKER_ENGINE_BUILD_ID"));
+            std::process::exit(args::DONE);
+        }
         Some(first) => match help::command(first) {
             Some(command) => (command.name, args[1..].to_vec()),
             None if looks_like_command(first) => unknown_command(first),

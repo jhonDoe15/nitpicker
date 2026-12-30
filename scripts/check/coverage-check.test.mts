@@ -12,12 +12,15 @@ function recorded(
   changed: readonly string[],
   outcomes: readonly boolean[] = [true, true],
   stale: readonly string[] = [],
+  packs = true,
 ) {
   const write = vi.fn<(text: string) => void>();
   const runs: { args: readonly string[]; results: string | undefined }[] = [];
   const clear = vi.fn<(folder: string) => void>();
   const generated: string[] = [];
+  const packChecks: string[] = [];
   return {
+    packChecks,
     generated,
     clear,
     runs,
@@ -30,6 +33,10 @@ function recorded(
         if (String(args[0]).startsWith('scripts/')) {
           generated.push(args.join(' '));
           return !stale.includes(String(args[0]));
+        }
+        if (args.includes('core/pack-contents.test.mts') && !args.includes('--coverage')) {
+          packChecks.push(args.join(' '));
+          return packs;
         }
         runs.push({ args, results: environment['NITPICKER_TEST_RESULTS'] });
         return outcomes[runs.length - 1] ?? false;
@@ -166,6 +173,34 @@ describe('the coverage check', () => {
     expect(runs).toEqual([]);
     expect(write).toHaveBeenCalledExactlyOnceWith(
       'coverage check failed: the engine does not build without warnings\n',
+    );
+  });
+
+  it.each([
+    [['package.json'], 1],
+    [['shared/a/texts.json'], 1],
+    [['languages/java/rule.xml'], 1],
+    [['spec/config.schema.json'], 1],
+    [['scripts/typescript/emit.mjs'], 1],
+    [['docs/agents-snippet.md'], 1],
+    [['core/a/one.mts'], 1],
+    [['core/a/one.test.mts'], 0],
+    [['docs/a.md'], 0],
+  ])('checks the package contents for %o: %d times', (changed, times) => {
+    const { effects, packChecks } = recorded(changed);
+
+    coverageCheckExitCode([], {}, effects);
+
+    expect(packChecks).toHaveLength(times);
+  });
+
+  it('fails before the changed tests when the package would miss a file', () => {
+    const { effects, runs, write } = recorded(['shared/a/texts.json'], [], [], false);
+
+    expect(coverageCheckExitCode([], {}, effects)).toBe(1);
+    expect(runs).toEqual([]);
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      'coverage check failed: the npm package contents test did not pass\n',
     );
   });
 

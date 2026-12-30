@@ -33,6 +33,7 @@ import {
 import { carriedPassNotes, withCarriedTools } from './eslint/carried/carried-reports.mts';
 import { withCarriedStandards } from './eslint/carried/carried-standards.mts';
 import { withCarriedTypecheck } from './eslint/carried/carried-typecheck.mts';
+import { TYPE_CHECK_JOB } from './eslint/carried/type-check-job.mts';
 import { productionLayout } from '../preset/eslint-config/typed/policy-views.mts';
 import { ruleCrashNotes } from './lint-engine/crashes/rule-crashes.mts';
 import type { EslintFinding } from './eslint/typed/engine.mts';
@@ -92,7 +93,10 @@ export async function runEslint(options: EslintOptions): Promise<EslintFinding[]
     return await withCarriedStandards(options, (takeBeside) =>
       withCarriedTypecheck({ options, inherited: process.env }, async (carrying) => {
         await setImmediate();
-        state.installedPolicyFiles = installPolicyFiles(options);
+        state.installedPolicyFiles = installPolicyFiles({
+          ...options,
+          projectRootFiles: carrying.environment[TYPE_CHECK_JOB] !== undefined,
+        });
         return lintFindings(carrying, { ...prepared, takeBeside });
       }),
     );

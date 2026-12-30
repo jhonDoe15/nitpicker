@@ -195,7 +195,7 @@ unfinished run is kept for a resume (see below).
 
 - Key, one entry per analyzer: merge-base SHA, project path relative to the repository, analyzer
   name, analyzer (tool) version, the analyzer's configuration hash taken from the head policy, and
-  the config-file overrides. The configuration hash covers the check's `configurationFiles` in
+  the config-file overrides, and the build of the engine. The configuration hash covers the check's `configurationFiles` in
   `languages/typescript/preset/quality-checks.mts`, which list only the logical policy (the tool config plus the rules
   and shared policy it loads), and each dial adds its own adapter files on top, so a change to how
   one dial invokes a tool invalidates only that dial's baseline. The value is the analyzer's
