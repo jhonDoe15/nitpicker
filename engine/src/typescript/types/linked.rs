@@ -22,9 +22,10 @@ impl Drop for Shared {
     }
 }
 
-/// Every opened session by its folder and the folder of its library files. Two that are open at once share the files
-/// they parsed; each still loads the program for itself, because a program answers one question at a time.
-static OPEN: Mutex<Option<HashMap<(String, String), Weak<Shared>>>> = Mutex::new(None);
+/// Every opened session by the folder of its library files. Projects that are open at once share the files they parsed,
+/// wherever their configs lie: a file is known by its path, its text and what its project's options say about its parse.
+/// The folder a session starts in only bounds what an editor would watch.
+static OPEN: Mutex<Option<HashMap<String, Weak<Shared>>>> = Mutex::new(None);
 
 #[derive(Clone)]
 pub struct Linked(Arc<Shared>);
@@ -43,18 +44,18 @@ impl Linked {
         let libraries = real
             .parent()
             .ok_or_else(|| std::io::Error::other("the compiler has no folder"))?;
-        let key = (slashed(directory)?, slashed(libraries)?);
+        let (directory, libraries) = (slashed(directory)?, slashed(libraries)?);
         let mut open = OPEN.lock().unwrap_or_else(PoisonError::into_inner);
         let open = open.get_or_insert_default();
-        if let Some(shared) = open.get(&key).and_then(Weak::upgrade) {
+        if let Some(shared) = open.get(&libraries).and_then(Weak::upgrade) {
             return Ok(Linked(shared));
         }
-        let options = SessionOptions::new(key.0.clone(), key.1.clone(), Arc::new(osvfs::fs()), true);
+        let options = SessionOptions::new(directory, libraries.clone(), Arc::new(osvfs::fs()), true);
         let shared = Arc::new(Shared {
             session: Session::new(options),
             trees: Mutex::default(),
         });
-        open.insert(key, Arc::downgrade(&shared));
+        open.insert(libraries, Arc::downgrade(&shared));
         Ok(Linked(shared))
     }
 
