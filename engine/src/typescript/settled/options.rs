@@ -72,6 +72,12 @@ enum TrailingComma {
     None,
 }
 
+/// What of the options changes the layout of JSON: the line width, and whether the others are the defaults.
+pub struct JsonLayout {
+    pub width: usize,
+    pub is_plain: bool,
+}
+
 fn quotes(is_single: bool) -> QuoteStyle {
     if is_single {
         QuoteStyle::Single
@@ -82,8 +88,20 @@ fn quotes(is_single: bool) -> QuoteStyle {
 
 impl Options {
     /// Nothing when an option or a value is not one that the formatter has.
-    pub fn read(json: &str) -> Option<JsFormatOptions> {
-        serde_json::from_str::<Options>(json).ok()?.for_formatter()
+    pub fn read(json: &str) -> Option<(JsFormatOptions, JsonLayout)> {
+        let options = serde_json::from_str::<Options>(json).ok()?;
+        Some((options.for_formatter()?, options.for_json()))
+    }
+
+    fn for_json(&self) -> JsonLayout {
+        JsonLayout {
+            width: usize::from(self.print_width),
+            is_plain: self.bracket_spacing
+                && matches!(self.end_of_line, EndOfLine::Lf)
+                && matches!(self.object_wrap, ObjectWrap::Preserve)
+                && self.tab_width == 2
+                && !self.use_tabs,
+        }
     }
 
     fn for_formatter(&self) -> Option<JsFormatOptions> {

@@ -1,4 +1,5 @@
 use serde_json::Value;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use walkdir::{DirEntry, WalkDir};
 
@@ -38,10 +39,35 @@ impl Package {
     }
 }
 
+fn repository_of(project: &Path) -> &Path {
+    let is_repository = |folder: &&Path| folder.join(".git").exists();
+    project.ancestors().find(is_repository).unwrap_or(project)
+}
+
+pub fn may_be_in_app(project: &Path, names: &[String]) -> bool {
+    let root = repository_of(project);
+    let folders: BTreeSet<PathBuf> = names.iter().map(|name| project.join(name)).collect();
+    let mut seen = BTreeSet::new();
+    folders.iter().any(|file| {
+        let above = file.ancestors().skip(1).take_while(|folder| folder.starts_with(root));
+        let new: Vec<&Path> = above.take_while(|folder| !seen.contains(*folder)).collect();
+        seen.extend(new.iter().copied());
+        new.iter().any(|folder| depends_on_next(folder))
+    })
+}
+
+fn depends_on_next(folder: &Path) -> bool {
+    let manifest = std::fs::read_to_string(folder.join("package.json")).ok();
+    let manifest = manifest.and_then(|text| serde_json::from_str(&text).ok());
+    manifest.is_some_and(|manifest| {
+        let folder = String::new();
+        Package { folder, manifest }.depends("next", &["dependencies", "devDependencies"])
+    })
+}
+
 impl Disk {
     pub fn of(project: &Path) -> Disk {
-        let is_repository = |folder: &&Path| folder.join(".git").exists();
-        let root = project.ancestors().find(is_repository).unwrap_or(project);
+        let root = repository_of(project);
         let inside = project
             .strip_prefix(root)
             .map(|under| under.to_string_lossy().replace('\\', "/"));

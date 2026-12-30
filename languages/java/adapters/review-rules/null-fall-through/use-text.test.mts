@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { parseSource } from '../max-value-sums/source/source-file.mts';
-import { findFallThroughs } from './branches.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
+import { NULL_FALL_THROUGH_RULE } from '../../../catalog/rules/review-rule-names.mts';
+import { reviewRows } from '../engine-rows/review-rows.mts';
+import { PROJECT, useTempProjects } from '../test-support/temp-projects.mts';
+
+const projectWith = useTempProjects('nitpicker-jvm-use-text-');
+
+function rows(file: string, members: string) {
+  const root = projectWith({ [file]: `class Writer {\n${members}\n}\n` });
+  return reviewRows(root, { projects: [PROJECT], kotlin: true }, [NULL_FALL_THROUGH_RULE]);
+}
 
 function java(members: string) {
-  const text = `class Writer {\n${members}\n}\n`;
-  return findFallThroughs(parseSource(text, { file: 'Writer.java', kotlin: false })).map(
-    ({ use, name, method }) => `${method}:${name}:${use}`,
+  return rows('src/main/java/Writer.java', members).map(({ data }) =>
+    ['method', 'name', 'use'].map((key) => textOf(data[key])).join(':'),
   );
 }
 
@@ -58,10 +66,7 @@ describe('a null fall-through on a local of a generic or array type', () => {
 
 describe('where a null check starts a statement', () => {
   function kotlin(members: string) {
-    const text = `class Writer {\n${members}\n}\n`;
-    return findFallThroughs(parseSource(text, { file: 'Writer.kt', kotlin: true })).map(
-      ({ line }) => line,
-    );
+    return rows('src/main/kotlin/Writer.kt', members).map(({ line }) => line);
   }
 
   it('reads a Kotlin check on a new line, but not one that follows an else on its own line', () => {
