@@ -1,18 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { RULE_IDS } from '../../../../../../shared/policy.mts';
 import { useTemporaryProjects } from '../../../test-support/temporary-projects.mts';
-import {
-  casesOf,
-  filesOf,
-  markedLines,
-  type Reader,
-  reportedLines,
-} from './test-support/limit-cases.mts';
+import { casesOf, filesOf, markedLines, reportedLines } from './test-support/limit-cases.mts';
 
 const { projectWith } = useTemporaryProjects('nitpicker-limit-forms-');
-const READERS: readonly Reader[] =
-  findEngine(process.env) === undefined ? ['node'] : ['engine', 'node'];
 
 const GROUPS = [
   ['parameters a library fixes', RULE_IDS.functionParameters, 'fixed-signatures'],
@@ -21,7 +12,7 @@ const GROUPS = [
   ['nesting that list callbacks do not add', RULE_IDS.functionControlNesting, 'flat-callbacks'],
 ] as const;
 
-describe.each(READERS)('function limits, read by %s', (reader) => {
+describe('function limits', () => {
   describe.each(GROUPS)('%s', (_title, rule, group) => {
     const cases = casesOf(group);
     const expected = markedLines(cases);
@@ -29,7 +20,7 @@ describe.each(READERS)('function limits, read by %s', (reader) => {
     it.each([...cases])('%s', (file, text) => {
       const files = filesOf(new Map([[file, text]]));
 
-      expect(reportedLines(projectWith(files), { rule, reader, files: [file] })[file]).toEqual(
+      expect(reportedLines(projectWith(files), { rule, files: [file] })[file]).toEqual(
         expected[file],
       );
     });

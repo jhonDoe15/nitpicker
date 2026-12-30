@@ -1,14 +1,14 @@
 //! `repeated-caller-step` (#4999): every caller does the same one thing to the result, so the function can do it.
 use super::production;
 use crate::context::calls::{Call, Function, Use};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
 const FEWEST_CALLS: usize = 3;
 const FEWEST_FILES: usize = 2;
 const DEFAULTS: &[&str] = &["??", "||"];
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct Repeated {
     pub file: String,
     pub line: usize,
@@ -19,7 +19,7 @@ pub struct Repeated {
     pub exported: bool,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Step {
     /// Every caller falls back to the same constant.

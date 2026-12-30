@@ -154,7 +154,7 @@ export function ignoredChoiceNote(
   return `Ignoring the ${definition.label.toLowerCase()} of ${optionLabel(definition, choice)} from ${from}: it must be ${allowed}`;
 }
 
-export type Measures = Readonly<Record<string, Pick<Convention, 'measure' | 'choose'>>>;
+type Measures = Readonly<Record<string, Pick<Convention, 'measure' | 'choose'>>>;
 
 export function withMeasures(
   definitions: readonly ConventionDefinition[],

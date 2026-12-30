@@ -1,12 +1,16 @@
-import { closeSync, openSync, writeFileSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { engineStepRequest } from '../../../../../shared/engine/engine-files.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { NOT_FOUND, runEngine } from '../../../../../shared/engine/engine-run.mts';
+import type { NoticeStep } from '../../../../../shared/engine/notices/engine-notices.mts';
+import { isUnanswered } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../../shared/processes/deadlines.mts';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
+import type { Finding } from '../../../../../shared/values/findings.mts';
 import {
   compactJsonLines,
   writePieces,
@@ -26,10 +30,13 @@ export type EngineRunner = {
   readonly projectRoot: string;
   readonly liveProjectRoot: string;
   readonly environment: Environment;
-  readonly failurePrefix: string;
+  /** Whether the runner also looks at the files of the live project. */
+  readonly readsLiveProject?: boolean;
   /** Works out, by name, what the engine cannot: what evaluating the project's own code gives. */
   readonly facts?: () => Readonly<Record<string, unknown>>;
 };
+
+type ReportedRunner = EngineRunner & { readonly failurePrefix: string };
 
 const ENGINE_PREFIX = /^nitpicker-engine: /u;
 
@@ -58,6 +65,7 @@ function writeRequest(
     projectRoot,
     liveProjectRoot,
     environment,
+    readsLiveProject = false,
     facts = () => ({}),
   }: EngineRunner,
 ): string {
@@ -66,6 +74,11 @@ function writeRequest(
   const policy = environment[HEAD_POLICY_ENV];
   const { graphRoots } = readLayout(environment);
   writeListing(files, projectRoot, graphRoots);
+  const liveFiles = path.join(folder, 'live-files.json');
+  const hasLiveFiles = readsLiveProject && liveProjectRoot !== projectRoot;
+  if (hasLiveFiles) {
+    writeListing(liveFiles, liveProjectRoot, graphRoots);
+  }
   writeFileSync(
     request,
     JSON.stringify({
@@ -75,6 +88,7 @@ function writeRequest(
       liveProjectRoot,
       ...(policy === undefined || policy === '' ? {} : { policy }),
       files,
+      ...(hasLiveFiles ? { liveFiles } : {}),
       facts: facts(),
     }),
   );
@@ -99,9 +113,24 @@ async function engineReport(folder: string, options: EngineRunner): Promise<stri
   return readFile(out, 'utf8');
 }
 
+const parseReport: (text: string) => { readonly findings: readonly Finding[] } = JSON.parse;
+
+/** The findings of a runner that is part of the engine, for a caller that adds its own. */
+export function engineFindings(options: EngineRunner, step: NoticeStep): readonly Finding[] {
+  const request = {
+    environment: options.environment,
+    step,
+    argumentsIn: (folder: string) => ['--request', writeRequest(folder, options)],
+  };
+  const report = engineStepRequest('typescript-runner', request, (out) =>
+    parseReport(readFileSync(out, 'utf8')),
+  );
+  return report === undefined || isUnanswered(report) ? [] : report.findings;
+}
+
 /** Runs a runner that is part of the engine and hands its report on as the engine wrote it. */
 export async function writeEngineReport(
-  options: EngineRunner,
+  options: ReportedRunner,
   output: AdapterOutput,
 ): Promise<number> {
   const folder = await mkdtemp(

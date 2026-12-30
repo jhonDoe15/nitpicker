@@ -95,7 +95,11 @@ pub fn recorded(parsed: &ParsedFile) -> Option<Recorded> {
     }
     Some(Recorded {
         statements,
-        dynamic: record.dynamic_imports.iter().map(|import| import.module_request).collect(),
+        dynamic: record
+            .dynamic_imports
+            .iter()
+            .map(|import| import.module_request)
+            .collect(),
     })
 }
 
@@ -103,7 +107,10 @@ pub fn recorded(parsed: &ParsedFile) -> Option<Recorded> {
 /// when it is written as one, and with whatever tree is left of a file with errors. `None` for one too deep to read.
 pub fn with_named_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R) -> Option<R> {
     with_parsed_as(path, text, named_source_type(path), |parsed| {
-        let is_deep = parsed.errors.first().is_some_and(|error| error == crate::engine::guard::TOO_DEEP);
+        let is_deep = parsed
+            .errors
+            .first()
+            .is_some_and(|error| error == crate::engine::guard::TOO_DEEP);
         (!is_deep).then(|| run(parsed))
     })
 }
@@ -119,26 +126,16 @@ fn read_as<R>(
     })
 }
 
-/// Whether an unread file is a TypeScript config.
-pub fn is_config(file: &str) -> bool {
-    file.ends_with(".json")
-}
-
-/// Notes that a rule needed a side file it could not read. A TypeScript config among them leaves the linted file
-/// unchecked, since every import of it is then unknown, so a config takes the place of a module noted before.
+/// Notes that a rule needed a side file it could not read.
 pub fn note_unread(file: &std::path::Path) {
     UNREAD.with(|unread| {
-        let mut unread = unread.borrow_mut();
-        let known = unread
-            .as_deref()
-            .is_some_and(|known| is_config(known) || !is_config(&file.to_string_lossy()));
-        if !known {
-            *unread = Some(file.to_string_lossy().into_owned());
-        }
+        unread
+            .borrow_mut()
+            .get_or_insert_with(|| file.to_string_lossy().into_owned());
     });
 }
 
-/// A side file a rule needed and could not read since the last call, if any: a TypeScript config, else the first.
+/// The first side file a rule needed and could not read since the last call, if any.
 pub fn take_unread() -> Option<String> {
     UNREAD.with(|unread| unread.borrow_mut().take())
 }

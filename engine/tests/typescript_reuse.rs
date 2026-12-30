@@ -1,5 +1,5 @@
 //! Runs the engine on TypeScript fixtures and compares the definitions, imports, exports and near-duplicate units it reads with what
-//! the Node analyzer read from the same files. Half surrogate pairs are compared as written: JSON readers reject them. The expected file comes from `parity/typescript-reuse-expected.mts`.
+//! the Node analyzer read from the same files. Half surrogate pairs are compared as written: JSON readers reject them. The expected file is what that analyzer read last: a new case is a unit test.
 use std::path::Path;
 use std::process::Command;
 
@@ -72,7 +72,7 @@ fn reuse_facts_match_the_node_analyzer() {
 }
 
 #[test]
-fn files_the_engine_cannot_read_like_the_compiler_are_marked() {
+fn a_file_without_a_tree_is_marked_and_an_html_comment_is_a_comment() {
     let folder = std::env::temp_dir().join(format!("nitpicker-engine-unparsed-{}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("folder");
     let sources = [
@@ -100,49 +100,9 @@ fn files_the_engine_cannot_read_like_the_compiler_are_marked() {
         .map(|line| serde_json::from_str(line).expect("json"))
         .collect();
     let handed_back: Vec<Option<&str>> = facts.iter().map(|line| line["handBack"]["file"].as_str()).collect();
-    assert_eq!(handed_back, [Some("broken.ts"), Some("html.js"), None]);
-    assert!(
-        facts[..2]
-            .iter()
-            .all(|line| line["handBack"]["reason"] == "unparsed" && line["handBack"]["detail"].is_string())
-    );
+    assert_eq!(handed_back, [Some("broken.ts"), None, None]);
+    assert_eq!(facts[0]["handBack"]["reason"], "unparsed");
+    assert!(facts[0]["handBack"]["detail"].is_string());
+    assert_eq!(facts[1]["definitions"].as_array().map(Vec::len), Some(1));
     assert_eq!(facts[2]["definitions"].as_array().map(Vec::len), Some(1));
-}
-
-/// `--compact` says the same about each definition in another shape, so the whole form is what it is held to.
-#[test]
-fn compact_definitions_hold_what_the_whole_ones_hold() {
-    let folder = std::env::temp_dir().join(format!("nitpicker-engine-compact-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).expect("folder");
-    let source = "import { gone } from './gone';\nconst step = 2;\nexport const twice = (n: number) => gone(n * step);\n\
-                  export const odd = 'a\u{7f}b';\n";
-    std::fs::write(folder.join("a.ts"), source).expect("source");
-    let list = folder.join("list.tsv");
-    std::fs::write(&list, format!("{}\ta.ts", folder.join("a.ts").display())).expect("list");
-    let facts = |flag: &str| -> serde_json::Value {
-        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-            .args(["typescript-reuse", flag, "--files"])
-            .arg(&list)
-            .output()
-            .expect("engine runs");
-        let text = String::from_utf8_lossy(&output.stdout).into_owned();
-        serde_json::from_str(text.lines().nth(1).expect("a file")).expect("json")
-    };
-    let (whole, compact) = (facts("--without-units"), facts("--compact"));
-    let _ = std::fs::remove_dir_all(&folder);
-    let tokens = |definition: &serde_json::Value| -> serde_json::Value {
-        definition["code"].as_str().map_or_else(
-            || definition["tokens"].clone(),
-            |code| code.split('\u{7f}').collect::<Vec<_>>().into(),
-        )
-    };
-    let read = |facts: &serde_json::Value| -> Vec<serde_json::Value> {
-        let definitions = facts["definitions"].as_array().expect("definitions");
-        definitions.iter().map(tokens).collect()
-    };
-    assert_eq!(read(&compact), read(&whole));
-    let odd = &compact["definitions"][2];
-    assert_eq!((odd["name"].as_str(), odd["code"].is_null()), (Some("odd"), true));
-    let imports = serde_json::json!([{ "name": "gone", "specifier": "./gone", "imported": "gone" }]);
-    assert_eq!(compact["definitions"][1]["imports"], imports);
 }

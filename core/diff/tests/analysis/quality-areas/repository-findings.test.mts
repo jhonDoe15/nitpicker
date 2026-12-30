@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   normalizeBaselineExpansions,
   normalizeCoupling,
-  normalizeStructure,
   normalizeTestRuntime,
 } from '../../../../../languages/typescript/adapters/quality-areas/reporting/repository.mts';
 import { normalizeDeadCode } from '../../../../../languages/typescript/adapters/quality-areas/reporting/dead-code.mts';
+import { evaluateStructure } from '../../../../../shared/rules/structure.mts';
 import { compareFindings } from '../../../comparison/test-support/typed-compare.mts';
 import { fieldAt } from '../../../../../scripts/json/fields.mts';
 
@@ -245,12 +245,12 @@ describe('repository-level findings in the quality-area analyzers', () => {
     expect(identityOf('edited-declaration')).not.toBe(identityOf('declaration'));
   });
   it('enforces oversized or deeply nested changed functions', () => {
-    const findings = normalizeStructure(
+    const findings = evaluateStructure(
       {
         functions: [
           {
-            source: 'src/main/value.ts',
-            function: 'value',
+            file: 'src/main/value.ts',
+            name: 'value',
             sourceHash: 'changed-function',
             start: 1,
             end: 51,
@@ -277,12 +277,12 @@ describe('repository-level findings in the quality-area analyzers', () => {
   });
   it('keeps anonymous structure identities stable when preceding lines move', () => {
     function findingsAt(start: number) {
-      return normalizeStructure(
+      return evaluateStructure(
         {
           functions: [
             {
-              source: 'src/main/callbacks.ts',
-              function: '<anonymous>',
+              file: 'src/main/callbacks.ts',
+              name: '<anonymous>',
               sourceHash: 'unchanged-callback',
               start,
               end: start + 50,

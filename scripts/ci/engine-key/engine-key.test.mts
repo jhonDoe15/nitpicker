@@ -42,8 +42,11 @@ const EMBEDDED_BY_TESTS = [
   'languages/typescript/preset/layout/test-support/layout-cases.json',
   'shared/exceptions/engine/exception-cases.json',
   'shared/library-behaviours/fixtures/range-cases.json',
+  'shared/limits/fixtures/limit-cases.json',
   'shared/paths/glob-cases.json',
   'shared/report-output/engine/row-cases.json',
+  'shared/rules/design/fixtures/design-cases.json',
+  'shared/rules/facts/fixtures/reuse-cases.json',
 ];
 
 function copiedIntoEngineImage(): string[] {
@@ -110,7 +113,12 @@ describe('the image the engine is built in', () => {
     const copied = copiedIntoEngineImage();
     const embedded = embeddedFiles().filter((file) => !EMBEDDED_BY_TESTS.includes(file));
 
-    expect(copied).toEqual(['engine/', 'shared/library-behaviours/', 'shared/exceptions/engine/']);
+    expect(copied).toEqual([
+      'engine/',
+      'shared/library-behaviours/',
+      'shared/exceptions/engine/',
+      'shared/limits/',
+    ]);
     expect(embedded.filter((file) => !copied.some((folder) => file.startsWith(folder)))).toEqual(
       [],
     );

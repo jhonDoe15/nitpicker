@@ -24,10 +24,6 @@ const JVM_RUNTIME_EDGES_ONLY = {
   file: 'languages/java/adapters/test-runtime/test-graph.mts',
   evidence: /kind: EDGE_KINDS\.RUNTIME/u,
 };
-const TS_COMPLEXITY_IS_AN_ESLINT_RULE = {
-  file: 'languages/typescript/preset/defaults/eslint.config.mts',
-  evidence: /'nitpicker\/cognitive-complexity'/u,
-};
 const RUST_FILE_LIMITS_ONLY = {
   file: 'languages/rust/adapters/structure/rust-structure.mts',
   evidence: /const FILE_CHECKS = \['lineLength', 'folderFiles'\]/u,
@@ -115,7 +111,6 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'library-copy': LIBRARY_COPIES_NOT_READ_IN_RUST,
   },
   typescript: {
-    'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE,
     'repeated-condition': REPEATS_READ_ONLY_IN_JAVA,
     'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
     'repeated-conversion': REPEATS_READ_ONLY_IN_JAVA,
@@ -165,14 +160,13 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
     'skipped-request-validation': HANDLERS_READ_ONLY_IN_TYPESCRIPT,
     'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
-    'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE,
     'unused-prop': {
       file: 'languages/typescript/preset/unused-api/analyze.mts',
       evidence: /!layout\.javascript\s*&&\s*isReactProject/u,
     },
     'javascript-in-typescript-project': {
-      file: 'languages/typescript/preset/structure/sources/javascript-files.mts',
-      evidence: /isJavascriptPolicy/u,
+      file: 'engine/src/typescript/structure/limits/sizes.rs',
+      evidence: /policy\.is_javascript\(\)/u,
     },
   },
 };
@@ -288,8 +282,8 @@ describe('the enforcedBy column of every catalogued rule', () => {
       emittedBy('java', 'duplicate-definition'),
       found(
         'typescript',
-        'duplicate-definition',
-        'languages/typescript/preset/structure/reuse/reuse-findings.mts',
+        'component-story-missing',
+        'engine/src/typescript/structure/limits/stories/mod.rs',
       ),
     ]).toEqual([
       ['languages/java/adapters/design/design-findings.mts'],

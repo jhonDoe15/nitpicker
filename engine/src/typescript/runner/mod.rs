@@ -44,6 +44,8 @@ pub struct Request {
     live_project_root: PathBuf,
     policy: Option<PathBuf>,
     files: PathBuf,
+    /// The listing of the live project, for a runner that asks what it looks like, when that is another folder.
+    live_files: Option<PathBuf>,
     #[serde(default)]
     facts: Map<String, Value>,
 }
@@ -58,12 +60,13 @@ pub struct Project {
     pub root: PathBuf,
     /// The project the checkout was made from, which findings and settings name.
     pub live_root: PathBuf,
-    pub policy: Policy,
-    pub layout: Layout,
+    live: Option<Box<Project>>,
+    pub policy: Arc<Policy>,
+    pub layout: Arc<Layout>,
     /// Every listed file, code or not, without links and installed packages.
     pub files: Vec<String>,
     roots: HashMap<String, Option<Root>>,
-    facts: Map<String, Value>,
+    facts: Arc<Map<String, Value>>,
     texts: Known<Result<Arc<str>, String>>,
     manifests: Known<Option<Arc<Manifest>>>,
 }
@@ -87,23 +90,53 @@ impl Project {
             Some(file) => Policy::read(file)?,
             None => Policy::default(),
         };
-        let listing: Listing = read_json(&request.files)?;
+        let project = Project {
+            layout: Arc::new(Layout::resolve(&policy, &request.project_root)?),
+            root: request.project_root,
+            live_root: request.live_project_root,
+            live: None,
+            policy: Arc::new(policy),
+            files: Vec::new(),
+            roots: HashMap::new(),
+            facts: Arc::new(request.facts),
+            texts: Known::default(),
+            manifests: Known::default(),
+        };
+        let live = request
+            .live_files
+            .map(|files| project.listed(&project.live_root, &files));
+        Ok(Project {
+            live: live.transpose()?.map(Box::new),
+            ..project.listed(&project.root, &request.files)?
+        })
+    }
+
+    /// This project with the files of a listing, read from another folder.
+    fn listed(&self, root: &Path, files: &Path) -> Result<Project, String> {
+        let listing: Listing = read_json(files)?;
         let found = listing.roots.into_iter().map(|(root, listed)| {
             let code = OnceLock::new();
             (root, Some(Root { listed, code }))
         });
         let missing = listing.missing.into_iter().map(|root| (root, None));
         Ok(Project {
-            layout: Layout::resolve(&policy, &request.project_root)?,
-            root: request.project_root,
-            live_root: request.live_project_root,
-            policy,
+            root: root.to_path_buf(),
+            live_root: self.live_root.clone(),
+            live: None,
+            policy: self.policy.clone(),
+            layout: self.layout.clone(),
             files: listing.all,
             roots: found.chain(missing).collect(),
-            facts: request.facts,
+            facts: self.facts.clone(),
             texts: Known::default(),
             manifests: Known::default(),
         })
+    }
+
+    /// The live project: what it looks like decides which rules a project has, so that the two sides of a change have
+    /// the same ones.
+    pub fn live(&self) -> &Project {
+        self.live.as_deref().unwrap_or(self)
     }
 
     fn root_at(&self, root: &str) -> Option<&Root> {
@@ -120,6 +153,11 @@ impl Project {
             .map(String::as_str)
             .filter(|root| self.root_at(root).is_some())
             .collect()
+    }
+
+    /// Every listed file under a root, code or not.
+    pub fn listed_under(&self, root: &str) -> &[String] {
+        self.root_at(root).map_or(&[], |root| &root.listed)
     }
 
     fn is_code(&self, file: &str) -> bool {

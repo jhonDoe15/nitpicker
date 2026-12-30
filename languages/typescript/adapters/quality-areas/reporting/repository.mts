@@ -6,13 +6,6 @@ import {
   type CouplingOptions,
 } from '../../../preset/coupling/evaluate-coupling.mts';
 import { evaluateTestRuntime } from '../../../../../shared/rules/test-runtime/evaluate.mts';
-import { withDomainHint } from './domain-hint/domain-hint.mts';
-import { evaluateStructure } from '../../../../../shared/rules/structure.mts';
-
-const STRUCTURE_HINTS = {
-  lines:
-    'Nested functions count: move inner functions to module level, passing what they close over as one object.',
-};
 
 export function normalizeCoupling(
   report: unknown,
@@ -30,31 +23,6 @@ export function normalizeCoupling(
     analyzerName,
     options,
   );
-}
-
-export function normalizeStructure(
-  report: unknown,
-  analyzerName: string,
-  sourceRoots: readonly string[] = [],
-): Finding[] {
-  return evaluateStructure(
-    {
-      ...fieldsOf(report),
-      functions: entriesOf(report, 'functions')?.map(({ source, function: name, ...metrics }) => ({
-        file: source,
-        name,
-        numberedAmongSameSource: true,
-        ...metrics,
-      })),
-      classes: entriesOf(report, 'classes')?.map(({ source, class: name, ...metrics }) => ({
-        file: source,
-        name,
-        ...metrics,
-      })),
-    },
-    analyzerName,
-    { hints: STRUCTURE_HINTS },
-  ).map(withDomainHint(sourceRoots));
 }
 
 function entriesOf(report: unknown, key: string): Readonly<Record<string, unknown>>[] | undefined {

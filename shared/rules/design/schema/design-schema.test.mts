@@ -119,4 +119,25 @@ describe('design facts schema', () => {
       'facts.types[0].file is "src/cart.ts", which is not in facts.modules',
     );
   });
+
+  it('rejects a depth row whose file is not one of the modules', () => {
+    const depth = [
+      {
+        package: 'shop',
+        file: 'src/Other.java',
+        line: 6,
+        interfaceMembers: 6,
+        interface: 14,
+        implementation: 7,
+        bodies: 6,
+        thinBodies: 6,
+        passThroughs: 5,
+        depth: 0.5,
+        shallow: true,
+      },
+    ];
+    expect(() => validateFacts({ ...designFacts({ types: [cart] }), depth })).toThrow(
+      'facts.depth[0].file is "src/Other.java", which is not in facts.modules',
+    );
+  });
 });

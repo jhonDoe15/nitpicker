@@ -126,6 +126,7 @@ fn words_the_entry_that_would_accept_a_finding() {
         let offered = Entry {
             rule: &entry.rule,
             path: &entry.path,
+            glob: None,
             function: entry.function.as_deref(),
             name: entry.name.as_deref(),
         };

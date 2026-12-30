@@ -44,7 +44,7 @@ const scopePackages: Readonly<Record<Scope, readonly string[]>> = {
   ],
 };
 
-export const storySuffixes = ['stories', 'story'];
+const storySuffixes = ['stories', 'story'];
 export const storyGlobs = [`**/*.{${storySuffixes.join(',')}}.${codeExtensions}`];
 
 const storybookPackage = /^(?:storybook|@storybook\/.+)$/u;
@@ -85,7 +85,7 @@ const moduleType = /\btype\s*=\s*["']module["']/iu;
 const scriptSource = /\bsrc\s*=\s*["']([^"']+)["']/iu;
 const conventionalViteEntries = ['tsx', 'ts', 'jsx', 'js'].map((extension) => `main.${extension}`);
 
-export function isStorybookPackage(name: string): boolean {
+function isStorybookPackage(name: string): boolean {
   return storybookPackage.test(name);
 }
 
@@ -224,10 +224,6 @@ export function testsCleanUpAutomatically(projectRoot: string, runner: string = 
 
 export function isReactNativePackage(name: string): boolean {
   return name === 'react-native' || name === 'expo';
-}
-
-export function isScopePackage(scope: Scope, name: string): boolean {
-  return scopePackages[scope].includes(name);
 }
 
 function supportedPackageNames(projectRoot: string): string[] {

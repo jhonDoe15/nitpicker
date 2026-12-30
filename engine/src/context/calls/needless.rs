@@ -1,10 +1,10 @@
 //! `needless-parameter` (#5045): a parameter that no caller chooses. Judged only when every caller is known: it is
 //! optional and no call passes it, or every call passes one constant and the body branches on it.
 use super::{Argument, Call, Function, Parameter};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct Needless {
     pub file: String,
     pub line: usize,

@@ -18,6 +18,8 @@ static SENTENCE: LazyLock<Regex> = LazyLock::new(|| {
 pub struct Entry<'e> {
     pub rule: &'e str,
     pub path: &'e str,
+    /// A glob to offer as it is, in place of the path.
+    pub glob: Option<&'e str>,
     pub function: Option<&'e str>,
     pub name: Option<&'e str>,
 }
@@ -46,7 +48,7 @@ impl Entry<'_> {
             "If this is intended, add {{\"rule\":{},\"paths\":[{}]{}{},\"reason\":\"...\"}} to \"exceptions\" in \
              nitpicker.config.json.",
             quoted(self.rule),
-            quoted(&escape_glob(self.path)),
+            quoted(&self.glob.map_or_else(|| escape_glob(self.path), String::from)),
             optional("function", self.function.map(normalize_function_name)),
             optional("name", self.name.map(String::from)),
         )

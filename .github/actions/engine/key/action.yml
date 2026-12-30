@@ -26,6 +26,8 @@ runs:
           'engine/rust-toolchain.toml', 'engine/src/**', 'engine/stubs/**', 'engine/tests/rules/**',
           'languages/java/gradle/*.xml', 'languages/java/gradle/errorprone/*.json', 'shared/library-behaviours/**/*.json',
           'shared/exceptions/engine/*.json', 'shared/report-output/engine/*.json', 'shared/paths/glob-cases.json',
+          'shared/limits/**/*.json', 'shared/rules/facts/fixtures/reuse-cases.json',
+          'shared/rules/design/fixtures/design-cases.json',
           'languages/typescript/preset/layout/test-support/layout-cases.json') }}
         OPTIMIZATIONS: ${{ hashFiles('.github/actions/optimized-engine/action.yml') }}
         CRATES: ${{ hashFiles('.github/actions/engine/**', 'engine/Cargo.lock', 'engine/rust-toolchain.toml') }}

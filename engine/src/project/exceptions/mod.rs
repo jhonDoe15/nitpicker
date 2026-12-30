@@ -182,6 +182,7 @@ pub fn offer_exception(row: &mut Row) {
     let entry = Entry {
         rule: &row.rule,
         path: &row.path,
+        glob: None,
         function: function.as_deref(),
         name: row
             .symbol

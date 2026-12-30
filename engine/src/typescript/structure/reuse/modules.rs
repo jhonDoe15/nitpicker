@@ -1,4 +1,5 @@
 //! Imports, exports, dynamic loads and JSX tags of one file.
+use super::definitions::Definition;
 use super::references::by_code_unit;
 use crate::typescript::ParsedFile;
 use crate::typescript::strings::Halves;
@@ -10,6 +11,8 @@ use oxc_ast::ast::{
 };
 use oxc_span::GetSpan;
 use serde::Serialize;
+
+pub const DEFAULT_EXPORT: &str = "default";
 
 #[derive(Serialize, Debug, Clone)]
 pub struct NamedImport {
@@ -62,6 +65,28 @@ pub struct Exports {
     pub locals: Vec<LocalExport>,
     pub namespaces: Vec<NamespaceExport>,
     pub reexports: Vec<Reexport>,
+}
+
+impl Exports {
+    /// The names a definition is exported by, that of its own `export` first.
+    pub fn names_of(&self, definition: &Definition) -> Vec<String> {
+        let own = definition.exported.then(|| match definition.is_default {
+            true => DEFAULT_EXPORT.to_string(),
+            false => definition.name.clone(),
+        });
+        let listed = self.locals.iter().filter(|export| export.local == definition.name);
+        own.into_iter()
+            .chain(listed.map(|export| export.exported.clone()))
+            .collect()
+    }
+}
+
+/// Whether a framework calls an export by this name: the default export, or the handler of an HTTP method.
+pub fn is_entry_name(name: &str) -> bool {
+    matches!(
+        name,
+        DEFAULT_EXPORT | "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS"
+    )
 }
 
 fn export_name(halves: Halves, name: &ModuleExportName) -> String {
@@ -201,7 +226,7 @@ pub fn exports(file: &ParsedFile) -> Exports {
                 if let ExportDefaultDeclarationKind::Identifier(read) = &export.declaration {
                     defaults.push(LocalExport {
                         local: read.name.to_string(),
-                        exported: "default".to_string(),
+                        exported: DEFAULT_EXPORT.to_string(),
                     });
                 }
             }
@@ -209,7 +234,7 @@ pub fn exports(file: &ParsedFile) -> Exports {
                 if let Expression::Identifier(read) = &export.expression {
                     defaults.push(LocalExport {
                         local: read.name.to_string(),
-                        exported: "default".to_string(),
+                        exported: DEFAULT_EXPORT.to_string(),
                     });
                 }
             }

@@ -95,7 +95,7 @@ nitpicker-engine tree [--language typescript|javascript|java|rust] [--plugin-vie
     public("typescript-structure", "function and class metrics of listed TypeScript files", "\
 nitpicker-engine typescript-structure --files <list> [--out <file>]"),
     public("typescript-reuse", "definitions, imports and exports per listed file, as JSON lines", "\
-nitpicker-engine typescript-reuse --files <list> [--without-units | --compact] [--out <file>]"),
+nitpicker-engine typescript-reuse --files <list> [--out <file>]"),
     public("typescript-imports", "the modules each listed file names and the files they resolve to", "\
 nitpicker-engine typescript-imports --files <list> [--out <file>]"),
     public("typescript-import-extract", "dependency-cruiser's extraction of the listed files", "\
@@ -223,7 +223,7 @@ nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--
     internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
     internal("typescript-functions", "the functions that may be copies or repeat a branch, as JSON lines", "\
-nitpicker-engine typescript-functions --in <file> --out <file>"),
+nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>"),
     internal("typescript-renamed", "copies of files with their names and values blanked, for the copy detector", "\
 nitpicker-engine typescript-renamed --files <list> --tree <folder> [--drop-rows] [--copies <tokens>] [--out <file>]"),
     internal("typescript-convention-evidence", "what source files say about a project's conventions", "\

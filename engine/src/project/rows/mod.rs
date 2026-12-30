@@ -50,6 +50,27 @@ pub struct Anchor {
     pub move_key: Option<String>,
 }
 
+/// What a run on a change compares with the base of a finding that measures something: it fails only when the value
+/// grew. `{base}` in a text stands for the value there.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ratchet {
+    pub key: String,
+    pub value: usize,
+    pub worse_message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub worse_allowed_form: Option<String>,
+    pub held_message: String,
+    /// The key of a function by its first line, for one that got another place or name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub declaration_key: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub path_is_folder: bool,
+    /// How many files the folder of the finding holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder_files: Option<usize>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Row {
     /// The analyzer's name when the row does not say another.
@@ -74,6 +95,8 @@ pub struct Row {
     pub cause: Option<Value>,
     #[serde(rename = "allowedForm", skip_serializing_if = "Option::is_none")]
     pub allowed_form: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ratchet: Option<Ratchet>,
 }
 
 /// A number as `JSON.stringify` writes it: a whole one without a fraction.
@@ -101,6 +124,7 @@ impl Row {
             location: None,
             cause: None,
             allowed_form: None,
+            ratchet: None,
         }
     }
 
@@ -156,6 +180,11 @@ impl Row {
 
     pub fn allowed_form(mut self, form: impl Into<String>) -> Row {
         self.allowed_form = Some(form.into());
+        self
+    }
+
+    pub fn ratchet(mut self, ratchet: Ratchet) -> Row {
+        self.ratchet = Some(ratchet);
         self
     }
 

@@ -65,6 +65,9 @@ pub struct ParsedFile<'a> {
     /// The parser gave up, reported an error that leaves no usable tree, or reads the file another way than the
     /// compiler does. The Node analyzer has to read such a file.
     pub panicked: bool,
+    /// There is a tree of the file, if only one the parser recovered past an error: a check that reads what each file
+    /// defines uses it.
+    pub has_tree: bool,
     pub errors: Vec<String>,
 }
 
@@ -205,7 +208,8 @@ fn parsed_in<'a>(
         written.starts_with("<!--") || written.starts_with("-->")
     });
     let deep = deep || depth::tree_too_deep(&parsed.program);
-    let panicked = parsed.fatal_error || html_comment || deep;
+    let has_tree = !parsed.fatal_error && !deep;
+    let panicked = !has_tree || html_comment;
     let mut errors: Vec<String> = parsed.diagnostics.iter().map(ToString::to_string).collect();
     if deep {
         errors.insert(0, crate::engine::guard::TOO_DEEP.to_string());
@@ -224,6 +228,7 @@ fn parsed_in<'a>(
         tokens,
         halves: strings::Halves::of(text),
         panicked,
+        has_tree,
         errors,
     }
 }

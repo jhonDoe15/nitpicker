@@ -1,9 +1,10 @@
-//! Reads the functions of a request: from the files it names, with the caller's value for every imported name, or as
-//! the caller gives them.
+//! Reads the functions of the files of a project. An imported name stands for the module it leads to.
 use crate::near::inline::Labelled;
 use crate::near::text::mapped_surrogates;
 use crate::near::tree::{Node, RawNode, Tree, from_unit, normalized, write_json};
 use crate::near::units::Unit;
+use crate::typescript::structure::project::links::Links;
+use crate::typescript::structure::reuse::modules::imports;
 use crate::typescript::structure::reuse::units::units;
 use crate::typescript::{ParsedFile, tree, with_parsed};
 use serde::Deserialize;
@@ -12,19 +13,6 @@ use std::fmt::Write;
 use std::sync::Arc;
 
 type Names = HashMap<String, String>;
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Source {
-    File {
-        path: String,
-        display: String,
-        names: Names,
-    },
-    Unit {
-        unit: RawUnit,
-    },
-}
 
 #[derive(Deserialize)]
 struct RawUnit {
@@ -142,46 +130,43 @@ fn named(node: &Tree, names: &Names) -> Tree {
 
 fn functions_with_halves(file: &ParsedFile, display: &str, names: &Names) -> Result<Vec<Function>, String> {
     let nodes = tree::Tree::of(file.program);
+    let names = file.halves.json(serde_json::to_string(names).expect("json"));
+    let names: Names = deserialized(&mapped_surrogates(&names))?;
     let written = units(file, &nodes, display, &Names::new()).into_iter().map(|unit| {
         let line = file.halves.json(serde_json::to_string(&unit).expect("json"));
         let unit: RawUnit = deserialized(&mapped_surrogates(&line))?;
         let function = Function::from(unit);
         Ok(Function {
-            tree: named(&function.tree, names),
+            tree: named(&function.tree, &names),
             ..function
         })
     });
     written.collect()
 }
 
-fn functions_of(path: &str, display: &str, names: &Names) -> Result<Vec<Function>, String> {
-    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+fn functions_of(display: &str, links: &Links) -> Result<Vec<Function>, String> {
+    let path = links.path(display);
+    let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
     let text = String::from_utf8_lossy(&bytes);
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-    with_parsed(path, text, |file| {
-        if file.panicked {
-            return Err(file.errors.join("; "));
+    with_parsed(&path.to_string_lossy(), text, |file| {
+        if !file.has_tree {
+            return Ok(Vec::new());
         }
+        let names = links.names(&imports(file), display);
         if may_hold_halves(text) {
-            return functions_with_halves(file, display, names);
+            return functions_with_halves(file, display, &names);
         }
         let nodes = tree::Tree::of(file.program);
-        Ok(units(file, &nodes, display, names)
+        Ok(units(file, &nodes, display, &names)
             .into_iter()
             .map(Function::from)
             .collect())
     })
 }
 
-/// The functions one line of the request stands for.
-pub fn functions(line: &str) -> Result<Vec<Function>, String> {
-    match deserialized(&mapped_surrogates(line))? {
-        Source::Unit { unit } => Ok(vec![unit.into()]),
-        Source::File { path, display, names } => {
-            let read = || functions_of(&path, &display, &names);
-            let read = crate::engine::guard::file("typescript-functions", &display, read);
-            read.and_then(|read| read)
-                .map_err(|reason| format!("{display}: {reason}"))
-        }
-    }
+/// The functions of a file of the project, none for one without a syntax tree: the metrics of the same run name it.
+pub fn functions(file: &str, links: &Links) -> Result<Vec<Function>, String> {
+    let read = crate::engine::guard::file(super::COMMAND, file, || functions_of(file, links));
+    read.and_then(|read| read).map_err(|reason| format!("{file}: {reason}"))
 }

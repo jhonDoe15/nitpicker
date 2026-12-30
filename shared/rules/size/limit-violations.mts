@@ -128,7 +128,7 @@ type LimitViolations = {
 };
 
 const FIXED_BY_API = 'parameters';
-const FIXED_SIGNATURES = ['override', 'boundParameters', 'derivedQuery', 'fixedByType'];
+const FIXED_SIGNATURES = ['override', 'boundParameters', 'derivedQuery'];
 
 function signatureFixedByApi(entry: Entry): boolean {
   return FIXED_SIGNATURES.some((flag) => entry[flag] === true);
@@ -158,12 +158,6 @@ function violationOccurrence(
         `${textOf(entry.file)}\0${textOf(entry.name)}\0${metricName}\0${sourceHash}`,
       )
     : numbering.occurrence;
-}
-
-export function isOverLimit(entry: Entry): boolean {
-  return Object.entries(FUNCTION_STRUCTURE_LIMITS).some(
-    ([metricName, { limit }]) => numberOr(entry[metricName], 0) > limit,
-  );
 }
 
 function sourceHashOf(entry: Entry): string {

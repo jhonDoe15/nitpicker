@@ -1,10 +1,10 @@
 //! `unused-result` (#5046): a function that builds a value none of its callers reads. Judged only when every caller
 //! is known.
 use super::Function;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct Unused {
     pub file: String,
     pub line: usize,

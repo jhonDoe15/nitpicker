@@ -1425,7 +1425,6 @@
   "shared/reference/store.test.mts": 3,
   "shared/renamed-clones/findings.test.mts": 2,
   "shared/rules/decided/flow/loops.test.mts": 3,
-  "shared/rules/families/parallel/parallel-modules.test.mts": 4,
   "shared/rules/reuse/token-similarity.test.mts": 13,
   "shared/test-support/rules/enforced-by.test.mts": 6
 }

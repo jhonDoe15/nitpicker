@@ -2,11 +2,13 @@
 //! ones the caller still has to judge: those that may be copies, repeat a branch or compare a call with a number.
 mod read;
 
+use crate::cli::typescript::ProjectModules;
 use crate::near::inline::Helpers;
 use crate::near::search::{self, Listed, Prepared};
 use crate::near::text::compare_text;
 use crate::near::tree::Tree;
 use crate::near::{judge, kept, search::list_pairs};
+use crate::typescript::structure::project::links::Links;
 use rayon::prelude::*;
 use read::Function;
 use std::io::Write;
@@ -20,10 +22,8 @@ struct Searched {
     tree: Tree,
 }
 
-fn read_functions(input: &str) -> Vec<Function> {
-    let text = crate::cli::args::read(input);
-    let lines: Vec<&str> = text.lines().collect();
-    let read: Result<Vec<Vec<Function>>, String> = lines.par_iter().map(|line| read::functions(line)).collect();
+fn read_functions(files: &[String], links: &Links) -> Vec<Function> {
+    let read: Result<Vec<Vec<Function>>, String> = files.par_iter().map(|file| read::functions(file, links)).collect();
     let read = read.unwrap_or_else(|problem| crate::cli::fail(&format!("{COMMAND}: {problem}")));
     read.into_iter().flatten().collect()
 }
@@ -88,13 +88,12 @@ fn places(written: &[bool]) -> Vec<Option<usize>> {
         .collect()
 }
 
-/// `--in <file> --out <file>`. Each line of the input is `{path, display, names}`, a file to read with the value of
-/// each name it imports, or `{unit}`, a function the caller read. The output has a line for each kept function, in the
-/// order of the input, then one for each tree the search read of those that may be copies, with the place of its
-/// function, then the two lists of the search over those trees.
+/// Reads its arguments as `ProjectModules` does. The output has a line for each kept function, in the order of the
+/// files, then one for each tree the search read of those that may be copies, with the place of its function, then the
+/// two lists of the search over those trees.
 pub fn run(args: &[String]) {
-    let (input, out) = crate::cli::in_and_out(COMMAND, args);
-    let functions = read_functions(&input);
+    let ProjectModules { links, files, out } = ProjectModules::read(COMMAND, args);
+    let functions = read_functions(&files, &links);
     let searched = searched(&functions);
     let mut prepared: Vec<Prepared> = searched
         .par_iter()

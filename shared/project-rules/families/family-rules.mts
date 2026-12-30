@@ -5,14 +5,6 @@ export const FAMILY_RULE_IDS = {
   repeatedKeyTable: 'repeated-key-table',
 };
 
-const FAMILY_RULES: string[] = Object.values(FAMILY_RULE_IDS);
-
-const FAMILY_LISTS = ['modules', 'definitions'];
-
-export const FAMILY_RULE_LISTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  FAMILY_RULES.map((rule) => [rule, FAMILY_LISTS]),
-);
-
 const TYPESCRIPT_ONLY: LanguageColumns = {
   typescript: true,
   javascript: true,
@@ -22,10 +14,6 @@ const TYPESCRIPT_ONLY: LanguageColumns = {
   go: false,
   rust: false,
 };
-
-export const FAMILY_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = Object.fromEntries(
-  FAMILY_RULES.map((rule) => [rule, TYPESCRIPT_ONLY]),
-);
 
 const LIMITS: RuleKeys<typeof FAMILY_RULE_IDS> = {
   parallelModules:
@@ -39,6 +27,7 @@ export function familyRules(ids: RuleKeys<typeof FAMILY_RULE_IDS>): RuleEntry[] 
     id: String(Reflect.get(ids, key)),
     check: 'structure',
     limit,
+    enforcedBy: TYPESCRIPT_ONLY,
     reportOnly: true as const,
   }));
 }

@@ -1,0 +1,124 @@
+{
+  "functions": {
+    "lines": {
+      "rule": "function-lines-limit",
+      "limit": 50,
+      "found": "{name} has {value} {metric}; limit is {limit}",
+      "grew": "{name} grew from {base} to {value} lines (limit {limit}). ⟦Put new code in a new function.⟧",
+      "held": "{name}: {value} lines (limit {limit}), allowed because base was {base}; any increase fails."
+    },
+    "statements": {
+      "rule": "function-statements-limit",
+      "limit": 15,
+      "found": "{name} has {value} statements; limit is {limit}. ⟦Split by responsibility and name each part for what it checks or does.⟧",
+      "grew": "{name} grew from {base} to {value} statements (limit {limit}). ⟦Put new code in a new function.⟧",
+      "held": "{name}: {value} statements (limit {limit}), allowed because base was {base}; any increase fails."
+    },
+    "maxControlNesting": {
+      "rule": "function-control-nesting-limit",
+      "limit": 2,
+      "found": "{name} nests control flow {value} deep (limit {limit}). ⟦Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first.⟧",
+      "grew": "{name} control nesting grew from {base} to {value} levels (limit {limit}). ⟦Put the new nested code in a new function.⟧",
+      "held": "{name}: control nesting {value} (limit {limit}), allowed because base was {base}; any increase fails."
+    },
+    "parameters": {
+      "rule": "function-parameters-limit",
+      "limit": 3,
+      "found": "{name} has {value} {metric}; limit is {limit}",
+      "grew": "{name} grew from {base} to {value} parameters (limit {limit}). ⟦Group related parameters into one object instead of adding another.⟧",
+      "held": "{name}: {value} parameters (limit {limit}), allowed because base was {base}; any increase fails."
+    },
+    "complexity": {
+      "rule": "function-complexity-limit",
+      "limit": 15,
+      "found": "{name} has cyclomatic complexity {value}; limit is {limit}. ⟦Move each group of branches into a function named for the decision it makes, or replace a branch chain with a lookup.⟧",
+      "grew": "{name} complexity grew from {base} to {value} (limit {limit}). ⟦Put the new branches in a new function.⟧",
+      "held": "{name}: complexity {value} (limit {limit}), allowed because base was {base}; any increase fails."
+    }
+  },
+  "sizes": {
+    "fileLines": {
+      "rule": "file-lines-limit",
+      "limit": 300,
+      "testLimit": 500,
+      "found": "File has {value} lines (limit {limit}). ⟦Split it into files by responsibility.⟧",
+      "grew": "File grew from {base} to {value} lines (limit {limit}). ⟦Put new code in a new file.⟧",
+      "held": "File: {value} lines (limit {limit}), allowed because base was {base}; any increase fails."
+    },
+    "lineLength": {
+      "rule": "line-length-limit",
+      "limit": 120,
+      "found": "Line is {value} characters (limit {limit}). ⟦Break it up or extract a named value.⟧",
+      "grew": "Line grew from {base} to {value} characters (limit {limit}). ⟦Break it up or extract a named value.⟧",
+      "held": "Line: {value} characters (limit {limit}), allowed because base was {base}; any increase fails."
+    },
+    "folderFiles": {
+      "rule": "folder-files-limit",
+      "limit": 6,
+      "found": "Folder has {value} {kind} files directly in it (limit {limit}). ⟦Group related files into subfolders (packages in Java).⟧",
+      "grew": "Folder grew from {base} to {value} {kind} files (limit {limit}). ⟦Put the new file in a subfolder.⟧",
+      "held": "Folder: {value} {kind} files (limit {limit}), allowed because base was {base}; any increase fails."
+    },
+    "folderDepth": {
+      "rule": "folder-depth-limit",
+      "limits": {
+        "typescript": 1,
+        "java": 4,
+        "python": 4,
+        "go": 4
+      },
+      "found": "{subject} is {value} levels below {below} (limit {limit}). ⟦{advice}⟧",
+      "grew": "{subject} grew from {base} to {value} levels below {below} (limit {limit}). ⟦{advice}⟧",
+      "held": "{subject}: {value} levels below {below} (limit {limit}), allowed because base was {base}; any increase fails."
+    },
+    "classMethods": {
+      "rule": "class-methods-limit",
+      "limit": 20,
+      "found": "{name} has {value} methods (limit {limit}). ⟦Split it into classes by responsibility.⟧",
+      "grew": "{name} grew from {base} to {value} methods (limit {limit}). ⟦Put the new method in a new class.⟧",
+      "held": "{name}: {value} methods (limit {limit}), allowed because base was {base}; any increase fails."
+    },
+    "classFields": {
+      "rule": "class-fields-limit",
+      "limit": 10,
+      "found": "{name} has {value} fields (limit {limit}). ⟦Group related fields into a record or a class of their own.⟧",
+      "grew": "{name} grew from {base} to {value} fields (limit {limit}). ⟦Put the new field in a new class, or group it with related fields in a record.⟧",
+      "held": "{name}: {value} fields (limit {limit}), allowed because base was {base}; any increase fails."
+    },
+    "inheritanceDepth": {
+      "rule": "inheritance-depth-limit",
+      "limit": 3,
+      "found": "{name} extends {value} classes deep (limit {limit}). ⟦Hold the shared part as a field and delegate to it instead of extending.⟧",
+      "grew": "{name} now extends {value} classes deep, up from {base} (limit {limit}). ⟦Hold the shared part as a field and delegate to it instead of extending.⟧",
+      "held": "{name}: extends {value} classes deep (limit {limit}), allowed because base was {base}; any increase fails."
+    }
+  },
+  "wordings": {
+    "recordComponents": {
+      "found": "{name} has {value} components (limit {limit}). ⟦Group related components into nested records or data classes, or split it by responsibility.⟧",
+      "grew": "{name} grew from {base} to {value} components (limit {limit}). ⟦Put the new component in a nested record or data class, or split it by responsibility.⟧",
+      "held": "{name}: {value} components (limit {limit}), allowed because base was {base}; any increase fails."
+    },
+    "typeMethods": {
+      "found": "{name} has {value} methods (limit {limit}). ⟦Split it into types by responsibility.⟧",
+      "grew": "{name} grew from {base} to {value} methods (limit {limit}). ⟦Put the new method on a new type.⟧",
+      "held": "{name}: {value} methods (limit {limit}), allowed because base was {base}; any increase fails."
+    },
+    "structFields": {
+      "found": "{name} has {value} fields (limit {limit}). ⟦Group related fields into a struct of their own and hold it as one field.⟧",
+      "grew": "{name} grew from {base} to {value} fields (limit {limit}). ⟦Put the new field in a struct of its own, or group it with related fields there.⟧",
+      "held": "{name}: {value} fields (limit {limit}), allowed because base was {base}; any increase fails."
+    }
+  },
+  "files": {
+    "componentStory": {
+      "rule": "component-story-missing",
+      "found": "Most components in this project have a story. ⟦Add {story} for {name}.⟧",
+      "unenforced": "{name} has no story. ⟦Add {story}.⟧ Not enforced until more than half of the components have one."
+    },
+    "script": {
+      "rule": "javascript-in-typescript-project",
+      "found": "{path} is JavaScript in a TypeScript project, so its values are not type-checked. ⟦Write it as a .ts or .tsx file: {typescript}.⟧"
+    }
+  }
+}

@@ -1,5 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { importClosure, importedFiles } from '../../import-closure.mts';
 import { escapeRegExp } from '../../paths/glob.mts';
 import {
@@ -15,11 +14,8 @@ import { PROJECT_CHECK_RULE_IDS } from '../../project-rules/families/project-che
 import { STATED_RULE_IDS } from '../../project-rules/families/stated-rules.mts';
 import { byText } from '../../text-order/by-text.mts';
 import { BLOCK_COMMENT } from '../../patterns/text-patterns.mts';
+import { engineFiles, filesBelow, repositoryFile, repositoryRoot } from './source-files.mts';
 
-const repositoryRoot = path.resolve(import.meta.dirname, '../../..');
-const IGNORED_FOLDERS = new Set(['fixtures', 'test-support', '__tests__', 'e2e', '__pycache__']);
-const SOURCE_FILE = /\.(?:[cm]?js|mts|py|java|kt|kts|gradle)$/u;
-const TEST_FILE = /\.test\.(?:[cm]?js|mts)$/u;
 const KOTLIN_FILE = /kotlin/iu;
 const PYTHON_FILE = /\.py$/u;
 const STATED_TABLE = 'STATED_RULE_IDS';
@@ -40,6 +36,7 @@ const NON_EMITTING_FILES: readonly RegExp[] = [
   /^shared\/reference\/build\/checks-catalog\.mts$/u,
   /^shared\/project-rules\//u,
   /^shared\/config\.mts$/u,
+  /^shared\/limits\//u,
   /^shared\/library-behaviours\/behaviours\.json$/u,
   /^shared\/messages\//u,
   /^shared\/exceptions\//u,
@@ -61,6 +58,8 @@ const RULES_BUILT_FROM = new Map<string, string>([
     'mutantRuleId',
   ]),
   [RULE_IDS.shorterCondition, 'shorter-boolean-logic'],
+  [RULE_IDS.componentStoryMissing, 'LIMITS\\.files\\.component_story'],
+  [RULE_IDS.javascriptInTypescriptProject, 'LIMITS\\.files\\.script'],
   [PACKAGE_RULE_IDS.unusedDependency, 'unused-declared-dependency'],
   [STATED_RULE_IDS.repeatedFormat, STATED_TABLE],
   [STATED_RULE_IDS.restatedList, STATED_TABLE],
@@ -132,32 +131,6 @@ type RuleList = readonly (string | undefined)[];
 type CallSite = { readonly file: string; readonly rules: RuleList | undefined };
 type Scanned = Map<string, string[]>;
 
-function repositoryFile(relative: string): string {
-  const absolute = path.resolve(repositoryRoot, relative);
-  if (!absolute.startsWith(`${repositoryRoot}${path.sep}`)) {
-    throw new Error(`${relative} is outside the repository`);
-  }
-  return absolute;
-}
-
-function sourceFiles(directories: readonly string[]): string[] {
-  const found: string[] = [];
-  const pending = [...directories];
-  for (const directory of pending) {
-    for (const entry of readdirSync(repositoryFile(directory), { withFileTypes: true })) {
-      const relative = `${directory}/${entry.name}`;
-      if (entry.isDirectory()) {
-        if (!IGNORED_FOLDERS.has(entry.name)) {
-          pending.push(relative);
-        }
-      } else if (SOURCE_FILE.test(entry.name) && !TEST_FILE.test(entry.name)) {
-        found.push(relative);
-      }
-    }
-  }
-  return found;
-}
-
 function needlesOf(ruleId: string): RegExp {
   const keys = ID_TABLES.flatMap((table) =>
     Object.entries(table)
@@ -225,7 +198,7 @@ function emittingFiles(language: string): {
   readonly files: Map<string, string>;
   readonly callSites: CallSite[];
 } {
-  const entries = sourceFiles([...(LANGUAGE_SOURCES[language] ?? []), ...EVERY_LANGUAGE_SOURCES]);
+  const entries = filesBelow([...(LANGUAGE_SOURCES[language] ?? []), ...EVERY_LANGUAGE_SOURCES]);
   const stopAt = new Set([FACT_EVALUATOR, ...LANGUAGE_REGISTRIES]);
   const direct = importClosure(entries, repositoryRoot, { stopAt });
   const callSites = evaluatorCallSites(direct, language);
@@ -261,7 +234,7 @@ export function catalogFileOf(ruleId: string): string {
 
 function scanLanguage(language: string): Scanned {
   const { files: closure, callSites } = emittingFiles(language);
-  const files = [...closure]
+  const files = [...closure, ...engineFiles(language)]
     .filter(([file]) => !NON_EMITTING_FILES.some((pattern) => pattern.test(file)))
     .filter(([file]) => language !== 'java' || !KOTLIN_FILE.test(file))
     .map(([file, text]): [string, string] => [file, withoutComments(file, text)]);

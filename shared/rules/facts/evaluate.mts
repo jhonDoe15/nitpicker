@@ -48,7 +48,6 @@ import { wholeRule } from '../crashes/rule-crashes.mts';
 import { reuseModules, withImportRoles } from './graph/reuse-modules.mts';
 import { validateFacts } from './schema.mts';
 import { DESIGN_EVALUATORS } from '../design/design-findings.mts';
-import { FAMILY_EVALUATORS } from '../families/family-findings.mts';
 import { decidedAhead } from '../../logic/sync/ahead/decided-ahead.mts';
 import type { ReuseModule } from './typed/reuse-module-types.mts';
 import type { DecidedUnit, RuleContext } from '../decided/typed/decided-types.mts';
@@ -142,7 +141,6 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
     ),
   ...FEATURE_EVALUATORS,
   ...DESIGN_EVALUATORS,
-  ...FAMILY_EVALUATORS,
 };
 
 function missingList(facts: Facts, rules: readonly string[], language: string): string | undefined {

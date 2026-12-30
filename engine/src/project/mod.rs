@@ -1,8 +1,13 @@
 //! What every runner needs to know about a project, whatever its language.
 #![allow(dead_code, reason = "the runners that use this move here one by one")]
+pub mod design;
 pub mod exceptions;
+pub mod facts;
+pub mod features;
 pub mod glob;
 pub mod identity;
+pub mod limits;
+pub mod patterns;
 pub mod rows;
 
 use crate::typescript::js_regex::characters::is_space;
@@ -14,7 +19,7 @@ pub fn by_code_units(left: &str, right: &str) -> Ordering {
     left.encode_utf16().cmp(right.encode_utf16())
 }
 
-fn is_js_space(character: char) -> bool {
+pub fn is_js_space(character: char) -> bool {
     is_space(u32::from(character))
 }
 

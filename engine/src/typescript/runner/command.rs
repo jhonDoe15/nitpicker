@@ -2,6 +2,7 @@
 use super::{Project, Request};
 use crate::cli::{Args, fail};
 use crate::project::rows::Report;
+use crate::typescript::structure;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -9,7 +10,7 @@ use std::path::Path;
 type Runner = fn(&Project, &mut Report) -> Result<(), String>;
 
 /// The runners by the name a request gives them.
-const RUNNERS: &[(&str, Runner)] = &[];
+const RUNNERS: &[(&str, Runner)] = &[("structure", structure::check::run)];
 
 fn answer(request: &Path, out: &Path) -> Result<(), String> {
     let request = Request::read(request)?;

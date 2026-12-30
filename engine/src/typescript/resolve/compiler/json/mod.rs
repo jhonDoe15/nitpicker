@@ -1,10 +1,12 @@
-//! JSON read as the TypeScript compiler reads a config file: comments and trailing commas are fine, a syntax error
-//! is noted and the parser goes on with what it can still read, and a value it cannot convert is `Undefined`.
-mod parser;
-mod scan;
-mod skip;
+//! JSON read as the TypeScript compiler reads a config file. Strict JSON has one meaning, so serde reads it. Anything
+//! else goes to the compiler's own parser: comments and trailing commas are fine, and past a syntax error it keeps what
+//! it can still read.
+mod strict;
 #[cfg(test)]
 mod tests;
+
+pub use strict::object;
+use tsrs_tsoptions::{CompilerOptionsValue, tsconfigparsing};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Json {
@@ -75,32 +77,60 @@ pub fn insert(entries: &mut Vec<(String, Json)>, key: String, value: Json) {
     }
 }
 
-/// What the compiler's lenient read gives, whether it met a syntax error on the way, and whether the read may differ
-/// from the compiler's: past a value or member that is not JSON, the compiler's expression parser decides what is
-/// kept, and this reader only skips it.
+/// The compiler tells its parser by the name of a file that it holds JSON.
+const CONFIG_NAME: &str = "/tsconfig.json";
+
+/// What this parser says beyond a syntax error about a config that TypeScript 6 takes: single quotes, a value that is
+/// no JSON.
+const NO_JSON_VALUE: [i32; 2] = [1327, 1328];
+
+/// What the compiler keeps of a text, whether its parser met a syntax error, and whether anything in it is no JSON
+/// value, a syntax error or not.
 pub struct Read {
     pub value: Json,
     pub broken: bool,
-    pub unsure: bool,
+    has_errors: bool,
+}
+
+fn converted(value: CompilerOptionsValue) -> Json {
+    match value {
+        CompilerOptionsValue::Bool(flag) => Json::Bool(flag),
+        CompilerOptionsValue::Float(number) => Json::Number(number),
+        CompilerOptionsValue::String(text) => Json::Text(text),
+        CompilerOptionsValue::Array(items) => Json::List(items.into_iter().map(converted).collect()),
+        CompilerOptionsValue::Object(entries) => Json::Object(
+            entries
+                .iter()
+                .map(|(key, value)| (key.clone(), converted(value.clone())))
+                .collect(),
+        ),
+        CompilerOptionsValue::NilArray => Json::List(Vec::new()),
+        CompilerOptionsValue::EmptyStruct => Json::Object(Vec::new()),
+        _ => Json::Null,
+    }
 }
 
 pub fn read(text: &str) -> Read {
-    let mut parser = parser::Parser::new(text);
-    let value = parser.root();
+    if let Some(value) = object(text) {
+        return Read {
+            value,
+            broken: false,
+            has_errors: false,
+        };
+    }
+    let parsed = tsconfigparsing::new_tsconfig_source_file_from_file_path(CONFIG_NAME, Default::default(), text);
+    let (value, errors) = tsconfigparsing::parse_config_file_text_to_json(CONFIG_NAME, Default::default(), text);
     Read {
-        value,
-        broken: parser.broken,
-        unsure: parser.skipped,
+        value: converted(value),
+        broken: (parsed.source_file.diagnostics().iter()).any(|problem| !NO_JSON_VALUE.contains(&problem.code())),
+        has_errors: !errors.is_empty(),
     }
 }
 
-/// A `package.json` as the compiler reads it: strict JSON, else the lenient read when it has no syntax error.
+/// A `package.json` as the compiler reads it: one with an error counts as empty.
 pub fn package(text: &str) -> Json {
-    if text.is_empty() {
-        return Json::Object(Vec::new());
-    }
     let found = read(text);
-    if found.broken {
+    if found.has_errors {
         Json::Object(Vec::new())
     } else {
         found.value

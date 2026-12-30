@@ -1,4 +1,5 @@
 import { PRESET_IDS } from './languages/presets.mts';
+import LIMITS from './limits/limits.json' with { type: 'json' };
 import { FILE_RULE_IDS, SIZE_RULE_IDS, sizeRules } from './project-rules/size-rules.mts';
 import { UNUSED_API_RULES, UNUSED_API_RULE_IDS } from './unused-api/unused-api-policy.mts';
 import { couplingRules, entryPointRule, reuseRules } from './project-rules/reuse-rules.mts';
@@ -39,11 +40,11 @@ export {
 export { FILE_LIMIT_DEFAULTS } from './project-rules/size-rules.mts';
 
 export const RULE_IDS = {
-  functionLines: 'function-lines-limit',
-  functionStatements: 'function-statements-limit',
-  functionControlNesting: 'function-control-nesting-limit',
-  functionParameters: 'function-parameters-limit',
-  functionComplexity: 'function-complexity-limit',
+  functionLines: LIMITS.functions.lines.rule,
+  functionStatements: LIMITS.functions.statements.rule,
+  functionControlNesting: LIMITS.functions.maxControlNesting.rule,
+  functionParameters: LIMITS.functions.parameters.rule,
+  functionComplexity: LIMITS.functions.complexity.rule,
   crapScoreLimit: 'crap-score-limit',
   crapCoverageUnknown: 'crap-coverage-unknown',
   changedBranchCoverage: 'changed-branch-coverage',
@@ -78,11 +79,11 @@ export const RULE_IDS = {
 };
 
 export const FUNCTION_STRUCTURE_LIMITS = {
-  lines: { limit: 50, ruleId: RULE_IDS.functionLines },
-  statements: { limit: 15, ruleId: RULE_IDS.functionStatements },
-  maxControlNesting: { limit: 2, ruleId: RULE_IDS.functionControlNesting },
-  parameters: { limit: 3, ruleId: RULE_IDS.functionParameters },
-  complexity: { limit: 15, ruleId: RULE_IDS.functionComplexity },
+  lines: { limit: LIMITS.functions.lines.limit, ruleId: RULE_IDS.functionLines },
+  statements: { limit: LIMITS.functions.statements.limit, ruleId: RULE_IDS.functionStatements },
+  maxControlNesting: { limit: LIMITS.functions.maxControlNesting.limit, ruleId: RULE_IDS.functionControlNesting },
+  parameters: { limit: LIMITS.functions.parameters.limit, ruleId: RULE_IDS.functionParameters },
+  complexity: { limit: LIMITS.functions.complexity.limit, ruleId: RULE_IDS.functionComplexity },
 };
 
 export const FUNCTION_EXCEPTION_RULES = [

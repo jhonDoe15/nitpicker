@@ -6,10 +6,11 @@ import {
   nestedCheckout,
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
-import { uncollectedWorkspaceTestFindings } from './workspace-tests.mts';
+import { findingsOfRules } from './test-support/rule-findings.mts';
 
 const { gitCheckout } = useGitCheckouts();
 
+const RULE = 'nitpicker/no-uncollected-tests';
 const temporaryRoots: string[] = [];
 const TEST = "it('x', () => {});\n";
 
@@ -43,10 +44,7 @@ function workspace(files: Readonly<Record<string, string>>): string {
 }
 
 function findings(files: Readonly<Record<string, string>>, exceptions: unknown[] = []) {
-  return uncollectedWorkspaceTestFindings(workspace(files), {
-    analyzerName: 'structure',
-    exceptions,
-  });
+  return findingsOfRules([RULE], { projectRoot: workspace(files), policy: { exceptions } });
 }
 
 const ALLOWED_FORM =
@@ -199,7 +197,7 @@ describe('workspace packages whose tests nothing runs', () => {
       ['packages/web/generated/', 'packages/ignored/'],
     );
 
-    const found = uncollectedWorkspaceTestFindings(root, { analyzerName: 'structure' });
+    const found = findingsOfRules([RULE], { projectRoot: root });
 
     expect(found.map(({ path: file, identity }) => [file, identity])).toEqual([
       ['packages/web/package.json', 'uncollected-workspace-tests:1'],

@@ -72,6 +72,7 @@
     "core/tooling/tree-sitter/grammar/*",
     "shared/reference/rules/*.json",
     "shared/library-behaviours/*.json",
+    "shared/limits/*.json",
     "languages/**",
     "core/tooling/compilers/*.json",
     "compilers/**",

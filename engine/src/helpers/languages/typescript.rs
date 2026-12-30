@@ -6,7 +6,7 @@ use super::Listing;
 use crate::helpers::{Declared, Source, Traits, Visibility};
 use crate::stated::facts::is_generated;
 use crate::typescript::structure::reuse::definitions::{self, Declared as Top};
-use crate::typescript::structure::reuse::{Detail, Wanted, file_facts};
+use crate::typescript::structure::reuse::file_facts;
 use crate::typescript::{ParsedFile, with_parsed};
 use oxc_ast::ast::{
     BindingPattern, Class, ClassElement, Expression, FormalParameters, Function, Statement, TSAccessibility, TSType,
@@ -208,14 +208,7 @@ pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String>
         if file.panicked || !file.errors.is_empty() {
             return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
         }
-        let mut facts = file_facts(
-            file,
-            name,
-            Wanted {
-                definitions: Detail::None,
-                units: true,
-            },
-        );
+        let mut facts = file_facts(file, name);
         let mut source = Source {
             file: name.to_string(),
             text: text.to_string(),

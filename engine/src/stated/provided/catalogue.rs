@@ -146,13 +146,9 @@ fn raw_templates(function: &str) -> String {
 
 pub fn script_key(function: &str) -> Option<String> {
     let text = format!("const f = {function};\n");
-    let wanted = crate::typescript::structure::reuse::Wanted {
-        definitions: crate::typescript::structure::reuse::Detail::None,
-        units: true,
-    };
     let key = crate::typescript::with_parsed("f.ts", &text, |file| {
         let parsed = !file.panicked && file.errors.is_empty();
-        let facts = parsed.then(|| crate::typescript::structure::reuse::file_facts(file, "f.ts", wanted))?;
+        let facts = parsed.then(|| crate::typescript::structure::reuse::file_facts(file, "f.ts"))?;
         key_of_unit(&facts.near_duplicate_units)
     })?;
     Some(format!("{key} {}", raw_templates(function)))

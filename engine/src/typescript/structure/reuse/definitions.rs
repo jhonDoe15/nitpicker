@@ -1,4 +1,7 @@
 //! Top-level definitions of one file with the token texts the duplicate rules compare.
+#[cfg(test)]
+mod tests;
+
 use super::parts::Parts;
 use super::references::{Names, Span};
 use super::untyped::TypeOnly;

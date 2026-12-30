@@ -1315,7 +1315,6 @@ fn lint_parsed(
         return Some(unparsed(display, "!parse", &reason));
     }
     let semantic = built.semantic;
-    crate::typescript::resolve::take_unread();
     let has_types = !types.borrow().is_blind();
     let custom = crate::custom::typescript::targets(file.path, display, has_types);
     let present = gates::Present::of(file.text);
@@ -1364,15 +1363,6 @@ fn lint_parsed(
     }
     if let Some(reason) = context.refused.take() {
         return Some(unparsed(display, "!parse", &reason));
-    }
-    if let Some(config) =
-        crate::typescript::resolve::take_unread().filter(|unread| crate::typescript::resolve::is_config(unread))
-    {
-        return Some(unparsed(
-            display,
-            "!parse",
-            &format!("the TypeScript config does not parse: {config}"),
-        ));
     }
     for reported in &mut context.findings {
         reported.halves = halves::held(reported, file.halves);

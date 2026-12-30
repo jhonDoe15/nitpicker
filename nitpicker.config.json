@@ -139,11 +139,6 @@
       "reason": "Test support: the joined name is the hexadecimal hash of the policy, in a temporary folder made for the run."
     },
     {
-      "rule": "nitpicker/no-self-recursion",
-      "paths": ["languages/typescript/preset/structure/analyze.mts"],
-      "reason": "A callback is measured by measuring the callbacks written inside it, so the depth is bounded by how deeply the source nests them."
-    },
-    {
       "rule": "nitpicker/no-silent-catch",
       "paths": ["languages/java/builds/lint/engine/engine-lint.mts"],
       "reason": "The engine only stands in for javac. A failure is logged and undefined is returned, so javac runs the lint compile and nothing is lost."
@@ -565,8 +560,6 @@
       "rule": "nitpicker/no-unsafe-path-join",
       "paths": [
         "languages/typescript/preset/architecture/runtime-dependency-boundaries.mts",
-        "languages/typescript/preset/structure/component-stories.mts",
-        "languages/typescript/preset/structure/reuse/project-files.mts",
         "languages/typescript/preset/unused-api/analyze.mts"
       ],
       "reason": "The joined parts are files that nitpicker itself listed under the project, or parent folders of those files, passed in as parameters, so they cannot leave it (#5108)."
@@ -1014,18 +1007,14 @@
     },
     {
       "rule": "nitpicker/no-pattern-compiled-in-loop",
-      "paths": [
-        "languages/typescript/preset/eslint-config/test-honesty/stub-restores.mts",
-        "languages/typescript/preset/structure/workspace-tests.mts"
-      ],
+      "paths": ["languages/typescript/preset/eslint-config/test-honesty/stub-restores.mts"],
       "reason": "path.matchesGlob has no compiled form, and another matcher would change which files a project's glob selects."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": [
         "languages/typescript/preset/head-policy.mts",
-        "languages/typescript/preset/eslint-config/react/react-scope.mts",
-        "languages/typescript/preset/structure/project-findings.mts"
+        "languages/typescript/preset/eslint-config/react/react-scope.mts"
       ],
       "reason": "Config loaders called from presets that the analyzed tool imports, with no composition root above them; the environment is a default parameter, so callers and tests pass their own."
     },

@@ -139,15 +139,26 @@ export function engineStepOutput<Result>(
   return stepOutput(command, { environment, step, isEmpty: files.length === 0, argumentsIn }, read);
 }
 
+/** Runs a command that reads what `argumentsIn` writes into the folder it is given. */
+export function engineStepRequest<Result>(
+  command: string,
+  request: Omit<Step, 'isEmpty'>,
+  read: (out: string) => Result,
+): Result | typeof UNANSWERED | undefined {
+  return stepOutput(command, { ...request, isEmpty: false }, read);
+}
+
 export function engineStepLines<Result>(
   command: string,
   {
     lines,
     environment,
+    flags = [],
     step,
   }: {
     readonly lines: readonly unknown[];
     readonly environment: Environment;
+    readonly flags?: readonly string[];
     readonly step: NoticeStep;
   },
   read: (out: string) => Result,
@@ -155,7 +166,7 @@ export function engineStepLines<Result>(
   function argumentsIn(folder: string): string[] {
     const input = path.join(folder, 'in.jsonl');
     writeLines(input, lines, (line) => JSON.stringify(line));
-    return ['--in', input];
+    return [...flags, '--in', input];
   }
   return stepOutput(command, { environment, step, isEmpty: lines.length === 0, argumentsIn }, read);
 }

@@ -99,6 +99,7 @@ fn row(written: &Value) -> Row {
         }),
         cause: object("cause").cloned(),
         allowed_form: optional(&written["allowedForm"]),
+        ratchet: None,
     }
 }
 

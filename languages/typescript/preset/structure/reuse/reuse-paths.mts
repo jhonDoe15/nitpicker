@@ -11,7 +11,7 @@ export function nonProductionFolders(): string[] {
   return [...NON_PRODUCTION_FOLDERS];
 }
 
-export function isNonProductionFolder(file: string): boolean {
+function isNonProductionFolder(file: string): boolean {
   return file.split('/').some((segment) => NON_PRODUCTION_FOLDERS.has(segment));
 }
 

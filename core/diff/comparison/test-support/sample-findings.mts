@@ -1,7 +1,6 @@
 import { normalizeArchitectureViolations } from '../../../../languages/typescript/adapters/static-checks-runner.mts';
 import {
   normalizeCoupling,
-  normalizeStructure,
   normalizeTestRuntime,
 } from '../../../../languages/typescript/adapters/quality-areas/reporting/repository.mts';
 import { normalizeDeadCode } from '../../../../languages/typescript/adapters/quality-areas/reporting/dead-code.mts';
@@ -11,6 +10,7 @@ import {
 } from '../../../../languages/typescript/adapters/quality-areas/reporting/tests.mts';
 import { normalizeDuplicates } from '../../../../languages/typescript/preset/duplicates/normalize.mts';
 import { toEntryPointDiffFindings } from '../../../../languages/typescript/adapters/entry-points.mts';
+import { evaluateStructure } from '../../../../shared/rules/structure.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 
 const MODULE_A = 'src/main/a.ts';
@@ -46,12 +46,12 @@ export function sampleFindings(): Finding[] {
       },
       'test-runtime',
     ),
-    ...normalizeStructure(
+    ...evaluateStructure(
       {
         functions: [
           {
-            source: 'src/main/value.ts',
-            function: 'value',
+            file: 'src/main/value.ts',
+            name: 'value',
             sourceHash: 'f',
             start: 1,
             end: 51,

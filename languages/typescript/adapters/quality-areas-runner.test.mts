@@ -8,7 +8,6 @@ import {
 } from './quality-areas/runners/stryker/stryker-config.mts';
 import { openMutationChecker } from './mutation-checker/survivors/check-survivors.mts';
 import { mutationSkipFor } from './quality-areas/runners/skips/mutation-skips.mts';
-import { normalizeStructure } from './quality-areas/reporting/repository.mts';
 import { normalizeCrap } from './quality-areas/reporting/tests.mts';
 import { parseArguments } from './quality-areas/arguments.mts';
 import { runQualityAreaReport } from './quality-areas-runner.mts';
@@ -260,33 +259,6 @@ describe('coverage run in a project that configures its own reporters', () => {
   });
 });
 
-describe('structure limit messages', () => {
-  function violations(metrics: Readonly<Record<string, number>>): string[] {
-    return normalizeStructure(
-      {
-        functions: [
-          { source: 'src/a.ts', function: 'big', start: 1, end: 90, sourceHash: 'h', ...metrics },
-        ],
-      },
-      'structure',
-    )
-      .filter(({ classification }) => classification === 'enforceable')
-      .map(({ message }) => message);
-  }
-
-  it('tells the author nested functions count and where to move them', () => {
-    expect(violations({ lines: 60 })).toEqual([
-      'big has 60 lines; limit is 50. Nested functions count: move inner functions to module level, passing what they close over as one object. If this is intended, add {"rule":"function-lines-limit","paths":["src/a.ts"],"function":"big","reason":"..."} to "exceptions" in nitpicker.config.json.',
-    ]);
-  });
-
-  it('tells the author how to split a function with too many statements', () => {
-    expect(violations({ statements: 16 })).toEqual([
-      'big has 16 statements; limit is 15. Split by responsibility and name each part for what it checks or does. If this is intended, add {"rule":"function-statements-limit","paths":["src/a.ts"],"function":"big","reason":"..."} to "exceptions" in nitpicker.config.json.',
-    ]);
-  });
-});
-
 describe('numbering of functions that share a name', () => {
   function site(start: number, sourceHash: string): CrapEntry {
     return {
@@ -305,38 +277,11 @@ describe('numbering of functions that share a name', () => {
       .filter(({ classification }) => classification === 'enforceable')
       .map(({ identity }) => identity);
   }
-  function structureIdentities(starts: readonly (readonly [number, string])[]): string[] {
-    return normalizeStructure(
-      {
-        functions: starts.map(([start, hash]) => ({
-          source: 'src/a.ts',
-          function: 'handler',
-          start,
-          end: start + 1,
-          sourceHash: hash,
-          parameters: 9,
-        })),
-      },
-      'structure',
-    )
-      .filter(({ classification }) => classification === 'enforceable')
-      .map(({ identity }) => identity);
-  }
 
   it('keeps the identity of a CRAP finding when a function of the same name is added above it', () => {
     expect(identities([[20, 'b']])).toEqual(['function:handler:occurrence:1:source:b']);
     expect(
       identities([
-        [5, 'a'],
-        [20, 'b'],
-      ]),
-    ).toEqual(['function:handler:occurrence:1:source:a', 'function:handler:occurrence:1:source:b']);
-  });
-
-  it('keeps the identity of a structure finding when a function of the same name is added above it', () => {
-    expect(structureIdentities([[20, 'b']])).toEqual(['function:handler:occurrence:1:source:b']);
-    expect(
-      structureIdentities([
         [5, 'a'],
         [20, 'b'],
       ]),

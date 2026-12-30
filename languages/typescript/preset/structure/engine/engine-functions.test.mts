@@ -1,30 +1,11 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
 import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
-import { unitIdOf } from '../../../../../shared/rules/near-duplicates/unit-id.mts';
-import { readLayout } from '../../head-policy.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
-import { productionFacts, productionFunctions } from '../reuse/project-files.mts';
 import { engineFunctions, type ProjectFunctions } from './engine-functions.mts';
 
 const { projectWith } = useTemporaryProjects('nitpicker-engine-functions-');
 const hasEngine = findEngine(process.env) !== undefined;
-
-function moduleOf(specifier: string): string {
-  return specifier.startsWith('.') ? `module:${path.posix.basename(specifier)}` : specifier;
-}
-
-function functionsOf(projectRoot: string, environment: NodeJS.ProcessEnv): ProjectFunctions {
-  const facts = productionFacts(projectRoot, {
-    layout: readLayout({}),
-    moduleOf,
-    environment,
-    form: 'compact',
-  });
-  return productionFunctions(facts, { projectRoot, moduleOf, environment });
-}
 
 function totalling(name: string, { from, local }: { from: string; local: string }): string {
   return [
@@ -69,69 +50,49 @@ function pairNames(functions: ProjectFunctions): string[] {
   );
 }
 
-function identified(units: ProjectFunctions['units']) {
-  return units.map((unit) => ({ ...unit, id: unitIdOf(unit) }));
+function functionsOf(files: Readonly<Record<string, string>>): ProjectFunctions {
+  return engineFunctions(Object.keys(files), {
+    projectRoot: projectWith(files),
+    environment: process.env,
+  });
 }
 
 describe.runIf(hasEngine)('the functions the engine compares', () => {
   it('names an import by the module it resolves to, whatever its local name', () => {
-    const functions = functionsOf(projectWith(FILES), process.env);
+    const functions = functionsOf(FILES);
     const called = functions.units.map(({ name, tree }) => [
       name,
-      /module:\w+#rate/u.exec(JSON.stringify(tree))?.[0],
+      /(?:path|file):[\w/.]+#rate/u.exec(JSON.stringify(tree))?.[0],
     ]);
 
     expect(pairNames(functions)).toEqual(['total = summed', 'total = other', 'summed = other']);
     expect(called).toEqual([
-      ['total', 'module:rates#rate'],
-      ['summed', 'module:rates#rate'],
+      ['total', 'path:src/rates#rate'],
+      ['summed', 'path:src/rates#rate'],
+      ['other', 'path:src/taxes#rate'],
       ['sameEitherWay', undefined],
-      ['other', 'module:taxes#rate'],
     ]);
-  });
-
-  it('gives the functions it returns as the Node analyzer gives them', () => {
-    const root = projectWith(FILES);
-    const { units } = functionsOf(root, process.env);
-    const fromNode = withJavascriptOracle(() => functionsOf(root, process.env)).units;
-    const names = new Set(units.map(({ name }) => name));
-
-    expect([...names]).toEqual(['total', 'summed', 'sameEitherWay', 'other']);
-    expect(identified(units)).toEqual(
-      JSON.parse(JSON.stringify(fromNode.filter(({ name }) => names.has(name)))),
-    );
-  });
-
-  it('compares the functions of a file read here with those of the others', () => {
-    const root = projectWith(FILES);
-    const fromNode = withJavascriptOracle(() => functionsOf(root, process.env)).units;
-    const lines = [
-      ...fromNode.filter(({ name }) => name === 'total').map((unit) => ({ unit })),
-      {
-        path: path.join(root, 'src/b.ts'),
-        display: 'src/b.ts',
-        names: { priceOf: 'module:rates#rate' },
-      },
-    ];
-
-    expect(pairNames(engineFunctions(lines, process.env))).toEqual(['total = summed']);
   });
 
   it('reads a function with very many names', () => {
     const elements = Array.from({ length: 150_000 }, () => 'h').join(', ');
-    const root = projectWith({
+    const functions = functionsOf({
       'src/wide.ts': `import { h } from './b';\nexport function wide(a: number) {\n  return a > 1 ? [${elements}] : [${elements}];\n}\n`,
     });
 
-    expect(functionsOf(root, process.env).units.map(({ name }) => name)).toEqual(['wide']);
+    expect(functions.units.map(({ name }) => name)).toEqual(['wide']);
   });
 });
 
 describe('the functions without the engine', () => {
   it('says that the checks did not run', async () => {
-    const lines = [{ path: '/nowhere/a.ts', display: 'a.ts', names: {} }];
     const { value, runNotes } = await withEngineNotices(() =>
-      Promise.resolve(engineFunctions(lines, { NITPICKER_ENGINE: 'off' })),
+      Promise.resolve(
+        engineFunctions(['a.ts'], {
+          projectRoot: '/nowhere',
+          environment: { NITPICKER_ENGINE: 'off' },
+        }),
+      ),
     );
 
     expect([value, runNotes.map(({ message }) => message.split(':')[0])]).toEqual([

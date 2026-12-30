@@ -3,13 +3,16 @@
 mod builtin;
 mod compiler;
 mod named;
+mod settings;
 pub(crate) mod side;
 
 pub use builtin::is_builtin;
-pub use side::{is_config, note_unread, recorded, side_parsed_in, take_unread, with_named_parsed, with_side_parsed};
+pub use side::{note_unread, recorded, side_parsed_in, take_unread, with_named_parsed, with_side_parsed};
 
 use compiler::config::{self, Options};
-use compiler::json::Json;
+pub use compiler::json::{Json, object as json_object};
+pub use compiler::paths::normalize as normalized;
+pub use settings::{mapped_paths, strict_null_checks};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -31,56 +34,19 @@ struct Project {
     answers: Mutex<HashMap<(PathBuf, String), Option<(PathBuf, bool)>>>,
 }
 
+/// What a module name stands for, as `resolveModuleSpecifier` in `preset/modules/module-resolution.mts` says it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Resolution {
+    File(PathBuf),
+    /// A package, with its source when that is in this repository.
+    Package(Option<PathBuf>),
+    /// A module Node.js builds in, or a name that leads nowhere.
+    Unknown,
+}
+
 pub struct Modules {
     nearest: Mutex<HashMap<PathBuf, Arc<Project>>>,
     sources: Mutex<HashMap<PathBuf, Option<Arc<Vec<String>>>>>,
-}
-
-/// The `paths` of a config that takes nothing from another file, as absolute paths in the order JavaScript gives the
-/// keys, or `None` when the config may read otherwise than the compiler reads it.
-pub fn mapped_paths(config: &Path) -> Option<Vec<(String, Vec<String>)>> {
-    let options = config::configured(&compiler::paths::slashes(&config.to_string_lossy()));
-    if options.unsure.is_some() {
-        return None;
-    }
-    let Some(mapping) = options.paths else {
-        return Some(Vec::new());
-    };
-    let base = options.base_url.or(options.paths_base_path)?;
-    let absolute = |target: &str| compiler::paths::absolute(target, &base);
-    let targets = |key: &str| match mapping.get(key) {
-        Some(Json::List(items)) => items.iter().map(|item| item.text().map(absolute)).collect(),
-        _ => None,
-    };
-    mapping
-        .keys()
-        .into_iter()
-        .map(|key| Some((key.to_string(), targets(key)?)))
-        .collect()
-}
-
-/// The configs a build may follow instead of the `tsconfig.json` beside them.
-const BUILD_CONFIGS: [&str; 2] = ["tsconfig.app.json", "tsconfig.build.json"];
-
-/// Whether the nearest `tsconfig.json` of a file, up to `root`, turns strict null checks on.
-pub fn strict_null_checks(file: &Path, root: &Path) -> Option<bool> {
-    let mut beside = Vec::new();
-    let mut folders = file.ancestors().skip(1).take_while(|folder| folder.starts_with(root));
-    let config = folders.find_map(|folder| {
-        beside.extend(
-            BUILD_CONFIGS
-                .iter()
-                .map(|name| folder.join(name))
-                .filter(|config| config.exists()),
-        );
-        Some(folder.join(CONFIG_NAMES[0])).filter(|config| config.exists())
-    })?;
-    let said = |config: &Path| compiler::strictness::null_checks(&compiler::paths::slashes(&config.to_string_lossy()));
-    let own = said(&config)?;
-    beside
-        .iter()
-        .all(|one| said(one).is_none_or(|other| other == own))
-        .then_some(own)
 }
 
 /// How far `Modules::reaches` follows imports.
@@ -142,12 +108,6 @@ impl Project {
         found
     }
 
-    /// `resolveModuleSpecifier` decides from the written name whether it may name a project file at all.
-    fn may_be_file(&self, specifier: &str) -> bool {
-        let local = specifier.starts_with('.') || Path::new(specifier).is_absolute();
-        local || self.options.base_url.is_some() || self.is_pattern(specifier)
-    }
-
     fn is_pattern(&self, specifier: &str) -> bool {
         self.options
             .paths
@@ -175,19 +135,6 @@ impl Modules {
         })
     }
 
-    /// The nearest project, unless its config may read otherwise than the compiler reads it: then the file being
-    /// linted is not checked.
-    fn usable(&self, directory: &Path) -> Option<Arc<Project>> {
-        let project = self.nearest(directory);
-        match &project.options.unsure {
-            Some(config) => {
-                note_unread(Path::new(config));
-                None
-            }
-            None => Some(project),
-        }
-    }
-
     fn nearest(&self, directory: &Path) -> Arc<Project> {
         if let Some(known) = self.nearest.lock().expect("lock").get(directory) {
             return known.clone();
@@ -210,47 +157,56 @@ impl Modules {
         found
     }
 
+    /// What `specifier` stands for when written in `containing`.
+    pub fn resolution(&self, specifier: &str, containing: &Path) -> Resolution {
+        let Some(directory) = containing.parent() else {
+            return Resolution::Unknown;
+        };
+        let project = self.nearest(directory);
+        let is_own = specifier.starts_with('.') || Path::new(specifier).is_absolute() || project.is_pattern(specifier);
+        if is_own || project.options.base_url.is_some() {
+            let found = project
+                .resolved(specifier, containing)
+                .filter(|(_, external)| !external);
+            if let Some((file, _)) = found {
+                return Resolution::File(file);
+            }
+        }
+        if is_own || !is_package_specifier(specifier) {
+            return Resolution::Unknown;
+        }
+        let source = project.resolved(specifier, containing).map(|(file, _)| file);
+        Resolution::Package(source.filter(|file| !is_installed(file) && !is_declaration(file)))
+    }
+
     /// The project file `specifier` stands for when written in `containing`: a file of the project, or the source of
     /// a package that lives in the same repository. Installed packages and declaration files of packages are none.
     pub fn followed(&self, specifier: &str, containing: &Path) -> Option<PathBuf> {
-        if let Some(found) = self.project_file(specifier, containing) {
-            return Some(found);
+        match self.resolution(specifier, containing) {
+            Resolution::File(file) => Some(file),
+            Resolution::Package(source) => source,
+            Resolution::Unknown => None,
         }
-        let project = self.usable(containing.parent()?)?;
-        let local = specifier.starts_with('.') || Path::new(specifier).is_absolute();
-        if local || project.is_pattern(specifier) || !is_package_specifier(specifier) {
-            return None;
-        }
-        let (found, _) = project.resolved(specifier, containing)?;
-        (!is_installed(&found) && !is_declaration(&found)).then_some(found)
     }
 
-    /// Whether the compiler keeps an import of `file` that nothing uses. A config it may read otherwise says nothing.
+    /// Whether the compiler keeps an import of `file` that nothing uses.
     pub fn keeps_unused_imports(&self, file: &Path) -> bool {
         let project = file.parent().map(|directory| self.nearest(directory));
-        project.is_some_and(|project| project.options.unsure.is_none() && project.options.keeps_unused_imports)
+        project.is_some_and(|project| project.options.keeps_unused_imports)
     }
 
-    /// Whether `resolveModuleSpecifier` calls `specifier` a package whose source is not in this repository.
+    /// Whether `specifier` names a package whose source is not in this repository.
     pub fn names_library(&self, specifier: &str, containing: &Path) -> bool {
-        let Some(project) = containing.parent().and_then(|directory| self.usable(directory)) else {
-            return false;
-        };
-        let local = specifier.starts_with('.') || Path::new(specifier).is_absolute() || project.is_pattern(specifier);
-        !local && is_package_specifier(specifier) && self.followed(specifier, containing).is_none()
+        matches!(self.resolution(specifier, containing), Resolution::Package(None))
     }
 
-    /// What `resolveModuleSpecifier` calls a file: what the compiler resolves for a name that is relative, matches a
-    /// `paths` pattern or may go through `baseUrl`, unless the compiler calls it an external library.
+    /// The file a name that is relative, matches a `paths` pattern or goes through `baseUrl` stands for, unless the
+    /// compiler calls it an external library.
     pub fn project_file(&self, specifier: &str, containing: &Path) -> Option<PathBuf> {
-        let project = self.usable(containing.parent()?)?;
-        if !project.may_be_file(specifier) {
-            return None;
+        match self.resolution(specifier, containing) {
+            Resolution::File(file) => Some(file),
+            _ => None,
         }
-        project
-            .resolved(specifier, containing)
-            .filter(|(_, external)| !external)
-            .map(|(file, _)| file)
     }
 
     /// Every module the file names, anywhere in it and in source order: imports, re-exports, `require` and `import()`.

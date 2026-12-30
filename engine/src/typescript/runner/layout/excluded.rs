@@ -5,7 +5,7 @@ use super::unique;
 use crate::project::glob::{escape_js, js_source};
 use crate::typescript::runner::policy::LayoutOptions;
 
-const OUTPUT_FOLDERS: [&str; 6] = ["dist", "build", "generated", "coverage", "reports/quality", "target"];
+pub const OUTPUT_FOLDERS: [&str; 6] = ["dist", "build", "generated", "coverage", "reports/quality", "target"];
 const NODE_MODULES: &str = "**/node_modules/**";
 const PROJECT_ROOT_FILES: [&str; 11] = [
     "**/.*/**",

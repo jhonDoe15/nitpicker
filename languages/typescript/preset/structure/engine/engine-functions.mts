@@ -13,14 +13,6 @@ import type { UnitFact } from '../reuse/near-duplicates/typed/tree-types.mts';
 
 type ProjectUnit = Omit<UnitFact, 'id'>;
 
-export type FunctionSource =
-  | {
-      readonly path: string;
-      readonly display: string;
-      readonly names: Readonly<Record<string, string>>;
-    }
-  | { readonly unit: ProjectUnit };
-
 export type ProjectFunctions = {
   readonly units: readonly ProjectUnit[];
   readonly nearDuplicates?: SearchedSets;
@@ -46,10 +38,11 @@ function isList(line: Line): line is SearchedList {
 }
 
 export function engineFunctions(
-  lines: readonly FunctionSource[],
-  environment: Environment,
+  files: readonly string[],
+  { projectRoot, environment }: { readonly projectRoot: string; readonly environment: Environment },
 ): ProjectFunctions {
-  const request = { lines, environment, step: FUNCTIONS_STEP };
+  const flags = ['--project', projectRoot];
+  const request = { lines: files, environment, flags, step: FUNCTIONS_STEP };
   const kept = engineStepLines('typescript-functions', request, (out) => [
     ...readEngineLinesSync(out, parseLine),
   ]);

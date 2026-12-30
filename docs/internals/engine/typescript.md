@@ -42,10 +42,9 @@ rule of the call. Settings are shared strings (`Setting`), because thousands of 
 
 ## Functions that may be copies (`engine/src/typescript/functions/`)
 
-`nitpicker-engine typescript-functions --in <file> --out <file>` reads the functions of a project and searches them for
-near duplicates in one process. Each input line is a file with the value of every name it imports
-(`{"path", "display", "names": {"local": "module#name"}}`) or a function that Node read itself (`{"unit": {...}}`).
-The output holds only what Node still judges, as JSON lines: a `{"unit"}` for each kept function in input order, then a
+`nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>` reads the functions of a project and
+searches them for near duplicates in one process. Each input line is a file, its path in the project as a JSON string.
+A name the file imports stands for the module it leads to (`Links::names`, see below). The output holds only what Node still judges, as JSON lines: a `{"unit"}` for each kept function in input order, then a
 line for each tree the search read of them (`of` is the place of its function, `variant` marks the tree with the code
 of its helpers in place of their calls), then the two lists of the search, whose pairs name places in `members`.
 
@@ -63,17 +62,64 @@ of its helpers in place of their calls), then the two lists of the search, whose
 - A file whose strings may hold half of a surrogate pair is read through JSON first, so that its texts compare as
   JavaScript compares them.
 
-## Definitions without what nobody compares (`engine/src/typescript/structure/reuse/compact.rs`)
+## Rules over all modules of a project (`engine/src/typescript/structure/project/`)
 
-`typescript-reuse --compact` writes the definitions for a run without a baseline. Only `sibling-copy-edit` reads the text
-and the untyped tokens of a definition, and it needs a baseline, so with one Node asks for the whole form.
+The `structure` runner of `typescript-runner` reads every production file once and judges what needs all of them: copies,
+colliding names, edits of one of two copies, modules that repeat parts, another feature's persistence, and in a project
+with React components of a library and icons. The limits of the next section run beside it. The structure check calls it
+(`preset/structure/structure-findings.mts`) and adds the rules whose code is still in TypeScript.
 
-- `code` is the tokens joined by U+007F, `tokens` the plain list when a token holds that character or there is none.
-- `digest` stands for the text and for each name the definition reads from its own file with the hash of what declares
-  it. `imports` are the names the file imports: Node adds the module each one leads to. Two definitions are the same
-  when the hash of both is.
-- `reuse/syntax/read-definitions.mts` reads both forms, and definitions Node parsed itself, into one shape. The digest
-  is the same text in both languages, so files the engine hands back still match the others.
+- A file without a syntax tree is left out: the limits of the same runner name it as `unparsed-file`. A file whose tree
+  the parser recovered past an error is read.
+- `files.rs` says which files count as production code and which package each one belongs to: the nearest folder with a
+  `package.json`, else its source root.
+- `links.rs` says where a module name leads: a file of the project, a package (with its source when that is in the
+  repository) or neither, as `resolveModuleSpecifier` does for Node (`Modules::resolution`). A file is one of the project
+  when it is below the project folder, the real folder behind it, or the checkout that `node_modules` is linked from.
+- `definition.rs` makes the key of a definition: a digest of its text and of each name it reads, with the hash of what
+  declares it for a name of its own file, with the module and the name there for an imported one. Two definitions with
+  one key are the same.
+- `persistence.rs` lists the database packages and the names that define an entity.
+- The request fact `baseline` is `null` without a comparison, else the checkout to compare with (`root`) and the files
+  that moved since (`moved`). Only then are the text and the untyped tokens of a definition kept, which only
+  `sibling-copy-edit` reads. A baseline file with the same text is not parsed, and one without a function that has a
+  copy is not read.
+
+## Limits of a project (`engine/src/typescript/structure/limits/`)
+
+The rules that need no other language stand here: which functions and classes a file has, which class one of another
+module extends, how deep a feature's folders are, scripts in a TypeScript project, components without a story and packages
+whose tests nothing runs. `engine/src/project/limits/` compares the values with the limits and words the findings, for
+every language that moves to the engine.
+
+- The numbers and texts are in `shared/limits/limits.json`, and what tells generated code in
+  `shared/limits/generator-texts.json`. The analyzers written in TypeScript read the same files.
+- Until those languages move, `shared/rules/` judges the same limits in TypeScript.
+  `shared/limits/fixtures/limit-cases.json` holds cases both have to answer alike.
+- What a pull request's own files must not decide comes from `Project::live()`, the live project: whether it is a
+  TypeScript project, and whether most of its components have a story.
+
+## The project rules for every language (`engine/src/project/facts/`)
+
+`copies.rs` (`duplicate-definition`), `collisions.rs` (`exported-name-collision`) and `siblings.rs`
+(`sibling-copy-edit`) know no language. They read modules, imports and definitions as
+[the shared facts](../shared/facts.md) describe them, and what differs between languages is an argument.
+
+- `similarity.rs` counts the fewest tokens to remove and add between two lists (Myers). A pair and a run may only do so
+  much work, counted in steps and not in time, so a result does not depend on the machine.
+- `unique` gives each finding once and in the order of `localeCompare`, which findings are listed in.
+
+## Rules over the definitions of all modules (`engine/src/typescript/structure/families/`)
+
+`parallel-modules` and `repeated-key-table` compare the definitions of every production file.
+
+- A default export and the handler of an HTTP method are entries, under whichever name they are exported.
+- `parallel.rs` buckets the definitions by name (`words.rs`, `buckets.rs`), compares the bodies in a bucket
+  (`bodies.rs`) and joins what matches (`groups.rs`). The limits are described under Module families in
+  [the shared facts](../shared/facts.md).
+- `key_tables.rs` reads the tables of a constant from its tokens. A key called `constructor` or `toString` is a key like
+  any other. The TypeScript version looked tokens up in an object, found the inherited member and took such a name for
+  a bracket.
 
 ## Blanked files that cannot hold a copy (`engine/src/typescript/renamed/copies.rs`)
 
