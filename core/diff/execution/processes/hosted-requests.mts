@@ -1,5 +1,4 @@
-import { writeSync } from 'node:fs';
-import { type FileHandle, open } from 'node:fs/promises';
+import { closeSync, openSync, writeSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
@@ -25,7 +24,7 @@ type HostedRun = (
 ) => Promise<number>;
 
 type TaskOutput = {
-  readonly files: FileHandle[];
+  readonly files: number[];
   readonly restores: (() => void)[];
 };
 
@@ -133,24 +132,22 @@ async function hostedRunOf(script: string): Promise<HostedRun> {
     Number(await Reflect.apply(run, undefined, [args, output, environment]));
 }
 
-async function openTaskOutput(
-  request: HostedRequest,
-  output: TaskOutput,
-  host: HostProcess,
-): Promise<TaskSinks> {
-  const stdout = await open(request.stdoutFile, 'a');
+function openTaskOutput(request: HostedRequest, output: TaskOutput, host: HostProcess): TaskSinks {
+  const stdout = openSync(request.stdoutFile, 'a');
   output.files.push(stdout);
-  const stderr = await open(request.stderrFile, 'a');
+  const stderr = openSync(request.stderrFile, 'a');
   output.files.push(stderr);
-  output.restores.push(redirected(host.stdout, stdout.fd), redirected(host.stderr, stderr.fd));
-  return { stdout: sinkOf(stdout.fd), stderr: sinkOf(stderr.fd) };
+  output.restores.push(redirected(host.stdout, stdout), redirected(host.stderr, stderr));
+  return { stdout: sinkOf(stdout), stderr: sinkOf(stderr) };
 }
 
-async function closeTaskOutput({ files, restores }: TaskOutput, host: HostProcess): Promise<void> {
+function closeTaskOutput({ files, restores }: TaskOutput, host: HostProcess): void {
   for (const restore of restores) {
     restore();
   }
-  await Promise.all(files.map((file) => file.close()));
+  for (const file of files) {
+    closeSync(file);
+  }
   host.exitCode = undefined;
 }
 
@@ -159,14 +156,14 @@ async function runRequest(request: HostedRequest, host: AnalyzerHost): Promise<n
   try {
     replaceEnvironment(host.process.env, request.env);
     host.process.chdir(request.cwd);
-    const sinks = await openTaskOutput(request, output, host.process);
+    const sinks = openTaskOutput(request, output, host.process);
     const run = await hostedRunOf(request.script);
     return await run(request.args, sinks, host.process.env);
   } catch (error) {
-    reportFailure(output.files[1]?.fd ?? host.stderrDescriptor, error);
+    reportFailure(output.files[1] ?? host.stderrDescriptor, error);
     return 1;
   } finally {
-    await closeTaskOutput(output, host.process);
+    closeTaskOutput(output, host.process);
   }
 }
 
