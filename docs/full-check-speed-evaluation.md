@@ -52,6 +52,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Let oxfmt settle scripts and give Prettier only what may differ                                              | Prettier files 111 to 46                                                                                       |
 | Correct the memory estimates that decide which checks may overlap                                            | checks run side by side instead of one after another                                                           |
 | Start the lint engine before its questions are known                                                         | it opens the project while the plan is still being made                                                        |
+| Let git write the checkout with four workers                                                                 | full run 42.3 to 40.7 s on 4 cores, four runs each, no earlier checkout, same findings                         |
 
 ## What did not work or was dropped
 
@@ -67,6 +68,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Port Prettier's YAML and remaining JSON handling                   | Not worth it for about 1.2 CPU s                                                                                                                           |
 | Update jscpd from 5.0.16 to 5.5.0 while linking it                 | Ruled out. It changes findings, here from 3 to 21. The crates of 5.0.16 are linked instead                                                                 |
 | Link oxlint 1.88 into the engine                                   | Dropped. Saves about 0.1 CPU s per call for about 90 more crates and 15 MB. Version 1.98 also loses 26 and adds 102 of about 15,700 findings on other code |
+| Put the checkout into `/dev/shm`                                   | Dropped. 40.8 s against 40.7 s with four workers on disk, about 300 MB more memory and some 600 lines                                                      |
 
 ## What rounds five to seven showed
 
@@ -92,7 +94,6 @@ Three branches hold work that is not in this one. None is proven.
 | Branch                                     | What it holds                                                                                                              | What is missing                                                                                                                                         |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `experiment/open-one-typescript-program`   | the lint's type checkers share one program; design, cost split and memory plan for one process that loads the project once | never built into the whole engine, no findings compared. Also a formatter change that must be checked on real templates, because it could hide findings |
-| `experiment/open-copy-in-memory`           | the copy of the repository in memory instead of on disk                                                                    | a real run that ends in memory, a real kill, two runs at once, small containers                                                                         |
 | `experiment/open-coding-standards-in-lint` | coding standards judged in the lint's engine call                                                                          | the engine half was never compiled                                                                                                                      |
 
 ## Ideas not started
