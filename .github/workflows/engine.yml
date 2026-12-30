@@ -23,6 +23,8 @@ on:
       - 'shared/report-output/engine/**'
       - 'shared/paths/glob-cases.json'
       - 'shared/limits/**'
+      - 'shared/unused-api/**'
+      - 'languages/python/rules/environment/roots.py'
       - 'languages/typescript/preset/layout/test-support/layout-cases.json'
       - 'shared/near-duplicates/**'
       - 'shared/rules/near-duplicates/**'

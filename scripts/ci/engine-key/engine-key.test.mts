@@ -39,6 +39,7 @@ const EMBEDDED_BY_TESTS = [
   'languages/java/gradle/errorprone/checks.json',
   'languages/java/gradle/errorprone/engine-checks.json',
   'languages/java/gradle/pmd-main-ruleset.xml',
+  'languages/python/rules/environment/roots.py',
   'languages/typescript/preset/layout/test-support/layout-cases.json',
   'shared/exceptions/engine/exception-cases.json',
   'shared/library-behaviours/fixtures/range-cases.json',
@@ -118,6 +119,7 @@ describe('the image the engine is built in', () => {
       'shared/library-behaviours/',
       'shared/exceptions/engine/',
       'shared/limits/',
+      'shared/unused-api/',
     ]);
     expect(embedded.filter((file) => !copied.some((folder) => file.startsWith(folder)))).toEqual(
       [],

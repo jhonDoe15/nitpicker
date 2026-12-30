@@ -25,7 +25,10 @@ const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label: 
       'repeated hook logic, repeated blocks, conflicting defaults and unread settings',
     'the check for restated formats, lists and schemas, libraries, hook logic, repeated blocks, defaults and unread settings',
   ],
+  ['duplicates', 'The check for copied code', 'jscpd'],
 ];
+const COMPARED_STEPS = ENGINE_STEPS.toSorted(([left], [right]) => left.localeCompare(right));
+const SNAPSHOT_STEPS = ENGINE_STEPS.filter(([tool]) => tool !== NEEDS_BASE);
 
 type Note = { readonly tool: string; readonly message: string };
 
@@ -91,7 +94,7 @@ export function sarifRunNotes(notes: RunNotes): string {
 }
 
 export function consoleRunNotes(notes: RunNotes, compared = true): string {
-  const unchecked = ENGINE_STEPS.filter(([tool]) => compared || tool !== NEEDS_BASE).map(
+  const unchecked = (compared ? COMPARED_STEPS : SNAPSHOT_STEPS).map(
     ([, name]) => `${name.charAt(0).toLowerCase()}${name.slice(1)}`,
   );
   return notes === NO_NOTES ? '' : `Not checked: ${unchecked.join('; ')}, because ${ENGINE_OFF}.\n`;
