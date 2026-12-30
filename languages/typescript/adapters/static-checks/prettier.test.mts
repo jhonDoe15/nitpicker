@@ -91,6 +91,21 @@ describe('a Prettier check that runs one file at a time', () => {
   });
 });
 
+describe('a Prettier check under followed conventions', () => {
+  it('reports what Prettier would change under them, settled files or not', async () => {
+    usePolicy({ conventions: { 'prettier.quotes': 'double' } });
+
+    const findings = await runPrettier(
+      options({
+        'src/double.ts': 'export const a = "a";\n',
+        'src/single.ts': "export const a = 'a';\n",
+      }),
+    );
+
+    expect(findings.map((finding) => finding.path)).toEqual(['src/single.ts']);
+  });
+});
+
 describe('the findings of one formatted file', () => {
   const checked = { tool: 'prettier-format', relativePath: 'a.ts' };
 

@@ -3,7 +3,7 @@ import { check, type Options } from 'prettier';
 import { describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
-import { unsettledFiles } from './unsettled-files.mts';
+import { settledFiles, unsettledFiles } from './unsettled-files.mts';
 
 const project = scratchTrees('nitpicker-prettier-prefilter-');
 const CONFIG = 'prettier.json';
@@ -103,5 +103,27 @@ describe('the files left to Prettier', () => {
     ['a file name reads as an option', { '-a.ts': FORMATTED }, POLICY],
   ])('are not known when %s', (_name, files, config) => {
     expect(unsettled(files, config)).toBeUndefined();
+  });
+});
+
+describe('the files settled under their own options', () => {
+  it('are judged each by the options it has', () => {
+    const files = { 'a.ts': 'const a = "a";\n', 'b.ts': 'const b = "b";\n', 'c.ts': FORMATTED };
+    const optioned = (file: string, options: Options) => ({
+      file,
+      prettierConfig: JSON.stringify(options),
+    });
+
+    const settled = settledFiles({
+      projectRoot: project(files),
+      environment: process.env,
+      files: [
+        optioned('a.ts', { singleQuote: false }),
+        optioned('b.ts', OPTIONS),
+        optioned('c.ts', { ...OPTIONS, plugins: [] }),
+      ],
+    });
+
+    expect([...(settled ?? [])]).toEqual(['a.ts']);
   });
 });
