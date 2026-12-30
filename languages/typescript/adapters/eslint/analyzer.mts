@@ -2,7 +2,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 
+import { CODING_STANDARDS } from '../../preset/checks/constants.mts';
 import { CARRIED_VARIABLE } from '../../preset/eslint-config/production/carried-variable.mts';
+import { STANDARDS_OPTION } from './carried/standards/beside-lint.mts';
 
 const runnerPath = checkoutModulePath(
   path.join(fileURLToPath(new URL('../', import.meta.url)), 'eslint-runner.mjs'),
@@ -33,6 +35,7 @@ type EslintInvocationRoots = {
   readonly toolRoot: string;
   readonly liveProjectRoot: string | undefined;
   readonly carried?: readonly string[] | undefined;
+  readonly carriedArguments?: Readonly<Record<string, readonly string[]>> | undefined;
 };
 
 type EslintInvocation = { command: string; args: string[]; cwd: string; launch: 'hosted' };
@@ -49,6 +52,7 @@ function invocationOf(
 ): EslintInvocation {
   const { name, configRelativePath, patterns, policyFiles = [], environment = {} } = settings;
   const { projectRoot, policyRoot, toolRoot, liveProjectRoot, carried = [] } = roots;
+  const standards = roots.carriedArguments?.[CODING_STANDARDS];
   const carriedEnvironment = carried.length === 0 ? {} : { [CARRIED_VARIABLE]: carried.join(',') };
   const args = [
     runnerPath,
@@ -66,6 +70,7 @@ function invocationOf(
     ...environmentArguments({ ...environment, ...carriedEnvironment }),
     ...patterns.flatMap((pattern) => ['--pattern', pattern]),
     ...policyFiles.flatMap((policyFile) => ['--policy-file', policyFile]),
+    ...(standards === undefined ? [] : [STANDARDS_OPTION, JSON.stringify(standards)]),
   ];
   return { command: process.execPath, args, cwd: toolRoot, launch: 'hosted' };
 }

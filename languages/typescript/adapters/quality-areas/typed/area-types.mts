@@ -1,3 +1,4 @@
+import type { BesideLint } from '../../eslint/carried/standards/beside-lint.mts';
 import type { Finding } from '../../static-checks/shared.mts';
 
 export type QualityAreaOptions = {
@@ -18,6 +19,8 @@ export type QualityAreaOptions = {
   readonly keepCoverageReport?: string | undefined;
   readonly preparedTestResults?: string | undefined;
   readonly preparedBaseTestResults?: string | undefined;
+  /** The lint that runs this check beside its own work. */
+  readonly beside?: BesideLint | undefined;
   readonly environment: Readonly<Record<string, string | undefined>>;
 };
 

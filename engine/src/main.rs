@@ -93,7 +93,7 @@ fn run(command: &str, rest: &[String]) {
         "skipped-month" => typescript::skipped_month::run(rest),
         "payment-amount-from-request" => typescript::payment_amounts::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),
-        "settled-scripts" => typescript::settled::run(rest),
+        "settled-files" => typescript::settled::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
         "test-rules" => custom::examples::test_rules(rest),
