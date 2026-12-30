@@ -1,8 +1,8 @@
 //! Which pairs of the search are copies. The caller judges a kept pair itself and may still find that it is none, but a
 //! dropped pair is never a copy.
-mod align;
+pub(crate) mod align;
 mod logic;
-mod meaning;
+pub(crate) mod meaning;
 mod place;
 mod runs;
 #[cfg(test)]

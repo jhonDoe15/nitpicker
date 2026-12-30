@@ -21,8 +21,9 @@ use loads::{Helpers, completed, handed_on, has_open_load, loads, through_alias};
 use paths::module::Module;
 use paths::text::Text;
 use rayon::prelude::*;
+use rustc_hash::FxHashSet;
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use wanted::{Mentions, Outline, Words};
@@ -142,11 +143,11 @@ impl<'p> Project<'p> {
         placed: impl Fn(&Path, Text) -> Vec<Text> + Sync,
         mut keep: impl FnMut(&Path, Text),
     ) {
-        let mut seen: HashSet<(PathBuf, Text)> = HashSet::new();
+        let mut seen: FxHashSet<(PathBuf, Text)> = FxHashSet::default();
         let mut found = first;
         let mut callers = Callers::default();
         for _ in 0..=rounds {
-            let mut helpers = Helpers::new();
+            let mut helpers = Helpers::default();
             for (file, text) in found {
                 if !seen.insert((file.clone(), text.clone())) {
                     continue;

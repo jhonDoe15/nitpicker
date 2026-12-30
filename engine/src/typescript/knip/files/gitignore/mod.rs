@@ -7,7 +7,7 @@ use super::paths::{dirname, join, relative};
 mod convert;
 mod reader;
 
-use crate::typescript::knip::picomatch::{Matcher, Options, Set, js_trim};
+use crate::typescript::knip::picomatch::{Globs, Options, Set, js_trim};
 use std::collections::HashSet;
 
 pub const GLOBAL_IGNORES: [&str; 2] = ["**/node_modules", ".git/!(hooks)"];
@@ -56,8 +56,8 @@ pub(super) struct Reader<'a> {
     pub(super) unignores: Ordered,
     pub(super) per_dir: Vec<(String, Ordered, Ordered)>,
     pub(super) seen_files: HashSet<String>,
-    pub(super) compiled_ignores: Vec<Matcher>,
-    pub(super) compiled_unignores: Vec<Matcher>,
+    pub(super) compiled_ignores: Globs,
+    pub(super) compiled_unignores: Globs,
 }
 
 impl Gitignores {
@@ -70,8 +70,8 @@ impl Gitignores {
             unignores: Ordered::default(),
             per_dir: Vec::new(),
             seen_files: HashSet::new(),
-            compiled_ignores: Vec::new(),
-            compiled_unignores: Vec::new(),
+            compiled_ignores: Globs::default(),
+            compiled_unignores: Globs::default(),
         };
         for pattern in GLOBAL_IGNORES {
             reader.ignores.add(pattern);
