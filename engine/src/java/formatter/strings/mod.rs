@@ -22,8 +22,8 @@ fn is_string(input: &Input, node: &Node) -> bool {
     matches!(node.kind, NodeKind::Literal) && input.text[node.start..].starts_with('"')
 }
 
-/// Whether a place is in a label of a case whose body is one block. palantir-java-format lays out only what changed, which
-/// then ends within the line of the block.
+/// Whether a place is in a label of a case whose body is one block. palantir-java-format lays out only what changed,
+/// which then ends within the line of the block.
 fn is_label_of_block(node: &Node, place: usize) -> bool {
     let NodeKind::Switch(_, cases) = &node.kind else {
         return false;

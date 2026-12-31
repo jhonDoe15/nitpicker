@@ -193,8 +193,8 @@ impl<'t> Input<'t> {
         tokens
     }
 
-    /// Whether the original writes what follows the last token as it writes other places: it adds a line before a comment
-    /// behind a last `};`, and palantir-java-format loses count of its lines there when they hold a tab.
+    /// Whether the original writes what follows the last token as it writes other places: it adds a line before a
+    /// comment behind a last `};`, and palantir-java-format loses count of its lines there when they hold a tab.
     pub fn is_plain_end(&self, is_palantir: bool) -> bool {
         let last = self.tokens.iter().rev().filter(|token| self.of(token.tok) != "");
         let last: Vec<usize> = last.map(|token| token.tok).take(2).collect();

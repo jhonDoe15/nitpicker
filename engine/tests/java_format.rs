@@ -1,8 +1,9 @@
 //! `java-format` against google-java-format 1.35.0 and palantir-java-format 2.90.0. The files of `expected/java-format`
 //! are what the original's `--replace` writes for `fixtures/java-format/cases`: google-java-format in its own style,
 //! with `--aosp`, and with `--skip-javadoc-formatting --skip-reflowing-long-strings` (`plain`), and
-//! palantir-java-format with `--palantir`, and with `--skip-reflowing-long-strings` as well (`palantir-plain`). The files
-//! of `fixtures/java-format/left` are for the original to judge, and so are those of `left-palantir` with `--palantir`.
+//! palantir-java-format with `--palantir`, and with `--skip-reflowing-long-strings` as well (`palantir-plain`). The
+//! files of `fixtures/java-format/left` are for the original to judge, and so are those of `left-palantir` with
+//! `--palantir`.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
