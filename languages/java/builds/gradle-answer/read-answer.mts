@@ -38,6 +38,8 @@ type AnsweredTests = {
   }[];
   readonly archunit: string[];
   readonly includes?: string | undefined;
+  readonly results?: string[] | undefined;
+  readonly since?: number | undefined;
 };
 type MutationFacts = {
   readonly tests: string[];
@@ -145,6 +147,8 @@ function testsOf(value: unknown): AnsweredTests | undefined {
     })),
     archunit: textsOf(fieldOf(value, 'archunit')),
     includes: optionalText(fieldOf(value, 'includes')),
+    results: textsOf(fieldOf(value, 'results') ?? []),
+    since: Number(fieldOf(value, 'since') ?? 0),
   };
 }
 

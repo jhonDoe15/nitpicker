@@ -3,6 +3,7 @@ def request = new groovy.json.JsonSlurper()
 apply(from: new File(buildscript.sourceFile.parentFile, '../tests/test-setup.gradle'))
 def testSetup = gradle.ext.nitpickerTestSetup
 def analysisRoot = gradle.startParameter.currentDir.toPath().toAbsolutePath().normalize()
+def started = System.currentTimeMillis() - 1000
 
 gradle.ext.nitpickerAffected = [argument: gradle.startParameter.projectProperties['nitpicker.changedFiles'], task: 'nitpickerAnswer',
     analysisRoot: gradle.startParameter.currentDir, javaModules: [], notAffected: [] as Set, reportBase: null]
@@ -43,6 +44,18 @@ def holdsFailures = { Test task ->
     }
 }
 
+def reportedByCoverage = { Project project ->
+    def report = project.tasks.findByName('jacocoTestReport')
+    def seen = new LinkedHashSet<Task>()
+    def pending = report == null ? ([]) : [report]
+    while (!pending.isEmpty()) {
+        def task = pending.remove(0)
+        task.taskDependencies.getDependencies(task).findAll { it.project == project && seen.add(it) }
+            .each { pending << it }
+    }
+    seen.findAll { it instanceof Test && followed(it) }
+}
+
 def launcherJars = { Project project, List<String> runtime ->
     def names = runtime.collect { new File(it).name }
     def engineJar = names.find { it ==~ /junit-platform-engine-.+\.jar/ }
@@ -75,6 +88,10 @@ gradle.ext.nitpickerAnsweredTests = { Project project ->
     }
     [
         includes: includes.join(','),
+        since   : started,
+        results : project.tasks.withType(Test).findAll(followed).collect {
+            it.reports.junitXml.outputLocation.get().asFile.absolutePath
+        },
         tasks   : ran.collect { task ->
             def destination = task.extensions.findByType(org.gradle.testing.jacoco.plugins.JacocoTaskExtension)
                 ?.destinationFile
@@ -169,6 +186,7 @@ allprojects { project ->
             }
             tasks.named('nitpickerAnswer') {
                 dependsOn { runsFollowed(project) }
+                dependsOn { runsFollowed(project).isEmpty() ? ([]) : reportedByCoverage(project) }
                 dependsOn { checked(project).collect { tasks.named(archunitName(it)) } }
             }
         }

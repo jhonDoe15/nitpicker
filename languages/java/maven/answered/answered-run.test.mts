@@ -104,6 +104,7 @@ describe('a Gradle project checked by the own runner', () => {
       sets: [...SETS, { name: 'jmh', sources: [], processorOutput: null, ran: false }],
       tests: {
         includes: '**/*ArchTest.class',
+        results: [path.join(root, 'results')],
         tasks: [{ name: 'test', results: path.join(root, 'results'), execution: null }],
         archunit: [path.join(root, 'archunit')],
       },

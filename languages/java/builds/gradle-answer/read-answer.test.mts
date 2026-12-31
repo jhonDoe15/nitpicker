@@ -85,6 +85,8 @@ it('reads what the tests of a full run left, and which module the change leaves 
     unaffected: true,
     tests: {
       includes: '**/*Arch.class',
+      results: ['/r'],
+      since: 5,
       tasks: [{ ...task, mutation }, task],
       archunit: ['/arch'],
     },
@@ -96,6 +98,8 @@ it('reads what the tests of a full run left, and which module the change leaves 
     'unaffected',
     {
       includes: '**/*Arch.class',
+      results: ['/r'],
+      since: 5,
       tasks: [
         { ...task, mutation },
         { ...task, mutation: undefined },

@@ -38,6 +38,10 @@ export type MutationRun = {
   readonly launcher: readonly string[];
   readonly java?: string | undefined;
 };
+export type FailureReports = {
+  readonly folders: readonly string[];
+  readonly since: number;
+};
 /** What Gradle answered about a module, which a Maven module reads from its POM instead. */
 export type AnsweredParts = {
   /** The checked folder, from which the reports of an answered module name its files. */
@@ -68,6 +72,7 @@ export type MavenModule = ModuleLayout &
     readonly surefireReports: string;
     readonly failsafeReports: string;
     readonly testReportFolders?: readonly (readonly [string, string])[] | undefined;
+    readonly failureReports?: FailureReports | undefined;
     readonly runsFailsafe: boolean;
     readonly testJvmArgs: string[];
     readonly integrationTestJvmArgs: string[];

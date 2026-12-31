@@ -7,8 +7,10 @@ import { classEntries } from '../builds/class-file/class-file.mts';
 import { failedCaseEntries, freshReports } from '../builds/test-failures.mts';
 import { type JavaSpawn } from '../adapters/typed/java-values.mts';
 import { type ToolClasspaths, resolvedTool } from './typed/kotlin-types.mts';
+import type { FailureReports } from './typed/maven-values.mts';
 
 type ReportModule = {
+  readonly failureReports?: FailureReports | undefined;
   readonly surefireReports: string;
   readonly failsafeReports: string;
   readonly testReportFolders?: readonly (readonly [string, string])[] | undefined;
@@ -86,6 +88,13 @@ function freshTestReports(module: ReportModule, since: number): string[] {
   return testReportDirectories(module).flatMap(([, directory]) => freshReports(directory, since));
 }
 
+function countedReports(module: ReportModule, reports: readonly string[]): readonly string[] {
+  const named = module.failureReports;
+  return named === undefined
+    ? reports
+    : named.folders.flatMap((folder) => freshReports(folder, named.since)).toSorted();
+}
+
 function copyArchunitReports(
   reports: readonly string[],
   reportDir: string,
@@ -142,7 +151,7 @@ export function collectTestResults({
 }): TestOutcome {
   const reports = freshTestReports(module, since);
   copyArchunitReports(reports, reportDir, isArchunit);
-  const failures = reports
+  const failures = countedReports(module, reports)
     .filter((report) => !isArchunit(suiteNameOf(report)))
     .flatMap((report) => failedCaseEntries(report, { retriesPass }));
   requireArchunitRun(module, reports, isArchunit);

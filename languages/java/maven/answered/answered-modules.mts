@@ -7,7 +7,12 @@ import type {
 import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import type { JavaEnvironment } from '../../adapters/typed/java-values.mts';
 import type { AnalyzedModule } from '../typed/maven-build-types.mts';
-import type { AnsweredParts, MavenModule, ResolvedClasspaths } from '../typed/maven-values.mts';
+import type {
+  AnsweredParts,
+  FailureReports,
+  MavenModule,
+  ResolvedClasspaths,
+} from '../typed/maven-values.mts';
 
 type Answered = {
   readonly projectRoot: string;
@@ -37,6 +42,10 @@ function reportFolders({ tests }: AnsweredModule): [string, string][] {
     ...(tests?.tasks ?? []).map(({ name, results }): [string, string] => [name, results]),
     ...(tests?.archunit ?? []).map((folder): [string, string] => ['archunit', folder]),
   ].toSorted((left, right) => left[1].localeCompare(right[1]));
+}
+
+function failureReports({ tests }: AnsweredModule): FailureReports {
+  return { folders: tests?.results ?? [], since: tests?.since ?? 0 };
 }
 
 function answeredParts(
@@ -85,6 +94,7 @@ function describeModule(
     surefireReports: path.join(buildDirectory, 'test-results/test'),
     failsafeReports: path.join(buildDirectory, 'test-results/integrationTest'),
     testReportFolders: reportFolders(answer),
+    failureReports: failureReports(answer),
     runsFailsafe: false,
     testJvmArgs: [],
     integrationTestJvmArgs: [],

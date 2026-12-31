@@ -13,7 +13,8 @@ const failing =
   '<testcase name="t" classname="demo.ATest"><failure message="no">no</failure></testcase>';
 
 function answered(root: string) {
-  const tests = { tasks: [{ name: 'test', results: path.join(root, 'results') }], archunit: [] };
+  const results = path.join(root, 'results');
+  const tests = { results: [results], tasks: [{ name: 'test', results }], archunit: [] };
   const fields = answeredModuleFields(root, { name: 'app', sets: [{ name: 'main' }], tests });
   const [app] = answeredModules({ projectRoot: root, modules: [moduleOf(fields)], others: [] }, {});
   if (app === undefined) {
