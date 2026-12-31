@@ -11,6 +11,7 @@ use super::nodes::position;
 use super::returns::referenced;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::children;
+use crate::java::helpers::constructor_call;
 use crate::java::types::annotation_values::Kept;
 use crate::java::types::expr::Call;
 use crate::java::types::index::simple_name;
@@ -201,13 +202,10 @@ fn named(context: &Context, node: Node) -> bool {
     }
 }
 
-/// The body of a constructor that starts without `this(...)` or `super(...)`, where javac adds `super()`.
+/// The body of a constructor that has no `this(...)` or `super(...)`, where javac adds `super()`.
 fn implicit_super(node: Node) -> Option<Node> {
     let body = node.child_by_field_name("body")?;
-    let first = children(body)
-        .into_iter()
-        .find(|part| part.is_named() && !part.kind().ends_with("comment"));
-    if first.is_some_and(|part| part.kind() == "explicit_constructor_invocation") {
+    if constructor_call(body).is_some() {
         return None;
     }
     let class = crate::engine::source::parent(crate::engine::source::parent(node)?)?;

@@ -23,6 +23,7 @@ const NAMING: &[&str] = &[
     "record_pattern_component",
     "switch_label",
     "import_declaration",
+    "module_import_declaration",
     "package_declaration",
     "module_declaration",
     "requires_module_directive",

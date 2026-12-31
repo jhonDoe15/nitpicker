@@ -96,14 +96,19 @@ pub fn body_children(class: Node) -> Vec<Node> {
     found
 }
 
-/// Whether the first statement of a constructor is `this(…)`.
-pub fn calls_this_first(constructor: Node) -> bool {
-    let first = constructor.child_by_field_name("body").and_then(|body| {
-        named_children(body)
-            .into_iter()
-            .find(|part| !part.kind().ends_with("comment"))
-    });
-    first.is_some_and(is_this_call)
+/// The `this(…)` or `super(…)` of a constructor body. Java 25 lets statements precede it.
+pub fn constructor_call(body: Node) -> Option<Node> {
+    named_children(body)
+        .into_iter()
+        .find(|part| part.kind() == "explicit_constructor_invocation")
+}
+
+/// Whether a constructor hands over to another one of its class.
+pub fn calls_this(constructor: Node) -> bool {
+    constructor
+        .child_by_field_name("body")
+        .and_then(constructor_call)
+        .is_some_and(is_this_call)
 }
 
 /// `this(…)`: a constructor that hands over to another one of its class.

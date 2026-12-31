@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fileFindings } from '../../../languages/java/adapters/suppressions/java-suppressions.mts';
+import { fileFindings } from '../../../languages/java/adapters/suppressions/test-support/file-findings.mts';
 import { fieldAt } from '../../../scripts/json/fields.mts';
 import { isBannedSuppression } from '../../../languages/java/adapters/kotlin/rules/kotlin-rules.mts';
 import { toTree } from '../tree.mts';

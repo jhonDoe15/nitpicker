@@ -81,6 +81,9 @@ describe('the design facts from the engine', () => {
     expect(rules()).toEqual(['protocol-contract']);
     writeFileSync(path.join(root, 'src/main/java/Broken.java'), 'class {\n');
     expect(rules()).toEqual([DESIGN_FACTS_FAILURE_RULE]);
+    expect(
+      designFindings({ projectRoot: root, listModules: () => SINGLE, policy })[0]?.message,
+    ).toContain('protocol-contract was skipped, as it needs every file');
   });
 
   it.each([

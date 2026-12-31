@@ -236,7 +236,8 @@ fn whole_type(node: Node) -> bool {
         | "method_reference"
         | "annotation"
         | "marker_annotation"
-        | "import_declaration" => false,
+        | "import_declaration"
+        | "module_import_declaration" => false,
         // `x instanceof List` is not checked; the pattern `x instanceof List l` is.
         "instanceof_expression" => {
             holder.child_by_field_name("right") != Some(node) || holder.child_by_field_name("name").is_some()

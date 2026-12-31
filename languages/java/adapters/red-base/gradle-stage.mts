@@ -10,6 +10,8 @@ import {
 } from '../gradle-wrapper/diagnostics/environment-failure.mts';
 import { shortRunEnvironment } from '../../maven/parallel/slots/tool-slots.mts';
 import { memoryAdvice } from '../gradle-wrapper/memory/gradle-memory.mts';
+import { leanRerun } from '../gradle-wrapper/memory/lean-rerun.mts';
+import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
 import { type FailedToolRecord } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
 import { usesConfigRetries } from '../../../../shared/conventions/tool-precedence.mts';
 import { failingTestsOf } from '../gradle-reports/failing-tests.mts';
@@ -35,7 +37,37 @@ type StageRun = Omit<StageCheck, 'command'> & {
   readonly gradle: string | undefined;
   readonly spawn: GradleOptions['spawn'];
   readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
+  readonly warn?: { readonly write: (text: string) => unknown } | undefined;
 };
+type Attempt = {
+  readonly args: readonly string[];
+  readonly environment: StageRun['environment'];
+};
+type AttemptContext = Pick<StageRun, 'projectRoot' | 'gradle' | 'policy' | 'budget' | 'spawn'>;
+
+function attempt(
+  run: Attempt,
+  { projectRoot, gradle, policy, budget, spawn }: AttemptContext,
+): { command: string; result: GradleResult } {
+  const target = gradleTarget({
+    projectRoot,
+    configured: gradle,
+    args: run.args,
+    environment: run.environment,
+  });
+  const command = textOf(fieldOf(target, 'command'));
+  const buildEnvironment =
+    policy?.quick === true && run.environment !== undefined
+      ? shortRunEnvironment(run.environment, 'JAVA_TOOL_OPTIONS')
+      : run.environment;
+  const options = { projectRoot, budget, spawn, environment: buildEnvironment };
+  const result = runGradle(
+    command,
+    textsOf(fieldOf(target, 'args')),
+    gradleOptions(fieldOf(target, 'shell'), options),
+  );
+  return { command, result };
+}
 const RATE_LIMIT_ADVICE =
   'A package repository rate-limited the build (HTTP 429), so this is not a problem in the project: rerun later.';
 
@@ -134,28 +166,28 @@ export function runGradleStage({
   spawn,
   environment,
   failedTools,
+  warn = { write: () => undefined },
 }: StageRun): void {
-  const target = gradleTarget({
+  const context = {
     projectRoot,
-    configured: gradle,
-    args: textsOf(args),
-    environment,
-  });
-  const command = textOf(fieldOf(target, 'command'));
-  const buildEnvironment =
-    policy?.quick === true && environment !== undefined
-      ? shortRunEnvironment(environment, 'JAVA_TOOL_OPTIONS')
-      : environment;
-  const result = runGradle(
-    command,
-    textsOf(fieldOf(target, 'args')),
-    gradleOptions(fieldOf(target, 'shell'), {
-      projectRoot,
-      budget,
-      spawn,
-      environment: buildEnvironment,
-    }),
-  );
+    gradle,
+    budget,
+    spawn,
+    ...(policy === undefined ? {} : { policy }),
+  };
+  const first = { args: textsOf(args), environment };
+  let { command, result } = attempt(first, context);
+  const lean =
+    result.status === 0
+      ? undefined
+      : leanRerun(
+          { args: first.args, environment: environment ?? runnerEnvironment() },
+          outputOf(result),
+          warn,
+        );
+  if (lean !== undefined) {
+    ({ command, result } = attempt(lean, context));
+  }
   assertGradleSucceeded(result, projectRoot, {
     reportBase,
     since,
