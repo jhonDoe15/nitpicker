@@ -123,6 +123,14 @@ describe('readDocCommentFindings', () => {
     );
   });
 
+  it('reads in Node a file the engine did not answer', () => {
+    const request = { projectRoot: project(FILES), manifest: MANIFEST, kotlin: false };
+
+    expect(rows(readDocCommentFindings({ ...request, read: () => new Map() }))).toEqual(
+      rows(readDocCommentFindings(request)),
+    );
+  });
+
   it('says how to fix it and how to lift it', () => {
     const projectRoot = project(FILES);
     const finding = findingsOf(
