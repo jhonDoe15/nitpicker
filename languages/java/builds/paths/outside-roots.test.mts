@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { leftDetectorNotes } from '../spotbugs/left/left-detectors.mts';
 import { isInOutsideRoot, javaRunNotes, outsideRootNotes } from './outside-roots.mts';
 
 const made: string[] = [];
@@ -71,8 +72,9 @@ describe('javaRunNotes', () => {
     writeFileSync(path.join(reportRoot, 'spotbugs-engine.sarif'), '{}');
     const module = { dir: '', reportRoot, project: ':', manifest: {} };
 
-    const notes = javaRunNotes([module], reportRoot).map(({ message }) => message);
+    const notes = javaRunNotes([module], reportRoot, {});
 
-    expect(notes.join('\n')).toContain('SpotBugs detectors that did not run: ');
+    expect(notes).toStrictEqual(leftDetectorNotes([reportRoot], {}));
+    expect(notes).toHaveLength(1);
   });
 });

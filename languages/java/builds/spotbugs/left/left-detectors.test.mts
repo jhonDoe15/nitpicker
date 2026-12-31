@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { detectorsLeft } from '../detectors/spotbugs-plan.mts';
 import { ON_ENGINE } from '../spotbugs-patterns.mts';
 import { leftDetectorNotes } from './left-detectors.mts';
-import { SPOTBUGS_ENGINE_LEFT_OUT, SPOTBUGS_ENGINE_SARIF } from './spotbugs-engine-notice.mts';
+import {
+  SPOTBUGS_ENGINE_LEFT_OUT,
+  SPOTBUGS_ENGINE_SARIF,
+} from '../results/spotbugs-engine-notice.mts';
 
 function reportRoot({ onEngine }: { readonly onEngine: boolean }): string {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-left-detectors-'));
@@ -15,18 +18,17 @@ function reportRoot({ onEngine }: { readonly onEngine: boolean }): string {
   return root;
 }
 
+const COUNT = String(detectorsLeft(ON_ENGINE, {}).length);
+const FIRST = `SpotBugs detectors that did not run: ${COUNT}. The engine does not have them in full yet, and SpotBugs itself no longer starts. `;
+const LAST = 'Set NITPICKER_SPOTBUGS_JVM=1 to run them.';
+
 describe('leftDetectorNotes', () => {
   it('says once how many detectors did not run when the engine ran in place of SpotBugs', () => {
     const roots = [reportRoot({ onEngine: true }), reportRoot({ onEngine: true })];
 
     const notes = leftDetectorNotes(roots, {});
 
-    expect(notes).toHaveLength(1);
-    expect(notes[0]?.tool).toBe('spotbugs');
-    expect(notes[0]?.message).toContain(
-      `did not run: ${String(detectorsLeft(ON_ENGINE, {}).length)}.`,
-    );
-    expect(notes[0]?.message).toContain('NITPICKER_SPOTBUGS_JVM=1');
+    expect(notes).toStrictEqual([{ tool: 'spotbugs', message: `${FIRST}${LAST}` }]);
   });
 
   it('says how many more patterns the engine leaves out of modules with Lombok', () => {
@@ -36,8 +38,15 @@ describe('leftDetectorNotes', () => {
       return root;
     });
 
-    expect(leftDetectorNotes(roots, {})[0]?.message).toContain('Lombok up to 64 more patterns');
-    expect(leftDetectorNotes(roots.slice(0, 1), {})[0]?.message).not.toContain('Lombok');
+    expect(leftDetectorNotes(roots, {})).toStrictEqual([
+      {
+        tool: 'spotbugs',
+        message: `${FIRST}In modules that use Lombok up to 64 more patterns did not run, because the engine does not see all the code Lombok writes. ${LAST}`,
+      },
+    ]);
+    expect(leftDetectorNotes(roots.slice(0, 1), {})).toStrictEqual([
+      { tool: 'spotbugs', message: `${FIRST}${LAST}` },
+    ]);
   });
 
   it('says nothing when no module ran its SpotBugs patterns on the engine', () => {

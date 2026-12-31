@@ -4,7 +4,10 @@ import type { EngineEnvironment } from '../../../../../shared/engine/engine-run.
 import type { RunNote } from '../../../../../shared/values/findings.mts';
 import { detectorsLeft, keepsSpotbugsJvm } from '../detectors/spotbugs-plan.mts';
 import { ON_ENGINE } from '../spotbugs-patterns.mts';
-import { SPOTBUGS_ENGINE_LEFT_OUT, SPOTBUGS_ENGINE_SARIF } from './spotbugs-engine-notice.mts';
+import {
+  SPOTBUGS_ENGINE_LEFT_OUT,
+  SPOTBUGS_ENGINE_SARIF,
+} from '../results/spotbugs-engine-notice.mts';
 
 const RUN_THEM = 'Set NITPICKER_SPOTBUGS_JVM=1 to run them.';
 
@@ -25,13 +28,11 @@ export function leftDetectorNotes(
   environment: EngineEnvironment,
 ): RunNote[] {
   const count = detectorsLeft(ON_ENGINE, environment).length;
-  const onEngine = reportRoots.filter((root) =>
-    existsSync(path.join(root, SPOTBUGS_ENGINE_SARIF)),
-  );
+  const onEngine = reportRoots.filter((root) => existsSync(path.join(root, SPOTBUGS_ENGINE_SARIF)));
   if (count === 0 || onEngine.length === 0 || keepsSpotbugsJvm(environment)) {
     return [];
   }
-  const leftOut = Math.max(...onEngine.map(leftOutIn));
+  const leftOut = onEngine.reduce((most, root) => Math.max(most, leftOutIn(root)), 0);
   return [
     {
       tool: 'spotbugs',
