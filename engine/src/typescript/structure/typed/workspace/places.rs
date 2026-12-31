@@ -3,7 +3,7 @@ use crate::project::glob::Globs;
 use crate::typescript::resolve::normalized;
 use crate::typescript::runner::Project;
 use crate::typescript::sibling_files::text::{Pattern, relative};
-use crate::typescript::sibling_files::walk::{Listing, Walk, is_package_report_folder};
+use crate::typescript::sibling_files::walk::{INSTALLED, Listing, Walk, is_package_report_folder};
 use serde::Deserialize;
 use std::collections::HashSet;
 
@@ -94,7 +94,7 @@ impl<'p> Places<'p> {
         let Some(top) = &self.repository.root else {
             let listing = Listing {
                 submodules: &self.repository.submodules,
-                is_skipped: &|absolute, _| is_skipped(absolute),
+                is_skipped: &|absolute, name| name == INSTALLED || is_skipped(absolute),
             };
             let files = listing.files(folder, |_| true)?;
             return Ok((files.iter())

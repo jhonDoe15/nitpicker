@@ -13,16 +13,13 @@ type Wrapper =
   | TSESTree.TSSatisfiesExpression
   | TSESTree.TSTypeAssertion
   | TSESTree.TSInstantiationExpression
-  | TSESTree.ChainExpression
-  | TSESTree.AwaitExpression;
+  | TSESTree.ChainExpression;
 
 export const TYPE_ASSERTIONS = [
   AST_NODE_TYPES.TSAsExpression,
   AST_NODE_TYPES.TSSatisfiesExpression,
   AST_NODE_TYPES.TSTypeAssertion,
 ];
-const ASSERTION_WRAPPERS = [...TYPE_ASSERTIONS, AST_NODE_TYPES.TSNonNullExpression];
-export const TYPE_WRAPPERS = [...ASSERTION_WRAPPERS, AST_NODE_TYPES.ChainExpression];
 
 function isWrapper(node: TSESTree.Node): node is Wrapper {
   return (
@@ -31,8 +28,7 @@ function isWrapper(node: TSESTree.Node): node is Wrapper {
     node.type === AST_NODE_TYPES.TSSatisfiesExpression ||
     node.type === AST_NODE_TYPES.TSTypeAssertion ||
     node.type === AST_NODE_TYPES.TSInstantiationExpression ||
-    node.type === AST_NODE_TYPES.ChainExpression ||
-    node.type === AST_NODE_TYPES.AwaitExpression
+    node.type === AST_NODE_TYPES.ChainExpression
   );
 }
 
@@ -46,7 +42,7 @@ function wrappedExpression(
   if (!kinds.includes(node.type)) {
     return undefined;
   }
-  return node.type === AST_NODE_TYPES.AwaitExpression ? node.argument : node.expression;
+  return node.expression;
 }
 
 export function unwrapOf(node: TSESTree.Node, kinds: readonly AST_NODE_TYPES[]): TSESTree.Node;

@@ -65,6 +65,22 @@ describe('coverage on a Jest project', () => {
     });
   });
 
+  it('runs on a ts-jest project whose files of types Jest leaves out of its report', async () => {
+    const root = projects.project({
+      'package.json': { name: 'p', private: true, scripts: { test: 'jest' } },
+      'jest.config.json': { preset: 'ts-jest', testEnvironment: 'node' },
+      'tsconfig.json': TSCONFIG,
+      'src/main/pick.ts': PICK_SOURCE,
+      'src/main/types.ts': 'export type Flag = boolean;\n',
+      'test/pick.test.ts': `import { pick } from '../src/main/pick';\n${SAYS_YES}`,
+    });
+
+    const findings = await runArea('coverage', root);
+
+    expect(uncoveredBranch(findings)).toMatch(UNCOVERED_ELSE);
+    expect(rulesOf(findings).filter((rule) => rule.startsWith('tool-error'))).toEqual([]);
+  });
+
   it('reports the coverage of a NestJS project whose Jest rootDir is the source folder', async () => {
     const root = projects.project({
       'package.json': { name: 'p', private: true, scripts: { test: 'jest' }, jest: NEST_JEST },

@@ -8,6 +8,7 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use std::cell::{Cell, RefCell};
 use tree_sitter::Node;
 
+mod declared;
 mod members;
 
 const INCOMPATIBLE: &str = "com.google.errorprone.annotations.IncompatibleModifiers";
@@ -30,6 +31,8 @@ pub struct FileScope {
     pub static_on_demand: Vec<String>,
     /// Every class in the file by node id: members, local classes (`Outer.1Local`) and anonymous ones (`Outer.1`).
     pub names: HashMap<usize, String>,
+    /// Where each class of `names` is written, so that one is found without walking the file.
+    pub spans: HashMap<String, (usize, usize)>,
 }
 
 fn name_text<'f>(file: &'f SourceFile, node: Node) -> &'f str {
@@ -71,7 +74,7 @@ impl FileScope {
         }
         scope.add_imported_modules(file);
         let package = scope.package.clone();
-        crate::java::javac::classes::number(file, &package, &mut scope.names);
+        crate::java::javac::classes::number(file, &package, &mut scope.names, &mut scope.spans);
         scope
     }
 

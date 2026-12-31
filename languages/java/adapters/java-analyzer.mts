@@ -45,6 +45,7 @@ import { CUSTOM_RULES_ANALYZER } from '../../../shared/custom-rules/settings.mts
 import { EXECUTION_INPUTS } from '../../../shared/input-sets/inputs.mts';
 import { present } from '../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
+const SEMI_SPACE_MEGABYTES = 16;
 const packageRoot = path.resolve(import.meta.dirname, '../../..');
 const runnerPath = checkoutModulePath(path.join(import.meta.dirname, 'java-runner.mjs'));
 const ENTRY_FILES = [
@@ -75,7 +76,6 @@ const RESOURCE_FILES = [
   'languages/java/gradle/rules/test-honesty-ruleset.xml',
   'languages/java/gradle/tasks/cpd-task.gradle',
   'languages/java/gradle/tasks/dependency-tasks.gradle',
-  'languages/java/gradle/tasks/lint-capture.gradle',
   'languages/java/gradle/tasks/lint-tasks.gradle',
   'languages/java/gradle/tasks/tool-host.gradle',
   'languages/java/gradle/tasks/node-calls.gradle',
@@ -215,6 +215,7 @@ export function createJavaAnalyzer({ kotlin = false } = {}): JavaAnalyzer {
           ...mutationScopeArguments(mutationScopeOf(mutationScope)),
         ],
         cwd: toolRoot,
+        semiSpaceMegabytes: SEMI_SPACE_MEGABYTES,
       };
     },
   };

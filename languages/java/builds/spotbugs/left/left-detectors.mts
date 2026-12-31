@@ -37,7 +37,7 @@ export function leftDetectorNotes(
     {
       tool: 'spotbugs',
       message:
-        `SpotBugs detectors that did not run: ${String(count)}. The engine does not have them in ` +
+        `SpotBugs detectors missing from this run: ${String(count)}. The engine does not have them in ` +
         `full yet, and SpotBugs itself no longer starts. ${lombokNote(leftOut)}${RUN_THEM}`,
     },
   ];
