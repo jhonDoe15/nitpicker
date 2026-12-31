@@ -25,14 +25,28 @@ impl Wanted {
 
 pub fn real(path: &Path) -> std::io::Result<PathBuf> {
     let found = fs::canonicalize(path)?;
-    let plain = found.to_str().and_then(|text| text.strip_prefix(r"\\?\"));
+    let plain = found.to_str().and_then(|text| {
+        let shared = text.strip_prefix(r"\\?\UNC\").map(|rest| format!(r"\\{rest}"));
+        shared.or_else(|| text.strip_prefix(r"\\?\").map(String::from))
+    });
     Ok(plain.map(PathBuf::from).unwrap_or(found))
 }
 
 fn temporary_directory() -> std::io::Result<PathBuf> {
-    let named = ["TMPDIR", "TMP", "TEMP"].into_iter().filter(|_| cfg!(unix));
-    let set = named.filter_map(std::env::var_os).find(|value| !value.is_empty());
-    real(&set.map(PathBuf::from).unwrap_or_else(std::env::temp_dir))
+    let names: &[&str] = if cfg!(windows) {
+        &["TEMP", "TMP"]
+    } else {
+        &["TMPDIR", "TMP", "TEMP", "TEMPDIR"]
+    };
+    let set = names
+        .iter()
+        .filter_map(std::env::var_os)
+        .find(|value| !value.is_empty());
+    let unset = || match cfg!(windows) {
+        true => std::env::temp_dir(),
+        false => PathBuf::from("/tmp"),
+    };
+    real(&set.map(PathBuf::from).unwrap_or_else(unset))
 }
 
 fn unmade(problem: std::io::Error) -> Failure {
@@ -176,7 +190,7 @@ pub fn remove(root: &Path, worktree: &Path, temporary: &Path) -> Option<String> 
     let problem = discard(root, Some(&worktree.to_path_buf()), temporary)?;
     let first = problem.trim().split('\n').next().unwrap_or_default().trim();
     Some(format!(
-        "could not remove the temporary worktree {} ({first}); \\
+        "could not remove the temporary worktree {} ({first}); \
          delete it and run git worktree prune once the build has stopped",
         temporary.display()
     ))

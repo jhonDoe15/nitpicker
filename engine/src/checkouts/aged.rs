@@ -58,7 +58,7 @@ pub fn remove_tree(target: &Path) -> std::io::Result<()> {
     loop {
         let removed = match fs::symlink_metadata(target) {
             Ok(found) if found.is_dir() => fs::remove_dir_all(target),
-            Ok(_) => fs::remove_file(target),
+            Ok(_) => fs::remove_file(target).or_else(|problem| fs::remove_dir(target).map_err(|_| problem)),
             Err(_) => Ok(()),
         };
         match removed {
@@ -116,20 +116,14 @@ fn each_folder(root: &Path, wanted: impl Fn(&str) -> bool, mut operation: impl F
     }
 }
 
-pub fn use_folder(
-    folder: &Path,
-    source: &str,
-    owner: u32,
-    is_active: &dyn Fn(&Path) -> bool,
-    after_retire: impl Fn(&str),
-) -> bool {
+pub fn use_folder(folder: &Path, source: &str, is_active: &dyn Fn(&Path) -> bool, after_retire: impl Fn(&str)) -> bool {
     let Some(root) = folder.parent() else {
         return false;
     };
     if make_private(root).is_err() {
         return false;
     }
-    let marked = lock::waited(&root.join("folders.lock"), owner, LOCK_TIMEOUT, || {
+    let marked = lock::waited(&root.join("folders.lock"), LOCK_TIMEOUT, || {
         touch(folder, source)?;
         each_folder(root, is_project_folder, |other| {
             if is_unused(other, is_active) {

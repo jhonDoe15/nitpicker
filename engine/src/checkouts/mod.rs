@@ -1,6 +1,6 @@
 //! `git-checkout --request <file> [--out <file>]`: the worktrees a run checks a commit out into. The request is
-//! `{root, owner, action, ...}`, where `owner` is the process that holds the checkout until it asks to `remove` it:
-//! locks and owner records name that process, so they outlive this one. `add` makes a temporary worktree, `head`
+//! `{root, owner, action, ...}`, where `owner` is the process that holds the checkout until it asks, once, to
+//! `remove` it: locks and owner records name that process, so they outlive this one. `add` makes a temporary worktree, `head`
 //! takes a reusable head checkout or else a temporary one, and `remove` cleans either.
 mod aged;
 mod cone;
@@ -32,8 +32,6 @@ enum Action {
         wanted: temporary::Wanted,
         #[serde(default)]
         checkouts_root: Option<String>,
-        #[serde(default)]
-        held: Vec<PathBuf>,
     },
     Remove {
         worktree_root: PathBuf,
@@ -78,11 +76,7 @@ fn answer(request: &Request) -> Result<Answer, String> {
     let owner = request.owner;
     let done = match &request.action {
         Action::Add(wanted) => temporary::add(root, owner, wanted),
-        Action::Head {
-            wanted,
-            checkouts_root,
-            held,
-        } => head(root, owner, wanted, checkouts_root.as_deref(), held),
+        Action::Head { wanted, checkouts_root } => head(root, owner, wanted, checkouts_root.as_deref()),
         Action::Remove {
             worktree_root,
             temporary_root,
@@ -98,17 +92,11 @@ fn answer(request: &Request) -> Result<Answer, String> {
     done.map_err(|problem| problem.message)
 }
 
-fn head(
-    root: &Path,
-    owner: u32,
-    wanted: &temporary::Wanted,
-    checkouts_root: Option<&str>,
-    held: &[PathBuf],
-) -> Result<Answer, Failure> {
+fn head(root: &Path, owner: u32, wanted: &temporary::Wanted, checkouts_root: Option<&str>) -> Result<Answer, Failure> {
     let reusable = wanted.is_whole_head();
     let lease = checkouts_root
         .filter(|_| reusable)
-        .and_then(|folder| reusable::lease(root, Path::new(folder), owner, held));
+        .and_then(|folder| reusable::lease(root, Path::new(folder), owner));
     match lease {
         Some(lease) => reusable::prepare(lease, &wanted.commit, owner),
         None => temporary::add(root, owner, wanted),

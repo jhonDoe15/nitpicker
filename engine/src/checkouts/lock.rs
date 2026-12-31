@@ -63,7 +63,7 @@ fn read_holder(lock: &Path) -> std::io::Result<Option<Holder>> {
         if attempt > 0 {
             sleep(PARTIAL_READ_WAIT);
         }
-        let text = fs::read_to_string(lock)?;
+        let text = String::from_utf8_lossy(&fs::read(lock)?).into_owned();
         let mut lines = text.split('\n').map(|line| line.strip_suffix('\r').unwrap_or(line));
         if let Some(pid) = lines.next().and_then(parse_pid) {
             let identity = lines.next().map(String::from);
@@ -98,26 +98,24 @@ fn create(lock: &Path, pid: u32) -> std::io::Result<bool> {
     }
 }
 
-fn live_holder(lock: &Path, pid: u32) -> std::io::Result<Option<u32>> {
+fn live_holder(lock: &Path) -> std::io::Result<Option<u32>> {
     match read_holder(lock) {
-        Ok(holder) => Ok(holder
-            .filter(|holder| holder.pid != pid && is_same_live_process(holder))
-            .map(|holder| holder.pid)),
+        Ok(holder) => Ok(holder.filter(is_same_live_process).map(|holder| holder.pid)),
         Err(problem) if problem.kind() == ErrorKind::NotFound => Ok(None),
         Err(problem) => Err(problem),
     }
 }
 
-fn remove_stale(lock: &Path, pid: u32) -> std::io::Result<()> {
+fn remove_stale(lock: &Path) -> std::io::Result<()> {
     let guard = sibling(lock, "steal");
-    if !create(&guard, pid)? {
-        match live_holder(&guard, pid)? {
+    if !create(&guard, std::process::id())? {
+        match live_holder(&guard)? {
             None => drop(fs::remove_file(&guard)),
             Some(_) => sleep(PARTIAL_READ_WAIT),
         }
         return Ok(());
     }
-    let holder = live_holder(lock, pid);
+    let holder = live_holder(lock);
     if matches!(holder, Ok(None)) {
         let _ = fs::remove_file(lock);
     }
@@ -128,35 +126,40 @@ fn remove_stale(lock: &Path, pid: u32) -> std::io::Result<()> {
 pub fn acquire(lock: &Path, pid: u32) -> Result<(), Option<u32>> {
     for attempt in 0..LOCK_ATTEMPTS {
         if attempt > 0 {
-            remove_stale(lock, pid).map_err(|_| None)?;
+            remove_stale(lock).map_err(|_| None)?;
         }
         if create(lock, pid).map_err(|_| None)? {
             return Ok(());
         }
-        if let Some(holder) = live_holder(lock, pid).map_err(|_| None)? {
+        if let Some(holder) = live_holder(lock).map_err(|_| None)? {
             return Err(Some(holder));
         }
     }
     Err(None)
 }
 
+pub fn holds(lock: &Path, pid: u32) -> bool {
+    let recorded = fs::read(lock).ok();
+    recorded.and_then(|text| parse_pid(&String::from_utf8_lossy(&text))) == Some(pid)
+}
+
 pub fn release(lock: &Path, pid: u32) {
-    let recorded = fs::read_to_string(lock).ok().and_then(|text| parse_pid(&text));
-    if recorded == Some(pid) {
+    if holds(lock, pid) {
         let _ = fs::remove_file(lock);
     }
 }
 
-pub fn waited<T>(lock: &Path, pid: u32, timeout: Duration, operation: impl FnOnce() -> T) -> Option<T> {
+pub fn waited<T>(lock: &Path, timeout: Duration, operation: impl FnOnce() -> T) -> Option<T> {
     let deadline = Instant::now() + timeout;
+    let own = std::process::id();
     loop {
-        match acquire(lock, pid) {
+        match acquire(lock, own) {
             Ok(()) => break,
             Err(Some(_)) if Instant::now() <= deadline => sleep(WAIT_STEP),
             Err(_) => return None,
         }
     }
     let result = operation();
-    release(lock, pid);
+    release(lock, own);
     Some(result)
 }

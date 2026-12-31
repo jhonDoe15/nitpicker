@@ -33,42 +33,36 @@ fn is_slot_lock(name: &str) -> bool {
     rest.is_empty() || number.is_some_and(|digits| !digits.starts_with('0') && digits.parse::<u64>().is_ok())
 }
 
-fn has_active_slot(folder: &Path, owner: u32, held: &[PathBuf]) -> bool {
+fn has_active_slot(folder: &Path) -> bool {
+    let own = std::process::id();
     let entries = fs::read_dir(folder).into_iter().flatten().flatten();
     entries
         .filter(|entry| is_slot_lock(&entry.file_name().to_string_lossy()))
         .any(|entry| {
             let lock = entry.path();
-            if held.contains(&lock) || lock::acquire(&lock, owner).is_err() {
+            if lock::acquire(&lock, own).is_err() {
                 return true;
             }
-            lock::release(&lock, owner);
+            lock::release(&lock, own);
             false
         })
 }
 
-pub fn lease(root: &Path, checkouts: &Path, owner: u32, held: &[PathBuf]) -> Option<Lease> {
+pub fn lease(root: &Path, checkouts: &Path, owner: u32) -> Option<Lease> {
     let repository = temporary::real(root).ok()?;
     let source = repository.to_str()?;
     let hash = Sha256::digest(source.as_bytes());
     let key: String = hash.iter().take(HASH_BYTES).map(|byte| format!("{byte:02x}")).collect();
     let project = checkouts.join(key);
-    let used = aged::use_folder(
-        &project,
-        source,
-        owner,
-        &|folder| has_active_slot(folder, owner, held),
-        |repository| {
-            let _ = run::text(Path::new(repository), &["worktree", "prune"]);
-        },
-    );
+    let used = aged::use_folder(&project, source, &has_active_slot, |repository| {
+        let _ = run::text(Path::new(repository), &["worktree", "prune"]);
+    });
     if !used || aged::make_private(&project).is_err() {
         return None;
     }
     let taken = (1..=PARALLEL_SLOTS).map(slot_name).find_map(|name| {
         let lock = project.join(format!("{name}.lock"));
-        let free = !held.contains(&lock) && lock::acquire(&lock, owner).is_ok();
-        free.then(|| (project.join(name), lock))
+        lock::acquire(&lock, owner).is_ok().then(|| (project.join(name), lock))
     });
     let (temporary_root, lock) = taken?;
     Some(Lease {
@@ -173,6 +167,9 @@ pub fn prepare(lease: Lease, commit: &str, owner: u32) -> Result<Answer, Failure
 }
 
 pub fn release(owner: u32, lock: &Path, worktree: &Path, temporary_root: &Path) -> Option<String> {
+    if !lock::holds(lock, owner) {
+        return None;
+    }
     let clean = || -> Result<(), String> {
         remove_siblings(temporary_root).map_err(|problem| problem.to_string())?;
         if worktree.join(".git").exists() {

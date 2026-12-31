@@ -1,6 +1,15 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { engineEnvironment } from '../../../../shared/engine/engine-environment.config.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
@@ -31,9 +40,14 @@ type Answer = {
   readonly warning?: string;
 };
 
-function engineAnswer(root: string, action: object): Answer {
+function requestOf(root: string, action: object): string {
   const requestFile = path.join(temporaryRoot('nitpicker-request-'), 'request.json');
   writeFileSync(requestFile, JSON.stringify({ root, owner: process.pid, ...action }));
+  return requestFile;
+}
+
+function engineAnswer(root: string, action: object): Answer {
+  const requestFile = requestOf(root, action);
   const output = execFileSync(engine ?? '', ['git-checkout', '--request', requestFile], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -130,7 +144,7 @@ describe.skipIf(engine === undefined)('the head checkouts of the engine', () => 
 
     const again = reuse();
     expect(again.worktreeRoot).toBe(first.worktreeRoot);
-    const second = engineAnswer(root, { ...asked, held: [lock] });
+    const second = engineAnswer(root, asked);
     expect(second.worktreeRoot).toBe(beside.worktreeRoot);
     engineAnswer(root, { owner, action: 'remove', ...second });
     again.remove();
@@ -143,6 +157,99 @@ describe.skipIf(engine === undefined)('the head checkouts of the engine', () => 
 
     expect(added.lock).toBe(undefined);
     expect(path.basename(added.temporaryRoot).startsWith('nitpicker-diff-')).toBe(true);
+    engineAnswer(root, { action: 'remove', ...added });
+  });
+});
+
+function headRequest(root: string): {
+  readonly action: string;
+  readonly commit: string;
+  readonly directoryName: string;
+  readonly checkoutsRoot: string;
+} {
+  const checkoutsRoot = temporaryRoot('nitpicker-checkouts-');
+  return { action: 'head', commit: head(root), directoryName: 'head', checkoutsRoot };
+}
+
+describe.skipIf(engine === undefined)('a reusable head checkout of the engine', () => {
+  it('is updated to the next commit and cleaned', () => {
+    const { root } = createGitRepository(FILES);
+    const asked = headRequest(root);
+    const first = engineAnswer(root, asked);
+    writeFiles(first.worktreeRoot, { 'root.txt': 'dirty\n', 'new.txt': 'new\n' });
+    engineAnswer(root, { action: 'remove', ...first });
+    writeFiles(root, { 'root.txt': 'second\n' });
+    commit(root, 'second');
+
+    const second = engineAnswer(root, { ...asked, commit: head(root) });
+
+    expect(second.worktreeRoot).toBe(first.worktreeRoot);
+    expect(readFileSync(path.join(second.worktreeRoot, 'root.txt'), 'utf8')).toBe('second\n');
+    expect(filesIn(second.worktreeRoot)).not.toContain('new.txt');
+    engineAnswer(root, { action: 'remove', ...second });
+  });
+
+  it('is left alone by a removal after another owner took it', () => {
+    const { root } = createGitRepository(FILES);
+    const asked = headRequest(root);
+    const first = engineAnswer(root, asked);
+    engineAnswer(root, { action: 'remove', ...first });
+    const other = engineAnswer(root, { ...asked, owner: process.ppid });
+    writeFiles(other.worktreeRoot, { 'built.txt': 'built\n' });
+
+    engineAnswer(root, { action: 'remove', ...first });
+
+    expect(filesIn(other.worktreeRoot)).toContain('built.txt');
+    engineAnswer(root, { owner: process.ppid, action: 'remove', ...other });
+  });
+
+  it('goes to one of the requests made at once by one owner', async () => {
+    const { root } = createGitRepository(FILES);
+    const asked = headRequest(root);
+    const run = promisify(execFile);
+
+    const outputs = await Promise.all(
+      [1, 2, 3].map(() => run(engine ?? '', ['git-checkout', '--request', requestOf(root, asked)])),
+    );
+
+    const answers = outputs.map(({ stdout }) => JSON.parse(stdout) as Answer);
+    expect(new Set(answers.map((answer) => answer.worktreeRoot)).size).toBe(answers.length);
+    for (const answer of answers) {
+      engineAnswer(root, { action: 'remove', ...answer });
+    }
+  });
+
+  it.each([[`${String(DEAD_PID)}\n`], [Buffer.from([255])]])(
+    'takes over the lock %j that no live process holds',
+    (left) => {
+      const { root } = createGitRepository(FILES);
+      const asked = headRequest(root);
+      const first = engineAnswer(root, asked);
+      const lock = first.lock ?? '';
+      engineAnswer(root, { action: 'remove', ...first });
+      writeFileSync(lock, left);
+      writeFileSync(path.join(asked.checkoutsRoot, 'folders.lock'), left);
+
+      const second = engineAnswer(root, asked);
+
+      expect(second.lock).toBe(lock);
+      engineAnswer(root, { action: 'remove', ...second });
+    },
+  );
+
+  it('retires the folder of a repository that is gone', () => {
+    const { root } = createGitRepository(FILES);
+    const asked = headRequest(root);
+    const old = path.join(asked.checkoutsRoot, '0123456789abcdef');
+    mkdirSync(old);
+    writeFileSync(path.join(old, 'source-folder'), path.join(asked.checkoutsRoot, 'gone'));
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    utimesSync(old, twoDaysAgo, twoDaysAgo);
+
+    const added = engineAnswer(root, asked);
+
+    expect(existsSync(old)).toBe(false);
+    expect(existsSync(`${old}.unused`)).toBe(false);
     engineAnswer(root, { action: 'remove', ...added });
   });
 });

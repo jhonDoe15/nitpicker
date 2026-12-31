@@ -1,6 +1,7 @@
 //! `git-changes --request <file> [--out <file>]`: what a comparison reads from git. The request is
-//! `{root, base?, configuredBase?, environment, staged, capture, projects, skips?}`; the answer holds the comparison, the commit of the working tree when `capture`
-//! is set, the changes from the merge base to that commit, or to HEAD, the changed lines of each project, and each of
+//! `{root, base?, configuredBase?, environment, staged, capture, projects, skips?, formatted}`. The answer holds the
+//! chosen base, the comparison, the skip plan when `skips` is asked, the commit of the working tree when `capture` is
+//! set, the changes from the merge base to that commit, or to HEAD, the changed lines of each project, and each of
 //! the `formatted` texts as the comparison of two lines reads it.
 mod base;
 mod changes;

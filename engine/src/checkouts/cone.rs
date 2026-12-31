@@ -93,8 +93,14 @@ pub fn breaks_links(root: &Path, commit: &str, cone: &[String]) -> Result<bool, 
         if inside.is_empty() || (parents.contains(&inside) && !in_cone(&inside)) {
             return Ok(true);
         }
-        if fs::symlink_metadata(&resolved).is_err() && at_commit(root, commit, &inside)? {
-            return Ok(true);
+        match fs::symlink_metadata(&resolved) {
+            Ok(_) => {}
+            Err(problem) if problem.kind() == std::io::ErrorKind::NotFound => {
+                if at_commit(root, commit, &inside)? {
+                    return Ok(true);
+                }
+            }
+            Err(problem) => return Err(unread(problem)),
         }
     }
     Ok(false)
