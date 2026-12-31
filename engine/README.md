@@ -334,7 +334,9 @@ exported to the project workers as `NITPICKER_ENGINE_CHECKS`; #7407). The worker
 name a command it does not serve, or a path that is not absolute (`src/pass/session.rs`). A call the session does not answer within the engine's time limit fails as a process of its own would, and the run
 kills a session still busy when it ends. A worker starts a `project-checks` process of its own
 whenever the request is refused or fails, a step stops, the session does not answer, or the session was started from
-another engine binary. A `--fix` run starts no session. `NITPICKER_NO_ENGINE_SESSIONS` turns it off.
+another engine binary. A `--fix` run starts no session. The session reads
+each file once and shares its bytes between requests (`src/engine/files/`), until the file's size or modification
+time changes, up to 256 MB. `NITPICKER_NO_ENGINE_SESSIONS` turns it off.
 
 #### The build index
 
