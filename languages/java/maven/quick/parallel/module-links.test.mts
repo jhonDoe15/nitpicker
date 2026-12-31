@@ -52,6 +52,31 @@ describe('moduleLinks', () => {
   });
 
   it.each([
+    '-sourcepath /shop/app/src:/shop/app/../shared',
+    '--source-path=../shared',
+    '-Aschemas=src,src/../../shared',
+    'file:///shop/shared',
+    '../shared/**',
+  ])('finds the outside folder inside the setting %s', (setting) => {
+    const [found, ...others] = linksOf(
+      plugin(COMPILER, configuration(`<arg>${setting}</arg>`)),
+    ).paths;
+
+    expect(found).toMatch(/^\/shop\/shared/u);
+    expect(others).toEqual([]);
+  });
+
+  it('finds an unresolved folder inside a setting', () => {
+    const setting = '<arg>--source-path=${maven.multiModuleProjectDirectory}/shared</arg>';
+
+    expect(linksOf(plugin(COMPILER, configuration(setting))).paths).toEqual([
+      '${maven.multiModuleProjectDirectory}/shared',
+    ]);
+  });
+
+  it.each([
+    ['a web address', plugin(HELPER, configuration('<url>https://example.com/api</url>'))],
+    ['a compiler option', plugin(COMPILER, configuration('<arg>-Xlint:all,-serial</arg>'))],
     ['folders inside the module', '<directory>/shop/app/target</directory>'],
     ['the module folder', plugin(HELPER, configuration('<dir>/shop/app</dir>'))],
     ['a pattern', plugin(HELPER, configuration('<exclude>/static/**</exclude>'))],
@@ -66,6 +91,12 @@ describe('moduleLinks', () => {
     ],
   ])('ignores %s', (_name, build) => {
     expect(linksOf(build)).toEqual(NOTHING);
+  });
+
+  it('finds nothing in a module without build settings', () => {
+    const project = parseXml('<project><artifactId>app</artifactId></project>');
+
+    expect(moduleLinks(project, { basedir: '/shop/app', requires: [] })).toEqual(NOTHING);
   });
 
   it('names an artifact a plugin takes that is no dependency of the module', () => {
@@ -89,6 +120,7 @@ describe('hasHiddenLinks', () => {
     mkdirSync(path.join(root, 'api/target'), { recursive: true });
     writeFileSync(path.join(root, 'api.yaml'), '');
     writeFileSync(path.join(root, 'api/target/made.yaml'), '');
+    writeFileSync(path.join(root, 'api/src.yaml'), '');
   });
 
   afterAll(() => {
@@ -115,7 +147,21 @@ describe('hasHiddenLinks', () => {
     { file: 'api/target/made.yaml', hidden: true },
     { file: 'missing.yaml', hidden: true },
     { file: 'api', hidden: true },
+    { file: 'api/src.yaml', hidden: true },
   ])('answers $hidden for the outside path $file', ({ file, hidden }) => {
     expect(linked({ paths: [path.join(root, file)] })).toBe(hidden);
   });
+
+  it.each([
+    { packaging: 'jar', hidden: true },
+    { packaging: 'pom', hidden: false },
+  ])(
+    'answers $hidden for a $packaging module that holds another module',
+    ({ packaging, hidden }) => {
+      const outer = mavenModule({ basedir: '/shop', packaging });
+      const inner = mavenModule({ basedir: '/shop/gen', coordinates: 'shop:gen' });
+
+      expect(hasHiddenLinks([outer, inner])).toBe(hidden);
+    },
+  );
 });

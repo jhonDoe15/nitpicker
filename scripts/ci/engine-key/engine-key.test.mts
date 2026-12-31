@@ -34,6 +34,7 @@ const EMBEDDED_BY_TESTS = [
   'languages/java/gradle/errorprone/engine-checks.json',
   'languages/java/gradle/pmd-main-ruleset.xml',
   'languages/python/rules/environment/roots.py',
+  'languages/python/rules/honesty/round_trips/pairs.py',
   'languages/typescript/preset/layout/test-support/layout-cases.json',
   'shared/exceptions/engine/exception-cases.json',
   'shared/library-behaviours/fixtures/range-cases.json',

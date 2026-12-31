@@ -42,7 +42,7 @@ describe('jvmTrees', () => {
   it('reads a file without a text as empty', async () => {
     const request = { root: '.', files: ['A.java'], texts: {}, mode: 'shorter' };
 
-    expect(await jvmTrees(request)).toEqual({ fixes: [] });
+    expect(await jvmTrees(request)).toEqual({ fixes: [], notes: [] });
   });
 
   it('extracts from the given texts in any other mode, ignoring a text that is no string', async () => {

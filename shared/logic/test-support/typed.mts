@@ -1,7 +1,16 @@
-import { WIDTHS } from '../bitvectors/widths.mts';
 import { term } from '../terms.mts';
-import type { Term, WidthLabel } from '../typed/term-types.mts';
+import type { Term } from '../typed/term-types.mts';
 import { binary } from './build.mts';
+
+const WIDTHS = {
+  byte: { bits: 8, signed: true },
+  short: { bits: 16, signed: true },
+  char: { bits: 16, signed: false },
+  int: { bits: 32, signed: true },
+  long: { bits: 64, signed: true },
+} as const;
+
+type WidthLabel = keyof typeof WIDTHS;
 
 function typed(shape: Term, label: WidthLabel): Term {
   const { bits, signed } = WIDTHS[label];

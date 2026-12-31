@@ -191,7 +191,7 @@ judges the kept pairs itself.
   (`logic.rs`). Where Node judges them, it judges every kept pair again: a pair kept too much costs time, one dropped too much loses a
   finding. The limits stand in `judge/mod.rs`, `judge/runs.rs` and `shared/near-duplicates/thresholds/thresholds.mts`: a change
   to one goes into the others. `near-duplicate-search` drops pairs the same way for the other languages.
-- A function is kept when one of its pairs is, or when `near/kept/` says that Node may find something in it alone:
+- A function is kept when one of its pairs is, or when `near/kept/` says that a rule may find something in it alone:
   a comparison of a call with a number (`result-slip`), or branches that may do the same, start alike or end alike
   (`duplicate-branch`). That filter may keep too much and never drops a function with a finding.
 - `near/inline.rs` puts the code of a small helper of the same file in place of a call to it, as

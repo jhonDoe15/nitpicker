@@ -1,4 +1,4 @@
-//! `shared/logic/shorter/skeleton.mts`: a condition read as `&&`, `||` and `!` over leaves.
+//! A condition read as `&&`, `||` and `!` over leaves.
 use crate::typescript::rules::logic_terms::{Term, key, logical, not};
 use std::rc::Rc;
 
@@ -74,25 +74,45 @@ fn connective(term: &Term) -> Option<Option<Op>> {
     term.is_logical("||").then_some(Some(Op::Or))
 }
 
-fn build(term: &Term, text: &dyn Fn(&Term) -> String, next: &mut usize) -> Skeleton {
+/// What the skeleton of a term reads the texts of its leaves from: the node each part of the term came from.
+pub struct Source<'s, From> {
+    pub child: &'s dyn Fn(&From, usize) -> From,
+    pub text: &'s dyn Fn(&Term, &From) -> String,
+}
+
+fn build<From>(term: &Term, from: &From, source: &Source<From>, next: &mut usize) -> Skeleton {
     let Some(op) = connective(term) else {
         let leaf = Leaf {
             id: *next,
             term: term.clone(),
-            text: text(term),
+            text: (source.text)(term, from),
         };
         *next += 1;
         return Skeleton::Leaf(Rc::new(leaf));
     };
-    let kids: Vec<Skeleton> = term.children.iter().map(|child| build(child, text, next)).collect();
+    let kids: Vec<Skeleton> = term
+        .children
+        .iter()
+        .enumerate()
+        .map(|(at, child)| build(child, &(source.child)(from, at), source, next))
+        .collect();
     match op {
         None => Skeleton::Not(Box::new(kids.into_iter().next().expect("operand of a negation"))),
         Some(op) => chain(op, kids),
     }
 }
 
+pub fn skeleton_from<From>(root: &Term, from: &From, source: &Source<From>) -> Skeleton {
+    build(root, from, source, &mut 0)
+}
+
+/// The skeleton of a term whose parts say themselves where they came from.
 pub fn skeleton_of(root: &Term, text: &dyn Fn(&Term) -> String) -> Skeleton {
-    build(root, text, &mut 0)
+    let source = Source {
+        child: &|(), _| (),
+        text: &|term, ()| text(term),
+    };
+    skeleton_from(root, &(), &source)
 }
 
 pub fn leaves_of(root: &Skeleton) -> Vec<Rc<Leaf>> {

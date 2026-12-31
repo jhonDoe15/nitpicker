@@ -119,7 +119,7 @@ fn patterns_report_what_spotbugs_reports() {
     );
     assert_eq!(
         expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(),
-        303
+        314
     );
 }
 
@@ -303,6 +303,8 @@ const INJECTIONS: &[&str] = &[
     "STRUTS_FILE_DISCLOSURE",
     "FORMAT_STRING_MANIPULATION",
     "TRUST_BOUNDARY_VIOLATION",
+    "POTENTIAL_XML_INJECTION",
+    "PERMISSIVE_CORS",
 ];
 
 #[test]

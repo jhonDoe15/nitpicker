@@ -1,5 +1,5 @@
 //! The whole-number patterns of DumbMethods: bit operations and comparisons with constants.
-mod bits;
+pub mod bits;
 pub mod compares;
 pub mod source;
 pub mod stores;

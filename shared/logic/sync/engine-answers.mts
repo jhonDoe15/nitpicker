@@ -8,7 +8,7 @@ import { runEngineSync } from '../../engine/engine-run.mts';
 import { noteFailedEngine, noteMissingEngine } from '../../engine/notices/notice-scope.mts';
 import { writeLines } from '../../filesystem.mts';
 import { requiredSwitchCheck, type Environment } from '../../processes/environment.mts';
-import type { DecisionQuestion } from '../typed/solver-types.mts';
+import type { DecisionQuestion, SolverOptions } from '../typed/solver-types.mts';
 
 const SOLVER_SWITCH = 'NITPICKER_SOLVER_ENGINE';
 const COMMAND = 'logic-decide';
@@ -17,9 +17,16 @@ const SOLVER_STEP = {
   step: 'logic-solver',
   tool: 'structure',
   label: 'another solver',
-  unchecked:
-    'The parts of decided-condition, shorter-condition, integer-slip and near-duplicate that need a solver',
+  unchecked: 'The proofs of near-duplicate that need a solver',
 };
+
+export const PLAIN_OPTIONS: SolverOptions = {
+  sameCalls: false,
+  integers: false,
+  nonZeroDivisors: false,
+};
+
+const UNDECIDED = new Set<string | undefined>([undefined, 'open', 'none']);
 
 const checkOptional = requiredSwitchCheck(SOLVER_SWITCH);
 
@@ -59,6 +66,11 @@ function answersOf(
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+}
+
+/** Whether an answer can change what a rule does: one that is not decided reads like no answer. */
+export function isDecided(answer: string | undefined): answer is string {
+  return !UNDECIDED.has(answer);
 }
 
 /**

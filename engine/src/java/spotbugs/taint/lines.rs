@@ -4,6 +4,7 @@
 //! before it: by its statement, or by a call made before it.
 use crate::engine::source::{ancestor, children, parent};
 use crate::java::spotbugs::Context;
+use crate::java::types::expr::unwrap;
 use tree_sitter::Node;
 
 const STATEMENTS: &[&str] = &[
@@ -74,6 +75,15 @@ pub fn line(context: &Context, sink: Node) -> usize {
             .map_or_else(|| context.line(sink), |arguments| context.line(arguments));
     }
     after(context, sink)
+}
+
+/// The line of the `append` call javac writes for a part of a string `+`: that of the part itself when it is a call.
+pub fn appended(context: &Context, part: Node) -> usize {
+    let inner = unwrap(part);
+    match inner.kind() {
+        "method_invocation" => line(context, inner),
+        _ => after(context, part),
+    }
 }
 
 /// The line in effect when the instruction of an expression runs: the one started last by its statement or by a

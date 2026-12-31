@@ -86,6 +86,7 @@ pub fn with_children(node: &Term, children: Vec<Term>) -> Term {
     Term {
         children,
         value: node.value.clone(),
+        helper: node.helper.clone(),
         ..*node
     }
 }

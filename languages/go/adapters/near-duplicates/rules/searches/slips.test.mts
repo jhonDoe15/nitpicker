@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { integerSlipFindings } from '../../../../../../shared/rules/decided/slips/integer-slips.mts';
-import { resultSlipFindings } from '../../../../../../shared/rules/slips/slip-findings.mts';
+import {
+  integerSlipFindings,
+  resultSlipFindings,
+} from '../../../../../../shared/rules/conditions/test-support/condition-findings.mts';
 import {
   type GoParse,
   type RuleFindings,

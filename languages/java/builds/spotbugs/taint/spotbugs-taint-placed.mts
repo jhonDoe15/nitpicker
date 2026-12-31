@@ -38,6 +38,8 @@ export const INJECTIONS: readonly string[] = [
   'STRUTS_FILE_DISCLOSURE',
   'FORMAT_STRING_MANIPULATION',
   'TRUST_BOUNDARY_VIOLATION',
+  'POTENTIAL_XML_INJECTION',
+  'PERMISSIVE_CORS',
 ];
 
 export const TAINT_PLACED: Readonly<Record<string, Placed>> = {
@@ -104,4 +106,9 @@ export const TAINT_PLACED: Readonly<Record<string, Placed>> = {
   STRUTS_FILE_DISCLOSURE: { text: 'Struts File Disclosure', levels: INJECTION_LEVELS },
   FORMAT_STRING_MANIPULATION: { text: 'Format String Manipulation', levels: INJECTION_LEVELS },
   TRUST_BOUNDARY_VIOLATION: { text: 'Trust Boundary Violation', levels: INJECTION_LEVELS },
+  POTENTIAL_XML_INJECTION: {
+    text: 'An unsafe string is potentially injected into an XML string',
+    levels: { 2: WARNING },
+  },
+  PERMISSIVE_CORS: { text: 'Overly permissive CORS policy', levels: INJECTION_LEVELS },
 };
