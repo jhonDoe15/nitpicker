@@ -232,8 +232,10 @@ nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
 nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] \
 [--release <n>]"),
     internal("java-format", "the files that google-java-format or palantir-java-format would write in another way", "\
-nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp | --palantir] [--formatter-jdk <n>] \
-[--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]
+nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp | --palantir] \
+[--formatter-version <version>] [--formatter-jdk <n>] [--skip-javadoc-formatting] \
+[--skip-reflowing-long-strings] [--replace]
+  --formatter-version is the release to format like, for palantir-java-format, 2.90.0 without it;
   --out gets the files as its --dry-run prints them, --left the ones it has to judge itself;
   --replace writes the formatted files, like its flag of that name"),
     internal("java-design-facts", "the modules, types and callables of the Java design rules' facts", "\

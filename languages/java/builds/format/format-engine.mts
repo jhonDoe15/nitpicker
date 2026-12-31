@@ -79,7 +79,7 @@ function linesOf(file: string): string[] {
 type Lists = { readonly files: string; readonly out: string; readonly left: string };
 
 function argumentsOf(
-  { style, flags, task }: JavaFormatPlan,
+  { style, version, flags, task }: JavaFormatPlan,
   jdk: number | undefined,
   lists: Lists,
 ): string[] {
@@ -88,6 +88,7 @@ function argumentsOf(
     ...['--files', lists.files],
     ...['--out', lists.out],
     ...['--left', lists.left],
+    ...(version === undefined ? [] : ['--formatter-version', version]),
     ...(jdk === undefined ? [] : ['--formatter-jdk', String(jdk)]),
     ...textsOf(fieldOf(JAVA_FORMATTERS[style], 'flags')),
     ...flags,
