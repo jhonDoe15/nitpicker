@@ -1050,7 +1050,8 @@ nitpicker rules [--preset <name>] [--tool <name>] [--label <label>]... [--fixabl
   `rust-tests` and `mutation` analyzers. Go skips `mutation`, `tests`, `race`, `slow-test`,
   `test-console`, `coverage` and `crap`. It still checks test imports without running the tests.
   The ArchUnit rules still run: Gradle compiles the tests and runs only the `nitpickerArchunit` task, and Maven runs
-  `test` with `-Dtest` limited to the ArchUnit classes, so no other test runs. Read the printed list
+  `test` with `-Dtest` limited to the ArchUnit classes, so no other test runs. Without ArchUnit classes, Maven only
+  compiles the tests, [several modules at a time](java-preset/how-it-works.md) where that is safe. Read the printed list
   rather than assuming it: it names only the checks this configuration turns on. The format check and
   the untyped ESLint rule sets (`prettier-format`, `eslint-errors`, `eslint-logging`,
   `eslint-module-effects`) look only at the changed files on both sides, since their findings depend

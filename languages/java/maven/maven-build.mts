@@ -178,7 +178,7 @@ function prepare(
   const since = Date.now() - REPORT_CLOCK_SKEW_MS;
   const build = { ...run, projectRoot: run.mavenRoot, selection: scope.selection, work };
   const { timedOut, failed } = buildReactor(
-    { ...build, modules: built, reruns: testReruns(configs) },
+    { ...build, modules: built, reactor, environment, reruns: testReruns(configs) },
     { policy, reported: modules },
   );
   const failedModules = new Set(failed.map((entry) => entry.module));
