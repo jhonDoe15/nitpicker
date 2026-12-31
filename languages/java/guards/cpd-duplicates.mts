@@ -21,6 +21,7 @@ import {
   skippedPaths,
   type CpdFinding,
 } from './cpd/cpd-report.mts';
+import { memoized } from '../../../shared/values/caching/memoized.mts';
 import { liesUnderRoot } from '../builds/paths/module-path.mts';
 
 type Side = {
@@ -39,7 +40,7 @@ type Clone = {
   readonly tokens: number;
 };
 type Range = Pick<Side, 'file' | 'line' | 'endLine'>;
-type CoveredRanges = { readonly first: Range; readonly second: Range };
+type CoveredRanges = { readonly first: Side; readonly second: Side };
 type Reportable = CpdFinding & { readonly location?: unknown };
 type FindingsOptions = {
   readonly projectRoot: string;
@@ -54,11 +55,18 @@ const TEST_ADVICE =
 const NUMBER = /(?:\b\d|\.\d)(?:[eEpP][+-]|[\w.])*/g;
 const WORD = /[\w$]+/g;
 
-function fileRange(element: XmlElement, projectRoot: string): Side {
-  const reported = textOf(element.attrs['path']);
-  const relative = path.isAbsolute(reported) ? path.relative(projectRoot, reported) : reported;
+type FileNamer = (reported: string) => string;
+
+function fileNamer(projectRoot: string): FileNamer {
+  return memoized((reported: string) => {
+    const relative = path.isAbsolute(reported) ? path.relative(projectRoot, reported) : reported;
+    return relative.split(path.sep).join('/').replaceAll('\\', '/');
+  });
+}
+
+function fileRange(element: XmlElement, nameOf: FileNamer): Side {
   return {
-    file: relative.split(path.sep).join('/').replaceAll('\\', '/'),
+    file: nameOf(textOf(element.attrs['path'])),
     line: Number(element.attrs['line']),
     endLine: Number(element.attrs['endline']),
     ...(element.attrs['column'] === undefined ? {} : { column: Number(element.attrs['column']) }),
@@ -71,20 +79,12 @@ function fileRange(element: XmlElement, projectRoot: string): Side {
 type LineReader = (file: string) => readonly string[];
 
 function lineReader(projectRoot: string): LineReader {
-  const files = new Map<string, readonly string[]>();
-  return (file) => {
-    const known = files.get(file);
-    if (known !== undefined) {
-      return known;
-    }
+  return memoized((file: string) => {
     const absolute = projectFile(projectRoot, file);
-    const lines =
-      absolute !== undefined && existsSync(absolute)
-        ? readFileSync(absolute, 'utf8').split(/\r?\n/)
-        : [];
-    files.set(file, lines);
-    return lines;
-  };
+    return absolute !== undefined && existsSync(absolute)
+      ? readFileSync(absolute, 'utf8').split(/\r?\n/)
+      : [];
+  });
 }
 
 function linesOf(readLines: LineReader, side: Side): string[] {
@@ -114,34 +114,38 @@ function byFile(left: Pick<Side, 'file'>, right: Pick<Side, 'file'>): number {
   return left.file.localeCompare(right.file);
 }
 
-function cloneOf(
-  duplication: XmlElement,
-  readLines: LineReader,
-  sides: readonly [Side, Side],
-): Clone {
-  const [first, second] = sides;
-  const lines = linesOf(readLines, first);
-  return {
-    first,
-    second,
-    fragment: lines.join('\n'),
-    shape: tokenShape(clonedText(lines, first)),
+function rangesOf(duplication: XmlElement, nameOf: FileNamer): Side[] {
+  return childrenNamed(duplication, 'file')
+    .map((element) => fileRange(element, nameOf))
+    .sort(byFile);
+}
+
+function pairsOf([first, ...others]: readonly Side[]): CoveredRanges[] {
+  return first === undefined ? [] : others.map((second) => ({ first, second }));
+}
+
+function clonesOf(duplication: XmlElement, nameOf: FileNamer, readLines: LineReader): Clone[] {
+  const pairs = pairsOf(rangesOf(duplication, nameOf));
+  const [pair] = pairs;
+  if (pair === undefined) {
+    return [];
+  }
+  const { first } = pair;
+  const text = linesOf(readLines, first);
+  const shared = {
+    fragment: text.join('\n'),
+    shape: tokenShape(clonedText(text, first)),
     lines: Number(duplication.attrs['lines']),
     tokens: Number(duplication.attrs['tokens']),
   };
+  return pairs.map((sides) => ({ ...sides, ...shared }));
 }
 
-function sidesOf(duplication: XmlElement, projectRoot: string): [Side, Side][] {
-  const [first, ...others] = childrenNamed(duplication, 'file')
-    .map((element) => fileRange(element, projectRoot))
-    .sort(byFile);
-  return first === undefined ? [] : others.map((other): [Side, Side] => [first, other]);
-}
-
-export function cpdClones(xml: string, projectRoot: string): Clone[] {
+export function cpdClones(report: XmlElement, projectRoot: string): Clone[] {
+  const nameOf = fileNamer(projectRoot);
   const readLines = lineReader(projectRoot);
-  return childrenNamed(parseXml(xml), 'duplication').flatMap((duplication) =>
-    sidesOf(duplication, projectRoot).map((sides) => cloneOf(duplication, readLines, sides)),
+  return childrenNamed(report, 'duplication').flatMap((duplication) =>
+    clonesOf(duplication, nameOf, readLines),
   );
 }
 
@@ -169,8 +173,8 @@ function sameClone(
   );
 }
 
-function isBoilerplate(clone: Clone): boolean {
-  return clone.fragment !== '' && (isAccessorOnly(clone.fragment) || isDataTable(clone.fragment));
+function isBoilerplate(fragment: string): boolean {
+  return fragment !== '' && (isAccessorOnly(fragment) || isDataTable(fragment));
 }
 
 export function distinctClones<Item extends Pick<Clone, 'first' | 'second'>>(
@@ -187,18 +191,20 @@ function jscpdRange(side: unknown, lines: unknown): Range {
   return { file: textOf(fieldOf(side, 'file')), line, endLine: line + numberOr(lines, 1) - 1 };
 }
 
-function cloneList(xml: string, projectRoot: string): Clone[] {
+function cloneList(report: XmlElement, projectRoot: string): Clone[] {
   const isNoise = javaCloneNoise(projectRoot);
-  return distinctClones(cpdClones(xml, projectRoot)).filter(
-    (clone) => !(isBoilerplate(clone) || isNoise(clone)),
+  const isBoilerplateText = memoized(isBoilerplate);
+  return distinctClones(cpdClones(report, projectRoot)).filter(
+    (clone) => !(isBoilerplateText(clone.fragment) || isNoise(clone)),
   );
 }
 
 function readCpdRanges(reportRoot: string, projectRoot: string): CoveredRanges[] {
   const read = readCpdReport(reportRoot);
+  const nameOf = fileNamer(projectRoot);
   return read.kind === 'report'
     ? childrenNamed(parseXml(read.xml), 'duplication').flatMap((duplication) =>
-        sidesOf(duplication, projectRoot).map(([first, second]) => ({ first, second })),
+        pairsOf(rangesOf(duplication, nameOf)),
       )
     : [];
 }
@@ -238,7 +244,8 @@ export function readCpdFindings(
   if (read.kind === 'failed') {
     return [cpdNotRun(read.reason, [...(sourceRoots ?? []), ...testRoots], module)];
   }
-  const clones = cloneList(read.xml, projectRoot);
+  const report = parseXml(read.xml);
+  const clones = cloneList(report, projectRoot);
   function inTests(file: string): boolean {
     return testRoots.some((root) => liesUnderRoot(root, file));
   }
@@ -252,5 +259,5 @@ export function readCpdFindings(
       ...finding,
       identity: `${CPD_IDENTITY_PREFIX}${finding.identity}`,
     }));
-  return [...skippedPaths(reportRoot, { projectRoot, xml: read.xml }), ...findings];
+  return [...skippedPaths(reportRoot, { projectRoot, report }), ...findings];
 }

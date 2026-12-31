@@ -65,6 +65,20 @@ impl<'a> Resolver<'a> {
         Some(Binding::Local(self.local_type(statement, Some(declarator))))
     }
 
+    /// The initializer of a `final` local.
+    pub fn final_local(&self, usage: Node<'a>) -> Option<Node<'a>> {
+        let name = self.file.text_of(usage);
+        let (statement, declarator) = std::iter::successors(parent(usage), |node| parent(*node))
+            .filter(|node| {
+                matches!(
+                    node.kind(),
+                    "block" | "constructor_body" | "switch_block_statement_group"
+                )
+            })
+            .find_map(|block| self.local_in(block, usage, name))?;
+        declarator.field("value").filter(|_| has_modifier(statement, "final"))
+    }
+
     /// The value of a `final` local with a primitive type and a constant initializer (JLS 4.12.4), converted to
     /// the declared type so `final byte k = 5` stays a `byte`-typed constant.
     pub(in crate::java::types::expr) fn local_constant(&self, usage: Node) -> Option<Constant> {

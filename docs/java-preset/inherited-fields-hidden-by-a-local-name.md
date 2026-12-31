@@ -2,7 +2,7 @@
 
 A local variable, parameter or field with the name of a field the class inherits from a project superclass,
 in a class that also uses that inherited field, is an enforceable `pmd/HiddenInheritedField` finding
-(`languages/java/adapters/review-rules/hidden-fields/`). Inside the class the short name then means the new
+(`engine/src/java/review/hidden_fields/`). Inside the class the short name then means the new
 variable in one method and the inherited field in the next (`int size = by * 2; return size + this.size;`),
 and a reader who knows the superclass reads the wrong one. PMD XPath sees one file at a time and cannot see
 the fields of a superclass declared in another file, so the rule is read from the main sources of every
@@ -40,4 +40,4 @@ declaration and names the inherited field and the superclass that declares it.
 The message names the hiding kind, the field and the superclass, says to rename the local name after its
 own role, and ends with the exception sentence for
 `{ "rule": "pmd/HiddenInheritedField", "paths": ["<file>"], "reason": "..." }`. Tests:
-`adapters/review-rules/hidden-fields/hidden-inherited-field.test.mts`.
+`languages/java/adapters/review-rules/hidden-fields/hidden-inherited-field.test.mts`.

@@ -1,7 +1,7 @@
 # Object-store and search listings read once
 
 An object-store or search listing read with one call, with no loop on its page marker, is an enforceable
-`pmd/UnpagedListing` finding (`languages/java/adapters/review-rules/object-listings/`), in the Java and Kotlin
+`pmd/UnpagedListing` finding (`engine/src/java/review/call_texts/listings.rs`), in the Java and Kotlin
 presets alike. The API returns one page (1000 keys for S3-style listings, 10 documents for RediSearch
 `FT.SEARCH`) and expects the caller to follow a truncation flag, a continuation token or an offset. With more
 objects than one page the rest is silently ignored: a resource browser lists the first 1000 files, a document loader

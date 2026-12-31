@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { parseSource } from '../max-value-sums/source/source-file.mts';
-import { affixReplaceRule, findAffixReplaces } from './affix-replace.mts';
+import { AFFIX_REPLACE_RULE } from '../../../catalog/rules/review-rule-names.mts';
+import { wholeFileRunners } from '../test-support/source-runners.mts';
+import { affixReplaceRule } from './affix-replace.mts';
+
+const run = wholeFileRunners(AFFIX_REPLACE_RULE, 'Names');
 
 function kinds(body: string) {
   const text = `class Names {\n  void use(String name, String root, String path) {\n${body}\n  }\n}\n`;
-  return findAffixReplaces(parseSource(text, { file: 'Names.java', kotlin: false })).map(
-    ({ kind }) => kind,
-  );
+  return run.java(text);
 }
 
 function advice(kind: string, kotlin: boolean) {
-  return affixReplaceRule.message({ line: 1, symbol: 'replace', key: 'k', kind }, kotlin);
+  return affixReplaceRule.message({ kind }, kotlin);
 }
 
 describe('a replace that is not an affix removal', () => {
