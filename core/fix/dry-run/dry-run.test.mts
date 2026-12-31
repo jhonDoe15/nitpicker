@@ -288,7 +288,7 @@ describe('dryRun', () => {
         fixTree(root, writer);
         writeFileSync(edited, 'LOUD one\nmy own line\n');
       }),
-    ).rejects.toThrow(/sub\/a\.txt.*changed while the dry run ran/u);
+    ).rejects.toThrow(/sub\/a\.txt.*changed while --fix ran/u);
 
     expect(readFileSync(edited, 'utf8')).toBe('LOUD one\nmy own line\n');
     expect(readFileSync(path.join(root, 'sub/b.txt'), 'utf8')).toBe('quiet two\n');
@@ -314,7 +314,7 @@ describe('dryRun', () => {
 
     expect(outcome.recovered).toHaveLength(2);
     expect(outcome.recovered[1]).toBe(
-      `--fix --dry-run could not restore ${path.join(root, 'sub/b.txt')}: changed while the dry run ran, left as is`,
+      `--fix --dry-run could not restore ${path.join(root, 'sub/b.txt')}: changed while --fix ran, left as is`,
     );
     expect(readFileSync(path.join(root, 'sub/a.txt'), 'utf8')).toBe('quiet one\n');
     expect(readFileSync(path.join(root, 'sub/b.txt'), 'utf8')).toBe('LOUD two\nand more\n');

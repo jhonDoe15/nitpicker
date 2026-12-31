@@ -60,9 +60,12 @@ export function restoreOne(file: string, original: Original): void {
   }
 }
 
-function holdsFixed(current: FileState | undefined, fixed: FixedState | undefined) {
+export function holdsFixed(current: FileState | undefined, fixed: FixedState | undefined): boolean {
   if (fixed === undefined) {
     return true;
+  }
+  if ('edited' in fixed) {
+    return false;
   }
   return 'gone' in fixed ? current === undefined : sameState(current, fixed);
 }
@@ -109,7 +112,7 @@ function removeEmptyDirectories(directory: string) {
 function restoreFile(journal: Journal, [file, original]: [string, Original], problems: string[]) {
   try {
     if (!restoreUnlessEdited(file, original, journal.fixed.get(file))) {
-      problems.push(`${file}: changed while the dry run ran, left as is`);
+      problems.push(`${file}: changed while --fix ran, left as is`);
     }
   } catch (error) {
     problems.push(`${file}: ${messageOf(error)}`);
