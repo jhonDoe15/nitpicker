@@ -238,3 +238,70 @@ describe('entries imported by sibling workspace packages', () => {
     );
   });
 });
+
+it('resolves workspace aliases and excludes missing, outside and data imports', () => {
+  const folder = workspaceWith({
+    ...PACKAGES,
+    'packages/lib/src/price.ts': 'export const price = 1;',
+    'packages/lib/data.json': '{}',
+    'packages/other/index.ts': 'export {};',
+    'tsconfig.json': {
+      compilerOptions: {
+        baseUrl: '.',
+        paths: {
+          '#root': ['packages/lib'],
+          '#lib/*': ['packages/lib/src/*'],
+          '~/*': ['packages/*'],
+          '#other': ['packages/other'],
+        },
+      },
+    },
+    'apps/web/page.ts': imports(
+      '#lib/price',
+      '~/lib/src/price',
+      '../../packages/lib/src/price',
+      '../../packages/lib/missing',
+      '../../packages/lib/data.json',
+      '../../packages/other/index',
+    ),
+  });
+  expect(siblingImportEntries(path.join(folder, 'packages/lib'), LAYOUT)).toEqual(['src/price.ts']);
+});
+
+it('has no code entries for unresolved paths and unrelated aliases without a baseUrl', () => {
+  const folder = workspaceWith({
+    ...PACKAGES,
+    'packages/lib/data.json': '{}',
+    'packages/other/index.ts': 'export {};',
+    'apps/web/tsconfig.json': {
+      compilerOptions: {
+        paths: {
+          '#root': ['../../packages/lib'],
+          '#other': ['../../packages/other'],
+        },
+      },
+    },
+    'apps/web/page.ts': imports(
+      '../../packages/lib/missing',
+      '../../packages/lib/data.json',
+      '#other',
+      '#root/missing',
+    ),
+  });
+  expect(siblingImportEntries(path.join(folder, 'packages/lib'), LAYOUT)).toEqual([]);
+});
+
+it('ignores a sibling source removed after the shared import search', () => {
+  const folder = workspaceWith({
+    ...PACKAGES,
+    'packages/lib/src/price.ts': 'export const price = 1;',
+    'apps/web/page.ts': imports('../../packages/lib/src/price'),
+  });
+  const cacheDir = mkdtempSync(path.join(root, 'shared-removed-'));
+  const environment = { [SIBLING_IMPORTS_VARIABLE]: cacheDir };
+  gitAnswers({ status: 0, stdout: "apps/web/page.ts\0import '../../packages/lib/src/price';" });
+  const library = path.join(folder, 'packages/lib');
+  expect(siblingImportEntries(library, LAYOUT, environment)).toEqual(['src/price.ts']);
+  rmSync(path.join(folder, 'apps/web/page.ts'));
+  expect(siblingImportEntries(library, LAYOUT, environment)).toEqual([]);
+});

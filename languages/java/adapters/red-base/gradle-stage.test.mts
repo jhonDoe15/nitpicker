@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { assertGradleSucceeded } from './gradle-stage.mts';
+import { assertGradleSucceeded, runGradleStage } from './gradle-stage.mts';
 import type { GradleResult } from '../gradle-wrapper/gradle-process.mts';
 import type { JavaPolicy } from '../typed/java-values.mts';
 import {
@@ -268,5 +268,86 @@ describe('a Gradle run that reports no output', () => {
     const error = stage({ error: Object.assign(new Error('late'), { code: 'ETIMEDOUT' }) });
 
     expect(fieldOf(error, 'timedOut')).toEqual({ build: 'Gradle', minutes: 0 });
+  });
+});
+
+describe('Gradle stage process environment', () => {
+  it.each(['quick', 'ordinary', 'absent'])(
+    'applies quick compilation only for quick policy %s',
+    (quick) => {
+      const environment = { JAVA_TOOL_OPTIONS: '-Xmx256m', SENTINEL: 'kept' };
+      let received: unknown;
+      runGradleStage({
+        projectRoot: '/p',
+        gradle: 'configured-gradle',
+        args: [],
+        budget: {},
+        reportBase: '/none',
+        since: 0,
+        checkTests: false,
+        ...(quick === 'absent'
+          ? {}
+          : { policy: quick === 'quick' ? { quick: true as const } : {} }),
+        environment,
+        spawn: (_command, _args, options) => {
+          received = JSON.parse(String(options?.input));
+          return { status: 0, stderr: '', stdout: JSON.stringify({ status: 0 }) };
+        },
+      });
+      expect(fieldOf(fieldOf(fieldOf(received, 'options'), 'env'), 'JAVA_TOOL_OPTIONS')).toBe(
+        quick === 'quick' ? '-XX:TieredStopAtLevel=1 -Xmx256m' : '-Xmx256m',
+      );
+      expect(fieldOf(fieldOf(fieldOf(received, 'options'), 'env'), 'SENTINEL')).toBe('kept');
+      expect(environment).toEqual({ JAVA_TOOL_OPTIONS: '-Xmx256m', SENTINEL: 'kept' });
+    },
+  );
+
+  it('does not add quick compilation when no explicit environment was supplied', () => {
+    let received: unknown;
+    runGradleStage({
+      projectRoot: '/p',
+      gradle: 'configured-gradle',
+      args: [],
+      budget: {},
+      reportBase: '/none',
+      since: 0,
+      checkTests: false,
+      policy: { quick: true },
+      spawn: (_command, _args, options) => {
+        received = JSON.parse(String(options?.input));
+        return { status: 0, stderr: '', stdout: JSON.stringify({ status: 0 }) };
+      },
+    });
+    expect(
+      String(fieldOf(fieldOf(fieldOf(received, 'options'), 'env'), 'JAVA_TOOL_OPTIONS')),
+    ).not.toContain('TieredStopAtLevel');
+  });
+
+  it('explains PATH Gradle fallback only when the wrapper version is pinned', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'gradle-pinned-'));
+    temporaryRoots.push(root);
+    mkdirSync(path.join(root, 'gradle/wrapper'), { recursive: true });
+    writeFileSync(
+      path.join(root, 'gradle/wrapper/gradle-wrapper.properties'),
+      'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14-bin.zip',
+    );
+    const failure = (command: string) => {
+      try {
+        assertGradleSucceeded({ status: 1 }, root, {
+          reportBase: '/none',
+          since: 0,
+          checkTests: false,
+          command,
+          budget: {},
+        });
+      } catch (error) {
+        return messageOf(error);
+      }
+      return '';
+    };
+    expect(failure('gradle')).toContain('The build pins Gradle 8.14');
+    expect(failure('configured-gradle')).toBe(
+      'Java preset failed on your change: no diagnostic output',
+    );
   });
 });

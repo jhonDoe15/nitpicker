@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectInstalledWorktrees } from './test-support/installed-worktrees.mts';
 import { readSnippet } from './init/files/agents-md.mts';
 import { PACKAGE_ROOT } from './tooling/tool-resolution.mts';
 import {
@@ -247,6 +248,8 @@ suite('packed nitpicker in a separate consumer', () => {
 
   for (const strategy of layouts) {
     describe(`dependency layout: ${strategy ?? 'hoisted'}`, () => {
+      const environment = { ...process.env, NO_COLOR: '1', XDG_CACHE_HOME: '' };
+      const { command, checked } = consumerCommands(environment);
       let root: string;
       let before: string[];
       let clean: CommandResult | undefined;
@@ -279,6 +282,7 @@ suite('packed nitpicker in a separate consumer', () => {
 
       beforeAll(() => {
         root = mkdtempSync(path.join(tmpdir(), `nitpicker consumer-${strategy ?? 'hoisted'}-`));
+        environment.XDG_CACHE_HOME = path.join(root, 'reports/installed-cache');
         checked(root, 'git', ['init', '-b', 'main']);
         write(root, '.gitignore', 'node_modules/\nreports/\n');
         write(
@@ -433,12 +437,14 @@ suite('packed nitpicker in a separate consumer', () => {
           fieldAt(summary('second'), 'policyHash'),
         );
       });
-      it('does not mutate the installed package or leave consumer temporary files/worktrees', () => {
+      it('keeps only the reusable head checkout without mutating the package or leaving temporary files', () => {
         expect(listing(packageLocation)).toEqual(before);
         expect(temporaryFiles(root)).toEqual([]);
-        expect(
-          checked(root, 'git', ['worktree', 'list', '--porcelain']).match(/^worktree /gm),
-        ).toHaveLength(1);
+        expectInstalledWorktrees(
+          checked(root, 'git', ['worktree', 'list', '--porcelain']),
+          root,
+          environment.XDG_CACHE_HOME,
+        );
       });
       it('resolves the consumer root from a subfolder', () => {
         expect(subfolder?.status, subfolder?.output).toBe(1);
