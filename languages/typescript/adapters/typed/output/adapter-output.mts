@@ -35,7 +35,6 @@ function analyzerNameOf(adapter: AdapterRun): string | undefined {
 type AdapterReport = {
   readonly findings: readonly Finding[];
   readonly runNotes?: readonly RunNote[];
-  readonly unanswered?: readonly string[];
 };
 
 /** Writes a report that is text already, as the engine gives it. */

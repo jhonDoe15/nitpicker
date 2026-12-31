@@ -5,9 +5,7 @@ import { withFrozenListings } from '../../../shared/project-files/scope/frozen-c
 import {
   type CarryPlan,
   carriedNames,
-  needingOwnRun,
   planCarried,
-  withCarriedLimits,
   withCarriedOutcomes,
 } from './carried/carried-analyzers.mts';
 import { namedReports, namedToolErrors } from '../snapshot-root/snapshot-root.mts';
@@ -76,44 +74,22 @@ export async function runAnalyzers(request: AnalyzerRequest): Promise<AnalyzerRu
   }
 
   const plan = planCarried(analyzers, projectRoot);
-  const { tasks, fallbacks, toolErrors, metadata } = prepareFrozen(
-    { analyzers, plan },
-    request,
-    checkpoints,
-  );
+  const { tasks, toolErrors, metadata } = prepareFrozen({ analyzers, plan }, request, checkpoints);
 
-  const how = {
+  const scheduled = await scheduleTasks(tasks, {
     runTasks: isRunTasks(runTasks) ? runTasks : runScheduler,
     headPolicyFile,
     snapshot,
     environment,
-  };
-  const scheduled = await scheduleTasks(tasks, how);
-  const first = withMemoryKillReport(
-    { ...scheduled, metadata, toolErrors: [...toolErrors, ...scheduled.toolErrors] },
-    snapshot,
+  });
+  const outcome = withCarriedOutcomes(
+    withMemoryKillReport(
+      { ...scheduled, metadata, toolErrors: [...toolErrors, ...scheduled.toolErrors] },
+      snapshot,
+    ),
+    plan,
   );
-  const apart = needingOwnRun(first, plan);
-  const alone = await scheduleTasks(
-    fallbacks.filter(({ name }) => apart.has(name)),
-    how,
-  );
-  const outcome = withCarriedOutcomes(first, plan, apart);
-  addRun(outcome, withMemoryKillReport(alone, snapshot));
   return namedRun(outcome, { projectRoot, liveProjectRoot, snapshot });
-}
-
-function addRun(outcome: ScheduledRun, more: ScheduledRun): void {
-  for (const [name, report] of more.reports) {
-    outcome.reports.set(name, report);
-  }
-  for (const [name, elapsed] of more.timings) {
-    outcome.timings.set(name, elapsed);
-  }
-  for (const [name, because] of more.skipped) {
-    outcome.skipped.set(name, because);
-  }
-  outcome.toolErrors.push(...more.toolErrors);
 }
 
 function namedRun(
@@ -220,14 +196,12 @@ function prepareTasks(
   checkpoints: Checkpoints,
 ): {
   readonly tasks: PreparedTask[];
-  readonly fallbacks: PreparedTask[];
   readonly toolErrors: ReportEntry[];
   readonly metadata: MetadataMap;
 } {
   const metadata = new Map<unknown, AnalyzerMetadata>();
   const toolErrors: ReportEntry[] = [];
   const tasks: PreparedTask[] = [];
-  const fallbacks: PreparedTask[] = [];
   const sizedContext = { ...context, countFiles: memoizedFileCounter() };
 
   for (const [index, analyzer] of analyzers.entries()) {
@@ -236,7 +210,6 @@ function prepareTasks(
       analyzer,
       {
         ...sizedContext,
-        carriedAnalyzers: plan.carriedBy.get(analyzer) ?? [],
         carried: carriedNames(plan, analyzer).map((carried) => ({
           name: carried,
           checkpoint: checkpoints.get(carried),
@@ -253,12 +226,13 @@ function prepareTasks(
       });
       continue;
     }
-    const checkpoint = checkpoints.get(name);
-    const task = checkpoint === undefined ? preparation.task : { ...preparation.task, checkpoint };
-    (plan.scheduled.includes(analyzer) ? tasks : fallbacks).push(task);
+    if (plan.scheduled.includes(analyzer)) {
+      const checkpoint = checkpoints.get(name);
+      tasks.push(checkpoint === undefined ? preparation.task : { ...preparation.task, checkpoint });
+    }
   }
 
-  return { tasks: withCarriedLimits(tasks, fallbacks, plan), fallbacks, toolErrors, metadata };
+  return { tasks, toolErrors, metadata };
 }
 
 export function analyzerRunOptions({

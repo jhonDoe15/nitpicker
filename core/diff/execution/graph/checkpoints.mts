@@ -2,7 +2,7 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { cacheEntryText } from '../../cache/entries/cache-entry.mts';
 import type { AnalyzerTask, TaskCheckpoint } from '../tasks.mts';
-import { splitByTool, unansweredBy } from '../carried/carried-analyzers.mts';
+import { splitByTool } from '../carried/carried-analyzers.mts';
 import type { Outcome } from './outcomes.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 
@@ -56,11 +56,9 @@ export function checkpointed(
       outcome.report,
       carried.map(({ name }) => name),
     );
-    const unanswered = new Set(unansweredBy(outcome.report));
-    const answered = carried.filter(({ name }) => !unanswered.has(name));
     const parts = [
       { checkpoint, report: split.own },
-      ...answered.map((part) => ({
+      ...carried.map((part) => ({
         checkpoint: part.checkpoint,
         report: split.carried.get(part.name),
       })),

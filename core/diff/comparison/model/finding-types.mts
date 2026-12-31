@@ -98,7 +98,6 @@ export type ParsedReport = {
   readonly findings: TrackedFinding[];
   readonly moduleImports?: { readonly from: string; readonly to: string }[];
   readonly runNotes?: RunNote[];
-  readonly unanswered?: string[];
 };
 
 export type RatchetedFinding = TrackedFinding & { readonly ratchet: Ratchet };
