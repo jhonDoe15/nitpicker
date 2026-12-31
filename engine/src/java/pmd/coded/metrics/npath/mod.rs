@@ -10,7 +10,6 @@ use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use points::{Points, State};
 
 const LEVEL: Limit = ("reportLevel", 200);
-pub const LIMITS: &[Limit] = &[LEVEL];
 
 struct Paths<'c, 'm, 'a, 't> {
     ctx: &'c Ctx<'m, 'a, 't>,

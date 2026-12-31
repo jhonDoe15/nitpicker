@@ -1059,7 +1059,7 @@ nitpicker rules [--preset <name>] [--tool <name>] [--label <label>]... [--fixabl
   dead-code, duplicates, structure and coding-standards checks still read the whole project. Gradle
   runs with `--build-cache` in every run, quick or full (see
   [Gradle build cache](java-preset/how-it-works.md#build-cache-and-side-by-side-tools)); Maven runs
-  the tools of a module side by side in every run too.
+  the tools of a module side by side in every run too, and in a quick run those of all modules.
   The console summary, `report.txt`, `summary.json`, `report.junit.xml` and `report.sarif` name what
   was skipped, and exit codes keep their meaning, but a quick run is never a pass: run `nitpicker`
   without `--quick` before you finish. `--quick` works with `--base`, `--all`, `--analyzer` (a name
@@ -2779,7 +2779,8 @@ build Gradle runs from an enclosing folder.
 The same projects share one checkout of the head as well: nitpicker records the working tree as one
 commit for the run (the projects would each record the same tree) and adds one git worktree for it,
 so a repository's files are checked out once per run instead of once per project. A `--staged` run
-and the projects that get a base checkout of their own still check out their own head.
+and the projects that get a base checkout of their own still check out their own head, and so does a
+project in which `--fix` changed something, so that its report is about the fixed files.
 
 ### Reports and exit code
 
@@ -4812,7 +4813,9 @@ about 70% less CPU time than tsgolint, the program that ran these rules before. 
 tsrs is a release candidate; nitpicker pins its exact version. Its findings differ a little, because it
 follows newer releases of tsgolint than the one nitpicker installs. On those packages 75 of about 11,100
 findings were new and 23 were gone. One difference is known to be wrong: `no-unnecessary-type-assertion`
-misses a cast that does nothing on a call of a generic function.
+misses a cast that does nothing on a call of a generic function. When the engine runs that rule itself, it
+does not judge `x!` after `if (typeof x !== 'function') { this.skip(); }` in a `function`: the answer there
+changed from run to run.
 
 By itself, `no-deprecated` in this linter reports `computed` in `use({ type: 'member', computed: true })`
 even when only the type with `type: 'enum'` deprecates it. nitpicker's engine finds these keys and drops

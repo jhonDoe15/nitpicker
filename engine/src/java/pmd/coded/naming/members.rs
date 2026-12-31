@@ -35,7 +35,7 @@ fn grand(ctx: &Ctx, variable: u32, up: usize) -> Option<&'static str> {
 }
 
 /// PMD `ASTVariableId.isFinal`: written final, or a `lombok.val` type.
-fn is_final(ctx: &Ctx, variable: u32) -> bool {
+pub fn is_final(ctx: &Ctx, variable: u32) -> bool {
     if ctx.flag(variable, "Final") {
         return true;
     }

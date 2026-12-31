@@ -2,6 +2,7 @@
 //! of the session. They are the rules the linter inside tsrs runs when oxlint starts it, so the findings are the same
 //! ones without a second program. The caller names a file's rules in its `type-aware` setting; a file they cannot be
 //! answered for as that linter would is handed back to it, rule by rule.
+mod guarded;
 mod program;
 
 use crate::engine::finding::Finding;
@@ -10,7 +11,7 @@ use crate::typescript::rules::{Context, Reported};
 use program::Programs;
 use rustc_hash::FxHashMap;
 use std::rc::Rc;
-use tsrs_ast::SourceFile;
+use tsrs_ast::{Kind, SourceFile};
 use tsrs_checker::Checker;
 use tsrs_compiler::Program;
 use tsrs_core::P;
@@ -25,6 +26,7 @@ pub const RULE: &str = "_TypeAware";
 /// `[{ "name": <rule>, "options": <what oxlint sends its linter> }]`.
 const SETTING: &str = "type-aware";
 const PREFIX: &str = "@typescript-eslint/";
+const UNNECESSARY_ASSERTION: &str = "no-unnecessary-type-assertion";
 const HAND_BACK: &str = "_HandBack";
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
@@ -85,6 +87,10 @@ fn linted(program: &'static Program, checker: &mut Checker, file: P<SourceFile>,
         });
         for index in active.iter() {
             let (name, rule) = &mut rules[*index];
+            let is_assertion = *name == UNNECESSARY_ASSERTION && node.kind() == Kind::NonNullExpression;
+            if is_assertion && guarded::follows_skip_guard(file, node) {
+                continue;
+            }
             with_rule(name, found, &mut |context| rule.visit(listener, node, context));
         }
     });

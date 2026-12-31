@@ -1,7 +1,7 @@
 //! The names `UnnecessaryImport` counts as used in documentation comments: `@see`, `{@link}`, `{@value}`,
 //! `@throws`, `@exception`, snippet links and Markdown references.
 use super::unnecessary::State;
-use crate::engine::source::SourceFile;
+use crate::java::pmd::coded::comments::{Comment, Comments, without_markup};
 use crate::java::pmd::coded::ctx::Ctx;
 use regex::{Captures, Regex};
 use std::sync::LazyLock;
@@ -36,20 +36,6 @@ static PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
 static PARAMETER_SPLIT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("[ \\t\\n\\x0B\\x0C\\r]*,[ \\t\\n\\x0B\\x0C\\r]*").expect("split"));
 
-/// PMD's `removeCommentMarkup` for one line.
-fn without_markup(line: &str) -> &str {
-    let line = line.trim_matches(|c: char| c <= ' ');
-    let line = line.strip_suffix("*/").unwrap_or(line);
-    let from = if line.starts_with("/**") || line.starts_with("///") {
-        3
-    } else if line.starts_with("//") || line.starts_with("/*") {
-        2
-    } else {
-        usize::from(line.starts_with('*'))
-    };
-    line[from..].trim_matches(|c: char| c <= ' ')
-}
-
 fn lines(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let mut rest = text;
@@ -66,54 +52,15 @@ fn lines(text: &str) -> Vec<&str> {
     found
 }
 
-/// The documentation comments of a file, as PMD groups them: each `/** */` comment, and each run of `///` lines
-/// on consecutive lines.
-fn doc_comments(file: &SourceFile) -> Vec<String> {
-    let mut comments = Vec::new();
-    let mut markdown: Option<(String, usize)> = None;
-    let mut cursor = file.tree.root_node().walk();
-    let mut stack = vec![file.tree.root_node()];
-    let mut all = Vec::new();
-    while let Some(node) = stack.pop() {
-        if matches!(node.kind(), "line_comment" | "block_comment") {
-            all.push(node);
-            continue;
-        }
-        let kids: Vec<_> = node.children(&mut cursor).collect();
-        stack.extend(kids.into_iter().rev());
-    }
-    all.sort_by_key(crate::engine::tree::Node::start_byte);
-    for node in all {
-        let text = file.text_of(node);
-        let line = node.start_position().row;
-        if text.starts_with("///") {
-            let line_text = format!("{text}\n");
-            match &mut markdown {
-                Some((block, last)) if line - *last <= 1 => {
-                    block.push_str(&line_text);
-                    *last = line;
-                }
-                _ => {
-                    comments.extend(markdown.take().map(|(block, _)| block));
-                    markdown = Some((line_text, line));
-                }
-            }
-            continue;
-        }
-        comments.extend(markdown.take().map(|(block, _)| block));
-        if text.starts_with("/**") && !text.starts_with("/**/") {
-            comments.push(text.to_string());
-        }
-    }
-    comments.extend(markdown.map(|(block, _)| block));
-    comments
-}
-
 /// Marks the imports that documentation comments name as used. False when PMD would fail on the file: a name
 /// it cannot read as a class name.
 pub fn references(ctx: &Ctx, state: &mut State) -> bool {
-    for comment in doc_comments(ctx.file) {
-        let filtered: Vec<&str> = lines(&comment).into_iter().map(without_markup).collect();
+    let documentation = Comments::of(ctx.file)
+        .grouped
+        .into_iter()
+        .filter(Comment::is_documentation);
+    for comment in documentation {
+        let filtered: Vec<&str> = lines(&comment.text).into_iter().map(without_markup).collect();
         let text = filtered.join("\n");
         for found in PATTERNS.iter().flat_map(|pattern| pattern.captures_iter(&text)) {
             if !reference_names(&found).all(|name| named(ctx, state, name)) {

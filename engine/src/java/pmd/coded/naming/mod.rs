@@ -1,8 +1,11 @@
 //! Ports of PMD's naming convention rules written in Java.
+mod fields;
 mod java_regex;
+mod linguistic;
 mod members;
 mod types;
 
+pub use members::is_final;
 pub use types::{has_supertypes, printable_kind};
 
 use super::Port;
@@ -19,6 +22,8 @@ pub fn port(class: &str) -> Option<Port> {
         "MethodNamingConventionsRule" => members::method_naming_conventions,
         "LocalVariableNamingConventionsRule" => members::local_variable_naming_conventions,
         "FormalParameterNamingConventionsRule" => members::formal_parameter_naming_conventions,
+        "FieldNamingConventionsRule" => fields::field_naming_conventions,
+        "LinguisticNamingRule" => linguistic::linguistic_naming,
         _ => return None,
     })
 }
@@ -47,13 +52,10 @@ thread_local! {
     static WHOLE: RefCell<HashMap<String, Option<Rc<Regex>>>> = RefCell::new(HashMap::new());
 }
 
-fn whole(written: &str) -> Option<Rc<Regex>> {
+/// A Java pattern that must match a whole text, or nothing when the engine cannot match it as Java does.
+pub fn whole(written: &str) -> Option<Rc<Regex>> {
     WHOLE.with(|cache| {
-        let built = || {
-            java_regex::translated(written)
-                .and_then(|rust| Regex::new(&format!("^(?:{rust})$")).ok())
-                .map(Rc::new)
-        };
+        let built = || built(written, ("^(?:", ")$"));
         cache
             .borrow_mut()
             .entry(written.to_string())
@@ -62,13 +64,14 @@ fn whole(written: &str) -> Option<Rc<Regex>> {
     })
 }
 
-/// Why a naming rule cannot run on the engine with these properties: a pattern this port cannot match as Java does.
-pub fn property_problem(class: &str, properties: &mut dyn Iterator<Item = (&str, &str)>) -> Option<String> {
-    port(class)?;
-    properties
-        .filter(|(name, _)| name.ends_with("Pattern"))
-        .find(|(_, value)| whole(value).is_none())
-        .map(|(name, value)| format!("property {name} has a pattern the engine cannot match as Java does: {value}"))
+/// A Java pattern that may match any part of a text, under the same condition.
+pub fn any_in(written: &str) -> Option<Rc<Regex>> {
+    built(written, ("", ""))
+}
+
+fn built(written: &str, (before, after): (&str, &str)) -> Option<Rc<Regex>> {
+    let rust = java_regex::translated(written)?;
+    Regex::new(&format!("{before}{rust}{after}")).ok().map(Rc::new)
 }
 
 #[cfg(test)]
@@ -131,6 +134,7 @@ mod tests {
             "[]a]",
             "[a&&&&b]",
             "[a&&]",
+            "(?m)^[a-z]+$",
         ];
         let unexpected: Vec<&String> = refused
             .iter()

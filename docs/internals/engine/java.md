@@ -200,7 +200,7 @@ When the engine is off or fails, the run says that this check did not run and re
 
 `CyclomaticComplexity`, `CognitiveComplexity`, `NPathComplexity`, `NcssCount`, `ExcessiveParameterList`, `ExcessiveImports`, `ExcessivePublicCount`, `SwitchDensity` and `AvoidDeeplyNestedIfStmts` are off in nitpicker's own rulesets. They are ported for projects whose ruleset sets their limits, because one rule left to PMD sends every rule there.
 
-- **Properties.** `metrics/mod.rs` lists the limits and options each rule reads. `TUNED_RULES` (`languages/java/builds/rulesets/engine/ported/pmd-ported-rules.mts`) names the ported rules whose properties a project may override and still get the engine; an override on any other ported rule keeps it on PMD. PMD keeps the first of two properties of one name in a `<properties>` block and the last of a rule's blocks, and prefers `<value>` to the attribute; `pmd-rule-parts.mts` reads them the same way. A property the port does not know, a limit PMD refuses (not a positive `int`) or an unknown or empty option hands the rule back to PMD.
+- **Properties.** `properties/mod.rs` lists the limits and options each rule reads. `TUNED_RULES` (`languages/java/builds/rulesets/engine/ported/pmd-tuned-rules.mts`) names the ported rules whose properties a project may override and still get the engine; an override on any other ported rule keeps it on PMD. PMD keeps the first of two properties of one name in a `<properties>` block and the last of a rule's blocks, and prefers `<value>` to the attribute; `pmd-rule-parts.mts` reads them the same way. A property the port does not know, a limit PMD refuses (not a positive `int`) or an unknown or empty option hands the rule back to PMD.
 - **Sums.** Cyclomatic complexity and NCSS add up in one pass from the last node to the first (`sums`), so nested types cost nothing extra. A node PMD does not look into, such as a lambda for the cyclomatic complexity, gives its parent only its own count.
 - **NPath** (`npath/`): a port of `NPathMetricCalculator`. Its `CfPoint` objects are shared between states and changed in place, so points are indexes into one list, and the steps keep PMD's order.
 - **Oddities kept.** `NcssCount` shows `Highest = -2147483648` for a type without methods. `AvoidDeeplyNestedIfStmts` counts down for every `if` it leaves but up only for one without `else`. An enum constant counts as a public member.
@@ -210,6 +210,18 @@ When the engine is off or fails, the run says that this check did not run and re
 
 - `CognitiveComplexity` adds one for a recursive call, and PMD takes some calls of another method for recursive, or misses a recursive one. It picks the wider overload of a generic method for a narrower argument (`add(List<E>, List<E>)` beside `add(List<E>, Collection<E>)`), picks `Runnable` over `Callable` for a lambda that never returns, and takes `Name.super.run()` for a call of the own method. The engine picks what `javac` picks.
 - `NPathComplexity` loses the paths out of a switch expression that tests another switch expression.
+
+## PMD's rules with settings (`engine/src/java/pmd/coded/`)
+
+Projects set the properties of these rules to their own taste, so nitpicker's own rulesets leave them all off and the engine reads the properties as PMD does: `CommentSize`, `CommentContent`, `CommentRequired`, `CommentDefaultAccessModifier` (`comments/`), `FieldNamingConventions`, `ClassNamingConventions`, `MethodNamingConventions`, `LocalVariableNamingConventions`, `FormalParameterNamingConventions`, `LinguisticNaming` (`naming/`), `AtLeastOneConstructor`, `FieldDeclarationsShouldBeAtStartOfClass`, `OnlyOneReturn` (`shape/`), `LocalVariableCouldBeFinal`, `MethodArgumentCouldBeFinal` (`flow/`), `SignatureDeclareThrowsException` (`exceptions/`), `GodClass`, `DataClass` and `CouplingBetweenObjects` (`metrics/classes/`).
+
+- **Properties.** `properties/mod.rs` lists what each rule reads and how. A property that is not listed, or a value that PMD would refuse or that the engine cannot read the same way (a pattern outside the Java patterns the engine translates, an empty name in a list, a pattern with `${`, which PMD fills in when it prints the pattern), hands the rule back to PMD.
+- **Comments** (`comments/list.rs`). Consecutive `///` lines are one comment, even with code between them, and it documents the declaration behind its first line; `CommentDefaultAccessModifier` reads each line by itself. A finding in a comment is reported at the comment's line, but PMD asks for `@SuppressWarnings` on the innermost node around it. A declaration counts from its documentation comment on; a package and a compact constructor don't, so an annotation on those does not silence their comment.
+- **Suppression.** `Hit.place` is where a finding is shown when that is not where its node starts. `NOPMD` goes by the shown line, annotations by the node.
+- **Coupled types** (`metrics/classes/coupling.rs`). PMD counts types, not names: `List<String>` and `List<Integer>` are two, `? extends Object` is `?`, type variables of different methods are different, and an inner class counts once per type arguments of the class around it. Types PMD cannot resolve go by the name as written.
+- **Fixtures.** `engine/tests/rules/tuned/` lists the rules at the defaults, with their properties set (`set.json`) and with checks switched off (`off.json`), so that every property is set in one of them; `engine/tests/expected/tuned/` is what PMD 7.16.0 reports for `engine/tests/fixtures/pmd-tuned/`.
+
+**Known upstream bug.** PMD takes a method for an override of a `static` interface method with the same signature, which Java does not inherit, so `CommentRequired` misses its missing comment. The engine reports it (`Overrides.java`).
 
 ## Checkstyle checks (`engine/src/java/checkstyle/`)
 
@@ -227,3 +239,21 @@ A file that starts with a byte order mark is not sent to the engine: Checkstyle 
 **Known differences (#7252).** On about 12,800 copies of modern Java with one random edit each, about 40 of 250,000 findings differ, all on code split, joined or commented where nobody does by hand. On unchanged projects (jsoup, Commons Lang, Guava, Kafka and Spring Boot, at both widths) every finding is the same.
 
 **Known upstream bugs.** Checkstyle stops with an exception, and reports nothing else for the file, when `RedundantImport` reads `import Name;`, an import of a type without a package, and when `RedundantModifier` reads the constructor of a `public` class declared directly in the body of an anonymous class. The engine goes on, and takes the latter as a constructor nobody outside can call. `UnusedImports` names an import with a comment inside by the comment (`java.util./*.`); the engine names the type.
+
+## Generic type inference for the lint (`engine/src/java/types/expr/infer/solve/`)
+
+A resolver that reads members as declared (`Resolver::linting`, used only by `_JavacLint`) types a generic call, a
+diamond and the parameters of an implicitly typed lambda the way JLS 18 does: one set of bounds for the outermost call
+and the calls, lambdas and method references nested in it (a call with written type arguments is typed on its own).
+Other resolvers keep the simpler inference, which follows
+what PMD and Error Prone infer.
+
+Solving gives no answer for anything it does not model, and the simpler inference then answers as before. Not modelled:
+
+- the written type arguments of a type variable's bound (the index keeps the erased bound);
+- a least upper bound that is an intersection, or whose type arguments differ between the lower bounds;
+- throws constraints, and capture as a variable of its own;
+- a method reference that is not exact and takes a type nothing else bounds, or one to a method whose own type variables
+  give its result;
+- a variable that a captured wildcard fills, or a captured type argument of the receiver that a parameter names;
+- the choice of an overload, which is made before solving.

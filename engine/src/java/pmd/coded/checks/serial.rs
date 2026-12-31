@@ -1,6 +1,7 @@
 //! Fields of serializable classes whose type cannot be serialized.
 use crate::java::pmd::coded::constants::{Const, const_value};
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
+use crate::java::pmd::coded::hit;
 use crate::java::pmd::coded::hit_with;
 use crate::java::pmd::coded::message::TypePrinter;
 use crate::java::pmd::coded::written::{Declared, declared_text};
@@ -36,9 +37,9 @@ fn check_persistent_fields(ctx: &Ctx, declaration: u32, out: &mut Vec<Hit>) {
             if name == PERSISTENT_NAME && (!ctx.type_is(variable, PERSISTENT_TYPE) || !private_static_final(ctx, field))
             {
                 out.push(Hit {
-                    node: variable,
                     args: vec![name, PERSISTENT_TYPE.to_string()],
                     message: Some("The field ''{0}'' should be private static final with type ''{1}''.".to_string()),
+                    ..hit(variable)
                 });
             }
         }

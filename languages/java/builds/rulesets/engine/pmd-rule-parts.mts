@@ -1,6 +1,7 @@
 import { childrenNamed, type XmlElement } from '../../../../../shared/ingest/report-records.mts';
 import type { ResolvedRule } from './pmd-catalog.mts';
-import { PORTED_RULES, TUNED_RULES, UNUSED_SUPPRESSION_RULE } from './ported/pmd-ported-rules.mts';
+import { PORTED_RULES, UNUSED_SUPPRESSION_RULE } from './ported/pmd-ported-rules.mts';
+import { TUNED_RULES } from './ported/pmd-tuned-rules.mts';
 
 export type EngineRule = {
   readonly name: string;

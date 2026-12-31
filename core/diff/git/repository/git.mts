@@ -8,6 +8,7 @@ export const UNDECLARED_PROJECTS_FILE = 'undeclared-projects.txt';
 
 const REV_PARSE = 'rev-parse';
 const OWN_LIST = `:(top,exclude,glob)**/reports/quality/*/${UNDECLARED_PROJECTS_FILE}`;
+const FIX_COPIES = ':(top,exclude,glob)**/.*.nitpicker-fix';
 const REPORT_FOLDER = /(reports\/quality\/(?:diff|snapshot))\/.*$/u;
 const NANOSECONDS_PER_SECOND = 1_000_000_000n;
 
@@ -75,7 +76,9 @@ function addAllButNewReports(repositoryRoot: string, environment: IndexEnvironme
   runGit(repositoryRoot, ['add', '--update', '--', ':/'], { environment });
   const reports = newReportFolders(repositoryRoot, environment);
   const others = reports.map((folder) => `:(top,exclude,literal)${folder}`);
-  runGit(repositoryRoot, ['add', '--all', '--', ':/', OWN_LIST, ...others], { environment });
+  runGit(repositoryRoot, ['add', '--all', '--', ':/', OWN_LIST, FIX_COPIES, ...others], {
+    environment,
+  });
 }
 
 /** The tree of an index. Git may lock an index to write its tree, so the projects of a run each use a copy. */
