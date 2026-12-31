@@ -95,6 +95,17 @@ steps is one command, a JSON array of its name and arguments, and each command w
 - `Opened::script` compares the text a step wants with the shared one. `typescript-runner`, `typescript-functions` and `helpers` read a file
   with its byte order mark or carriage returns otherwise than the others, and parse such a file for themselves.
 
+## The test-only export scan (`engine/src/typescript/module_links/`)
+
+`typescript-module-links` reads what each module imports, re-exports and reads, and walks the re-export graph as
+`preset/unused-api/test-only/reexport-graph.mts` does. Node asks it twice per package (`test-only/engine/engine-scan.mts`):
+first whether the entry files pass anything on, then, with the support, public and production files, which chains end
+in a declaration a support file uses, and which of those declarations each of the three lists reaches. The call is a
+one-step `project-checks`, so the run's session answers it where there is one and keeps what it resolved for the next
+package. Node walks the graph itself (`node-scan.mts`) when there is no engine, a file does not parse cleanly or the call fails
+(with a warning).
+Which files are entries or public, and the match with knip's report, stay in Node.
+
 ## Rules that are on for a file (`engine/src/typescript/rules/on_here.rs`)
 
 `--rules` of `typescript-lint` holds for the whole call. The setting `rules=<rule,rule>` of a file names those of them

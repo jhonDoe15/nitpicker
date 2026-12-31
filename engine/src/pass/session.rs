@@ -40,6 +40,7 @@ const SERVED: &[&str] = &[
     "typescript-functions",
     "typescript-loaded-folders",
     "typescript-loaded-packages",
+    "typescript-module-links",
     "typescript-runner",
     "unchanged-search-in-loop",
     "undefined-client-env",

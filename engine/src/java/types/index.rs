@@ -2,13 +2,14 @@
 use super::classfile;
 use super::model::{ClassInfo, Field, Method, OBJECT, Type, flag};
 use super::wildcard_names::{ClassFileNames, WildcardNames};
+use crate::java::jar::Jar;
 use crate::java::types::model::Bindings;
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 
 mod class_names;
 mod class_scan;
@@ -22,13 +23,11 @@ use entries::{Archived, Kind, Looked, Stored};
 
 /// Where the bytes of a class not read yet are.
 enum Origin {
-    Archive(Arc<Mutex<Archive>>, usize),
+    Archive(Arc<Jar>, usize),
     File(PathBuf),
     /// In a JDK's `lib/modules`: the offset and size of the class file.
     Image(Arc<super::jimage::Image>, u64, u64),
 }
-
-type Archive = zip::ZipArchive<std::io::BufReader<std::fs::File>>;
 
 /// Classes of jars and class folders are read and parsed when first asked for: a run touches a small part of its
 /// class path.
@@ -93,17 +92,14 @@ pub struct TypeIndex {
 
 /// The class names of an archive, with where each one is.
 fn archive_classes(path: &Path) -> Archived {
-    let Ok(file) = std::fs::File::open(path) else {
-        return Archived::default();
-    };
-    let Ok(mut archive) = zip::ZipArchive::new(std::io::BufReader::new(file)) else {
+    let Some(jar) = Jar::open(path) else {
         return Archived::default();
     };
     let mut versioned = Vec::new();
     let mut manifests = Vec::new();
-    let named: Vec<(String, usize)> = (0..archive.len())
+    let named: Vec<(String, usize)> = (0..jar.len())
         .filter_map(|position| {
-            let name = archive.name_for_index(position)?.ok()?;
+            let name = jar.name(position);
             if name.eq_ignore_ascii_case("META-INF/MANIFEST.MF") {
                 manifests.push(position);
             }
@@ -122,14 +118,10 @@ fn archive_classes(path: &Path) -> Archived {
         })
         .collect();
     let manifest_path = manifests.into_iter().any(|position| {
-        let mut text = Vec::new();
-        archive
-            .by_index(position)
-            .is_ok_and(|mut entry| entry.read_to_end(&mut text).is_ok())
-            && super::manifest::names_more_entries(path, &text)
+        jar.read_at(position)
+            .is_some_and(|text| super::manifest::names_more_entries(path, &text))
     });
-    let shared = Arc::new(Mutex::new(archive));
-    let stored = |position: usize| Stored::new(Origin::Archive(shared.clone(), position));
+    let stored = |position: usize| Stored::new(Origin::Archive(jar.clone(), position));
     let named = named
         .into_iter()
         .map(|(name, position)| (name.into(), stored(position)));
@@ -163,25 +155,21 @@ fn release_classes(path: &Path, release: u32) -> Vec<(Arc<str>, Arc<Stored>)> {
     let Some(letter) = char::from_digit(release, 36).map(|letter| letter.to_ascii_uppercase()) else {
         return Vec::new();
     };
-    let Ok(file) = std::fs::File::open(path) else {
+    let Some(jar) = Jar::open(path) else {
         return Vec::new();
     };
-    let Ok(archive) = zip::ZipArchive::new(std::io::BufReader::new(file)) else {
-        return Vec::new();
-    };
-    let named: Vec<(String, usize)> = (0..archive.len())
+    let named: Vec<(String, usize)> = (0..jar.len())
         .filter_map(|position| {
-            let name = archive.name_for_index(position)?.ok()?;
+            let name = jar.name(position);
             let (releases, rest) = name.split_once('/')?;
             let (_, inner) = rest.split_once('/')?;
             let inner = inner.strip_suffix(".sig")?;
             (releases.contains(letter) && !inner.ends_with("module-info")).then(|| (classfile::dotted(inner), position))
         })
         .collect();
-    let shared = Arc::new(Mutex::new(archive));
     named
         .into_iter()
-        .map(|(name, position)| (name.into(), Stored::new(Origin::Archive(shared.clone(), position))))
+        .map(|(name, position)| (name.into(), Stored::new(Origin::Archive(jar.clone(), position))))
         .collect()
 }
 
@@ -270,13 +258,7 @@ fn read_bytes(origin: &Origin) -> Option<Vec<u8>> {
     let bytes = match origin {
         Origin::File(path) => std::fs::read(path).ok()?,
         Origin::Image(image, offset, size) => image.read(*offset, *size)?,
-        Origin::Archive(archive, position) => {
-            let mut archive = archive.lock().ok()?;
-            let mut entry = archive.by_index(*position).ok()?;
-            let mut bytes = Vec::with_capacity(entry.size().min(1 << 24) as usize);
-            entry.read_to_end(&mut bytes).ok()?;
-            bytes
-        }
+        Origin::Archive(jar, position) => jar.read_at(*position)?,
     };
     Some(bytes)
 }
