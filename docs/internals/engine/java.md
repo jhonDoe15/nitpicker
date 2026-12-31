@@ -151,3 +151,14 @@ imports and orders the others, and `strings/` wraps long strings and indents tex
 
 `engine/tests/java_format.rs` compares the command with files that the original wrote. To renew them, run google-java-format
 1.35.0 on copies of `engine/tests/fixtures/java-format/cases` with `--replace`, with and without the flags named there.
+
+## Inline suppressions (`engine/src/java/suppressions/`)
+
+`java-suppressions --in <file> [--out <file>]` finds the annotations of Java sources that silence PMD, SpotBugs or Error Prone. The TypeScript side (`languages/java/adapters/suppressions/`) lists the files, words the messages and builds the identities.
+
+- **Input:** the first line is `{"suppressible": [<check>, ...], "accepted": [<marker>, ...]}`: the check names Error Prone takes in `@SuppressWarnings` (`languages/java/gradle/errorprone/checks.json`) and the PMD markers a method may carry. Each other line is a file: `{"path", "display"}`.
+- **Output:** the header line of every command, then `{"file", "tool", "line", "found", "key"}` per suppression, in the order the files are listed and, in a file, of the annotations. `key` is what the identity hashes: `found`, the declaration after the annotation and its line with literals and comments blanked.
+- **Blanked views** (`views.rs`): literals and comments are blanked with one space per UTF-16 unit, because the key holds these spaces and identities from before the port must stay.
+- **Invalid source:** an annotation without its `)` is read up to the last UTF-16 unit of the file. A `\u` escape that names half a surrogate pair reads as U+FFFD, which only a message that quotes it can show.
+
+When the engine is off or fails, the run says that this check did not run and reports nothing for it.

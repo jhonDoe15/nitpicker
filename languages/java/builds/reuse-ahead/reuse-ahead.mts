@@ -25,6 +25,7 @@ import {
   REQUEST_FILE,
   RESULT_FILE,
   STATUS_FILE,
+  WAIT_LIMIT_MS,
   isRunning,
   launchIn,
   type Launch,
@@ -93,9 +94,13 @@ export function stopReuseAhead(part?: string): void {
   }
 }
 
-function awaitStatus(run: Started): boolean {
+function awaitStatus(run: Started, waitMs: number): boolean {
   const status = path.join(run.folder, STATUS_FILE);
-  for (const milliseconds of pollsWhile(() => !existsSync(status) && isRunning(run), POLL_MS)) {
+  const deadline = Date.now() + waitMs;
+  function waiting(): boolean {
+    return !existsSync(status) && isRunning(run) && Date.now() < deadline;
+  }
+  for (const milliseconds of pollsWhile(waiting, POLL_MS)) {
     pause(milliseconds);
   }
   return existsSync(status) && fieldOf(JSON.parse(readFileSync(status, 'utf8')), 'passed') === true;
@@ -114,14 +119,14 @@ function readResult(folder: string, request: string): Result | undefined {
   };
 }
 
-export function takeAhead(request: string): unknown {
+export function takeAhead(request: string, waitMs = WAIT_LIMIT_MS): unknown {
   const run = started.take(request);
   stopReuseAhead(partOf(request));
   if (run === undefined) {
     return undefined;
   }
   try {
-    const { result } = settled(run, request);
+    const { result } = settled(run, request, waitMs);
     noteStoredNotices(result?.notices);
     for (const warning of result?.warnings ?? []) {
       process.emitWarning(warning);
@@ -136,9 +141,9 @@ export function takeReuseAhead(request: string): ReusePart | undefined {
   return reusePartOf(takeAhead(request));
 }
 
-function settled(run: Started, request: string): Settled {
+function settled(run: Started, request: string, waitMs: number): Settled {
   try {
-    return { result: awaitStatus(run) ? readResult(run.folder, request) : undefined };
+    return { result: awaitStatus(run, waitMs) ? readResult(run.folder, request) : undefined };
   } catch (error) {
     return { result: undefined, failure: error };
   }
@@ -178,7 +183,7 @@ function reviewFindingsOf(part: unknown): JavaFinding[] | undefined {
 /**
  * The source-only review rules of the project-wide report: taken from the ahead run started for
  * these exact inputs (`startGradleReuse`), or computed here by `compute` when that run is missing,
- * failed, late past its silence limit, stale or cannot carry the inputs. Both get the same
+ * failed, late past its silence or wait limit, stale or cannot carry the inputs. Both get the same
  * `reviewPolicy` subset of the policy.
  */
 export function reviewRulesAhead<Project extends SourceProject>(

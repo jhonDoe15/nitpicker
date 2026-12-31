@@ -17,6 +17,7 @@ const ENDED: &[&str] = &[
     "assert_statement",
     "do_statement",
     "import_declaration",
+    "module_import_declaration",
     "package_declaration",
     "explicit_constructor_invocation",
     "method_declaration",

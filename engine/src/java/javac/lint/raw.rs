@@ -1,4 +1,6 @@
 //! `rawtypes`: a generic class named without type arguments, at the line of its name, as `found raw type: List`.
+pub mod references;
+
 use super::Lint;
 use super::shown::{class_shown, outer};
 use crate::engine::source::{SourceFile, parent};
@@ -167,7 +169,7 @@ fn raw_qualifier(lint: &Lint, reference: Node) -> bool {
     }
     lint.resolver
         .class_name(qualifier, &text)
-        .is_some_and(|class| lint.index.generic(&class))
+        .is_some_and(|class| lint.index.generic(&class) && references::kept_raw(lint.resolver, reference, &class))
 }
 
 /// A type argument of `java.lang.Class` written as a whole type, `Class<List> c` or `Class<List>[]`, which javac leaves
@@ -234,7 +236,8 @@ fn whole_type(node: Node) -> bool {
         | "method_reference"
         | "annotation"
         | "marker_annotation"
-        | "import_declaration" => false,
+        | "import_declaration"
+        | "module_import_declaration" => false,
         // `x instanceof List` is not checked; the pattern `x instanceof List l` is.
         "instanceof_expression" => {
             holder.child_by_field_name("right") != Some(node) || holder.child_by_field_name("name").is_some()

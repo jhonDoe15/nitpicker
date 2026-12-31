@@ -7,13 +7,13 @@ use crate::java::types::model::target;
 use tree_sitter::Node;
 
 impl<'t> Build<'_, 't> {
-    /// A constructor body: javac puts `super();` first when it does not start with `this(...)` or `super(...)`.
+    /// A constructor body: javac puts `super();` first when it has no `this(...)` or `super(...)`.
     pub fn constructor_body(&mut self, body: Node<'t>, level: usize) {
         self.push(level, "BLOCK", Some(body.start_byte()), Some(body));
         let statements = super::statements(body);
         if statements
-            .first()
-            .is_none_or(|first| first.kind() != "explicit_constructor_invocation")
+            .iter()
+            .all(|part| part.kind() != "explicit_constructor_invocation")
         {
             self.super_call(level + 1, Some(body.start_byte()), 0);
         }

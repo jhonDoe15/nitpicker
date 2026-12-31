@@ -106,7 +106,8 @@ impl Reader<'_> {
             | "line_comment"
             | "block_comment"
             | "package_declaration"
-            | "import_declaration" => {}
+            | "import_declaration"
+            | "module_import_declaration" => {}
             _ if types(node) => self.tree.leaf(Kind::Type, node.byte_range()),
             _ if literal(node) => self.tree.leaf(Kind::Fixed, node.byte_range()),
             _ if self.declaration(node) || self.expression(node) => {}

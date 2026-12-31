@@ -5,6 +5,7 @@ use super::fixes::Fix;
 use super::javadoc::comment_before;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent};
+use crate::java::helpers::constructor_call;
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::Bindings;
 use crate::java::types::model::Type;
@@ -380,16 +381,13 @@ fn field_values(method: Node<'_>) -> Vec<Node<'_>> {
     values
 }
 
-/// What the `super()` javac adds to a class's constructor that does not start with `this(...)` or `super(...)` throws;
+/// What the `super()` javac adds to a class's constructor that has no `this(...)` or `super(...)` throws;
 /// `None` when that constructor is not known.
 fn implicit_super_throws(context: &Context, constructor: Node, body: Node) -> Option<Vec<String>> {
-    let first = children(body)
-        .into_iter()
-        .find(|part| part.is_named() && !part.kind().ends_with("comment"));
     let in_class = parent(constructor)
         .and_then(parent)
         .is_some_and(|owner| owner.kind() == "class_declaration");
-    if !in_class || first.is_some_and(|first| first.kind() == "explicit_constructor_invocation") {
+    if !in_class || constructor_call(body).is_some() {
         return Some(Vec::new());
     }
     let called = context.resolver.resolve_implicit_super(constructor)?;

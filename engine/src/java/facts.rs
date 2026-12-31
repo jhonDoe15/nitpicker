@@ -72,7 +72,11 @@ pub fn facts(file: &SourceFile) -> FileFacts {
         }
         let skip_imports = matches!(
             kind,
-            "import_declaration" | "package_declaration" | "line_comment" | "block_comment"
+            "import_declaration"
+                | "module_import_declaration"
+                | "package_declaration"
+                | "line_comment"
+                | "block_comment"
         );
         let leaf = node.child_count() == 0;
         if leaf && !skip_imports {

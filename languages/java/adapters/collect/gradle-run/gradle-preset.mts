@@ -55,7 +55,7 @@ function runJavaPreset(
         budget,
       });
       const checkTests = testsFailedModules.length === 0 && !testsSkipped;
-      const run = { gradle, budget, reportBase, policy, spawn, environment, failedTools };
+      const run = { gradle, budget, reportBase, policy, spawn, environment, failedTools, warn };
       runGradleStage({ args, checkTests, projectRoot, since, ...run });
     });
   });

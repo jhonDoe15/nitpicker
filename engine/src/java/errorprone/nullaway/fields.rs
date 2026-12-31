@@ -5,7 +5,7 @@ use super::{Context, Flow, NONNULL, Store, join, read, sites};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::errorprone::hierarchy;
-use crate::java::helpers::{has_modifier, is_this_call, marked_nullable};
+use crate::java::helpers::{calls_this, has_modifier, marked_nullable};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::flag;
 use std::collections::{HashMap, HashSet};
@@ -321,12 +321,6 @@ fn first_statement(body: Node) -> Option<Node> {
     named_children(body)
         .into_iter()
         .find(|part| !part.kind().ends_with("comment"))
-}
-
-/// Whether a constructor starts by calling another constructor of its class.
-fn delegates(constructor: Node) -> bool {
-    let first = constructor.child_by_field_name("body").and_then(first_statement);
-    first.is_some_and(is_this_call)
 }
 
 fn body_of(unit: Node) -> Option<Node> {
@@ -686,7 +680,7 @@ impl<'c, 't> Entities<'c, 't> {
         }
         for constructor in &self.constructors {
             let bare = hierarchy::formals(*constructor).is_empty() && constructor.kind() == "constructor_declaration";
-            if delegates(*constructor) || bare && (class_external || self.external(*constructor)) {
+            if calls_this(*constructor) || bare && (class_external || self.external(*constructor)) {
                 continue;
             }
             let done = self.guaranteed(*constructor);
@@ -805,7 +799,7 @@ impl<'c, 't> Entities<'c, 't> {
                 _ => false,
             };
             let relevant = match unit.kind() {
-                "constructor_declaration" => !delegates(unit),
+                "constructor_declaration" => !calls_this(unit),
                 "method_declaration" if instance_unit => self.starters[..] == [unit],
                 "method_declaration" => self.fixed_starters[..] == [unit],
                 _ => true,

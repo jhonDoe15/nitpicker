@@ -18,7 +18,7 @@ mod tests;
 use super::super::{Context, compare, folds, names, place, statements};
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::flow::cfg::{self, Exit, unwrap};
-use crate::java::helpers::calls_this_first;
+use crate::java::helpers::calls_this;
 use crate::java::types::expr::Binding;
 use std::collections::{HashMap, HashSet};
 use tests::{read_call, tested};
@@ -437,7 +437,7 @@ fn constructors<'a>(context: &Context<'a>, class: Node<'a>) {
         };
         let own_code =
             constructor.and_then(|constructor| constructor.child_by_field_name("body").map(|body| (constructor, body)));
-        let before = constructor.is_none_or(|constructor| !calls_this_first(constructor));
+        let before = constructor.is_none_or(|constructor| !calls_this(constructor));
         let first = before
             .then_some(&initializers)
             .into_iter()

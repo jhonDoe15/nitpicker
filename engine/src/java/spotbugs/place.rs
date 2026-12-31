@@ -4,6 +4,7 @@
 use super::{Context, names};
 use crate::engine::nodes::sitter::each_child;
 use crate::engine::source::{ancestor, parent};
+use crate::java::helpers::calls_this;
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::{Binding, unwrap};
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -116,17 +117,7 @@ pub fn methods(context: &Context, node: Node) -> Vec<String> {
     }
     constructors
         .into_iter()
-        .filter(|constructor| {
-            let first = constructor
-                .child_by_field_name("body")
-                .and_then(|body| body.named_child(0));
-            !first.is_some_and(|first| {
-                first.kind() == "explicit_constructor_invocation"
-                    && first
-                        .child_by_field_name("constructor")
-                        .is_some_and(|called| called.kind() == "this")
-            })
-        })
+        .filter(|constructor| !calls_this(*constructor))
         .filter_map(|constructor| super::statements::member_label(context, &own, class, constructor))
         .collect()
 }

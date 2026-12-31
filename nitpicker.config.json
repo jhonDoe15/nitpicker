@@ -86,6 +86,7 @@
     ]
   },
   "exclude": [
+    "engine/vendor/**",
     "evals/cases/*/acceptance/**",
     "evals/cases/*/cheats/**",
     "evals/cases/*/fixture/**",
