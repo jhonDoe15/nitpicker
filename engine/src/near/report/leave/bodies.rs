@@ -102,7 +102,7 @@ fn only_passes_on(tree: &Tree, names: &HashSet<&str>) -> bool {
     let branches = nodes
         .iter()
         .filter(|node| {
-            matches!(&*node.kind, "if" | "for" | "foreach" | "while" | "do" | "conditional")
+            matches!(node.kind, "if" | "for" | "foreach" | "while" | "do" | "conditional")
                 || matches!(node.value.as_deref(), Some("switch" | "when" | "&&" | "||" | "?:"))
         })
         .count();

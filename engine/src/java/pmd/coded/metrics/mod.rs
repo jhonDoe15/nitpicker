@@ -7,6 +7,8 @@ mod cyclomatic;
 mod ncss;
 mod npath;
 
+pub use classes::grouped;
+
 use super::Port;
 use super::ctx::{Ctx, Hit, TYPE_DECLARATIONS};
 use super::hit_with;

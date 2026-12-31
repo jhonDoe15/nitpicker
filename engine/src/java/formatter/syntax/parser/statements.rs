@@ -195,11 +195,27 @@ impl<'t> Parser<'_, 't> {
         self.ended(NodeKind::Jump(word, label))
     }
 
+    /// Whether javac takes parentheses behind `yield` for the arguments of a call: they hold a comma that is in no other
+    /// parentheses, and no arrow follows.
+    fn has_arguments(&self, opening: usize) -> bool {
+        let closing = self.closing_of(opening);
+        let mut at = opening + 1;
+        while at < closing && self.text_at(at) != "," {
+            at = if self.text_at(at) == "(" {
+                self.closing_of(at)
+            } else {
+                at
+            } + 1;
+        }
+        at < closing && !self.is_at(closing + 1, "->")
+    }
+
     fn is_yield(&self) -> bool {
         let next = self.at + 1;
         match self.text_at(next) {
             "+" | "-" if self.is_at(next, "++") || self.is_at(next, "--") => !self.is_at(next + 2, ";"),
-            "(" | "+" | "-" | "!" | "~" | "@" => !self.is_at(next, "+=") && !self.is_at(next, "-="),
+            "(" => !self.has_arguments(next),
+            "+" | "-" | "!" | "~" => !self.is_at(next, "+=") && !self.is_at(next, "-="),
             _ => self.kind_at(next) != Kind::Sign,
         }
     }

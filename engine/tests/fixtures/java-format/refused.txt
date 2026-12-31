@@ -221,3 +221,12 @@ class A { void f() { switch (f) { case B<C>[] d -> x(); default -> y(); } } }
 class A { void f() { switch (f) { case R(B<C>.D d) -> x(); default -> y(); } } }
 class A { void f() { switch (f) { case B<C>.D(var q) -> x(); default -> y(); } } }
 class A { X a = (var x[]) -> z; }
+class A { int a = switch (c) { default -> { yield (a, b); } }; }
+class A { int a = switch (c) { default -> { yield (new int[] {1, 2}); } }; }
+class A { int a = switch (c) { default -> { yield (java.util.Map<B, C>) x; } }; }
+class A { int a = switch (c) { default -> { int x = yield(1); yield 1; } }; }
+class A { int a = switch (c) { default -> { yield @A Foo::new; } }; }
+class A { int a = switch (c) { default -> { Object x = @A Foo[]::new; yield 1; } }; }
+class A { int a = switch (c) { default -> { Object x = @A a.B::new; yield 1; } }; }
+class A { int a = switch (c) { default -> { Object x = List<X>.@A Y::new; yield 1; } }; }
+class A { int a = switch (c) { default -> { x = goo.yield(yield()); yield 1; } }; }

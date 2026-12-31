@@ -11,6 +11,7 @@ mod types;
 use super::doc::{Blank, Builder, Fill, Indent, Tag, ZERO};
 use super::input::Input;
 use super::syntax::{Child, Node, NodeKind, TypeKind};
+use super::{Options, Release};
 use std::collections::HashSet;
 
 /// Annotations on the type and not on the declaration, when they are imported.
@@ -21,21 +22,28 @@ const TYPE_ANNOTATIONS: [&str; 4] = [
     "org.checkerframework.checker.nullness.qual.Nullable",
 ];
 
+/// The palantir-java-format release that no longer breaks before every `switch` that is the value of a variable, nor
+/// once more behind each `case … ->`.
+const PLAIN_SWITCHES: Release = (2, 99);
+
 pub struct Visitor<'i, 't> {
     pub builder: Builder<'i, 't>,
     pub input: &'i Input<'t>,
     pub unit: i32,
     pub is_palantir: bool,
+    /// Whether the original is palantir-java-format since `PLAIN_SWITCHES`.
+    has_plain_switches: bool,
     type_annotations: HashSet<&'t str>,
 }
 
 impl<'i, 't> Visitor<'i, 't> {
-    pub fn new(input: &'i Input<'t>, unit: i32, is_palantir: bool) -> Self {
+    pub fn new(input: &'i Input<'t>, options: Options) -> Self {
         Visitor {
-            builder: Builder::new(input, is_palantir),
+            builder: Builder::new(input, options.is_palantir),
             input,
-            unit,
-            is_palantir,
+            unit: options.unit,
+            is_palantir: options.is_palantir,
+            has_plain_switches: options.release >= PLAIN_SWITCHES,
             type_annotations: HashSet::new(),
         }
     }

@@ -25,7 +25,7 @@ fn arm_name(arm: &Arm) -> String {
 fn needs_own_label(arm: &Arm) -> bool {
     let labels = arm.labels.unwrap_or_default();
     let mut parts = labels.iter().flat_map(|label| &label.children);
-    arm.is_default || parts.any(|part| part.literal.as_deref() == Some("null"))
+    arm.is_default || parts.any(|part| part.literal == Some("null"))
 }
 
 fn keeps_default_apart(file: &str) -> bool {

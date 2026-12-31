@@ -3,11 +3,14 @@ mod added;
 mod parts;
 
 use super::Resolver;
-use crate::engine::source::children;
+use crate::engine::source::{children, walk};
 use crate::java::fields::Fields;
 use crate::java::helpers::{body_children, class_body, declarators, has_modifier, marked_nullable};
 use crate::java::types::deprecation;
-use crate::java::types::model::{BoundedMember, ClassInfo, Field, Method, MethodParts, Type, flag, setter_name};
+use crate::java::types::model::{
+    BoundedMember, ClassInfo, Field, Method, MethodParts, Type, flag, setter_name,
+};
+use crate::java::types::scope::type_parameter;
 use added::{add_default_constructor, add_enum_methods};
 use parts::{access, plain, valueless, when};
 use tree_sitter::Node;
@@ -185,6 +188,31 @@ impl Resolver<'_> {
             detail: self.detail(member, in_interface),
             ..plain(name, parameters, Type::Primitive("void"))
         }
+    }
+
+    /// Whether a bound of one of the method's type parameters names another type variable.
+    pub(super) fn linked_bounds(&self, member: Node) -> bool {
+        let parameters = children(member)
+            .into_iter()
+            .filter(|child| child.kind() == "type_parameters")
+            .flat_map(children)
+            .filter(|child| child.kind() == "type_parameter");
+        let mut linked = false;
+        for parameter in parameters {
+            let own = parameter.named_child(0).map(|name| self.file.text_of(name));
+            for bound in children(parameter)
+                .into_iter()
+                .filter(|part| part.kind() == "type_bound")
+            {
+                walk(bound, |node| {
+                    let name = self.file.text_of(node);
+                    linked |= node.kind() == "type_identifier"
+                        && Some(name) != own
+                        && type_parameter(self.file, parameter, name).is_some();
+                });
+            }
+        }
+        linked
     }
 
     /// The method with its wildcards kept, when it is written with one.

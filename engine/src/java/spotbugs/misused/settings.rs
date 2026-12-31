@@ -12,13 +12,13 @@
 //!
 //! The CORS findings come once per line and method.
 use super::super::crypto::values::{Held, held};
-use super::super::dumb::numbers::values::local_value;
+use super::super::dumb::numbers::values::fixed_local;
 use super::super::idioms::Compiled;
 use super::super::idioms::encoding::written_owner;
 use super::super::taint::lines::{after, line as invoke_line};
 use super::super::{Context, place};
-use crate::engine::source::{ancestor, children, parent};
-use crate::java::helpers::{arguments, has_modifier};
+use crate::engine::source::children;
+use crate::java::helpers::arguments;
 use crate::java::types::expr::unwrap;
 use tree_sitter::Node;
 
@@ -47,14 +47,6 @@ fn uncast(node: Node<'_>) -> Node<'_> {
         "cast_expression" => inner.child_by_field_name("value").map_or(inner, uncast),
         _ => inner,
     }
-}
-
-/// The value of a `final` local variable, which javac takes for a constant when the value is one.
-fn fixed_local<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
-    let value = local_value(context, node)?;
-    let declaration = ancestor(value, &["local_variable_declaration"])?;
-    let declared = parent(value).and_then(parent) == Some(declaration);
-    (declared && has_modifier(declaration, "final")).then_some(value)
 }
 
 fn is_text(context: &Context, node: Node, wanted: &str) -> bool {

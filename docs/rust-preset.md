@@ -35,6 +35,9 @@ root is a project too when its `Cargo.toml` has a `[package]`. A change to the r
 - In a member's folder cargo checks that package only. At the root, the members that are projects of
   their own are left out (`--workspace --exclude <member>`, or `--package <name>` for each package
   that is left).
+- In a run over several members, one clippy run checks them together, so each is linted with the
+  features that any of them turns on. Code that compiles only with such a feature off is not linted,
+  and a member that does not declare a feature it needs is not reported.
 - When a package the member builds on does not compile, the member gets a `build/compile-error` on
   its `Cargo.toml` that names the broken file.
 - The [feature boundary rules](#feature-boundaries) see one member at a time, so a use of another

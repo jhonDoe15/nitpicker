@@ -7,6 +7,7 @@ mod tests;
 
 pub use declarations::{explicitly_unused, never_used, read_usage};
 pub use resources::test_class_without_test_cases;
+pub use tests::MAXIMUM_ASSERTS;
 
 use super::Port;
 
@@ -28,6 +29,9 @@ pub fn port(class: &str) -> Option<Port> {
         "UnnecessaryVarargsArrayCreationRule" => super::design::varargs::unnecessary_varargs_array_creation,
         "ArrayIsStoredDirectlyRule" => super::design::arrays::array_is_stored_directly,
         "MethodReturnsInternalArrayRule" => super::design::arrays::method_returns_internal_array,
+        "ImplicitFunctionalInterfaceRule" => declarations::implicit_functional_interface,
+        "UnitTestAssertionsShouldIncludeMessageRule" => tests::unit_test_assertions_should_include_message,
+        "UnitTestContainsTooManyAssertsRule" => tests::unit_test_contains_too_many_asserts,
         _ => return None,
     })
 }

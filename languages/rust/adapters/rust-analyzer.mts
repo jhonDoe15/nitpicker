@@ -25,7 +25,10 @@ import {
   RUST_TEST_TOOLS,
 } from '../catalog/rust-config.mts';
 
-export type RustAnalyzer = RunnerLanguageAnalyzer & { readonly switchableParts: readonly string[] };
+export type RustAnalyzer = RunnerLanguageAnalyzer & {
+  readonly switchableParts: readonly string[];
+  readonly sharesRunBuilds?: true;
+};
 
 const RUST_FILES = {
   language: 'rust',
@@ -82,7 +85,10 @@ function rustAnalyzer(
  */
 export function createRustAnalyzers(): RustAnalyzer[] {
   return [
-    rustAnalyzer(RUST_ANALYZER_NAME, { reportedTools: RUST_REPORTED_TOOLS, partTools: [] }),
+    {
+      ...rustAnalyzer(RUST_ANALYZER_NAME, { reportedTools: RUST_REPORTED_TOOLS, partTools: [] }),
+      sharesRunBuilds: true,
+    },
     rustAnalyzer(RUST_TESTS_ANALYZER_NAME, {
       reportedTools: RUST_TEST_TOOLS,
       partTools: ['llvm-cov', 'nextest'],

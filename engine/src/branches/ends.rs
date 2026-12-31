@@ -56,7 +56,7 @@ fn shared_count(arms: &[(&Tree, HashSet<Text>)], end: End) -> usize {
 }
 
 fn written_names<'t>(head: &[&'t Tree]) -> HashSet<Option<&'t Text>> {
-    let targets = head.iter().filter_map(|node| match &*node.kind {
+    let targets = head.iter().filter_map(|node| match node.kind {
         "assign" | "update" => Some(node.child(0)),
         "declare" => Some(node.child(1)),
         _ => None,
