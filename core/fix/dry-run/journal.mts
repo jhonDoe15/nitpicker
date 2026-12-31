@@ -108,6 +108,10 @@ function stateOf(original: Original): FixedState {
   return savedOf(original) ?? { gone: true };
 }
 
+export function noteRestored(journal: Journal, file: string, original: Original): void {
+  journal.fixed.set(file, stateOf(original));
+}
+
 function noteOutsideEdits(journal: Journal, entries: readonly JournalEntry[]) {
   for (const { file, original } of journaledFiles(journal, entries)) {
     const left = journal.fixed.get(file) ?? stateOf(original);

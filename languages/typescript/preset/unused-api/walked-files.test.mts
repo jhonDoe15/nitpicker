@@ -105,6 +105,22 @@ describe('the consumer files of a sibling package', () => {
       'packages/lib/src/index.ts',
     ]);
   });
+
+  it('leave out installed code when the sibling lies outside the project root', () => {
+    const checkout = gitCheckout({
+      'packages/app/src/index.ts': '',
+      'packages/lib/src/index.ts': '',
+      'packages/lib/node_modules/dep/index.ts': '',
+    });
+    const layout = resolveLayoutFor({ layout: {} });
+    const app = path.join(checkout, 'packages/app');
+
+    const files = codeFilesUnder([path.join(checkout, 'packages/lib')], layout, app);
+
+    expect(files.map((file) => path.relative(checkout, file))).toEqual([
+      'packages/lib/src/index.ts',
+    ]);
+  });
 });
 
 describe('the excluded globs of the walk', () => {

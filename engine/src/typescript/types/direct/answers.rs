@@ -8,6 +8,7 @@ use std::rc::Rc;
 use tsrs_ast::Symbol;
 use tsrs_checker::{Checker, IndexInfo, LiteralValue, MappedType, ObjectFlags, Signature, Type, TypeFlags};
 use tsrs_core::P;
+use tsrs_core::stringutil::js_string_for_json;
 
 pub enum Found {
     Type(Option<P<Type>>),
@@ -237,7 +238,7 @@ impl Direct {
     fn symbol(&mut self, symbol: P<Symbol>) -> Result<server::Symbol, String> {
         Ok(server::Symbol {
             id: self.known_symbol(symbol),
-            name: unescaped(tsrs_ast::escape_symbol_name(symbol.name())),
+            name: unescaped(tsrs_ast::escape_symbol_name(&js_string_for_json(symbol.name()))),
             flags: symbol.flags().bits(),
             declarations: symbol
                 .declarations()
@@ -252,7 +253,7 @@ impl Direct {
         let found = self.symbol(symbol)?;
         let mut value = json!({
             "id": found.id,
-            "name": tsrs_ast::escape_symbol_name(symbol.name()),
+            "name": tsrs_ast::escape_symbol_name(&js_string_for_json(symbol.name())),
             "flags": found.flags,
             "checkFlags": symbol.check_flags().bits(),
             "declarations": found.declarations,
@@ -294,7 +295,7 @@ impl Direct {
 
 fn literal(value: LiteralValue) -> Option<Value> {
     Some(match value {
-        LiteralValue::String(text) => Value::from(text),
+        LiteralValue::String(text) => Value::from(js_string_for_json(text).into_owned()),
         LiteralValue::Number(number) => numeric(number.0),
         LiteralValue::Boolean(value) => Value::from(value),
         LiteralValue::BigInt(number) => Value::from(number.to_string()),
@@ -317,4 +318,15 @@ fn numeric(number: f64) -> Value {
         return Value::from(number as i64);
     }
     Number::from_f64(number).map_or(Value::Null, Value::Number)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_literal_reads_as_the_source_wrote_it() {
+        let stored = tsrs_core::stringutil::encode_js_string("\u{FDD0}").into_owned().leak();
+        assert_eq!(literal(LiteralValue::String(stored)), Some(Value::from("\u{FDD0}")));
+    }
 }

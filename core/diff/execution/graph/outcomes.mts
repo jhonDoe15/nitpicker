@@ -15,6 +15,7 @@ export type ProgressEvent = {
   readonly status: 'skipped' | 'failed' | 'done';
   readonly elapsedMs: number | undefined;
   readonly because?: string;
+  readonly found?: true;
 };
 
 export type GraphResult = {
@@ -23,6 +24,10 @@ export type GraphResult = {
   readonly timings: readonly { readonly name: string; readonly elapsedMs: number | undefined }[];
   readonly skipped?: readonly { readonly name: string; readonly because: string }[];
 };
+
+function isToolError(finding: unknown): boolean {
+  return fieldOf(finding, 'classification') === 'tool-error';
+}
 
 function findingsOf(outcome: Outcome): readonly unknown[] {
   const findings = fieldOf(outcome.report, 'findings');
@@ -50,14 +55,19 @@ export function progressEvent(outcome: Outcome): ProgressEvent {
   if (outcome.skippedBecause !== undefined) {
     return { name, status: 'skipped', elapsedMs, because: outcome.skippedBecause };
   }
-  return { name, status: hasFailed(outcome) ? 'failed' : 'done', elapsedMs };
+  const status = hasFailed(outcome) ? 'failed' : 'done';
+  return { name, status, elapsedMs, ...(hasFindings(outcome) ? { found: true } : {}) };
+}
+
+function hasFindings(outcome: Outcome): boolean {
+  return findingsOf(outcome).some((finding) => !isToolError(finding));
 }
 
 function hasFailed(outcome: Outcome): boolean {
   return (
     outcome.error !== undefined ||
     outcome.skippedBecause !== undefined ||
-    findingsOf(outcome).some((finding) => fieldOf(finding, 'classification') === 'tool-error')
+    findingsOf(outcome).some(isToolError)
   );
 }
 
@@ -74,9 +84,7 @@ function blocksDependents(outcome: Outcome, tolerated: ReadonlySet<unknown>): bo
     outcome.error !== undefined ||
     outcome.skippedBecause !== undefined ||
     findingsOf(outcome).some(
-      (finding) =>
-        fieldOf(finding, 'classification') === 'tool-error' &&
-        !tolerated.has(fieldOf(finding, 'tool')),
+      (finding) => isToolError(finding) && !tolerated.has(fieldOf(finding, 'tool')),
     )
   );
 }

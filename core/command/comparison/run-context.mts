@@ -16,6 +16,7 @@ export type ConfiguredCli = Cli & {
   readonly currentFolder?: string | undefined;
   readonly configOverlay?: ProjectOverlay | undefined;
   readonly projectKey?: string | undefined;
+  readonly onlyProject?: true;
   readonly baseConfigOverlay?: ProjectOverlay | undefined;
   readonly sharedBase?: ReturnType<typeof resolveBase>;
   readonly sharedBaseWorktree?: SharedWorktree | undefined;
