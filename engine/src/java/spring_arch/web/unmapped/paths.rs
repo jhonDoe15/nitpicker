@@ -166,7 +166,7 @@ impl Unmapped<'_> {
         };
         let mut found = matching(owner, true);
         if found.is_empty() {
-            self.search(owner, &matching, &mut found, 0);
+            self.search(owner, &matching, &mut found, &mut HashSet::new());
         }
         let mut result: Option<(String, &CompiledMethod)> = None;
         for candidate in found {
@@ -185,9 +185,9 @@ impl Unmapped<'_> {
         class: &str,
         matching: &dyn Fn(&str, bool) -> Vec<(String, &'b CompiledMethod)>,
         found: &mut Vec<(String, &'b CompiledMethod)>,
-        depth: usize,
+        searched: &mut HashSet<String>,
     ) {
-        let Some(read) = self.classes.class(class).filter(|_| depth <= 64) else {
+        let Some(read) = self.classes.class(class) else {
             return;
         };
         let superclass = self.classes.raw_superclass(class);
@@ -196,8 +196,10 @@ impl Unmapped<'_> {
             .map(|name| (name, true))
             .chain(read.interfaces.iter().map(|name| (name, false)))
         {
-            found.extend(matching(supertype, statics));
-            self.search(supertype, matching, found, depth + 1);
+            if searched.insert(supertype.clone()) {
+                found.extend(matching(supertype, statics));
+                self.search(supertype, matching, found, searched);
+            }
         }
     }
 }

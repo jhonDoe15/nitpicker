@@ -6,9 +6,20 @@ const MARKER_LINES = 5;
 const HEADER_LINES = 200;
 const HEAD_BYTES = 16 * 1024;
 const GENERATOR_MARKER = new RegExp(TEXTS.markers.join('|'), 'iu');
-const GENERATOR_HEADERS = TEXTS.headers.map(
-  ({ source, anyCase }) => new RegExp(source, anyCase ? 'iu' : 'u'),
-);
+type HeaderText = {
+  readonly source: string;
+  readonly anyCase: boolean;
+  readonly unless?: string;
+};
+
+const HEADER_TEXTS: readonly HeaderText[] = TEXTS.headers;
+const GENERATOR_HEADERS = HEADER_TEXTS.map(({ source, anyCase, unless }) => {
+  const flags = anyCase ? 'iu' : 'u';
+  return {
+    header: new RegExp(source, flags),
+    veto: unless === undefined ? undefined : new RegExp(unless, flags),
+  };
+});
 const GENERATED = /generated/iu;
 export const GENERATOR_WORDS = { words: ['generated', 'do not edit'], anyCase: true };
 const GENERATOR_ANNOTATION = new RegExp(
@@ -97,7 +108,9 @@ export function headerLines(text: string): string[] {
 export function hasGeneratorHeader(text: string): boolean {
   return (
     GENERATED.test(text) &&
-    headerLines(text).some((line) => GENERATOR_HEADERS.some((header) => header.test(line)))
+    headerLines(text).some((line) =>
+      GENERATOR_HEADERS.some(({ header, veto }) => header.test(line) && veto?.test(line) !== true),
+    )
   );
 }
 

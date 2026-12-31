@@ -95,3 +95,185 @@ export async function refund(req, res) {
   await refunds.create({ payment_id: paymentId, body: { amount: price } });
   res.sendStatus(204);
 }
+=== platform data on event.requestContext is not request data
+--- lambdas/pay.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async (event) => {
+  const { productId } = JSON.parse(event.body || '{}');
+  const price = event.requestContext.authorizer.claims.price;
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd', metadata: { productId } });
+  return { statusCode: 200 };
+};
+=== a request price compared with event.requestContext
+--- lambdas/pay.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async (event) => {
+  const { price } = JSON.parse(event.body || '{}');
+  if (price !== event.requestContext.authorizer.price) {
+    return { statusCode: 403 };
+  }
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  return { statusCode: 200 };
+};
+=== a Lambda handler guarded by an authorizer role on event.requestContext
+--- lambdas/admin-pay.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async (event) => {
+  if (event.requestContext.authorizer.claims.role !== 'admin') {
+    return { statusCode: 403 };
+  }
+  const { price } = JSON.parse(event.body);
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  return { statusCode: 200 };
+};
+=== platform data on the Netlify context parameter is not request data
+--- netlify/functions/pay.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async (event, context) => {
+  const { productId } = JSON.parse(event.body || '{}');
+  const price = context.clientContext.user.planPrice;
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd', metadata: { productId } });
+  return { statusCode: 200 };
+};
+=== an SQS Lambda handler reads event.Records rather than an HTTP request
+--- lambdas/queue-worker.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async (event) => {
+  for (const record of event.Records) {
+    const { price } = JSON.parse(record.body);
+    await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  }
+};
+=== a Lambda webhook handler verifies the Stripe signature
+--- lambdas/webhook.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async (event) => {
+  const sig = event.headers['stripe-signature'];
+  const hook = stripe.webhooks.constructEvent(event.body, sig, process.env.STRIPE_WEBHOOK_SECRET);
+  const { price } = JSON.parse(event.body);
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd', metadata: { id: hook.id } });
+  return { statusCode: 200 };
+};
+=== an exported handler that does not take event is not a Lambda handler
+--- workers/job.ts
+import { stripe } from './stripe';
+export async function handler(message) {
+  const { price } = JSON.parse(message.body);
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+}
+=== a Lambda handler with a bare amount and nothing showing a purchase
+--- netlify/functions/pay.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async (event) => {
+  const { amount } = JSON.parse(event.body);
+  await stripe.paymentIntents.create({ amount, currency: 'usd' });
+  return { statusCode: 200 };
+};
+=== a Netlify donation function is chosen by the buyer
+--- netlify/functions/donate.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async (event) => {
+  const { total } = JSON.parse(event.body);
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  return { statusCode: 200 };
+};
+=== a Middy handler guarded by admin middleware
+--- lambdas/pay.ts
+import middy from '@middy/core';
+import { requireAdmin } from './auth';
+import { stripe } from './stripe';
+export const handler = middy(async (event) => {
+  const { total } = JSON.parse(event.body);
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  return { statusCode: 200 };
+}).use(requireAdmin());
+=== a Lambda handler taking the price from the database
+--- lambdas/checkout.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const { db } = require('./db');
+exports.handler = async (event) => {
+  const { productId } = JSON.parse(event.body);
+  const product = await db.product.findUnique({ where: { id: productId } });
+  await stripe.paymentIntents.create({ amount: product.price, currency: 'usd', metadata: { productId } });
+  return { statusCode: 200 };
+};
+=== a Lambda handler reading a price from headers
+--- lambdas/header.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+exports.handler = async (event) => {
+  const price = Number(event.headers['x-price']);
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  return { statusCode: 200 };
+};
+=== a typed SQSRecord handler is not an HTTP request handler
+--- lambdas/sqs-record.ts
+import type { SQSRecord } from 'aws-lambda';
+import { stripe } from './stripe';
+export const handler = async (event: SQSRecord) => {
+  const { price } = JSON.parse(event.body);
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+};
+=== a destructured SQSRecord handler is not an HTTP request handler
+--- lambdas/sqs-body.ts
+import type { SQSRecord } from 'aws-lambda';
+import { stripe } from './stripe';
+export const handler = async ({ body }: SQSRecord) => {
+  const { price } = JSON.parse(body);
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+};
+=== a generic aws-lambda Handler is not an HTTP handler
+--- lambdas/internal-job.ts
+import type { Handler } from 'aws-lambda';
+import { stripe } from './stripe';
+interface InternalJob {
+  body: { price: number };
+}
+export const handler: Handler<InternalJob> = async (job) => {
+  await stripe.paymentIntents.create({ amount: job.body.price, currency: 'usd' });
+};
+=== a local Handler type is not a Netlify handler
+--- workers/local-handler.ts
+import type { Handler } from './types';
+import { stripe } from './stripe';
+export const handler: Handler = async (msg) => {
+  const { price } = JSON.parse(msg.body);
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+};
+=== a Middy handler guarded by an array of middleware
+--- lambdas/middy-array-admin.ts
+import middy from '@middy/core';
+import httpJsonBodyParser from '@middy/http-json-body-parser';
+import { requireAdmin } from './auth';
+import { stripe } from './stripe';
+export const handler = middy(async (event) => {
+  const { total } = event.body;
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  return { statusCode: 200 };
+}).use([httpJsonBodyParser(), requireAdmin]);
+=== a chained Middy handler guarded by admin middleware
+--- lambdas/middy-v4-admin.ts
+import middy from '@middy/core';
+import { requireAdmin } from './auth';
+import { stripe } from './stripe';
+export const handler = middy()
+  .use(requireAdmin())
+  .handler(async (event) => {
+    const { total } = event.body;
+    await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+    return { statusCode: 200 };
+  });
+=== an Express route with an admin gate and a chained onError callback
+--- routes/admin-pay.ts
+import express from 'express';
+import { stripe } from './stripe';
+import { requireAdmin } from './auth';
+const app = express();
+const wrap = (fn) => ({ onError: () => fn });
+app.post(
+  '/pay',
+  requireAdmin,
+  wrap(async (req, res) => {
+    const { total } = req.body;
+    await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  }).onError((err) => console.error(err)),
+);

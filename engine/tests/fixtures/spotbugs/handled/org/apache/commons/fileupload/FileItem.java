@@ -1,0 +1,1 @@
+package org.apache.commons.fileupload; public interface FileItem { String getName(); String getString(); String getFieldName(); }

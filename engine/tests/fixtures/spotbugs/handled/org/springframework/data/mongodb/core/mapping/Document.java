@@ -1,0 +1,1 @@
+package org.springframework.data.mongodb.core.mapping; @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) public @interface Document {}

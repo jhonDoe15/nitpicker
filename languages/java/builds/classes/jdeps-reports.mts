@@ -44,8 +44,8 @@ type Targets = { readonly main: number; readonly test: number };
 type JdepsReports = {
   readonly command: string;
   readonly cwd: string | undefined;
-  readonly mainDirectory: unknown;
-  readonly testDirectory: unknown;
+  readonly mainDirectories: readonly string[];
+  readonly testDirectories: readonly string[];
   readonly reportDir: string;
   readonly spawn?: ToolSpawn | undefined;
   readonly environment?: EngineEnvironment;
@@ -188,18 +188,17 @@ function writeEdges(
 export function writeJdepsReports({
   command,
   cwd,
-  mainDirectory,
-  testDirectory,
+  mainDirectories,
+  testDirectories,
   reportDir,
   spawn = hostedToolSpawn,
   environment = process.env,
 }: JdepsReports): void {
-  const mainClasses = classNamesIn(mainDirectory);
-  const testClasses = classNamesIn(testDirectory);
-  const directories = [
-    ...(mainClasses.length > 0 ? [textOf(mainDirectory)] : []),
-    ...(testClasses.length > 0 ? [textOf(testDirectory)] : []),
-  ];
+  const mainClasses = mainDirectories.flatMap(classNamesIn);
+  const testClasses = testDirectories.flatMap(classNamesIn);
+  const directories = [...mainDirectories, ...testDirectories].filter(
+    (directory) => classNamesIn(directory).length > 0,
+  );
   writeEdges(
     { command, cwd, directories, reportDir, spawn, environment },
     { mainClasses: new Set(mainClasses), testClasses: new Set(testClasses) },

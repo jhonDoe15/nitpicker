@@ -68,26 +68,38 @@ fn hands_over(classes: &Classes, name: &str, method: &CompiledMethod, kind: Send
         })
 }
 
+/// The superclasses of a class that the build declares, nearest first; none when they come round, as class files of
+/// different builds can, since asking each of them for its senders would not end.
+fn build_superclasses<'c>(classes: &'c Classes, name: &'c str) -> Vec<(&'c str, &'c CompiledClass)> {
+    let mut found = Vec::new();
+    let mut seen = HashSet::from([name]);
+    let mut above = classes.main.get(name).and_then(|class| class.superclass.as_deref());
+    while let Some((owner, class)) = above.and_then(|owner| Some((owner, classes.main.get(owner)?))) {
+        if !seen.insert(owner) {
+            return Vec::new();
+        }
+        found.push((owner, class));
+        above = class.superclass.as_deref();
+    }
+    found
+}
+
 /// Whether a method calls one that a superclass of the build declares and that sends there.
 fn sends_above(classes: &Classes, name: &str, method: &CompiledMethod, kind: Sends) -> bool {
-    let mut above = classes.main.get(name).and_then(|class| class.superclass.as_deref());
+    let above = classes.main.get(name).and_then(|class| class.superclass.as_deref());
     let mut calls: Vec<&Call> = targets(method)
         .filter(|call| call.owner == name || Some(call.owner.as_str()) == above)
         .collect();
     if let Some(class) = classes.main.get(name) {
         calls.retain(|call| !world::code_units(class).any(|own| is_target(call, own)));
     }
-    while let Some((owner, class)) = above
-        .and_then(|owner| Some((owner, classes.main.get(owner)?)))
-        .filter(|_| !calls.is_empty())
-    {
-        let sent = outbound(classes, owner, class, kind);
-        if calls.iter().any(|call| sent.iter().any(|found| is_target(call, found))) {
-            return true;
-        }
-        above = class.superclass.as_deref();
+    if calls.is_empty() {
+        return false;
     }
-    false
+    build_superclasses(classes, name).into_iter().any(|(owner, class)| {
+        let sent = outbound(classes, owner, class, kind);
+        calls.iter().any(|call| sent.iter().any(|found| is_target(call, found)))
+    })
 }
 
 fn is_target(call: &Call, method: &CompiledMethod) -> bool {
