@@ -118,8 +118,8 @@ describe('errorPronePlanNotes', () => {
     const [note] = errorPronePlanNotes([{ dir: 'core', reportRoot: root }], '/repo');
 
     expect(note?.message).toBe(
-      'Error Prone did not start for main of module core. The engine cannot check 11 of its files exactly for ' +
-        'the checks named, so those checks were not run there: core/src/F0.java (FormatString, MissingFail), ' +
+      'Not checked: some Error Prone checks in 11 files of main of module core, because the engine cannot check ' +
+        'them exactly and Error Prone did not start: core/src/F0.java (FormatString, MissingFail), ' +
         `${handedBack
           .slice(1, 10)
           .map((_, index) => `core/src/F${String(index + 1)}.java (MissingFail)`)
@@ -144,8 +144,8 @@ describe('errorPronePlanNotes', () => {
       {
         tool: 'errorprone',
         message:
-          'Error Prone did not start for main of module core. The engine cannot check 2 of its files exactly for ' +
-          'the checks named, so those checks were not run there: core/src/A.java (MissingFail),  ().',
+          'Not checked: some Error Prone checks in 2 files of main of module core, because the engine cannot check ' +
+          'them exactly and Error Prone did not start: core/src/A.java (MissingFail),  ().',
       },
     ]);
   });

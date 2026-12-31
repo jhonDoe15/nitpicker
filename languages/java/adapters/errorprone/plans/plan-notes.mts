@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { NOT_CHECKED_PREFIX } from '../../../../../core/diff/comparison/run-notes/run-notes.mts';
 import {
   fieldOf,
   listOf,
@@ -54,8 +55,8 @@ function handBackMessage(record: unknown, set: string, root: string): string | u
   const hidden = entries.length - SHOWN_FILES;
   const more = hidden > 0 ? ` and ${String(hidden)} more` : '';
   return (
-    `Error Prone did not start for ${set}. The engine cannot check ${String(entries.length)} of its files exactly ` +
-    `for the checks named, so those checks were not run there: ${entries.slice(0, SHOWN_FILES).join(', ')}${more}.`
+    `${NOT_CHECKED_PREFIX}some Error Prone checks in ${String(entries.length)} files of ${set}, because the engine ` +
+    `cannot check them exactly and Error Prone did not start: ${entries.slice(0, SHOWN_FILES).join(', ')}${more}.`
   );
 }
 
