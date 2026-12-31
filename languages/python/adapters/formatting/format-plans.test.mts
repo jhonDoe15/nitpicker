@@ -141,13 +141,21 @@ describe('ruff without an opt-in', () => {
       'indent-width = 4',
       '--exclude',
       'generated',
-      '--extend-exclude',
-      'legacy/*.py',
       '--force-exclude',
-      '--extend-exclude',
-      'vendor/**',
+      '--config',
+      'extend-exclude = ["legacy/*.py","vendor/**"]',
     ]);
     expect(ruffPlan(root, { exclude: ['vendor/**'] }).command).not.toContain('vendor');
+  });
+
+  it('encodes multiple exclusion patterns as TOML strings', () => {
+    const root = project();
+    const exclude = ['generated/"quoted"/**', 'comma,name/**'];
+
+    expect(ruffPlan(root, { exclude }).options.slice(-2)).toEqual([
+      '--config',
+      'extend-exclude = ["generated/\\"quoted\\"/**","comma,name/**"]',
+    ]);
   });
 
   it('anchors a path pattern of a config above the project at that config', () => {
@@ -282,8 +290,8 @@ describe('ruff with the project listed', () => {
     const root = project({ 'ruff.toml': 'extend-exclude = ["a"]\n' });
 
     expect(ruffPlan(root, { precedence, exclude: ['b/**'] }).options.slice(-2)).toEqual([
-      '--extend-exclude',
-      'b/**',
+      '--config',
+      'extend-exclude = ["a","b/**"]',
     ]);
   });
 

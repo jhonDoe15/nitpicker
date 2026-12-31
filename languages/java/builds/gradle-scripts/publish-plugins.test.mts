@@ -3,7 +3,11 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const GRADLE_DIRECTORY = path.resolve(import.meta.dirname, '../../gradle');
-const SCRIPTS = ['nitpicker.init.gradle', 'kotlin/kotlin-source-modules.gradle'];
+const SCRIPTS = [
+  'nitpicker.init.gradle',
+  'kotlin/kotlin-source-modules.gradle',
+  'answer/project-answer.gradle',
+];
 const PUBLISH_PLUGINS = [
   'maven-publish',
   'ivy-publish',

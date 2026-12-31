@@ -53,14 +53,7 @@ describe('checkAgainstVitest', () => {
       `MISSED ${GHOST}: Vitest relates it to [${changed}]; our selection leaves it out (our closure of it holds 0 files)\n`;
 
     expect(await checkAgainstVitest(run.check)).toBe(1);
-    expect(run.asked).toEqual([
-      [SOURCE, TEST, SOURCE],
-      [TEST],
-      [TEST],
-      [ORPHAN, TEST],
-      [TEST],
-      [SOURCE, SOURCE, ORPHAN],
-    ]);
+    expect(run.asked).toEqual([[SOURCE, TEST, SOURCE], [TEST], [TEST], [TEST]]);
     expect(run.stdout).toEqual([
       '6 change sets (2 select everything) checked against Vitest in 0s\n',
     ]);
@@ -77,14 +70,14 @@ describe('checkAgainstVitest', () => {
     const run = checkOf(FILES, {}, () => [TEST]);
 
     expect(await checkAgainstVitest(run.check)).toBe(0);
-    expect({ sets: run.asked.length, stdout: run.stdout, stderr: run.stderr }).toEqual({
-      sets: 25,
+    expect({ queries: run.asked.length, stdout: run.stdout, stderr: run.stderr }).toEqual({
+      queries: 17,
       stdout: ['25 change sets (8 select everything) checked against Vitest in 0s\n'],
       stderr: [],
     });
   });
 
-  it('samples an empty path where the sampled tests reach no code', async () => {
+  it('skips Vitest when every sampled change selects everything and still closes it', async () => {
     const run = checkOf(
       { [SOURCE]: '' },
       { NITPICKER_VERIFY_SAMPLE: '2', NITPICKER_VERIFY_SEED: '1' },
@@ -92,7 +85,12 @@ describe('checkAgainstVitest', () => {
     );
 
     expect(await checkAgainstVitest(run.check)).toBe(0);
-    expect(run.asked).toEqual([['', SOURCE], [SOURCE]]);
+    expect(run.asked).toEqual([]);
+    expect(run.stdout).toEqual([
+      '2 change sets (2 select everything) checked against Vitest in 0s\n',
+    ]);
+    expect(run.stderr).toEqual([]);
+    expect(run.closed).toEqual(['closed']);
   });
 });
 

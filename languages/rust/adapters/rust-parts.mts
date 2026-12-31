@@ -6,7 +6,12 @@ import { denyFindings } from './dependencies/deny-findings.mts';
 import { cargoMachete, unusedDependencyFindings } from './dependencies/cargo-machete.mts';
 import { runMutants } from './mutation/cargo-mutants.mts';
 import { mutationFindings } from './mutation/mutant-findings.mts';
-import { isTestLine, readRustSources } from './structure/rust-sources.mts';
+import {
+  generatedRustPaths,
+  isGeneratedRust,
+  isTestLine,
+  readRustSources,
+} from './structure/rust-sources.mts';
 import { runTests } from './tests/cargo-tests.mts';
 import { inSharedBuild } from './tests/shared/shared-build.mts';
 import { testFindings } from './tests/test-findings.mts';
@@ -41,7 +46,9 @@ function lineReader(sources: readonly RustSource[]) {
 
 function productionCode(sources: readonly RustSource[]) {
   return ({ file, start }: { file: string; start: number }) =>
-    sources.some((source) => source.path === file && !isTestLine(source, start));
+    sources.some(
+      (source) => source.path === file && !isTestLine(source, start) && !isGeneratedRust(source),
+    );
 }
 
 function tests(context: RustContext, workspace: CargoWorkspace, policy: RustPolicy): FindingRow[] {
@@ -83,11 +90,13 @@ function mutation(
     return [];
   }
   const run = runMutants(context, workspace);
-  const { lineOf } = lineReader(readRustSources(context.projectRoot, context.environment));
+  const sources = readRustSources(context.projectRoot, context.environment);
+  const { lineOf } = lineReader(sources);
   return mutationFindings(run, {
     projectRoot: context.projectRoot,
     workspaceRoot: workspace.workspaceRoot,
     lineOf,
+    generated: generatedRustPaths(sources),
   });
 }
 

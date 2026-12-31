@@ -52,6 +52,16 @@
       "insideTransaction": "This publishes {{message}} inside the open transaction that writes {{write}}: a consumer that starts before the commit does not find the change, and after a rollback it acts on one that never happened. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. Where a lost message is acceptable, publish after the transaction commits."
     }
   },
+  "no-ignored-cloud-batch-failure": {
+    "type": "problem",
+    "docs": {
+      "description": "Read partial item failures returned by cloud batch calls"
+    },
+    "schema": [],
+    "messages": {
+      "partial": "`{{command}}` can succeed while some items fail. Read `{{fields}}` from its response and retry or report the failed items before returning success; request-level catches and SDK retries do not handle partial failures."
+    }
+  },
   "no-nested-client-retry": {
     "type": "problem",
     "docs": {

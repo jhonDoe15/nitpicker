@@ -1,6 +1,7 @@
+import type { WithAnsweredSets } from './answered-sets.mts';
 import { fieldOf, objectOf, optionalText, textsOf } from '../../../../shared/values/readers.mts';
 
-export type SourceModule = {
+export type SourceModule = WithAnsweredSets & {
   readonly basedir: string;
   readonly outputDirectory: string;
   readonly testOutputDirectory: string;

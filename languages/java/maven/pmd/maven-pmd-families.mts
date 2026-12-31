@@ -1,3 +1,4 @@
+import { javaCommand } from '../maven-command.mts';
 import { appendFileSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { engineLaunch } from '../../../../shared/engine/engine-run.mts';
@@ -214,13 +215,14 @@ function runPmdJava(
   files: Prepared['files'],
   rulesets: readonly string[],
 ): void {
-  const { reportDir, module, tools, spawn, timeoutMs } = options;
+  const { reportDir, module, tools, environment, spawn, timeoutMs } = options;
   if (rulesets.length === 0) {
     writeFileSync(files.report, EMPTY_SARIF);
     writeFileSync(path.join(reportDir, PMD_LOG), '');
     return;
   }
   const result = runJava({
+    java: javaCommand('java', environment),
     tool: 'PMD',
     classpath: tools['pmd'],
     mainClass: 'net.sourceforge.pmd.cli.PmdCli',

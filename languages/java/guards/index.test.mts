@@ -58,9 +58,32 @@ describe('readGuardFindings', () => {
     },
   );
 
+  it('names both files of a clone from the root of the whole build', () => {
+    const { module, reportRoot } = moduleWithClones();
+
+    const [finding] = readGuardFindings({
+      reportRoot,
+      projectRoot: module,
+      reactorRoot: path.resolve(module, '../..'),
+      manifest: { sourceRoots: ['src/main/java'] },
+      module: { moduleDir: module, modulePath: 'modules/a' },
+      locate: () => undefined,
+    });
+
+    expect(finding?.path).toBe('src/main/java/A.java');
+    expect(finding?.identity?.split(':fragment:')[0]).toBe(
+      'cpd:pair:modules/a/src/main/java/A.java|modules/b/src/main/java/B.java',
+    );
+    expect(finding?.message?.split(' ').filter((word) => word.includes('.java'))).toEqual([
+      'modules/b/src/main/java/B.java:2',
+      'modules/a/src/main/java/A.java',
+      'modules/b/src/main/java/B.java',
+    ]);
+  });
+
   it.each([
-    ['../b/src/main/java/B.java', []],
-    ['src/main/java/A.java', ['../b/src/main/java/B.java']],
+    ['../b/src/main/java/B.java', ['src/main/java/A.java']],
+    ['src/main/java/A.java', []],
   ])('makes no finding for a copy first found in a generated file: %s', (generated, reported) => {
     const { module, reportRoot } = moduleWithClones();
     const build = path.resolve(module, '../..');

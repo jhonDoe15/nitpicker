@@ -14,7 +14,9 @@ import {
 import type { EngineHooks } from '../../../../shared/engine/engine-run.mts';
 import { declaredProcessorKind } from '../../builds/spotbugs/spotbugs-lombok.mts';
 import { declaredLombokVersion } from '../../builds/spotbugs/spotbugs-lombok-version.mts';
+import { levelOf } from '../../builds/spotbugs/processors/spotbugs-level.mts';
 import { entriesRunProcessors } from '../../builds/spotbugs/processors/processor-entries.mts';
+import { type WithAnsweredSets, mainSet } from '../compile-sets/answered-sets.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import { sourceFileOf } from '../kotlin/java-classes.mts';
 import {
@@ -33,11 +35,12 @@ export type SpotbugsEngineInput = {
   readonly environment: Readonly<Record<string, string | undefined>>;
 };
 
-type EngineModule = GeneratedLocation & {
-  readonly sourceRoots: readonly string[];
-  readonly outputDirectory: string;
-  readonly compiler: unknown;
-};
+type EngineModule = GeneratedLocation &
+  WithAnsweredSets & {
+    readonly sourceRoots: readonly string[];
+    readonly outputDirectory: string;
+    readonly compiler: unknown;
+  };
 type PlanOptions = {
   readonly module: EngineModule;
   readonly reportDir: string;
@@ -106,17 +109,18 @@ export function noteLeftToSpotbugs(reportDir: string, reason: string): void {
   leftToSpotbugs(reportDir, reason, { log: ENGINE_LOG });
 }
 
-function declinedReason(
-  compiler: CompilerSettings,
+function uncompiledReason(
+  module: EngineModule,
   sources: readonly SourceFile[],
-  lookup: ClassLookup,
 ): string | undefined {
+  const lookup: ClassLookup = { classes: module.outputDirectory, named: new Map() };
   const uncompiled = sources.find(
     (source) => !(compiledFrom(source, lookup) || declaresNothing(source.file)),
   );
-  if (uncompiled !== undefined) {
-    return `it found no class file for ${uncompiled.file}`;
-  }
+  return uncompiled === undefined ? undefined : `it found no class file for ${uncompiled.file}`;
+}
+
+function declinedReason(compiler: CompilerSettings): string | undefined {
   const option =
     compiler.proc === 'none'
       ? undefined
@@ -132,11 +136,15 @@ const PROCESSOR_OPTIONS = new Set([
 ]);
 
 function processorsOf(
-  compiler: CompilerSettings,
+  { compiler, module }: Pick<PlanOptions, 'compiler' | 'module'>,
   compileClasspath: readonly string[],
 ): Pick<SpotbugsEnginePlan, 'processorPath' | 'processors' | 'lombokVersion' | 'runsProcessors'> {
   if (compiler.proc === 'none') {
     return { processorPath: [], processors: 'none', runsProcessors: false };
+  }
+  const answered = mainSet(module)?.processorPath;
+  if (answered !== undefined) {
+    return { processorPath: [...answered], runsProcessors: entriesRunProcessors(answered) };
   }
   if (compiler.processorPaths !== undefined && compiler.processorPaths.length > 0) {
     const lombokVersion = declaredLombokVersion(compiler.processorPaths);
@@ -153,6 +161,25 @@ function processorsOf(
   };
 }
 
+function processorOutputOf(module: EngineModule): string {
+  return mainSet(module)?.processorOutput ?? path.join(buildDirectoryOf(module), PROCESSOR_OUTPUT);
+}
+
+function compiledSources(module: EngineModule): {
+  readonly files: readonly string[];
+  readonly reason?: string | undefined;
+} {
+  const answered = mainSet(module);
+  if (answered !== undefined) {
+    return { files: answered.sources };
+  }
+  const roots = module.sourceRoots.filter((root) => existsSync(root));
+  const sources = roots.flatMap((root) =>
+    javaFiles(walkedRoots(module, [root])).map((file) => ({ root, file })),
+  );
+  return { files: sources.map(({ file }) => file), reason: uncompiledReason(module, sources) };
+}
+
 export function spotbugsEnginePlan({
   module,
   reportDir,
@@ -163,34 +190,28 @@ export function spotbugsEnginePlan({
   analyzeGenerated,
   log,
 }: PlanOptions): SpotbugsEnginePlan | undefined {
-  const roots = module.sourceRoots.filter((root) => existsSync(root));
-  const sources = roots.flatMap((root) =>
-    javaFiles(walkedRoots(module, [root])).map((file) => ({ root, file })),
+  const sources = compiledSources(module);
+  const output = processorOutputOf(module);
+  const generated = [...generatedRoots(module, module.sourceRoots), output].filter((root) =>
+    existsSync(root),
   );
-  const generated = [
-    ...generatedRoots(module, module.sourceRoots),
-    path.join(buildDirectoryOf(module), PROCESSOR_OUTPUT),
-  ].filter((root) => existsSync(root));
-  const named: SourceNames = new Map();
-  const lookup = { classes: module.outputDirectory, named };
-  const reason = declinedReason(compiler, sources, lookup);
+  const reason = sources.reason ?? declinedReason(compiler);
   if (reason !== undefined) {
     leftToSpotbugs(reportDir, reason, { log });
     return undefined;
   }
   return {
     reportDir,
-    sources: sources.map(({ file }) => file).sort(),
+    sources: sources.files.toSorted(),
     classpath: existingEntries(module.outputDirectory, compileClasspath),
     auxiliary,
     classes: [module.outputDirectory],
     projectArguments: compiler.compilerArgs,
-    processorOutputs: [path.join(buildDirectoryOf(module), PROCESSOR_OUTPUT)],
+    processorOutputs: [output],
     generatedRoots: generated,
     analyzeGenerated,
-    ...processorsOf(compiler, compileClasspath),
-    ...(compiler.release === undefined ? {} : { release: compiler.release }),
-    ...(compiler.source === undefined ? {} : { source: compiler.source }),
+    ...processorsOf({ compiler, module }, compileClasspath),
+    ...levelOf(module.answered === undefined ? compiler : {}),
     javaHome,
   };
 }

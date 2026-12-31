@@ -8,7 +8,7 @@ import { hasMarkerOf } from '../../configuration/project-checks/project-markers.
 import { CONFIG_FILE_NAME, configError } from '../../../shared/config.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { angularWorkspace, javascriptWorkspaces, nxWorkspace } from './javascript-workspaces.mts';
-import { CARGO_MANIFEST } from './cargo/cargo-manifest.mts';
+import { CARGO_MANIFEST, declaresCargoProject } from './cargo/cargo-manifest.mts';
 import { cargoWorkspace } from './cargo/cargo-workspace.mts';
 import { JVM_MARKERS, gradleComposite, jvmBuilds } from './jvm-builds.mts';
 import { PYTHON_MARKERS, PYTHON_PROJECT_MARKERS, pythonWorkspace } from './python-projects.mts';
@@ -23,6 +23,7 @@ import {
 } from './repository-files.mts';
 
 const MANIFEST = 'package.json';
+const GO_MANIFEST = 'go.mod';
 
 const ROOT_SOURCES_ORIGIN = 'repository root sources';
 const ROOT_PRESET_ORIGIN = 'preset of the root config';
@@ -62,10 +63,12 @@ function byPath(left: WorkspaceMember, right: WorkspaceMember): number {
   return PATH_ORDER.compare(sortKey(left), sortKey(right));
 }
 
-function nestedPython(directories: readonly string[]): WorkspaceMember[] {
-  return outermost(
-    directories.filter((directory) => directory !== '.' && !isSkippedLocation(directory)),
-  ).map((directory) => ({ path: directory, origin: 'Python project' }));
+function nonSkippedNested(directories: readonly string[]): string[] {
+  return directories.filter((directory) => directory !== '.' && !isSkippedLocation(directory));
+}
+
+function nestedFolders(directories: readonly string[], origin: string): WorkspaceMember[] {
+  return outermost(nonSkippedNested(directories)).map((directory) => ({ path: directory, origin }));
 }
 
 const SCRIPT_ORIGINS: Readonly<Record<string, string>> = {
@@ -74,9 +77,7 @@ const SCRIPT_ORIGINS: Readonly<Record<string, string>> = {
 };
 
 function nestedScripts(root: string, directories: readonly string[]): WorkspaceMember[] {
-  return outermost(
-    directories.filter((directory) => directory !== '.' && !isSkippedLocation(directory)),
-  ).flatMap((directory) => {
+  return outermost(nonSkippedNested(directories)).flatMap((directory) => {
     const preset = scriptProjectPreset({}, path.join(root, directory));
     const origin = preset === undefined ? undefined : SCRIPT_ORIGINS[preset];
     return origin === undefined ? [] : [{ path: directory, origin }];
@@ -84,12 +85,20 @@ function nestedScripts(root: string, directories: readonly string[]): WorkspaceM
 }
 
 function candidatesOf(root: string, files: readonly string[]): WorkspaceMember[] {
-  const python = nestedPython(directoriesWith(root, files, PYTHON_PROJECT_MARKERS));
+  const python = nestedFolders(
+    directoriesWith(root, files, PYTHON_PROJECT_MARKERS),
+    'Python project',
+  );
   const jvm = jvmBuilds(root, directoriesWith(root, files, JVM_MARKERS)).filter(
     (build) => build.path !== '.',
   );
   const scripts = nestedScripts(root, directoriesWith(root, files, [MANIFEST]));
-  return [...python, ...jvm, ...scripts];
+  const go = nestedFolders(directoriesWith(root, files, [GO_MANIFEST]), 'Go module');
+  const crates = nonSkippedNested(directoriesWith(root, files, [CARGO_MANIFEST])).filter(
+    (directory) => declaresCargoProject(path.join(root, directory)),
+  );
+  const rust = outermost(crates).map((directory) => ({ path: directory, origin: 'Rust project' }));
+  return unique([...python, ...jvm, ...scripts, ...go, ...rust]);
 }
 
 function isExcludedFolder(folder: string, exclude: readonly string[]): boolean {

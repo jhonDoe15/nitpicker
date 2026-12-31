@@ -48,10 +48,15 @@ describe('rustBoundaryFindings', () => {
   });
 
   it('leaves generated files out', () => {
-    const sources = SOURCES.map((source) =>
+    const marked = SOURCES.map((source) =>
       source.path === SHARED ? { ...source, text: '// @generated\n' } : source,
     );
-    expect(rustBoundaryFindings({ imports: [edge(SHARED, ORDERS)] }, sources, {})).toEqual([]);
+    expect(rustBoundaryFindings({ imports: [edge(SHARED, ORDERS)] }, marked, {})).toEqual([]);
+
+    const pbjson = 'src/generated/pbjson.rs';
+    expect(
+      rustBoundaryFindings({ imports: [edge(pbjson, ORDERS)] }, [...SOURCES, source(pbjson)], {}),
+    ).toEqual([]);
   });
 
   it('follows the configured feature roots', () => {

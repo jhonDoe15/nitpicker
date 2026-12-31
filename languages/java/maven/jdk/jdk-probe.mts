@@ -82,8 +82,8 @@ export function featureJdks(installed: readonly Installed[]): FeatureJdk[] {
   return installed.filter((jdk): jdk is FeatureJdk => jdk.feature !== undefined);
 }
 
-export function projectJava(spawn: JavaSpawn): FeatureJdk {
-  const project = describe(javaCommand(JAVA), spawn);
+export function projectJava({ spawn, environment }: JdkProbe): FeatureJdk {
+  const project = describe(javaCommand(JAVA, environment), spawn);
   if (project.missing) {
     throw explainedError(
       `java not found (${project.java}): set JAVA_HOME to a JDK, or put its bin directory on the PATH`,
