@@ -108,4 +108,24 @@ describe('coveredAnswer', () => {
       }),
     ).toThrow(late);
   });
+
+  it('asks a full run that ran out of time again without its tests, and reports the timeout', () => {
+    const skipped: (boolean | undefined)[] = [];
+    const late = Object.assign(new Error('too late'), {
+      timedOut: { build: 'Gradle', minutes: 1 },
+    });
+
+    const covered = coveredAnswer('/p', {}, (_root, question) => {
+      skipped.push(question.testsSkipped);
+      if (question.testsSkipped !== true) {
+        throw late;
+      }
+      return answerOf('/p/app');
+    });
+
+    expect(skipped).toEqual([false, true]);
+    expect(covered).toMatchObject({
+      timedOut: [{ module: '.', tests: [], timedOut: { build: 'Gradle', minutes: 1 } }],
+    });
+  });
 });

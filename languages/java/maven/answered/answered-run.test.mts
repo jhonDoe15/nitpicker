@@ -20,13 +20,19 @@ const projectWith = useTempProjects('nitpicker-answered-run-');
 const ANSWER = '-Pnitpicker.answer=';
 const SETS = ['main', 'test'].map((name) => ({ name, sources: [], processorOutput: null }));
 
-function gradleAnswering(files: Readonly<Record<string, string>>): JavaSpawn {
-  return (_command, args, options) => {
+function gradleAnswering(
+  files: Readonly<Record<string, string>>,
+  tool: JavaSpawn | undefined,
+): JavaSpawn {
+  return (command, args, options) => {
     if (args.includes('-version')) {
       return spawnResult({ status: 0, stdout: '', stderr: 'openjdk version "21.0.5" 2024-10-15' });
     }
     const input = fieldOf(options, 'input');
     const asked = input === undefined ? args : textsOf(fieldOf(parseJson(textOf(input)), 'args'));
+    if (input === undefined && tool !== undefined && !asked.some((a) => a.startsWith(ANSWER))) {
+      return tool(command, args, options);
+    }
     const folder = asked.find((argument) => argument.startsWith(ANSWER))?.slice(ANSWER.length);
     if (folder === undefined) {
       return spawnResult({ status: 1, stdout: '', stderr: 'only the question is answered' });
@@ -44,6 +50,7 @@ function checked(
   root: string,
   modules: Readonly<Record<string, unknown>>,
   policy: Readonly<Record<string, unknown>> = {},
+  tool?: JavaSpawn,
 ) {
   const jar = path.join(root, `checkstyle-${textOf(readPinnedTools()['checkstyle'])}.jar`);
   writeFileSync(jar, zipOf({ 'google_checks.xml': GOOGLE_CHECKS }));
@@ -52,7 +59,7 @@ function checked(
     gradle: 'gradle',
     environment: { NITPICKER_JAVA_RUNNER: 'own', NITPICKER_ENGINE: 'off' },
     policy: { preset: 'java', quick: true, ...policy },
-    spawn: gradleAnswering(answerFiles(modules, tools)),
+    spawn: gradleAnswering(answerFiles(modules, tools), tool),
   });
 }
 
@@ -81,5 +88,29 @@ describe('a Gradle project checked by the own runner', () => {
     const root = projectWith({ 'settings.gradle': '' });
 
     expect(() => checked(root, { root: { version: 2 } })).toThrow('only the question is answered');
+  });
+
+  it('reads the failing tests of a full run from the folders Gradle named', () => {
+    const root = projectWith({
+      'settings.gradle': '',
+      'results/TEST-demo.ATest.xml':
+        '<testsuite name="demo.ATest"><testcase name="fails" classname="demo.ATest">' +
+        '<failure message="no">no</failure></testcase></testsuite>',
+      'archunit/TEST-demo.LayerArchTest.xml':
+        '<testsuite name="demo.LayerArchTest"><testcase name="rule" classname="demo.LayerArchTest"/></testsuite>',
+    });
+    const fields = answeredModuleFields(root, {
+      name: 'root',
+      sets: [...SETS, { name: 'jmh', sources: [], processorOutput: null, ran: false }],
+      tests: {
+        includes: '**/*ArchTest.class',
+        tasks: [{ name: 'test', results: path.join(root, 'results'), execution: null }],
+        archunit: [path.join(root, 'archunit')],
+      },
+    });
+
+    const report = checked(root, { root: fields }, { quick: false, mutationOff: true });
+
+    expect(report.testsFailures).toMatchObject([{ module: '.', tests: ['demo.ATest.fails: no'] }]);
   });
 });
