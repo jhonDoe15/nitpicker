@@ -1,9 +1,18 @@
 use super::Machine;
 use crate::typescript::lost_updates::value::{Item, Value};
-use crate::typescript::syntax::{Entry, Kind, Node};
+use crate::typescript::syntax::{Element, Entry, Kind, Node};
 use std::rc::Rc;
 
 const MAX_ITEMS: usize = 256;
+
+fn literal(kind: &Kind) -> Value {
+    match kind {
+        Kind::Number(number) => Value::Number(*number),
+        Kind::Bool(truth) => Value::Bool(*truth),
+        Kind::Text(text) => Value::Text(text.as_str().into()),
+        _ => Value::Unknown,
+    }
+}
 
 impl Machine<'_> {
     /// The items of an array, with those of a spread list among them and no more than a list is followed for.
@@ -24,10 +33,6 @@ impl Machine<'_> {
             Kind::Name(name) if name == "undefined" => Value::Unknown,
             Kind::Name(name) => self.lookup(name),
             Kind::This => self.this.clone(),
-            Kind::Number(number) => Value::Number(*number),
-            Kind::Bool(truth) => Value::Bool(*truth),
-            Kind::Null => Value::Unknown,
-            Kind::Text(text) => Value::Text(text.as_str().into()),
             Kind::Template(texts, holes) => self.template(texts, holes),
             Kind::Tagged(tag, texts, holes) => self.tagged(node.at, tag, texts, holes),
             Kind::Member(object, name) => {
@@ -77,20 +82,27 @@ impl Machine<'_> {
                 let operator = if *operator == "++" { "+=" } else { "-=" };
                 self.assign(node.at, target, operator, Value::Number(1.0))
             }
-            Kind::Element(element) => {
-                let given = element.attributes.iter().map(|(_, value)| value);
-                for node in given.chain(&element.children) {
-                    let value = self.eval(node);
-                    self.run_handler(value);
-                }
-                Value::Unknown
-            }
-            Kind::Many(nodes) => nodes.iter().fold(Value::Unknown, |_, node| {
-                let value = self.eval(node);
-                self.run_handler(value)
-            }),
-            Kind::Unknown => Value::Unknown,
+            Kind::Element(element) => self.markup(element),
+            Kind::Many(nodes) => self.sequence(nodes),
+            Kind::Number(_) | Kind::Bool(_) | Kind::Text(_) | Kind::Null | Kind::Unknown => literal(&node.kind),
         }
+    }
+
+    /// The handlers of an element and of what stands in it.
+    fn markup(&mut self, element: &Element) -> Value {
+        let given = element.attributes.iter().map(|(_, value)| value);
+        for node in given.chain(&element.children) {
+            let value = self.eval(node);
+            self.run_handler(value);
+        }
+        Value::Unknown
+    }
+
+    fn sequence(&mut self, nodes: &[Node]) -> Value {
+        nodes.iter().fold(Value::Unknown, |_, node| {
+            let value = self.eval(node);
+            self.run_handler(value)
+        })
     }
 
     /// A function that markup hands to the browser runs when the browser calls it.

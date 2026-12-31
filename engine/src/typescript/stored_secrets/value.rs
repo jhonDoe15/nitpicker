@@ -1,4 +1,6 @@
 //! What the code holds while it is followed: plain values, and objects that several names may share.
+use crate::typescript::stored_secrets::names::may_be_secret;
+use crate::typescript::stored_secrets::state::query::Site;
 use crate::typescript::syntax::{Class, Function};
 use std::sync::Arc;
 
@@ -142,8 +144,7 @@ pub struct Row {
     pub failed_delete: bool,
     /// Which query result the row is, kept by its copies.
     pub origin: usize,
-    /// The query and the module it is written in.
-    pub query: Option<(String, usize)>,
+    pub query: Option<Site>,
 }
 
 impl Row {
@@ -170,6 +171,17 @@ impl Row {
             self.removed.push(column.to_string());
         }
         self.fields.retain(|(name, _)| name != column);
+    }
+
+    /// The columns that the code itself names, on a row that no schema declares.
+    pub fn name_columns(&mut self, names: Vec<String>) {
+        for name in names {
+            if may_be_secret(&name) {
+                self.add(&name);
+            } else {
+                self.others.push(name);
+            }
+        }
     }
 
     pub fn add(&mut self, column: &str) {

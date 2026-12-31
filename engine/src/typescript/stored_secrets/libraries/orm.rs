@@ -1,8 +1,8 @@
 //! The repositories of TypeORM and the models of Sequelize.
-use super::Selection;
-use crate::typescript::stored_secrets::eval::{Frame, Machine};
+use crate::typescript::stored_secrets::eval::{Machine, Method};
 use crate::typescript::stored_secrets::models::{Model, mongoose};
-use crate::typescript::stored_secrets::value::{Client, Library, Value};
+use crate::typescript::stored_secrets::state::query::{Selection, Site};
+use crate::typescript::stored_secrets::value::{Client, Library, Object, Value};
 
 impl Machine<'_> {
     /// The names of `['id', 'email']` or of `{ id: true, owner: true }`.
@@ -33,46 +33,42 @@ impl Machine<'_> {
         Some(selection)
     }
 
-    pub fn orm_repository(
-        &mut self,
-        frame: &mut Frame,
-        client: &Client,
-        name: &str,
-        arguments: &[Value],
-        query: &str,
-    ) -> Option<Value> {
+    pub fn orm_repository(&mut self, module: usize, client: &Client, method: &Method) -> Option<Value> {
         let Client::Repository(of) = client else {
             return None;
         };
         let model = self.models.find(Library::TypeOrm, of)?.clone();
-        let first = arguments.first();
-        match name {
+        let first = method.arguments.first();
+        let site = Site::new(method.query, module);
+        match method.name {
             "find" | "findBy" | "findOne" | "findOneBy" | "findOneOrFail" | "findOneByOrFail" | "findAndCount"
-            | "findAndCountBy" => {
-                let options = first.filter(|_| !name.ends_with("By") && !name.ends_with("ByOrFail"));
-                let Some(selection) = self.typeorm_selection(options) else {
-                    return Some(Value::Unknown);
-                };
-                let row = self.fetch(&model, &selection, query, frame.module, 0);
-                Some(match name {
-                    "find" | "findBy" => self.heap.list(row),
-                    "findAndCount" | "findAndCountBy" => {
-                        let rows = self.heap.list(row);
-                        let pair = vec![rows, Value::Unknown];
-                        self.heap
-                            .add(crate::typescript::stored_secrets::value::Object::Tuple(pair))
-                    }
-                    _ => row,
-                })
-            }
+            | "findAndCountBy" => Some(self.typeorm_find(&model, method, &site)),
             "save" => Some(first.cloned().unwrap_or(Value::Unknown)),
-            "create" | "merge" => Some(self.created(&model, query, frame.module)),
-            "preload" => Some(self.fetch(&model, &Selection::default(), query, frame.module, 0)),
+            "create" | "merge" => Some(self.created(&model, &site)),
+            "preload" => Some(self.fetch(&model, &Selection::default(), &site)),
             "createQueryBuilder" => {
-                let row = self.fetch(&model, &Selection::default(), query, frame.module, 0);
+                let row = self.fetch(&model, &Selection::default(), &site);
                 Some(self.heap.list(row))
             }
             _ => Some(Value::Unknown),
+        }
+    }
+
+    fn typeorm_find(&mut self, model: &Model, method: &Method, site: &Site) -> Value {
+        let by = method.name.ends_with("By") || method.name.ends_with("ByOrFail");
+        let options = method.arguments.first().filter(|_| !by);
+        let Some(selection) = self.typeorm_selection(options) else {
+            return Value::Unknown;
+        };
+        let row = self.fetch(model, &selection, site);
+        match method.name {
+            "find" | "findBy" => self.heap.list(row),
+            "findAndCount" | "findAndCountBy" => {
+                let rows = self.heap.list(row);
+                let pair = vec![rows, Value::Unknown];
+                self.heap.add(Object::Tuple(pair))
+            }
+            _ => row,
         }
     }
 
@@ -88,14 +84,16 @@ impl Machine<'_> {
     }
 
     /// A new object of the model, which has the hidden columns too.
-    pub fn created(&mut self, model: &Model, query: &str, module: usize) -> Value {
+    pub fn created(&mut self, model: &Model, site: &Site) -> Value {
         let hidden = model.columns.iter().filter(|column| column.hidden);
         let selection = Selection {
             added: hidden.map(|column| column.name.clone()).collect(),
             ..Selection::default()
         };
-        let row = self.fetch(model, &selection, query, module, 0);
-        model.blanked.iter().for_each(|column| self.drop_column(&row, column));
+        let row = self.fetch(model, &selection, site);
+        for column in &model.blanked {
+            self.drop_column(&row, column);
+        }
         row
     }
 
@@ -112,36 +110,29 @@ impl Machine<'_> {
     }
 
     /// `User.findByPk(id)` of Sequelize.
-    pub fn orm_static(
-        &mut self,
-        frame: &mut Frame,
-        model: &str,
-        name: &str,
-        arguments: &[Value],
-        query: &str,
-    ) -> Option<Value> {
+    pub fn orm_static(&mut self, module: usize, model: &str, method: &Method) -> Option<Value> {
         let model = self.models.find(Library::Sequelize, model)?.clone();
-        let options = match name {
-            "findByPk" => arguments.get(1),
-            _ => arguments.first(),
-        };
-        match name {
-            "findByPk" | "findOne" | "findAll" | "findAndCountAll" => {
-                let Some(selection) = self.sequelize_selection(options) else {
-                    return Some(Value::Unknown);
-                };
-                let row = self.fetch(&model, &selection, query, frame.module, 0);
-                Some(match name {
-                    "findAll" => self.heap.list(row),
-                    "findAndCountAll" => {
-                        let rows = self.heap.list(row);
-                        self.heap.record(vec![("rows".to_string(), rows)])
-                    }
-                    _ => row,
-                })
-            }
-            "create" | "build" => Some(self.created(&model, query, frame.module)),
+        let site = Site::new(method.query, module);
+        match method.name {
+            "findByPk" | "findOne" | "findAll" | "findAndCountAll" => Some(self.sequelize_find(&model, method, &site)),
+            "create" | "build" => Some(self.created(&model, &site)),
             _ => Some(Value::Unknown),
+        }
+    }
+
+    fn sequelize_find(&mut self, model: &Model, method: &Method, site: &Site) -> Value {
+        let at = usize::from(method.name == "findByPk");
+        let Some(selection) = self.sequelize_selection(method.arguments.get(at)) else {
+            return Value::Unknown;
+        };
+        let row = self.fetch(model, &selection, site);
+        match method.name {
+            "findAll" => self.heap.list(row),
+            "findAndCountAll" => {
+                let rows = self.heap.list(row);
+                self.heap.record(vec![("rows".to_string(), rows)])
+            }
+            _ => row,
         }
     }
 }

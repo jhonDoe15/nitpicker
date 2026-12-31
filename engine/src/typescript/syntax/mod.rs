@@ -14,6 +14,25 @@ pub struct Node {
     pub kind: Kind,
 }
 
+impl Node {
+    /// The last name of `a.b.c`.
+    pub fn last_name(&self) -> &str {
+        match &self.kind {
+            Kind::Name(name) | Kind::Member(_, name) => name,
+            _ => "",
+        }
+    }
+
+    /// The first name of `a.b().c`.
+    pub fn root(&self) -> &str {
+        match &self.kind {
+            Kind::Name(name) => name,
+            Kind::Member(object, _) | Kind::Call(object, _) => object.root(),
+            _ => "",
+        }
+    }
+}
+
 #[derive(Clone)]
 pub enum Kind {
     Name(String),

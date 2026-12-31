@@ -1,9 +1,10 @@
 //! Instances of the project's classes, and the models that code declares.
 use crate::typescript::stored_secrets::eval::{Frame, Machine};
-use crate::typescript::stored_secrets::libraries::Selection;
-use crate::typescript::stored_secrets::models::{classes, mongoose};
+use crate::typescript::stored_secrets::models::{Model, classes, mongoose};
+use crate::typescript::stored_secrets::state::query::{Selection, Site};
 use crate::typescript::stored_secrets::value::{Client, Flavour, Library, Object, Value};
-use crate::typescript::syntax::{Class, Kind, Node, Param, Pattern};
+use crate::typescript::syntax::{Class, Function, Kind, Node, Param, Pattern};
+use std::collections::HashSet;
 use std::sync::Arc;
 
 /// The class name in `Repository<User>` or `Model<User>`.
@@ -36,50 +37,57 @@ impl Machine<'_> {
         match self.lookup(&frame, &param.of.name) {
             Value::Class(class, module) => match class.parent.as_deref() {
                 Some("PrismaClient") => Value::Client(Client::Prisma(Vec::new())),
-                _ => self.built(class, module, &[], depth + 1),
+                _ => self.built((&class, module), &[], depth + 1),
             },
             Value::Package(source, path) if path == "JwtService" => Value::Package(source, path),
             _ => Value::Unknown,
         }
     }
 
-    pub fn instance(&mut self, class: Arc<Class>, module: usize, arguments: &[Value]) -> Value {
-        self.built(class, module, arguments, 0)
+    pub fn instance(&mut self, class: &Arc<Class>, module: usize, arguments: &[Value]) -> Value {
+        self.built((class, module), arguments, 0)
     }
 
-    fn built(&mut self, class: Arc<Class>, module: usize, arguments: &[Value], depth: usize) -> Value {
+    fn built(&mut self, (class, module): (&Arc<Class>, usize), arguments: &[Value], depth: usize) -> Value {
         let object = Object::Instance {
             class: class.clone(),
             module,
             fields: Vec::new(),
         };
         let this = self.heap.add(object);
-        let Some(constructor) = class
-            .methods
-            .iter()
-            .find(|method| method.name == "constructor")
-            .cloned()
-        else {
-            return this;
-        };
+        let constructor = class.methods.iter().find(|method| method.name == "constructor");
+        if let Some(constructor) = constructor.cloned() {
+            let given = self.given((module, depth), &constructor.params, arguments);
+            self.keep_properties(&this, &constructor.params, &given);
+            self.run_constructor((&constructor, module), &this, &given);
+        }
+        this
+    }
+
+    /// The arguments of a constructor, with what Nest injects for those that are not given.
+    fn given(&mut self, (module, depth): (usize, usize), params: &[Param], arguments: &[Value]) -> Vec<Value> {
         let mut given = arguments.to_vec();
-        for (at, param) in constructor.params.iter().enumerate() {
-            if given.len() <= at {
-                let found = self.injected(module, param, depth);
-                given.push(found);
-            }
+        for param in params.iter().skip(given.len()) {
+            let found = self.injected(module, param, depth);
+            given.push(found);
+        }
+        given
+    }
+
+    fn keep_properties(&mut self, this: &Value, params: &[Param], given: &[Value]) {
+        for (param, value) in params.iter().zip(given) {
             if let (true, Pattern::Name(name)) = (param.is_property, &param.pattern) {
-                let found = given[at].clone();
-                self.put(&this, name, found);
+                self.put(this, name, value);
             }
         }
+    }
+
+    fn run_constructor(&mut self, (constructor, module): (&Arc<Function>, usize), this: &Value, given: &[Value]) {
         let mut frame = self.frame_of(module);
         frame.this = Some(this.clone());
-        let Value::Function(closure) = self.closure(constructor, &frame) else {
-            return this;
-        };
-        self.invoke(&closure, &given, false);
-        this
+        if let Value::Function(closure) = frame.closure(constructor.clone()) {
+            self.invoke(&closure, given, false);
+        }
     }
 
     /// `new Schema({...})`, kept under a name of its own.
@@ -100,9 +108,10 @@ impl Machine<'_> {
     }
 
     pub(in crate::typescript::stored_secrets::eval) fn resolved(&self, key: &str) -> String {
-        match key.starts_with("table#") {
-            true => self.named.get(key).cloned().unwrap_or_else(|| key.to_string()),
-            false => key.to_string(),
+        if key.starts_with("table#") {
+            self.named.get(key).cloned().unwrap_or_else(|| key.to_string())
+        } else {
+            key.to_string()
         }
     }
 
@@ -116,44 +125,51 @@ impl Machine<'_> {
         let Some(model) = found else {
             return;
         };
-        let library = model.library;
         let secrets: Vec<String> = model.secrets().iter().map(|column| column.name.clone()).collect();
+        let row = self.full_row(&model, &secrets);
+        let kept = self.writes(written, row, transform);
+        let kept = kept.map_or_else(Vec::new, |value| self.exposed(&value, false));
+        let kept: HashSet<String> = kept.into_iter().map(|one| one.column).collect();
+        let gone = secrets.into_iter().filter(|secret| !kept.contains(secret));
+        let gone: Vec<String> = gone.collect();
+        if let Some(model) = self.models.find_mut(model.library, &name) {
+            model.unwritten.extend(gone);
+        }
+    }
+
+    /// A row with every secret on it, as a plain object.
+    fn full_row(&mut self, model: &Model, secrets: &[String]) -> Value {
         let mut plain = model.clone();
         plain.unwritten.clear();
         let all = Selection {
-            added: secrets.clone(),
+            added: secrets.to_vec(),
             ..Selection::default()
         };
-        let row = self.fetch(&plain, &all, "", 0, 0);
+        let row = self.fetch(&plain, &all, &Site::new("", 0));
         if let Value::Ref(id) = row
             && let Object::Row(row) = self.heap.get_mut(id)
         {
             row.flavour = Flavour::Plain;
         }
-        let kept = match written {
-            Value::Function(closure) => {
-                let mut closure = (**closure).clone();
-                closure.this = Some(Box::new(row.clone()));
-                let arguments = match transform {
-                    true => vec![Value::Unknown, row.clone()],
-                    false => Vec::new(),
-                };
-                let returned = self.invoke(&closure, &arguments, false);
-                match returned {
-                    Value::Unknown | Value::Empty if transform => Some(row),
-                    Value::Unknown | Value::Empty => None,
-                    returned => Some(returned),
-                }
-            }
-            _ => None,
+        row
+    }
+
+    /// What `written` gives for `row`.
+    fn writes(&mut self, written: &Value, row: Value, transform: bool) -> Option<Value> {
+        let Value::Function(closure) = written else {
+            return None;
         };
-        let kept = kept.map_or_else(Vec::new, |value| self.exposed(&value, false));
-        let gone = secrets
-            .into_iter()
-            .filter(|secret| !kept.iter().any(|one| one.column == *secret));
-        let gone: Vec<String> = gone.collect();
-        if let Some(model) = self.models.find_mut(library, &name) {
-            model.unwritten.extend(gone);
+        let mut closure = (**closure).clone();
+        closure.this = Some(Box::new(row.clone()));
+        let arguments = if transform {
+            vec![Value::Unknown, row.clone()]
+        } else {
+            Vec::new()
+        };
+        match self.invoke(&closure, &arguments, false) {
+            Value::Unknown | Value::Empty if transform => Some(row),
+            Value::Unknown | Value::Empty => None,
+            returned => Some(returned),
         }
     }
 

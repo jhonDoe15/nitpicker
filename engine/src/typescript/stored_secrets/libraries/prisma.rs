@@ -1,20 +1,23 @@
-use super::{Selection, capitalized};
+//! The queries of Prisma.
 use crate::typescript::stored_secrets::eval::Machine;
+use crate::typescript::stored_secrets::state::query::{Selection, Site};
 use crate::typescript::stored_secrets::value::{Client, Library, Object, Value};
+use crate::wording::capitalized;
 
-pub const OPERATIONS: &[&str] = &[
-    "findUnique",
-    "findUniqueOrThrow",
-    "findFirst",
-    "findFirstOrThrow",
-    "findMany",
-    "create",
-    "createManyAndReturn",
-    "update",
-    "updateManyAndReturn",
-    "upsert",
-    "delete",
-];
+/// The columns that the client leaves out of every query of a model.
+fn client_omits(client: &Value, model: &str) -> Vec<String> {
+    client
+        .each()
+        .into_iter()
+        .filter_map(|one| match one {
+            Value::Client(Client::Prisma(omit)) => Some(omit),
+            _ => None,
+        })
+        .flatten()
+        .filter(|(of, _)| of.eq_ignore_ascii_case(model))
+        .map(|(_, column)| column)
+        .collect()
+}
 
 impl Machine<'_> {
     /// The names a query sets to `true`.
@@ -31,7 +34,7 @@ impl Machine<'_> {
     }
 
     /// What `select`, `include` and `omit` ask for; `None` when they cannot be read.
-    fn selection(&self, options: &Value, omitted: &[String], depth: usize) -> Option<Selection> {
+    fn prisma_selection(&self, options: &Value, omitted: &[String], depth: usize) -> Option<Selection> {
         let mut selection = Selection {
             omit: omitted.to_vec(),
             ..Selection::default()
@@ -39,67 +42,57 @@ impl Machine<'_> {
         if let Value::Flag(_) = options {
             return Some(selection);
         }
-        let fields = self.entries(options)?;
-        for (name, value) in &fields {
+        for (name, value) in &self.entries(options)? {
             match name.as_str() {
-                "omit" => {
-                    let (on, off) = self.switched(value)?;
-                    selection.omit.retain(|column| !off.contains(column));
-                    selection.omit.extend(on);
-                }
-                "select" | "include" if depth < 3 => {
-                    let asked = self.entries(value)?;
-                    let taken = asked.iter().filter(|(_, value)| !matches!(value, Value::Flag(false)));
-                    for (column, value) in taken.clone() {
-                        selection
-                            .relations
-                            .push((column.clone(), self.selection(value, &[], depth + 1)?));
-                    }
-                    if name == "select" {
-                        selection.only = Some(taken.map(|(column, _)| column.clone()).collect());
-                    }
-                }
+                "omit" => self.omit_part(&mut selection, value)?,
+                "select" | "include" if depth < 3 => self.taken_part(&mut selection, (name, value), depth)?,
                 _ => {}
             }
         }
         Some(selection)
     }
 
+    fn omit_part(&self, selection: &mut Selection, value: &Value) -> Option<()> {
+        let (on, off) = self.switched(value)?;
+        selection.omit.retain(|column| !off.contains(column));
+        selection.omit.extend(on);
+        Some(())
+    }
+
+    fn taken_part(&self, selection: &mut Selection, (name, value): (&str, &Value), depth: usize) -> Option<()> {
+        let asked = self.entries(value)?;
+        let taken = asked.iter().filter(|(_, value)| !matches!(value, Value::Flag(false)));
+        for (column, value) in taken.clone() {
+            let inner = self.prisma_selection(value, &[], depth + 1)?;
+            selection.relations.push((column.clone(), inner));
+        }
+        if name == "select" {
+            selection.only = Some(taken.map(|(column, _)| column.clone()).collect());
+        }
+        Some(())
+    }
+
     /// `prisma.<model>.<operation>(options)`.
     pub fn prisma_query(
         &mut self,
-        client: &Value,
-        model: &str,
-        operation: &str,
+        (client, model, operation): (&Value, &str, &str),
         options: &Value,
-        at: (&str, usize),
+        site: &Site,
     ) -> Value {
-        let (query, module) = at;
-        let omitted: Vec<String> = client
-            .each()
-            .into_iter()
-            .filter_map(|one| match one {
-                Value::Client(Client::Prisma(omit)) => Some(omit),
-                _ => None,
-            })
-            .flatten()
-            .filter(|(of, _)| of.eq_ignore_ascii_case(model))
-            .map(|(_, column)| column)
-            .collect();
+        let omitted = client_omits(client, model);
         let options = match options {
             Value::Empty => Value::Flag(true),
             options => options.clone(),
         };
-        let Some(selection) = self.selection(&options, &omitted, 0) else {
+        let Some(selection) = self.prisma_selection(&options, &omitted, 0) else {
             return Value::Unknown;
         };
-        let row = match self.models.find(Library::Prisma, model).cloned() {
-            Some(found) => self.fetch(&found, &selection, query, module, 0),
-            None => {
-                let row = self.unknown_row(model, Library::Prisma, query, module);
-                self.evidence(&row, &options, &selection);
-                row
-            }
+        let row = if let Some(found) = self.models.find(Library::Prisma, model).cloned() {
+            self.fetch(&found, &selection, site)
+        } else {
+            let row = self.unknown_row(model, Library::Prisma, site);
+            self.evidence(&row, &options, &selection);
+            row
         };
         match operation {
             "findMany" | "createManyAndReturn" | "updateManyAndReturn" => self.heap.list(row),
@@ -118,27 +111,25 @@ impl Machine<'_> {
         };
         let takes: Vec<String> = names.into_iter().filter(|name| selection.takes(name, false)).collect();
         if let Object::Row(row) = self.heap.get_mut(*id) {
-            for name in takes {
-                if crate::typescript::stored_secrets::names::may_be_secret(&name) {
-                    row.add(&name);
-                } else {
-                    row.others.push(name);
-                }
-            }
+            row.name_columns(takes);
             row.open &= selection.only.is_none();
             row.removed.clone_from(&selection.omit);
         }
     }
 
-    /// `new PrismaClient({ omit })`.
-    pub fn prisma_client(&mut self, options: &Value) -> Value {
+    /// The columns that `{ user: { password: true } }` names, by model.
+    fn omitted_columns(&self, models: Option<Value>) -> Vec<(String, String)> {
         let mut omitted = Vec::new();
-        let omit = self.entry(options, "omit");
-        for (model, columns) in omit.and_then(|omit| self.entries(&omit)).unwrap_or_default() {
+        for (model, columns) in models.and_then(|models| self.entries(&models)).unwrap_or_default() {
             let columns = self.entries(&columns).into_iter().flatten();
             omitted.extend(columns.map(|(column, _)| (capitalized(&model), column)));
         }
-        Value::Client(Client::Prisma(omitted))
+        omitted
+    }
+
+    /// `new PrismaClient({ omit })`.
+    pub fn prisma_client(&mut self, options: &Value) -> Value {
+        Value::Client(Client::Prisma(self.omitted_columns(self.entry(options, "omit"))))
     }
 
     /// `prisma.$extends({ result: ... })` replaces the fields it names.
@@ -147,11 +138,7 @@ impl Machine<'_> {
             return client.clone();
         };
         let mut omitted = omitted.clone();
-        let result = self.entry(extension, "result");
-        for (model, columns) in result.and_then(|result| self.entries(&result)).unwrap_or_default() {
-            let columns = self.entries(&columns).into_iter().flatten();
-            omitted.extend(columns.map(|(column, _)| (capitalized(&model), column)));
-        }
+        omitted.extend(self.omitted_columns(self.entry(extension, "result")));
         Value::Client(Client::Prisma(omitted))
     }
 }
