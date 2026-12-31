@@ -168,17 +168,20 @@ Node works out so far, such as the installed React version, setup files and HTTP
 
 `nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>` reads the functions of a project and
 searches them for near duplicates in one process. Each input line is a file, its path in the project as a JSON string.
-A name the file imports stands for the module it leads to (`Links::names`, see below). The output holds only what Node still judges, as JSON lines: a `{"unit"}` for each kept function in input order, then a
+A name the file imports stands for the module it leads to (`Links::names`, see below). The output holds, as JSON lines,
+what Node still judges: a `{"unit"}` for each kept function in input order, then a
 line for each tree the search read of them (`of` is the place of its function, `variant` marks the tree with the code
 of its helpers in place of their calls), then the two lists of the search, whose pairs name places in `members`. With
 `--excepted <file>`, a file name per line as a JSON string, a `{"report"}` line follows for each near-duplicate finding
-over all the functions (`near::report::report_of`), with the fields of a `near-duplicate-report` line. The functions of an
-excepted file get no finding of their own.
+over all the functions (`near::report::report_of`), with the fields of a `near-duplicate-report` line. No finding
+names a function
+of an excepted file. When two functions share an identity, one `{"report":null}` line stands for the report, and Node
+judges the kept pairs itself.
 
 - `near/judge/` looks at each pair the search proposes and drops the ones that cannot be copies, so that Node gets only
   the trees of the others. It lays the canonical trees over each other as `align/` in `shared/near-duplicates/` does, looks
   for a shared run of statements as `verdict/runs.mts` does, and compares what a proof would need both sides to have
-  (`logic.rs`). Node judges every kept pair again: a pair kept too much costs time, one dropped too much loses a
+  (`logic.rs`). Where Node judges them, it judges every kept pair again: a pair kept too much costs time, one dropped too much loses a
   finding. The limits stand in `judge/mod.rs`, `judge/runs.rs` and `shared/near-duplicates/thresholds/thresholds.mts`: a change
   to one goes into the others. `near-duplicate-search` drops pairs the same way for the other languages.
 - A function is kept when one of its pairs is, or when `near/kept/` says that Node may find something in it alone:

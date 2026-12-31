@@ -4,7 +4,8 @@ use crate::near::findings::{RawUnit, found_in};
 use crate::near::tree::Tree;
 use std::collections::HashSet;
 
-/// The report lines of functions another command has read: none a test or a conversion, exact copies left out.
+/// The report lines of functions another command has read: none a test or a conversion, exact copies left out. The one line
+/// `null` says that two functions share an identity, so that there is no report and the caller judges them itself.
 pub(crate) fn report_of(functions: Vec<Read>, excepted: &HashSet<String>) -> Vec<String> {
     let raw: Vec<RawUnit> = functions
         .iter()
@@ -15,6 +16,9 @@ pub(crate) fn report_of(functions: Vec<Read>, excepted: &HashSet<String>) -> Vec
             is_final: function.is_final,
         })
         .collect();
+    if raw.iter().map(|unit| unit.id.as_str()).collect::<HashSet<_>>().len() < raw.len() {
+        return vec!["null".to_string()];
+    }
     let trees: Vec<Tree> = functions.iter().map(|function| function.tree.clone()).collect();
     let findings = found_in(&raw, &trees);
     let units: Vec<Unit> = functions

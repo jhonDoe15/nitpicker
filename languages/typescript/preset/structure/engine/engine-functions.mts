@@ -21,7 +21,7 @@ type ProjectUnit = Omit<UnitFact, 'id'>;
 export type ProjectFunctions = {
   readonly units: readonly ProjectUnit[];
   readonly nearDuplicates?: SearchedSets;
-  readonly reported?: readonly unknown[];
+  readonly reported?: readonly unknown[] | undefined;
 };
 
 type Line = {
@@ -79,6 +79,7 @@ export function functionsIn(answer: unknown, environment: Environment): ProjectF
     trees: kept.filter((line) => isTree(line)),
     lists: kept.filter((line) => isList(line)),
   };
-  const reported = kept.flatMap(({ report }) => (report === undefined ? [] : [report]));
+  const reports = kept.flatMap(({ report }) => (report === undefined ? [] : [report]));
+  const reported = reports.includes(null) ? undefined : reports;
   return { units, nearDuplicates: keptSets(found, environment), reported };
 }

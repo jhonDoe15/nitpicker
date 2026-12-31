@@ -84,12 +84,12 @@ fn places(written: &[bool]) -> Vec<Option<usize>> {
         .collect()
 }
 
-/// With the excepted files of the near-duplicate rule, a `{"report"}` line follows for each of its findings over all
-/// functions.
-///
 /// The output has a line for each kept function, in the order of the
 /// files, then one for each tree the search read of those that may be copies, with the place of its function, then the
 /// two lists of the search over those trees.
+///
+/// With the excepted files of the near-duplicate rule, a `{"report"}` line follows for each of its findings over all
+/// functions.
 fn answer(functions: &[Function], out: &str, excepted: Option<&HashSet<String>>) {
     let searched = searched(functions);
     let mut prepared: Vec<Prepared> = searched
@@ -180,7 +180,9 @@ pub fn step(args: &[String]) -> Box<dyn Step> {
             .unwrap_or_else(|| crate::cli::fail(&format!("{COMMAND}: --excepted needs a file")));
         crate::cli::args::read(list)
             .lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
+            .map(|line| {
+                serde_json::from_str(line).unwrap_or_else(|error| crate::cli::fail(&format!("{COMMAND}: {error}")))
+            })
             .collect()
     });
     let modules = ProjectModules::read(COMMAND, &rest);
