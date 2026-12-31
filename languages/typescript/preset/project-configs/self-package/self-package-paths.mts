@@ -99,12 +99,12 @@ function inheritedPaths(
   typescript: typeof TypeScript,
 ): Paths {
   const parsed = typescript.parseJsonConfigFileContent(
-    config,
+    structuredClone(config),
     { ...typescript.sys, readDirectory: () => [] },
     projectDirectory,
   );
   const { paths, pathsBasePath } = parsed.options;
-  if (paths === undefined) {
+  if (paths === undefined || !Object.values(paths).every((targets) => Array.isArray(targets))) {
     return {};
   }
   const base = optionalText(fieldOf(parsed.options, 'baseUrl')) ?? textOf(pathsBasePath);
@@ -152,10 +152,6 @@ export function withSelfPackagePaths(
   return Object.keys(added).length === 0 ? text : textWithPaths(parts, { ...known, ...added });
 }
 
-/**
- * The config with the `paths` it inherits written out as absolute targets, for a tool that resolves them from the
- * folder it runs in and not from the tsconfig that states them.
- */
 export function withInheritedPaths(
   text: string,
   projectDirectory: string,
