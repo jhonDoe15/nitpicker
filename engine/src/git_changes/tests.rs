@@ -40,6 +40,8 @@ fn request(root: &Path, base: &str, capture: bool) -> Request {
         root: root.to_string_lossy().into_owned(),
         base: base.to_string(),
         capture,
+        projects: Vec::new(),
+        formatted: Vec::new(),
     }
 }
 

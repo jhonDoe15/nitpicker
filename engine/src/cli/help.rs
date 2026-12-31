@@ -260,6 +260,8 @@ nitpicker-engine typescript-loaded-folders --out <file> --project <folder> --fil
 nitpicker-engine typescript-loaded-packages --out <file> --project <folder> --files <list>"),
     internal("typescript-typed-serve", "answer typescript-typed calls on one compiler server, one JSON line each", "\
 nitpicker-engine typescript-typed-serve < calls"),
+    internal("git-changes", "what a comparison reads from git", "\
+nitpicker-engine git-changes --request <file> [--out <file>]"),
     internal("files-with-words", "which files of a project hold one of several words", "\
 nitpicker-engine files-with-words --request <file> [--out <file>]"),
     internal("near-duplicate-search", "nitpicker's near-duplicate search", "\

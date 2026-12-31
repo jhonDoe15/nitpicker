@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -33,6 +34,24 @@ pub fn text_in(root: &Path, args: &[&str], environment: &[(&str, &str)]) -> Resu
 
 pub fn line(root: &Path, args: &[&str]) -> Result<String, Failure> {
     text(root, args).map(|found| found.trim().to_string())
+}
+
+pub fn fed(root: &Path, args: &[&str], input: &str) -> Option<Vec<u8>> {
+    let mut child = Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut stdin = child.stdin.take()?;
+    let result = std::thread::scope(|scope| {
+        scope.spawn(move || stdin.write_all(input.as_bytes()));
+        child.wait_with_output()
+    })
+    .ok()?;
+    result.status.success().then_some(result.stdout)
 }
 
 fn failure(root: &Path, args: &[&str], detail: &str) -> Failure {

@@ -25,6 +25,8 @@ mod repeated;
 mod round_trip_names;
 mod rust;
 mod solver;
+mod source_align;
+mod source_text;
 mod stated;
 mod time_zones;
 mod token_copies;

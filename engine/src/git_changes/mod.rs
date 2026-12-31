@@ -1,14 +1,17 @@
 //! `git-changes --request <file> [--out <file>]`: what a comparison reads from git. The request is
-//! `{root, base, capture}`; the answer holds the comparison, the commit of the working tree when `capture` is set,
-//! and the changes from the merge base to that commit, or to HEAD.
+//! `{root, base, capture, projects}`; the answer holds the comparison, the commit of the working tree when `capture`
+//! is set, the changes from the merge base to that commit, or to HEAD, the changed lines of each project, and each of
+//! the `formatted` texts as the comparison of two lines reads it.
 mod changes;
 mod comparison;
+mod lines;
 mod run;
 mod snapshot;
 #[cfg(test)]
 mod tests;
 
 use crate::cli::args::{self, Args};
+use crate::source_text;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -20,6 +23,16 @@ struct Request {
     base: String,
     #[serde(default)]
     capture: bool,
+    #[serde(default)]
+    projects: Vec<lines::Project>,
+    #[serde(default)]
+    formatted: Vec<Text>,
+}
+
+#[derive(Deserialize)]
+struct Text {
+    path: String,
+    text: String,
 }
 
 #[derive(Serialize)]
@@ -29,6 +42,8 @@ struct Answer {
     #[serde(skip_serializing_if = "Option::is_none")]
     working_tree_sha: Option<String>,
     changes: changes::Changes,
+    changed_lines: Vec<Vec<lines::ChangedFile>>,
+    formatted: Vec<String>,
 }
 
 fn answer(request: &Request) -> Result<Answer, run::Failure> {
@@ -40,10 +55,26 @@ fn answer(request: &Request) -> Result<Answer, run::Failure> {
     };
     let head = working_tree_sha.as_deref().unwrap_or(&comparison.head_sha);
     let changes = changes::read(root, &comparison.merge_base_sha, head)?;
+    let range = lines::Range {
+        root,
+        merge_base: &comparison.merge_base_sha,
+        head,
+    };
+    let changed_lines = request
+        .projects
+        .iter()
+        .map(|project| lines::read(&range, project))
+        .collect::<Result<_, _>>()?;
     Ok(Answer {
         comparison,
         working_tree_sha,
         changes,
+        changed_lines,
+        formatted: request
+            .formatted
+            .iter()
+            .map(|line| source_text::formatted(&line.text, &line.path))
+            .collect(),
     })
 }
 
