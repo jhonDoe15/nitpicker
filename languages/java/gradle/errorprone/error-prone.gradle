@@ -44,10 +44,10 @@ def compilerVersion = { JavaCompile compile ->
 // compiler arguments and the encoding.
 def projectOptions = { JavaCompile compile ->
     def release = compile.options.release.orNull
-    def level = release != null ? ["--release=${release}"]
+    def level = release != null ? (["--release=${release}"])
         : ["--source=${compile.sourceCompatibility}", "--target=${compile.targetCompatibility}"]
     compile.options.allCompilerArgs.collect { "--project-arg=${it}".toString() } + level*.toString() +
-        (compile.options.encoding ? ['-encoding', compile.options.encoding] : [])
+        (compile.options.encoding ? (['-encoding', compile.options.encoding]) : [])
 }
 
 // The module path a build hands javac itself, often through a compiler argument provider that takes the
@@ -58,7 +58,7 @@ def projectModulePath = { JavaCompile compile ->
         if (arg.startsWith('--module-path=')) {
             return [arg.substring('--module-path='.length())]
         }
-        arg in ['--module-path', '-p'] && index + 1 < args.size() ? [args[index + 1]] : []
+        arg in ['--module-path', '-p'] && index + 1 < args.size() ? ([args[index + 1]]) : []
     }
     values.collectMany { it.split(File.pathSeparator).findAll { it }.collect { new File(it) } }.unique()
 }
@@ -95,7 +95,7 @@ def runnerJava = { Collection<JavaCompile> compiles ->
 
 def projectFlags = {
     def file = gradle.startParameter.projectProperties['nitpicker.errorprone.settings']
-    file == null ? [] : new groovy.json.JsonSlurper().parse(new File(file.toString()), 'UTF-8')
+    file == null ? ([]) : new groovy.json.JsonSlurper().parse(new File(file.toString()), 'UTF-8')
 }
 
 def generatedLines = { Collection<File> sourceDirs ->
@@ -110,7 +110,7 @@ def generatedLines = { Collection<File> sourceDirs ->
 // Where the build's own compile let annotation processors write sources: the engine reads them as context.
 def processorOutputLines = { JavaCompile compile ->
     def output = compile.options.generatedSourceOutputDirectory.asFile.orNull
-    output == null ? [] : ["--processor-output=${output.absolutePath}".toString()]
+    output == null ? ([]) : ["--processor-output=${output.absolutePath}".toString()]
 }
 
 def classDirectories = { Collection<File> directories ->
@@ -139,9 +139,9 @@ def isJavaModule = { File file ->
 
 def lookupLines = { Collection<File> classpath, Collection<File> own, String mode, Collection<File> declared ->
     def libraries = classpath.findAll { !(it in own) && it.exists() }
-    def modules = mode == 'plain' ? [] : libraries.findAll { mode == 'all' || it in declared || isJavaModule(it) }
+    def modules = mode == 'plain' ? ([]) : libraries.findAll { mode == 'all' || it in declared || isJavaModule(it) }
     def plain = classpath.findAll { !(it in modules) }
-    (modules ? ['--module-path', paths(modules)] : []) + ['-classpath', paths(plain)]
+    (modules ? (['--module-path', paths(modules)]) : []) + ['-classpath', paths(plain)]
 }
 
 def sourcesOf = { JavaCompile compile -> project.ext.nitpickerOutsideBuild(compile.source) }
@@ -165,7 +165,7 @@ def argumentLines = { String name, JavaCompile compile, boolean test, String mod
         projectOptions(compile) + projectFlags().collect { "--errorprone-flag=${it}".toString() } +
         generatedLines(sourceSets.getByName(name).allJava.srcDirs) +
         processorOutputLines(compile) +
-        (test ? ['--test-only'] : []) + ['--sources'] + sources*.absolutePath
+        (test ? (['--test-only']) : []) + ['--sources'] + sources*.absolutePath
 }
 
 // Writes, on the worker, the arguments file of each source set with the directories it names, and
@@ -241,7 +241,7 @@ def prepareRun = { Task engineTask ->
     }
     def deadline = gradle.startParameter.projectProperties['nitpicker.pit.deadline']
     // The build model is read here, on the task's thread: the arguments of each compile mode the runs may need.
-    def modes = modular ? ['modules', 'all'] : ['plain']
+    def modes = modular ? (['modules', 'all']) : ['plain']
     Collections.synchronizedMap([
         workDirectory   : workDirectory,
         report          : report,
@@ -256,7 +256,7 @@ def prepareRun = { Task engineTask ->
         },
         runnerFlags     :
             ["-Dnitpicker.errorprone.workers=${Runtime.runtime.availableProcessors()}".toString()] +
-            (deadline == null ? [] : ["-Dnitpicker.errorprone.deadline=${deadline}".toString()]),
+            (deadline == null ? ([]) : ["-Dnitpicker.errorprone.deadline=${deadline}".toString()]),
         writeRules      : project.ext.nitpickerWriteRules,
         processFailure  : project.ext.nitpickerProcessFailure,
         compiled        : project.ext.nitpickerToolHost.compiled,

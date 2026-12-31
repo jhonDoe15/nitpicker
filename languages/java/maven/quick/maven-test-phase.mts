@@ -148,6 +148,7 @@ export function buildAndTest({
     maven,
     spawn,
     timeoutMs,
+    length: quick ? 'short' : 'long',
     args: [
       '--quiet',
       '--fail-at-end',

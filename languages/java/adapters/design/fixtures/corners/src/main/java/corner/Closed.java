@@ -112,7 +112,7 @@ public class Closed {
   }
 
   public void closes() {
-    try (this) {
+    try (Closed self = this) {
       size = 1;
     }
   }

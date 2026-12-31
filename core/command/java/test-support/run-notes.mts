@@ -4,7 +4,7 @@ const NO_NOTES: RunNotes = 'none';
 const ENGINE_OFF = 'the engine is off (NITPICKER_ENGINE=off)';
 const STRUCTURE = 'structure';
 const NEEDS_BASE = 'repository-hygiene';
-const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label: string])[] = [
+const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label?: string])[] = [
   ['checkstyle', "nitpicker's Checkstyle checks that run on the engine", 'Checkstyle'],
   ['cpd', 'The copy-paste search', 'PMD CPD'],
   [NEEDS_BASE, 'The search for new members that fall into a silent default', 'another tool'],
@@ -13,11 +13,13 @@ const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label: 
     'The structure metrics (method size, nesting, complexity and the CRAP check)',
     'StructureMetrics',
   ],
+  ['design', 'The design rules'],
   [
     STRUCTURE,
     'One condition on a Java type, or one conversion between two types, written again',
     'the check for conditions and conversions written again',
   ],
+  ['pmd', "nitpicker's Java and Kotlin source rules that run on the engine"],
   [STRUCTURE, 'The shallow-module rule', 'another check'],
   [
     STRUCTURE,
@@ -36,11 +38,12 @@ function errorProneRunNote(files: number): string {
   return `Error Prone compiled all ${String(files)} files of main of the project: no engine.`;
 }
 
-function engineOffNote(unchecked: string, label: string): string {
-  return (
-    `${unchecked} did not run: ${ENGINE_OFF}. nitpicker does not start ${label} in their place; ` +
-    'install or fix the engine to check them.'
-  );
+function engineOffNote(unchecked: string, label: string | undefined): string {
+  const advice =
+    label === undefined
+      ? 'Install or fix the engine to check them.'
+      : `nitpicker does not start ${label} in their place; install or fix the engine to check them.`;
+  return `${unchecked} did not run: ${ENGINE_OFF}. ${advice}`;
 }
 
 function headNotes(notes: RunNotes, files: number): Note[] {

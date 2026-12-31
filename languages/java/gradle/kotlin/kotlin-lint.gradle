@@ -85,7 +85,7 @@ def registerLint = { Map lint ->
             project.delete(classes)
             def arguments = ['-Xrender-internal-diagnostic-names', '-no-stdlib', '-no-reflect',
                              '-jdk-home', jdkHome(), '-d', classes.absolutePath] +
-                (libraries.isEmpty() ? [] : ['-classpath', libraries.collect { it.absolutePath }.join(File.pathSeparator)]) +
+                (libraries.isEmpty() ? ([]) : ['-classpath', libraries.collect { it.absolutePath }.join(File.pathSeparator)]) +
                 lint.extraArguments() + projectCompilerArguments(lint.compileTask) +
                 lint.files().collect { relative(it) }
             def argumentFile = new File(temporaryDir, 'kotlinc.args')

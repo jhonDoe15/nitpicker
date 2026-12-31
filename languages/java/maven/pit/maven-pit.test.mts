@@ -8,7 +8,7 @@ import { temporaryProjectMaker } from '../../../../core/test-support/temporary-r
 import { mavenModule } from '../test-support/maven-module.mts';
 
 const tree = temporaryProjectMaker('nitpicker-maven-pit-');
-const MINION_FLAGS = '-XX:TieredStopAtLevel=1,-XX:ReservedCodeCacheSize=240m';
+const SHORT_RUN_FLAGS = '-XX:TieredStopAtLevel=1,-XX:ReservedCodeCacheSize=240m';
 const GIB = 1024 ** 3;
 
 function pitTokens(configs: unknown): string[] {
@@ -44,11 +44,11 @@ describe('the speed settings of a PIT run', () => {
     const tokens = pitTokens({});
 
     expect(valuesOf(tokens, '--threads')).toEqual([String(mutationThreads())]);
-    expect(valuesOf(tokens, '--jvmArgs')).toEqual([MINION_FLAGS]);
+    expect(valuesOf(tokens, '--jvmArgs')).toEqual([SHORT_RUN_FLAGS]);
   });
 
   it('counts a heap limit among the declared minion arguments', () => {
-    const tokens = pitTokens({ pit: { arguments: ['--jvmArgs', `${MINION_FLAGS},-Xmx1024g`] } });
+    const tokens = pitTokens({ pit: { arguments: ['--jvmArgs', `${SHORT_RUN_FLAGS},-Xmx1024g`] } });
 
     expect(valuesOf(tokens, '--threads')).toEqual(['2']);
   });
