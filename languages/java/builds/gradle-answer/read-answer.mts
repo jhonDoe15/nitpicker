@@ -25,9 +25,33 @@ export type AnsweredModule = {
   readonly writtenFolders: string[];
   readonly developmentClasspath: string[];
   readonly dependencies: readonly AnsweredDependency[];
+  /** Whether the change leaves the module alone, so that its tests did not run. */
+  readonly change?: 'unaffected' | undefined;
+  readonly tests?: AnsweredTests | undefined;
+};
+type AnsweredTests = {
+  readonly tasks: readonly {
+    readonly name: string;
+    readonly results: string;
+    readonly execution: string | undefined;
+    readonly mutation?: MutationFacts | undefined;
+  }[];
+  readonly archunit: string[];
+  readonly includes?: string | undefined;
+  readonly results?: string[] | undefined;
+  readonly since?: number | undefined;
+};
+type MutationFacts = {
+  readonly tests: string[];
+  readonly classpath: string[];
+  readonly jvmArgs: string[];
+  readonly options: string[];
+  readonly launcher: string[];
+  readonly java: string | undefined;
 };
 export type GradleSet = AnsweredSet & {
   readonly runtimeClasspath: string[];
+  readonly ran: boolean;
 };
 /** A project without the `java` plugin, such as a platform. It is not checked, but changes in it reach its users. */
 export type OtherProject = Pick<
@@ -63,6 +87,7 @@ function setOf(value: unknown): GradleSet {
     ...foldersOf(value),
     name: textOf(fieldOf(value, 'name')),
     test: fieldOf(value, 'test') === true,
+    ran: fieldOf(value, 'ran') === true,
     sources,
     listed: listed === undefined ? sources : textsOf(listed),
     outsideFolders: textsOf(fieldOf(value, 'outsideFolders')),
@@ -95,6 +120,38 @@ function dependencyOf(value: unknown): AnsweredDependency {
   };
 }
 
+function mutationOf(value: unknown): MutationFacts | undefined {
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+  return {
+    tests: textsOf(fieldOf(value, 'tests')),
+    classpath: textsOf(fieldOf(value, 'classpath')),
+    jvmArgs: textsOf(fieldOf(value, 'jvmArgs')),
+    options: textsOf(fieldOf(value, 'options')),
+    launcher: textsOf(fieldOf(value, 'launcher')),
+    java: optionalText(fieldOf(value, 'java')),
+  };
+}
+
+function testsOf(value: unknown): AnsweredTests | undefined {
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+  return {
+    tasks: listOf(fieldOf(value, 'tasks')).map((task) => ({
+      name: textOf(fieldOf(task, 'name')),
+      results: textOf(fieldOf(task, 'results')),
+      execution: optionalText(fieldOf(task, 'execution')),
+      mutation: mutationOf(fieldOf(task, 'mutation')),
+    })),
+    archunit: textsOf(fieldOf(value, 'archunit')),
+    includes: optionalText(fieldOf(value, 'includes')),
+    results: textsOf(fieldOf(value, 'results') ?? []),
+    since: Number(fieldOf(value, 'since') ?? 0),
+  };
+}
+
 export function moduleOf(value: unknown): AnsweredModule {
   const version = fieldOf(value, 'version');
   if (version !== VERSION) {
@@ -114,6 +171,8 @@ export function moduleOf(value: unknown): AnsweredModule {
     writtenFolders: textsOf(fieldOf(value, 'writtenFolders')),
     developmentClasspath: textsOf(fieldOf(value, 'developmentClasspath')),
     dependencies: listOf(fieldOf(value, 'dependencies')).map(dependencyOf),
+    change: fieldOf(value, 'unaffected') === true ? 'unaffected' : undefined,
+    tests: testsOf(fieldOf(value, 'tests')),
   };
 }
 

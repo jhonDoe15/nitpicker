@@ -70,6 +70,18 @@ function testLibraries({ answered }: MavenModule, classpaths: Classpaths): reado
     : (answered.sets.find(({ name }) => name === 'test')?.classpath ?? []);
 }
 
+function unrunSets(module: MavenModule): Readonly<Record<string, unknown>> {
+  const sets = module.answered?.unrunTestSets ?? [];
+  return sets.length === 0
+    ? {}
+    : {
+        unrunTestSourceSets: sets.map(({ name, sourceRoots }) => ({
+          name,
+          roots: relativeRoots(module, [...sourceRoots]),
+        })),
+      };
+}
+
 export function moduleManifest({
   module,
   classpaths,
@@ -90,6 +102,7 @@ export function moduleManifest({
     runtimeModules: classpaths.runtimeModules,
     runsFailsafe: module.runsFailsafe,
     compiler: module.compiler,
+    ...unrunSets(module),
   };
 }
 

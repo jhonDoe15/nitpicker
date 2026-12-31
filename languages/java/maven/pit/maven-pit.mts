@@ -32,6 +32,14 @@ type PitOptions = SpawnSettings & {
   readonly history?: PitHistory | undefined;
   readonly scope?: PitScope | undefined;
   readonly deadline?: number | undefined;
+  readonly task?: PitTask | undefined;
+};
+type PitTask = {
+  readonly tests: readonly string[];
+  readonly history: string;
+  readonly directory: string;
+  readonly java?: string | undefined;
+  readonly options?: readonly string[] | undefined;
 };
 type PitRun = { readonly pitDir: string; readonly targets: readonly string[] };
 type PitLimit = PitRun & { readonly limit: number };
@@ -98,7 +106,7 @@ function threadArguments(settings: readonly string[], testJvmArgs: readonly stri
 function pitArguments(options: PitOptions, { pitDir, targets }: PitRun): string[] {
   const { module, classpaths, configs, history, isArchunit } = options;
   const pitConfig = fieldOf(fieldOf(configs, 'pit'), 'arguments');
-  const tests = pitTests(module.testOutputDirectory, isArchunit);
+  const tests = options.task?.tests ?? pitTests(module.testOutputDirectory, isArchunit);
   const settings = textsOf(pitConfig ?? nitpickerPitArguments());
   return [
     ...['--reportDir', pitDir, '--targetClasses', targets.join(',')],
@@ -111,13 +119,15 @@ function pitArguments(options: PitOptions, { pitDir, targets }: PitRun): string[
     ...threadArguments(settings, module.testJvmArgs),
     ...['--failWhenNoMutations', OFF, '--verbose', OFF],
     ...pitArgLine(pitDir, module.testJvmArgs),
-    ...pitHistoryArguments(history, module.buildDirectory),
+    ...(options.task?.options ?? []),
+    ...pitHistoryArguments(history, module.buildDirectory, options.task?.history),
   ];
 }
 
 function pitAttempt(options: PitOptions, { pitDir, limit, targets, extra = [] }: PitAttempt): void {
   runJava({
     tool: 'PIT',
+    ...(options.task?.java === undefined ? {} : { java: options.task.java }),
     classpath: pitClasspath(options.tools, options.classpaths.testRuntime),
     mainClass: 'org.pitest.mutationtest.commandline.MutationCoverageReport',
     args: [...pitArguments(options, { pitDir, targets }), ...extra],
@@ -182,7 +192,7 @@ function retriedWithoutFailingTests(
 
 export function runPit(options: PitOptions): void {
   const { module, scope } = options;
-  const pitDir = path.join(options.reportDir, 'pit');
+  const pitDir = options.task?.directory ?? path.join(options.reportDir, 'pit');
   rmSync(pitDir, { recursive: true, force: true });
   mkdirSync(pitDir, { recursive: true });
   const report = path.join(pitDir, 'mutations.xml');

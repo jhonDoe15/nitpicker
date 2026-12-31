@@ -17,7 +17,7 @@ gradle.projectsEvaluated {
     }
     def changed = new groovy.json.JsonSlurper().parse(new File(changedFilesArgument.toString()), 'UTF-8')
     def everyProject = gradle.rootProject.allprojects.toList()
-    def analyzed = everyProject.findAll { it.tasks.findByName('nitpickerJava') != null }
+    def analyzed = everyProject.findAll { it.tasks.findByName(shared.task ?: 'nitpickerJava') != null }
     def byDepth = everyProject.sort { -it.projectDir.canonicalPath.length() }
     def extraRoots = analyzed.collectMany { project ->
         def sets = project.extensions.findByName('sourceSets')
@@ -56,9 +56,11 @@ gradle.projectsEvaluated {
     }
     def skipped = analyzed.findAll { !affected.contains(it.path) }
     skipped.each { project ->
-        project.tasks.named('nitpickerJava').configure {
-            enabled = false
-            setDependsOn([])
+        if (shared.task == null) {
+            project.tasks.named('nitpickerJava').configure {
+                enabled = false
+                setDependsOn([])
+            }
         }
     }
     def skippedPaths = skipped*.path as Set
