@@ -4,6 +4,7 @@ mod bound_parameters;
 pub mod bytecode;
 pub mod calls;
 pub mod checkstyle;
+pub mod back_references;
 pub mod class_graph;
 pub mod class_usage;
 pub mod context;

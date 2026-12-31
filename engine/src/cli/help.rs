@@ -228,6 +228,9 @@ repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic
 conflicting-default,unread-setting,library-copy]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
+    internal("java-back-references", "which lazy to-one relations only mirror a collection that is never \
+read unfiltered", "\
+nitpicker-engine java-back-references --request <list> --out <file>"),
     internal("java-class-usage", "which declared dependencies the classes of each report use", "\
 nitpicker-engine java-class-usage --reports <list> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\
