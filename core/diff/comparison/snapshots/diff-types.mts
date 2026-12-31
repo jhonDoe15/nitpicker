@@ -26,7 +26,6 @@ export type DiffOptions = Omit<
   readonly outputRoot: string;
   readonly headProjectRoot?: string | undefined;
   readonly requestedBaseRef?: unknown;
-  /** The commits of the base ref and HEAD, when the caller has resolved them. */
   readonly resolvedComparison?: Comparison | undefined;
   readonly partialRun?: unknown;
   readonly labels?: LabelFilter | undefined;

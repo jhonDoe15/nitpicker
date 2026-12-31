@@ -21,7 +21,6 @@ export type ConfiguredCli = Cli & {
   readonly sharedBase?: ReturnType<typeof resolveBase>;
   readonly sharedBaseWorktree?: SharedWorktree | undefined;
   readonly sharedHeadWorktree?: SharedWorktree | undefined;
-  /** The commits the monorepo run compares, for a project in the repository the run resolved them in. */
   readonly sharedComparison?: ResolvedComparison | undefined;
 };
 

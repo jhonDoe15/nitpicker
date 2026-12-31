@@ -81,6 +81,12 @@ describe('projects that share the base checkout', () => {
 
     expect(sharing([row('shop'), row('web'), row('api')])).toEqual(['web', 'api']);
   });
+  it('keeps a project out that lies under a linked folder', () => {
+    row('vendor/group/app');
+    symlinkSync(path.join(root, 'vendor/group'), path.join(root, 'linked'), 'junction');
+
+    expect(sharing([row('linked/app'), row('web'), row('api')])).toEqual(['web', 'api']);
+  });
   it('shares nothing when fewer than two projects could share', () => {
     expect(sharing([row('web'), row('web/admin')])).toEqual([]);
   });

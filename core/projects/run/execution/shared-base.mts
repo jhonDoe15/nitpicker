@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import path from 'node:path';
 import { containedPath } from '../../../../shared/paths/contained-path.mts';
 import { isInside } from '../../discovery/repository-files.mts';
@@ -35,25 +35,21 @@ function buildsOutside({ absolute }: PlanProject): boolean {
   });
 }
 
-function inOwnRepository({ absolute, repoPath }: PlanProject): boolean {
+function isLink(folder: string): boolean {
+  return lstatSync(folder).isSymbolicLink();
+}
+
+function liesElsewhere({ absolute, repoPath }: PlanProject): boolean {
   let folder = absolute;
   return repoPath.split('/').some(() => {
-    const isOwn = existsSync(path.join(folder, '.git'));
+    const elsewhere = isLink(folder) || existsSync(path.join(folder, '.git'));
     folder = path.dirname(folder);
-    return isOwn;
+    return elsewhere;
   });
 }
 
-/** A link can lead into another repository, or to a folder the checkout holds elsewhere. */
-function reachedByLink({ absolute, repoPath }: PlanProject): boolean {
-  const root = path.resolve(absolute, path.relative(repoPath, '.'));
-  return realpathSync(absolute) !== path.join(realpathSync(root), repoPath);
-}
-
 function sharesNoCheckout(project: PlanProject): boolean {
-  return [insideEnclosingBuild, buildsOutside, inOwnRepository, reachedByLink].some((apart) =>
-    apart(project),
-  );
+  return insideEnclosingBuild(project) || buildsOutside(project) || liesElsewhere(project);
 }
 
 function changesDependencies(changed: readonly string[]): boolean {
