@@ -7,6 +7,7 @@ use crate::engine::Options;
 use crate::engine::source::SourceFile;
 use crate::java::helpers::has_modifier;
 use crate::java::settings::Settings;
+use crate::java::types::classfile::ParameterNames;
 use crate::java::types::compiled::CompiledClass;
 use crate::java::types::field_uses::field_uses;
 use crate::java::types::index::TypeIndex;
@@ -24,7 +25,7 @@ pub fn build(files: &[SourceFile], options: &Options) -> JavaProject {
     let sources = declared.announce(&mut index);
     // The member classes Lombok wrote whole go into the index before the source classes resolve their supertypes and
     // members: a written class can extend a builder Lombok wrote (a customized `@SuperBuilder`).
-    let compiled = (java.lombok && !java.classes.is_empty()).then(|| compiled::read(&java.classes));
+    let compiled = (java.lombok && !java.classes.is_empty()).then(|| compiled::read(&java.classes, index.parameter_names));
     let mut written = HashMap::new();
     if let Some(compiled) = &compiled {
         written = declared.binary_names();
@@ -97,6 +98,7 @@ fn selected_index(files: &[SourceFile], options: &Options) -> TypeIndex {
     index.test_only = options.test_only;
     index.reflective_writes = crate::java::context::role::test_writes(files);
     index.errorprone_checks = crate::java::selection::of(&options.request, "_ErrorProne");
+    index.parameter_names = ParameterNames::of(&options.request);
     index.source_level = java.release.or(java.source).unwrap_or_else(jdk_major);
     index
 }

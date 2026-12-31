@@ -24,6 +24,7 @@ pub const PER_REQUEST: &[&str] = &[
     "--errorprone-quiet-generated",
     "--xpath-rules",
     "--suppress-marker",
+    "--synthetic-parameter-names",
 ];
 
 #[derive(Default, Clone)]
@@ -62,6 +63,11 @@ impl Request {
     pub fn with(mut self, flag: &str, value: &str) -> Request {
         self.given.entry(flag_of(flag)).or_default().push(value.to_string());
         self
+    }
+
+    /// Whether a switch was given.
+    pub fn on(&self, flag: &str) -> bool {
+        self.given.contains_key(flag_of(flag))
     }
 
     /// The value given last.

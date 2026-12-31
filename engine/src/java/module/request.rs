@@ -118,17 +118,18 @@ fn split(arguments: Vec<String>) -> Result<(Request, Vec<String>), String> {
         if argument == "--debug" {
             return Err("--debug goes on the command line, before java-module".into());
         }
-        if PER_REQUEST.contains(&argument.as_str()) {
-            let value = items.next().ok_or_else(|| format!("{argument} needs a value"))?;
-            request = request.with(&argument, &value);
-        } else if let Some(setting) = SETTINGS.iter().find(|setting| setting.flag == argument) {
-            let value = match setting.value {
-                Some(_) => items.next().ok_or_else(|| format!("{argument} needs a value"))?,
-                None => String::new(),
-            };
-            build_wide.entry(setting.flag).or_default().push(value);
-        } else {
+        let Some(setting) = SETTINGS.iter().find(|setting| setting.flag == argument) else {
             rest.push(argument);
+            continue;
+        };
+        let value = match setting.value {
+            Some(_) => items.next().ok_or_else(|| format!("{argument} needs a value"))?,
+            None => String::new(),
+        };
+        if PER_REQUEST.contains(&setting.flag) {
+            request = request.with(setting.flag, &value);
+        } else {
+            build_wide.entry(setting.flag).or_default().push(value);
         }
     }
     for (flag, values) in build_wide {

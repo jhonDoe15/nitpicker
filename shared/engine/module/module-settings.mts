@@ -6,11 +6,12 @@ export const BUILD_WIDE_SETTINGS: ReadonlyMap<string, boolean> = new Map([
   ['--format', true],
   ['--jdk', true],
   ['--slow-files', true],
-  ['--synthetic-parameter-names', false],
   ['--spotbugs-low-priority', false],
   ['--spotbugs-exact', false],
   ['--deeply-nested-max-depth', true],
 ]);
+
+const SYNTHETIC_NAMES = '--synthetic-parameter-names';
 
 /** The settings each family of a module request carries on its own (`engine::request::PER_REQUEST`). */
 export const PER_REQUEST_SETTINGS: ReadonlySet<string> = new Set([
@@ -29,6 +30,7 @@ export const PER_REQUEST_SETTINGS: ReadonlySet<string> = new Set([
   '--errorprone-quiet-generated',
   '--xpath-rules',
   '--suppress-marker',
+  SYNTHETIC_NAMES,
 ]);
 
 /** The commands a family of `java-module` can be. */
@@ -79,6 +81,10 @@ function cannotBeFamily(argument: string, next: string | undefined): boolean {
   return argument === '--debug' || (argument === '--run' && !runFileIsPerRequest(next));
 }
 
+function takesFamilyValue(argument: string): boolean {
+  return argument !== SYNTHETIC_NAMES && PER_REQUEST_SETTINGS.has(argument);
+}
+
 function takenFrom(argument: string, next: string | undefined): Taken {
   if (cannotBeFamily(argument, next)) {
     return { kind: 'rejected' };
@@ -94,7 +100,7 @@ function takenFrom(argument: string, next: string | undefined): Taken {
   return {
     kind: 'taken',
     setting: undefined,
-    skip: argument === '--run' || PER_REQUEST_SETTINGS.has(argument) ? 1 : 0,
+    skip: argument === '--run' || takesFamilyValue(argument) ? 1 : 0,
   };
 }
 

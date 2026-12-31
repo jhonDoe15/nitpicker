@@ -184,6 +184,7 @@ pub fn add_written_classes(
 
 #[cfg(test)]
 mod tests {
+    use super::super::classfile::ParameterNames;
     use super::super::model::Type;
     use super::*;
 
@@ -191,7 +192,7 @@ mod tests {
         let classes = super::super::compiled::read(&[std::path::PathBuf::from(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/errorprone-lombok-members-classes"
-        ))]);
+        ))], ParameterNames::Written);
         classes["crew.Audit"].clone()
     }
 
@@ -212,7 +213,7 @@ mod tests {
         let classes = super::super::compiled::read(&[std::path::PathBuf::from(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/errorprone-lombok-nullaway-classes"
-        ))]);
+        ))], ParameterNames::Written);
         classes[CUSTOMER].clone()
     }
 

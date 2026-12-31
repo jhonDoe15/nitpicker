@@ -67,9 +67,10 @@ by field. Per snapshot:
    own (`languages/java/maven/errorprone/errorprone-families.mts`), and the custom rules and PMD are two
    (`languages/java/maven/pmd/maven-pmd-families.mts`). A call that leaves `--jdk` out is grouped with the calls that
    give the JDK that `JAVA_HOME` names, so structure, CPD, Checkstyle, the Spring
-   architecture rules, the custom rules and PMD share one process; an Error Prone set gives the Error Prone JDK and, when it runs no annotation processor,
-   `--synthetic-parameter-names`, both build-wide settings, so the sets group by them and usually form a process of
-   their own, as does a call with a timeout of its own. A family the engine hands back runs as its own goal would: StructureMetrics, PMD CPD,
+   architecture rules, the custom rules and PMD share one process; an Error Prone set gives the Error Prone JDK, so all of
+   its module's sets form a process of their own when that is another JDK. A set that runs no annotation processor also
+   gives `--synthetic-parameter-names`, a setting of its own call, so sets with and without a processor share the
+   process. A call with a timeout of its own runs alone. A family the engine hands back runs as its own goal would: StructureMetrics, PMD CPD,
    Checkstyle, ArchUnit, PMD or Error Prone's compile for what the engine left (that compile runs after the round, for
    all handed-back source sets at once). Without the engine each of them is its own goal again. Gradle sends the
    engine calls of a project's structure, CPD, Checkstyle, Error Prone and PMD tasks to the same processes from its

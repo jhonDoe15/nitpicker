@@ -1,0 +1,72 @@
+//! One class file of an entry, parsed once for each way its parameters are named.
+use super::super::super::classfile::{self, ParameterNames};
+use super::super::super::model::ClassInfo;
+use super::super::Origin;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock};
+
+/// A class file of an entry, with what was learned from its bytes. Shared by every request whose class path names
+/// the entry: the class file's bytes do not depend on the request, and the names of its parameters only on
+/// `ParameterNames`.
+pub(in super::super) struct Stored {
+    pub(in super::super) origin: Origin,
+    /// By `ParameterNames`.
+    parsed: [OnceLock<Option<ClassInfo>>; 2],
+    /// The size of the class file, once for each time it was parsed, for the bytes the store holds.
+    read: AtomicUsize,
+}
+
+/// The class files the process has parsed, and their bytes.
+static PARSED: (AtomicU64, AtomicU64) = (AtomicU64::new(0), AtomicU64::new(0));
+
+impl Stored {
+    pub(in super::super) fn new(origin: Origin) -> Arc<Stored> {
+        Arc::new(Stored {
+            origin,
+            parsed: Default::default(),
+            read: AtomicUsize::new(0),
+        })
+    }
+
+    /// A class that needs no parsing.
+    #[cfg(test)]
+    pub(in super::super) fn known(class: &ClassInfo) -> Arc<Stored> {
+        let stored = Stored::new(Origin::File(std::path::PathBuf::new()));
+        for slot in &stored.parsed {
+            slot.set(Some(class.clone())).expect("not parsed yet");
+        }
+        stored
+    }
+
+    /// The class parsed from the bytes `bytes` gives, the first time it is asked for with these names.
+    pub(in super::super) fn parse(
+        &self,
+        names: ParameterNames,
+        bytes: impl FnOnce() -> Option<Vec<u8>>,
+    ) -> Option<&ClassInfo> {
+        let parse = || {
+            let bytes = bytes()?;
+            self.read.fetch_add(bytes.len(), Ordering::Relaxed);
+            PARSED.0.fetch_add(1, Ordering::Relaxed);
+            PARSED.1.fetch_add(bytes.len() as u64, Ordering::Relaxed);
+            classfile::parse(&bytes, names)
+        };
+        self.parsed[names as usize].get_or_init(parse).as_ref()
+    }
+
+    /// About what the class takes in memory: its name and slot, and its decoded classes once parsed. What the scan
+    /// noted is left out: a few positions per entry.
+    pub(super) fn held(&self, name: &str) -> u64 {
+        (name.len() + SLOT) as u64 + DECODED * self.read.load(Ordering::Relaxed) as u64
+    }
+}
+
+/// About what a listed class takes before it is parsed, in bytes, its places in the look-ups by name included.
+const SLOT: usize = 200;
+/// About how many times its class file a decoded class takes.
+const DECODED: u64 = 4;
+
+/// The class files the process has parsed and their bytes, so far.
+pub fn parsed() -> (u64, u64) {
+    (PARSED.0.load(Ordering::Relaxed), PARSED.1.load(Ordering::Relaxed))
+}
