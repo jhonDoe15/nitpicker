@@ -86,6 +86,9 @@ const YAML_TEXTS = [
   'a: word word word word word word word word\n',
   'a: { b: 1 }\n',
   'a: 1\n\n\nb: 2\n',
+  'a: >\n  b\n  c\n',
+  'a: "it\'s"\n',
+  'a: \'it\'\'s\'\n',
 ];
 
 describe('YAML that Prettier keeps', () => {
@@ -99,7 +102,7 @@ describe('YAML that Prettier keeps', () => {
       );
 
       expect(changed).not.toContain(true);
-      expect(kept).toHaveLength(5);
+      expect(kept).toHaveLength(8);
     },
   );
 });
