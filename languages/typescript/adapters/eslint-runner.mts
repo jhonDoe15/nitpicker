@@ -31,7 +31,6 @@ import {
   withoutTypedFalsePositives,
 } from './eslint/false-positives/typed/typed-reports.mts';
 import { carriedPassNotes, withCarriedTools } from './eslint/carried/carried-reports.mts';
-import { withCarriedStandards } from './eslint/carried/standards/carried-standards.mts';
 import { withCarriedTypecheck } from './eslint/carried/carried-typecheck.mts';
 import { productionLayout } from '../preset/eslint-config/typed/policy-views.mts';
 import { ruleCrashNotes } from './lint-engine/crashes/rule-crashes.mts';
@@ -47,10 +46,7 @@ type EslintState = {
   preparedDependencies: unknown;
 };
 
-type PreparedLint = Pick<
-  LintEngineRun,
-  'policyConfigPath' | 'projectConfigPath' | 'plan' | 'takeBeside'
-> & {
+type PreparedLint = Pick<LintEngineRun, 'policyConfigPath' | 'projectConfigPath' | 'plan'> & {
   readonly testEnvironments: ReturnType<typeof testEnvironmentsFor>;
 };
 
@@ -89,13 +85,11 @@ export async function runEslint(options: EslintOptions): Promise<EslintFinding[]
   try {
     prepareDependencies(options, state);
     const prepared = preparedLint(options);
-    return await withCarriedStandards({ options, inherited: process.env }, (takeBeside) =>
-      withCarriedTypecheck({ options, inherited: process.env }, async (carrying) => {
-        await setImmediate();
-        state.installedPolicyFiles = installPolicyFiles(options);
-        return lintFindings(carrying, { ...prepared, takeBeside });
-      }),
-    );
+    return await withCarriedTypecheck({ options, inherited: process.env }, async (carrying) => {
+      await setImmediate();
+      state.installedPolicyFiles = installPolicyFiles(options);
+      return lintFindings(carrying, prepared);
+    });
   } finally {
     cleanUpEslint(state);
   }
