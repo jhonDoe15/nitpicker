@@ -37,6 +37,7 @@ export type TaskContext = {
   readonly logRoot: unknown;
   readonly countFiles?: FileCounter;
   readonly carried?: readonly CarriedTask[];
+  readonly carriedAnalyzers?: readonly unknown[];
 };
 
 export type PreparedTask = {
@@ -171,11 +172,24 @@ function createTask(
   };
 }
 
-function invocationContext(
-  analyzer: ValidAnalyzer,
-  context: TaskContext,
-  carried: NonNullable<TaskContext['carried']>,
-): object {
+type Invocable = Pick<ValidAnalyzer, 'name' | 'createInvocation'> &
+  Readonly<Record<string, unknown>>;
+
+function isInvocable(analyzer: unknown): analyzer is Invocable {
+  return typeof fieldOf(analyzer, 'createInvocation') === 'function';
+}
+
+function carriedArguments(context: TaskContext): Readonly<Record<string, readonly string[]>> {
+  return Object.fromEntries(
+    (context.carriedAnalyzers ?? []).filter(isInvocable).map((carried) => {
+      const invocation = carried.createInvocation(aloneContext(carried, context));
+      validateInvocation(carried.name, invocation);
+      return [carried.name, invocation.args.slice(1)];
+    }),
+  );
+}
+
+function aloneContext(analyzer: Readonly<Record<string, unknown>>, context: TaskContext): object {
   const { projectRoot, policyRoot, toolRoot, snapshot, liveProjectRoot } = context;
   return {
     projectRoot,
@@ -187,8 +201,23 @@ function invocationContext(
     baselineMovesFile: context.baselineMovesFile,
     liveProjectRoot,
     ...(context.mutationScope === undefined ? {} : { mutationScope: context.mutationScope }),
-    ...(carried.length === 0 ? {} : { carried: carried.map(({ name }) => name) }),
     ...logLocation(context.logRoot, liveProjectRoot),
+  };
+}
+
+function invocationContext(
+  analyzer: ValidAnalyzer,
+  context: TaskContext,
+  carried: NonNullable<TaskContext['carried']>,
+): object {
+  return {
+    ...aloneContext(analyzer, context),
+    ...(carried.length === 0
+      ? {}
+      : {
+          carried: carried.map(({ name }) => name),
+          carriedArguments: carriedArguments(context),
+        }),
   };
 }
 

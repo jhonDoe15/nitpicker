@@ -6,7 +6,7 @@ import {
   prepareSnapshotDependencies,
   removeSnapshotDependencies,
 } from './static-checks/dependencies.mts';
-import { type AdapterOutput, writeAdapterFindings } from './typed/output/adapter-output.mts';
+import { type AdapterOutput, writeAdapterReport } from './typed/output/adapter-output.mts';
 import { isInvokedModule } from './typed/output/invoked-module.mts';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
@@ -31,6 +31,7 @@ import {
   withoutTypedFalsePositives,
 } from './eslint/false-positives/typed/typed-reports.mts';
 import { carriedPassNotes, withCarriedTools } from './eslint/carried/carried-reports.mts';
+import { withCarriedStandards } from './eslint/carried/standards/carried-standards.mts';
 import { withCarriedTypecheck } from './eslint/carried/carried-typecheck.mts';
 import { productionLayout } from '../preset/eslint-config/typed/policy-views.mts';
 import { ruleCrashNotes } from './lint-engine/crashes/rule-crashes.mts';
@@ -46,7 +47,10 @@ type EslintState = {
   preparedDependencies: unknown;
 };
 
-type PreparedLint = Pick<LintEngineRun, 'policyConfigPath' | 'projectConfigPath' | 'plan'> & {
+type PreparedLint = Pick<
+  LintEngineRun,
+  'policyConfigPath' | 'projectConfigPath' | 'plan' | 'takeBeside'
+> & {
   readonly testEnvironments: ReturnType<typeof testEnvironmentsFor>;
 };
 
@@ -61,9 +65,13 @@ export function hostedRun(
   output: AdapterOutput,
   environment: NodeJS.ProcessEnv,
 ): Promise<number> {
-  return writeAdapterFindings(
+  return writeAdapterReport(
     { failurePrefix: 'ESLint differential adapter failed', args },
-    () => runEslint(parseArguments(args, environment)),
+    async () => {
+      const unanswered: string[] = [];
+      const findings = await runEslint(parseArguments(args, environment), unanswered);
+      return { findings, ...(unanswered.length === 0 ? {} : { unanswered }) };
+    },
     output,
   );
 }
@@ -76,7 +84,10 @@ if (isInvokedModule(import.meta.url)) {
  * Lints once the dependencies are in place. The plan of the lint starts first, because everything else waits for it:
  * its process only starts once this one lets go, which is why the policy files wait a turn.
  */
-export async function runEslint(options: EslintOptions): Promise<EslintFinding[]> {
+export async function runEslint(
+  options: EslintOptions,
+  unanswered: string[] = [],
+): Promise<EslintFinding[]> {
   const state: EslintState = {
     linkedDependencies: [],
     installedPolicyFiles: [],
@@ -85,11 +96,15 @@ export async function runEslint(options: EslintOptions): Promise<EslintFinding[]
   try {
     prepareDependencies(options, state);
     const prepared = preparedLint(options);
-    return await withCarriedTypecheck({ options, inherited: process.env }, async (carrying) => {
-      await setImmediate();
-      state.installedPolicyFiles = installPolicyFiles(options);
-      return lintFindings(carrying, prepared);
-    });
+    return await withCarriedStandards(
+      { options, inherited: process.env, unanswered },
+      (takeBeside) =>
+        withCarriedTypecheck({ options, inherited: process.env }, async (carrying) => {
+          await setImmediate();
+          state.installedPolicyFiles = installPolicyFiles(options);
+          return lintFindings(carrying, { ...prepared, takeBeside });
+        }),
+    );
   } finally {
     cleanUpEslint(state);
   }

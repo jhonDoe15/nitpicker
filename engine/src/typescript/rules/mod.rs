@@ -2,6 +2,7 @@
 mod api_shape;
 mod arguments;
 mod atomic_updates;
+pub mod beside;
 mod boolean_logic;
 mod boundaries;
 mod browser_tests;
@@ -1320,10 +1321,12 @@ fn lint_parsed(
     let present = gates::Present::of(file.text);
     let checked = gates::is_checked();
     // Building the view costs more than the parse, and a run of few rules has none for most files.
-    if !(custom || checked || rules.iter().any(|rule| present.allows(*rule))) {
+    let beside = beside::waiting(file.path, &present);
+    if !(custom || checked || beside.is_some() || rules.iter().any(|rule| present.allows(*rule))) {
         return Some(Vec::new());
     }
-    let view = (view || custom).then(|| support::view::View::of(file.program, file.halves));
+    let view = view || custom || beside.as_ref().is_some_and(beside::Waiting::needs_view);
+    let view = view.then(|| support::view::View::of(file.program, file.halves));
     let scopes = view
         .as_ref()
         .map(|view| support::scope::Scopes::of(&semantic, view).with_types(types));
@@ -1360,6 +1363,9 @@ fn lint_parsed(
     context.types = has_types.then_some(types);
     if custom {
         crate::custom::typescript::run(&mut context);
+    }
+    if let Some(beside) = &beside {
+        beside.run((file, &semantic), estree, types);
     }
     if let Some(reason) = context.refused.take() {
         return Some(unparsed(display, "!parse", &reason));

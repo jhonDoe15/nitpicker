@@ -1,6 +1,7 @@
 import type { Trace } from '../../../../../../shared/engine/engine-rows.mts';
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
 import type { OxlintPlan } from '../../plan/oxlint-shapes.mts';
+import type { TakeBeside } from '../../../eslint/carried/standards/beside-lint.mts';
 import { residualRulesOf, typedGroups } from '../../plan/typed-groups.mts';
 import { filesToNarrow } from '../narrowed-keys/narrowed-keys.mts';
 import { isOwnRule } from '../replay/decorations/replayed-rules.mts';
@@ -30,6 +31,7 @@ export type EnginePass = {
   readonly parityOracle?: 'original-plugins' | undefined;
   readonly next?: 'oxlint';
   readonly waiting?: WaitingEngine | undefined;
+  readonly takeBeside?: TakeBeside | undefined;
 };
 
 export type EngineRules = {

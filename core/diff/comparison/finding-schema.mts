@@ -44,7 +44,12 @@ export function parseAnalyzerReport(value: unknown, analyzerName: string): Parse
     ),
     ...parseModuleImports(value['moduleImports'], `${analyzerName} moduleImports`),
     ...parseRunNotes(value['runNotes'], `${analyzerName} runNotes`),
+    ...parseUnanswered(value['unanswered'], `${analyzerName} unanswered`),
   };
+}
+
+function parseUnanswered(value: unknown, context: string): { unanswered?: string[] } {
+  return value === undefined ? {} : { unanswered: parseTokens(value, context) };
 }
 
 function parseModuleImports(

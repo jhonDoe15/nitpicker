@@ -71,20 +71,27 @@ function callLimitMs(
   return queued && timeoutMs !== undefined ? Math.max(timeoutMs, QUEUED_CALL_LIMIT_MS) : timeoutMs;
 }
 
+async function besideArguments({ takeBeside }: EnginePass): Promise<readonly string[]> {
+  const asked = await takeBeside?.();
+  return asked === undefined ? [] : ['--beside', ...asked];
+}
+
 async function launched(
   pass: EnginePass,
   rules: EngineRules,
   { binary, call }: { readonly binary: string; readonly call: EngineCall },
 ): Promise<EngineRun> {
   const { types } = rules;
-  const early = types === undefined ? undefined : await pass.waiting?.lint(call.argumentList);
+  const beside = await besideArguments(pass);
+  const told = [...call.argumentList, ...beside];
+  const early = types === undefined ? undefined : await pass.waiting?.lint(told);
   if (early !== undefined) {
     return early;
   }
   const options = { binary, timeoutMs: callLimitMs(pass, rules) };
   const own = [LINT_COMMAND, ...call.argumentList, ...traceArguments(pass.environment)];
   if (types === undefined) {
-    return runEngine(own, options);
+    return runEngine([...own, ...beside], options);
   }
   const asked = [...rules.typedFiles, ...rules.narrowedFiles, ...rules.typeAware.files];
   return withTypedSessions(
@@ -96,6 +103,7 @@ async function launched(
             ...own,
             ...typesArguments({ ...types, project }, compilers),
             ...typeCheckArguments(pass.environment),
+            ...beside,
           ],
           options,
         ),
