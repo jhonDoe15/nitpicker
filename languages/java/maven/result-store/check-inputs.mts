@@ -1,7 +1,10 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
+import { chainOf } from '../../../../shared/traversal.mts';
+import { parseJson } from '../../../../shared/values/readers.mts';
+import { isFile } from '../../../../shared/filesystem.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import type { ToolTask } from '../parallel/concurrent-tools.mts';
 import type { JavaEnvironment } from '../../adapters/typed/java-values.mts';
@@ -33,20 +36,13 @@ const UNKEYED_VARIABLES =
 const BUILD_FOLDERS = ['generated-sources', 'generated-test-sources'];
 
 function keyed(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map((entry) => keyed(entry));
-  }
-  if (value instanceof Set || value instanceof Map) {
-    return keyed([...value]);
-  }
-  if (typeof value !== 'object' || value === null) {
-    return value;
-  }
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([name]) => !UNKEYED.has(name))
-      .map(([name, entry]) => [name, keyed(entry)]),
-  );
+  const text = JSON.stringify(value, (name, entry: unknown) => {
+    if (UNKEYED.has(name)) {
+      return undefined;
+    }
+    return entry instanceof Set || entry instanceof Map ? [...entry] : entry;
+  });
+  return parseJson(text);
 }
 
 function isRunLocal(value: string): boolean {
@@ -69,29 +65,28 @@ function contentOf(file: string | undefined, basedir: string): string | undefine
   if (file === undefined) {
     return undefined;
   }
-  try {
-    return readFileSync(path.resolve(basedir, file), 'utf8');
-  } catch {
-    return 'unreadable';
-  }
-}
-
-function isFile(candidate: string): boolean {
-  return statSync(candidate, { throwIfNoEntry: false })?.isFile() === true;
+  const full = path.resolve(basedir, file);
+  return isFile(full) ? readFileSync(full, 'utf8') : 'unreadable';
 }
 
 function namedFiles(value: unknown): string[] {
-  if (typeof value === 'string') {
-    return path.isAbsolute(value) && isFile(value) ? [value] : [];
+  const found: string[] = [];
+  const pending: unknown[] = [value];
+  for (const next of pending) {
+    if (typeof next === 'string' && path.isAbsolute(next) && isFile(next)) {
+      found.push(next);
+    } else if (typeof next === 'object' && next !== null) {
+      pending.push(...Object.values(next));
+    }
   }
-  return typeof value === 'object' && value !== null
-    ? Object.values(value).flatMap((entry) => namedFiles(entry))
-    : [];
+  return found;
 }
 
 function lombokConfigs(folder: string): string[] {
-  const parent = path.dirname(folder);
-  return [path.join(folder, 'lombok.config'), ...(parent === folder ? [] : lombokConfigs(parent))];
+  return chainOf(folder, (directory) => {
+    const parent = path.dirname(directory);
+    return parent === directory ? undefined : parent;
+  }).map((directory) => path.join(directory, 'lombok.config'));
 }
 
 function sourceFolders({ module }: ModuleInputs): string[] {

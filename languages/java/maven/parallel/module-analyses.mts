@@ -10,13 +10,15 @@ export type ModuleAnalysis<Failure> = {
 export type Together = { readonly besideModules: boolean };
 type Prepare<Failure> = (together: Together) => ModuleAnalysis<Failure>;
 
+const STORE_LOG = process.stderr;
+
 function runTogether<Failure>(
   modules: readonly Prepare<Failure>[],
   spawn: MavenRun['spawn'],
 ): Failure[] {
   const besideModules = modules.length > 1;
   const analyses = modules.map((prepare) => prepare({ besideModules }));
-  const { tasks, keep } = reuseStored(analyses);
+  const { tasks, keep } = reuseStored(analyses, STORE_LOG);
   runToolsConcurrently(tasks, { spawn });
   keep();
   return analyses.map(({ finish }) => finish()).filter((failure) => failure !== undefined);

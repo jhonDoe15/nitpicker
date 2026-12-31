@@ -13,6 +13,7 @@ import {
   createDirectoryStore,
   type CacheStore,
 } from '../../../../core/diff/cache/cache-stores.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { storedNoticeOf } from '../../../../shared/engine/notices/engine-notices.mts';
 
@@ -31,13 +32,13 @@ function outputsIn(folder: string): Output[] {
         .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)))
         .filter((name) => !WORK_FOLDERS.has(name.split(path.sep)[0] ?? ''))
         .sort()
-        .map((name) => ({ name, content: readFileSync(path.join(folder, name)) }))
+        .map((name) => ({ name, content: readFileSync(insideFolder(folder, name, 'Report')) }))
     : [];
 }
 
 function written(folder: string, outputs: readonly Output[]): void {
   for (const { name, content } of outputs) {
-    const target = path.join(folder, name);
+    const target = insideFolder(folder, name, 'Stored report');
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, content);
   }
@@ -60,21 +61,20 @@ export type ResultStore = {
 
 function entryOutputs(store: CacheStore, key: string): Output[] | undefined {
   const text = store.get(key);
-  if (text === undefined) {
+  if (text === undefined || !text.startsWith(entryStart(key)) || !text.endsWith('}}')) {
     return undefined;
   }
-  try {
-    const entry = parseJson(text);
-    const files = fieldOf(entry, 'files');
-    return fieldOf(entry, 'key') === key && typeof files === 'object' && files !== null
-      ? Object.entries(files).map(([name, content]) => ({
-          name,
-          content: Buffer.from(String(content), 'base64'),
-        }))
-      : undefined;
-  } catch {
-    return undefined;
-  }
+  const files = fieldOf(parseJson(text), 'files');
+  return typeof files === 'object' && files !== null
+    ? Object.entries(files).map(([name, content]) => ({
+        name,
+        content: Buffer.from(String(content), 'base64'),
+      }))
+    : undefined;
+}
+
+function entryStart(key: string): string {
+  return `{"key":${JSON.stringify(key)},"files":{`;
 }
 
 export function pruneEntries(directory: string, now: number = Date.now()): void {
@@ -100,7 +100,7 @@ export function resultStore(directory: string): ResultStore {
       }
       written(reportDir, outputs);
       const now = new Date();
-      utimesSync(path.join(directory, `${key}.json`), now, now);
+      utimesSync(insideFolder(directory, `${key}.json`, 'Entry'), now, now);
       return true;
     },
     keep(key, from, reportDir) {

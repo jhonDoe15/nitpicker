@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { mavenModule } from '../test-support/maven-module.mts';
 import type { ToolTask } from '../parallel/concurrent-tools.mts';
 import { reuseStored, type StoredModule } from './module-store.mts';
 import { pruneEntries } from './stored-results.mts';
@@ -36,17 +37,12 @@ function storedModule(root: string, extra: Readonly<Record<string, string>> = {}
       ...extra,
     },
     springRoles: at('roles.json'),
-    module: {
+    module: mavenModule({
       basedir: at('a'),
-      buildDirectory: at('a/target'),
-      pomFile: at('a/pom.xml'),
       sourceRoots: [at('a/src/main/java')],
       testSourceRoots: [at('a/src/test/java')],
       resourceRoots: [at('a/src/main/resources')],
-      outsideSourceRoots: [],
-      outputDirectory: at('a/target/classes'),
-      testOutputDirectory: at('a/target/test-classes'),
-    } as unknown as StoredModule['module'],
+    }),
     classpaths: {
       mainCompile: [at('libs/main.jar')],
       mainRuntime: [at('libs/main-runtime.jar')],
@@ -68,7 +64,7 @@ function checked(root: string, stored: StoredModule, output = 'out.txt', option 
     options: { reportDir: stored.reportDir, option, tool: path.join(root, 'libs/tool.jar') },
     run: () => undefined,
   };
-  const reused = reuseStored([{ tasks: [task], stored }]);
+  const reused = reuseStored([{ tasks: [task], stored }], { write: () => undefined });
   const pending = reused.tasks[0];
   if (pending !== undefined) {
     const folder = String(pending.options['reportDir']);
@@ -132,9 +128,13 @@ describe.skipIf(findEngine({}) === undefined)('stored Java check results', () =>
 
   it('removes entries that were not read for 14 days', () => {
     const root = projectWith({ 'old.json': '{}', 'new.json': '{}' });
-    const old = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
+    const day = 24 * 60 * 60 * 1000;
+    const now = 100 * day;
+    const old = new Date(now - 15 * day);
+    const recent = new Date(now - day);
     utimesSync(path.join(root, 'old.json'), old, old);
-    pruneEntries(root);
+    utimesSync(path.join(root, 'new.json'), recent, recent);
+    pruneEntries(root, now);
     expect([
       existsSync(path.join(root, 'old.json')),
       existsSync(path.join(root, 'new.json')),

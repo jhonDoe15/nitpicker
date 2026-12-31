@@ -6,7 +6,7 @@ import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { runEngineSync } from '../../../../shared/engine/engine-run.mts';
 import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
-import { fieldOf, optionalText, parseJson } from '../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, optionalText, parseJson } from '../../../../shared/values/readers.mts';
 import type { ToolTask } from '../parallel/concurrent-tools.mts';
 import { type CheckInputs, checkInputs, type ModuleInputs } from './check-inputs.mts';
 import { pruneEntries, resultStore, type ResultStore } from './stored-results.mts';
@@ -42,18 +42,19 @@ type Check = {
   readonly inputs: CheckInputs;
 };
 
-function withReportDir(value: unknown, from: string, to: string): unknown {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return value;
-  }
-  if (Object.getPrototypeOf(value) !== Object.prototype) {
-    return value;
-  }
+function withReportDir(
+  options: ToolTask['options'],
+  from: string,
+  to: string,
+): ToolTask['options'] {
   return Object.fromEntries(
-    Object.entries(value).map(([name, entry]) => [
-      name,
-      name === 'reportDir' && entry === from ? to : withReportDir(entry, from, to),
-    ]),
+    Object.entries(options).map(([name, entry]) => {
+      if (name === 'reportDir') {
+        return [name, entry === from ? to : entry];
+      }
+      const nested = fieldOf(entry, 'reportDir') === from;
+      return [name, nested ? { ...fieldsOf(entry), reportDir: to } : entry];
+    }),
   );
 }
 
@@ -64,7 +65,7 @@ function apartFolder({ task, stored }: Check): string {
 function apart(check: Check): ToolTask {
   const { task, stored } = check;
   const folder = apartFolder(check);
-  const options = withReportDir(task.options, stored.reportDir, folder) as ToolTask['options'];
+  const options = withReportDir(task.options, stored.reportDir, folder);
   mkdirSync(folder, { recursive: true });
   return {
     ...task,
@@ -75,7 +76,9 @@ function apart(check: Check): ToolTask {
   };
 }
 
-function keysOf(checks: readonly Check[], binary: string): ReadonlyMap<string, string> {
+type Log = { readonly write: (text: string) => unknown };
+
+function keysOf(checks: readonly Check[], binary: string, log: Log): ReadonlyMap<string, string> {
   const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-check-keys-'));
   const request = path.join(work, 'request.json');
   const out = path.join(work, 'keys.json');
@@ -89,7 +92,7 @@ function keysOf(checks: readonly Check[], binary: string): ReadonlyMap<string, s
     );
     const run = runEngineSync(['check-keys', '--request', request, '--out', out], { binary });
     if (run.status !== 0) {
-      process.stderr.write(`nitpicker: no stored Java results are used: ${run.stderr.trim()}\n`);
+      log.write(`nitpicker: no stored Java results are used: ${run.stderr.trim()}\n`);
       return new Map();
     }
     const keys = fieldOf(parseJson(readFileSync(out, 'utf8')), 'keys');
@@ -147,17 +150,17 @@ function restored(check: Check, key: string | undefined, store: ResultStore): bo
   return true;
 }
 
-export function reuseStored(modules: readonly CheckedModule[]): Reused {
+export function reuseStored(modules: readonly CheckedModule[], log: Log): Reused {
   const every = modules.flatMap(({ tasks }) => tasks);
   const open = storeOf(modules);
   if (open === undefined) {
     return { tasks: every, keep: () => undefined };
   }
   const checks = checksOf(modules);
-  const keys = keysOf(checks, open.binary);
+  const keys = keysOf(checks, open.binary, log);
   const store = resultStore(open.directory);
   pruneEntries(open.directory);
-  const missed = checks.filter((check) => !restored(check, keys.get(check.id), store));
+  const missed = new Set(checks.filter((check) => !restored(check, keys.get(check.id), store)));
   const byTask = new Map(checks.map((check) => [check.task, check]));
   return {
     tasks: every.flatMap((task) => {
@@ -165,7 +168,7 @@ export function reuseStored(modules: readonly CheckedModule[]): Reused {
       if (check === undefined) {
         return [task];
       }
-      return missed.includes(check) ? [apart(check)] : [];
+      return missed.has(check) ? [apart(check)] : [];
     }),
     keep: () => {
       for (const check of missed) {
