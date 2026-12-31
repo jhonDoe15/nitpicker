@@ -18,7 +18,7 @@ static PLAIN_EXPRESSION: LazyLock<Regex> = LazyLock::new(|| {
 pub(in super::super) fn is_plain_value(node: &Tree) -> bool {
     nodes(node).into_iter().all(|node| {
         let value = node.value.as_deref().unwrap_or("");
-        match &*node.kind {
+        match node.kind {
             "name" | "literal" | "this" | "member" | "type" | "call" | "new" | "none" => true,
             "unary" => matches!(value, "?" | "await" | "&" | "&mut" | "*" | "-" | "..."),
             "expression" => PLAIN_EXPRESSION.is_match(value),
@@ -28,7 +28,7 @@ pub(in super::super) fn is_plain_value(node: &Tree) -> bool {
 }
 
 fn is_plain_statement(statement: &Node) -> bool {
-    matches!(&*statement.kind, "return" | "evaluate" | "throw") && statement.children.iter().all(is_plain_value)
+    matches!(statement.kind, "return" | "evaluate" | "throw") && statement.children.iter().all(is_plain_value)
 }
 
 fn guarded(statement: &Tree) -> Option<&Tree> {
@@ -49,7 +49,7 @@ fn guarded(statement: &Tree) -> Option<&Tree> {
 
 fn holds_call(value: &Tree) -> bool {
     let mut layer = value;
-    while matches!(&*layer.kind, "unary" | "expression") {
+    while matches!(layer.kind, "unary" | "expression") {
         let Some(inner) = layer.children.last() else {
             break;
         };

@@ -25,13 +25,13 @@ impl Context {
     fn of_child(node: &Node, at: usize) -> Self {
         let is_pattern_holder = matches!(node.value.as_deref(), Some("let_condition" | "match_pattern"));
         Self {
-            write: match &*node.kind {
+            write: match node.kind {
                 "declare" | "parameter" | "foreach" => at == 1,
                 "assign" | "update" => at == 0,
                 "expression" => is_pattern_holder && at == 0,
                 _ => false,
             },
-            is_type: at == 0 && matches!(&*node.kind, "function" | "parameter" | "declare" | "foreach"),
+            is_type: at == 0 && matches!(node.kind, "function" | "parameter" | "declare" | "foreach"),
             callee: at == 0 && node.is("call"),
         }
     }
@@ -61,7 +61,7 @@ fn slot_label<'n>(node: &Node, child: &'n Node, at: usize) -> &'n str {
         return "type";
     }
     let is_value = child.category() == "expression" && !node.is("evaluate");
-    if is_value { "expression" } else { &child.kind }
+    if is_value { "expression" } else { child.kind }
 }
 
 pub(crate) fn coarse_key(node: &Node) -> String {

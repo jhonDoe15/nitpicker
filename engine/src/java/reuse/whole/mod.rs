@@ -10,11 +10,12 @@ use super::definitions::{self, Definition};
 use super::links::{Bindings, Entry, Index, Reexport, definition_key, imports_of};
 use crate::cli::args;
 use crate::engine::guard;
+use crate::near::report::Read;
 use crate::project::exceptions::Exceptions;
 use crate::project::facts::{self, Import, Listed, Module, Package, Role};
 use crate::project::rows::Row;
 use baseline::Baseline;
-use functions::{Checked, Function};
+use functions::Checked;
 use rayon::iter::Either;
 use rayon::prelude::*;
 use regex::Regex;
@@ -53,7 +54,7 @@ struct Source {
     display: String,
     module: String,
     text: String,
-    functions: Option<Result<Vec<Function>, String>>,
+    functions: Option<Result<Vec<Read>, String>>,
 }
 
 impl Source {
