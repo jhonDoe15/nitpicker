@@ -39,6 +39,10 @@ tester.run('no-send-without-return', {
   ],
   invalid: [
     {
+      code: 'function f(req, res) { if (!this.ok) { res.send(1); } [this.ok] = other(); if (this.ok) { res.send(2); } }',
+      errors: FALLS,
+    },
+    {
       code: 'const casTicket = function (req, token, callback) { if (!enabled) { logger.error("off"); callback(); } const ticket = parse(req); validate(ticket); };',
       errors: FALLS,
     },
