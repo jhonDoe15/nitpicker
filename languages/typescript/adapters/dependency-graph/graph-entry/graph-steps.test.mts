@@ -8,6 +8,7 @@ import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
 import { type GraphRequest, cliSettings, fields, property } from '../cruiser/cli-steps.mts';
 import { cruiseGraph, cruiserCruise } from './cruise-steps.mts';
+import { transpileProfile } from '../engine-graph/transpile-profile.mts';
 import { call, cruiserAt } from '../cruiser/cruiser-source.mts';
 import { withGraphRequestFile } from '../cruiser/cruiser-process.mts';
 import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
@@ -183,5 +184,17 @@ describe('graph entry steps', () => {
       );
 
     expect([await seedOf(checkout), await seedOf(root)]).toEqual([true, undefined]);
+  });
+});
+
+describe('transpileProfile', () => {
+  const profile = (options: Readonly<Record<string, unknown>>): string | undefined =>
+    transpileProfile({ tsConfig: { options } });
+
+  it('tells the engine when a decorator can change what a file imports', () => {
+    expect(profile({ experimentalDecorators: true })).toBe('legacy-decorators');
+    expect(profile({ emitDecoratorMetadata: true })).toBe('legacy-decorators');
+    expect(profile({ experimentalDecorators: false })).toBe('');
+    expect(profile({ experimentalDecorators: true, preserveValueImports: true })).toBeUndefined();
   });
 });
