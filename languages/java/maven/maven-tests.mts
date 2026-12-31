@@ -7,8 +7,14 @@ import { classEntries } from '../builds/class-file/class-file.mts';
 import { failedCaseEntries, freshReports } from '../builds/test-failures.mts';
 import { type JavaSpawn } from '../adapters/typed/java-values.mts';
 import { type ToolClasspaths, resolvedTool } from './typed/kotlin-types.mts';
+import type { FailureReports } from './typed/maven-values.mts';
 
-type ReportModule = { readonly surefireReports: string; readonly failsafeReports: string };
+type ReportModule = {
+  readonly failureReports?: FailureReports | undefined;
+  readonly surefireReports: string;
+  readonly failsafeReports: string;
+  readonly testReportFolders?: readonly (readonly [string, string])[] | undefined;
+};
 type ArchunitMatch = (className: string) => boolean;
 type ArchunitRun = {
   readonly module: ReportModule & {
@@ -65,7 +71,10 @@ export function classFiles(directory: string): string[] {
   );
 }
 
-export function testReportDirectories(module: ReportModule): [string, string][] {
+export function testReportDirectories(module: ReportModule): (readonly [string, string])[] {
+  if (module.testReportFolders !== undefined) {
+    return [...module.testReportFolders];
+  }
   const surefire: [string, string] = ['surefire', module.surefireReports];
   const shared = path.resolve(module.failsafeReports) === path.resolve(module.surefireReports);
   return shared ? [surefire] : [surefire, ['failsafe', module.failsafeReports]];
@@ -77,6 +86,13 @@ export function suiteNameOf(report: string): string {
 
 function freshTestReports(module: ReportModule, since: number): string[] {
   return testReportDirectories(module).flatMap(([, directory]) => freshReports(directory, since));
+}
+
+function countedReports(module: ReportModule, reports: readonly string[]): readonly string[] {
+  const named = module.failureReports;
+  return named === undefined
+    ? reports
+    : named.folders.flatMap((folder) => freshReports(folder, named.since)).toSorted();
 }
 
 function copyArchunitReports(
@@ -135,7 +151,7 @@ export function collectTestResults({
 }): TestOutcome {
   const reports = freshTestReports(module, since);
   copyArchunitReports(reports, reportDir, isArchunit);
-  const failures = reports
+  const failures = countedReports(module, reports)
     .filter((report) => !isArchunit(suiteNameOf(report)))
     .flatMap((report) => failedCaseEntries(report, { retriesPass }));
   requireArchunitRun(module, reports, isArchunit);

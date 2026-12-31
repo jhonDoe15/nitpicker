@@ -64,7 +64,7 @@ function headFactProperties(projectRoot: string, policy: JavaPolicy, directory: 
   ];
 }
 
-function jsonFileProperty(value: unknown, { target, property }: JsonFileTarget): string[] {
+export function jsonFileProperty(value: unknown, { target, property }: JsonFileTarget): string[] {
   if (value === undefined) {
     return [];
   }
