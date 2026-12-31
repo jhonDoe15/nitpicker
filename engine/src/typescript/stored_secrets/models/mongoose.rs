@@ -31,19 +31,27 @@ fn field(model: &mut Model, name: &str, node: &Node) {
         _ => (None, false),
     };
     if let Some(target) = entries.and_then(|entries| reference(entries)) {
-        model.relations.push(Relation {
+        model.relate(Relation {
             field: name.to_string(),
             target,
             many,
         });
         return;
     }
-    let hidden = entries.is_some_and(|entries| entry(entries, "select").is_some_and(|node| off(node)));
+    let hidden = entries.is_some_and(|entries| entry(entries, "select").is_some_and(off));
     model.columns.push(Column {
         name: name.to_string(),
         hidden,
         excluded: false,
     });
+}
+
+/// One key of a definition; a spread may bring any column.
+fn declared(model: &mut Model, entry: &Entry) {
+    match &entry.key {
+        Some(key) => field(model, key, &entry.value),
+        None => model.opaque = true,
+    }
 }
 
 /// The schema of a definition, under a name of its own until `model()` gives it one.
@@ -52,10 +60,7 @@ pub fn schema(name: &str, definition: Option<&Node>) -> Model {
     match definition.map(|node| &node.kind) {
         Some(Kind::Object(entries)) => {
             for entry in entries {
-                match &entry.key {
-                    Some(key) => field(&mut model, key, &entry.value),
-                    None => model.opaque = true,
-                }
+                declared(&mut model, entry);
             }
         }
         _ => model.opaque = true,

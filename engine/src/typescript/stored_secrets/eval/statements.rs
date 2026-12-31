@@ -19,9 +19,10 @@ fn development(node: &Node) -> (bool, bool) {
         }
         Kind::Logical(one, other) => (development(one).0 || development(other).0, false),
         Kind::Binary(operator, one, other) => {
-            let (asked, text) = match asks_environment(one) {
-                true => (true, other),
-                false => (asks_environment(other), one),
+            let (asked, text) = if asks_environment(one) {
+                (true, other)
+            } else {
+                (asks_environment(other), one)
             };
             let Kind::Text(mode) = &text.kind else {
                 return (false, false);
@@ -56,21 +57,12 @@ fn returns(statements: &[Stmt]) -> bool {
 impl Machine<'_> {
     pub(super) fn initialise(&mut self, module: usize, scope: Scope) {
         let project = self.project;
-        let mut frame = Frame {
-            module,
-            scope,
-            this: None,
-            answers: false,
-            returned: Vec::new(),
-            branches: 0,
-            stopped: false,
-            tested: None,
-        };
+        let mut frame = Frame::new(module, scope);
         let body = &project.modules[module].body;
         for statement in body {
             match statement {
                 Stmt::Function(name, function) => {
-                    let value = self.closure(function.clone(), &frame);
+                    let value = frame.closure(function.clone());
                     self.declare(scope, name, value);
                 }
                 Stmt::Class(class) => {
@@ -89,7 +81,7 @@ impl Machine<'_> {
     pub(super) fn run(&mut self, frame: &mut Frame, statements: &[Stmt]) {
         for statement in statements {
             if let Stmt::Function(name, function) = statement {
-                let value = self.closure(function.clone(), frame);
+                let value = frame.closure(function.clone());
                 self.declare(frame.scope, name, value);
             }
         }
@@ -109,55 +101,69 @@ impl Machine<'_> {
 
     fn statement(&mut self, frame: &mut Frame, statement: &Stmt) {
         match statement {
-            Stmt::Let(pattern, value) => {
-                let value = value.as_ref().map_or(Value::Empty, |node| self.eval(frame, node));
-                if let (Pattern::Name(name), Value::Model(model)) = (pattern, &value) {
-                    self.rename(model, name);
-                    return self.declare(frame.scope, name, Value::Model(self.resolved(model)));
-                }
-                self.bind(frame, pattern, value);
-            }
+            Stmt::Let(pattern, value) => self.declared(frame, pattern, value.as_ref()),
             Stmt::Expr(node) => {
                 self.eval(frame, node);
             }
-            Stmt::Return(value) => {
-                if let Some(node) = value {
-                    let found = match frame.answers {
-                        true => self.answer(frame, node),
-                        false => self.eval(frame, node),
-                    };
-                    frame.returned.push(found);
-                }
-            }
-            Stmt::If(test, then, other) => {
-                let (skip_then, skip_other) = development(test);
-                self.eval(frame, test);
-                let asked = tested(test).filter(|_| other.is_empty()).map(str::to_string);
-                let before = std::mem::replace(&mut frame.tested, asked);
-                if !skip_then {
-                    self.branch(frame, then);
-                }
-                frame.tested = before;
-                if !skip_other {
-                    self.branch(frame, other);
-                }
-                frame.stopped |= skip_other && returns(then);
-            }
+            Stmt::Return(value) => self.returned(frame, value.as_ref()),
+            Stmt::If(test, then, other) => self.condition(frame, test, (then, other)),
             Stmt::Block(inner) => self.run(frame, inner),
             Stmt::Loop(pattern, over, body) => {
-                if let Some(over) = over {
-                    let list = self.eval(frame, over);
-                    let item = self.item(&list);
-                    if let Some(pattern) = pattern {
-                        self.bind(frame, pattern, item);
-                    }
-                }
+                self.looped(frame, pattern.as_ref(), over.as_ref());
                 self.branch(frame, body);
             }
             Stmt::Function(..) => {}
             Stmt::Class(class) => {
                 self.declare(frame.scope, &class.name, Value::Class(class.clone(), frame.module));
             }
+        }
+    }
+
+    fn declared(&mut self, frame: &mut Frame, pattern: &Pattern, value: Option<&Node>) {
+        let value = value.map_or(Value::Empty, |node| self.eval(frame, node));
+        if let (Pattern::Name(name), Value::Model(model)) = (pattern, &value) {
+            self.rename(model, name);
+            return self.declare(frame.scope, name, Value::Model(self.resolved(model)));
+        }
+        self.bind(frame, pattern, value);
+    }
+
+    fn returned(&mut self, frame: &mut Frame, value: Option<&Node>) {
+        let Some(node) = value else {
+            return;
+        };
+        let found = if frame.answers {
+            self.answer(frame, node)
+        } else {
+            self.eval(frame, node)
+        };
+        frame.returned.push(found);
+    }
+
+    fn condition(&mut self, frame: &mut Frame, test: &Node, (then, other): (&[Stmt], &[Stmt])) {
+        let (skip_then, skip_other) = development(test);
+        self.eval(frame, test);
+        let asked = tested(test).filter(|_| other.is_empty()).map(str::to_string);
+        let before = std::mem::replace(&mut frame.tested, asked);
+        if !skip_then {
+            self.branch(frame, then);
+        }
+        frame.tested = before;
+        if !skip_other {
+            self.branch(frame, other);
+        }
+        frame.stopped |= skip_other && returns(then);
+    }
+
+    /// Binds the variable of `for (const x of list)`.
+    fn looped(&mut self, frame: &mut Frame, pattern: Option<&Pattern>, over: Option<&Node>) {
+        let Some(over) = over else {
+            return;
+        };
+        let list = self.eval(frame, over);
+        let item = self.item(&list);
+        if let Some(pattern) = pattern {
+            self.bind(frame, pattern, item);
         }
     }
 }

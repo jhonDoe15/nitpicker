@@ -13,28 +13,28 @@ fn tag(name: &JSXElementName) -> Option<String> {
     }
 }
 
+/// The name and the value of an attribute that holds an expression.
+fn attribute(attribute: &JSXAttributeItem) -> Option<(Option<String>, Node)> {
+    match attribute {
+        JSXAttributeItem::Attribute(attribute) => {
+            let name = match &attribute.name {
+                JSXAttributeName::Identifier(identifier) => Some(identifier.name.to_string()),
+                JSXAttributeName::NamespacedName(_) => None,
+            };
+            let Some(JSXAttributeValue::ExpressionContainer(container)) = &attribute.value else {
+                return None;
+            };
+            Some((name, node(container.expression.as_expression()?)))
+        }
+        JSXAttributeItem::SpreadAttribute(spread) => Some((None, node(&spread.argument))),
+    }
+}
+
 pub fn element(element: &JSXElement) -> Element {
     let opening = &element.opening_element;
-    let mut attributes = Vec::new();
-    for attribute in &opening.attributes {
-        match attribute {
-            JSXAttributeItem::Attribute(attribute) => {
-                let name = match &attribute.name {
-                    JSXAttributeName::Identifier(identifier) => Some(identifier.name.to_string()),
-                    JSXAttributeName::NamespacedName(_) => None,
-                };
-                if let Some(JSXAttributeValue::ExpressionContainer(container)) = &attribute.value
-                    && let Some(expression) = container.expression.as_expression()
-                {
-                    attributes.push((name, node(expression)));
-                }
-            }
-            JSXAttributeItem::SpreadAttribute(spread) => attributes.push((None, node(&spread.argument))),
-        }
-    }
     Element {
         tag: tag(&opening.name),
-        attributes,
+        attributes: opening.attributes.iter().filter_map(attribute).collect(),
         children: children(&element.children),
     }
 }

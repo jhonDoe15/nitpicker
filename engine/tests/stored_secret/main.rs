@@ -1,18 +1,15 @@
 //! What `stored-secret-in-response` reports and leaves alone. `« »` in a case marks the expression it reports; a case
 //! without marks is silent. The rule reads one project at a time, so every case is a project of its own.
-mod stored_secret;
+mod harness;
 
+use harness::{assert_cases, only};
 use serde_json::Value;
-use stored_secret::{assert_cases, only};
 
 macro_rules! cases {
     ($name:ident, $file:literal) => {
         #[test]
         fn $name() {
-            assert_cases(
-                stringify!($name),
-                include_str!(concat!("stored_secret/", $file, ".txt")),
-            );
+            assert_cases(stringify!($name), include_str!(concat!($file, ".txt")));
         }
     };
 }

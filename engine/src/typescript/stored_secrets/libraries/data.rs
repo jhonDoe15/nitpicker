@@ -1,8 +1,8 @@
 //! Zod schemas, the helpers that pick and omit, `class-transformer` and SQL.
 use crate::typescript::stored_secrets::eval::Machine;
 use crate::typescript::stored_secrets::models::classes;
-use crate::typescript::stored_secrets::names::may_be_secret;
-use crate::typescript::stored_secrets::value::{Flavour, Library, Object, Schema, Value};
+use crate::typescript::stored_secrets::state::query::Site;
+use crate::typescript::stored_secrets::value::{Flavour, Id, Library, Object, Schema, Value};
 
 /// The columns of `SELECT a, b FROM t` or `RETURNING *`, and the table; `*` is `None`.
 struct Statement {
@@ -20,73 +20,72 @@ fn name_of(part: &str) -> String {
         .to_string()
 }
 
+/// The first name of `users (id)`.
+fn table_of(rest: &str) -> String {
+    let word = rest.split_whitespace().next().unwrap_or_default();
+    name_of(word.split('(').next().unwrap_or_default())
+}
+
+/// The names of a column list; `None` when it holds `*`.
+fn listed_columns(list: &str) -> Option<Vec<String>> {
+    let names: Vec<String> = list.split(',').map(name_of).collect();
+    (!names.iter().any(|name| name.ends_with('*'))).then_some(names)
+}
+
+/// The columns that `INSERT INTO users (a, b)` writes.
+fn inserted(text: &str) -> Vec<String> {
+    let list = text.split_once('(').and_then(|(_, rest)| rest.split_once(')'));
+    list.map_or_else(Vec::new, |(list, _)| list.split(',').map(name_of).collect())
+}
+
 fn statement(sql: &str) -> Option<Statement> {
     let text = sql.split_whitespace().collect::<Vec<_>>().join(" ");
     let lower = text.to_ascii_lowercase();
-    let after = |word: &str| lower.find(word).map(|at| &text[at + word.len()..]);
-    let first = |rest: &str| {
-        name_of(
-            rest.split_whitespace()
-                .next()
-                .unwrap_or_default()
-                .split('(')
-                .next()
-                .unwrap_or_default(),
-        )
-    };
-    let columns = |list: &str| {
-        let names: Vec<String> = list.split(',').map(name_of).collect();
-        (!names.iter().any(|name| name.ends_with('*'))).then_some(names)
-    };
     if lower.starts_with("select ") {
         let from = lower.find(" from ")?;
-        let table = first(&text[from + 6..]);
         return Some(Statement {
-            table,
-            columns: columns(&text[7..from]),
+            table: table_of(&text[from + 6..]),
+            columns: listed_columns(&text[7..from]),
             written: Vec::new(),
         });
     }
-    let table = first(
+    returning_statement(&text, &lower)
+}
+
+/// `INSERT`, `UPDATE` and `DELETE` give rows back only with `RETURNING`.
+fn returning_statement(text: &str, lower: &str) -> Option<Statement> {
+    let after = |word: &str| lower.find(word).map(|at| &text[at + word.len()..]);
+    let table = table_of(
         after("insert into ")
             .or_else(|| after("update "))
             .or_else(|| after("delete from "))?,
     );
-    let returning = after(" returning ")?;
-    let written = match lower.starts_with("insert") {
-        true => text.split_once('(').and_then(|(_, rest)| rest.split_once(')')),
-        false => None,
+    let columns = listed_columns(after(" returning ")?);
+    let written = if lower.starts_with("insert") {
+        inserted(text)
+    } else {
+        Vec::new()
     };
-    let written = written
-        .map(|(list, _)| list.split(',').map(name_of).collect())
-        .unwrap_or_default();
     Some(Statement {
         table,
-        columns: columns(returning),
+        columns,
         written,
     })
 }
 
 impl Machine<'_> {
     /// `pool.query(sql)`: the rows the statement gives back.
-    pub fn sql(&mut self, sql: &str, query: &str, module: usize) -> Value {
+    pub fn sql(&mut self, sql: &str, site: &Site) -> Value {
         let Some(found) = statement(sql) else {
             return Value::Unknown;
         };
         let name = found.table.strip_suffix('s').unwrap_or(&found.table);
-        let row = self.unknown_row(name, Library::Sql, query, module);
+        let row = self.unknown_row(name, Library::Sql, site);
         if let Value::Ref(id) = row
             && let Object::Row(row) = self.heap.get_mut(id)
         {
-            let named = found.columns.clone().unwrap_or(found.written);
-            for column in named {
-                if may_be_secret(&column) {
-                    row.add(&column);
-                } else {
-                    row.others.push(column);
-                }
-            }
             row.open = found.columns.is_none();
+            row.name_columns(found.columns.unwrap_or(found.written));
         }
         let rows = self.heap.list(row);
         self.heap.record(vec![("rows".to_string(), rows)])
@@ -149,21 +148,29 @@ impl Machine<'_> {
             Schema::Object(keys, false) => {
                 let copy = self.copy(value, false, 0);
                 for id in self.held_rows(&copy, 0) {
-                    if let Object::Row(row) = self.heap.get_mut(id) {
-                        let gone: Vec<String> = row
-                            .secrets
-                            .iter()
-                            .filter(|name| !keys.contains(name))
-                            .cloned()
-                            .collect();
-                        gone.iter().for_each(|name| row.remove(name));
-                        row.open = false;
-                        row.fields.retain(|(name, _)| keys.contains(name));
-                    }
+                    self.trim(id, keys);
                 }
                 copy
             }
         }
+    }
+
+    /// Leaves only `keys` on a row.
+    fn trim(&mut self, id: Id, keys: &[String]) {
+        let Object::Row(row) = self.heap.get_mut(id) else {
+            return;
+        };
+        let gone: Vec<String> = row
+            .secrets
+            .iter()
+            .filter(|name| !keys.contains(name))
+            .cloned()
+            .collect();
+        for name in &gone {
+            row.remove(name);
+        }
+        row.open = false;
+        row.fields.retain(|(name, _)| keys.contains(name));
     }
 
     /// `omit(row, keys)` of lodash.
@@ -173,7 +180,9 @@ impl Machine<'_> {
         if keys.is_empty() {
             return Value::Unknown;
         }
-        keys.iter().for_each(|key| self.drop_column(&copy, key));
+        for key in &keys {
+            self.drop_column(&copy, key);
+        }
         copy
     }
 
@@ -235,7 +244,9 @@ impl Machine<'_> {
                     })
                     .collect();
                 let excluded: Vec<String> = marked.into_iter().flat_map(|(_, names)| names).collect();
-                excluded.iter().for_each(|name| self.drop_column(&copy, name));
+                for name in &excluded {
+                    self.drop_column(&copy, name);
+                }
                 copy
             }
         }
