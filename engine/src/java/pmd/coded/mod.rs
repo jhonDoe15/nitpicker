@@ -5,7 +5,9 @@ mod bestpractices;
 mod checks;
 mod comments;
 mod constants;
+mod conversions;
 pub mod ctx;
+mod demeter;
 mod design;
 mod errorprone;
 mod exceptions;
@@ -65,6 +67,8 @@ pub fn port(class: &str) -> Option<Port> {
         .or_else(|| comments::port(name))
         .or_else(|| values::port(name))
         .or_else(|| beans::port(name))
+        .or_else(|| conversions::port(name))
+        .or_else(|| demeter::port(name))
     {
         return Some(found);
     }

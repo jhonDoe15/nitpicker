@@ -32,8 +32,7 @@ export function followedPolicy(
       currentProjectRoot: root,
       headPolicy: resolveHeadPolicy(config, root),
       repositoryRoot: root,
-      base: { baseRef: 'main' },
     },
-    resolveComparison,
+    () => resolveComparison(root, 'main'),
   );
 }

@@ -1,3 +1,4 @@
+import { javaCommand } from '../maven-command.mts';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runJava } from '../programs/java-command.mts';
@@ -108,6 +109,7 @@ function spotbugsAnalysis(
   writeFileSync(auxClasspathFile, [...new Set(aux)].join('\n'));
   return (added) => {
     runJava({
+      java: javaCommand('java', options.engine?.environment),
       tool: 'SpotBugs',
       classpath: tools['spotbugs'],
       mainClass: 'edu.umd.cs.findbugs.FindBugs2',
