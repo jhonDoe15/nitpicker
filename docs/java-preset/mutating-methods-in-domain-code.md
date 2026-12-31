@@ -25,5 +25,5 @@ printed as a PMD rule, so it runs the same on Gradle and Maven builds. The findi
 The message names the parameter, its type and the building form of the language, and ends with the exception
 sentence for `{ "rule": "pmd/MutatingMethodInDomain", "paths": ["<file>"], "reason": "..." }`. There is no
 automatic fix: the replacement depends on what the method returns. Tests:
-`adapters/review-rules/mutating-methods/mutating-methods.test.mts`. The TypeScript counterpart is
+`languages/java/adapters/review-rules/mutating-methods/mutating-methods.test.mts`. The TypeScript counterpart is
 `nitpicker/no-mutating-method-in-domain`; the Python and Go counterparts are listed in their presets.

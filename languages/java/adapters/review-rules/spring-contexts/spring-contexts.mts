@@ -49,10 +49,13 @@ function fittingRows(
   projects: readonly SourceProject[],
   rows: readonly ReviewRow[],
 ): readonly ReviewRow[] {
-  const byModule = Map.groupBy(rows, ({ data }) => numberOr(data['module'], 0));
+  const byModule = Map.groupBy(rows, ({ data }) => numberOr(data['module'], -1));
   return [...byModule].flatMap(([module, found]) => {
     const project = projects[module];
-    if (project === undefined || found.every(({ data }) => data['applications'] === 'any')) {
+    if (project === undefined) {
+      throw new Error(`The engine named module ${String(module)}, which this build does not have.`);
+    }
+    if (found.every(({ data }) => data['applications'] === 'any')) {
       return found;
     }
     const wanted = severalApplications(projectRoot, project) ? 'several' : 'one';

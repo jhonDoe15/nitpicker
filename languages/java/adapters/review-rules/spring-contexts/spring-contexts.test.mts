@@ -293,6 +293,62 @@ describe('Spring test contexts that differ only in their mock beans', () => {
   });
 });
 
+describe('Spring test contexts of several modules', () => {
+  const application = (module: string, name: string) => ({
+    [`${module}/src/main/java/${name}/App.java`]: `package ${name};\n@SpringBootApplication\nclass App {}\n`,
+  });
+  const inModule = (module: string, files: Record<string, string>) =>
+    Object.fromEntries(Object.entries(files).map(([file, text]) => [`${module}/${file}`, text]));
+  const project = (module: string) => ({
+    sourceRoots: [`${module}/src/main/java`],
+    testSourceRoots: [`${module}/src/test/java`],
+  });
+  const contexts = (packages: readonly [string, string, string]) =>
+    Object.assign(
+      {},
+      testClass('OrderTest', { packageName: packages[0] }),
+      testClass('MailTest', { ...mocking('MailClient'), packageName: packages[1] }),
+      testClass('PaymentTest', { ...mocking('PaymentClient'), packageName: packages[2] }),
+    );
+
+  it('counts the applications of each module alone and reads a shared test folder once', () => {
+    const root = temporaryRoot('nitpicker-spring-contexts-');
+    writeFiles(root, {
+      ...application('many', 'mail'),
+      ...application('many', 'pay'),
+      ...inModule('many', contexts(['shop', 'shop', 'shop'])),
+      ...application('split', 'mail'),
+      ...application('split', 'pay'),
+      ...inModule('split', contexts(['shop', 'mail', 'pay'])),
+      ...application('single', 'shop'),
+      ...inModule('single', contexts(['shop', 'mail', 'pay'])),
+    });
+    const findings = readSpringContextFindings(root, {
+      projects: ['empty', 'many', 'split', 'single', 'single'].map(project),
+      kotlin: false,
+    });
+    expect(findings.map(({ path, identity }) => `${path} ${identity}`)).toEqual([
+      `many/src/test/java/shop/MailTest.java ${SPRING_CONTEXT_RULE}:MailTest`,
+      `many/src/test/java/shop/PaymentTest.java ${SPRING_CONTEXT_RULE}:PaymentTest`,
+      `single/src/test/java/mail/MailTest.java ${SPRING_CONTEXT_RULE}:MailTest#2`,
+      `single/src/test/java/pay/PaymentTest.java ${SPRING_CONTEXT_RULE}:PaymentTest#2`,
+    ]);
+  });
+
+  it('refuses a module that the build does not have', () => {
+    const row = {
+      rule: SPRING_CONTEXT_RULE,
+      file: 'A.java',
+      line: 1,
+      kotlin: false,
+      data: { module: 1 },
+    };
+    expect(() =>
+      readSpringContextFindings('.', { projects: [PROJECT], kotlin: false }, [row]),
+    ).toThrow('module 1');
+  });
+});
+
 describe('a context without mock beans', () => {
   it('says so when it is one of the extra contexts', () => {
     const messages = found(

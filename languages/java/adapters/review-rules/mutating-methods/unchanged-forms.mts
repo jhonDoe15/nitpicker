@@ -34,7 +34,11 @@ const FORMS: Readonly<Record<Kind, Forms>> = {
 };
 
 export function kindOf(kind: string): Kind {
-  return KINDS.find((each) => each === kind) ?? 'list';
+  const known = KINDS.find((each) => each === kind);
+  if (known === undefined) {
+    throw new Error(`The engine named the kind ${kind} of a changed value, which has no message.`);
+  }
+  return known;
 }
 
 export function javaFormsOf(kind: Kind): string {

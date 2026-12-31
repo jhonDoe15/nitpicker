@@ -32,4 +32,4 @@ class declaration and names the delegate field and the skipped methods.
 
 The message names the interface, the delegate field and the skipped methods, and ends with the exception
 sentence for `{ "rule": "pmd/DelegateSkipsDefaultMethod", "paths": ["<file>"], "reason": "..." }`. Tests:
-`adapters/review-rules/delegate-defaults/delegate-skips-default.test.mts`.
+`languages/java/adapters/review-rules/delegate-defaults/delegate-skips-default.test.mts`.

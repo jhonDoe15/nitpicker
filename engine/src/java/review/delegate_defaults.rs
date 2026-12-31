@@ -1,4 +1,4 @@
-//! `DelegateSkipsDefault`: a class that passes the calls of an interface on to a field, but not a default method.
+//! `DelegateSkipsDefaultMethod`: a class that passes the calls of an interface on to a field, but not a default method.
 use super::types::{Index, Kind, Method, Type};
 use super::{Main, Row, row};
 use rayon::prelude::*;

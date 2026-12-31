@@ -28,7 +28,7 @@ const WITHOUT_MAIN: ReadonlySet<string> = new Set([
   SPRING_CONTEXT_RULE,
 ]);
 
-function ownFiles(projectRoot: string, options: MainSourceOptions, test: boolean): string[] {
+export function ownFiles(projectRoot: string, options: MainSourceOptions, test: boolean): string[] {
   const { projects, kotlin, policy } = options;
   const files = projectSourceFiles(projectRoot, {
     projects,

@@ -55,6 +55,25 @@ fn resolves_through_imports_before_the_own_package() {
 }
 
 #[test]
+fn takes_no_type_of_the_default_package_for_a_name_inside_an_unknown_type() {
+    let main = [
+        main_of("class Entry { public int size; }"),
+        main_of("package q; import org.lib.Outer; class Mine extends Outer.Entry {}"),
+    ];
+    let types = declared(&main);
+    let index = Index::new(&types);
+    assert_eq!(index.resolve("Outer.Entry", at(&types, "Mine")), None);
+}
+
+#[test]
+fn reads_the_imports_after_a_module_import() {
+    let main = [main_of(
+        "package a; import module java.base; import module.Kept; import base.Base; class User {}",
+    )];
+    assert_eq!(declared(&main)[0].file.imports, ["module.Kept", "base.Base"]);
+}
+
+#[test]
 fn leaves_a_name_that_two_types_share_unresolved() {
     let main = [
         main_of("package b; class Dup {}"),

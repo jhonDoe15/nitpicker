@@ -67,6 +67,11 @@ fn import_at(layout: &Layout, index: usize) -> (ImportEntry, usize) {
     )
 }
 
+/// `import module java.base;`, which brings in no type by name.
+fn imports_module(layout: &Layout, index: usize) -> bool {
+    !layout.kotlin && layout.text(index + 1) == "module" && is_name_part(layout.tokens.get(index + 2))
+}
+
 pub fn read_header(layout: &Layout) -> Header {
     let mut header = Header {
         package_name: String::new(),
@@ -82,6 +87,7 @@ pub fn read_header(layout: &Layout) -> Header {
                 header.package_name = parts.join(".");
                 end
             }
+            "import" if imports_module(layout, index) => dotted_name(layout, index + 2).1,
             "import" => {
                 let (entry, end) = import_at(layout, index);
                 header.imports.push(entry);

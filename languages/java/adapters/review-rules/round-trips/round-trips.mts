@@ -9,8 +9,9 @@ import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { ROUND_TRIP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
+import { ownFiles } from '../engine-rows/listed-files.mts';
 import { type ReviewRow, reviewRows } from '../engine-rows/review-rows.mts';
-import { type MainSourceOptions, pathInside, projectSourceFiles } from '../java-sources.mts';
+import { type MainSourceOptions, pathInside } from '../java-sources.mts';
 import { kotlinTestNames } from './kotlin-tests.mts';
 
 type Half = { readonly name: string };
@@ -42,19 +43,13 @@ function pairOf(row: ReviewRow): Pair {
 
 function withoutKotlinTests(
   projectRoot: string,
-  { projects, kotlin, policy }: MainSourceOptions,
+  options: MainSourceOptions,
   pairs: readonly Pair[],
 ): readonly Pair[] {
-  if (!kotlin || pairs.length === 0) {
+  if (!options.kotlin || pairs.length === 0) {
     return pairs;
   }
-  const files = projectSourceFiles(projectRoot, {
-    projects,
-    kotlin,
-    exclude: policy?.exclude,
-    test: true,
-  });
-  const tests = [...files.keys()]
+  const tests = ownFiles(projectRoot, options, true)
     .filter((file) => file.endsWith('.kt'))
     .flatMap((file) => kotlinTestNames(readFileSync(pathInside(projectRoot, file), 'utf8')));
   return pairs.filter((pair) => !isTestedPair(tests, pair));
