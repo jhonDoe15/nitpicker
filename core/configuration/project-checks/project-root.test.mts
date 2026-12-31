@@ -39,6 +39,150 @@ describe('project root resolution', () => {
     ).toEqual([path.join(root, 'table'), path.join(root, 'inline'), root]);
   });
 
+  it('finds a Cargo workspace from its root or a member when no nearer primary root exists', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-cargo-root-')));
+    temporaryRoots.push(root);
+    copyGitTemplate(gitTemplateRoot, root);
+    writeFileSync(path.join(root, 'Cargo.toml'), '[workspace]\nmembers = ["crates/*"]\n');
+    mkdirSync(path.join(root, 'crates/core/src'), { recursive: true });
+    writeFileSync(
+      path.join(root, 'crates/core/Cargo.toml'),
+      '[package]\nname = "core"\nworkspace = "../.."\n',
+    );
+    expect(resolveProjectRoot(root)).toBe(root);
+    expect(resolveProjectRoot(path.join(root, 'crates/core/src'))).toBe(root);
+  });
+
+  it('finds a Cargo workspace with path dependencies even without a members list', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-cargo-pathdep-')));
+    temporaryRoots.push(root);
+    copyGitTemplate(gitTemplateRoot, root);
+    writeFileSync(
+      path.join(root, 'Cargo.toml'),
+      '[package]\nname = "app"\n[dependencies]\nhelper = { path = "crates/helper" }\n[workspace]\n',
+    );
+    mkdirSync(path.join(root, 'crates/helper/src'), { recursive: true });
+    writeFileSync(path.join(root, 'crates/helper/Cargo.toml'), '[package]\nname = "helper"\n');
+    expect(resolveProjectRoot(root)).toBe(root);
+    expect(resolveProjectRoot(path.join(root, 'crates/helper/src'))).toBe(root);
+
+    writeFileSync(
+      path.join(root, 'Cargo.toml'),
+      '[package]\nname = "app"\n[dependencies]\nhelper = { path = "crates/helper" }\n[workspace]\nexclude = ["crates"]\n',
+    );
+    expect(() => resolveProjectRoot(root)).toThrow(/No package\.json or nitpicker\.config\.json/u);
+  });
+
+  it('skips a standalone Cargo opt-out crate with an empty workspace table', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-cargo-optout-')));
+    temporaryRoots.push(root);
+    copyGitTemplate(gitTemplateRoot, root);
+    writeFileSync(path.join(root, 'Cargo.toml'), '[workspace]\nmembers = ["crates/*"]\n');
+    mkdirSync(path.join(root, 'crates/core'), { recursive: true });
+    writeFileSync(path.join(root, 'crates/core/Cargo.toml'), '[package]\nname = "core"\n');
+    mkdirSync(path.join(root, 'examples/demo/src'), { recursive: true });
+    writeFileSync(
+      path.join(root, 'examples/demo/Cargo.toml'),
+      '[package]\nname = "demo"\n\n[workspace]\n',
+    );
+    expect(resolveProjectRoot(path.join(root, 'examples/demo/src'))).toBe(root);
+  });
+
+  it.each([
+    ['plain package', '[package]\nname = "solo"\n'],
+    ['empty workspace', '[package]\nname = "solo"\n[workspace]\n'],
+    ['root-only members', '[package]\nname = "solo"\n[workspace]\nmembers = ["."]\n'],
+    [
+      'workspace dependencies only',
+      '[package]\nname = "solo"\n[workspace.dependencies]\nserde = "1"\n',
+    ],
+    ['non-table workspace', 'workspace = "not-a-table"\n'],
+    ['unreadable TOML', '[workspace\n'],
+  ])('ignores a Cargo.toml with %s', (_caseName, text) => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-cargo-nonws-')));
+    temporaryRoots.push(root);
+    copyGitTemplate(gitTemplateRoot, root);
+    writeFileSync(path.join(root, 'Cargo.toml'), text);
+    expect(() => resolveProjectRoot(root)).toThrow(
+      new Error(
+        `No package.json or nitpicker.config.json found in the repository root ${root}. ` +
+          'The current folder has Cargo.toml: create nitpicker.config.json with {"preset": "rust"} ' +
+          `(or run nitpicker init). ${linkSentence('noProjectFound')}`,
+      ),
+    );
+  });
+
+  it.each(['settings.gradle', 'settings.gradle.kts'])(
+    'finds a Gradle composite build declared in %s from its root or an included build',
+    (settings) => {
+      const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-root-')));
+      temporaryRoots.push(root);
+      copyGitTemplate(gitTemplateRoot, root);
+      writeFileSync(path.join(root, settings), 'includeBuild("services/orders")\n');
+      mkdirSync(path.join(root, 'services/orders/src/main/java'), { recursive: true });
+      writeFileSync(path.join(root, 'services/orders', settings), '');
+      writeFileSync(
+        path.join(root, 'services/orders/src/main/java/Orders.java'),
+        'class Orders {}\n',
+      );
+      expect(resolveProjectRoot(root)).toBe(root);
+      expect(resolveProjectRoot(path.join(root, 'services/orders/src/main/java'))).toBe(root);
+    },
+  );
+
+  it('ignores Gradle settings whose included builds have no JVM source code', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-noncomp-')));
+    temporaryRoots.push(root);
+    copyGitTemplate(gitTemplateRoot, root);
+    writeFileSync(
+      path.join(root, 'settings.gradle'),
+      "include(':app')\nincludeBuild('build-logic')\nincludeBuild('empty')\n",
+    );
+    mkdirSync(path.join(root, 'build-logic/src/main/java'), { recursive: true });
+    writeFileSync(path.join(root, 'build-logic/settings.gradle'), '');
+    writeFileSync(path.join(root, 'build-logic/src/main/java/Logic.java'), 'class Logic {}\n');
+    mkdirSync(path.join(root, 'empty'), { recursive: true });
+    writeFileSync(path.join(root, 'empty/settings.gradle'), '');
+    expect(() => resolveProjectRoot(root)).toThrow(
+      new Error(
+        `No package.json or nitpicker.config.json found in the repository root ${root}. ` +
+          'The current folder has settings.gradle: create nitpicker.config.json with {"preset": "java"} ' +
+          `(or run nitpicker init). ${linkSentence('noProjectFound')}`,
+      ),
+    );
+  });
+
+  it('ignores a directory named settings.gradle instead of crashing', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-dir-')));
+    temporaryRoots.push(root);
+    copyGitTemplate(gitTemplateRoot, root);
+    mkdirSync(path.join(root, 'settings.gradle'));
+    expect(() => resolveProjectRoot(root)).toThrow(/No package\.json or nitpicker\.config\.json/u);
+  });
+
+  it.each([
+    ['package.json', '{}'],
+    ['nitpicker.config.json', '{"preset":"typescript"}'],
+    ['pyproject.toml', '[tool.uv.workspace]\nmembers = ["libs/*"]\n'],
+  ])('keeps an enclosing %s ahead of a nested Cargo or Gradle workspace', (marker, content) => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-primary-wins-')));
+    temporaryRoots.push(root);
+    copyGitTemplate(gitTemplateRoot, root);
+    writeFileSync(path.join(root, marker), content);
+    mkdirSync(path.join(root, 'rust/crates/a/src'), { recursive: true });
+    writeFileSync(path.join(root, 'rust/Cargo.toml'), '[workspace]\nmembers = ["crates/*"]\n');
+    writeFileSync(path.join(root, 'rust/crates/a/Cargo.toml'), '[package]\nname = "a"\n');
+    mkdirSync(path.join(root, 'jvm/services/orders/src/main/java'), { recursive: true });
+    writeFileSync(path.join(root, 'jvm/settings.gradle'), "includeBuild('services/orders')\n");
+    writeFileSync(path.join(root, 'jvm/services/orders/settings.gradle'), '');
+    writeFileSync(
+      path.join(root, 'jvm/services/orders/src/main/java/Orders.java'),
+      'class Orders {}\n',
+    );
+    expect(resolveProjectRoot(path.join(root, 'rust/crates/a/src'))).toBe(root);
+    expect(resolveProjectRoot(path.join(root, 'jvm/services/orders/src/main/java'))).toBe(root);
+  });
+
   it('finds the nearest package or nitpicker config bounded by the git repository', () => {
     const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-project-')));
     temporaryRoots.push(root);
@@ -67,6 +211,7 @@ describe('project root resolution', () => {
     ['pom.xml', 'java'],
     ['pyproject.toml', 'python'],
     ['go.mod', 'go'],
+    ['Cargo.toml', 'rust'],
   ])('names the preset of a %s folder that has no config', (marker, preset) => {
     const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-unconfigured-')));
     temporaryRoots.push(root);

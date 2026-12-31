@@ -12,7 +12,7 @@ import {
 import { manifest } from '../../test-support/package-manifest.mts';
 import { loadLanguages, DEFAULT_PRESET } from '../../../../languages/language-table.mts';
 
-await loadLanguages(['java', 'python', 'go']);
+await loadLanguages(['java', 'python', 'go', 'rust']);
 
 const { repository, run } = useMonorepoFixtures();
 
@@ -175,7 +175,7 @@ describe('an Angular workspace', () => {
 });
 
 describe('a Gradle composite build of services', () => {
-  it('gates each included service from the top and runs only the changed one', async () => {
+  it('gates each included service from the top without a config and runs only the changed one', async () => {
     const root = repository({
       'settings.gradle': "includeBuild('services/orders')\nincludeBuild('services/users')\n",
       ...projectFiles('services/orders', {
@@ -189,10 +189,40 @@ describe('a Gradle composite build of services', () => {
     });
     writeFiles(root, { 'services/users/src/main/java/Users.java': 'class Users { }\n' });
 
-    expect(statuses(await run(root))).toEqual({
+    expect(statuses(await run(root, [], { workingDirectory: root }))).toEqual({
       'services/orders': 'skipped',
       'services/users': 'passed',
     });
+
+    const member = await run(root, [], { workingDirectory: path.join(root, 'services/users') });
+    expect(member.exitCode).toBe(0);
+    expect(member.plan).toBe('');
+  });
+});
+
+describe('a Cargo workspace without a config', () => {
+  it('gates each member from the top and runs a single member from inside its folder', async () => {
+    const root = repository({
+      'Cargo.toml': '[workspace]\nmembers = ["crates/*"]\n',
+      ...projectFiles('crates/core', {
+        'Cargo.toml': '[package]\nname = "core"\nversion = "0.1.0"\n',
+        'src/lib.rs': 'pub fn core() {}\n',
+      }),
+      ...projectFiles('crates/cli', {
+        'Cargo.toml': '[package]\nname = "cli"\nversion = "0.1.0"\n',
+        'src/main.rs': 'fn main() {}\n',
+      }),
+    });
+    writeFiles(root, { 'crates/cli/src/main.rs': 'fn main() { }\n' });
+
+    expect(statuses(await run(root, [], { workingDirectory: root }))).toEqual({
+      'crates/cli': 'passed',
+      'crates/core': 'skipped',
+    });
+
+    const member = await run(root, [], { workingDirectory: path.join(root, 'crates/cli') });
+    expect(member.exitCode).toBe(0);
+    expect(member.plan).toBe('');
   });
 });
 

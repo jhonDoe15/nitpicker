@@ -302,8 +302,9 @@ Run it from anywhere inside your project. A TypeScript project needs no configur
 other language, `npx nitpicker init` writes the one line it needs (see
 [Set up with `nitpicker init`](#set-up-with-nitpicker-init)).
 
-The project is the nearest directory, up to the repository root, that holds a `package.json` or a
-`nitpicker.config.json`. A Java project needs only that config file, no `package.json`. Run inside
+The project is the nearest directory, up to the repository root, that holds a `package.json`, a
+`nitpicker.config.json` or a uv workspace (or, when none of those exists, a Cargo workspace or a
+Gradle composite build). A Java project needs only that config file, no `package.json`. Run inside
 a package, nitpicker checks that one project. Run at the top of a repository that lists or has
 several projects (a TypeScript `web/` beside a Python `api/` and a Gradle `service/`, or npm, pnpm,
 Yarn, Bun, uv and Cargo workspaces), it checks the ones your change touches and combines the result: see
@@ -2537,7 +2538,8 @@ Where you start the run matters:
 
 - At the top (the folder with `projects` or the workspace declaration), nitpicker gates every
   project. Nitpicker finds that top from a subfolder too: the nearest folder that holds a
-  `package.json`, a `nitpicker.config.json` or a uv workspace.
+  `package.json`, a `nitpicker.config.json` or a uv workspace, or — when none up to the repository
+  root does — a Cargo workspace or a Gradle composite build.
 - Inside a project of the monorepo (`cd packages/a`, a CI step with `working-directory`, or
   `npm run -w`), nitpicker gates that project alone, with the settings the top config gives it, the
   preset the top gives it and the base of the top config, whether or not the folder has a
