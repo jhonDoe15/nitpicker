@@ -5,7 +5,7 @@ use super::fix_helpers::remove_modifiers;
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, super_methods};
 use crate::engine::nodes::java_kinds::Tag;
-use crate::engine::source::{children, named_children, parent, walk};
+use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::{declarators, has_modifier, modifiers};
 use crate::java::types::expr::Binding;
 use tree_sitter::Node;
@@ -210,16 +210,16 @@ impl<'t> Implementation<'t> {
         let owner = super::fix_helpers::owner_class(context, self.declaration)?;
         let variable = context.text(self.name);
         let mut edits = Some(Vec::new());
-        walk(context.file.tree.root_node(), |node| {
-            let Some(found) = &mut edits else { return };
+        for node in context.scopes().uses(variable).iter().copied() {
+            let Some(found) = &mut edits else { break };
             if !is_use(context, node, &owner, variable) {
-                return;
+                continue;
             }
             match use_edit(context, node, new_name, is_static, &owner) {
                 Some(edit) => found.push(edit),
                 None => edits = None,
             }
-        });
+        }
         let mut edits = edits?;
         edits.sort_by_key(|edit| std::cmp::Reverse(edit.0));
         Some(edits)

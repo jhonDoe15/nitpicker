@@ -30,6 +30,8 @@ pub struct FileScope {
     pub static_on_demand: Vec<String>,
     /// Every class in the file by node id: members, local classes (`Outer.1Local`) and anonymous ones (`Outer.1`).
     pub names: HashMap<usize, String>,
+    /// Where each class of `names` is written, so that one is found without walking the file.
+    pub spans: HashMap<String, (usize, usize)>,
 }
 
 fn name_text<'f>(file: &'f SourceFile, node: Node) -> &'f str {
@@ -71,8 +73,18 @@ impl FileScope {
         }
         scope.add_imported_modules(file);
         let package = scope.package.clone();
-        crate::java::javac::classes::number(file, &package, &mut scope.names);
+        crate::java::javac::classes::number(file, &package, &mut scope.names, &mut scope.spans);
         scope
+    }
+
+    /// The node under `root`, the tree this scope was read from, that declares the class `name`.
+    pub fn declaration_of<'t>(&self, root: Node<'t>, name: &str) -> Option<Node<'t>> {
+        let (start, end) = *self.spans.get(name)?;
+        let mut node = root.descendant_for_byte_range(start, end)?;
+        while self.names.get(&node.id()).is_none_or(|known| known != name) {
+            node = node.parent()?;
+        }
+        Some(node)
     }
 
     /// The packages of `import module` come after the `*` imports, which shadow them.

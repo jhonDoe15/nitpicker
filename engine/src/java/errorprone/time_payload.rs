@@ -139,18 +139,22 @@ fn stored<'c>(context: &'c Context, value: Node) -> Option<(&'c ClassInfo, Strin
 
 /// Whether the file reads the property, by a call without arguments, a field access or a method reference.
 fn read_back(context: &Context, property: &str) -> bool {
-    let names = accessors(property);
-    let mut found = false;
-    walk(context.file.tree.root_node(), |node| {
-        let read = match node.kind() {
-            "method_invocation" if arguments(node).is_empty() => node.child_by_field_name("name"),
-            "field_access" => node.child_by_field_name("field"),
-            "method_reference" => node.named_child(node.named_child_count().saturating_sub(1) as u32),
-            _ => None,
-        };
-        found |= read.is_some_and(|name| names.iter().any(|wanted| wanted == context.text(name)));
-    });
-    found
+    accessors(property).iter().any(|wanted| {
+        context.scopes().uses(wanted).iter().any(|used| {
+            if used.kind() == "field_access" {
+                return true;
+            }
+            parent(*used).is_some_and(|holder| match holder.kind() {
+                "method_invocation" => {
+                    holder.child_by_field_name("name") == Some(*used) && arguments(holder).is_empty()
+                }
+                "method_reference" => {
+                    holder.named_child(holder.named_child_count().saturating_sub(1) as u32) == Some(*used)
+                }
+                _ => false,
+            })
+        })
+    })
 }
 
 /// Whether the method around the value names a zone, an offset or an instant, which a default-zone value may then meet.

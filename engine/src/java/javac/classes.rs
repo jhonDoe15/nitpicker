@@ -10,11 +10,17 @@ use std::collections::HashMap;
 use tree_sitter::Node;
 
 /// Fills `names` with the name of every class written in the file, by node.
-pub fn number(file: &SourceFile, package: &str, names: &mut FxHashMap<usize, String>) {
+pub fn number(
+    file: &SourceFile,
+    package: &str,
+    names: &mut FxHashMap<usize, String>,
+    spans: &mut FxHashMap<String, (usize, usize)>,
+) {
     ClassNamer {
         file,
         counters: HashMap::new(),
         names,
+        spans,
     }
     .inside(file.tree.root_node(), package, true);
 }
@@ -79,9 +85,16 @@ struct ClassNamer<'f, 'n> {
     file: &'f SourceFile,
     counters: HashMap<(String, String), u32>,
     names: &'n mut FxHashMap<usize, String>,
+    spans: &'n mut FxHashMap<String, (usize, usize)>,
 }
 
 impl ClassNamer<'_, '_> {
+    fn record(&mut self, node: Node, name: &str) {
+        self.names.insert(node.id(), name.to_string());
+        self.spans
+            .insert(name.to_string(), (node.start_byte(), node.end_byte()));
+    }
+
     fn local(&mut self, enclosing: &str, simple: &str) -> String {
         let count = self
             .counters
@@ -168,7 +181,7 @@ impl ClassNamer<'_, '_> {
 
     fn anonymous(&mut self, creation: Node, parts: &[Node], enclosing: &str) {
         let name = self.local(enclosing, "");
-        self.names.insert(creation.id(), name.clone());
+        self.record(creation, &name);
         for body in parts.iter().filter(|part| part.kind() == "class_body") {
             self.inside(*body, &name, false);
         }
@@ -187,7 +200,7 @@ impl ClassNamer<'_, '_> {
             } else {
                 format!("{enclosing}.{simple}")
             };
-            self.names.insert(child.id(), name.clone());
+            self.record(child, &name);
             self.inside(child, &name, false);
         } else if inferred_class(self.file, child) {
             let parts = children(child);

@@ -151,22 +151,17 @@ fn field_declared_plain(context: &Context, object: Node) -> bool {
     ) {
         return true;
     }
-    let mut declared = Vec::new();
-    crate::engine::source::walk(context.file.tree.root_node(), |node| {
-        if node.kind() == "field_declaration"
-            && named_children(node).iter().any(|part| {
-                part.kind() == "variable_declarator"
-                    && part
-                        .child_by_field_name("name")
-                        .is_some_and(|named| context.text(named) == text)
-            })
-        {
-            declared.push(
-                node.child_by_field_name("type")
-                    .is_some_and(|kind| !context.text(kind).contains('?')),
-            );
-        }
-    });
+    let declared: Vec<bool> = context
+        .scopes()
+        .fields_named(text)
+        .iter()
+        .filter(|(declaration, _)| declaration.kind() == "field_declaration")
+        .map(|(declaration, _)| {
+            declaration
+                .child_by_field_name("type")
+                .is_some_and(|kind| !context.text(kind).contains('?'))
+        })
+        .collect();
     if declared.is_empty() {
         !generic_scope(object)
     } else {

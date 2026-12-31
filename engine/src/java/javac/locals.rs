@@ -34,6 +34,8 @@ pub struct Scopes<'t> {
     methods: HashMap<String, Vec<Node<'t>>>,
     constructors: Vec<Node<'t>>,
     field_declarations: Vec<Node<'t>>,
+    /// Every field and constant of each name, with its declaration, in the order of the tree.
+    named_fields: HashMap<String, Vec<(Node<'t>, Node<'t>)>>,
     /// The first field of each name written directly in a body.
     fields: HashMap<usize, HashMap<String, Node<'t>>>,
 }
@@ -103,12 +105,20 @@ impl<'t> Scopes<'t> {
 
     fn list_fields(&mut self, file: &SourceFile, declaration: Node<'t>) {
         self.field_declarations.push(declaration);
-        let Some(body) = parent(declaration) else { return };
-        let fields = self.fields.entry(body.id()).or_default();
+        let body = parent(declaration);
         for declarator in declarators(declaration) {
-            if let Some(name) = declarator.child_by_field_name("name") {
-                fields.entry(file.text_of(name).to_string()).or_insert(declarator);
+            let Some(name) = declarator.child_by_field_name("name") else {
+                continue;
+            };
+            let name = file.text_of(name).to_string();
+            if let Some(body) = body {
+                let fields = self.fields.entry(body.id()).or_default();
+                fields.entry(name.clone()).or_insert(declarator);
             }
+            self.named_fields
+                .entry(name)
+                .or_default()
+                .push((declaration, declarator));
         }
     }
 
@@ -130,6 +140,10 @@ impl<'t> Scopes<'t> {
 
     pub fn field_declarations(&self) -> &[Node<'t>] {
         &self.field_declarations
+    }
+
+    pub fn fields_named(&self, name: &str) -> &[(Node<'t>, Node<'t>)] {
+        self.named_fields.get(name).map_or(&[], Vec::as_slice)
     }
 
     pub fn field(&self, body: Node, name: &str) -> Option<Node<'t>> {
