@@ -124,17 +124,12 @@ export const FILTERED_PATTERNS: readonly string[] = [
   'SPRING_CSRF_PROTECTION_DISABLED',
 ];
 
-/**
- * Patterns a `-medium` run never shows, because SpotBugs gives them priority 3 in every documented
- * shape. They count as covered. An entry needs a fixture per documented shape (engine/README.md).
- */
 const HIDDEN_AT_MEDIUM: readonly string[] = [
   'PA_PUBLIC_MUTABLE_OBJECT_ATTRIBUTE',
   'DM_FP_NUMBER_CTOR',
   ...HIDDEN_MISMATCHES,
 ];
 
-/** Patterns that SpotBugs lists and that no fixture and no real library ever showed at any priority. */
 const NEVER_SEEN: readonly string[] = ['GC_UNCHECKED_TYPE_IN_GENERIC_CALL'];
 
 export const NEVER_SHOWN: readonly string[] = [
