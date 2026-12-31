@@ -1,6 +1,10 @@
 //! How dependency-cruiser's compiler transpile is set up, as far as it changes which module names survive it: the
 //! module format the compiler writes, `verbatimModuleSyntax`, the JSX transform and the target.
+mod metadata;
+
 use crate::typescript::ParsedFile;
+pub(super) use metadata::metadata_uses;
+use metadata::{has_call_in_decorator, has_decorator};
 use oxc_ast::ast::ImportDeclarationSpecifier::ImportSpecifier;
 use oxc_ast::ast::PropertyDefinitionType;
 use oxc_ast::ast::{Class, ClassElement, Decorator, FormalParameter, PrivateIdentifier};
@@ -15,8 +19,9 @@ use oxc_span::{GetSpan, Span};
 /// `runtime=<module>` with `source=<module>` for the automatic JSX runtime: the module JSX imports its factories from,
 /// and the one `createElement` comes from, and `fields` (every source) or `mts-fields` (`.mts` and `.cts` sources)
 /// when the compiler targets ES2022 or later, and `decorators` when it targets ESNext, which leaves decorators in
-/// place. `legacy-decorators` is `experimentalDecorators` or `emitDecoratorMetadata`, which change what a file with a
-/// decorator imports.
+/// place. `lowered` is `experimentalDecorators`, which rewrites decorators into calls, `metadata` adds
+/// `emitDecoratorMetadata`, with `strict-nulls` or `loose-nulls` when the configuration says which, and
+/// `legacy-decorators` marks settings under which the engine does not read a decorated file.
 #[derive(Default, Clone)]
 pub struct Transpile {
     pub cjs: bool,
@@ -27,6 +32,9 @@ pub struct Transpile {
     pub mts_fields: bool,
     pub decorators: bool,
     pub legacy_decorators: bool,
+    pub lowered: bool,
+    pub metadata: bool,
+    pub loose_nulls: Option<bool>,
 }
 
 impl Transpile {
@@ -42,6 +50,10 @@ impl Transpile {
                 None if part == "mts-fields" => transpile.mts_fields = true,
                 None if part == "decorators" => transpile.decorators = true,
                 None if part == "legacy-decorators" => transpile.legacy_decorators = true,
+                None if part == "lowered" => transpile.lowered = true,
+                None if part == "metadata" => transpile.metadata = true,
+                None if part == "strict-nulls" => transpile.loose_nulls = Some(false),
+                None if part == "loose-nulls" => transpile.loose_nulls = Some(true),
                 Some(("runtime", module)) if !module.is_empty() => runtime = Some(module.to_string()),
                 Some(("source", module)) if !module.is_empty() => source = Some(module.to_string()),
                 _ => return Err(format!("unknown transpile part {part}")),
@@ -126,26 +138,15 @@ impl<'a> Visit<'a> for LateClassSyntax {
     }
 }
 
-fn has_decorator(parsed: &ParsedFile) -> bool {
-    let mut found = AnyDecorator(false);
-    found.visit_program(parsed.program);
-    found.0
-}
-
-struct AnyDecorator(bool);
-
-impl<'a> Visit<'a> for AnyDecorator {
-    fn visit_decorator(&mut self, _: &Decorator<'a>) {
-        self.0 = true;
-    }
-}
-
 /// Why the engine cannot follow the compiler on this file, if it cannot: a value import declared again, an import or
 /// export bound to `from` in ECMAScript module output, or a CommonJS emit that renames `require` or `define` or keeps
 /// only the first of several `export =`.
 pub(super) fn refusal(parsed: &ParsedFile, semantic: &Semantic, transpile: &Transpile) -> Option<&'static str> {
     if transpile.legacy_decorators && has_decorator(parsed) {
-        return Some("a decorator under experimentalDecorators or emitDecoratorMetadata, which can keep type imports");
+        return Some("a decorator under compiler settings whose output the engine does not follow");
+    }
+    if transpile.lowered && has_call_in_decorator(parsed) {
+        return Some("a decorator that loads a module, which the compiler moves behind its class");
     }
     if redeclares_import(parsed, semantic) {
         return Some("an import binding declared again, which the compiler emits around");

@@ -192,8 +192,16 @@ describe('transpileProfile', () => {
     transpileProfile({ tsConfig: { options: { module: 99, ...options } } });
 
   it('tells the engine when a decorator can change what a file imports', () => {
-    expect(profile({ experimentalDecorators: true })).toBe('mts-fields,legacy-decorators');
+    expect(profile({ experimentalDecorators: true })).toBe('mts-fields,lowered');
     expect(profile({ emitDecoratorMetadata: true })).toBe('mts-fields,legacy-decorators');
+    const emitting = { experimentalDecorators: true, emitDecoratorMetadata: true };
+    expect(profile(emitting)).toBe('mts-fields,lowered,metadata');
+    expect(profile({ ...emitting, strict: true })).toBe('mts-fields,lowered,metadata,strict-nulls');
+    expect(profile({ ...emitting, strictNullChecks: false })).toBe(
+      'mts-fields,lowered,metadata,loose-nulls',
+    );
+    expect(profile({ ...emitting, target: 99 })).toBe('fields,lowered,metadata');
+    expect(profile({ ...emitting, importHelpers: true })).toBeUndefined();
     expect(profile({ experimentalDecorators: false })).toBe('mts-fields');
     expect(profile({ experimentalDecorators: true, preserveValueImports: true })).toBeUndefined();
   });
