@@ -1,4 +1,6 @@
 const GUIDE_LINK = /^[ \t]*guide: ['"](?:docs|spec)\/[\w./-]+\.md['"],?$/gmu;
+const GUIDE_READER = /from '[\w./-]*\/reference\/build\/guide-pages\.mts'/u;
+const GUIDE_PAGE = /^(?:docs|spec)\/.*\.md$/u;
 const STRING_LITERAL = /'([^'\\\n]*)'|"([^"\\\n]*)"|`([^`\\$\n]*)`/gu;
 const ARGUMENT_GAP = /^\s*,\s*$/u;
 const PLAUSIBLE_PATH = /^[\w@.\-/]+$/u;
@@ -39,4 +41,10 @@ function plausibleJoins(run: readonly string[]): string[] {
 export function pathLiterals(file: string, text: string): string[] {
   const source = file === 'shared/reference/pages.mts' ? text.replace(GUIDE_LINK, '') : text;
   return [...new Set(literalRuns(source).flatMap(plausibleJoins))];
+}
+
+export function guidePagesRead(file: string, text: string, files: readonly string[]): string[] {
+  return file.endsWith('.test.mts') && GUIDE_READER.test(text)
+    ? files.filter((candidate) => GUIDE_PAGE.test(candidate))
+    : [];
 }

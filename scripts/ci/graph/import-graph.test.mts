@@ -10,6 +10,7 @@ import {
   buildGraph,
   dynamicImports,
   importSpecifiers,
+  guidePagesRead,
   pathLiterals,
   reExportSpecifiers,
 } from './import-graph.mts';
@@ -131,6 +132,14 @@ describe('pathLiterals', () => {
     const source = links + "\nread('docs/example.md');";
     expect(pathLiterals('shared/reference/pages.mts', source)).toEqual(['docs/example.md']);
     expect(pathLiterals('reader.mts', links)).toEqual(['docs/example.md', 'spec/checks.md']);
+  });
+
+  it('gives a test that imports the guide reader every guide page', () => {
+    const reader = "import { guidePages } from '../shared/reference/build/guide-pages.mts';";
+    const files = ['docs/java-preset/a.md', 'spec/checks.md', 'README.md', 'core/a.mts'];
+    expect(guidePagesRead('core/a.test.mts', reader, files)).toEqual(files.slice(0, 2));
+    expect(guidePagesRead('core/a.mts', reader, files)).toEqual([]);
+    expect(guidePagesRead('core/a.test.mts', '', files)).toEqual([]);
   });
 
   it('joins adjacent literal arguments and keeps each literal and each prefix', () => {

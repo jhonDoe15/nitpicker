@@ -3,6 +3,7 @@ import {
   LOADED_GLOB,
   OPAQUE_IMPORT,
   literalCandidates,
+  guidePagesRead,
   pathLiterals,
 } from '../graph/import-graph.mts';
 import { matchesPaths } from '../graph/paths.mts';
@@ -52,10 +53,12 @@ function chain(model: Model, link: Link): string {
 }
 
 function literalReaders(model: Model, deleted: string): string[] {
-  return scannedFiles(model.repoFiles).filter((file) =>
-    pathLiterals(file, model.read(file)).some((literal) =>
-      literalCandidates(file, literal).includes(deleted),
-    ),
+  return scannedFiles(model.repoFiles).filter(
+    (file) =>
+      guidePagesRead(file, model.read(file), [deleted]).length > 0 ||
+      pathLiterals(file, model.read(file)).some((literal) =>
+        literalCandidates(file, literal).includes(deleted),
+      ),
   );
 }
 

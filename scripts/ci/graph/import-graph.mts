@@ -1,8 +1,8 @@
 import path from 'node:path';
-import { pathLiterals } from './path-literals.mts';
+import { guidePagesRead, pathLiterals } from './path-literals.mts';
 import { matchesPaths } from './paths.mts';
 
-export { pathLiterals };
+export { guidePagesRead, pathLiterals };
 
 export const CODE_FILE = /\.(?:mts|mjs|cts|cjs|ts|js)$/u;
 
@@ -242,6 +242,7 @@ function fileTargets(file: string, scan: Scan): Set<string> {
       path.posix.normalize(path.posix.join(dir, specifier)),
     ),
     ...computedTargets(file, text, scan),
+    ...guidePagesRead(file, text, scan.files),
     ...pathLiterals(file, text).flatMap((literal) => literalTargets(file, literal, scan.universe)),
   ]);
   targets.delete(file);
