@@ -7,6 +7,8 @@
 mod graph;
 mod linked;
 mod members;
+#[cfg(test)]
+mod tests;
 
 use crate::cli::args::{self, Args};
 use crate::engine::source::read_text;
