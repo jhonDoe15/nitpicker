@@ -281,7 +281,10 @@ pub fn answer(args: &[String], kept: &mut Option<Kept>) -> Answer {
         Err(error) => return Answer::failed(serve::TYPES_UNAVAILABLE, format!("types unavailable: {error}")),
     };
     let result = checked(&mut server, &call);
-    if server.close().is_ok() && server.channel.is_usable() && result.is_ok() {
+    if result.is_err() {
+        server.channel.mark_broken();
+    }
+    if server.close().is_ok() && server.channel.is_usable() {
         *kept = Some(Kept::new(&call.compiler, version, server));
     }
     match result {

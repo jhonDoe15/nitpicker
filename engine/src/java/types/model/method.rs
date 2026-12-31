@@ -117,6 +117,8 @@ pub struct Detail {
     /// The positions of the type parameters of the method that carry `@ImmutableTypeParameter`; from a source file,
     /// any annotation of that simple name.
     pub immutable_type_parameters: Vec<u8>,
+    /// A type parameter has a bound that names another type variable, which the erased bound no longer tells.
+    pub linked_bounds: bool,
     /// From a class file: a nullness type annotation on a type parameter of the method, a bound of one, the result
     /// or a parameter type. javac reads those only from JDK 22 on.
     pub nullness_marks: bool,
