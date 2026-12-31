@@ -9,7 +9,7 @@ use rustc_hash::FxHashMap;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
-/// Fills `names` with the name of every class written in the file, by node.
+/// Fills `names` with the name of every class written in the file, by node, and `spans` with where each is written.
 pub fn number(
     file: &SourceFile,
     package: &str,

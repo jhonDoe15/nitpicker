@@ -8,6 +8,7 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use std::cell::{Cell, RefCell};
 use tree_sitter::Node;
 
+mod declared;
 mod members;
 
 const INCOMPATIBLE: &str = "com.google.errorprone.annotations.IncompatibleModifiers";
@@ -75,16 +76,6 @@ impl FileScope {
         let package = scope.package.clone();
         crate::java::javac::classes::number(file, &package, &mut scope.names, &mut scope.spans);
         scope
-    }
-
-    /// The node under `root`, the tree this scope was read from, that declares the class `name`.
-    pub fn declaration_of<'t>(&self, root: Node<'t>, name: &str) -> Option<Node<'t>> {
-        let (start, end) = *self.spans.get(name)?;
-        let mut node = root.descendant_for_byte_range(start, end)?;
-        while self.names.get(&node.id()).is_none_or(|known| known != name) {
-            node = node.parent()?;
-        }
-        Some(node)
     }
 
     /// The packages of `import module` come after the `*` imports, which shadow them.

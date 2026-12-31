@@ -25,20 +25,8 @@ pub fn is_member_class(class: &str) -> bool {
 }
 
 pub fn class_node<'t>(context: &Context<'t>, class: &str) -> Option<Node<'t>> {
-    let id = context
-        .resolver
-        .scope
-        .names
-        .iter()
-        .find(|(_, name)| name.as_str() == class)
-        .map(|(id, _)| *id)?;
-    let mut found = None;
-    crate::engine::source::walk(context.file.tree.root_node(), |node| {
-        if found.is_none() && node.id() == id {
-            found = Some(node);
-        }
-    });
-    found
+    let root = context.file.tree.root_node();
+    context.resolver.scope.declaration_of(root, class)
 }
 
 fn static_context(node: Node) -> bool {

@@ -40,7 +40,8 @@ fn fix_for(context: &Context, locked: Node) -> Fix {
         while let Some(holder) = parent(lock).filter(|holder| holder.kind() == "parenthesized_expression") {
             lock = holder;
         }
-        if parent(lock).is_some_and(|holder| holder.kind() == "synchronized_statement")
+        if parent(lock)
+            .is_some_and(|holder| holder.kind() == "synchronized_statement" && holder.named_child(0) == Some(lock))
             && field_of(context, used)
                 .is_some_and(|(other, found)| other.name == declaring.name && found.name == field.name)
         {
