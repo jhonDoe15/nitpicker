@@ -332,6 +332,14 @@ pub fn decide(conditions: &[Term], query: &Term, options: Options) -> Verdict {
     decided(conditions, query, options).unwrap_or(Verdict::Open)
 }
 
+/// Whether the query holds wherever the conditions do. It works out no values for a query that does not.
+pub fn proves(conditions: &[Term], query: &Term, options: Options) -> bool {
+    let work = Work::new(WORK_LIMIT);
+    let outcome = question(conditions, query, options, &work)
+        .and_then(|(encoding, facts, asked)| satisfiable(&encoding, &facts, &asked, false, &work));
+    matches!(outcome, Ok((Outcome::Unsatisfiable, _)))
+}
+
 fn explained(conditions: &[Term], query: &Term, options: Options) -> Result<Counterexample, Refusal> {
     let work = Work::new(WORK_LIMIT);
     let (encoding, facts, asked) = question(conditions, query, options, &work)?;
