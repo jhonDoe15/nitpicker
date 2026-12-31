@@ -2,9 +2,10 @@
 use super::{COMMAND, Source};
 use crate::conditions::{self, Rule};
 use crate::engine::guard;
+use crate::near::report::{self, Read};
 use crate::near::text::{json_text, lone_unit, mapped_surrogates, split_reserved};
 use crate::near::units::{TreeNode, Unit};
-use crate::near::{report, search, tree};
+use crate::near::{search, tree};
 use crate::project::exceptions::Exceptions;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -24,12 +25,6 @@ struct Given<'g> {
     is_final: bool,
     #[serde(borrow)]
     tree: &'g RawValue,
-}
-
-/// A function with its tree as each group of rules reads it.
-pub struct Function {
-    pair: report::Read,
-    tree: conditions::Tree,
 }
 
 /// A file whose functions could not be read.
@@ -58,55 +53,48 @@ fn split_texts(node: &mut TreeNode) {
     node.children.iter_mut().for_each(split_texts);
 }
 
-fn from_unit(unit: Unit) -> Function {
-    Function {
-        tree: conditions::tree_of(&unit.tree),
-        pair: report::Read {
-            tree: tree::from_unit(&unit.tree),
-            file: split_reserved(&unit.file).into_owned(),
-            name: split_reserved(&unit.name).into_owned(),
-            start: unit.start.map(i64::from).unwrap_or_default(),
-            end: unit.end.map(i64::from).unwrap_or_default(),
-            tokens: i64::try_from(unit.tokens).unwrap_or(i64::MAX),
-            is_final: unit.is_final,
-            is_test: false,
-        },
+fn from_unit(unit: Unit) -> Read {
+    Read {
+        tree: tree::from_unit(&unit.tree),
+        file: split_reserved(&unit.file).into_owned(),
+        name: split_reserved(&unit.name).into_owned(),
+        start: unit.start.map(i64::from).unwrap_or_default(),
+        end: unit.end.map(i64::from).unwrap_or_default(),
+        tokens: i64::try_from(unit.tokens).unwrap_or(i64::MAX),
+        is_final: unit.is_final,
+        is_test: false,
     }
 }
 
 /// The function of its JSON, in which half surrogate pairs may stand alone.
-fn from_given(json: &str, file: &str) -> Result<Function, serde_json::Error> {
+fn from_given(json: &str, file: &str) -> Result<Read, serde_json::Error> {
     let json = mapped_surrogates(json);
     let given: Given = serde_json::from_str(&json)?;
-    let tree = given.tree.get();
-    Ok(Function {
-        tree: conditions::read_tree(tree)?,
-        pair: report::Read {
-            tree: search::read_tree(tree)?,
-            file: split_reserved(file).into_owned(),
-            name: given.name,
-            start: given.start,
-            end: given.end,
-            tokens: given.tokens,
-            is_final: given.is_final,
-            is_test: false,
-        },
+    Ok(Read {
+        tree: search::read_tree(given.tree.get())?,
+        file: split_reserved(file).into_owned(),
+        name: given.name,
+        start: given.start,
+        end: given.end,
+        tokens: given.tokens,
+        is_final: given.is_final,
+        is_test: false,
     })
 }
 
 /// The functions of a file that the caller has read.
-pub fn given(functions: &[&RawValue], file: &str) -> Result<Vec<Function>, String> {
+pub fn given(functions: &[&RawValue], file: &str) -> Result<Vec<Read>, String> {
     let read = || {
         functions
             .iter()
             .map(|function| from_given(function.get(), file))
             .collect()
     };
-    let read: Result<Vec<Function>, serde_json::Error> = guard::file(COMMAND, file, read)?;
+    let read: Result<Vec<Read>, serde_json::Error> = guard::file(COMMAND, file, read)?;
     read.map_err(|problem| problem.to_string())
 }
 
-fn parsed(source: &Source) -> Result<Vec<Function>, String> {
+fn parsed(source: &Source) -> Result<Vec<Read>, String> {
     if source.display.ends_with(".kt") {
         return Err("a Kotlin file comes without its functions".to_string());
     }
@@ -121,7 +109,7 @@ fn parsed(source: &Source) -> Result<Vec<Function>, String> {
     guard::file(COMMAND, &source.display, read)?
 }
 
-fn near_duplicates(pairs: Vec<report::Read>, excepted: &HashSet<String>) -> Vec<String> {
+fn near_duplicates(pairs: Vec<Read>, excepted: &HashSet<String>) -> Vec<String> {
     let lines = report::report_of(pairs, excepted);
     lines
         .iter()
@@ -159,8 +147,18 @@ fn guarded(lines: &mut Vec<String>, check: impl FnOnce() -> Vec<String>) -> Opti
 
 /// Checks the functions of the files, in the order of the files. Copies among `test_code` are left out.
 pub fn checked(files: Vec<Source>, test_code: &[String], exceptions: &Exceptions) -> Checked {
+    checked_after(near_duplicates, files, test_code, exceptions)
+}
+
+/// `checked`, with the search that reads the functions before the condition rules take their trees apart.
+pub fn checked_after(
+    search: impl FnOnce(Vec<Read>, &HashSet<String>) -> Vec<String>,
+    files: Vec<Source>,
+    test_code: &[String],
+    exceptions: &Exceptions,
+) -> Checked {
     let test_code: HashSet<&str> = test_code.iter().map(String::as_str).collect();
-    let read: Vec<(String, Result<Vec<Function>, String>)> = files
+    let read: Vec<(String, Result<Vec<Read>, String>)> = files
         .into_par_iter()
         .map(|mut source| {
             let functions = source.functions.take().unwrap_or_else(|| parsed(&source));
@@ -168,29 +166,31 @@ pub fn checked(files: Vec<Source>, test_code: &[String], exceptions: &Exceptions
         })
         .collect();
     let mut checked = Checked::default();
-    let (mut pairs, mut units, mut excepted) = (Vec::new(), Vec::new(), HashSet::new());
-    for (file, functions) in read {
-        let functions = match functions {
-            Ok(functions) => functions,
+    let (mut functions, mut rules, mut excepted) = (Vec::new(), Vec::new(), HashSet::new());
+    for (file, read) in read {
+        let read = match read {
+            Ok(read) => read,
             Err(reason) => {
                 checked.unread.push(Unread { file, reason });
                 continue;
             }
         };
         let is_asked = |rule: &Rule| !exceptions.excepts(rule.id(), &[&file]);
-        let rules: Vec<Rule> = Rule::ALL.into_iter().filter(is_asked).collect();
+        let asked: Vec<Rule> = Rule::ALL.into_iter().filter(is_asked).collect();
         if exceptions.excepts(NEAR_DUPLICATE, &[&file]) {
             excepted.insert(split_reserved(&file).into_owned());
         }
         let is_test = test_code.contains(&*file);
-        for Function { pair, tree } in functions {
-            units.push(conditions::Unit::of(&pair, rules.clone(), tree));
-            pairs.push(report::Read { is_test, ..pair });
-        }
+        rules.extend(read.iter().map(|_| asked.clone()));
+        functions.extend(read.into_iter().map(|function| Read { is_test, ..function }));
     }
-    checked.functions = units.len();
+    checked.functions = functions.len();
+    let compared = functions.clone();
+    checked.near_duplicate_failure = guarded(&mut checked.lines, || search(compared, &excepted));
+    let units = functions.into_par_iter().zip(rules);
+    let units: Vec<conditions::Unit> = units
+        .map(|(function, rules)| conditions::Unit::of(function, rules))
+        .collect();
     checked.condition_failure = guarded(&mut checked.lines, || condition_lines(&units));
-    drop(units);
-    checked.near_duplicate_failure = guarded(&mut checked.lines, || near_duplicates(pairs, &excepted));
     checked
 }

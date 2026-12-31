@@ -23,7 +23,7 @@ fn with_value(mut node: Node, value: &str) -> Node {
 }
 
 fn is_boolean_literal(node: Option<&Tree>, value: &str) -> bool {
-    node.is_some_and(|node| node.is("literal") && node.literal.as_deref() == Some("boolean") && node.value_is(value))
+    node.is_some_and(|node| node.is("literal") && node.literal == Some("boolean") && node.value_is(value))
 }
 
 pub fn negated(node: &Tree) -> Tree {
@@ -67,9 +67,9 @@ fn returned_value(body: &Tree) -> Option<Tree> {
     only.children.first().cloned()
 }
 
-fn named(binding: &str, value: &str) -> Tree {
+fn named(binding: &'static str, value: &str) -> Tree {
     let mut node = with_value(make("name", Vec::new()), value);
-    node.binding = Some(binding.into());
+    node.binding = Some(binding);
     node.text = Some(value.into());
     Arc::new(node)
 }
@@ -174,7 +174,7 @@ pub fn library_match(node: &Tree) -> Option<Tree> {
     }
     let callee = node.children.first();
     let rest = &node.children[node.children.len().min(1)..];
-    let free = callee.filter(|callee| callee.is("name") && callee.binding.as_deref() == Some("free"));
+    let free = callee.filter(|callee| callee.is("name") && callee.binding == Some("free"));
     let builtin = free.and_then(|callee| callee.value.as_deref()).and_then(match_kind);
     if let Some(builtin) = builtin
         && rest.len() == 1
@@ -201,7 +201,7 @@ pub fn as_reference(node: &Tree) -> Option<Tree> {
     let owner = callee.children.first()?;
     let is_static = callee.is("member")
         && owner.is("name")
-        && owner.binding.as_deref() == Some("free")
+        && owner.binding == Some("free")
         && argument.is_bound()
         && argument.value == name.value;
     let owner_name = owner.text.as_deref().or(owner.value.as_deref()).unwrap_or("undefined");

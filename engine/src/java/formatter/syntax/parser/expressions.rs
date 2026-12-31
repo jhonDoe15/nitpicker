@@ -147,7 +147,6 @@ impl<'t> Parser<'_, 't> {
                 self.expect(")")?;
                 return Some(self.node(start, NodeKind::Parenthesized(inner)));
             }
-            Kind::Sign if text == "@" => return self.typed_primary(),
             Kind::Word => {}
             _ => return None,
         }

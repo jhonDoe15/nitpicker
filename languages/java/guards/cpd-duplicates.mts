@@ -1,14 +1,16 @@
 import type { GuardModule } from '../builds/paths/module-path.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { keepFirstPerPair, pairIndex } from '../../../shared/clone-pairs/pair-index.mts';
+import { firstPerPair, pairIndex } from '../../../shared/clone-pairs/pair-index.mts';
 import { evaluateDuplicates } from '../../../shared/rules/duplicates.mts';
+import { projectFile } from '../../../shared/ingest/report-records.mts';
 import {
-  projectFile,
-  childrenNamed,
-  parseXml,
-  type XmlElement,
-} from '../../../shared/ingest/report-records.mts';
+  byFile,
+  readCpdXml,
+  type CpdDuplication,
+  type CpdRange as Side,
+  type CpdXml,
+} from './cpd/xml/cpd-xml.mts';
 import type { DuplicateClone } from '../../../core/tooling/jscpd/duplicate-scan.mts';
 import { fieldOf, numberOr, textOf } from '../../../shared/values/readers.mts';
 import { javaCloneNoise } from './clones/java-clones.mts';
@@ -21,16 +23,9 @@ import {
   skippedPaths,
   type CpdFinding,
 } from './cpd/cpd-report.mts';
-import { memoized } from '../../../shared/values/caching/memoized.mts';
+import { memoized, once } from '../../../shared/values/caching/memoized.mts';
 import { liesUnderRoot } from '../builds/paths/module-path.mts';
 
-type Side = {
-  readonly file: string;
-  readonly line: number;
-  readonly endLine: number;
-  readonly column?: number;
-  readonly endColumn?: number;
-};
 type Clone = {
   readonly first: Side;
   readonly second: Side;
@@ -62,18 +57,6 @@ function fileNamer(projectRoot: string): FileNamer {
     const relative = path.isAbsolute(reported) ? path.relative(projectRoot, reported) : reported;
     return relative.split(path.sep).join('/').replaceAll('\\', '/');
   });
-}
-
-function fileRange(element: XmlElement, nameOf: FileNamer): Side {
-  return {
-    file: nameOf(textOf(element.attrs['path'])),
-    line: Number(element.attrs['line']),
-    endLine: Number(element.attrs['endline']),
-    ...(element.attrs['column'] === undefined ? {} : { column: Number(element.attrs['column']) }),
-    ...(element.attrs['endcolumn'] === undefined
-      ? {}
-      : { endColumn: Number(element.attrs['endcolumn']) }),
-  };
 }
 
 type LineReader = (file: string) => readonly string[];
@@ -110,43 +93,30 @@ export function tokenShape(text: string): string {
     .replace(/\s+/g, '');
 }
 
-function byFile(left: Pick<Side, 'file'>, right: Pick<Side, 'file'>): number {
-  return left.file.localeCompare(right.file);
-}
-
-function rangesOf(duplication: XmlElement, nameOf: FileNamer): Side[] {
-  return childrenNamed(duplication, 'file')
-    .map((element) => fileRange(element, nameOf))
-    .sort(byFile);
+function duplicatedText(first: Side, { lines, tokens }: CpdDuplication, readLines: LineReader) {
+  const text = linesOf(readLines, first);
+  return { fragment: text.join('\n'), shape: tokenShape(clonedText(text, first)), lines, tokens };
 }
 
 function pairsOf([first, ...others]: readonly Side[]): CoveredRanges[] {
   return first === undefined ? [] : others.map((second) => ({ first, second }));
 }
 
-function clonesOf(duplication: XmlElement, nameOf: FileNamer, readLines: LineReader): Clone[] {
-  const pairs = pairsOf(rangesOf(duplication, nameOf));
-  const [pair] = pairs;
-  if (pair === undefined) {
-    return [];
-  }
-  const { first } = pair;
-  const text = linesOf(readLines, first);
-  const shared = {
-    fragment: text.join('\n'),
-    shape: tokenShape(clonedText(text, first)),
-    lines: Number(duplication.attrs['lines']),
-    tokens: Number(duplication.attrs['tokens']),
-  };
-  return pairs.map((sides) => ({ ...sides, ...shared }));
-}
-
-export function cpdClones(report: XmlElement, projectRoot: string): Clone[] {
-  const nameOf = fileNamer(projectRoot);
+export function cpdClones(
+  report: CpdXml,
+  projectRoot: string,
+  isKept: (pair: CoveredRanges) => boolean = () => true,
+): Clone[] {
   const readLines = lineReader(projectRoot);
-  return childrenNamed(report, 'duplication').flatMap((duplication) =>
-    clonesOf(duplication, nameOf, readLines),
-  );
+  return report.duplications.flatMap((duplication) => {
+    const pairs = pairsOf(duplication.ranges).filter(isKept);
+    const [pair] = pairs;
+    if (pair === undefined) {
+      return [];
+    }
+    const shared = duplicatedText(pair.first, duplication, readLines);
+    return pairs.map((sides) => ({ ...sides, ...shared }));
+  });
 }
 
 function byPairAndShape(left: Clone, right: Clone): number {
@@ -177,13 +147,9 @@ function isBoilerplate(fragment: string): boolean {
   return fragment !== '' && (isAccessorOnly(fragment) || isDataTable(fragment));
 }
 
-export function distinctClones<Item extends Pick<Clone, 'first' | 'second'>>(
-  clones: readonly Item[],
-): Item[] {
-  return keepFirstPerPair(
-    clones.filter((clone) => !overlaps(clone.first, clone.second)),
-    sameClone,
-  );
+export function distinctPairs(): (pair: CoveredRanges) => boolean {
+  const isFirst = firstPerPair(sameClone);
+  return (pair) => !overlaps(pair.first, pair.second) && isFirst(pair);
 }
 
 function jscpdRange(side: unknown, lines: unknown): Range {
@@ -191,20 +157,19 @@ function jscpdRange(side: unknown, lines: unknown): Range {
   return { file: textOf(fieldOf(side, 'file')), line, endLine: line + numberOr(lines, 1) - 1 };
 }
 
-function cloneList(report: XmlElement, projectRoot: string): Clone[] {
+function cloneList(report: CpdXml, projectRoot: string): Clone[] {
   const isNoise = javaCloneNoise(projectRoot);
   const isBoilerplateText = memoized(isBoilerplate);
-  return distinctClones(cpdClones(report, projectRoot)).filter(
+  return cpdClones(report, projectRoot, distinctPairs()).filter(
     (clone) => !(isBoilerplateText(clone.fragment) || isNoise(clone)),
   );
 }
 
 function readCpdRanges(reportRoot: string, projectRoot: string): CoveredRanges[] {
   const read = readCpdReport(reportRoot);
-  const nameOf = fileNamer(projectRoot);
   return read.kind === 'report'
-    ? childrenNamed(parseXml(read.xml), 'duplication').flatMap((duplication) =>
-        pairsOf(rangesOf(duplication, nameOf)),
+    ? readCpdXml(read.xml, fileNamer(projectRoot)).duplications.flatMap(({ ranges }) =>
+        pairsOf(ranges),
       )
     : [];
 }
@@ -213,24 +178,32 @@ export function coveredByCpd(
   modules: readonly { readonly reportRoot: string }[],
   projectRoot: string,
 ): (clone: DuplicateClone) => boolean {
-  const cpdRangesOf = pairIndex(
-    modules.flatMap((module) => readCpdRanges(module.reportRoot, projectRoot)),
+  const indexed = once(() =>
+    pairIndex(modules.flatMap((module) => readCpdRanges(module.reportRoot, projectRoot))),
   );
   return (clone) => {
     const range = {
       first: jscpdRange(clone['first'], clone['lines']),
       second: jscpdRange(clone['second'], clone['lines']),
     };
-    return cpdRangesOf(range).some((other) => sameClone(range, other));
+    return indexed()(range).some((other) => sameClone(range, other));
   };
 }
 
-function withTestAdvice(finding: Reportable, testFiles: (file: string) => boolean): Reportable {
+function testAdvised(finding: Reportable, testFiles: (file: string) => boolean): string {
   const clone = /^This code repeats (\S+?)(?::\d+)?(?: \(\d+ lines\))?\./.exec(finding.message);
   const inTests = testFiles(finding.path) && clone !== null && testFiles(textOf(clone[1]));
   return inTests
-    ? { ...finding, message: finding.message.replace(/ Keep one copy.*$/, ` ${TEST_ADVICE}`) }
-    : finding;
+    ? finding.message.replace(/ Keep one copy.*$/, ` ${TEST_ADVICE}`)
+    : finding.message;
+}
+
+function asCpdFinding(finding: Reportable, testFiles: (file: string) => boolean): Reportable {
+  return {
+    ...finding,
+    message: testAdvised(finding, testFiles),
+    identity: `${CPD_IDENTITY_PREFIX}${finding.identity}`,
+  };
 }
 
 export function readCpdFindings(
@@ -244,7 +217,7 @@ export function readCpdFindings(
   if (read.kind === 'failed') {
     return [cpdNotRun(read.reason, [...(sourceRoots ?? []), ...testRoots], module)];
   }
-  const report = parseXml(read.xml);
+  const report = readCpdXml(read.xml, fileNamer(projectRoot));
   const clones = cloneList(report, projectRoot);
   function inTests(file: string): boolean {
     return testRoots.some((root) => liesUnderRoot(root, file));
@@ -254,10 +227,6 @@ export function readCpdFindings(
     .sort((left, right) => byPairAndShape(left, right));
   const findings = evaluateDuplicates(shaped, DUPLICATES_TOOL)
     .filter((finding) => finding.classification === 'enforceable')
-    .map((finding) => withTestAdvice(finding, inTests))
-    .map((finding) => ({
-      ...finding,
-      identity: `${CPD_IDENTITY_PREFIX}${finding.identity}`,
-    }));
-  return [...skippedPaths(reportRoot, { projectRoot, report }), ...findings];
+    .map((finding) => asCpdFinding(finding, inTests));
+  return [...skippedPaths(reportRoot, { projectRoot, errors: report.errors }), ...findings];
 }

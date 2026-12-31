@@ -1,5 +1,5 @@
 //! The rules over small projects.
-use super::functions::{self, checked};
+use super::functions::{self, checked, checked_after};
 use super::{Request, Source, answer};
 use crate::project::exceptions::Exceptions;
 use serde_json::json;
@@ -215,6 +215,10 @@ fn a_tree_kept_in_memory_gives_the_findings_of_the_same_tree_in_json() {
     let by_caller = checked(vec![read_by_caller("A.java", &written)], &[], &Exceptions::default());
     let found = lines_of(&[("A.java", source)], &[], &json!([]));
     assert_eq!(found, by_caller.lines);
+    assert!(
+        !found.iter().any(|line| line.contains("A.c()")),
+        "a volatile field: {found:?}"
+    );
     for rule in ["decided-condition", "duplicate-branch", "integer-slip", "result-slip"] {
         assert!(found.iter().any(|line| line.contains(rule)), "{rule} in {found:?}");
     }
@@ -244,4 +248,40 @@ fn functions_that_are_no_functions_are_unread_and_so_is_a_kotlin_file_without_an
     assert_eq!(unread, ["b.kt", "a.kt"]);
     assert_eq!(found.unread[0].reason, "a Kotlin file comes without its functions");
     assert_eq!(found.functions, 0);
+}
+
+const DECIDED: &str = "boolean b(int n) { if (n > 5) { return true; } if (n > 7) { return false; } return true; }";
+
+#[test]
+fn copies_and_conditions_are_found_in_one_call_and_the_conditions_still_know_their_function() {
+    let copies = copies("price > 1");
+    let second = copies[1]
+        .1
+        .replace("class Second {", &format!("class Second {{ {DECIDED}"));
+    let found = lines_of(&[(copies[0].0, &copies[0].1), (copies[1].0, &second)], &[], &json!([]));
+    let heads: Vec<&str> = found.iter().filter_map(|line| line.get(..16)).collect();
+    assert_eq!(
+        heads,
+        ["{\"nearDuplicate\"", "{\"function\":1,\"f", "{\"condition\":{\"r"]
+    );
+    assert!(found[1].contains("\"name\":\"Second.b(int)\""), "{}", found[1]);
+}
+
+#[test]
+fn the_conditions_are_checked_after_a_search_that_failed_with_the_trees_in_hand() {
+    let source = format!("class A {{ {DECIDED} }}");
+    let files = sources(&[("A.java", source.as_str())]);
+    let found = checked_after(
+        |read, _| panic!("{} functions", read.len()),
+        files,
+        &[],
+        &Exceptions::default(),
+    );
+    assert!(
+        found
+            .near_duplicate_failure
+            .is_some_and(|reason| reason.contains("1 functions"))
+    );
+    assert_eq!(found.condition_failure, None);
+    assert_eq!(found.lines.len(), 2);
 }

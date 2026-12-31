@@ -1,0 +1,43 @@
+package reads;
+class U { static int f; static synchronized void sy() { }
+ static O x0; static O y0; static java.util.Map<O,O> m0; static O m0(O p, Object q) { O k=x0!=null?x0:in();x0=k;return k; } // O k=X!=null?X:in();X=k;return k;
+ static O x1; static O y1; static java.util.Map<O,O> m1; static O m1(O p, Object q) { O k=x1!=null?p:in();x1=k;return k; } // O k=X!=null?p:in();X=k;return k;
+ static O x2; static O y2; static java.util.Map<O,O> m2; static O m2(O p, Object q) { O k=x2!=null?p:new O();x2=k;return k; } // O k=X!=null?p:new O();X=k;return k;
+ static O x3; static O y3; static java.util.Map<O,O> m3; static O m3(O p, Object q) { x3=x3!=null?x3:in();return p; } // X=X!=null?X:in();return p;
+ static O x4; static O y4; static java.util.Map<O,O> m4; static O m4(O p, Object q) { x4=x4!=null?p:in();return p; } // X=X!=null?p:in();return p;
+ static O x5; static O y5; static java.util.Map<O,O> m5; static O m5(O p, Object q) { O k;if(x5!=null){k=x5;}else{k=in();}x5=k;return k; } // O k;if(X!=null){k=X;}else{k=in();}X=k;return k;
+ static O x6; static O y6; static java.util.Map<O,O> m6; static O m6(O p, Object q) { O k;if(x6!=null){k=p;}else{k=in();}x6=k;return k; } // O k;if(X!=null){k=p;}else{k=in();}X=k;return k;
+ static O x7; static O y7; static java.util.Map<O,O> m7; static O m7(O p, Object q) { if(x7!=null){f=1;}else{x7=in();}return p; } // if(X!=null){f=1;}else{X=in();}return p;
+ static O x8; static O y8; static java.util.Map<O,O> m8; static O m8(O p, Object q) { if(x8!=null){f=1;}else{x8=new O();}return x8; } // if(X!=null){f=1;}else{X=new O();}return X;
+ static O x9; static O y9; static java.util.Map<O,O> m9; static O m9(O p, Object q) { if(x9!=null){f=1;}else{x9=new O();}return p; } // if(X!=null){f=1;}else{X=new O();}return p;
+ static O x10; static O y10; static java.util.Map<O,O> m10; static O m10(O p, Object q) { if(x10!=null)return x10;x10=new O();return x10; } // if(X!=null)return X;X=new O();return X;
+ static O x11; static O y11; static java.util.Map<O,O> m11; static O m11(O p, Object q) { if(x11!=null)return p;x11=new O();return x11; } // if(X!=null)return p;X=new O();return X;
+ static O x12; static O y12; static java.util.Map<O,O> m12; static O m12(O p, Object q) { if(x12!=null)return x12;x12=new O();return p; } // if(X!=null)return X;X=new O();return p;
+ static O x13; static O y13; static java.util.Map<O,O> m13; static O m13(O p, Object q) { if(x13!=null)return x13;x13=new O();x13.k=2;return x13; } // if(X!=null)return X;X=new O();X.k=2;return X;
+ static O x14; static O y14; static java.util.Map<O,O> m14; static O m14(O p, Object q) { if(x14!=null)return x14;x14=new O();x14.k=2;return p; } // if(X!=null)return X;X=new O();X.k=2;return p;
+ static O x15; static O y15; static java.util.Map<O,O> m15; static O m15(O p, Object q) { if(x15!=null)return p;x15=new O();x15.k=2;return p; } // if(X!=null)return p;X=new O();X.k=2;return p;
+ static O x16; static O y16; static java.util.Map<O,O> m16; static O m16(O p, Object q) { if(x16!=null)return p;x16=new O();x16.touch();return x16; } // if(X!=null)return p;X=new O();X.touch();return X;
+ static O x17; static O y17; static java.util.Map<O,O> m17; static O m17(O p, Object q) { if(x17!=null)return x17;x17=in();return x17; } // if(X!=null)return X;X=in();return X;
+ static O x18; static O y18; static java.util.Map<O,O> m18; static O m18(O p, Object q) { if(x18!=null)return p;x18=in();return x18; } // if(X!=null)return p;X=in();return X;
+ static O x19; static O y19; static java.util.Map<O,O> m19; static O m19(O p, Object q) { if(x19!=null)return x19;O k=new O();x19=k;return k; } // if(X!=null)return X;O k=new O();X=k;return k;
+ static O x20; static O y20; static java.util.Map<O,O> m20; static O m20(O p, Object q) { if(x20!=null)return x20;O k=new O();x20=k;return x20; } // if(X!=null)return X;O k=new O();X=k;return X;
+ static O x21; static O y21; static java.util.Map<O,O> m21; static O m21(O p, Object q) { if(x21!=null)return x21;O k=new O();k.k=3;x21=k;return x21; } // if(X!=null)return X;O k=new O();k.k=3;X=k;return X;
+ static O x22; static O y22; static java.util.Map<O,O> m22; static O m22(O p, Object q) { if(x22!=null){return x22;}else{x22=new O();return x22;} } // if(X!=null){return X;}else{X=new O();return X;}
+ static O x23; static O y23; static java.util.Map<O,O> m23; static O m23(O p, Object q) { if(x23!=null){return x23;}else{x23=new O();}return x23; } // if(X!=null){return X;}else{X=new O();}return X;
+ static O x24; static O y24; static java.util.Map<O,O> m24; static O m24(O p, Object q) { if(x24!=null){return p;}else{x24=new O();}return x24; } // if(X!=null){return p;}else{X=new O();}return X;
+ static O x25; static O y25; static java.util.Map<O,O> m25; static O m25(O p, Object q) { if(x25!=null)return x25;x25=new O();f=x25.k;return p; } // if(X!=null)return X;X=new O();f=X.k;return p;
+ static O x26; static O y26; static java.util.Map<O,O> m26; static O m26(O p, Object q) { if(x26!=null)return x26;x26=new O();f=x26.k;return x26; } // if(X!=null)return X;X=new O();f=X.k;return X;
+ static O x27; static O y27; static java.util.Map<O,O> m27; static O m27(O p, Object q) { if(x27!=null)return x27;if(f>3){x27=new O();}return x27; } // if(X!=null)return X;if(f>3){X=new O();}return X;
+ static O x28; static O y28; static java.util.Map<O,O> m28; static O m28(O p, Object q) { if(x28!=null)return x28;if(f>3){return p;}x28=new O();return x28; } // if(X!=null)return X;if(f>3){return p;}X=new O();return X;
+ static O x29; static O y29; static java.util.Map<O,O> m29; static O m29(O p, Object q) { if(x29!=null){f=3;return p;}x29=new O();return x29; } // if(X!=null){f=3;return p;}X=new O();return X;
+ static O x30; static O y30; static java.util.Map<O,O> m30; static O m30(O p, Object q) { if(x30!=null){x30.touch();return p;}x30=new O();return x30; } // if(X!=null){X.touch();return p;}X=new O();return X;
+ static O x31; static O y31; static java.util.Map<O,O> m31; static O m31(O p, Object q) { if(x31!=null)return x31;m31=new java.util.HashMap<>();x31=new O();return x31; } // if(X!=null)return X;M=new java.util.HashMap<>();X=new O();return X;
+ static O x32; static O y32; static java.util.Map<O,O> m32; static O m32(O p, Object q) { if(m32!=null)return x32;m32=new java.util.HashMap<>();return p; } // if(M!=null)return X;M=new java.util.HashMap<>();return p;
+ static O x33; static O y33; static java.util.Map<O,O> m33; static O m33(O p, Object q) { if(m33!=null)return x33;m33=new java.util.HashMap<>();m33.put(p,p);return p; } // if(M!=null)return X;M=new java.util.HashMap<>();M.put(p,p);return p;
+ static O x34; static O y34; static java.util.Map<O,O> m34; static O m34(O p, Object q) { if(m34!=null){m34.clear();return p;}m34=new java.util.HashMap<>();m34.put(p,p);return p; } // if(M!=null){M.clear();return p;}M=new java.util.HashMap<>();M.put(p,p);return p;
+ static O x35; static O y35; static java.util.Map<O,O> m35; static O m35(O p, Object q) { if(m35==null){m35=new java.util.HashMap<>();m35.put(p,p);}return p; } // if(M==null){M=new java.util.HashMap<>();M.put(p,p);}return p;
+ static O x36; static O y36; static java.util.Map<O,O> m36; static O m36(O p, Object q) { if(m36==null){m36=new java.util.HashMap<>();}m36.put(p,p);return p; } // if(M==null){M=new java.util.HashMap<>();}M.put(p,p);return p;
+ static O x37; static O y37; static java.util.Map<O,O> m37; static O m37(O p, Object q) { if(x37==null){x37=new O();}return x37; } // if(X==null){X=new O();}return X;
+ static O x38; static O y38; static java.util.Map<O,O> m38; static O m38(O p, Object q) { if(x38==null)return p;x38=new O();return x38; } // if(X==null)return p;X=new O();return X;
+ static O x39; static O y39; static java.util.Map<O,O> m39; static O m39(O p, Object q) { if(x39==null){return p;}else{f=1;}x39=new O();return x39; } // if(X==null){return p;}else{f=1;}X=new O();return X;
+ static O in() { return null; } }

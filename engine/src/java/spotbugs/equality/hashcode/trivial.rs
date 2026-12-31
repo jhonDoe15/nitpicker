@@ -71,6 +71,11 @@ fn only(block: Node) -> Option<Node> {
     }
 }
 
+/// The value a body returns that does nothing else.
+pub fn only_value(body: Node) -> Option<Node> {
+    returned(only(body)?)
+}
+
 fn statements(block: Node) -> Vec<Node> {
     code_children(block)
         .into_iter()
@@ -97,30 +102,59 @@ fn returns_trivially(context: &Context, value: Node, parameter: &str) -> bool {
     instance || ternary || identity(context, value, parameter)
 }
 
-/// Whether the body of an `equals(Object)` whose parameter is `parameter` is trivial.
-pub fn trivial(context: &Context, body: Node, parameter: &str) -> bool {
-    let listed = statements(body);
-    if always_false(context, body) {
-        return true;
-    }
-    match listed.as_slice() {
-        [single] if single.kind() == "return_statement" => {
-            returned(*single).is_some_and(|value| returns_trivially(context, value, parameter))
-        }
-        [single] if single.kind() == "if_statement" => {
-            let alternative = single.child_by_field_name("alternative");
-            alternative.is_some() && returns_literals(context, *single, alternative.and_then(returned), parameter)
-        }
+/// A comparison of two of `this`, the parameter and a leading `null`.
+fn plain(context: &Context, node: Node, parameter: &str) -> bool {
+    let node = unwrap(node);
+    let side = |field: &str| node.child_by_field_name(field).map(|side| operand(context, side));
+    let known = |side: Node| side.kind() == "this" || (side.kind() == "identifier" && context.text(side) == parameter);
+    let compares = node
+        .child_by_field_name("operator")
+        .is_some_and(|operator| matches!(context.text(operator), "==" | "!="));
+    let left = side("left").is_some_and(|left| known(left) || left.kind() == "null_literal");
+    let both = node.kind() == "binary_expression" && compares && left && side("right").is_some_and(known);
+    both || identity(context, node, parameter)
+}
+
+/// Whether the body only returns what one test of `this` against the parameter says.
+fn single(body: Node, value: impl Fn(Node) -> bool, test: impl Fn(Node) -> bool) -> bool {
+    let picks = |chosen: Node, otherwise: Option<Node>| {
+        chosen.child_by_field_name("condition").is_some_and(&test)
+            && two_literals(chosen.child_by_field_name("consequence").and_then(returned), otherwise)
+    };
+    match statements(body).as_slice() {
+        [single] if single.kind() == "return_statement" => returned(*single).is_some_and(value),
+        [single] if single.kind() == "if_statement" => single
+            .child_by_field_name("alternative")
+            .is_some_and(|alternative| picks(*single, returned(alternative))),
         [test, last] if test.kind() == "if_statement" && test.child_by_field_name("alternative").is_none() => {
-            returns_literals(context, *test, returned(*last), parameter)
+            picks(*test, returned(*last))
         }
         _ => false,
     }
 }
 
-fn returns_literals(context: &Context, test: Node, otherwise: Option<Node>, parameter: &str) -> bool {
-    let condition = test
-        .child_by_field_name("condition")
-        .is_some_and(|condition| identity(context, condition, parameter));
-    condition && two_literals(test.child_by_field_name("consequence").and_then(returned), otherwise)
+/// Whether the body of an `equals(Object)` whose parameter is `parameter` is trivial.
+pub fn trivial(context: &Context, body: Node, parameter: &str) -> bool {
+    always_false(context, body)
+        || single(
+            body,
+            |value| returns_trivially(context, value, parameter),
+            |condition| identity(context, condition, parameter),
+        )
+}
+
+/// Whether the body does what the `equals` of `Object` does, or its opposite.
+pub fn like_object(context: &Context, body: Node, parameter: &str) -> bool {
+    let test = |condition: Node| plain(context, condition, parameter);
+    let value = |value: Node| {
+        let value = unwrap(value);
+        let ternary = value.kind() == "ternary_expression"
+            && value.child_by_field_name("condition").is_some_and(test)
+            && two_literals(
+                value.child_by_field_name("consequence"),
+                value.child_by_field_name("alternative"),
+            );
+        ternary || test(value)
+    };
+    single(body, value, test)
 }

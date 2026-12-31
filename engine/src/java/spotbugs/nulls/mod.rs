@@ -28,7 +28,7 @@ mod copies;
 mod effects;
 pub(super) mod elsewhere;
 mod ends;
-mod forget;
+pub mod forget;
 mod forward;
 mod given;
 mod handed;

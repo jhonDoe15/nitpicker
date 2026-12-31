@@ -78,7 +78,7 @@ fn is_size_hole(hole: &Hole) -> bool {
         } else {
             Some(node)
         };
-        converted.is_some_and(|node| node.is("literal") && node.literal.as_deref() == Some("number"))
+        converted.is_some_and(|node| node.is("literal") && node.literal == Some("number"))
     };
     number(&hole.left) && number(&hole.right)
 }
