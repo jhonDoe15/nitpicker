@@ -1,0 +1,22 @@
+[
+  "//ClassType",
+  "/CompilationUnit/*",
+  "//A//B/..",
+  ".//A | //B[1]",
+  "A//B[last()]/following-sibling::C",
+  "//A/(B | C)",
+  "//A[(B | C)/@D = 1]",
+  "//A[ancestor::B][not(parent::C/@D)]",
+  "*//B[self::B][self::node()]",
+  "(: every (call) :) //MethodCall[@MethodName = \"exit\"]",
+  "//A[@B = ('a', 'b') and @C != 3 or (@D = true())]",
+  "//A[starts-with(@B, 'a') or ends-with(@B, 'b') or contains(B/@C, $text)]",
+  "//A[matches(@B, '^(get|set)[A-Z]\\w*$')]",
+  "//A[count(B) > 2][string-length(@C) <= $limit]",
+  "//A[count(B) = @C][position() = last()]",
+  "//A[exists(B) = $isOn][empty(C/D)]",
+  "//A[lower-case(@B) = 'b' or upper-case(@B) != @B]",
+  "//A[pmd-java:typeIs('java.util.Map') and pmd-java:hasAnnotation(\"a.B\")]",
+  "//A[pmd-java:modifiers() = ('final', 'static')]",
+  "//A/B/B/B/B/B/B/B/B/B"
+]

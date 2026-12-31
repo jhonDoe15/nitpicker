@@ -1,6 +1,8 @@
 import { isUtf8 } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { isSureOwnRule } from './own/own-rule.mts';
+import { isQuiet } from './quiet/quiet-ruleset.mts';
 import { propertyTable } from './property-table.mts';
 import { isSurePattern } from './property-values.mts';
 import { strictXml, type StrictElement } from './strict-xml.mts';
@@ -33,7 +35,10 @@ function shippedOf({ rules }: ReturnType<typeof propertyTable>): Shipped {
 }
 
 function isSureRule(rule: StrictElement, { rulesets, rules }: Shipped): boolean {
-  const reference = rule.attrs.get('ref') ?? '';
+  const reference = rule.attrs.get('ref');
+  if (reference === undefined) {
+    return isSureOwnRule(rule, new Map(EVERY_RULE));
+  }
   const kinds = rules.get(reference);
   return kinds === undefined
     ? rulesets.has(reference) && isSureCategory(rule)
@@ -57,15 +62,18 @@ function isSureChild(child: StrictElement, shipped: Shipped): boolean {
 function isSureFile(file: string, shipped: Shipped): boolean {
   const bytes = readFileSync(file);
   const text = bytes.toString('utf8');
-  const isReadable = PLAIN_PATH.test(file) && isUtf8(bytes) && !text.includes(PLACEHOLDER);
-  const root = isReadable ? strictXml(text) : undefined;
-  return root?.name === 'ruleset' && root.children.every((child) => isSureChild(child, shipped));
+  const root = PLAIN_PATH.test(file) && isUtf8(bytes) ? strictXml(text) : undefined;
+  return (
+    root?.name === 'ruleset' &&
+    root.children.every((child) => isSureChild(child, shipped)) &&
+    (!text.includes(PLACEHOLDER) || isQuiet(root, new Set(shipped.rules.keys())))
+  );
 }
 
 /**
  * Whether PMD loads the rulesets without a doubt, so it need not be asked. False says nothing about
- * them: a rule the project defines, a pattern or a value beyond the few forms known here, a reference
- * to another file, or another PMD.
+ * them: a rule the project codes, a query, a pattern or a value beyond the few forms known here, a
+ * reference to another file, or another PMD.
  */
 export function surelyLoads(classpath: readonly string[], rulesets: readonly string[]): boolean {
   const table = propertyTable();

@@ -14,13 +14,14 @@ describe('patterns Java surely compiles', () => {
       '\\w+\\s\\bx',
       '()',
       '\\(a\\)',
+      'a{2}b{2,}+c{0,9}',
     ],
   ])('include %s', (pattern) => {
     expect(isSurePattern(pattern)).toBe(true);
   });
 
   it.each([
-    ...['(', 'a)', '*', '(*a)', 'a|*b', '^*', 'a**', '[', '[]', '[z-a]', '[a-', 'a{2', 'a{2}'],
+    ...['(', 'a)', '*', '(*a)', 'a|*b', '^*', 'a**', '[', '[]', '[z-a]', '[a-', 'a{2', 'a{3,2}'],
     ...[
       '\\',
       '\\p',

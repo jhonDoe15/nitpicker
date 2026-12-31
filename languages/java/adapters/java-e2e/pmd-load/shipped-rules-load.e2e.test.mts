@@ -46,6 +46,10 @@ tasks.register('loadRules', JavaExec) {
 `;
 }
 
+const XPATH_RULE = 'net.sourceforge.pmd.lang.rule.xpath.XPathRule';
+const OWN_PROPERTIES = `<property name="text" type="String" description="d" value="a"/>
+<property name="limit" type="Integer" description="d" value="3"/>
+<property name="isOn" type="Boolean" description="d" value="true"/>`;
 const SAMPLES: Readonly<Record<string, string>> = { any: 'true', pattern: '^(?:[a-z]+|b)$' };
 
 const SUPPRESSIONS = [
@@ -65,6 +69,19 @@ function everyProperty(): string {
     return `<rule ref="category/java/${category}.xml/${name}"><properties>${values.join('')}</properties></rule>`;
   });
   return `<ruleset name="every">${rules.join('')}</ruleset>`;
+}
+
+function everyQuery(): string {
+  const file = '../../../builds/rulesets/engine/load/sure/own/sure-queries.json';
+  const queries: readonly string[] = JSON.parse(
+    readFileSync(new URL(file, import.meta.url), 'utf8'),
+  );
+  const rules = queries.map(
+    (query, index) => `<rule name="Own${index}" language="java" class="${XPATH_RULE}" message="{0}">
+<example>if (a) { b(); }</example><properties>${OWN_PROPERTIES}
+<property name="xpath"><value><![CDATA[${query}]]></value></property></properties></rule>`,
+  );
+  return `<ruleset name="own"><description>Our rules</description>${rules.join('')}</ruleset>`;
 }
 
 function loadRules(root: string, rulesets: readonly string[]): SpawnSyncReturns<string> {
@@ -98,17 +115,26 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')('shipped Java rules',
     ]);
   }, 180_000);
 
-  it('all load in PMD with every property set to a value the load check is sure of', () => {
-    const root = projectWith({
-      'settings.gradle': '',
-      'no-files.txt': '',
-      'every.xml': everyProperty(),
-    });
-    const every = path.join(root, 'every.xml');
-    const version = String(readPinnedTools()['pmd']);
-    const result = loadRules(root, [every]);
+  it.each([
+    ['PMD rules with every property set', everyProperty],
+    ['queries of a project', everyQuery],
+  ])(
+    'load in PMD when the load check is sure of them: %s',
+    (_, written) => {
+      const root = projectWith({
+        'settings.gradle': '',
+        'no-files.txt': '',
+        'every.xml': written(),
+      });
+      const every = path.join(root, 'every.xml');
+      const version = String(readPinnedTools()['pmd']);
+      const result = loadRules(root, [every]);
 
-    expect(surelyLoads([`pmd-core-${version}.jar`, `pmd-java-${version}.jar`], [every])).toBe(true);
-    expect(result.status, result.stderr).toBe(0);
-  }, 180_000);
+      expect(surelyLoads([`pmd-core-${version}.jar`, `pmd-java-${version}.jar`], [every])).toBe(
+        true,
+      );
+      expect(result.status, result.stderr).toBe(0);
+    },
+    180_000,
+  );
 });

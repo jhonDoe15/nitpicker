@@ -3,27 +3,31 @@ import type { StrictElement } from './strict-xml.mts';
 
 export type Kinds = ReadonlyMap<string, string>;
 
-const PRIORITY_ELEMENT = 'priority';
+export const PRIORITY_ELEMENT = 'priority';
 const VALUE = 'value';
 const PRIORITY = /^[1-5]$/u;
 const RULE_ATTRIBUTES = new Set(['ref', 'name', 'message', 'externalInfoUrl', 'since', 'language']);
-const RULE_CHILDREN = new Set(['description', 'example', PRIORITY_ELEMENT, 'properties']);
+export const RULE_CHILDREN = new Set(['description', 'example', PRIORITY_ELEMENT, 'properties']);
 const CATEGORY_CHILDREN = new Set(['exclude', PRIORITY_ELEMENT]);
 const PROPERTY_ATTRIBUTES = new Set(['name', VALUE, 'description']);
 
-function childrenOf({ children }: StrictElement, name: string): StrictElement[] {
+export function nameOf({ attrs }: StrictElement): string {
+  return attrs.get('name') ?? '';
+}
+
+export function childrenOf({ children }: StrictElement, name: string): StrictElement[] {
   return children.filter((child) => child.name === name);
 }
 
-function hasOnly({ attrs }: StrictElement, allowed: ReadonlySet<string>): boolean {
+export function hasOnly({ attrs }: StrictElement, allowed: ReadonlySet<string>): boolean {
   return [...attrs.keys()].every((name) => allowed.has(name));
 }
 
-function isSurePriority({ text, children }: StrictElement): boolean {
+export function isSurePriority({ text, children }: StrictElement): boolean {
   return children.length === 0 && PRIORITY.test(text);
 }
 
-function valueOf({ attrs, children }: StrictElement): string | undefined {
+export function valueOf({ attrs, children }: StrictElement): string | undefined {
   const [value] = children;
   if (value === undefined) {
     return attrs.get(VALUE);
@@ -32,16 +36,23 @@ function valueOf({ attrs, children }: StrictElement): string | undefined {
   return isAlone && !attrs.has(VALUE) ? value.text : undefined;
 }
 
-function isSureProperty(property: StrictElement, kinds: Kinds): boolean {
-  const kind = kinds.get(property.attrs.get('name') ?? '');
+export function hasSureValue(
+  property: StrictElement,
+  allowed: ReadonlySet<string>,
+  kind: string | undefined,
+): boolean {
   const value = valueOf(property);
   return (
     property.name === 'property' &&
-    hasOnly(property, PROPERTY_ATTRIBUTES) &&
+    hasOnly(property, allowed) &&
     kind !== undefined &&
     value !== undefined &&
     isSureValue(kind, value)
   );
+}
+
+export function isSureProperty(property: StrictElement, kinds: Kinds): boolean {
+  return hasSureValue(property, PROPERTY_ATTRIBUTES, kinds.get(nameOf(property)));
 }
 
 /** Whether PMD surely takes what a reference to one rule changes about it. */

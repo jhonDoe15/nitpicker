@@ -42,6 +42,8 @@ describe('rulesets PMD surely loads', () => {
       '<rule ref="category/java/design.xml"><priority>1</priority></rule>',
     ],
     ['a rule', npath('')],
+    ['a query of the project', queryRule('Own')],
+    ['a brace PMD never quotes', `<description/>${npath('<example>{</example>')}`],
     [
       'a rule by its own name',
       npath('', ' name="NPathComplexity" language="java" message="Too many paths"'),
@@ -62,7 +64,7 @@ describe('rulesets PMD surely loads', () => {
   });
 
   it.each([
-    ['a rule of the project', queryRule('Own')],
+    ['a rule the project codes', '<rule name="Own" language="java" class="demo.Own"/>'],
     ['an unknown category', '<rule ref="category/java/none.xml"/>'],
     ['an unknown rule', '<rule ref="category/java/design.xml/None"/>'],
     ['a rule of another category', '<rule ref="category/java/errorprone.xml/NPathComplexity"/>'],
@@ -104,7 +106,7 @@ describe('rulesets PMD surely loads', () => {
     ],
     ['a wrong pattern', '<exclude-pattern>(</exclude-pattern>'],
     ['an unknown element', '<rules/>'],
-    ['a brace, which PMD can read as a place in its own message', npath('<example>{</example>')],
+    ['a brace PMD can quote in a warning', npath('<example>{</example>')],
     ['XML that is not well formed', '<rule>'],
   ])('leave %s to PMD', (_, rules) => {
     expect(isSure(rules)).toBe(false);
