@@ -43,6 +43,7 @@ describe('lintCompatible', () => {
   it.each([
     '-Werror',
     '-nowarn',
+    '-deprecation',
     '-Xdiags:verbose',
     '-XDrawDiagnostics',
     '-Xlint:all',
