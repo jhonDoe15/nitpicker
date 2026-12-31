@@ -53,12 +53,10 @@ export function capacityOf(
     return { slots: Math.max(1, Math.min(selected.length, cli.options.jobs)), weightOf: () => 1 };
   }
   const slots = Math.max(1, cpus);
-  const sizes = selected.map((row) => sizedWeight(row, slots));
-  const leavesRoom = slots >= LEAST_CPUS_TO_SHARE && sizes.includes(SMALL_PROJECT_WEIGHT);
-  const largest = leavesRoom ? slots - SMALL_PROJECT_WEIGHT : slots;
-  const weights = new Map(
-    selected.map((row, index) => [row, Math.min(largest, sizes[index] ?? slots)]),
-  );
+  const sizes = new Map(selected.map((row) => [row, sizedWeight(row, slots)]));
+  const holdsSmall = [...sizes.values()].includes(SMALL_PROJECT_WEIGHT);
+  const largest = holdsSmall && slots >= LEAST_CPUS_TO_SHARE ? slots - SMALL_PROJECT_WEIGHT : slots;
+  const weights = new Map([...sizes].map(([row, size]) => [row, Math.min(largest, size)]));
   const [lightest = slots, next = slots] = [...weights.values()].toSorted((a, b) => a - b);
   return lightest + next > slots
     ? { slots: 1, weightOf: () => 1 }
