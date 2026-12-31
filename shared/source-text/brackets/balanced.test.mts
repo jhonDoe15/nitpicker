@@ -16,6 +16,7 @@ describe('balancedEnd', () => {
     expect(balancedEnd('f(a(b)', 1, PARENTHESES)).toBe(6);
     expect(balancedEnd('f(a)', 0, PARENTHESES)).toBe(0);
     expect(balancedEnd('f(a)', 9, PARENTHESES)).toBe(4);
+    expect(balancedEnd('«a»', 0, ['«', '»'])).toBe(3);
   });
 
   it('reads only up to the closing bracket, so many short pairs in a large text stay cheap', () => {
