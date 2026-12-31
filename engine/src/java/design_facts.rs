@@ -1,7 +1,8 @@
 //! `java-design-facts --out <file> --project <dir> --files <list>`: the design facts of the modules, types and
 //! callables, from the tree-sitter tree. The list holds one project-relative path per line. The output is the header
-//! every engine output starts with, then `modules`, `types` and `callables`. Exit status 3 (reason on stderr) means
-//! a file the grammar rejects, or one the engine could not read.
+//! every engine output starts with, then `modules`, `types` and `callables`. A file the grammar rejects,
+//! or that the engine fails to read or lower, is handed back and the facts are of the others. Exit status 3 (reason on
+//! stderr) means the engine could not put the project together.
 mod ast;
 mod facts;
 mod model;
@@ -19,7 +20,6 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 const CANNOT_READ: i32 = 3;
-const MAX_REPORTED_ERRORS: usize = 5;
 const PASS: &str = "java-design-facts";
 
 fn give_up(reason: &str) -> ! {
@@ -37,19 +37,43 @@ pub fn run(args: &[String]) {
     let ProjectFiles { out, project, files } = flags.required(&arguments);
     let root = std::path::absolute(&project)
         .unwrap_or_else(|problem| give_up(&format!("cannot resolve {project}: {problem}")));
-    let names = crate::cli::args::listed_files(&files);
-    let sources = all_or_leave(&names, |_, relative| source(&root.join(relative)));
-    let facts = crate::engine::guard::file(PASS, "the project", || facts(&root, &names, &sources))
-        .unwrap_or_else(|reason| give_up(&format!("the project: {reason}")));
-    let output = report::facts(PASS, Vec::new(), facts);
+    let (mut names, mut sources, mut hand_backs) = (Vec::new(), Vec::new(), Vec::new());
+    for name in crate::cli::args::listed_files(&files) {
+        match crate::engine::guard::file(PASS, &name, || source(&root.join(&name))).and_then(|read| read) {
+            Ok(source) => {
+                names.push(name);
+                sources.push(source);
+            }
+            Err(reason) => hand_backs.push(left(&name, &reason)),
+        }
+    }
+    let facts = loop {
+        let read = crate::engine::guard::file(PASS, "the project", || facts(&root, &names, &sources))
+            .unwrap_or_else(|reason| give_up(&format!("the project: {reason}")));
+        match read {
+            Ok(facts) => break facts,
+            Err((at, reason)) => {
+                hand_backs.push(left(&names.remove(at), &reason));
+                sources.remove(at);
+            }
+        }
+    };
+    let output = report::facts(PASS, hand_backs, facts);
     crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
 }
 
-/// Reads the types of every file, then writes what each of them and of their methods is.
-fn facts(root: &Path, names: &[String], sources: &[SourceFile]) -> Value {
-    let units = all_or_leave(names, |at, relative| {
-        crate::engine::guard::file(PASS, relative, || model::read_unit(&sources[at], relative))
-    });
+fn left(file: &str, reason: &str) -> Value {
+    report::fact_hand_back(file, report::Reason::Unparsed, Some(reason))
+}
+
+/// Reads the types of every file, then writes what each of them and of their methods is. Gives the place and reason
+/// of a file the engine fails on instead.
+fn facts(root: &Path, names: &[String], sources: &[SourceFile]) -> Result<Value, (usize, String)> {
+    let mut units = Vec::new();
+    for (at, relative) in names.iter().enumerate() {
+        let unit = crate::engine::guard::file(PASS, relative, || model::read_unit(&sources[at], relative));
+        units.push(unit.map_err(|reason| (at, reason))?);
+    }
     let mut project = Project {
         ast: ast::Ast::new(sources),
         units,
@@ -58,13 +82,14 @@ fn facts(root: &Path, names: &[String], sources: &[SourceFile]) -> Value {
         calls: RefCell::default(),
         tables: RefCell::default(),
     };
-    all_or_leave(names, |unit, relative| {
+    for (unit, relative) in names.iter().enumerate() {
         crate::engine::guard::file(PASS, relative, || {
             for tree in ast::lower_unit(&mut project.ast, unit) {
                 register(&mut project, unit, tree, None);
             }
         })
-    });
+        .map_err(|reason| (unit, reason))?;
+    }
     facts::prepare(&mut project, root);
     let (mut types, mut callables) = (Vec::new(), Vec::new());
     let mut starters = HashSet::new();
@@ -87,7 +112,7 @@ fn facts(root: &Path, names: &[String], sources: &[SourceFile]) -> Value {
         }
         Value::Object(module)
     });
-    json!({ "modules": modules.collect::<Vec<_>>(), "types": types, "callables": callables })
+    Ok(json!({ "modules": modules.collect::<Vec<_>>(), "types": types, "callables": callables }))
 }
 
 /// A type, then its member types.
@@ -113,26 +138,11 @@ fn register(project: &mut Project, unit: usize, tree: ast::Id, outer: Option<usi
     }
 }
 
-/// What `read` gives for every file, or the end of the run with the reason of each file it fails on.
-fn all_or_leave<Read, Reason: std::fmt::Display>(
-    names: &[String],
-    mut read: impl FnMut(usize, &str) -> Result<Read, Reason>,
-) -> Vec<Read> {
-    let (mut all, mut errors) = (Vec::new(), Vec::new());
-    for (at, relative) in names.iter().enumerate() {
-        match read(at, relative) {
-            Ok(one) => all.push(one),
-            Err(reason) => errors.push(format!("{relative}: {reason}")),
-        }
-    }
-    if !errors.is_empty() {
-        leave_with(&errors);
-    }
-    all
-}
-
 fn source(path: &std::path::PathBuf) -> Result<SourceFile, String> {
-    let file = crate::engine::runner::parse(path, &Java).ok_or("cannot read or parse")?;
+    let mut file = crate::engine::runner::parse(path, &Java).ok_or("cannot read or parse")?;
+    if Java.broken(&file) {
+        read_as_java_25(&mut file);
+    }
     if Java.broken(&file) {
         Err(match first_error_line(&file) {
             Some(line) => format!("syntax error at line {line}"),
@@ -145,6 +155,18 @@ fn source(path: &std::path::PathBuf) -> Result<SourceFile, String> {
     }
 }
 
+fn read_as_java_25(file: &mut SourceFile) {
+    let Some(text) = crate::java::grammar::masked_java_25(&file.text) else {
+        return;
+    };
+    let mut parser = tree_sitter::Parser::new();
+    parser.set_language(&Java.grammar()).expect("grammar");
+    if let Some(tree) = parser.parse(&text, None) {
+        file.names = Java.names(&file.text, &tree);
+        file.tree = tree;
+    }
+}
+
 fn first_error_line(file: &SourceFile) -> Option<usize> {
     let mut node = file.tree.root_node();
     while !node.is_error() && !node.is_missing() {
@@ -153,9 +175,4 @@ fn first_error_line(file: &SourceFile) -> Option<usize> {
             .find(|child| child.has_error())?;
     }
     Some(node.start_position().row + 1)
-}
-
-fn leave_with(errors: &[String]) -> ! {
-    let shown: Vec<&str> = errors.iter().take(MAX_REPORTED_ERRORS).map(String::as_str).collect();
-    give_up(&format!("could not parse the sources:\n{}", shown.join("\n")))
 }

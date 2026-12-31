@@ -3,6 +3,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import type { CliOptions } from '../../cli-context.mts';
+import { UNDECLARED_PROJECTS_FILE } from '../../diff/git/repository/git.mts';
 import type { MonorepoPlan, WorkspaceMember } from '../project-types.mts';
 
 type Described = WorkspaceMember & { readonly preset?: string };
@@ -91,7 +92,6 @@ const UNDECLARED_WORDS: Readonly<
 
 const LISTED_PROJECTS = 10;
 const UNDECLARED_SHOWN = 3;
-const UNDECLARED_PROJECTS_FILE = 'undeclared-projects.txt';
 
 function moreOf(entries: readonly WorkspaceMember[], limit = LISTED_PROJECTS): string {
   const rest = entries.length - limit;

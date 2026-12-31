@@ -178,6 +178,22 @@ describe('projectFilePaths with ignored files kept', () => {
       }),
     ).toEqual(['README.md', 'src/a.mjs', 'src/deep/b.mjs', 'src/generated/g.mjs']);
   });
+
+  it('leaves out the files and folders that running checks keep in the project', () => {
+    const root = gitProject({
+      ...SOURCES,
+      'src/.nitpicker-diff-graph-1.config.mjs': '',
+      '.nitpicker-diff-folder/c.mjs': '',
+      '.nitpicker-other.mjs': '',
+    });
+
+    expect(projectFilePaths(root, { includeIgnored: true })).toEqual([
+      '.nitpicker-other.mjs',
+      'README.md',
+      'src/a.mjs',
+      'src/deep/b.mjs',
+    ]);
+  });
 });
 
 describe('projectFilesUnderEach', () => {

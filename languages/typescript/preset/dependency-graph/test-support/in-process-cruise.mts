@@ -85,7 +85,7 @@ export async function cruiseInProcess(
     path.join(projectRoot, POLICY_TYPESCRIPT_CONFIG),
     path.join(
       path.resolve(projectRoot, typeScriptRoot),
-      `.nitpicker-dependency-graph-${String(process.pid)}-tsconfig.json`,
+      `.nitpicker-diff-dependency-graph-${String(process.pid)}-tsconfig.json`,
     ),
     dependencyGraphTsconfig(readLayout()),
   );

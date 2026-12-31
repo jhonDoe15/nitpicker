@@ -1482,12 +1482,13 @@ answer could differ:
 
 A `typescript-lint` call that runs alone starts one compiler, or up to `--typed-sessions <n>` of them
 (`src/typescript/rules/typed/sessions.rs`). A compiler answers one question at a time, so one of them leaves the other
-cores idle. Each loads the whole project, then takes the next 32 files of the list until none is left; the findings are
-the same for any `n`. One that does not open leaves its files to the others. When a compiler stops part way, the file it
+cores idle. With the linked checker the first one loads the project and the others ask the same program; with any other
+compiler each loads it. Each takes the next 32 files of the list until none is left; the findings are the same for any
+`n`. One that does not open leaves its files to the others; when the shared project does not load, none opens. When a compiler stops part way, the file it
 was on and the rest of its 32 get a `no-types` hand-back; the other compilers lint what is left, and when there is none, those
 files get it too. nitpicker asks for one per 500 files, at most `NITPICKER_MAX_PARALLEL`, and only as many as fit
 in the memory the lint step was admitted with, plus what is free in the run's memory ledger. A further one counts as
-400 MB with the linked checker, whose sessions share the parsed files, and as 1,536 MB with any other compiler
+400 MB with the linked checker, whose sessions share one program, and as 1,536 MB with any other compiler
 (`languages/typescript/adapters/oxlint/run/typed-sessions/`).
 
 `--type-check <job> --type-check-out <file>` gives such a call a `typescript-typecheck` job, the line that

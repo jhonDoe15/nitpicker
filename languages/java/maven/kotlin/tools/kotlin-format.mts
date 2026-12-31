@@ -1,4 +1,4 @@
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runJava } from '../../maven-command.mts';
 import { withStyleWorkspace } from './kotlin-style-workspace.mts';
@@ -60,6 +60,10 @@ export function ktfmtArguments({
   ];
 }
 
+function isWritten(report: string): boolean {
+  return existsSync(report) && statSync(report).size > 0;
+}
+
 function runKtlint({ module, reportDir, tools, options, files }: FormatReport): void {
   const report = path.join(reportDir, 'ktlint.sarif');
   rmSync(report, { force: true });
@@ -72,7 +76,7 @@ function runKtlint({ module, reportDir, tools, options, files }: FormatReport): 
       cwd,
       spawn: options.spawn,
       timeoutMs: options.timeoutMs,
-      accept: ({ status }) => (status ?? 0) <= KTLINT_FAILURE_CODE && existsSync(report),
+      accept: ({ status }) => (status ?? 0) <= KTLINT_FAILURE_CODE && isWritten(report),
     }),
   );
 }
