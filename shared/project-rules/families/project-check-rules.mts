@@ -202,7 +202,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       id: ids.stalePropCopy,
       ...IN_SCRIPTS,
       limit:
-        'report-only: a component that copies a prop into `useState` and never sets it from the prop again, rendered without a `key` where its parent can put another value from its own state in that prop while the component stays on screen; props named as a starting value, state about how it looks, dialogs that close before another value is picked, and lists are left alone',
+        'report-only: a component that keeps the first value of a prop (`useState`, `useReducer`, a form library or `defaultValue`), rendered without a `key` that changes where its parent can put another record from its own state in that prop, or a component that picks and keeps such a copy itself, while it stays on screen; state about how it looks, dialogs that drop their content before another record is picked, and lists are left alone',
     },
     {
       id: ids.lossyJsonType,

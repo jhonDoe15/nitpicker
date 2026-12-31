@@ -1,6 +1,7 @@
 //! What a component does with a state that started as a prop.
 use super::callee_name;
-use super::props::Props;
+use super::derive::Sources;
+use super::forms::{once, runs_once};
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
 use oxc_ast::ast::Expression;
@@ -11,7 +12,7 @@ use std::collections::BTreeSet;
 
 pub struct Uses<'n, 'b> {
     pub nodes: &'n Nodes<'b>,
-    pub props: Props<'n, 'b>,
+    pub props: Sources<'n, 'b>,
     pub body: Span,
     pub component: NodeId,
 }
@@ -55,7 +56,13 @@ impl Uses<'_, '_> {
     /// The value itself is read, not only whether there is one or whether it still is the same.
     pub fn is_shown(&self, value: SymbolId) -> bool {
         self.nodes.uses(value).any(|id| match self.nodes.above(id).1 {
-            AstKind::IfStatement(_) | AstKind::UnaryExpression(_) | AstKind::ArrayExpression(_) => false,
+            AstKind::ArrayExpression(_) => self
+                .nodes
+                .semantic
+                .nodes()
+                .ancestor_kinds(id)
+                .any(|above| matches!(above, AstKind::ReturnStatement(_))),
+            AstKind::IfStatement(_) | AstKind::UnaryExpression(_) => false,
             AstKind::BinaryExpression(compared) => !compared.operator.is_equality(),
             _ => true,
         })
@@ -99,11 +106,13 @@ impl Uses<'_, '_> {
         let nodes = self.nodes.semantic.nodes();
         let sets = |region: Span| self.reaches(region, &|span| self.nodes.names(span).any(|name| name == setter));
         let hook = self.nodes.within(self.body).any(|(_, kind)| match kind {
-            AstKind::CallExpression(call) if callee_name(call).is_some_and(is_effect) => sets(call.span),
+            AstKind::CallExpression(call) if callee_name(call).is_some_and(is_effect) => {
+                !runs_once(call) && sets(call.span)
+            }
             _ => false,
         });
         hook || self.nodes.uses(setter).any(|id| match nodes.parent_kind(id) {
-            AstKind::CallExpression(call) => {
+            AstKind::CallExpression(call) if !once(self.nodes, id) => {
                 let rendering = self.nodes.function(id) == Some(self.component);
                 rendering || call.arguments.iter().any(|argument| self.reads(argument.span(), prop))
             }
