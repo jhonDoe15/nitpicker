@@ -2,7 +2,7 @@
 
 An `if (x == null)` branch that handles the null case, does not leave, and is followed by a use of the same
 value is an enforceable `pmd/NullBranchFallThrough` finding
-(`languages/java/adapters/review-rules/null-fall-through/`), in the Java and Kotlin presets alike. On the null
+(`engine/src/java/review/null_branches/`), in the Java and Kotlin presets alike. On the null
 path the later use throws a `NullPointerException`, or the value is handled twice: the Defects4J
 jackson-databind `BeanPropertyWriter.serializeAsColumn` bug writes `null` and goes on to serialize the value
 again, and the fix adds the missing `return`. The rule is read from the main sources of every module and

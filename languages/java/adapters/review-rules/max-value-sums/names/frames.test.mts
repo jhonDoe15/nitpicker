@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseSource } from '../source/source-file.mts';
+import { frameAt, parseSource } from '../source/source-file.mts';
 import { lineAt, openerAt, partnerAt } from '../source/positions.mts';
-import { spanBack } from '../spans.mts';
 import { PROJECT, useTempProjects } from '../../test-support/temp-projects.mts';
 import { readMaxValueFindings } from '../max-value-sums.mts';
 
@@ -31,6 +30,16 @@ describe('the frames of a source file', () => {
     expect(source('fun', true).frames).toEqual([]);
   });
 
+  it('are none for a Kotlin function without a body', () => {
+    expect(source('interface A { fun f(): Int; val b: Int }', true).frames).toEqual([]);
+  });
+
+  it('hold their parameters and their body, but not what lies between', () => {
+    const file = source('void f(int a) throws E { g(); }');
+    const names = [0, 3, 6, 9].map((index) => frameAt(file, index)?.name);
+    expect(names).toEqual([undefined, 'f', undefined, 'f']);
+  });
+
   it('pair no bracket with a closer that nothing opened', () => {
     expect([...source(') (').partner]).toEqual([-1, -1]);
   });
@@ -38,10 +47,6 @@ describe('the frames of a source file', () => {
   it('read a position outside the file as unpaired, unopened and on no line', () => {
     const file = source('a');
     expect([partnerAt(file, 9), openerAt(file, 9), lineAt(file.tokens, 9)]).toEqual([-1, -1, 0]);
-  });
-
-  it('walk back from an operand to the start of the file', () => {
-    expect(spanBack(source('a + b'), 0, [])).toEqual({ from: 0, to: 1 });
   });
 });
 

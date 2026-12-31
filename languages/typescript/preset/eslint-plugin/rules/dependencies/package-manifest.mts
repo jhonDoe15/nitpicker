@@ -25,7 +25,9 @@ export const nearestManifest = readOnce((directory: string): string | undefined 
   return undefined;
 });
 
-const manifestIn = readOnce((directory: string): Manifest | undefined => {
+const manifestIn = readOnce(readManifest);
+
+function readManifest(directory: string): Manifest | undefined {
   const file = path.join(directory, 'package.json');
   if (!existsSync(file)) {
     return undefined;
@@ -37,7 +39,7 @@ const manifestIn = readOnce((directory: string): Manifest | undefined => {
   return DEPENDENCY_SECTIONS.some((section) => Object.hasOwn(listed, section))
     ? { file, isReadable: true }
     : undefined;
-});
+}
 
 function parsedObject(text: string): object | undefined {
   const parsed = parseJsonText(text);

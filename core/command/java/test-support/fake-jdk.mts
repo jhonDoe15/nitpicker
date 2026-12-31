@@ -30,9 +30,6 @@ export const GOOGLE_CHECKS = [
   '</module>',
 ].join('\n');
 
-const DESIGN_FACTS = 'nitpicker.designfacts.DesignFacts';
-const FILE_LIST_AFTER_MAIN = 3;
-
 function lines(file: string): string[] {
   return statSync(file, { throwIfNoEntry: false })?.isFile()
     ? readFileSync(file, 'utf8').split(/\r?\n/u).filter(Boolean)
@@ -53,14 +50,6 @@ function readArgumentFile(argument: string): string[] {
     .split(/\r?\n/u)
     .filter(Boolean)
     .map((token) => token.slice(1, -1).replaceAll(/\\(["\\])/gu, '$1'));
-}
-
-function designFacts({ after }: ToolContext): void {
-  const modules = lines(after(DESIGN_FACTS, FILE_LIST_AFTER_MAIN)).map((file) => ({
-    file,
-    role: 'production',
-  }));
-  put(after(DESIGN_FACTS), JSON.stringify({ modules, types: [], callables: [] }));
 }
 
 function pmd({ after, cwd }: ToolContext): void {
@@ -109,7 +98,6 @@ const HANDLERS: Readonly<Record<string, (context: ToolContext) => void>> = {
   },
   'com.google.googlejavaformat.java.Main'() {},
   'de.thetaphi.forbiddenapis.cli.CliMain'() {},
-  [DESIGN_FACTS]: designFacts,
 };
 
 const PROGRAMS: ReadonlySet<string> = new Set([

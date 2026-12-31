@@ -13,6 +13,7 @@ mod typescript;
 
 use crate::engine::finding::Finding;
 use crate::engine::report::{self, Reason};
+use crate::engine::source::SourceFile;
 use crate::pass::{Kept, Opened, Step};
 use facts::{Family, Stated};
 use serde_json::{Map, Value, json};
@@ -84,17 +85,25 @@ fn read_tree(
     listing: bool,
     stated: &mut Stated,
 ) -> Result<(), String> {
+    if rust {
+        let read = |file: &SourceFile| checked(file, rust, listing, stated);
+        return crate::rust::crates::listed::parsed(&crate::rust::crates::normal(path), read).ok_or("cannot parse")?;
+    }
     let file = crate::engine::runner::parse(&path.to_path_buf(), language).ok_or("cannot parse")?;
+    checked(&file, rust, listing, stated)
+}
+
+fn checked(file: &SourceFile, rust: bool, listing: bool, stated: &mut Stated) -> Result<(), String> {
     if file.tree.root_node().has_error() || !crate::engine::guard::within_limit(&file.tree) {
         return Err("syntax error or too deep".to_string());
     }
-    trees::read(&file, rust, stated);
+    trees::read(file, rust, stated);
     if !rust {
-        defaults::java::read(&file, stated);
-        provided::java::read(&file, stated);
+        defaults::java::read(file, stated);
+        provided::java::read(file, stated);
     }
     if listing {
-        stated.written = blocks::java(&file);
+        stated.written = blocks::java(file);
     }
     Ok(())
 }

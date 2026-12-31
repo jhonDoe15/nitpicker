@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { truncateSync } from 'node:fs';
+import path from 'node:path';
 import {
   RUN_ALONE_STATUS,
   RUN_HOSTS_VARIABLE,
@@ -11,6 +12,7 @@ export const SHARE_CHECKS = 'NITPICKER_SHARE_PACKAGE_CHECKS';
 
 const SHARED_KINDS = new Set([
   'prettier',
+  'typecheck',
   'coding-standards',
   'coupling',
   'test-runtime',
@@ -18,9 +20,15 @@ const SHARED_KINDS = new Set([
   'dead-code',
 ]);
 
+const SHARED_SCRIPTS = new Set(['entry-points-runner.mjs', 'entry-points-runner.mts']);
+
 function hasSharedKind(args: readonly string[]): boolean {
   const index = args.indexOf('--kind');
   return index >= 0 && SHARED_KINDS.has(args[index + 1] ?? '');
+}
+
+function isSharedCheck(script: string, args: readonly string[]): boolean {
+  return SHARED_SCRIPTS.has(path.basename(script)) || hasSharedKind(args);
 }
 
 export function startPackageTask(invocation: HostedInvocation, stdoutFile: string): RunningTask {
@@ -31,7 +39,7 @@ export function startPackageTask(invocation: HostedInvocation, stdoutFile: strin
     !address ||
     address === 'off' ||
     invocation.command !== process.execPath ||
-    !hasSharedKind(args)
+    !isSharedCheck(script, args)
   ) {
     return startHostedTask(invocation, stdoutFile);
   }
@@ -80,7 +88,11 @@ function sharedTask(address: string, line: string, fallback: () => RunningTask):
     stderr,
     signal(signal) {
       stopped = true;
-      socket.destroy();
+      if (signal === 'SIGKILL' || socket.connecting) {
+        socket.destroy();
+      } else {
+        socket.end();
+      }
       local?.signal(signal);
     },
     release: () => local?.release(),

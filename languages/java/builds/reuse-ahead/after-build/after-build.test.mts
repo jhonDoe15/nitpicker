@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readKotlinDuplicateFindings } from '../../../adapters/kotlin/kotlin-duplicates.mts';
@@ -6,6 +6,7 @@ import {
   createReuseProjects,
   JAVA_ROOT,
 } from '../../../adapters/reuse/test-support/reuse-projects.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { findingsOf } from '../../../adapters/typed/java-values.mts';
 import { computeAheadPart } from '../reuse-ahead-compute.mts';
 import { stopReuseAhead } from '../reuse-ahead.mts';
@@ -57,6 +58,34 @@ describe('a part of the report computed after the build', () => {
     expect(rulesIn(aside)).toEqual(['spring/datasource-without-timeout']);
   });
 
+  it('reads every module Error Prone report as the report process does', () => {
+    const projectRoot = springProject();
+    const reportRoot = path.join(projectRoot, 'build/nitpicker');
+    const written = [
+      {
+        file: path.join(projectRoot, JAVA_ROOT, 'shop/Shop.java'),
+        line: 3,
+        column: 1,
+        kind: 'WARNING',
+        message: '[DeadException] Exception created but not thrown',
+      },
+    ];
+    mkdirSync(reportRoot, { recursive: true });
+    writeFileSync(path.join(reportRoot, 'errorprone.json'), JSON.stringify(written));
+    const modules = [
+      { key: 'root', path: '', reportRoot, dir: '', manifest: { sourceRoots: [JAVA_ROOT] } },
+    ];
+    const inputs = { projectRoot, modules, javaStyle: '' };
+
+    const aside = startAfterBuild('error-prone', inputs, { aside: true })();
+
+    expect(partsAside()).toEqual(['error-prone']);
+    expect(aside).toEqual(asWritten(startAfterBuild('error-prone', inputs)()));
+    expect(findingsOf(fieldOf(aside, reportRoot)).map(({ rule }) => rule)).toEqual([
+      'DeadException',
+    ]);
+  });
+
   it('is computed from its written request the way it is computed here', () => {
     const inputs = { projectRoot: springProject(), options: OPTIONS };
     const here = startAfterBuild('spring', inputs)();
@@ -77,14 +106,13 @@ describe('a part of the report computed after the build', () => {
     expect(join()).toBe(join());
   });
 
-  it('leaves a design part to its own process unless the caller hands in how to start programs', () => {
+  it('computes a design part in its own process', () => {
     const projectRoot = springProject();
     const reportBase = path.join(projectRoot, 'build/nitpicker');
     const inputs = { projectRoot, policy: undefined, modules: [], reportBase };
 
-    startAfterBuild('gradle-design', inputs, { aside: true, spawn: vi.fn() });
-    expect(partsAside()).toEqual([]);
     startAfterBuild('gradle-design', inputs, { aside: true });
+
     expect(partsAside()).toEqual(['gradle-design']);
   });
 

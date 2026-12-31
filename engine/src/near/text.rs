@@ -133,10 +133,16 @@ pub fn json_text(out: &mut String, value: Option<&str>) {
         return;
     };
     out.push('"');
-    for character in value.chars() {
+    let mut characters = value.chars().peekable();
+    while let Some(mut character) = characters.next() {
         if let Some(unit) = lone_unit(character) {
-            write!(out, "\\u{unit:04x}").expect("write");
-            continue;
+            let low = characters.peek().and_then(|next| lone_unit(*next));
+            let Some(whole) = low.and_then(|low| joined(unit, low)) else {
+                write!(out, "\\u{unit:04x}").expect("write");
+                continue;
+            };
+            characters.next();
+            character = whole;
         }
         match character {
             '"' => out.push_str("\\\""),
@@ -153,4 +159,16 @@ pub fn json_text(out: &mut String, value: Option<&str>) {
         }
     }
     out.push('"');
+}
+
+/// The text as JavaScript counts and cuts it.
+pub fn utf16(text: &str) -> Vec<u16> {
+    units(text).map(|unit| unit as u16).collect()
+}
+
+/// The text of cut units, where half of a pair is a lone surrogate again.
+pub fn from_utf16(cut: &[u16]) -> String {
+    char::decode_utf16(cut.iter().copied())
+        .map(|unit| unit.unwrap_or_else(|half| lone_character(u32::from(half.unpaired_surrogate()))))
+        .collect()
 }

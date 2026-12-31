@@ -10,16 +10,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub struct Sources {
-    pub read: Vec<Source>,
+    pub read: Vec<PreparedSource>,
     /// The folders that names are given from, with their links resolved.
     pub roots: Vec<PathBuf>,
     /// The texts of files that are not on disk, by name.
     pub texts: HashMap<String, String>,
-}
-
-pub struct Source {
-    pub lines: u64,
-    pub tokens: PreparedSource,
 }
 
 struct Reader<'s> {
@@ -45,13 +40,12 @@ impl<'s> Reader<'s> {
     }
 
     /// The tokens of one file, or nothing when it is too short, too long or has too few of them to hold a copy.
-    fn source(&self, name: String, format: &str, text: &str) -> Option<Source> {
+    fn source(&self, name: String, format: &str, text: &str) -> Option<PreparedSource> {
         crate::engine::cancel::before_file();
         if !self.has_fitting_length(text) {
             return None;
         }
         let mut tokens = tokenize_format_to_detection(format, text, &self.options);
-        let lines = tokens.iter().map(|token| token.start.line).max().unwrap_or(0);
         let enough = |tokens: &[DetectionToken]| tokens.len() >= self.settings.min_tokens;
         if !enough(&tokens) {
             return None;
@@ -62,10 +56,7 @@ impl<'s> Reader<'s> {
                 .iter()
                 .all(|[start, end]| token.range[0] >= *end || token.range[1] <= *start)
         });
-        enough(&tokens).then(|| Source {
-            lines: u64::from(lines),
-            tokens: PreparedSource::from_detection_tokens(name, format.to_string(), &tokens),
-        })
+        enough(&tokens).then(|| PreparedSource::from_detection_tokens(name, format.to_string(), &tokens))
     }
 }
 

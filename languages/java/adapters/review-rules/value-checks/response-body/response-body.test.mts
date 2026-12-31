@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { linesOf } from '../../test-support/check-runner.mts';
-import { RESPONSE_BODY_CHECK } from './response-body.mts';
+import { RESPONSE_BODY_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 
-const lines = linesOf(RESPONSE_BODY_CHECK);
+const lines = linesOf(RESPONSE_BODY_RULE);
 
 describe('UncheckedResponseBody in Java', () => {
   it('reports a body mapped as JSON before the status is read', () => {

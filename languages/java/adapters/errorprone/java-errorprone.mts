@@ -102,6 +102,11 @@ export function readErrorProneFindings(context: ReportContext): JavaFinding[] {
   return reportedFindings(written.value, context, placementOf(context));
 }
 
+export function errorProneFindings(readAhead: unknown, context: ReportContext): JavaFinding[] {
+  const own = fieldOf(readAhead, context.reportRoot);
+  return own === undefined ? readErrorProneFindings(context) : findingsOf(own);
+}
+
 function unmappedError(outside: ReadonlySet<string>, roots: readonly string[]): JavaFinding {
   const files = [...outside].toSorted();
   return toolError(

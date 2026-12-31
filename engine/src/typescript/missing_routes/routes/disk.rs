@@ -1,4 +1,5 @@
 use serde_json::Value;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use walkdir::{DirEntry, WalkDir};
 
@@ -24,12 +25,7 @@ fn is_entered(entry: &DirEntry) -> bool {
 
 impl Package {
     pub fn depends(&self, name: &str, sections: &[&str]) -> bool {
-        sections.iter().any(|section| {
-            self.manifest
-                .get(section)
-                .and_then(|entries| entries.get(name))
-                .is_some()
-        })
+        lists(&self.manifest, name, sections)
     }
 
     fn runs_next(&self) -> bool {
@@ -38,10 +34,43 @@ impl Package {
     }
 }
 
+fn repository_of(project: &Path) -> &Path {
+    let is_repository = |folder: &&Path| folder.join(".git").exists();
+    project.ancestors().find(is_repository).unwrap_or(project)
+}
+
+pub fn may_be_in_app(project: &Path, names: &[String]) -> bool {
+    let root = repository_of(project);
+    let files: BTreeSet<PathBuf> = names.iter().map(|name| project.join(name)).collect();
+    let mut seen = BTreeSet::new();
+    files.iter().any(|file| {
+        let above = file.ancestors().skip(1).take_while(|folder| folder.starts_with(root));
+        let new: Vec<&Path> = above.take_while(|folder| !seen.contains(*folder)).collect();
+        seen.extend(new.iter().copied());
+        new.iter().any(|folder| holds_next_manifest(folder))
+    })
+}
+
+fn holds_next_manifest(folder: &Path) -> bool {
+    let manifest = Some(folder.join("package.json")).filter(|file| file.is_file());
+    let text = manifest.and_then(|file| std::fs::read_to_string(file).ok());
+    let manifest = text.and_then(|text| serde_json::from_str(&text).ok());
+    manifest.is_some_and(|manifest| needs_next(&manifest))
+}
+
+fn needs_next(manifest: &Value) -> bool {
+    lists(manifest, "next", &["dependencies", "devDependencies"])
+}
+
+fn lists(manifest: &Value, name: &str, sections: &[&str]) -> bool {
+    sections
+        .iter()
+        .any(|section| manifest.get(section).and_then(|entries| entries.get(name)).is_some())
+}
+
 impl Disk {
     pub fn of(project: &Path) -> Disk {
-        let is_repository = |folder: &&Path| folder.join(".git").exists();
-        let root = project.ancestors().find(is_repository).unwrap_or(project);
+        let root = repository_of(project);
         let inside = project
             .strip_prefix(root)
             .map(|under| under.to_string_lossy().replace('\\', "/"));
@@ -121,7 +150,7 @@ impl Disk {
                 .iter()
                 .any(|name| self.has_under(&format!("{folder}{name}")))
         };
-        package.depends("next", &["dependencies", "devDependencies"])
+        needs_next(&package.manifest)
             && (package.runs_next() || self.config_of(folder, "next.config").is_some() || has_folder())
     }
 }

@@ -47,3 +47,60 @@ cases! {
     an_interceptor_that_a_helper_attaches
     an_address_that_climbs_or_starts_at_the_page
 }
+
+mod of_one_package {
+    use crate::request_without_route::answered_in;
+    use serde_json::{Value, json};
+
+    const NEXT: &str = r#"{ "dependencies": { "next": "16.0.0" }, "scripts": { "dev": "next dev" } }"#;
+    const ROUTE: (&str, &str) = (
+        "apps/web/app/api/health/route.ts",
+        "export async function GET() { return Response.json({}); }",
+    );
+    const REQUEST: &str = "export const users = () => fetch('/api/users');";
+    const BROKEN: &str = "export const = ;";
+
+    fn answer(files: &[(&str, &str)], project: &str) -> Value {
+        let repository = (".git/HEAD", "");
+        let files: Vec<(String, String)> = files
+            .iter()
+            .chain([&repository])
+            .map(|(file, text)| (file.to_string(), text.to_string()))
+            .collect();
+        answered_in(&files, project)
+    }
+
+    fn count(report: &Value, key: &str) -> usize {
+        report[key].as_array().expect(key).len()
+    }
+
+    #[test]
+    fn a_folder_below_an_app_is_still_judged() {
+        let files = [
+            ("apps/web/package.json", NEXT),
+            ROUTE,
+            ("apps/web/lib/users.ts", REQUEST),
+        ];
+        assert_eq!(count(&answer(&files, "apps/web/lib"), "findings"), 1);
+    }
+
+    #[test]
+    fn a_package_beside_an_app_has_nothing_to_report() {
+        let library = json!({ "name": "ui", "dependencies": {} }).to_string();
+        let files = [
+            ("apps/web/package.json", NEXT),
+            ROUTE,
+            ("packages/ui/package.json", library.as_str()),
+            ("packages/ui/users.ts", REQUEST),
+            ("packages/ui/broken.ts", BROKEN),
+        ];
+        let report = answer(&files, "packages/ui");
+        assert_eq!((count(&report, "findings"), count(&report, "handBacks")), (0, 0));
+    }
+
+    #[test]
+    fn a_file_of_an_app_that_cannot_be_read_is_handed_back() {
+        let files = [("apps/web/package.json", NEXT), ROUTE, ("apps/web/broken.ts", BROKEN)];
+        assert_eq!(count(&answer(&files, "apps/web"), "handBacks"), 1);
+    }
+}

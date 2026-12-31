@@ -21,6 +21,8 @@ import {
   withoutSpotbugsEngineReport,
 } from '../../builds/spotbugs/spotbugs-engine.mts';
 import { OWN_SETTINGS_REASON } from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
+import { classFiles } from '../../builds/class-file/class-file.mts';
+import { javaFiles } from '../lint/java-files.mts';
 import { EMPTY_SARIF } from '../results/empty-sarif.mts';
 import {
   existingEntries,
@@ -43,6 +45,13 @@ type SpotbugsOptions = {
 
 function emptyOutput({ outputDirectory }: SourceModule): boolean {
   return !existsSync(outputDirectory) || readdirSync(outputDirectory).length === 0;
+}
+
+function resourcesOnly({ outputDirectory, sourceRoots }: SourceModule): boolean {
+  return (
+    classFiles(outputDirectory).length === 0 &&
+    javaFiles(sourceRoots.filter((root) => existsSync(root))).length === 0
+  );
 }
 
 function analyzedTargets(options: SpotbugsOptions): SpotbugsTargets | undefined {
@@ -127,8 +136,8 @@ function withoutTargets(options: SpotbugsOptions, started: SpotbugsEngineStart |
   writeFileSync(path.join(options.reportDir, SPOTBUGS_SARIF), EMPTY_SARIF);
 }
 
-function writtenWhenNoOutput({ module, reportDir }: SpotbugsOptions): boolean {
-  if (!emptyOutput(module)) {
+function writtenWhenNoClass({ module, reportDir }: SpotbugsOptions): boolean {
+  if (!(emptyOutput(module) || resourcesOnly(module))) {
     return false;
   }
   writeFileSync(path.join(reportDir, SPOTBUGS_SARIF), EMPTY_SARIF);
@@ -172,7 +181,7 @@ function analyzedRemaining(options: SpotbugsOptions, remaining: Remaining): void
 
 export function runSpotbugs(options: SpotbugsOptions): void {
   withoutSpotbugsEngineReport(options.reportDir);
-  if (writtenWhenNoOutput(options)) {
+  if (writtenWhenNoClass(options)) {
     return;
   }
   const auxiliary = existingEntries(options.module.outputDirectory, options.auxClasspath ?? []);

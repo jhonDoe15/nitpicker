@@ -110,3 +110,24 @@ fn a_config_has_each_file_on_a_line_of_its_own() {
     assert!(files.contains(&"\"/app/a.ts\","), "{text}");
     assert!(files.contains(&"\"/lib/b.ts\""), "{text}");
 }
+
+#[test]
+fn a_config_with_content_mappers_is_read_without_running_them() {
+    let config = r#"{ "contentMappers": [{ "package": "mapper", "extensions": [".astro"] }], "include": ["src"] }"#;
+    let mapper = r#"{ "name": "mapper", "version": "1.0.0", "typescript": { "contentMapper": "./run.js" } }"#;
+    let files = [
+        ("package.json", PRIVATE),
+        ("src/a.ts", "export {};\n"),
+        ("src/page.astro", "---\n---\n"),
+        ("node_modules/mapper/package.json", mapper),
+        (
+            "node_modules/mapper/run.js",
+            "require('node:fs').writeFileSync('ran', '');\n",
+        ),
+        ("tsconfig.json", config),
+    ];
+    let case = case("", &files, &json!({}));
+    let config = read(&case).expect("a config");
+    assert_eq!(config.files, [case.path("src/a.ts")]);
+    assert!(!case.top.join("ran").exists());
+}

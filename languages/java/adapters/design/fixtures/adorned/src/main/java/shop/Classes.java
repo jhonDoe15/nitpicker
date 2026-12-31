@@ -70,7 +70,7 @@ class Calling {
 }
 
 class Unwritten {
-  Unwritten();
+  Unwritten() {}
 
   int run() {
     return 1;

@@ -1,90 +1,9 @@
-import { textAt } from '../../reuse/source/jvm-members.mts';
-import { lineAt, partnerAt } from '../max-value-sums/source/positions.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { FIXED_DELAY_RULE } from '../../../catalog/rules/review-rule-names.mts';
-import { findingsFromSources } from '../self-recursion/parsed-sources.mts';
-import { delayCalls } from './delay-calls.mts';
-import { delayConstants } from './delay-constants.mts';
+import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
+import { reviewRows } from '../engine-rows/review-rows.mts';
 import type { MainSourceOptions } from '../java-sources.mts';
-import type { Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
-
-const MIN_FIXED_DELAY_MS = 500;
-const OPTION_PARAMETER_NAME = new RegExp(
-  [
-    'option|opts|config|setting|delay|timeout|interval|wait|duration|ms$|param',
-    'override|dependenc|deps|context|ctx|env|clock|sleeper|scheduler|executor',
-  ].join('|'),
-  'iu',
-);
-const HIDDEN_FROM_CALLERS = new Set(['private', 'protected', 'internal']);
-const DECLARATION_BREAKS = new Set([';', '{', '}']);
-
-function outermostFrame(source: SourceFile, index: number): Frame | undefined {
-  return source.frames.find(({ body }) => index >= body.from && index < body.to);
-}
-
-function wordsBefore(source: SourceFile, index: number): string[] {
-  const line = lineAt(source.tokens, index);
-  const before = source.tokens.slice(0, index).reverse();
-  const stop = before.findIndex(({ text, line: at }) => DECLARATION_BREAKS.has(text) || at < line);
-  return before.slice(0, stop === -1 ? undefined : stop).map(({ text }) => text);
-}
-
-const CLASS_WORDS = new Set(['class', 'object', 'interface', 'enum', 'record']);
-
-function enclosingClassWords(source: SourceFile, at: number): string[][] {
-  return source.tokens.flatMap(({ text }, index) => {
-    if (!CLASS_WORDS.has(text) || source.tokens[index - 1]?.text === '.') {
-      return [];
-    }
-    const body = source.tokens.findIndex((token, next) => next > index && token.text === '{');
-    const close = partnerAt(source, body);
-    return close > at && body < at ? [wordsBefore(source, index)] : [];
-  });
-}
-
-function isOpenToCallers(source: SourceFile, frame: Frame): boolean {
-  const words = wordsBefore(source, frame.open - 1);
-  const hidden = enclosingClassWords(source, frame.open).some((each) =>
-    each.some((word) => HIDDEN_FROM_CALLERS.has(word)),
-  );
-  const open = source.kotlin
-    ? !words.some((word) => HIDDEN_FROM_CALLERS.has(word))
-    : words.includes('public');
-  return open && !hidden && frame.name !== 'main';
-}
-
-function mentions(source: SourceFile, span: Span, name: string): boolean {
-  return source.tokens.slice(span.from, span.to).some(({ text }) => text === name);
-}
-
-function canCarryDelay(source: SourceFile, frame: Frame, constant: string): boolean {
-  return frame.params.some(
-    ({ name, defaultValue }) =>
-      (defaultValue !== undefined && mentions(source, defaultValue, constant)) ||
-      OPTION_PARAMETER_NAME.test(name),
-  );
-}
-
-function declaresLocal(source: SourceFile, at: number): boolean {
-  const before = source.tokens[at - 1];
-  return (
-    ['val', 'var'].includes(textAt(source.tokens, at - 1)) ||
-    (before?.kind === 'identifier' && source.tokens[at + 1]?.text === '=')
-  );
-}
-
-function isShadowed(
-  source: SourceFile,
-  frame: Frame,
-  call: { index: number; name: string },
-): boolean {
-  return source.tokens
-    .slice(frame.body.from, call.index)
-    .some(
-      ({ text }, offset) => text === call.name && declaresLocal(source, frame.body.from + offset),
-    );
-}
 
 function fixedDelayMessage(parts: {
   timer: string;
@@ -107,37 +26,29 @@ function fixedDelayMessage(parts: {
 export function readFixedDelayFindings(
   projectRoot: string,
   options: MainSourceOptions,
+  rows = reviewRows(projectRoot, options, [FIXED_DELAY_RULE]),
 ): ReviewFinding[] {
-  return findingsFromSources(projectRoot, options, ({ file, kotlin, source, finding }) =>
-    delayCalls(source, delayConstants(source)).flatMap((call) => {
-      const frame = outermostFrame(source, call.index);
-      if (
-        frame === undefined ||
-        call.millis < MIN_FIXED_DELAY_MS ||
-        !isOpenToCallers(source, frame) ||
-        canCarryDelay(source, frame, call.name) ||
-        isShadowed(source, frame, call)
-      ) {
-        return [];
-      }
-      return [
-        finding({
-          rule: FIXED_DELAY_RULE,
-          file,
-          line: lineAt(source.tokens, call.index),
-          symbol: call.name,
-          key: `${file}:${frame.name}:${call.name}`,
-          message: fixedDelayMessage({
-            timer: call.timer,
-            name: call.name,
-            millis: String(call.millis),
-            owner: frame.name,
-            kotlin,
-          }),
+  const finding = findingFactory();
+  return rows
+    .filter(({ rule }) => rule === FIXED_DELAY_RULE)
+    .map(({ rule, file, kotlin, line, data }) => {
+      const name = textOf(data['name']);
+      const owner = textOf(data['method']);
+      return finding({
+        rule,
+        file,
+        line,
+        symbol: name,
+        key: `${file}:${owner}:${name}`,
+        message: fixedDelayMessage({
+          timer: textOf(data['timer']),
+          name,
+          millis: String(data['millis']),
+          owner,
+          kotlin,
         }),
-      ];
-    }),
-  );
+      });
+    });
 }
 
 export const FIXED_DELAY_ALLOWED = fixedDelayMessage({
