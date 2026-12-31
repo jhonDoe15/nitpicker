@@ -437,8 +437,9 @@ recompile decides a suggestion) no longer starts a narrowed Error Prone compile 
 `none`, and the engine's rows of each handed-back check in each handed-back file are dropped, since the engine cannot
 answer them exactly: those findings are lost, not moved, so a file with a `_LombokRewrite` row gets no Error Prone
 findings at all. The record lists the files and checks under `handedBack`, and the run note names them (the first 10,
-then a count): `Error Prone did not start for main of module core. The engine cannot check 2 of its files exactly for
-the checks named, so those checks were not run there: core/src/main/java/A.java (MissingFail), ...`. A check that Error
+then a count): `Not checked: some Error Prone checks in 2 files of main of module core, because the engine cannot
+check them exactly and Error Prone did not start: core/src/main/java/A.java (MissingFail), ...`. Starting with
+`Not checked: ` puts the note in the run's summary as well as in the report's notes. A check that Error
 Prone crashes on keeps the engine's rows in every other file, as Error Prone's own rerun without the crashing file does.
 When a remaining check starts Error Prone for the source set anyway, the handed-back files and checks go to that compile
 as before. `NITPICKER_ERRORPRONE_HAND_BACKS=compile` brings back the narrowed compile for handed-back files; it is meant
