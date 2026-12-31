@@ -53,6 +53,11 @@ impl<'s, 'a> Factories<'s, 'a> {
         factories
     }
 
+    /// Counts bindings as used that the compiler reads from somewhere other than a value reference.
+    pub(super) fn keep(&mut self, symbols: Vec<SymbolId>) {
+        self.used.extend(symbols);
+    }
+
     /// Whether the compiler keeps the import: it has no bindings, or a binding has a use outside an ambient context.
     pub(super) fn emits(&self, import: &ImportDeclaration) -> bool {
         let Some(specifiers) = &import.specifiers else {
@@ -192,7 +197,7 @@ impl<'a> Visit<'a> for Factories<'_, 'a> {
     }
 
     fn visit_property_definition(&mut self, it: &PropertyDefinition<'a>) {
-        self.ambient_if(it.declare, |this| walk::walk_property_definition(this, it));
+        self.ambient_if(it.declare && it.decorators.is_empty(), |this| walk::walk_property_definition(this, it));
     }
 
     fn visit_ts_enum_declaration(&mut self, it: &TSEnumDeclaration<'a>) {

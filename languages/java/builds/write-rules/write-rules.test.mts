@@ -206,8 +206,8 @@ describe('write-rules', () => {
 
   it.each([
     [
-      { cause: 'kotlin' },
-      'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
+      { cause: 'kotlin', module: 'app' },
+      'in module app, SpotBugs reads the Java classes of a Kotlin module next to the Kotlin ones',
     ],
     [{ cause: 'settings' }, 'the run uses SpotBugs settings of the project'],
     [

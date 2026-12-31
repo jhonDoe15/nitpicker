@@ -1,6 +1,6 @@
-//! The Naming patterns that fire on real code: NM_METHOD_NAMING_CONVENTION, NM_FIELD_NAMING_CONVENTION,
-//! NM_CLASS_NAMING_CONVENTION, NM_CLASS_NOT_EXCEPTION, NM_WRONG_PACKAGE, NM_VERY_CONFUSING, NM_SAME_SIMPLE_NAME_AS_SUPERCLASS and NM_SAME_SIMPLE_NAME_AS_INTERFACE.
-//! Measured on test code:
+//! The Naming patterns SpotBugs shows: NM_METHOD_NAMING_CONVENTION, NM_FIELD_NAMING_CONVENTION,
+//! NM_CLASS_NAMING_CONVENTION, NM_CLASS_NOT_EXCEPTION, NM_WRONG_PACKAGE, NM_VERY_CONFUSING,
+//! NM_SAME_SIMPLE_NAME_AS_SUPERCLASS and NM_SAME_SIMPLE_NAME_AS_INTERFACE. Measured on test code:
 //! - A method or field name is reported when its first letter is upper case, its second lower case and it has no
 //!   `_`. A final field is never reported, nor a method of an interface or one named like its class. Public and
 //!   protected members of a class whose class file is public are priority 2; others, members of an enum, and a

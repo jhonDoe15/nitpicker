@@ -45,6 +45,7 @@ import { CUSTOM_RULES_ANALYZER } from '../../../shared/custom-rules/settings.mts
 import { EXECUTION_INPUTS } from '../../../shared/input-sets/inputs.mts';
 import { present } from '../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
+const SEMI_SPACE_MEGABYTES = 16;
 const packageRoot = path.resolve(import.meta.dirname, '../../..');
 const runnerPath = checkoutModulePath(path.join(import.meta.dirname, 'java-runner.mjs'));
 const ENTRY_FILES = [
@@ -102,6 +103,8 @@ const RESOURCE_FILES = [
   'languages/java/gradle/StructureMetrics.java',
   'languages/java/gradle/CpdReport.java',
   'languages/java/gradle/errorprone/error-prone.gradle',
+  'languages/java/gradle/answer/project-answer.gradle',
+  'languages/java/gradle/answer/answered-dependencies.gradle',
   'languages/java/gradle/pit/pit-scope.gradle',
   'languages/java/gradle/pit/pit-process.gradle',
   'languages/java/gradle/affected/affected-projects.gradle',
@@ -214,6 +217,7 @@ export function createJavaAnalyzer({ kotlin = false } = {}): JavaAnalyzer {
           ...mutationScopeArguments(mutationScopeOf(mutationScope)),
         ],
         cwd: toolRoot,
+        semiSpaceMegabytes: SEMI_SPACE_MEGABYTES,
       };
     },
   };

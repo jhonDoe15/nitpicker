@@ -29,8 +29,9 @@ use super::types::classfile::ParameterNames;
 use super::types::compiled::{self, CompiledClass};
 use super::types::index::TypeIndex;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::rc::Rc;
 
 const SPRING_CONTEXT: &str = "org.springframework.context.ApplicationContext";
 pub(crate) const CONFIGURATION: &str = "org.springframework.context.annotation.Configuration";
@@ -44,6 +45,7 @@ pub(crate) struct Classes {
     index: TypeIndex,
     main_dirs: Vec<PathBuf>,
     library: RefCell<HashMap<String, Option<Box<CompiledClass>>>>,
+    ancestors: RefCell<HashMap<String, Rc<HashSet<String>>>>,
 }
 
 impl Classes {
@@ -243,6 +245,7 @@ impl Settings {
             index,
             main_dirs: self.main.clone(),
             library: RefCell::default(),
+            ancestors: RefCell::default(),
         }
     }
 

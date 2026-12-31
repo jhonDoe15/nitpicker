@@ -1,4 +1,5 @@
-//! Decides the field patterns once every file is read. Measured on test code:
+//! Decides the field patterns once every file is read; `unset`, `unread` and `masked` describe theirs. Measured on test
+//! code:
 //! - PA_PUBLIC_PRIMITIVE_ATTRIBUTE: a public non-final field of a top-level class (not an enum or interface) that
 //!   a method of the class itself stores into (a lambda counts; a constructor, the static initializer, a method
 //!   named `init` or `initialize` or a nested class does not). Any type. Priority 2. It sits on the first load or
@@ -26,6 +27,7 @@ use super::{Notes, Write, initializes};
 use crate::engine::finding::Finding;
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{ClassInfo, Field, Type, flag};
+use crate::java::types::project::JavaProject;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
@@ -36,8 +38,11 @@ pub struct Attributes {
     writes: Mutex<HashMap<Key, Vec<Write>>>,
     elements: Mutex<HashMap<Key, Vec<Write>>>,
     quiet: Mutex<HashMap<Key, (String, Vec<&'static str>)>>,
-    unset: Mutex<HashMap<Key, Vec<Finding>>>,
+    unset: Mutex<HashMap<Key, Vec<Option<Finding>>>>,
+    /// The fields generated code gives a value.
+    given: Mutex<HashSet<Key>>,
     unsure: Mutex<HashSet<String>>,
+    annotated: Mutex<HashSet<String>>,
     transient: Mutex<HashSet<Key>>,
     names: OnceLock<HashSet<String>>,
 }
@@ -138,6 +143,7 @@ impl Attributes {
         }
         self.quiet.lock().expect("quiet").extend(notes.quiet);
         self.unsure.lock().expect("unsure").extend(notes.unsure);
+        self.annotated.lock().expect("annotated").extend(notes.annotated);
         self.transient.lock().expect("transient").extend(notes.transient);
         if !notes.unset.is_empty() {
             let mut all = self.unset.lock().expect("unset");
@@ -147,13 +153,15 @@ impl Attributes {
         }
     }
 
-    pub fn settle(
-        &self,
-        index: &TypeIndex,
-        literals: &HashSet<String>,
-        visits: impl FnOnce() -> Visits,
-        out: &mut Vec<Finding>,
-    ) {
+    /// Notes the fields a file gives a value that SpotBugs does not read, such as generated code.
+    pub fn note_given(&self, notes: Notes) {
+        let stores = notes.writes.into_iter().filter(|write| write.gives() && !write.null);
+        self.given.lock().expect("given").extend(stores.map(|write| write.key));
+        self.unsure.lock().expect("unsure").extend(notes.unsure);
+    }
+
+    pub fn settle(&self, project: &JavaProject, visits: impl FnOnce() -> Visits, out: &mut Vec<Finding>) {
+        let (index, literals) = (&project.index, &project.literals);
         let quiet = self.quiet.lock().expect("quiet");
         if quiet.is_empty() {
             return;
@@ -162,11 +170,12 @@ impl Attributes {
         let elements = self.elements.lock().expect("elements");
         let mut derefs = self.unset.lock().expect("unset");
         let unsure = self.unsure.lock().expect("unsure");
+        let given = self.given.lock().expect("given");
         let unset = super::unset::few(
             index,
             quiet
                 .keys()
-                .filter(|(_, name)| !unsure.contains(name))
+                .filter(|key| !unsure.contains(&key.1) && !given.contains(key))
                 .filter_map(|key| {
                     let (_, declared) = field(index, key)?;
                     let accesses: &[Write] = writes.get(key).map_or(&[], Vec::as_slice);
@@ -174,6 +183,7 @@ impl Attributes {
                 })
                 .collect(),
         );
+        let unset = super::filled::left_unset(project, &self.annotated.lock().expect("annotated"), unset);
         let transient = self.transient.lock().expect("transient");
         let masked = super::masked::Run {
             index,

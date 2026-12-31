@@ -90,7 +90,7 @@ function givenValues({ arg, next }: Argument, name: string): readonly string[] {
   return arg.startsWith(`${name}=`) ? [arg.slice(name.length + 1)] : [];
 }
 
-function optionValue(args: readonly string[], names: readonly string[]): string | undefined {
+export function optionValue(args: readonly string[], names: readonly string[]): string | undefined {
   return args
     .map((arg, index) => ({ arg, next: args.slice(index + 1, index + 2) }))
     .flatMap((argument) => names.flatMap((name) => givenValues(argument, name)))

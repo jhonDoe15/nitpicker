@@ -401,6 +401,8 @@ describe('rules whose limits a project sets', () => {
       'tuned/defaults',
       'usage/set',
       'usage/defaults',
+      'conversions/set',
+      'conversions/defaults',
     ].flatMap((name) => {
       const listed = new URL(`../../../../../engine/tests/rules/${name}.json`, import.meta.url);
       return listOf(parseJson(readFileSync(listed, 'utf8'))).map((rule) =>

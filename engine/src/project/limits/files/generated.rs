@@ -16,6 +16,7 @@ const QUOTES: [&str; 2] = ["\"\"\"", "'''"];
 struct Header {
     source: String,
     any_case: bool,
+    unless: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -26,7 +27,7 @@ struct Texts {
 
 struct Generators {
     marker: Regex,
-    headers: Vec<Regex>,
+    headers: Vec<(Regex, Option<Regex>)>,
 }
 
 static GENERATORS: LazyLock<Generators> = LazyLock::new(|| {
@@ -35,13 +36,16 @@ static GENERATORS: LazyLock<Generators> = LazyLock::new(|| {
     Generators {
         marker: js_regex(&texts.markers.join("|"), true),
         headers: (texts.headers.iter())
-            .map(|header| js_regex(&header.source, header.any_case))
+            .map(|header| {
+                let unless = header.unless.as_deref().map(|veto| js_regex(veto, header.any_case));
+                (js_regex(&header.source, header.any_case), unless)
+            })
             .collect(),
     }
 });
 static GENERATED: LazyLock<Regex> = LazyLock::new(|| js_regex("generated", true));
 
-fn has_marker(text: &str) -> bool {
+pub fn has_marker(text: &str) -> bool {
     let head = text
         .match_indices('\n')
         .nth(MARKER_LINES - 1)
@@ -103,19 +107,24 @@ impl<'t> Reader<'t> {
     }
 }
 
-fn has_header(text: &str) -> bool {
-    if !GENERATED.is_match(text) {
-        return false;
-    }
+/// Whether a line of the file's first comment says that a generator wrote it, or is one that `also` knows.
+pub fn has_header(text: &str, also: impl Fn(&str) -> bool) -> bool {
+    let named = GENERATED.is_match(text);
     let mut reader = Reader::default();
     let _ = text
         .split('\n')
         .take(HEADER_LINES)
         .all(|line| reader.read(js_trim(line)));
     let mut said = reader.header.iter().filter(|line| !line.is_empty());
-    said.any(|line| GENERATORS.headers.iter().any(|header| header.is_match(line)))
+    said.any(|line| {
+        also(line)
+            || named
+                && (GENERATORS.headers.iter()).any(|(header, unless)| {
+                    header.is_match(line) && !unless.as_ref().is_some_and(|veto| veto.is_match(line))
+                })
+    })
 }
 
 pub fn is_generated(text: &str) -> bool {
-    has_marker(text) || has_header(text)
+    has_marker(text) || has_header(text, |_| false)
 }

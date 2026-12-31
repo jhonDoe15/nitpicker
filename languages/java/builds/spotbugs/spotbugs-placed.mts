@@ -10,7 +10,7 @@ import { TAIL_PLACED } from './tail/spotbugs-tail-placed.mts';
 import { DECLARED_PLACED } from './declared/spotbugs-declared-placed.mts';
 import { TAINT_PLACED } from './taint/spotbugs-taint-placed.mts';
 import { THREADS_PLACED } from './threads/spotbugs-threads-placed.mts';
-import { MISUSED_PLACED } from './misused/spotbugs-misused-placed.mts';
+import { HANDLED_PLACED } from './handled/spotbugs-handled-placed.mts';
 import { EQUALS_PLACED } from './equality/spotbugs-equals-placed.mts';
 import { PUZZLER_PLACED } from './puzzlers/spotbugs-puzzlers-placed.mts';
 import { UNSET_PLACED } from './unset/spotbugs-unset-placed.mts';
@@ -238,26 +238,6 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     placement: SHOWN,
   },
   UNSAFE_HASH_EQUALS: { text: 'Unsafe hash equals', levels: { 2: WARNING } },
-  NM_METHOD_NAMING_CONVENTION: {
-    text: 'Method names should start with a lower case letter',
-    levels: { 2: NOTE },
-  },
-  NM_FIELD_NAMING_CONVENTION: {
-    text: 'Non-final field names should start with a lower case letter, final fields should be uppercase with words separated by underscores',
-    levels: { 2: NOTE },
-  },
-  NM_CLASS_NOT_EXCEPTION: {
-    text: 'Class is not derived from an Exception, even though it is named as such',
-    levels: { 2: NOTE },
-  },
-  NM_SAME_SIMPLE_NAME_AS_SUPERCLASS: {
-    text: "Class names shouldn't shadow simple name of superclass",
-    levels: { 1: WARNING },
-  },
-  NM_SAME_SIMPLE_NAME_AS_INTERFACE: {
-    text: "Class names shouldn't shadow simple name of implemented interface",
-    levels: { 2: NOTE },
-  },
   DMI_RANDOM_USED_ONLY_ONCE: {
     text: 'Random object created and used only once',
     levels: { 1: WARNING },
@@ -286,7 +266,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...RETURNS_PLACED,
   ...CRYPTO_PLACED,
   ...TLS_PLACED,
-  ...MISUSED_PLACED,
+  ...HANDLED_PLACED,
   ...PRACTICE_PLACED,
   ...PUZZLER_PLACED,
   ...STATIC_PLACED,

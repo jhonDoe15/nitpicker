@@ -3,10 +3,14 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
 import type { Classpaths } from '../typed/maven-values.mts';
+import { mainClassFolders, type WithAnsweredSets } from '../compile-sets/answered-sets.mts';
 import { minimumJava } from '../jdk/maven-jdk.mts';
 import { moduleEffectsOptions } from '../../adapters/effects/effects-options.mts';
 
-type EffectsModule = { readonly basedir: string; readonly outputDirectory: string };
+type EffectsModule = WithAnsweredSets & {
+  readonly basedir: string;
+  readonly outputDirectory: string;
+};
 export type EffectsContext = {
   readonly module: EffectsModule;
   readonly classpaths: Classpaths;
@@ -20,13 +24,17 @@ const EFFECTS_JDK = 17;
 
 function insideBuild(
   entry: string,
-  { module, projectRoot }: Pick<EffectsContext, 'module' | 'projectRoot'>,
+  {
+    module,
+    projectRoot,
+    main,
+  }: Pick<EffectsContext, 'module' | 'projectRoot'> & { readonly main: readonly string[] },
 ): boolean {
   const root = path.resolve(projectRoot ?? module.basedir);
   const resolved = path.resolve(entry);
   return (
     resolved.startsWith(`${root}${path.sep}`) &&
-    resolved !== path.resolve(module.outputDirectory) &&
+    !main.some((folder) => resolved === path.resolve(folder)) &&
     (statSync(resolved).isDirectory() || resolved.endsWith('.jar'))
   );
 }
@@ -39,15 +47,14 @@ export function inputLines({
 }: Pick<EffectsContext, 'module' | 'classpaths' | 'projectRoot'> & {
   readonly options: readonly string[];
 }): string[] {
+  const main = mainClassFolders(module);
   return [
-    ...[module.outputDirectory]
-      .filter((entry) => existsSync(entry))
-      .map((entry) => `main ${entry}`),
+    ...main.filter((entry) => existsSync(entry)).map((entry) => `main ${entry}`),
     ...classpaths.mainCompile
       .filter((entry) => existsSync(entry))
       .map((entry) => `classpath ${entry}`),
     ...classpaths.mainCompile
-      .filter((entry) => existsSync(entry) && insideBuild(entry, { module, projectRoot }))
+      .filter((entry) => existsSync(entry) && insideBuild(entry, { module, projectRoot, main }))
       .map((entry) => `dependency ${entry}`),
     ...moduleEffectsOptions(options, module.basedir).map((option) => `option ${option}`),
   ];

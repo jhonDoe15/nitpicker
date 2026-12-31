@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { writtenFile } from '../../../../../shared/engine/engine-run.mts';
 import { CAST_PATTERNS } from '../casts/spotbugs-casts-placed.mts';
+import { HANDLED_DETECTORS } from '../handled/spotbugs-handled-placed.mts';
 import { COMPARATOR_DETECTORS } from '../equality/spotbugs-equality-placed.mts';
 import {
   OBLIGATION_PATTERNS,
@@ -49,6 +50,7 @@ import { DECLARED_DETECTORS } from '../declared/spotbugs-declared-placed.mts';
 import {
   DROPPED_DETECTORS,
   DROPPED_PATTERNS,
+  FILTERED_DETECTORS,
   FILTERED_PATTERNS,
   HIDDEN_AT_MEDIUM,
 } from './spotbugs-dropped.mts';
@@ -56,25 +58,6 @@ import {
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
 const DROPPED_EXCLUDE_FILE = 'spotbugs-dropped-exclude.xml';
 const HARD_CODE_PASSWORD = 'HARD_CODE_PASSWORD';
-export const FILTERED_DETECTORS: Readonly<Record<string, readonly string[]>> = {
-  CookieReadDetector: ['COOKIE_USAGE'],
-  JaxRsEndpointDetector: ['JAXRS_ENDPOINT'],
-  JaxWsEndpointDetector: ['JAXWS_ENDPOINT'],
-  ServletEndpointDetector: [
-    'SERVLET_CONTENT_TYPE',
-    'SERVLET_HEADER',
-    'SERVLET_HEADER_REFERER',
-    'SERVLET_HEADER_USER_AGENT',
-    'SERVLET_PARAMETER',
-    'SERVLET_QUERY_STRING',
-    'SERVLET_SERVER_NAME',
-    'SERVLET_SESSION_ID',
-  ],
-  SpringCsrfProtectionDisabledDetector: ['SPRING_CSRF_PROTECTION_DISABLED'],
-  SpringCsrfUnrestrictedRequestMappingDetector: ['SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING'],
-  SpringMvcEndpointDetector: ['SPRING_ENDPOINT'],
-  Struts2EndpointDetector: ['STRUTS2_ENDPOINT'],
-};
 const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   MultipleInstantiationsOfSingletons: [
     'SING_SINGLETON_GETTER_NOT_SYNCHRONIZED',
@@ -148,6 +131,8 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   FindReturnRef: EXPOSE_PATTERNS,
   LdapInjectionDetector: ['LDAP_INJECTION'],
   XssServletDetector: ['XSS_SERVLET'],
+  XssJspDetector: ['XSS_JSP_PRINT', 'XSS_SERVLET'],
+  JspIncludeDetector: ['JSP_INCLUDE'],
   HttpResponseSplittingDetector: ['HTTP_RESPONSE_SPLITTING'],
   ObjectDeserializationDetector: ['OBJECT_DESERIALIZATION'],
   ReDosDetector: ['REDOS'],
@@ -191,7 +176,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'SCALA_SQL_INJECTION_SLICK',
     'SCALA_SQL_INJECTION_ANORM',
   ],
-  SSRFDetector: ['SCALA_PLAY_SSRF', 'URLCONNECTION_SSRF_FD'],
+  SSRFDetector: ['URLCONNECTION_SSRF_FD'],
   ScriptInjectionDetector: [
     'SCRIPT_ENGINE_INJECTION',
     'SPEL_INJECTION',
@@ -222,13 +207,10 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   RuntimeExceptionCapture: ['REC_CATCH_EXCEPTION'],
   EsapiEncryptorDetector: ['ESAPI_ENCRYPTOR'],
   InsecureSmtpSslDetector: ['INSECURE_SMTP_SSL'],
-  ImproperHandlingUnicodeDetector: ['IMPROPER_UNICODE'],
-  ErrorMessageExposureDetector: ['INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE'],
-  AnonymousLdapDetector: ['LDAP_ANONYMOUS'],
-  UnsafeJacksonDeserializationDetector: ['JACKSON_UNSAFE_DESERIALIZATION'],
   PermissiveCORSDetector: ['PERMISSIVE_CORS'],
   CorsRegistryCORSDetector: ['PERMISSIVE_CORS'],
   XmlInjectionDetector: ['POTENTIAL_XML_INJECTION'],
+  ...HANDLED_DETECTORS,
   TDesUsageDetector: ['TDES_USAGE'],
   ...PRACTICE_DETECTORS,
   ...STATIC_DETECTORS,

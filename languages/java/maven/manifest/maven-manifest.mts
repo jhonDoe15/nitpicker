@@ -64,6 +64,24 @@ export function moduleReviewRoots(
   };
 }
 
+function testLibraries({ answered }: MavenModule, classpaths: Classpaths): readonly string[] {
+  return answered === undefined
+    ? classpaths.testCompile
+    : (answered.sets.find(({ name }) => name === 'test')?.classpath ?? []);
+}
+
+function unrunSets(module: MavenModule): Readonly<Record<string, unknown>> {
+  const sets = module.answered?.unrunTestSets ?? [];
+  return sets.length === 0
+    ? {}
+    : {
+        unrunTestSourceSets: sets.map(({ name, sourceRoots }) => ({
+          name,
+          roots: relativeRoots(module, [...sourceRoots]),
+        })),
+      };
+}
+
 export function moduleManifest({
   module,
   classpaths,
@@ -71,19 +89,20 @@ export function moduleManifest({
 }: ManifestRequest): Readonly<Record<string, unknown>> {
   return {
     versions: pinned,
-    build: 'maven',
+    ...(module.answered === undefined ? { build: 'maven' } : {}),
     ...moduleReviewRoots(module),
     ...outsideRootsOf(module),
     ...springFacts(classpaths),
     springClasspath: springClasspath(classpaths),
     effects: true,
     guava: hasJar(classpaths.mainCompile, GUAVA_JAR),
-    testGuava: hasJar(classpaths.testCompile, GUAVA_JAR),
-    testAwaitility: hasJar(classpaths.testCompile, AWAITILITY_JAR),
+    testGuava: hasJar(testLibraries(module, classpaths), GUAVA_JAR),
+    testAwaitility: hasJar(testLibraries(module, classpaths), AWAITILITY_JAR),
     published: module.published,
     runtimeModules: classpaths.runtimeModules,
     runsFailsafe: module.runsFailsafe,
     compiler: module.compiler,
+    ...unrunSets(module),
   };
 }
 

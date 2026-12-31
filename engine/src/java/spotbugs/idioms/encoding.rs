@@ -1,10 +1,11 @@
 //! DM_DEFAULT_ENCODING: a call of a JDK method or constructor that turns bytes into text, or text into bytes,
 //! with the platform's default charset. The list is what SpotBugs 4.9.8 reports on test code. SpotBugs looks the
 //! called method up again from the type it tracks for the receiver (what was stored, `this` for `super.m()` and
-//! `super(...)`) and names that type; it reports when the lookup still lands on the JDK's own. It looks only at a class whose
-//! code names a method that takes or gives an object on one of the listed classes themselves, such as `text.trim()`. One finding per method and
-//! called method, at its first call. Outside `--spotbugs-exact`, `getBytes()` on an ASCII constant, and a `String`
-//! built from those bytes, are not reported, as by `errorprone/DefaultCharset` (#5139).
+//! `super(...)`) and names that type; it reports when the lookup still lands on the JDK's own. It looks only at a class
+//! whose code names a method that takes or gives an object on one of the listed classes themselves, such as
+//! `text.trim()`. One finding per method and called method, at its first call. Outside `--spotbugs-exact`, `getBytes()`
+//! on an ASCII constant, and a `String` built from those bytes, are not reported, as by `errorprone/DefaultCharset`
+//! (#5139).
 use super::super::observed::{field_stores, local_values};
 use super::super::{Context, fields::field_key, names};
 use super::Compiled;

@@ -167,39 +167,72 @@ impl Circles {
     pub fn settle(&self, out: &mut Vec<Finding>) {
         let starts = self.starts.lock().expect("starts");
         let known: BTreeMap<&str, &Start> = starts.iter().map(|start| (start.class.as_str(), start)).collect();
-        let reached: BTreeMap<&str, BTreeSet<&str>> =
-            known.keys().map(|class| (*class, reach(&known, class))).collect();
-        for (class, others) in &reached {
-            let Some(finding) = &known[class].finding else { continue };
-            for other in others.range::<str, _>((std::ops::Bound::Excluded(*class), std::ops::Bound::Unbounded)) {
-                if !reached.get(other).is_some_and(|back| back.contains(class)) {
-                    continue;
-                }
-                out.push(Finding {
+        for circle in circles(&known) {
+            for (position, class) in circle.iter().enumerate() {
+                let Some(finding) = &known[class].finding else { continue };
+                out.extend(circle[position + 1..].iter().map(|other| Finding {
                     message: format!("Initialization circularity between {class} and {other}"),
                     arguments: Some(vec![class.to_string(), other.to_string()]),
                     priority: Some(2),
                     symbol: Some(format!("type:{other}")),
                     ..finding.clone()
-                });
+                }));
             }
         }
     }
 }
 
-/// The classes that start when `class` does, through any number of static initializers.
-fn reach<'s>(known: &BTreeMap<&'s str, &'s Start>, class: &str) -> BTreeSet<&'s str> {
-    let mut found = BTreeSet::new();
-    let mut pending = vec![class];
-    while let Some(next) = pending.pop() {
-        let Some((_, start)) = known.get_key_value(next) else {
+/// The classes `class` needs that need others too, by their place in the order of names.
+fn needs_of(order: &BTreeMap<&str, usize>, known: &BTreeMap<&str, &Start>, class: &str) -> Vec<usize> {
+    let needs = known[class].needs.iter();
+    needs.filter_map(|need| order.get(need.as_str()).copied()).collect()
+}
+
+/// The classes in the order a walk from each one leaves them.
+fn left(edges: &[Vec<usize>], from: usize, met: &mut [bool]) -> Vec<usize> {
+    let mut done = Vec::new();
+    if std::mem::replace(&mut met[from], true) {
+        return done;
+    }
+    let mut path = vec![(from, 0)];
+    while let Some((class, next)) = path.last_mut() {
+        let Some(need) = edges[*class].get(*next).copied() else {
+            done.push(*class);
+            path.pop();
             continue;
         };
-        for need in &start.needs {
-            if found.insert(need.as_str()) {
-                pending.push(need);
-            }
+        *next += 1;
+        if !std::mem::replace(&mut met[need], true) {
+            path.push((need, 0));
         }
     }
-    found
+    done
+}
+
+/// The groups of two or more classes that reach each other through their static initializers, each in the order of
+/// names: a walk against the edges, from the classes a walk along them left last, stays in one group.
+fn circles<'s>(known: &BTreeMap<&'s str, &'s Start>) -> Vec<Vec<&'s str>> {
+    let classes: Vec<&str> = known.keys().copied().collect();
+    let order: BTreeMap<&str, usize> = classes.iter().enumerate().map(|(at, class)| (*class, at)).collect();
+    let needs: Vec<Vec<usize>> = classes.iter().map(|class| needs_of(&order, known, class)).collect();
+    let mut needed_by = vec![Vec::new(); classes.len()];
+    for (class, others) in needs.iter().enumerate() {
+        others.iter().for_each(|other| needed_by[*other].push(class));
+    }
+    let mut met = vec![false; classes.len()];
+    let done: Vec<usize> = (0..classes.len())
+        .flat_map(|from| left(&needs, from, &mut met))
+        .collect();
+    let mut met = vec![false; classes.len()];
+    let groups = done.into_iter().rev().map(|from| left(&needed_by, from, &mut met));
+    let mut circles: Vec<Vec<&str>> = groups
+        .filter(|group| group.len() > 1)
+        .map(|group| {
+            let mut names: Vec<&str> = group.into_iter().map(|class| classes[class]).collect();
+            names.sort_unstable();
+            names
+        })
+        .collect();
+    circles.sort_unstable();
+    circles
 }

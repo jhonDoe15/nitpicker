@@ -66,6 +66,7 @@ function reexportedItems({
     projectRoot,
     entryPatterns,
     walk,
+    environment: process.env,
   });
   return scan === undefined
     ? []

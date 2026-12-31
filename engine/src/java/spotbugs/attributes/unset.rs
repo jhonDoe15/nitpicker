@@ -11,8 +11,8 @@
 //!
 //! None of them for a field whose name starts with `_`, in a class that declares a native method, in a class with
 //! five or more such fields, or where nine classes of the run have such a field of the same name, which SpotBugs takes
-//! to be filled in another way; nor for a field with a name of one letter in a class with three or more. The finding on the field sits on the
-//! first load or store SpotBugs meets.
+//! to be filled in another way; nor for a field with a name of one letter in a class with three or more. The finding on
+//! the field sits on the first load or store SpotBugs meets.
 use super::Write;
 use super::settle::Key;
 use super::unread::kept;
@@ -131,9 +131,13 @@ pub fn shown(
 
 /// The dereferences of an unset field that `-medium` shows: those of an annotated field or of a field of an abstract
 /// class are priority 3.
-pub fn reported(index: &TypeIndex, info: &ClassInfo, declared: &Field, found: Vec<Finding>) -> Vec<Finding> {
+pub fn reported(index: &TypeIndex, info: &ClassInfo, declared: &Field, found: Vec<Option<Finding>>) -> Vec<Finding> {
     let hidden = found.len() > MOST_READERS || info.flags & flag::ABSTRACT != 0 || annotated(index, declared);
-    if hidden { Vec::new() } else { found }
+    if hidden {
+        Vec::new()
+    } else {
+        found.into_iter().flatten().collect()
+    }
 }
 
 pub fn message(rule: &str, name: &str) -> String {

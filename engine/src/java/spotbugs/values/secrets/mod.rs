@@ -1,4 +1,4 @@
-//! HARD_CODE_PASSWORD and HARD_CODE_KEY, as four FindSecBugs 1.14.0 detectors report them, rebuilt from lab runs.
+//! HARD_CODE_PASSWORD and HARD_CODE_KEY, as six FindSecBugs 1.14.0 detectors report them, rebuilt from lab runs.
 //!
 //! ConstantPasswordDetector follows hard-coded values through each class, method by method: the static initializer
 //! first, then the constructors and methods in class-file order, then the lambdas. A hard-coded value is a string
@@ -8,14 +8,16 @@
 //! - once per class, at priority 2 on the class, the fields with a suspicious name the class stores a hard-coded
 //!   array or number in: HARD_CODE_PASSWORD when one of them is a `char[]`, HARD_CODE_KEY otherwise.
 //!
-//! The other three report HARD_CODE_PASSWORD at priority 2 on the calling method (`named`): a setter for a password,
+//! The other five report HARD_CODE_PASSWORD at priority 2 on the calling method (`named`): a setter for a password,
 //! a map entry whose key names a password, the passphrase of `JSch.addIdentity`, and a constant compared with a
-//! value named like a password (`equals`).
+//! value named like a password (`equals`); and Kotlin's `areEqual` and `to` calls (`kotlin`).
 mod calls;
 mod equals;
 mod fields;
 mod flow;
+mod kotlin;
 mod named;
+pub(in crate::java::spotbugs) use named::constant;
 
 use super::super::{Context, place};
 use crate::java::types::model::Type;

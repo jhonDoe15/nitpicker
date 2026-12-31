@@ -223,9 +223,11 @@ fn check<'a>(
 ) {
     let context = shared.context;
     let mut found = sinks(context, own, body);
-    found.retain(|(_, sink)| sink.pattern != "XSS_SERVLET" || answers());
+    found.retain(|(_, sink)| sink.pattern != "XSS_SERVLET" || (answers() && !servlet::page(context, own)));
+    found.retain(|(_, sink)| sink.pattern != "XSS_JSP_PRINT" || servlet::page(context, own));
     found.retain(|(node, sink)| !sink.markup || (shared.tagged() && !markup::harmless(context, *node, sink)));
     found.retain(|(node, sink)| sink.pattern != injection::CORS || !origins::allowed(context, *node));
+    found.retain(|(node, sink)| sink.pattern != "SCALA_XSS_MVC_API" || origins::renders(context, *node));
     let writes_calls = context.resolver.index.source_level < 9 && context.wants(&[markup::PATTERN]) && shared.tagged();
     let joined = match writes_calls {
         true => markup::joined(context, body),
@@ -238,7 +240,7 @@ fn check<'a>(
         return;
     }
     let mut flow = Flow::new(shared, own, body, parameters, Mode::Report).run();
-    let answers = !anonymous && context.wants(&["XSS_SERVLET"]) && answers();
+    let answers = !anonymous && context.wants(&["XSS_SERVLET"]) && !servlet::page(context, own) && answers();
     if !anonymous && let Ok(mut sites) = derived.sites.lock() {
         sites.extend(
             std::mem::take(&mut flow.sites)

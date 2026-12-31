@@ -158,6 +158,8 @@ nitpicker-engine forbidden-apis --signatures <file> --out <report> [--classpath 
 nitpicker-engine java-class-edges --out <file> <class folder>...
   one `   <from> -> <to>   classes` line per class reference, as `jdeps -verbose:class -filter:none` prints them;
   exit status 3 leaves the graph to jdeps (a class file the engine cannot read, a folder that does not exist)"),
+    internal("java-reuse-ahead", "the Java reuse step, started while the build runs", "\
+nitpicker-engine java-reuse-ahead <folder> [--check <request> --out <file>]"),
     internal("call-sites", "what every caller does around each call, and which library members are called", "\
 nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
   [--tests <list>] [--entries <list>] [--rules-only]
@@ -228,9 +230,18 @@ repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic
 conflicting-default,unread-setting,library-copy]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
+    internal("java-back-references", "which lazy to-one relations only mirror a collection that is never \
+read unfiltered", "\
+nitpicker-engine java-back-references --request <list> --out <file>"),
+    internal("java-class-usage", "which declared dependencies the classes of each report use", "\
+nitpicker-engine java-class-usage --reports <list> --out <file>"),
+    internal("check-keys", "one key per check, over its values and the content of its paths", "\
+nitpicker-engine check-keys --request <file> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\
 nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] \
 [--release <n>]"),
+    internal("report-write", "an analyzer's report, cut to the output limit, on stdout", "\
+nitpicker-engine report-write --in <plan>"),
     internal("java-format", "the files that google-java-format or palantir-java-format would write in another way", "\
 nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp | --palantir] \
 [--formatter-version <version>] [--formatter-jdk <n>] [--skip-javadoc-formatting] \
@@ -252,12 +263,18 @@ nitpicker-engine token-copies --in <settings, one scan per line> [--out <file>]"
 nitpicker-engine typescript-convention-evidence --requests <file> [--out <file>]"),
     internal("typescript-knip-report", "knip's report of a workspace, one per knip config", "\
 nitpicker-engine typescript-knip-report --dir <workspace> --config <file>... [--loaded <file>] [--values <file>]"),
+    internal("typescript-module-links", "what each module imports, re-exports and reads, for the test-only export scan", "\
+nitpicker-engine typescript-module-links --request <file> --out <file>"),
     internal("typescript-loaded-folders", "the files that production code loads by a path it makes", "\
 nitpicker-engine typescript-loaded-folders --out <file> --project <folder> --files <list>"),
     internal("typescript-loaded-packages", "the packages that code loads by a name it makes", "\
 nitpicker-engine typescript-loaded-packages --out <file> --project <folder> --files <list>"),
     internal("typescript-typed-serve", "answer typescript-typed calls on one compiler server, one JSON line each", "\
 nitpicker-engine typescript-typed-serve < calls"),
+    internal("git-changes", "what a comparison reads from git", "\
+nitpicker-engine git-changes --request <file> [--out <file>]"),
+    internal("git-checkout", "the worktrees a run checks a commit out into", "\
+nitpicker-engine git-checkout --request <file> [--out <file>]"),
     internal("files-with-words", "which files of a project hold one of several words", "\
 nitpicker-engine files-with-words --request <file> [--out <file>]"),
     internal("near-duplicate-search", "nitpicker's near-duplicate search", "\

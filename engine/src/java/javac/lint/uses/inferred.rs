@@ -1,6 +1,7 @@
 //! The types javac works out for the parameters of a lambda and for the variable of an enhanced `for` with `var`: it
 //! writes them into its tree at the name of the parameter, or at the `var`, and checks the classes in them there. The
 //! warnings of javac before 22 for them have no file or line, so nitpicker does not see them.
+use super::super::cast::generic_outer;
 use super::super::{Lint, outward, status};
 use super::{BOTH, class_use};
 use crate::engine::source::{children, walk};
@@ -25,6 +26,7 @@ pub fn lambda(lint: &Lint, lambda: Node) {
                 at: written,
             },
             &|resolver| resolver.inferred_parameter(lambda, 0),
+            &|kind| outer_arguments_cleared(lint, lambda, 0, kind),
         );
     }
     let listed = children(written)
@@ -41,7 +43,12 @@ pub fn lambda(lint: &Lint, lambda: Node) {
                 from: parameter,
                 at: parameter.field("name").unwrap_or(parameter),
             };
-            classes(lint, written, &|resolver| resolver.inferred_parameter(lambda, position));
+            classes(
+                lint,
+                written,
+                &|resolver| resolver.inferred_parameter(lambda, position),
+                &|kind| outer_arguments_cleared(lint, lambda, position, kind),
+            );
         }
     }
 }
@@ -78,6 +85,7 @@ pub fn enhanced_for(lint: &Lint, statement: Node) {
             Some(Binding::Local(element)) => element,
             _ => None,
         },
+        &|_| false,
     );
 }
 
@@ -149,11 +157,16 @@ struct Written<'t> {
 
 /// Reports the deprecated classes of a type javac writes at `at`. It writes none for a type variable, a captured one
 /// included, where the engine works with its bound: a type that differs once wildcards are kept is left to javac.
-fn classes(lint: &Lint, Written { from, at }: Written, inferred: &dyn Fn(&Resolver) -> Option<Type>) {
+fn classes(
+    lint: &Lint,
+    Written { from, at }: Written,
+    inferred: &dyn Fn(&Resolver) -> Option<Type>,
+    cleared: &dyn Fn(&Type) -> bool,
+) {
     let Some(kind) = inferred(lint.resolver) else {
         return lint.hand_back(BOTH, at, "a variable whose inferred type the engine does not know");
     };
-    if inside_generic(lint, &kind) {
+    if inside_generic(lint, &kind) && !cleared(&kind) {
         return lint.hand_back(
             BOTH,
             at,
@@ -199,19 +212,63 @@ fn deprecated(lint: &Lint, kind: &Type) -> bool {
 /// Whether a class of a type is an inner class of a generic one, as `Entry` in `Table<Row>.Entry`.
 fn inside_generic(lint: &Lint, kind: &Type) -> bool {
     let mut found = false;
-    named(kind, &mut |class| {
-        let inner = lint
-            .index
-            .get(class)
-            .is_some_and(|info| !info.is_interface && info.outer_instance != Some(false));
-        found |= inner
-            && outward(class).skip(1).any(|outer| {
-                lint.index
-                    .get(outer)
-                    .is_some_and(|info| !info.type_parameters.is_empty())
-            });
-    });
+    named(kind, &mut |class| found |= generic_outer(lint, &Type::class(class)));
     found
+}
+
+/// Whether the outer type arguments of a lambda parameter are known to hold no deprecated class: the lambda is an
+/// argument of a method of a class file that writes the type which the functional interface hands to this parameter, and
+/// none of what the method writes on a class around a member class is deprecated or a type variable.
+fn outer_arguments_cleared(lint: &Lint, lambda: Node, position: usize, kind: &Type) -> bool {
+    let Some(list) = lambda.parent().filter(|list| list.kind() == "argument_list") else {
+        return false;
+    };
+    let Some(call) = list
+        .parent()
+        .filter(|call| call.kind() == "method_invocation")
+        .and_then(|call| lint.resolver.resolve_call(call))
+    else {
+        return false;
+    };
+    let formal = call.method.generic_parameters.get(call_arguments_before(list, lambda));
+    let written = match formal {
+        Some(Type::Class(interface, arguments)) => handed(lint, interface, position)
+            .and_then(|at| arguments.get(at))
+            .is_some_and(|argument| match argument {
+                Type::Bounded(_, bound) => **bound == *kind,
+                other => other == kind,
+            }),
+        _ => false,
+    };
+    written
+        && !call.method.varargs
+        && call.method.detail.outer_arguments.as_ref().is_some_and(|dropped| {
+            dropped
+                .iter()
+                .all(|argument| !argument.mentions_variable() && !deprecated(lint, argument))
+        })
+}
+
+/// Which type argument of a functional interface is the type of a parameter of its function: known only where the
+/// interface extends nothing and declares that parameter as one of its own type variables.
+fn handed(lint: &Lint, interface: &str, position: usize) -> Option<usize> {
+    let info = lint.index.get(interface).filter(|info| info.interfaces.is_empty())?;
+    let mut abstracts = info.methods.iter().filter(|method| method.is_abstract);
+    let function = abstracts.next().filter(|_| abstracts.next().is_none())?;
+    let Some(Type::Variable(name)) = function.generic_parameters.get(position) else {
+        return None;
+    };
+    info.type_parameters
+        .iter()
+        .position(|(own, _)| own == name && !function.type_parameters.contains(name))
+}
+
+fn call_arguments_before(list: Node, argument: Node) -> usize {
+    children(list)
+        .into_iter()
+        .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
+        .take_while(|part| part.id() != argument.id())
+        .count()
 }
 
 fn named(kind: &Type, visit: &mut dyn FnMut(&str)) {

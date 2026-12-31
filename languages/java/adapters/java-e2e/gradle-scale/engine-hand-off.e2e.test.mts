@@ -6,7 +6,10 @@ import { temporaryProjectMaker } from '../../../../../core/test-support/temporar
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import { SPOTBUGS_NOTICE } from '../../../builds/test-support/engine-writing.mts';
-import { SPOTBUGS_ENGINE_SARIF } from '../../../builds/spotbugs/results/spotbugs-engine-notice.mts';
+import {
+  OWN_SETTINGS_REASON,
+  SPOTBUGS_ENGINE_SARIF,
+} from '../../../builds/spotbugs/results/spotbugs-engine-notice.mts';
 import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { GRADLE_STEP_TIMEOUT_MS } from '../../test-support/gradle-e2e.mts';
 
@@ -202,9 +205,7 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
         task: 'nitpickerSpotbugs',
         properties: [`-Pnitpicker.spotbugs.settings=${settings}`],
       });
-      expect(noticeIn(root, '.')).toEqual(
-        ranInstead('the run uses SpotBugs settings of the project'),
-      );
+      expect(noticeIn(root, '.')).toEqual(ranInstead(OWN_SETTINGS_REASON));
 
       runTask(root, { task: 'nitpickerSpotbugs', properties: ['-Pnitpicker.kotlin=true'] });
       expect(noticeIn(root, '.')).toBeUndefined();
@@ -213,7 +214,7 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
       runTask(root, { task: 'nitpickerSpotbugs', properties: ['-Pnitpicker.kotlin=true'] });
       expect(noticeIn(root, '.')).toEqual(
         ranInstead(
-          'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
+          'in module shop, SpotBugs reads the Java classes of a Kotlin module next to the Kotlin ones',
         ),
       );
     },

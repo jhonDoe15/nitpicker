@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { runAggregateCli } from './diff/sharding/aggregate-shards.mts';
-import { withCliDefaults } from './cli-defaults.mts';
+import { turnOffStores, withCliDefaults } from './cli-defaults.mts';
 import { selectAnalyzers } from './diff/execution/run-analyzers.mts';
 import { runChangelogCommand } from './command/changelog/changelog.mts';
 import { missingPathHint, parseArguments } from './command/arguments.mts';
@@ -16,6 +16,7 @@ import { configuredWithTestFiles } from './command/comparison/test-file-policy.m
 import { withRepositoryChecks } from './configuration/preset-analyzers.mts';
 import { assertProjectPeers } from './init/preflight/project-peers.mts';
 import { withRunLock } from './command/run-lock.mts';
+import { referenceBuild } from '../shared/reference/ahead/build-ahead.mts';
 import { withRunListings } from './tooling/run-listings/run-listings.mts';
 import { runSnapshotCli } from './command/snapshot.mts';
 import { type AheadCli, withCheckoutAhead } from './command/all-snapshot/ahead/run-ahead.mts';
@@ -87,6 +88,7 @@ export function runCli(options: CliInput = {}): ExitCode {
       ),
     );
   }
+  turnOffStores(cli.arguments_, cli.environment);
   try {
     if (name !== 'changelog') {
       Object.assign(
@@ -173,7 +175,10 @@ function runConfigured(configured: ConfiguredCli): ExitCode {
     currentProjectRoot,
     runProject: runProjectOf(scoped),
   });
-  return monorepo.exitCode ?? runSingle({ ...scoped, ...monorepo.extraCli }, currentProjectRoot);
+  return (
+    monorepo.exitCode ??
+    runSingle({ ...scoped, ...monorepo.extraCli, onlyProject: true }, currentProjectRoot)
+  );
 }
 
 function runSingle(cli: ConfiguredCli, currentProjectRoot: string): ExitCode {
@@ -247,6 +252,9 @@ async function runSnapshot(cli: AheadCli, run: ConfiguredRun): Promise<unknown> 
     ...run,
     headPolicy: snapshotHeadPolicy,
   });
+  if (cli.onlyProject === true && run.scope === undefined) {
+    referenceBuild.allow();
+  }
   return runSnapshotCli({
     options: cli.options,
     currentProjectRoot,

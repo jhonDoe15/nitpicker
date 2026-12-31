@@ -159,6 +159,14 @@ describe('lintedWarnings', () => {
     ]);
   });
 
+  it('drops a warning on a file in a folder whose name only starts like the staged one', () => {
+    const staged = stagedTree({ 'src/A.java': 'package demo;\nclass A {}\n' });
+    const at = { file: 'src/A.java', line: 2, source: 'class A {}', caret: '^' };
+    const log = [...block(`${staged}-sibling`, at), '1 warning', ''].join('\n');
+
+    expect(lintedWarnings(log, { staged, from: '', to: '' })).toBe('1 warning\n');
+  });
+
   it('treats a fully qualified lombok annotation as Lombok without an import', () => {
     const staged = stagedTree({ 'src/A.java': 'package demo;\n@lombok.Builder\nclass A {}\n' });
     const log = block(staged, {

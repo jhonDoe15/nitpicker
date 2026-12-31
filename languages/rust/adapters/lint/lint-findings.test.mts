@@ -210,4 +210,34 @@ describe('lintFindings', () => {
     expect(new Set(findings.map(({ identity }) => identity)).size).toBe(3);
     expect(findings.map(({ path }) => path)).toEqual(['src/a.rs', 'src/a.rs', 'src/gone.rs']);
   });
+
+  it('leaves generated files out of clippy and rustc lints, while keeping compile errors and denied lints', () => {
+    const generated = new Map<string, RustSource>([
+      [
+        'src/generated/pbjson.rs',
+        { path: 'src/generated/pbjson.rs', text: 'pub fn a() {}\n', test: false, testLines: [] },
+      ],
+    ]);
+    const findings = lintFindings(
+      [
+        lint('unwrap_used', 'src/generated/pbjson.rs', 1),
+        lint('let_underscore_must_use', 'src/generated/pbjson.rs', 1),
+        lint('unreachable_pub', 'src/generated/pbjson.rs', 1, {
+          tool: 'rustc',
+          target: { kinds: ['lib'], srcPath: '/work/src/lib.rs' },
+        }),
+        lint('compile-error', 'src/generated/pbjson.rs', 1, {
+          tool: 'build',
+          message: 'does not compile',
+        }),
+        lint('unwrap_used', 'src/generated/pbjson.rs', 1, { error: true, level: 'lint' }),
+      ],
+      { ...scope, sources: generated },
+    );
+
+    expect(findings.map(({ tool, rule }) => `${tool}/${rule}`)).toEqual([
+      'build/compile-error',
+      'clippy/unwrap_used',
+    ]);
+  });
 });

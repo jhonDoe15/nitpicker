@@ -95,7 +95,14 @@ EI_EXPOSE_REP	spotbugs/EI_EXPOSE_REP	May expose internal representation by retur
 EI_EXPOSE_REP2	spotbugs/EI_EXPOSE_REP2	May expose internal representation by incorporating reference to mutable object
 EI_EXPOSE_STATIC_BUF2	spotbugs/EI_EXPOSE_STATIC_BUF2	May expose internal static state by creating a buffer which stores an external array into a static field
 EI_EXPOSE_STATIC_REP2	spotbugs/EI_EXPOSE_STATIC_REP2	May expose internal static state by storing a mutable object into a static field
+OGNL_INJECTION	own	An OGNL expression or property built from a value the code does not control.
+SEAM_LOG_INJECTION	own	A Seam log message built from a value the code does not control, which Seam evaluates as an expression.
+DESERIALIZATION_GADGET	own	A readObject or invocation handler that does enough to serve as a gadget when a crafted stream is read.
+MODIFICATION_AFTER_VALIDATION	own	A value changed after it was validated, so the checked text is not the text used.
+SCALA_XSS_MVC_API	own	A Play result served as HTML with content the code does not control.
 EL_INJECTION	own	An Expression Language expression created from a value the code does not control.
+ENTITY_LEAK	own	A persistence class returned by a request handler, which can show fields meant to stay inside.
+ENTITY_MASS_ASSIGNMENT	own	A persistence class bound from a request, which lets a client set any of its fields.
 EOS_BAD_END_OF_STREAM_CHECK	spotbugs/EOS_BAD_END_OF_STREAM_CHECK	Data read is converted before comparison to 1
 EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS	spotbugs/EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS	Equals checks for incompatible operand
 EQ_COMPARETO_USE_OBJECT_EQUALS	spotbugs/EQ_COMPARETO_USE_OBJECT_EQUALS	Class defines compareto and uses object equals
@@ -106,6 +113,7 @@ ES_COMPARING_STRINGS_WITH_EQ	spotbugs/ES_COMPARING_STRINGS_WITH_EQ	Comparison of
 EXTERNAL_CONFIG_CONTROL	own	A database catalog chosen by a value the code does not control.
 FE_FLOATING_POINT_EQUALITY	spotbugs/FE_FLOATING_POINT_EQUALITY	Test for floating point equality
 FE_TEST_IF_EQUAL_TO_NOT_A_NUMBER	spotbugs/FE_TEST_IF_EQUAL_TO_NOT_A_NUMBER	Doomed test for equality to nan
+FILE_UPLOAD_FILENAME	own	The name of an uploaded file, which the client chooses.
 FORMAT_STRING_MANIPULATION	own	A format string taken from request input.
 FS_BAD_DATE_FORMAT_FLAG_COMBO	spotbugs/FS_BAD_DATE_FORMAT_FLAG_COMBO	Date format strings may lead to unexpected behavior
 HARD_CODE_KEY	own	A cryptographic key written as a constant in the code.
@@ -143,6 +151,7 @@ IT_NO_SUCH_ELEMENT	spotbugs/IT_NO_SUCH_ELEMENT	Iterator next method cannot throw
 JLM_JSR166_LOCK_MONITORENTER	spotbugs/JLM_JSR166_LOCK_MONITORENTER	Synchronization performed on lock
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	spotbugs/JLM_JSR166_UTILCONCURRENT_MONITORENTER	Synchronization performed on util concurrent instance
 JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT	spotbugs/JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT	Using monitor style wait methods on util concurrent abstraction
+JSP_INCLUDE	own	A JSP included by a path that is no constant, which can run code of the attacker.
 LDAP_ENTRY_POISONING	own	An LDAP search that returns objects, which can deserialize attacker-supplied classes.
 LDAP_INJECTION	own	An LDAP query built from a value the code does not control.
 MC_OVERRIDABLE_METHOD_CALL_IN_CLONE	spotbugs/MC_OVERRIDABLE_METHOD_CALL_IN_CLONE	An overridable method is called from the clone method
@@ -198,6 +207,7 @@ ODR_OPEN_DATABASE_RESOURCE	spotbugs/ODR_OPEN_DATABASE_RESOURCE	Method may fail t
 ODR_OPEN_DATABASE_RESOURCE_EXCEPTION_PATH	spotbugs/ODR_OPEN_DATABASE_RESOURCE_EXCEPTION_PATH	Method may fail to close database resource on exception
 OS_OPEN_STREAM	spotbugs/OS_OPEN_STREAM	Method may fail to close stream
 OS_OPEN_STREAM_EXCEPTION_PATH	spotbugs/OS_OPEN_STREAM_EXCEPTION_PATH	Method may fail to close stream on exception
+OVERLY_PERMISSIVE_FILE_PERMISSION	own	A file permission that lets every user of the machine read, write or run the file.
 PADDING_ORACLE	own	CBC mode with PKCS5 padding, open to padding oracle attacks.
 PATH_TRAVERSAL_IN	own	A file opened for reading at a path built from a value the code does not control.
 PATH_TRAVERSAL_OUT	own	A file opened for writing at a path built from a value the code does not control.
@@ -222,6 +232,7 @@ REDOS	own	A regular expression with nested or overlapping repetition whose match
 RE_BAD_SYNTAX_FOR_REGULAR_EXPRESSION	spotbugs/RE_BAD_SYNTAX_FOR_REGULAR_EXPRESSION	Invalid syntax for regular expression
 RE_CANT_USE_FILE_SEPARATOR_AS_REGULAR_EXPRESSION	spotbugs/RE_CANT_USE_FILE_SEPARATOR_AS_REGULAR_EXPRESSION	File.separator used for regular expression
 RE_POSSIBLE_UNINTENDED_PATTERN	spotbugs/RE_POSSIBLE_UNINTENDED_PATTERN	"." or "|" used for regular expression
+REQUESTDISPATCHER_FILE_DISCLOSURE	own	A request dispatcher for a path from a value the code does not control, which can show protected files.
 RI_REDUNDANT_INTERFACES	spotbugs/RI_REDUNDANT_INTERFACES	Class implements same interface as superclass
 RR_NOT_CHECKED	spotbugs/RR_NOT_CHECKED	Method ignores results of inputstream read
 RSA_KEY_SIZE	own	An RSA key generator set up with fewer than 2048 bits.
@@ -274,6 +285,7 @@ SMTP_HEADER_INJECTION	own	A mail subject or header set from a value the code doe
 SPEL_INJECTION	own	A Spring expression parsed from a value the code does not control.
 SPRING_FILE_DISCLOSURE	own	A `ModelAndView` whose view name comes from a value the code does not control.
 SP_SPIN_ON_FIELD	spotbugs/SP_SPIN_ON_FIELD	Method spins on field
+SPRING_UNVALIDATED_REDIRECT	own	A Spring redirect to a target built from a value, which can send users to another site.
 SQL_BAD_PREPARED_STATEMENT_ACCESS	spotbugs/SQL_BAD_PREPARED_STATEMENT_ACCESS	Method attempts to access a prepared statement parameter with index 0
 SQL_BAD_RESULTSET_ACCESS	spotbugs/SQL_BAD_RESULTSET_ACCESS	Method attempts to access a result set field with index 0
 SQL_INJECTION	own	An SQL query built from a value the code does not control.
@@ -295,6 +307,8 @@ STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE	spotbugs/STCAL_STATIC_SIMPLE_DATE_FORMA
 STRUTS_FILE_DISCLOSURE	own	A Struts forward whose path comes from a value the code does not control.
 SWL_SLEEP_WITH_LOCK_HELD	spotbugs/SWL_SLEEP_WITH_LOCK_HELD	Method calls thread sleep with a lock held
 SW_SWING_METHODS_INVOKED_IN_SWING_THREAD	spotbugs/SW_SWING_METHODS_INVOKED_IN_SWING_THREAD	Certain swing methods need to be invoked in swing thread
+TEMPLATE_INJECTION_FREEMARKER	own	A Freemarker template run, which runs code when the template comes from a user.
+TEMPLATE_INJECTION_VELOCITY	own	Velocity evaluating a text that is no constant, which runs code when it comes from a user.
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	spotbugs/THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	Method lists exception in its throws clause but it could be more specific
 THROWS_METHOD_THROWS_CLAUSE_THROWABLE	spotbugs/THROWS_METHOD_THROWS_CLAUSE_THROWABLE	Method lists throwable in its throws clause but it could be more specific
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	spotbugs/THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	Method intentionally throws runtimeexception
@@ -328,6 +342,7 @@ UW_UNCOND_WAIT	spotbugs/UW_UNCOND_WAIT	Unconditional wait
 RpC_REPEATED_CONDITIONAL_TEST	spotbugs/RpC_REPEATED_CONDITIONAL_TEST	Repeated conditional tests
 WA_AWAIT_NOT_IN_LOOP	spotbugs/WA_AWAIT_NOT_IN_LOOP	Condition await not in loop
 WA_NOT_IN_LOOP	spotbugs/WA_NOT_IN_LOOP	Wait not in loop
+WEAK_FILENAMEUTILS	own	A Commons IO file name method that keeps null bytes in the name.
 WEAK_HOSTNAME_VERIFIER	own	A HostnameVerifier that accepts every host name.
 WEAK_MESSAGE_DIGEST_MD5	own	MD5 or another broken digest (MD2, MD4) used as a message digest.
 WEAK_MESSAGE_DIGEST_SHA1	own	SHA-1 used as a message digest.
@@ -336,6 +351,7 @@ WL_USING_GETCLASS_RATHER_THAN_CLASS_LITERAL	spotbugs/WL_USING_GETCLASS_RATHER_TH
 WMI_WRONG_MAP_ITERATOR	spotbugs/WMI_WRONG_MAP_ITERATOR	Inefficient use of keyset iterator instead of entryset iterator
 XML_DECODER	own	java.beans.XMLDecoder reading input the code does not control, which can run any code.
 XPATH_INJECTION	own	An XPath expression built from a value the code does not control.
+XSS_JSP_PRINT	own	A value written to a JSP page without encoding, which can run script in the browser.
 XSS_SERVLET	own	Servlet output (a response writer, stream or error message) written from a value the code does not control.
 XXE_DOCUMENT	own	A DocumentBuilder that resolves external entities.
 XXE_DTD_TRANSFORM_FACTORY	own	A TransformerFactory that reads external DTDs.

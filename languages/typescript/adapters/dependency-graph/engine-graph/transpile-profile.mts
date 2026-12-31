@@ -17,8 +17,6 @@ const UNSUPPORTED_OPTIONS = [
   'reactNamespace',
   'preserveValueImports',
   'importsNotUsedAsValues',
-  'experimentalDecorators',
-  'emitDecoratorMetadata',
 ];
 
 function formatParts(module: unknown): string[] | undefined {
@@ -73,6 +71,26 @@ function isSet(value: unknown): boolean {
   return value !== undefined && value !== false;
 }
 
+function nullParts(options: Readonly<Record<string, unknown>>): string[] {
+  const strict = options['strictNullChecks'] ?? options['strict'];
+  if (strict === undefined) {
+    return [];
+  }
+  return [strict === true ? 'strict-nulls' : 'loose-nulls'];
+}
+
+function decoratorParts(options: Readonly<Record<string, unknown>>): string[] | undefined {
+  const lowered = isSet(options['experimentalDecorators']);
+  const metadata = isSet(options['emitDecoratorMetadata']);
+  if ((lowered || metadata) && isSet(options['importHelpers'])) {
+    return undefined;
+  }
+  if (!lowered) {
+    return metadata ? ['legacy-decorators'] : [];
+  }
+  return metadata ? ['lowered', 'metadata', ...nullParts(options)] : ['lowered'];
+}
+
 export function transpileProfile(transpileOptions: unknown): string | undefined {
   const babel = fieldOf(transpileOptions, 'babelConfig');
   const options = fieldsOf(fieldOf(fieldOf(transpileOptions, 'tsConfig'), 'options'));
@@ -89,6 +107,14 @@ export function transpileProfile(transpileOptions: unknown): string | undefined 
     verbatimParts(options['verbatimModuleSyntax']),
     jsxParts(options['jsx'], options['jsxImportSource']),
     fieldParts(options['target']),
+    decoratorParts(options),
   ];
-  return parts.every((part) => part !== undefined) ? parts.flat().join(',') : undefined;
+  if (!parts.every((part) => part !== undefined)) {
+    return undefined;
+  }
+  const lowered = isSet(options['experimentalDecorators']);
+  return parts
+    .flat()
+    .filter((part) => !(lowered && part === 'decorators'))
+    .join(',');
 }

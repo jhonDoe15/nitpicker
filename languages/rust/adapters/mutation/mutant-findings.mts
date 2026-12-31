@@ -10,6 +10,7 @@ type Roots = {
   readonly projectRoot: string;
   readonly workspaceRoot: string;
   readonly lineOf: (file: string, line: number) => string;
+  readonly generated?: ReadonlySet<string> | undefined;
 };
 
 const STATUSES: Readonly<Record<string, string>> = {
@@ -112,7 +113,10 @@ export function mutationFindings(run: MutationRun, roots: Roots): FindingRow[] {
   }
   const tested = run.mutants.flatMap((mutant) => {
     const status = STATUSES[mutant.summary];
-    return status === undefined ? [] : [{ ...mutant, status }];
+    const file = projectRelative(roots.projectRoot, path.resolve(roots.workspaceRoot, mutant.file));
+    return status === undefined || (file !== undefined && roots.generated?.has(file))
+      ? []
+      : [{ ...mutant, status }];
   });
   return [
     ...mutantFindings(

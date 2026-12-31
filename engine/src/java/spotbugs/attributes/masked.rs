@@ -1,10 +1,11 @@
 //! MF_CLASS_MASKS_FIELD: an instance field that is not private and has the name of a public or protected instance
-//! field of a superclass written in another file. Reported only when the run uses both. Each of the two scores 1 when
+//! field of a superclass of the run. Reported only when the run uses both. Each of the two scores 1 when
 //! code reads it, and 2 when code stores into it that is not part of construction, else 1 for a store. Part of it are
 //! constructors, instance initializers, private methods, lambdas, methods named `init` or `initialize` and those a
-//! constructor of the class calls on `this`. A sum of 5 or 6 is priority 1, 3 or 4 priority 2, less priority 3. One priority higher for a superclass field of a reference type outside `java.lang`; one lower
-//! each when the two differ in access, `volatile`, `transient` or `final` and when the field itself is final and when the
-//! superclass field is deprecated, and two lower when their erased types differ. Reported at priority 2 or less, on no line.
+//! constructor of the class calls on `this`. A sum of 5 or 6 is priority 1, 3 or 4 priority 2, less priority 3. One
+//! priority higher for a superclass field of a reference type outside `java.lang`; one lower each when the two differ
+//! in access, `volatile`, `transient` or `final` and when the field itself is final and when the superclass field is
+//! deprecated, and two lower when their erased types differ. Reported at priority 2 or less, on no line.
 use super::super::idioms::called;
 use super::super::statements::own_nodes;
 use super::super::{Context, names, place};
@@ -164,9 +165,7 @@ impl Run<'_> {
         };
         hidden(self.index, info, &field.name)
             .into_iter()
-            .filter(|(above, field)| {
-                file(&(above.name.clone(), field.name.clone())).is_some_and(|other| other != declared)
-            })
+            .filter(|(above, field)| file(&(above.name.clone(), field.name.clone())).is_some())
             .map(|(above, hidden)| (above, priority(self.uses(info, field), self.uses(above, hidden))))
             .filter(|(_, priority)| *priority <= 2)
             .map(|(above, priority)| {

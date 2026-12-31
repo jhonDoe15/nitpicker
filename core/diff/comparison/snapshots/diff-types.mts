@@ -26,6 +26,7 @@ export type DiffOptions = Omit<
   readonly outputRoot: string;
   readonly headProjectRoot?: string | undefined;
   readonly requestedBaseRef?: unknown;
+  readonly resolvedComparison?: Comparison | undefined;
   readonly partialRun?: unknown;
   readonly labels?: LabelFilter | undefined;
   readonly fixRecipes?: unknown;

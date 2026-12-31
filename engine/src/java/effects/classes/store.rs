@@ -3,63 +3,13 @@
 pub use super::loaded::Loaded;
 use super::path::found::Found;
 use crate::java::bytecode::class::{ClassFile, Options};
+pub use crate::java::jar::Jar;
 use crate::java::types::jimage;
 use rustc_hash::{FxHashMap, FxHashSet};
-use std::borrow::Cow;
 use std::hash::Hash;
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
-
-type Archive = zip::ZipArchive<std::io::BufReader<std::fs::File>>;
-
-/// An open jar or `jmod` and its entry names in the order of its directory.
-pub struct Jar {
-    pub path: PathBuf,
-    archive: Mutex<Archive>,
-    pub names: Vec<String>,
-    by_name: FxHashMap<String, usize>,
-}
-
-impl Jar {
-    fn open(path: &Path) -> Option<Jar> {
-        let file = std::fs::File::open(path).ok()?;
-        let archive = zip::ZipArchive::new(std::io::BufReader::new(file)).ok()?;
-        let name = |at| {
-            archive
-                .name_for_index(at)
-                .and_then(Result::ok)
-                .map_or_default(Cow::into_owned)
-        };
-        let names: Vec<String> = (0..archive.len()).map(name).collect();
-        let by_name = names.iter().enumerate().map(|(at, name)| (name.clone(), at)).collect();
-        Some(Jar {
-            path: path.to_path_buf(),
-            archive: Mutex::new(archive),
-            names,
-            by_name,
-        })
-    }
-
-    pub fn has(&self, name: &str) -> bool {
-        self.by_name.contains_key(name)
-    }
-
-    /// The size of an entry when it is unpacked.
-    pub fn size(&self, name: &str) -> Option<u64> {
-        let mut archive = self.archive.lock().ok()?;
-        Some(archive.by_index(*self.by_name.get(name)?).ok()?.size())
-    }
-
-    pub fn read(&self, name: &str) -> Option<Vec<u8>> {
-        let mut archive = self.archive.lock().ok()?;
-        let mut entry = archive.by_index(*self.by_name.get(name)?).ok()?;
-        let mut bytes = Vec::with_capacity(entry.size() as usize);
-        entry.read_to_end(&mut bytes).ok()?;
-        Some(bytes)
-    }
-}
 
 /// The classes of the JDK the engine was pointed at, which stand in for "the classes of the running JVM".
 enum Jdk {
@@ -123,7 +73,7 @@ const HEADER: Options = Options {
 impl Store {
     pub fn jar(&self, path: &Path) -> Option<Arc<Jar>> {
         cell(&self.jars, path.to_path_buf())
-            .get_or_init(|| Jar::open(path).map(Arc::new))
+            .get_or_init(|| Jar::open(path))
             .clone()
     }
 

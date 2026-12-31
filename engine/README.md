@@ -249,6 +249,7 @@ The inbox is plain files, the same on every platform and from Gradle workers, th
 | `<id>.java-module.json.taken` | session    | the request, renamed when the session claims it; removed after the answer                                                                                                                                                                                                                                                                                                                                  |
 | `<id>.effects-module.json`    | caller     | one module of an `effects` request (with `id` and `output`) and `needs`, the ids of the modules it reads from; written like the request above                                                                                                                                                                                                                                                              |
 | `<id>.index-module.json`      | caller     | one module for the build index (see "The build index"); written like the requests above                                                                                                                                                                                                                                                                                                                    |
+| `<id>.project-checks.json`    | caller     | `{"steps", "out", "crashes"}`: a `project-checks` call (see "Parallel monorepo runs"), written like the requests above                                                                                                                                                                                                                                                                                     |
 | `<id>.caller`                 | caller     | empty; `java-module --session` creates it before its request, holds a lock on it while it waits and removes it with the answer. A lock the system released without that means the caller ended (it was killed, or its deadline passed)                                                                                                                                                                     |
 | `<id>.answer.json`            | session    | `{"status": "done"}`, or `{"status": "failed", "exit", "reason"}` with the exit status `java-module` would have stopped with; renamed from `.part` once whole; the caller removes it                                                                                                                                                                                                                       |
 | `finish`                      | the build  | empty, or the plan of the build index. The session serves every request already in the inbox, runs the build phase, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0                                                                                                                                                                               |
@@ -324,6 +325,16 @@ listed classes plus four times the bytes of the class files decoded), `classesPa
 numbers are the process's (Linux), so with several units in flight a unit's peak and classes read include the others'.
 An `effects-module` line has no `files` or `parts`, and `store.effects` counts `classesDecoded`, `decodedAgain` and
 `summariesKept`.
+
+#### Parallel monorepo runs
+
+A parallel monorepo run that does not fix files starts one session of its own (`shared/engine/checks-session/`,
+exported to the project workers as `NITPICKER_ENGINE_CHECKS`; #7407). The workers' `project-checks` calls go to it as
+`<id>.project-checks.json` requests. The session refuses a request whose steps
+name a command it does not serve, or a path that is not absolute (`src/pass/session.rs`). A call the session does not answer within the engine's time limit fails as a process of its own would, and the run
+kills a session still busy when it ends. A worker starts a `project-checks` process of its own
+whenever the request is refused or fails, a step stops, the session does not answer, or the session was started from
+another engine binary. A `--fix` run starts no session. `NITPICKER_NO_ENGINE_SESSIONS` turns it off.
 
 #### The build index
 
@@ -580,7 +591,7 @@ error. The PMD, SpotBugs and Spring architecture steps also need a JDK with a `j
 engine is found.
 
 | Tool                                                                         | On the engine                                                                                                                                                                       | The tool still starts when                                                                                                                                                                                                                                                  | Why                                                                                 |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | PMD | XPath rules of every ruleset and the Java rules ported to Rust (`PORTED_RULES` in `languages/java/builds/rulesets/engine/ported/pmd-ported-rules.mts`), vouched for a project's own rulesets | a rule is neither, a project rule uses what the engine does not vouch for, a project changes the message of a ported rule or the properties of one outside `TUNED_RULES`, a ruleset fails to load or the engine hands a rule back; with `UnnecessaryPmdSuppression` on, one rule left to PMD sends them all | PMD is skipped when every rule of the module runs on the engine |
 | CPD                                                                          | the whole duplicate search (`cpd.xml`)                                                                                                                                              | the engine hands the module back (exit status 3)                                                                                                                                                                                                                            | none left                                                                           |
 | Checkstyle                                                                   | the bundled configuration with the guard checks                                                                                                                                     | the project adds its own configuration, or for the files the engine cannot parse (only those files)                                                                                                                                                                         | Checkstyle is skipped when the engine answers every file                            |
@@ -597,6 +608,8 @@ engine is found.
 | repeated definitions, colliding names, copied neighbours and near duplicates in Java and Kotlin | `java-reuse-rules`: `duplicate-definition`, `exported-name-collision`, `sibling-copy-edit`, `near-duplicate`, the rules of `condition-rules` and what `shared-used-by-one-feature` and `public-alternative-bypass` read | never: no other tool has them; with the engine off they leave a notice |  |
 | the annotations that silence PMD, SpotBugs or Error Prone                    | `java-suppressions`: reported as `InlineSuppression`                                                                                                                                | never: with the engine off they leave a notice                                                                                                                                                                                                                              |
 | `decided-condition` and `shorter-condition` for Java, Kotlin, Python, Go and Rust, `integer-slip` for Java, Kotlin and Go, `result-slip` and `duplicate-branch` for every language but Rust | `condition-rules` (for Java and Kotlin inside `java-reuse-rules`): conditions that are decided or have a shorter form, numbers that are misread and branches that do the same                                                                                                              | never: no other tool has it; with the engine off it leaves a notice                                                                                                                                                                                                         |
+| lazy to-one relations that only mirror a collection (`JpaLazyFetching`)                                                                                                                     | `java-back-references`: PMD findings that only guard a back reference are dropped                                                                                                                                       | the engine is off or has no binary, a source is not UTF-8, a pattern gives up, or the command fails                                                                                                                                                                                                         | the same check stays for those cases                                                |
+| which declared dependencies a module's classes use                                                                                                                                          | `java-class-usage`: the names in the class files against the entries of each dependency's archives, for every module in one call                                                                                        | the engine is off, has no binary, cannot read a class folder or report, or fails                                                                                                                                                                                                                            | none left                                                                           |
 | annotation facts of class path jars (test-only classes, unbound Spring keys) | `java-jar-annotations`: meta-annotations and the Spring property keys, read from the class files                                                                                    | the engine is off, has no binary, leaves a jar out (it cannot read the archive or a class) or fails                                                                                                                                                                         | none left                                                                           |
 | the formatter, detekt, Kotlin PSI                                            | nothing                                                                                                                                                                             | always                                                                                                                                                                                                                                                                      | not moved                                                                           |
 
@@ -635,8 +648,8 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   on the parameters of a bean that is not `@Validated`.
   `ValidationProviderMissing` (`pmd/ValidationProviderMissing`) reports a Spring Boot application whose
   class path (`--main-classpath`, the module's compile and runtime class path, which the plan gives as
-  `mainClasspath`) has no Bean Validation provider. When the engine does not run,
-  none of them runs: PMD has no
+  `mainClasspath`) has no Bean Validation provider. When a project ruleset sends every rule to PMD, these rules and
+  the four above run in an engine call of their own. When the engine does not run, none of them runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
@@ -1535,10 +1548,8 @@ idle compiler, or starts another when none is idle, and one compiler stays idle 
 with their call. Compilers of the linked release that are open at once ask one session, whatever their projects are, so
 a program that loads beside others reuses the files they hold parsed, such as the library and dependency files of a
 monorepo's packages; each still has a program, checkers and a snapshot of its own, released when it stops. A session one
-of them failed in takes no new compilers. A project whose configs extend each other in a circle loads in a session of its own. A
-snapshot is released only while no program loads in the session (`types/loads.rs`): a load holds the config it extends
-but not yet the configs above that one, and fails when the last program that holds those goes. Once two
-snapshots wait for that, further loads wait until they are gone. A compiler over a pipe shares nothing and parses its program from nothing. The
+of them failed in takes no new compilers. A project whose configs extend each other in a circle loads in a session of its own.
+A compiler over a pipe shares nothing and parses its program from nothing. The
 compiler's JSON-RPC mode
 (`--api --async`) takes several callers, but tsrs starts a thread for every question there, which made a question
 cost about four times as much. A call that leaves its compiler unfit (a type check that failed part way) stops it. A
@@ -2105,6 +2116,12 @@ fixture and a still-reported twin for each.
 
 - `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` and `_THROWABLE` (#4198): not reported for an `@Override` method,
   Spring Retry's `@Recover`, or an `@Around` advice that calls `proceed()` (`tests/spotbugs_contract_throws.rs`).
+- `UWF_*` and `NP_UNWRITTEN_*` (`src/java/spotbugs/attributes/filled.rs`): a field counts as set when its name, as a
+  literal or a constant, is handed to a lookup by name (`newUpdater`, `findVarHandle`, `getDeclaredField`, a call that
+  also gets a class literal, a static `writeField` or `setField`); when generated code (`--spotbugs-context-roots`) or
+  a class file in a folder on the class path, such as Kotlin's, stores into it; and when its class has an annotation of
+  JPA, JAXB, Jackson, Spring Data, picocli or `@ConfigurationProperties`, or is read by a Gson or Jackson mapper
+  (`tests/spotbugs_unset_fields.rs`).
 - `DM_DEFAULT_ENCODING` (#5139): `getBytes()` on a 7-bit ASCII compile-time constant, and a `String` built straight
   from those bytes, are not reported, as by `errorprone/DefaultCharset` (`tests/spotbugs_default_encoding.rs`).
 - `REDOS` (#4047): a pattern is dropped only on closed evidence that it runs in linear time, all four of: it is
@@ -2246,8 +2263,8 @@ rebuilt yet (#4499): the engine's patterns are the SpotBugs findings, and the pa
 `languages/java/builds/spotbugs/detectors/spotbugs-left.json` are no longer reported. On Spring Boot that JVM was
 about 2,270 of 5,970 CPU seconds (38%) for 541 of 1,505 findings, most of them `CRLF_INJECTION_LOGS` and
 `IMPROPER_UNICODE` after #4498; the engine reports both itself since #2520. `NITPICKER_SPOTBUGS_JVM=1` (any non-blank
-value) keeps SpotBugs running beside the engine for those detectors, as before. A module outside the engine's plan (Kotlin, annotation processors other than
-Lombok, project SpotBugs settings, no classes of `compileJava`, Java files another language's compiler compiled)
+value) keeps SpotBugs running beside the engine for those detectors, as before. A module outside the engine's plan (one that applies the Kotlin plugin
+under the Kotlin preset (#7348), annotation processors other than Lombok, project SpotBugs settings, no classes of `compileJava`, Java files another language's compiler compiled)
 still runs SpotBugs, with a run note that says why, and so does a module the engine hands back; an engine that is off or fails leaves a notice and starts no SpotBugs (#4501). A Lombok module runs fewer patterns on the
 engine, so by default it loses the ones the engine leaves to SpotBugs there too.
 
@@ -2299,8 +2316,8 @@ rejects (`DontUseEnum`), a sink config nitpicker never passes (`CustomInjectionD
 forms and components (`StrutsValidatorFormDetector`, `WicketXssComponentDetector`), and the Struts 1, Tapestry and
 Wicket endpoint markers, whose documented patterns `exclude.xml` already hides (`Struts1EndpointDetector`,
 `TapestryEndpointDetector`, `WicketEndpointDetector`; no single-detector run has confirmed they report nothing
-else). `XssJspDetector` keeps running until the 11 `XSS_SERVLET` rows #3041 names are traced to it or to
-`XssServletDetector`.
+else). `XssJspDetector` is omitted with both its patterns on the engine; on lab code it reports no `XSS_SERVLET` of
+its own, which leaves the rows #3041 names to `XssServletDetector`.
 `DROPPED_PATTERNS` are filtered out of every run and count as covered: `UUF_UNUSED_FIELD` and
 `UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD` belong to `UnreadFields`, which stays, and the five
 `US_USELESS_SUPPRESSION_ON_*` patterns are what SpotBugs reports for a `@SuppressFBWarnings` that matched no row,
@@ -2897,7 +2914,8 @@ stay in the pattern lists so the detector can be dropped. Measured on SpotBugs 4
 - A stream made around a stream the method opened takes it over: only a close of the outermost one counts, and the
   leak is reported at its `new`. A stream (or connection) that is returned, stored into a field or array, handed to
   a call or to a class that is no stream, or closed under `if (s != null)`, in `finally` or by try-with-resources, is
-  not leaked; `getChannel()` hands a stream over too. A lambda that uses it takes nothing.
+  not leaked; `getChannel()` hands a stream over too. A stream handed to the `load`, `store` or `save` methods of
+  `Properties` and `KeyStore` stays open. A lambda that uses it takes nothing.
 - One finding per method and kind of the outermost stream, on the first leaking site in the order SpotBugs builds
   its blocks (the jump target of a branch before the code after it, handlers last). Initializer blocks and field
   initializers are not followed.
@@ -2991,13 +3009,12 @@ initializers too. Measured (`tests/fixtures/spotbugs/values_reads*`, `values_uni
 
 ### Hard-coded passwords and keys
 
-`src/java/spotbugs/values/secrets/` rebuilds `HARD_CODE_PASSWORD` and `HARD_CODE_KEY`, which four FindSecBugs
+`src/java/spotbugs/values/secrets/` rebuilds `HARD_CODE_PASSWORD` and `HARD_CODE_KEY`, which six FindSecBugs
 detectors report. Both run on the engine in real runs; `ConstantPasswordDetector`,
 `IntuitiveHardcodePasswordDetector` and `HardcodePasswordInMapDetector` are left out of SpotBugs (#2961).
 `PotentialValueTracker` declares these and the DES and weak-digest patterns but reported no row of its own on
 commons-lang, mybatis-3, jackson-databind or 163 lab fixtures; it is a silent pass now (#3086).
-`HardcodedPasswordEqualsDetector` and `JschPasswordDetector` are left out too (#3918). `GoogleApiKeyDetector` and
-the two Kotlin detectors still run: no lab made them report. Measured
+`HardcodedPasswordEqualsDetector` and `JschPasswordDetector` are left out too (#3918). Measured
 (`tests/fixtures/spotbugs/secrets_*`):
 
 - Each class is followed method by method: the static initializer, then the constructors and methods in source
@@ -3030,6 +3047,12 @@ the two Kotlin detectors still run: no lab made them report. Measured
   `String.valueOf(char[])`, `Collections.singletonList` and `singletonMap`, methods of the file that return their
   argument and `getBytes().toString()`; the engine does not yet (#3941).
 - Not measured: fields of other files, sinks of libraries beyond the stubs in `secrets_libraries`.
+
+The two Kotlin detectors are ported (`secrets/kotlin.rs`, fixture `kotlin_calls`): `Intrinsics.areEqual` between a
+constant and a value named like a password, and `TuplesKt.to` of a key that names one with a constant value. They
+look for more words than the Java detectors above (`password`, `passwort`, `pwd`, `secretkey`, `heslo`, `clave`,
+`senha` and others). `GoogleApiKeyDetector` is left out with nothing in its place: it reported no row for keys of
+30 to 41 characters after `AIza`, as fields, return values, arguments or parts of a URL.
 
 ### Useless conditions
 
@@ -3329,9 +3352,7 @@ What was measured:
 - Every `URL` constructor carries its string and URL arguments into the receiver (`jdk-taint.tsv`), so
   `new URL(tainted).openStream()` is priority 1; `URI.create`, `new URI(String)` and `toURL()` carry it too. A
   concatenation with a tainted part is unknown, priority 2.
-- `SSRFDetector` keeps running in SpotBugs for `SCALA_PLAY_SSRF`, which is not on the engine (#3913); its
-  `URLCONNECTION_SSRF_FD` rows are excluded there, as for the other injection patterns. `UnvalidatedRedirectDetector`
-  is left out (#3917).
+- `SSRFDetector` is left out (see "Detectors for Scala"). `UnvalidatedRedirectDetector` is left out (#3917).
 
 Measured on the labs (2,149 findings, one lab difference below) and six code bases, same / missed / extra:
 commons-lang 11 / 0 / 0, mybatis 27 / 0 / 0, jackson-databind 4 / 0 / 0, javaparser-core 5 / 0 / 0, Guava
@@ -3379,10 +3400,16 @@ same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not 
 `EXTERNAL_CONFIG_CONTROL`, `SMTP_HEADER_INJECTION`, `HTTP_PARAMETER_POLLUTION`, `BEAN_PROPERTY_INJECTION`,
 `SPRING_FILE_DISCLOSURE`, `STRUTS_FILE_DISCLOSURE`, `FORMAT_STRING_MANIPULATION` and `TRUST_BOUNDARY_VIOLATION` use the
 same layer (fixtures `taint_log_forging`, `taint_more_sinks`, `taint_new_objects`, `taint_typed_values`,
-`taint_kept_objects` and `taint_static_fields`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
-each public method of the libraries a tainted value at every position. Three detectors stay in `spotbugs-left.json` for
-what the engine does not have yet: `ScriptInjectionDetector` (`SEAM_LOG_INJECTION`, `OGNL_INJECTION`),
-`FileDisclosureDetector` (`REQUESTDISPATCHER_FILE_DISCLOSURE`) and `SpelViewDetector`. What was measured:
+`taint_kept_objects`, `taint_static_fields`, `handled_pages` and `expressions`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
+each public method of the libraries a tainted value at every position. `OGNL_INJECTION` and
+`SEAM_LOG_INJECTION` are among them. What was measured:
+
+- `REQUESTDISPATCHER_FILE_DISCLOSURE` is an `include` or `forward` of a `javax.servlet.RequestDispatcher`, reported for a
+  dispatcher of a path that is no constant. The `jakarta` one is not reported, as by FindSecBugs.
+- `XSS_JSP_PRINT` is a `print`, `println` or `write` on a `JspWriter` in a class that extends `HttpJspBase`, which is
+  what a JSP compiles to. `XSS_SERVLET` is not reported in such a class, as in FindSecBugs.
+- `SPEL_INJECTION` is also every constructor call of a class whose simple name ends in `SpelView`, in any case,
+  `super()` and `this()` included, whatever it is given (`handled/calls.rs`).
 
 - `CRLF_INJECTION_LOGS` is reported at priority 2 for a tainted value and 3 for an unknown one. A value counts as clean
   only with both line breaks taken out. A parameter whose callers in the run hand it only safe values stays a priority 3
@@ -3429,6 +3456,36 @@ patterns and the two of the next section give 8,862 rows that match SpotBugs. Th
   to `System.out`, `System.err`, or through a writer made in the same method into a `StringWriter` or
   `ByteArrayOutputStream`, because none of them reaches a client by itself. One written to memory stays when the method
   uses a servlet response.
+
+#### Uploads, templates, permissions, redirects and entities (#2520)
+
+`handled/` holds twelve FindSecBugs detectors (fixtures `handled`,
+`handled_pages`, `gadgets` and `validation`); the module comments give what was measured:
+
+- `FILE_UPLOAD_FILENAME` (priority 2), `WEAK_FILENAMEUTILS` (3), `TEMPLATE_INJECTION_FREEMARKER` and
+  `TEMPLATE_INJECTION_VELOCITY` (2), each a call judged by its class, its name and at most one constant argument.
+- `DESERIALIZATION_GADGET` (2 with a call on `Method` or `Constructor`, else 3): a serializable class whose `readObject`
+  or `readResolve`, or whose `invoke` as an `InvocationHandler`, makes more than three calls (#3612). Known difference:
+  of the calls javac adds by itself, those of `+` and `+=` on text, `for` over a collection, `assert`, `finally`
+  (twice), a bound method reference and `outer.new` are counted, and those of boxing, `switch`, `if` on a constant
+  and try-with-resources are not.
+- `SPEL_INJECTION` (2): a constructor of a `*SpelView` class, described with the other injection sinks.
+- `JSP_INCLUDE` (1): a `JspRuntimeLibrary.include` of a path that is not a known text, even
+  one joined from a text and a number.
+- `MODIFICATION_AFTER_VALIDATION` (3): a `replace`, `replaceAll` or `replaceFirst` of a `String` that
+  `Pattern.matcher` was handed earlier in the method's code, whatever the branches. The two are matched by what is
+  written, so two calls of one method count as one value, as in FindSecBugs.
+- `OVERLY_PERMISSIVE_FILE_PERMISSION` (2): a permission or a `chmod` command that grants every user access.
+- `SPRING_UNVALIDATED_REDIRECT` (2): a `redirect:` target joined to a value, in a class with a request mapping.
+- `ENTITY_LEAK` and `ENTITY_MASS_ASSIGNMENT` (2): a persistence class returned or taken by a request mapping method.
+
+Known differences, also with `--spotbugs-exact`:
+
+- FindSecBugs misses a redirect written with `+` in a class compiled for Java 9 or later; the engine reports it.
+- FindSecBugs judges `PosixFilePermissions.fromString` by the last constant the method loaded; the engine judges the
+  argument, and reports nothing for one that is no constant.
+
+The hardened engine also leaves out a redirect whose `+` joins the prefix to numbers only.
 
 #### Assertions, resource lookups, unsafe settings and tags (#2520)
 
@@ -3538,17 +3595,22 @@ Nineteen patterns, measured on lab code; the module comments give the rules.
 
 - `naming/` (fixtures `names_*`): `NM_WRONG_PACKAGE`, `NM_VERY_CONFUSING` and their `_INTENTIONAL` twins,
   `NM_LCASE_HASHCODE`, `NM_LCASE_TOSTRING`, `NM_BAD_EQUAL`, `NM_METHOD_CONSTRUCTOR_CONFUSION` and
-  `NM_CLASS_NAMING_CONVENTION`. `NM_CONFUSING` is always priority 3, so it stays hidden.
+  `NM_CLASS_NAMING_CONVENTION`.
 - `sequence/` (fixture `start_order`): `IC_INIT_CIRCULARITY` and `SI_INSTANCE_BEFORE_FINALS_ASSIGNED`.
 - `attributes/` (fixtures `unset_fields`, `masked_fields`): `UWF_UNWRITTEN_FIELD`, `UWF_NULL_FIELD`,
-  `NP_UNWRITTEN_FIELD`, the two `_PUBLIC_OR_PROTECTED_FIELD` twins, and `MF_CLASS_MASKS_FIELD`, whose detector was on
-  the list of dropped ones (#3024) and is off it again.
+  `NP_UNWRITTEN_FIELD`, the two `_PUBLIC_OR_PROTECTED_FIELD` twins, and `MF_CLASS_MASKS_FIELD`. Its detector was on
+  the list of dropped ones (#3024); it is ported because Spring Boot lost findings of it when its modules stopped
+  starting SpotBugs (#7348).
 - `catches/ignored/` (fixtures `ignored_exceptions*`): `DE_MIGHT_IGNORE`.
 - `puzzlers/entries.rs` (fixture `reused_entries`): `DMI_ENTRY_SETS_MAY_REUSE_ENTRY_OBJECTS`.
 
-A field is unset only when the run never stores into it. The hardened engine counts two more things as a store: the
-field's name handed to a lookup by name (`AtomicReferenceFieldUpdater`, `Class.getDeclaredField` and the like), and a
-store into a field of that name on an object whose type is not known (`tests/spotbugs_unset_fields.rs`).
+The other patterns of these detectors are always priority 3, so they are on `HIDDEN_AT_MEDIUM`: `NM_CONFUSING` (91
+findings in the 42 libraries below and 14 in the fixtures `names_*`), `DE_MIGHT_DROP` and `MF_METHOD_MASKS_FIELD`
+(none at `-low` in the libraries, and none for the shapes their descriptions name, fixture `hidden_shapes`).
+
+A field is unset only when the run never stores into it. A store into a field of that name on an object whose type is
+not known counts, also with `--spotbugs-exact`. What the hardened engine takes for a store beside that is under [Known
+differences from SpotBugs](#known-differences-from-spotbugs).
 
 Known differences, also with `--spotbugs-exact`:
 
@@ -3558,6 +3620,10 @@ Known differences, also with `--spotbugs-exact`:
   leave before the store, can get another priority or be missed.
 - A field that only another file dereferences is `UWF_NULL_FIELD` at priority 2 in some orders of the files, 1 in
   SpotBugs.
+- `DE_MIGHT_IGNORE` misses a `catch` of a try-with-resources with a `return` inside a `null` test, one in a `finally`
+  right before a returned value, and one in a handler after a `switch` that always returns. It has one extra finding
+  for a handler that throws its exception again after a `try` that ends with a `throw`. A `try` that ends with a
+  `break` to a label around it is missed too.
 - A `switch` whose other groups leave the method, and the `finally` copy javac writes before the `catch`, can move the
   end of the range `DE_MIGHT_IGNORE` reads.
 - The bridge methods javac adds for generic and covariant overrides are not looked at for `NM_VERY_CONFUSING`, and a
@@ -3565,7 +3631,14 @@ Known differences, also with `--spotbugs-exact`:
 - SpotBugs reports `OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE` for a lambda made while a stream is open, which cannot
   throw. The engine does not.
 
-@@NUM@@
+Compared with SpotBugs on 42 libraries, counting the findings that are shown: 93 match, 16 are missed (8 of them
+`UC_USELESS_VOID_METHOD`, #7437) and 9 are extra. Of the misses, 3 are in classes older versions of javac compiled.
+
+The patterns cost 4 to 9 of 65 CPU seconds on solr-core (349,000 lines) and about 1 of 31 on hadoop-common (309,000
+lines), SpotBugs rules alone on the quicker engine build, with a few seconds between two runs of the same rules. On
+Spring Boot (784,000 lines of Java with its tests) that is about 9 to 20 CPU seconds and 3 to 5 s of wall time on 4
+cores, 1 to 2 % of a quick run on a project that is already compiled (an estimate, scaled by lines from solr-core).
+Backstage: none, it has no Java.
 
 ### Untrusted input patterns (FindSecBugs)
 
@@ -3580,10 +3653,12 @@ on lab code and left to the engine; fixtures `objectdeserializationdetector_dese
 - REDOS (priority 2): a constant handed to `Pattern.compile(String)` or `String.matches(String)` whose text the
   check in `redos.rs` flags (a quantified group closed around another quantified group). The check reads the text
   character by character; on about 9,000 generated expressions it matches FindSecBugs but for one shape with
-  braces after a bracket (#3613). Hardened, see "Known differences from SpotBugs".
+  braces after a bracket (#3613). Hardened, see "Known differences from SpotBugs". It is also the `regexp` of a
+  `javax.validation.constraints.Pattern` or `jakarta` one on a field (priority 3, no line). Known upstream bug: there
+  FindSecBugs prints the class's name where the expression belongs; the engine prints the expression.
 - SAML_IGNORE_COMMENTS (priority 1): `setIgnoreComments(false)` on OpenSAML 2's `BasicParserPool` or
   `StaticBasicParserPool`, as the call names the class, with the constant `false` (a local holding it too).
-- `DESERIALIZATION_GADGET` stays on SpotBugs: real classes are reported that no measured rule explains (#3612).
+- `DESERIALIZATION_GADGET` is in `handled/` (see "Uploads, templates, permissions, redirects and entities").
 
 ### Crypto patterns (FindSecBugs)
 
@@ -3593,8 +3668,7 @@ Crypto patterns of FindSecBugs detectors that look at one call, constructor or c
 configuration were not read. The twelve detectors of the crypto patterns are left out of SpotBugs
 (`-omitVisitors` names plugin detectors when `-pluginList` comes first) and their patterns come from the engine
 (#2959); `EsapiEncryptorDetector` and `PredictableRandomDetector` are left out too (#3917, #3913).
-`SSRFDetector` still runs: its `SCALA_PLAY_SSRF` gave no row on any lab (stubs, Play WS 2.5 and 2.8, the standalone
-client, Scala class attributes), so the engine has nothing measured to match.
+`SSRFDetector` is left out: see "Detectors for Scala".
 
 - WEAK_MESSAGE_DIGEST_MD5 (priority 1) and WEAK_MESSAGE_DIGEST_SHA1 (priority 2): `MessageDigest.getInstance` and
   Commons Codec `DigestUtils.getDigest(String)` of a name that is `MD2`, `MD4`, `MD5` or `SHA`, `SHA1`, `SHA-1` in
@@ -3644,6 +3718,18 @@ DigestUtils(…)`.
 Labs: 435 findings same, none missed or extra. On the comparison code bases, SARIF results: Nacos 2 / 0 / 0
 (WEAK_MESSAGE_DIGEST_MD5, BAD_HEXA_CONVERSION), commons-lang, guava, jackson-databind, javaparser-core and
 mybatis-3 0 / 0 / 0. Elasticsearch could not be built for this run.
+
+### Detectors for Scala
+
+The engine reads Java sources only, so a detector that is left out no longer reports on Scala or Kotlin classes,
+whatever it reported there.
+
+- `XssMvcApiDetector` also fires on Java code that calls Play, and is ported: `SCALA_XSS_MVC_API` is an
+  `as(contentType)` on a `play.api.mvc.Result` whose content is not known to be safe, unless the type is a constant
+  other than `text/html` (fixture `play_results`). Known difference: two such calls on one line are one finding.
+- `SSRFDetector`'s `SCALA_PLAY_SSRF` gave no row on any lab (stubs, Play WS 2.5 and 2.8, the standalone client, Scala
+  class attributes), and `SslDisablerDetector` gave none on Java code, where its two patterns come from the engine's
+  other checks. Both are left out.
 
 ### TLS patterns (FindSecBugs)
 
@@ -4100,7 +4186,8 @@ field (one type only; stores of different types say nothing; a public field or o
 type), a cast's value when it fits the cast, nothing for a conditional of two types, and the class itself for
 `this`, `super.m()` and `super(...)` (`new p.E$PS1(OutputStream)`; not when the class declares a constructor with
 the same parameters). A class that overrides the method is not reported. A call that names a subclass counts only
-in a class whose own code calls a listed JDK member directly (a nested class has its own code). One finding per
+in a class whose own code names a method of a listed JDK class that takes or gives an object, which a string `+`
+from Java 9 on and a `switch` on a string do too (a nested class has its own code). One finding per
 method and called method, priority 1, arguments the calling method and the called one; the SARIF place is the
 called one, without the package when it is the class's own. Enum constant arguments belong to the static
 initializer.
@@ -4404,7 +4491,9 @@ priority 3, except when a part of the package name is a single character. A meth
 (a record's implicit accessor on the `record` line), a field on no line. NM_CLASS_NOT_EXCEPTION: a class whose
 binary name ends in `Exception` and that does not extend `java.lang.Exception`, again unless a package part is a
 single character. NM_SAME_SIMPLE_NAME_AS_SUPERCLASS (priority 1) and NM_SAME_SIMPLE_NAME_AS_INTERFACE (priority 2):
-the name without the package equals that of the direct superclass or of a directly implemented interface.
+the name without the package equals that of the direct superclass or of a directly implemented interface. The names
+that look like an override are under [Names, start order, unset fields and ignored
+exceptions](#names-start-order-unset-fields-and-ignored-exceptions-2520-4583-4584).
 
 URF_UNREAD_FIELD and URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD (`attributes/unread.rs`): an instance field that is not
 final, that the run stores into and never loads (`this.f = this.f` is no load, nor a load in code javac drops behind
@@ -4469,7 +4558,8 @@ method covers code all on the call's line, and a finding at priority 3 is not re
 
 BX_UNBOXING_IMMEDIATELY_REBOXED (`src/java/spotbugs/returns/boxes.rs`): a boxed value unboxed and boxed again into
 the same box type, at a store, an argument, a return or a conditional. A conditional is a box only when both
-branches are that box, else the (wider) primitive; a cast to the box type counts as boxing.
+branches are that box, else the (wider) primitive; a cast to the box type counts as boxing. A cast from a wider type
+to the primitive unboxes too (`(int) object`), and a lambda's result is boxed when its method returns the box.
 
 REC_CATCH_EXCEPTION (`src/java/spotbugs/catches/`): a `catch (Exception e)` of a `try` whose code throws no
 checked exception that `Exception` stands for. The exceptions are those declared by the calls and constructors of

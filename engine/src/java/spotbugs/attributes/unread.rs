@@ -4,8 +4,8 @@
 //! literal, `Class.forName` with a constant name, or an `assert`, which names the outermost class), so `-medium`
 //! hides them. A class that is serializable (but for a field named `serialVersionUID`), or that declares a native
 //! method, is skipped, and so is a field whose name starts with `_`, or that carries an annotation of a framework
-//! that reads fields itself (`framework_read`). Public and protected fields take the second pattern. The finding sits on the first store SpotBugs meets: classes in visiting order, a class's methods in the
-//! order javac writes them.
+//! that reads fields itself (`framework_read`). Public and protected fields take the second pattern. The finding sits
+//! on the first store SpotBugs meets: classes in visiting order, a class's methods in the order javac writes them.
 use super::super::order::Visits;
 use super::Write;
 use crate::java::types::index::TypeIndex;

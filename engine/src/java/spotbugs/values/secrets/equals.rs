@@ -63,7 +63,8 @@ pub fn compares(context: &Context, node: Node, declaring: &str, parameters: &[&s
         return false;
     };
     let argument = *argument;
-    (filled(context, argument) && named(context, object, 0)) || (filled(context, object) && named(context, argument, 0))
+    (filled(context, argument) && named(context, object, 0, password_name))
+        || (filled(context, object) && named(context, argument, 0, password_name))
 }
 
 fn string(context: &Context, node: Node) -> bool {
@@ -79,7 +80,7 @@ fn password_name(name: &str) -> bool {
 }
 
 /// Whether a value comes from a local or parameter named like a password.
-fn named(context: &Context, node: Node, depth: usize) -> bool {
+pub fn named(context: &Context, node: Node, depth: usize, like: fn(&str) -> bool) -> bool {
     let node = unwrap(node);
     if depth > DEPTH {
         return false;
@@ -87,17 +88,17 @@ fn named(context: &Context, node: Node, depth: usize) -> bool {
     match node.kind() {
         "identifier" => match context.resolver.binding(node, context.text(node)) {
             Some(Binding::Local(_)) => {
-                password_name(context.text(node))
+                like(context.text(node))
                     || observed::local_values(context, node, context.text(node))
                         .into_iter()
-                        .any(|value| named(context, value, depth + 1))
+                        .any(|value| named(context, value, depth + 1, like))
             }
             _ => false,
         },
-        "method_invocation" | "object_creation_expression" => passes(context, node, depth),
+        "method_invocation" | "object_creation_expression" => passes(context, node, depth, like),
         "array_access" => node
             .child_by_field_name("array")
-            .is_some_and(|array| named(context, array, depth + 1)),
+            .is_some_and(|array| named(context, array, depth + 1, like)),
         "binary_expression" => {
             let plus = node
                 .child_by_field_name("operator")
@@ -106,12 +107,12 @@ fn named(context: &Context, node: Node, depth: usize) -> bool {
                 && context.resolver.index.source_level < 9
                 && ["left", "right"].iter().any(|side| {
                     node.child_by_field_name(side)
-                        .is_some_and(|side| !primitive(context, side) && named(context, side, depth + 1))
+                        .is_some_and(|side| !primitive(context, side) && named(context, side, depth + 1, like))
                 })
         }
         "cast_expression" => node
             .child_by_field_name("value")
-            .is_some_and(|value| named(context, value, depth + 1)),
+            .is_some_and(|value| named(context, value, depth + 1, like)),
         _ => false,
     }
 }
@@ -125,7 +126,7 @@ fn primitive(context: &Context, node: Node) -> bool {
 
 /// Whether a JDK call hands on a named value: the taint table says which of the receiver and the arguments its
 /// result comes from; a method without a row hands on nothing.
-fn passes(context: &Context, node: Node, depth: usize) -> bool {
+fn passes(context: &Context, node: Node, depth: usize, like: fn(&str) -> bool) -> bool {
     let creation = node.kind() == "object_creation_expression";
     let call = if creation {
         context.resolver.resolve_constructor(node)
@@ -146,7 +147,7 @@ fn passes(context: &Context, node: Node, depth: usize) -> bool {
     let receiver = bits & THIS != 0
         && node
             .child_by_field_name("object")
-            .is_some_and(|object| named(context, object, depth + 1));
+            .is_some_and(|object| named(context, object, depth + 1, like));
     let last = listed.len().saturating_sub(1);
     receiver
         || arguments(node).into_iter().enumerate().any(|(at, argument)| {
@@ -155,7 +156,7 @@ fn passes(context: &Context, node: Node, depth: usize) -> bool {
             } else {
                 at
             };
-            position < 63 && bits & (1 << position) != 0 && named(context, argument, depth + 1)
+            position < 63 && bits & (1 << position) != 0 && named(context, argument, depth + 1, like)
         })
 }
 
