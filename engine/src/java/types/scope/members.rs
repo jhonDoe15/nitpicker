@@ -217,8 +217,10 @@ impl Resolver<'_> {
                 formals: self.wildcards().parameters(Some(list)).1,
             });
         }
+        let has = |word: &str| has_modifier(member, word);
         info.methods.push(Method::from(MethodParts {
-            flags: declared.flags | when(has_modifier(member, "private"), flag::PRIVATE),
+            package_private: !has("public") && !has("protected") && !has("private"),
+            flags: declared.flags | when(has("private"), flag::PRIVATE),
             ..declared
         }));
     }

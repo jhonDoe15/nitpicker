@@ -15,7 +15,8 @@
 //! in a block that is expected to throw (`assertThrows`, a `try` that catches `NullPointerException`).
 //!
 //! The engine hands the file back for this check wherever it cannot tell: a syntax error or a unicode escape that
-//! changes how javac reads the file (the whole file), a call it cannot resolve, a class it does not know. For a
+//! changes how javac reads the file (the whole file), a call it cannot resolve that is given `null` or could be given
+//! a `Void` value that counts (`void_may_matter`), a class it does not know. For a
 //! parameter that may be non-null, it hands back an argument or catch type it cannot type, an anonymous class and a
 //! union in a `catch`. Inside `com.google.common` it also hands back a parameter with both a nullable and a non-null
 //! annotation, a nullable annotation on an array parameter whose class it does not know or a nullable mark written
@@ -44,6 +45,13 @@ const VOID: &str = "java.lang.Void";
 const NULL_POINTER: &str = "java.lang.NullPointerException";
 const CLASS: &str = "java.lang.Class";
 const TRUSTED_PACKAGE: &str = "com.google.common";
+
+/// Whether an expression of type `Void` counts towards a definitely null branch.
+#[derive(Clone, Copy, PartialEq)]
+enum Voids {
+    Counted,
+    Ignored,
+}
 
 /// What the engine knows about a question: yes, no, or that it does not model the answer.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -135,7 +143,8 @@ fn in_literal_or_comment(file: &SourceFile, offset: usize) -> bool {
 
 fn call(context: &Context, node: Node) {
     let args = arguments(node);
-    let nulls: Vec<Know> = args.iter().map(|argument| null_branch(context, *argument)).collect();
+    let branches = |voids| args.iter().map(move |argument| null_branch(context, *argument, voids));
+    let nulls: Vec<Know> = branches(Voids::Counted).collect();
     if nulls.iter().all(|found| *found == Know::No) {
         return;
     }
@@ -144,7 +153,9 @@ fn call(context: &Context, node: Node) {
         _ => context.resolver.call_formals(node).map(|(resolved, _)| resolved),
     };
     let Some(resolved) = resolved else {
-        context.hand_back(CHECK, node);
+        if branches(Voids::Ignored).any(|null| null != Know::No) || void_may_matter(context, node) {
+            context.hand_back(CHECK, node);
+        }
         return;
     };
     let method = &resolved.method;
@@ -209,18 +220,27 @@ fn message(info: &ClassInfo, method: &Method, at: usize) -> String {
     )
 }
 
+/// Whether an unresolved call could give a `Void` expression to a non-null parameter. `Void` never unboxes to a
+/// primitive and is not the `Class` `ArgumentCaptor.forClass` takes, which leaves `Optional.of` and Guava.
+fn void_may_matter(context: &Context, call: Node) -> bool {
+    let text = |field| call.child_by_field_name(field).map(|part| context.text(part));
+    let optional_of = text("name") == Some("of") && text("object").is_none_or(|object| object.ends_with("Optional"));
+    optional_of || context.file.text.contains(TRUSTED_PACKAGE) || context.file.text.contains("Void")
+}
+
 /// `NullnessUtils.hasDefinitelyNullBranch`.
-fn null_branch(context: &Context, node: Node) -> Know {
+fn null_branch(context: &Context, node: Node, voids: Voids) -> Know {
+    let below = |inner| null_branch(context, inner, voids);
+    let void = |node| match voids {
+        Voids::Counted => void_valued(context, node),
+        Voids::Ignored => Know::No,
+    };
     match node.kind() {
         "null_literal" => Know::Yes,
-        "parenthesized_expression" => node
-            .named_child(0)
-            .map_or(Know::No, |inner| null_branch(context, inner)),
-        "cast_expression" => node
-            .child_by_field_name("value")
-            .map_or(Know::No, |inner| null_branch(context, inner)),
+        "parenthesized_expression" => node.named_child(0).map_or(Know::No, below),
+        "cast_expression" => node.child_by_field_name("value").map_or(Know::No, below),
         "assignment_expression" => match (node.child_by_field_name("operator"), node.child_by_field_name("right")) {
-            (Some(operator), Some(value)) if context.text(operator) == "=" => null_branch(context, value),
+            (Some(operator), Some(value)) if context.text(operator) == "=" => below(value),
             _ => Know::No,
         },
         "ternary_expression" => {
@@ -231,14 +251,14 @@ fn null_branch(context: &Context, node: Node) -> Know {
             let found = branches
                 .into_iter()
                 .flatten()
-                .fold(Know::No, |found, branch| found.or(null_branch(context, branch)));
+                .fold(Know::No, |found, branch| found.or(below(branch)));
             found.or(Know::of(null_shape(context, node)))
         }
         "switch_expression" => switch_rules(node)
             .into_iter()
-            .fold(Know::No, |found, value| found.or(null_branch(context, value))),
-        "method_invocation" => library_null(context, node).or(void_valued(context, node)),
-        "identifier" | "field_access" | "array_access" => void_valued(context, node),
+            .fold(Know::No, |found, value| found.or(below(value))),
+        "method_invocation" => library_null(context, node).or(void(node)),
+        "identifier" | "field_access" | "array_access" => void(node),
         _ => Know::No,
     }
 }
@@ -299,7 +319,12 @@ fn library_null(context: &Context, call: Node) -> Know {
     let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else {
         return Know::No;
     };
-    if !matches!(name, "orNull" | "orElse" | "emptyToNull") {
+    let null_fallback = || {
+        arguments(call)
+            .first()
+            .is_some_and(|first| first.kind() == "null_literal")
+    };
+    if !matches!(name, "orNull" | "orElse" | "emptyToNull") || (name == "orElse" && !null_fallback()) {
         return Know::No;
     }
     let Some(resolved) = context.resolver.resolve_call(call) else {
@@ -311,13 +336,7 @@ fn library_null(context: &Context, call: Node) -> Know {
     };
     Know::of(match name {
         "orNull" => !resolved.method.is_static && below(GUAVA_OPTIONAL),
-        "orElse" => {
-            !resolved.method.is_static
-                && below(OPTIONAL)
-                && arguments(call)
-                    .first()
-                    .is_some_and(|first| first.kind() == "null_literal")
-        }
+        "orElse" => !resolved.method.is_static && below(OPTIONAL),
         _ => resolved.method.is_static && resolved.declaring == STRINGS,
     })
 }

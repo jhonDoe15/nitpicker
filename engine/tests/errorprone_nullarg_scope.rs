@@ -1,6 +1,7 @@
 //! NullArgumentForNonNullParameter outside com.google.common: Error Prone reads no reference parameter there as
 //! non-null, whatever its annotations, so the engine settles those calls without handing the file back. The same
-//! shapes inside com.google.common still hand back, and the rows the engine reports match Error Prone 2.50.0.
+//! shapes inside com.google.common still hand back, and the rows the engine reports match Error Prone 2.50.0. A call
+//! the engine cannot resolve is handed back only when it is given `null` or could be given a `Void` value that counts.
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
@@ -62,6 +63,10 @@ fn null_arguments_outside_guava_are_settled_like_error_prone() {
     assert_eq!(found, expected);
     assert_eq!(
         handed,
-        BTreeSet::from(["com/google/common/nullargscope/Unsure.java".to_string()])
+        BTreeSet::from([
+            "com/google/common/nullargscope/Unsure.java".to_string(),
+            "unresolved/Nulled.java".to_string(),
+            "unresolved/Voided.java".to_string(),
+        ])
     );
 }
