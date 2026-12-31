@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rebaseGlobs, shownConfig } from './jest-coverage.mts';
-import { hasMeasurableCode } from './runtime-code.mts';
+import { checkedInstrumentApi, hasMeasurableCode } from './runtime-code.mts';
 
 const GLOBS = ['src/**/*.ts', '!src/**/*.spec.*', '!**/dist/**'];
 
@@ -93,6 +93,7 @@ describe('the source files Jest may leave out of its coverage report', () => {
     ['a namespace of types', 'export namespace N.M { export interface I { a: 1 } }\n'],
     ['a class with no body to run', 'export class E extends Error {}\n'],
     ['a plain default value', 'export default { a: 1 };\n'],
+    ['a declared accessor', 'export declare class K { accessor x: string; }\n'],
     ['an ignored file, which lint reports', '/* istanbul ignore file */\nexport const a = 1;\n'],
   ])('include a file of %s', (_, text) => {
     expect(hasMeasurableCode('a.ts', text)).toBe(false);
@@ -109,7 +110,12 @@ describe('the source files Jest may leave out of its coverage report', () => {
     ['a decorated class with a field', 'a.ts', '@sealed\nexport class K { a = 1; }\n'],
     ['a type assertion', 'a.ts', 'export const a = <number>b;\n'],
     ['an element', 'a.tsx', 'export const a = <p />;\n'],
+    ['a syntax Babel cannot read', 'a.ts', 'export @sealed class K {}\nexport type A =;\n'],
   ])('exclude a file with %s', (_, file, text) => {
     expect(hasMeasurableCode(file, text)).toBe(true);
   });
+});
+
+it('refuses a package that is not the Istanbul instrumenter', () => {
+  expect(() => checkedInstrumentApi({})).toThrow('The Istanbul instrumenter does not load');
 });
