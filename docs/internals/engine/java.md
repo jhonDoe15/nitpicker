@@ -286,5 +286,6 @@ Solving gives no answer for anything it does not model, and the simpler inferenc
 A type read from a class file drops the arguments written on a class around a member class
 (`Outer<String>.Inner` is read as `Outer.Inner`). The lint leaves a lambda parameter of such a type to javac, which
 checks those arguments for deprecated classes, unless the lambda is an argument of a method whose class file writes the
-parameter's type itself and none of the dropped arguments it records (`Detail::outer_arguments`) is deprecated or a type
-variable.
+type that the functional interface hands to the parameter, and none of the dropped arguments it records
+(`Detail::outer_arguments`) is deprecated or a type variable. The interface must extend nothing and declare that
+parameter as one of its own type variables, as `Consumer` does.

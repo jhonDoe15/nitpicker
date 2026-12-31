@@ -26,7 +26,7 @@ pub fn lambda(lint: &Lint, lambda: Node) {
                 at: written,
             },
             &|resolver| resolver.inferred_parameter(lambda, 0),
-            &|kind| outer_arguments_cleared(lint, lambda, kind),
+            &|kind| outer_arguments_cleared(lint, lambda, 0, kind),
         );
     }
     let listed = children(written)
@@ -47,7 +47,7 @@ pub fn lambda(lint: &Lint, lambda: Node) {
                 lint,
                 written,
                 &|resolver| resolver.inferred_parameter(lambda, position),
-                &|kind| outer_arguments_cleared(lint, lambda, kind),
+                &|kind| outer_arguments_cleared(lint, lambda, position, kind),
             );
         }
     }
@@ -216,10 +216,10 @@ fn inside_generic(lint: &Lint, kind: &Type) -> bool {
     found
 }
 
-/// Whether the outer type arguments of a lambda parameter are known to hold no deprecated class: the method of a class
-/// file that the lambda is an argument of writes the parameter's type itself, and none of what it writes on a class
-/// around a member class is deprecated or a type variable.
-fn outer_arguments_cleared(lint: &Lint, lambda: Node, kind: &Type) -> bool {
+/// Whether the outer type arguments of a lambda parameter are known to hold no deprecated class: the lambda is an
+/// argument of a method of a class file that writes the type which the functional interface hands to this parameter, and
+/// none of what the method writes on a class around a member class is deprecated or a type variable.
+fn outer_arguments_cleared(lint: &Lint, lambda: Node, position: usize, kind: &Type) -> bool {
     let Some(list) = lambda.parent().filter(|list| list.kind() == "argument_list") else {
         return false;
     };
@@ -230,12 +230,14 @@ fn outer_arguments_cleared(lint: &Lint, lambda: Node, kind: &Type) -> bool {
     else {
         return false;
     };
-    let position = call_arguments_before(list, lambda);
-    let written = match call.method.generic_parameters.get(position) {
-        Some(Type::Class(_, arguments)) => arguments.iter().any(|argument| match argument {
-            Type::Bounded(_, bound) => **bound == *kind,
-            other => other == kind,
-        }),
+    let formal = call.method.generic_parameters.get(call_arguments_before(list, lambda));
+    let written = match formal {
+        Some(Type::Class(interface, arguments)) => handed(lint, interface, position)
+            .and_then(|at| arguments.get(at))
+            .is_some_and(|argument| match argument {
+                Type::Bounded(_, bound) => **bound == *kind,
+                other => other == kind,
+            }),
         _ => false,
     };
     written
@@ -245,6 +247,20 @@ fn outer_arguments_cleared(lint: &Lint, lambda: Node, kind: &Type) -> bool {
                 .iter()
                 .all(|argument| !argument.mentions_variable() && !deprecated(lint, argument))
         })
+}
+
+/// Which type argument of a functional interface is the type of a parameter of its function: known only where the
+/// interface extends nothing and declares that parameter as one of its own type variables.
+fn handed(lint: &Lint, interface: &str, position: usize) -> Option<usize> {
+    let info = lint.index.get(interface).filter(|info| info.interfaces.is_empty())?;
+    let mut abstracts = info.methods.iter().filter(|method| method.is_abstract);
+    let function = abstracts.next().filter(|_| abstracts.next().is_none())?;
+    let Some(Type::Variable(name)) = function.generic_parameters.get(position) else {
+        return None;
+    };
+    info.type_parameters
+        .iter()
+        .position(|(own, _)| own == name && !function.type_parameters.contains(name))
 }
 
 fn call_arguments_before(list: Node, argument: Node) -> usize {

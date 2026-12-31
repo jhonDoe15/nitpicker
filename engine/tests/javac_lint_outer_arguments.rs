@@ -13,6 +13,10 @@ const LIBRARY: &[(&str, &str)] = &[
              public static void kept(Consumer<Config<String>.Registry> use) {}
              public static void gone(Consumer<Config<Gone>.Registry> use) {}
              public static <T> void open(T value, Consumer<Config<T>.Registry> use) {}
+             public interface Own<X> { void f(Config<Gone>.Registry registry); }
+             public interface Wider<X> extends Consumer<Config<Gone>.Registry> {}
+             public static void own(Own<Config<String>.Registry> use) {}
+             public static void wider(Wider<Config<String>.Registry> use) {}
          }",
     ),
 ];
@@ -21,6 +25,8 @@ const USES: &[(&str, &str)] = &[
     ("Kept", "lib.Config.kept(registry -> {});"),
     ("Deprecated_", "lib.Config.gone(registry -> {});"),
     ("Open", "lib.Config.open(\"\", registry -> {});"),
+    ("Own", "lib.Config.own(registry -> {});"),
+    ("Wider", "lib.Config.wider(registry -> {});"),
 ];
 
 fn jdk() -> Option<PathBuf> {
@@ -44,6 +50,7 @@ fn compile(jdk: &Path, to: &Path, sources: &[PathBuf]) {
 fn outer_type_arguments_of_a_compiled_parameter_are_checked() {
     let Some(jdk) = jdk() else {
         assert!(std::env::var_os("CI").is_none(), "no JDK 25");
+        eprintln!("javac-lint: no JDK 25 (NITPICKER_JDK_25), outer arguments are not checked");
         return;
     };
     let root = std::env::temp_dir().join(format!("nitpicker-engine-javac-lint-outer-{}", std::process::id()));
@@ -89,5 +96,5 @@ fn outer_type_arguments_of_a_compiled_parameter_are_checked() {
         .collect();
     handed.sort();
     handed.dedup();
-    assert_eq!(handed, ["Deprecated_", "Open"]);
+    assert_eq!(handed, ["Deprecated_", "Open", "Own", "Wider"]);
 }
