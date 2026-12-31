@@ -8,6 +8,8 @@ export type SharedWorktree = {
   readonly root: string;
   readonly commitSha: string;
   readonly lockPath: string;
+  /** The run stamp's digest of the working tree, when the checkout was captured from it. */
+  readonly workingTree?: string | undefined;
 };
 
 export type RunSettings = {

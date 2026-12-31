@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { assertGradleSucceeded } from './gradle-stage.mts';
+import { assertGradleSucceeded, runGradleStage } from './gradle-stage.mts';
 import type { GradleResult } from '../gradle-wrapper/gradle-process.mts';
 import type { JavaPolicy } from '../typed/java-values.mts';
 import {
@@ -10,7 +10,13 @@ import {
   failedToolRecord,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
 import { isExplainedError } from '../../../../shared/messages/troubleshooting.mts';
-import { fieldOf, messageOf } from '../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  messageOf,
+  parseJson,
+  textOf,
+  textsOf,
+} from '../../../../shared/values/readers.mts';
 
 const temporaryRoots: string[] = [];
 
@@ -268,5 +274,47 @@ describe('a Gradle run that reports no output', () => {
     const error = stage({ error: Object.assign(new Error('late'), { code: 'ETIMEDOUT' }) });
 
     expect(fieldOf(error, 'timedOut')).toEqual({ build: 'Gradle', minutes: 0 });
+  });
+});
+
+describe('runGradleStage after a lost daemon', () => {
+  const LOST = 'Gradle build daemon disappeared unexpectedly (it may have been killed)';
+
+  function stage(lost: number): (readonly string[])[] {
+    const reportBase = mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-rerun-'));
+    const builds: (readonly string[])[] = [];
+    try {
+      runGradleStage({
+        args: ['check'],
+        projectRoot: reportBase,
+        gradle: 'gradle',
+        budget: {},
+        reportBase,
+        since: 0,
+        checkTests: false,
+        spawn: (_command, _args, options) => {
+          const input = parseJson(textOf(fieldOf(options, 'input')));
+          builds.push(textsOf(fieldOf(input, 'args')));
+          const failed = builds.length <= lost;
+          const output = { status: failed ? 1 : 0, stdout: '', stderr: failed ? LOST : '' };
+          return { status: 0, stdout: JSON.stringify(output), stderr: '' };
+        },
+        environment: {},
+      });
+    } finally {
+      rmSync(reportBase, { recursive: true, force: true });
+    }
+    return builds;
+  }
+
+  it('runs the build once more with one worker, and passes when that run does', () => {
+    const builds = stage(1);
+
+    expect(builds).toHaveLength(2);
+    expect(builds[1]).toContain('--max-workers=1');
+  });
+
+  it('fails, saying it was the second run, when that one loses its daemon too', () => {
+    expect(() => stage(2)).toThrow('This was the second run');
   });
 });

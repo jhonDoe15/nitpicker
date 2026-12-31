@@ -33,8 +33,8 @@ function textsOf(value: object): Readonly<Record<string, string>> | undefined {
   return undefined;
 }
 
-const MODES = new Set(['partial', 'shorter', 'switches']);
-const FIXERS = { shorter: shorterFixes, switches: switchLabelFixes } as const;
+const FIXERS = new Set(['shorter', 'switches']);
+const MODES = new Set(['partial', ...FIXERS]);
 
 function modeOf(value: object): string {
   return 'mode' in value && typeof value.mode === 'string' && MODES.has(value.mode)
@@ -115,22 +115,18 @@ function grammarFor(grammars: Grammars, file: string): Grammar {
   return isKotlin(file) ? grammars.kotlin : grammars.java;
 }
 
-function isFixerMode(mode: string): mode is keyof typeof FIXERS {
-  return mode === 'shorter' || mode === 'switches';
-}
-
 function sourcesOf(texts: Texts, files: readonly string[]): Source[] {
   return files.map((file) => ({ file, text: texts[file] ?? '' }));
 }
 
-function fixesResult(
-  fixer: (typeof FIXERS)[keyof typeof FIXERS],
-  sources: readonly Source[],
-  grammars: Grammars,
-): unknown {
-  return {
-    fixes: sources.flatMap((source) => fixer(grammarFor(grammars, source.file), source)),
-  };
+function fixesResult(mode: string, sources: readonly Source[], grammars: Grammars): unknown {
+  const parsed = sources.map((source) => ({
+    ...source,
+    grammar: grammarFor(grammars, source.file),
+  }));
+  return mode === 'shorter'
+    ? shorterFixes(parsed)
+    : { fixes: parsed.flatMap(({ grammar, ...source }) => switchLabelFixes(grammar, source)) };
 }
 
 export function extractionResult(
@@ -161,8 +157,8 @@ export async function jvmTrees(value: unknown): Promise<unknown> {
   await Parser.init();
   const grammars = await grammarsFor(request.files);
   const { texts, mode } = request;
-  if (texts !== undefined && isFixerMode(mode)) {
-    return fixesResult(FIXERS[mode], sourcesOf(texts, request.files), grammars);
+  if (texts !== undefined && FIXERS.has(mode)) {
+    return fixesResult(mode, sourcesOf(texts, request.files), grammars);
   }
   if (texts !== undefined) {
     return extractionResult(request, texts, grammars);

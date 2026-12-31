@@ -34,7 +34,6 @@ import { runRowsWithSharedBase } from './execution/shared-base.mts';
 import type { ExitCode } from '../../cli-context.mts';
 import { runProjectsEnvironment } from '../../../shared/processes/run-projects/run-projects.mts';
 import { withRunLanguages } from '../../languages/language-table.mts';
-import { withRunWorkingTree } from '../../diff/reporting/run-stamp/run-digest.mts';
 import type {
   Inspection,
   MonorepoCli,
@@ -147,11 +146,7 @@ function executeLoaded(planned: Planned, cli: MonorepoCli, runProject: RunProjec
     comparison,
     analyzers,
   };
-  const results = withRunWorkingTree(
-    { root: plan.root, outputRoot },
-    plan.projects.map(({ absolute }) => absolute),
-    () => runRowsWithSharedBase(rows, context, plan.repositoryRoot),
-  );
+  const results = runRowsWithSharedBase(rows, context, plan.repositoryRoot);
   if (results instanceof Promise) {
     return finishedLater(results, finish, cli);
   }
