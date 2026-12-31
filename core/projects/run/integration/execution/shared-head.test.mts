@@ -8,7 +8,7 @@ import {
   violation,
 } from '../../test-support/monorepo-harness.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { tracedWorktrees } from '../../test-support/git-trace.mts';
+import { tracedGit } from '../../test-support/git-trace.mts';
 
 const { repository, run, temporaryRoot } = useMonorepoFixtures();
 const DIGEST = /built-in: git diff HEAD --no-ext-diff /u;
@@ -37,7 +37,7 @@ function services(): string {
 }
 
 function traced(): () => string[] {
-  return tracedWorktrees(temporaryRoot, HEAD_WORKTREE);
+  return tracedGit(temporaryRoot, HEAD_WORKTREE);
 }
 
 describe('one head worktree for the projects of a monorepo run', () => {
@@ -71,23 +71,32 @@ describe('one head worktree for the projects of a monorepo run', () => {
     expect(shared.json('web/new-findings.json')).toEqual(alone.json('web/new-findings.json'));
   });
 
-  it('digests the working tree once for the projects that share the head', async () => {
-    const root = services();
-    writeFiles(root, { 'web/src/a.ts': violation('web-finding') });
-    const digests = tracedWorktrees(temporaryRoot, DIGEST);
+  it.each([
+    ['--all', ['--all', '--jobs', '1'], { withoutBase: true } as const],
+    ['comparison', ['--jobs', '1'], {}],
+  ])(
+    'digests the working tree once for the projects of one %s run',
+    async (_name, command, base) => {
+      const root = services();
+      writeFiles(root, {
+        'web/src/a.ts': violation('web-finding'),
+        'admin/src/b.ts': 'export const b = 2;\n',
+      });
+      const digests = tracedGit(temporaryRoot, DIGEST);
 
-    const shared = await run(root, ['--all', '--jobs', '1'], {
-      withoutBase: true,
-      environment: emptyCache(),
-    });
+      const shared = await run(root, command, {
+        ...base,
+        environment: emptyCache(),
+      });
 
-    const [web, admin] = ['web', 'admin'].map((name) =>
-      fieldOf(shared.json(`${name}/summary.json`), 'workingTree'),
-    );
-    expect(web).toMatch(/^[0-9a-f]{64}$/u);
-    expect(admin).toBe(web);
-    expect(digests()).toHaveLength(1);
-  });
+      const [web, admin] = ['web', 'admin'].map((name) =>
+        fieldOf(shared.json(`${name}/summary.json`), 'workingTree'),
+      );
+      expect(web).toMatch(/^[0-9a-f]{64}$/u);
+      expect(admin).toBe(web);
+      expect(digests()).toHaveLength(1);
+    },
+  );
 
   it('leaves the digest to projects that each capture their own head', async () => {
     const root = services();
@@ -95,7 +104,7 @@ describe('one head worktree for the projects of a monorepo run', () => {
       'nitpicker.config.json': JSON.stringify({ projects: ['web', 'web/inner'] }),
       ...projectFiles('web/inner', { 'package.json': '{"name":"inner","version":"1.0.0"}\n' }),
     });
-    const digests = tracedWorktrees(temporaryRoot, DIGEST);
+    const digests = tracedGit(temporaryRoot, DIGEST);
 
     await run(root, ['--all', '--jobs', '1'], { withoutBase: true, environment: emptyCache() });
 

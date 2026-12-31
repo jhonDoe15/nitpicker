@@ -483,13 +483,7 @@ impl<'a> Resolver<'a> {
             "decimal_floating_point_literal" | "hex_floating_point_literal" => {
                 Some(literal(self.file.text_of(expression), false).constant())
             }
-            "character_literal" => {
-                let image = self.file.text_of(expression);
-                (!image.contains("\\u"))
-                    .then(|| char_value(image))
-                    .flatten()
-                    .map(|code| Constant::Char(code as u16))
-            }
+            "character_literal" => char_value(self.file.text_of(expression)).map(|code| Constant::Char(code as u16)),
             "unary_expression" => unary(self.file.text_of(expression.field("operator")?), operand("operand")?)
                 .filter(|value| !matches!(value, Constant::Bool(_))),
             "binary_expression" => self.folded_number(expression),

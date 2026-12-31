@@ -7,7 +7,7 @@
 //!   alone or followed by `/ECB/`; PADDING_ORACLE (priority 1) when it holds `/CBC/PKCS5Padding`.
 //! - `Cipher.getInstance` and `KeyGenerator.getInstance`: DES_USAGE (priority 2) for `DES` or a name starting with
 //!   `DES/`, in any case; RSA_NO_PADDING (priority 2) for a name starting with `RSA/` and ending with `/NoPadding`.
-//!   TDES_USAGE is priority 3, so a `-medium` run never shows it.
+//!   TDES_USAGE (priority 3) for `DESede` or a name starting with `DESede/`, in any case.
 //!
 //! The other comparisons are exact, case included.
 
@@ -15,9 +15,20 @@ pub const INTEGRITY: &str = "CIPHER_INTEGRITY";
 pub const ECB: &str = "ECB_MODE";
 pub const ORACLE: &str = "PADDING_ORACLE";
 pub const DES: &str = "DES_USAGE";
+pub const TDES: &str = "TDES_USAGE";
 pub const RSA: &str = "RSA_NO_PADDING";
 pub const MD5: &str = "WEAK_MESSAGE_DIGEST_MD5";
 pub const SHA1: &str = "WEAK_MESSAGE_DIGEST_SHA1";
+
+/// The broken block ciphers: the pattern, the name and the priority.
+pub const BLOCKS: &[(&str, &str, u8)] = &[(DES, "DES", 2), (TDES, "DESede", 3)];
+
+/// Whether an algorithm name is that of a cipher, alone or before a `/`, in any case.
+pub fn names_block(name: &str, cipher: &str) -> bool {
+    name.split('/')
+        .next()
+        .is_some_and(|first| first.eq_ignore_ascii_case(cipher))
+}
 
 /// What a call does with its algorithm name.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -98,9 +109,12 @@ pub fn hits(used: Use, name: &str) -> Vec<Hit> {
             if used == Use::Cipher {
                 cipher(name, &mut found);
             }
-            let upper = name.to_uppercase();
-            if upper == "DES" || upper.starts_with("DES/") {
-                found.push(hit(DES, "DES should be replaced with AES", 2));
+            for (pattern, cipher, priority) in BLOCKS.iter().filter(|block| names_block(name, block.1)) {
+                found.push(hit(
+                    pattern,
+                    &format!("{cipher} should be replaced with AES"),
+                    *priority,
+                ));
             }
             if name.starts_with("RSA/") && name.ends_with("/NoPadding") {
                 found.push(hit(RSA, "Use of RSA cipher without proper padding", 2));

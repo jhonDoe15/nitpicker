@@ -1335,6 +1335,10 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
 | a higher-ranked bound behind a `+`: `impl A + for<'a> B<'a>`                     | `for<'a>`                                                   |
 | a function or macro named like a primitive type: `char::<_, E>('#')`, `str![..]` | the last letter becomes `_`; rules still read the real name |
 | `safe fn`, `safe static` and `unsafe static` in an `extern` block                | `safe`, `unsafe`                                            |
+| a lifetime as the first bound: `dyn 'static + Send`, `impl 'a + Trait`           | the lifetime and its `+`                                    |
+| a unit struct with a `where` clause: `struct A where T: B;`                      | the clause                                                  |
+| an attribute on a later element of a tuple: `(b, #[expect(x)] a.b())`            | every such attribute                                        |
+| an attribute on a closure's parameter: `\|#[a] y: u8\| y`                        | the attribute                                               |
 
 - `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above; `--depth` adds the code
   model's row of each module, the design facts and the repeated conditions, `--imports` one row per import from a
@@ -3403,6 +3407,46 @@ patterns and the two of the next section give 8,862 rows that match SpotBugs. Th
   `ByteArrayOutputStream`, because none of them reaches a client by itself. One written to memory stays when the method
   uses a servlet response.
 
+#### Assertions, resource lookups, unsafe settings and tags (#2520)
+
+`practice/` holds five detectors that judge one construct on its own (fixtures `practice_assertions`,
+`practice_classes` and `practice_resources`), `misused/settings.rs` and `misused/typing.rs` two kinds of unsafe setting
+(fixture `misused_settings`), and `taint/markup.rs` the check of text appended to tags (fixtures `taint_markup` and
+`taint_markup_release8`). The module comments give what was measured for each. The patterns:
+
+- `AA_ASSERTION_OF_ARGUMENTS` (priority 3), `ASE_ASSERTION_WITH_SIDE_EFFECT` and `ASE_ASSERTION_WITH_SIDE_EFFECT_METHOD`
+  (3), `CI_CONFUSED_INHERITANCE` (3), `DM_NUMBER_CTOR` (2) and `UI_INHERITANCE_UNSAFE_GETRESOURCE` (1 to 3).
+  `DM_FP_NUMBER_CTOR` is always priority 3 and hidden.
+- `LDAP_ANONYMOUS` (3), `PERMISSIVE_CORS` (1, and 2 for a value of unknown origin), `JACKSON_UNSAFE_DESERIALIZATION`
+  (1), `TDES_USAGE` (3) and `POTENTIAL_XML_INJECTION` (2).
+
+Known differences, also with `--spotbugs-exact`:
+
+- A static method called in an `assert` is not reported. SpotBugs reports it for some classes and not for others.
+- SpotBugs takes a loop step after an `assert` that ends the loop body as part of the assertion; the engine does not.
+- SpotBugs sometimes takes the stores of a constructor for part of an assertion of another method; the engine does not.
+- A local that holds `DESede` and is not `final` counts for TDES_USAGE also where it is joined with a mode, as for
+  DES_USAGE.
+- `new Integer(x)` after `x++` or `x += 500` is reported although SpotBugs knows the value is not cached.
+- A tag written with unicode escapes, and a tag held only by a constant of another file whose name has a lower-case
+  letter, are not seen.
+- An anonymous bind whose setting name and `none` both come from the file's own names for constants of another file is
+  not seen.
+- An origin read from a static field that is not final is not followed to its initializer.
+
+The hardened engine also leaves out `assert on = true`, a method in an assertion whose first word only starts like a
+verb (`address()`), `this` as an argument in an assertion, a lookup of a constant name that starts with `/`, an appended
+value that was escaped in the same method and an origin that was looked up before it is sent back
+(`tests/spotbugs_practice_false_positives.rs`).
+
+Real code, the release jars of 42 open-source Java libraries with their sources, SpotBugs on the class files and the
+engine with `--spotbugs-exact` on the sources, same / missed / extra: `CI_CONFUSED_INHERITANCE` 259 / 0 / 0,
+`AA_ASSERTION_OF_ARGUMENTS` 283 / 15 / 1, `POTENTIAL_XML_INJECTION` 68 / 8 / 2, `DM_NUMBER_CTOR` 23 / 0 / 0,
+`UI_INHERITANCE_UNSAFE_GETRESOURCE` 8 / 0 / 1, `PERMISSIVE_CORS` 3 / 0 / 0, both `ASE_*` 5 / 8 / 0 and `LDAP_ANONYMOUS`
+1 / 0 / 0; `JACKSON_UNSAFE_DESERIALIZATION` and `TDES_USAGE` find nothing there. Not counted are the assertions that the
+build of hibernate-core adds to its class files (853 and 1,168 findings), which its sources do not hold. The hardened
+engine reports 629 of the 650.
+
 ### Untrusted input patterns (FindSecBugs)
 
 `OBJECT_DESERIALIZATION` (#2990, `src/java/spotbugs/serial/deserialization.rs`), `REDOS` (#2991,
@@ -3442,7 +3486,7 @@ DigestUtils(…)`.
   `/GCM/`, `/CCM/`, `/EAX/`, `/OCB/`, `/CWC/` or `/GCM-SIV/`; ECB_MODE for `AES`, `DES` or `DESede` alone or
   followed by `/ECB/`; PADDING_ORACLE when the name holds `/CBC/PKCS5Padding` (all priority 1, case kept).
 - DES_USAGE (`DES` or `DES/…` in any case) and RSA_NO_PADDING (`RSA/…/NoPadding`) for `Cipher.getInstance` and
-  `KeyGenerator.getInstance`, priority 2. TDES_USAGE is priority 3 and never shown.
+  `KeyGenerator.getInstance`, priority 2. TDES_USAGE does the same for `DESede`, priority 3.
 - The name is what SpotBugs' operand stack knows: constants, `+` of known parts, `toString()` and `intern()` of
   one, a `?:` with the same string on both sides, a local whose reaching stores all give one string, and a field
   whose stores in the whole run all give one string (an instance field also needs every constructor not starting
@@ -3511,7 +3555,7 @@ Eight FindSecBugs patterns of TLS, sockets, mail and LDAP settings (#2534, `src/
   six-argument `SearchControls` constructor, written against `SearchControls` itself (a direct subclass's
   `super(..)` counts).
 - SSL_CONTEXT and LDAP_ENTRY_POISONING judge the value as the crypto names are judged: `boolean` constants, locals
-  and fields are followed as strings are. LDAP_ANONYMOUS is priority 3 and never shown.
+  and fields are followed as strings are. LDAP_ANONYMOUS is judged in `misused/settings.rs`.
 
 Labs: all findings and places the same. Nacos (the comparison code base with such findings): WEAK_TRUST_MANAGER 3
 and UNENCRYPTED_SERVER_SOCKET 1, same / missed / extra 4 / 0 / 0.

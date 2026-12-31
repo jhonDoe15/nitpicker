@@ -8,13 +8,15 @@
 //! - With several sink positions, the last position whose value is not a safe value that comes from no parameter
 //!   decides the finding alone, as a single sink argument would. The receiver of a `this` sink comes after the
 //!   arguments.
-//! - The redirect and outgoing-request patterns come from FindSecBugs plugin detectors, which match the class a call
-//!   names exactly (`exact` rows): a wrapper or another implementation of the response is no sink. A header is a
-//!   redirect only when its name is the constant `Location` in any case.
+//! - The redirect, open origin and outgoing-request patterns come from FindSecBugs plugin detectors, which match the
+//!   class a call names exactly (`exact` rows): a wrapper or another implementation of the response is no sink. A
+//!   header is a redirect only when its name is the constant `Location`, and an open origin only when it is
+//!   `Access-Control-Allow-Origin`, both in any case. `markup` holds the sinks of text appended to tags.
 //! - The XSS and response splitting sinks come from the taint configuration and follow the general rule (a subclass or
 //!   wrapper of the response is a sink too); javax only, as FindSecBugs 1.14.0 lists no jakarta rows for them. A value
 //!   an encoder tagged for the pattern (`cleaned`) is no finding, and the last position whose value is neither safe nor
 //!   tagged decides. Response splitting reports tainted values only, at priority 2.
+use super::markup;
 use crate::engine::source::children;
 use crate::java::spotbugs::Context;
 use crate::java::spotbugs::names;
@@ -58,12 +60,17 @@ pub const PATTERNS: &[&str] = &[
     "STRUTS_FILE_DISCLOSURE",
     "FORMAT_STRING_MANIPULATION",
     "TRUST_BOUNDARY_VIOLATION",
+    markup::PATTERN,
+    CORS,
 ];
 
+/// Its constant values are judged by `misused::settings`.
+pub const CORS: &str = "PERMISSIVE_CORS";
+
 /// One sink row: the pattern, the argument positions, whether the receiver (`this`) is a sink, the call is a
-/// header whose name must be `Location` (`header`), only a call that names this very class counts (`exact`), or the
-/// class must be one SpotBugs can read (`seen`), and the erased return type the method must have, when the row names
-/// one.
+/// header whose name must be the pattern's own (`header`, see `header_named`), the receiver must hold a tag
+/// (`markup`), only a call that names this very class counts (`exact`), or the class must be one SpotBugs can read
+/// (`seen`), and the erased return type the method must have, when the row names one.
 #[derive(Clone)]
 struct Row {
     pattern: &'static str,
@@ -72,6 +79,7 @@ struct Row {
     header: bool,
     exact: bool,
     seen: bool,
+    markup: bool,
     returns: Option<String>,
 }
 
@@ -105,6 +113,7 @@ fn rows() -> &'static Rows {
                 header,
                 exact,
                 seen,
+                markup: flag("markup"),
                 returns,
             });
             rows.entry((owner.to_string(), name.to_string(), parameters.to_string()))
@@ -122,6 +131,10 @@ pub struct Sink {
     pub positions: Vec<usize>,
     pub receiver: bool,
     pub header: bool,
+    /// The receiver must hold a tag, see `markup`.
+    pub markup: bool,
+    /// The node is the value itself, a part of a string `+`, and not a call.
+    pub appended: bool,
     pub named: String,
 }
 
@@ -285,12 +298,15 @@ fn sink_rows(context: &Context, node: Node, own: &str) -> Option<Vec<Sink>> {
                      positions,
                      receiver,
                      header,
+                     markup,
                      ..
                  }| Sink {
                     pattern,
                     positions,
                     receiver,
                     header,
+                    markup,
+                    appended: false,
                     named: named.clone(),
                 },
             )
@@ -344,6 +360,7 @@ pub fn priority(pattern: &str, level: super::Level) -> Option<u8> {
         "HTTP_RESPONSE_SPLITTING" | "FORMAT_STRING_MANIPULATION" | "TRUST_BOUNDARY_VIOLATION"
     );
     let base = match level {
+        super::Level::Tainted if pattern == markup::PATTERN => 2,
         super::Level::Tainted => 1,
         super::Level::Input if logs => 1,
         super::Level::Unknown if INPUT_ONLY.contains(&pattern) && crate::java::spotbugs::hardened() => return None,
@@ -354,9 +371,14 @@ pub fn priority(pattern: &str, level: super::Level) -> Option<u8> {
     Some(base + u8::from(logs || lower)).filter(|priority| *priority <= if logs { 3 } else { 2 })
 }
 
-/// Whether the header a call sets is a redirect: its name is the constant `Location`, in any case. A name that is
-/// another constant, or not a constant at all, makes no finding.
-pub fn header_named(context: &Context, node: Node) -> bool {
+/// Whether the header a call sets is the one the pattern is about, in any case: the constant `Location` for a
+/// redirect, `Access-Control-Allow-Origin` for an open origin. A name that is another constant, or not a constant at
+/// all, makes no finding.
+pub fn header_named(context: &Context, node: Node, pattern: &str) -> bool {
+    let wanted = match pattern {
+        CORS => "access-control-allow-origin",
+        _ => "location",
+    };
     let first = node
         .child_by_field_name("arguments")
         .map(crate::engine::source::named_children)
@@ -364,13 +386,13 @@ pub fn header_named(context: &Context, node: Node) -> bool {
     first.is_some_and(|name| {
         matches!(
             crate::java::spotbugs::crypto::values::held(context, name),
-            crate::java::spotbugs::crypto::values::Held::Text(text) if text.eq_ignore_ascii_case("location")
+            crate::java::spotbugs::crypto::values::Held::Text(text) if text.eq_ignore_ascii_case(wanted)
         )
     })
 }
 
 /// The finding's message, as FindSecBugs words it for the pattern.
-pub fn message(pattern: &str, named: &str) -> String {
+pub fn message(pattern: &str, named: &str, label: &str) -> String {
     match pattern {
         "PATH_TRAVERSAL_IN" => {
             format!("This API ({named}) reads a file whose location might be specified by user input")
@@ -431,6 +453,8 @@ pub fn message(pattern: &str, named: &str) -> String {
         "SPRING_FILE_DISCLOSURE" => "ModelAndView populated with user controlled parameters".to_string(),
         "STRUTS_FILE_DISCLOSURE" => "ActionForward populated with user controlled parameters".to_string(),
         "FORMAT_STRING_MANIPULATION" => "Format string argument allowing user controlled parameters".to_string(),
+        CORS => "The program defines an overly permissive Cross-Origin Resource Sharing (CORS) policy".to_string(),
+        markup::PATTERN => format!("{named} is potentially injected into an XML string in method {label}."),
         "TRUST_BOUNDARY_VIOLATION" => {
             "The application mixes trusted and untrusted data in session attributes.".to_string()
         }

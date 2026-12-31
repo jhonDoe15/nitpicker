@@ -325,3 +325,14 @@ XXE_XPATH	own	An XPath evaluation over a document parsed with external entities 
 XXE_XSLT_TRANSFORM_FACTORY	own	A TransformerFactory that loads external stylesheets.
 IMPROPER_UNICODE	own	Text compared after a case change or a Unicode conversion, where different characters can become the same.
 INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE	own	A stack trace printed to a writer or stream, which can show internals to a client.
+AA_ASSERTION_OF_ARGUMENTS	own	An `assert` that checks an argument of a public method, which is skipped when assertions are off.
+ASE_ASSERTION_WITH_SIDE_EFFECT	own	An `assert` that changes a variable, so the program behaves differently when assertions are off.
+ASE_ASSERTION_WITH_SIDE_EFFECT_METHOD	own	An `assert` that calls a method whose name says it changes something, which does not happen when assertions are off.
+CI_CONFUSED_INHERITANCE	own	A final class with a protected field, which no subclass can ever use.
+UI_INHERITANCE_UNSAFE_GETRESOURCE	own	A resource looked up with `getClass()`, which finds another file or none when a subclass runs it.
+DM_NUMBER_CTOR	own	A number object made with `new`, where `valueOf` can reuse a cached one.
+POTENTIAL_XML_INJECTION	own	A value the code does not control appended to text that holds a tag.
+PERMISSIVE_CORS	own	Cross-origin access allowed for every origin or for one the request names.
+LDAP_ANONYMOUS	own	An LDAP connection opened without a user or password.
+JACKSON_UNSAFE_DESERIALIZATION	own	A Jackson mapper that lets the JSON choose which class it creates.
+TDES_USAGE	own	Triple DES used to encrypt, which is too weak today.

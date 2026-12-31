@@ -1,10 +1,9 @@
 //! FindSecBugs' crypto detectors that look at one call, constructor or class: WeakMessageDigestDetector,
-//! CipherWithNoIntegrityDetector, DesUsageDetector, RsaNoPaddingDetector (`algorithms`, with the strings of
-//! `values` and `summary`), CustomMessageDigestDetector, NullCipherDetector, HazelcastSymmetricEncryptionDetector,
-//! EsapiEncryptorDetector (`shapes`), BadHexadecimalConversionDetector (`hex`), and RsaKeySizeDetector,
-//! BlowfishKeySizeDetector and StaticIvDetector (`material`). TDesUsageDetector only reports
-//! at priority 3. A call is on the line of its `(`; findings with the same pattern and message on one line of a
-//! method are one.
+//! CipherWithNoIntegrityDetector, DesUsageDetector, TDesUsageDetector, RsaNoPaddingDetector (`algorithms`, with the
+//! strings of `values` and `summary`), CustomMessageDigestDetector, NullCipherDetector,
+//! HazelcastSymmetricEncryptionDetector, EsapiEncryptorDetector (`shapes`), BadHexadecimalConversionDetector (`hex`),
+//! and RsaKeySizeDetector, BlowfishKeySizeDetector and StaticIvDetector (`material`). A call is on the line of its `(`;
+//! findings with the same pattern and message on one line of a method are one.
 pub mod algorithms;
 mod hex;
 pub mod material;
@@ -18,7 +17,7 @@ use super::{Context, place};
 use crate::engine::finding::Finding;
 use crate::java::types::expr::{Binding, unwrap};
 use algorithms::Use;
-use summary::{Des, Fields, Waiting};
+use summary::{Fields, Named, Waiting};
 use tree_sitter::Node;
 use values::{Held, held, loaded};
 
@@ -27,6 +26,7 @@ pub const PATTERNS: &[&str] = &[
     algorithms::ECB,
     algorithms::ORACLE,
     algorithms::DES,
+    algorithms::TDES,
     algorithms::RSA,
     algorithms::MD5,
     algorithms::SHA1,
@@ -107,6 +107,7 @@ fn patterns_of(used: Use) -> &'static [&'static str] {
             algorithms::ECB,
             algorithms::ORACLE,
             algorithms::DES,
+            algorithms::TDES,
             algorithms::RSA,
         ],
         Use::Protocol | Use::ReturnsObjects | Use::MaxAge => super::tls::values::patterns_of(used),
@@ -115,7 +116,7 @@ fn patterns_of(used: Use) -> &'static [&'static str] {
 
 /// The calls of one method that name an algorithm, line by line.
 fn calls<'a>(context: &Context<'a>, own: &str, method: &Compiled<'a>, fields: &Fields) {
-    let mut lines: Vec<(usize, Node<'a>, Vec<(Use, Held)>, Vec<Des>)> = Vec::new();
+    let mut lines: Vec<(usize, Node<'a>, Vec<(Use, Held)>, Vec<Named>)> = Vec::new();
     for node in method.nodes.iter().copied().filter(|node| CALLS.contains(&node.kind())) {
         let Some((used, given)) = algorithm(context, own, node) else {
             continue;
@@ -124,7 +125,7 @@ fn calls<'a>(context: &Context<'a>, own: &str, method: &Compiled<'a>, fields: &F
             Ok(argument) => held(context, argument),
             Err(fixed) => Held::Text(fixed.to_string()),
         };
-        let mut des = Vec::new();
+        let mut named = Vec::new();
         if let (Use::Cipher | Use::KeyGenerator, Ok(argument)) = (used, given) {
             match &value {
                 // A local gives DES_USAGE what its stores load (`loaded`), not the text they add up to (`w += "S"`).
@@ -136,23 +137,23 @@ fn calls<'a>(context: &Context<'a>, own: &str, method: &Compiled<'a>, fields: &F
                                 .binding(unwrap(argument), context.text(unwrap(argument))),
                             Some(Binding::Local(_))
                         ) => {}
-                Held::Text(text) => des.push(Des::Text(text.clone())),
-                Held::Field(key) => des.push(Des::Field(key.clone(), own.to_string())),
+                Held::Text(text) => named.push(Named::Text(text.clone())),
+                Held::Field(key) => named.push(Named::Field(key.clone(), own.to_string())),
                 Held::Unknown => {}
             }
-            des.extend(loaded(context, argument).into_iter().map(Des::Text));
+            named.extend(loaded(context, argument).into_iter().map(Named::Text));
         }
         let line = invoke_line(context, node);
         match lines.iter_mut().find(|(known, _, _, _)| *known == line) {
             Some((_, _, calls, known)) => {
                 calls.push((used, value));
-                known.extend(des);
+                known.extend(named);
             }
-            None => lines.push((line, node, vec![(used, value)], des)),
+            None => lines.push((line, node, vec![(used, value)], named)),
         }
     }
     let place = place::function(&method.label);
-    for (line, at, calls, des) in lines {
+    for (line, at, calls, named) in lines {
         let skeletons: Vec<Finding> = calls
             .iter()
             .flat_map(|(used, _)| patterns_of(*used).iter())
@@ -160,14 +161,14 @@ fn calls<'a>(context: &Context<'a>, own: &str, method: &Compiled<'a>, fields: &F
             .collect();
         let waiting = Waiting {
             calls,
-            des,
+            named,
             findings: skeletons,
         };
         if waiting.calls.iter().any(|(_, value)| matches!(value, Held::Field(_))) {
             fields.wait(waiting);
             continue;
         }
-        for finding in waiting.made(&|_| None, &|_, _| false) {
+        for finding in waiting.made(&|_| None, &|_, _, _| false) {
             context.push(finding);
         }
     }
