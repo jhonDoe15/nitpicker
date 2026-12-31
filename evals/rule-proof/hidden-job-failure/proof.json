@@ -1,0 +1,241 @@
+{
+  "issue": 5929,
+  "language": "typescript",
+  "rules": ["hidden-job-failure"],
+  "runner": "command",
+  "command": ["hidden-job-failure", "--project", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "expect": "Reports a queue consumer that hides the failure of its work. No wrong reports. corpus.tsv lists every public project the rule was run on; the sample cases are the ones with findings, each with the fewest files that give the same findings.",
+  "cases": [
+    {
+      "name": "odiseo-new",
+      "kind": "fix",
+      "repo": "https://github.com/jlandeo-afk/odiseo-new",
+      "commit": "bdb8fabaa213477097a7e6206219a9c9f3ba34dc",
+      "fixed": "94b88f98c66cea1cb53aae2b9400921967a3375e",
+      "files": ["backend-nestjs/src/materials/processors/pdf-generation.processor.ts"],
+      "at": [
+        {
+          "file": "backend-nestjs/src/materials/processors/pdf-generation.processor.ts",
+          "lines": [122, 122]
+        }
+      ]
+    },
+    {
+      "name": "blip-app",
+      "kind": "fix",
+      "repo": "https://github.com/Hyttdev/blip-app",
+      "commit": "d84c6cb1c087770a01a3e81fae16c7d42e915a49",
+      "fixed": "8275eb865878d493651c47c95e07bdec257f9109",
+      "files": ["apps/core-api/src/receipts.ts", "apps/core-api/src/workers/receiptWorker.ts"],
+      "at": [
+        {
+          "file": "apps/core-api/src/workers/receiptWorker.ts",
+          "lines": [47, 47]
+        }
+      ]
+    },
+    {
+      "name": "pnptvapp",
+      "kind": "fix",
+      "repo": "https://github.com/santinopnp/pnptvapp",
+      "commit": "f4b029779959d9512965053d4dc17c4bd28cab92",
+      "fixed": "36ec3d01359a4d8381e7753dc6237d89a9d94531",
+      "files": ["apps/backend/services/workers/index.js"],
+      "at": [
+        {
+          "file": "apps/backend/services/workers/index.js",
+          "lines": [1224, 1224]
+        },
+        {
+          "file": "apps/backend/services/workers/index.js",
+          "lines": [1276, 1276]
+        },
+        {
+          "file": "apps/backend/services/workers/index.js",
+          "lines": [1294, 1294]
+        },
+        {
+          "file": "apps/backend/services/workers/index.js",
+          "lines": [1316, 1316]
+        }
+      ]
+    },
+    {
+      "name": "0xflicker-degen-bot",
+      "kind": "sample",
+      "repo": "https://github.com/0xFlicker/degen-bot",
+      "commit": "a5d98fa90c681e5ea0ca052a18c7c3196d6c6768",
+      "files": ["src/lambda/deferred.ts", "src/lambda/ingest.ts"]
+    },
+    {
+      "name": "astroidx556-astroid-api",
+      "kind": "sample",
+      "repo": "https://github.com/ASTROIDX556/astroid-api",
+      "commit": "c0dd7253766f175fb7f874504549b8494587fea8",
+      "files": ["src/queues/dlq.processor.ts"]
+    },
+    {
+      "name": "cos301-se-2026-tyto-phishshield",
+      "kind": "sample",
+      "repo": "https://github.com/COS301-SE-2026/Tyto-PhishShield",
+      "commit": "99812cc32f7b8eab723dbd4349095432dde777d4",
+      "files": [
+        "project/backend/comms-tracking/src/users/users-mirror.controller.ts",
+        "project/backend/comms-tracking/src/users/users-mirror.service.ts",
+        "project/backend/education-service/src/education/education.controller.ts",
+        "project/backend/llm-service/src/mailing-event/mailing-event.controller.ts",
+        "project/backend/llm-service/src/mailing-event/mailing-event.service.ts",
+        "project/backend/mailing-service/src/email/email.controller.ts"
+      ]
+    },
+    {
+      "name": "certeasyteam-certeasy-nest-open",
+      "kind": "sample",
+      "repo": "https://github.com/CerteasyTeam/certeasy_nest_open",
+      "commit": "b65b9da9e808146384cb87f50b6a2111b8891818",
+      "files": [
+        "src/modules/coin/processors/coin.processor.ts",
+        "src/modules/watch/processors/watch.processor.ts"
+      ]
+    },
+    {
+      "name": "jakubpawinski-gitcode-dev",
+      "kind": "sample",
+      "repo": "https://github.com/JakubPawinski/GitCode.dev",
+      "commit": "2b252f78894804b5cbb23feb8783a1d16d0f446b",
+      "files": [
+        "apps/github-service/src/github/services/commit.consumer.ts",
+        "apps/github-service/src/github/user.consumer.ts",
+        "apps/notification-service/src/notification/notification.consumer.ts",
+        "apps/problem-service/src/submission/submission.consumer.ts",
+        "apps/problem-service/src/submission/submission.service.ts"
+      ]
+    },
+    {
+      "name": "linhoonyu-nest-prisma-admin",
+      "kind": "sample",
+      "repo": "https://github.com/LinhoonYu/nest-prisma-admin",
+      "commit": "4fc74952c5ef5f38aff320c89abd8386d1d798d1",
+      "files": [
+        "src/modules/log/login-log/login-log.consumer.ts",
+        "src/modules/log/login-log/login-log.service.ts",
+        "src/modules/log/operation-log/operation-log.consumer.ts",
+        "src/modules/log/operation-log/operation-log.service.ts"
+      ]
+    },
+    {
+      "name": "abdoosalomov-book-rental",
+      "kind": "sample",
+      "repo": "https://github.com/abdoosalomov/book-rental",
+      "commit": "995bfb96b2232075e039ffcc2178f32870d928d8",
+      "files": ["src/utils/mail/mail.consumer.ts"]
+    },
+    {
+      "name": "abhitall-insightview",
+      "kind": "sample",
+      "repo": "https://github.com/abhitall/InsightView",
+      "commit": "c343c4e16780e3669674fe51770e1036dacc23cc",
+      "files": ["packages/event-bus/src/kafka/KafkaEventBus.ts"]
+    },
+    {
+      "name": "aws-samples-sample-whatsapp-voice-to-voice-messaging",
+      "kind": "sample",
+      "repo": "https://github.com/aws-samples/sample-whatsapp-voice-to-voice-messaging",
+      "commit": "3be8cdf44416e686848fe0dc64464099a0d51a8d",
+      "files": ["src/lambda/whatsapp-processor.ts"]
+    },
+    {
+      "name": "bae-no-bae-no-server",
+      "kind": "sample",
+      "repo": "https://github.com/bae-no/bae-no-server",
+      "commit": "b5ccb08b1ecfe585d978dab7c8f68b86bbb8d9c3",
+      "files": ["libs/event-emitter/src/EventDispatcher.ts"]
+    },
+    {
+      "name": "diego3g-umbriel",
+      "kind": "sample",
+      "repo": "https://github.com/diego3g/umbriel",
+      "commit": "9e6195e51a4333f5cfed3bf1442d3c8586329393",
+      "files": ["src/infra/kafka/consumer.ts"]
+    },
+    {
+      "name": "halay08-odin",
+      "kind": "sample",
+      "repo": "https://github.com/halay08/odin",
+      "commit": "3b045a8e81c88a54b4e0e9503692eda631d37c5d",
+      "files": [
+        "modules/odin-api-crm/src/addresses/addresses.rabbitmq.handler.ts",
+        "modules/odin-api-crm/src/leads/leads.rabbitmq.handler.ts",
+        "modules/odin-api-field-service/src/work-orders/work.order.rabbitmq.handler.ts",
+        "modules/odin-api-notifications/src/sendgrid/sendgrid.rabbitmq.handler.ts",
+        "modules/odin-api-orders/src/orders/items/orders.items.rabbitmq.handler.ts",
+        "modules/odin-api-orders/src/orders/orders.rabbitmq.handler.ts",
+        "modules/odin-api-orders/src/orders/orders.service.ts",
+        "modules/odin-api-product-catalog/src/products/products.rabbitmq.handler.ts",
+        "modules/odin-api-projects/src/featurecomponents/feature.components.rabbitmq.handler.ts",
+        "modules/odin-api-projects/src/gis/ftth/gis.ftth.rabbitmq.handler.ts",
+        "modules/odin-api-schema-manager/src/db/db.service.rabbitmq.handler.ts",
+        "modules/odin-api-schema-manager/src/db/records/associations/db.records.associations.rabbitmq.handler.ts",
+        "modules/odin-api-search/src/search/search.indexing.rabbitmq.handler.ts",
+        "modules/odin-api-service/src/network/adtran/onu/network.adtran.onu.rabbitmq.service.ts",
+        "modules/odin-api-service/src/network/eero/eeros/network.eero.eeros.rabbitmq.handler.ts"
+      ]
+    },
+    {
+      "name": "n8n-io-n8n",
+      "kind": "sample",
+      "repo": "https://github.com/n8n-io/n8n",
+      "commit": "8705bbf0faded42a5fd2997d6043cdd007e96061",
+      "files": ["packages/cli/src/modules/agents/queue/agent-turn-queue.service.ts"]
+    },
+    {
+      "name": "rain6fish-keelbase",
+      "kind": "sample",
+      "repo": "https://github.com/rain6fish/KeelBase",
+      "commit": "5391119cfd18f7633cddad7953ad828a40b1efe7",
+      "files": [
+        "Server-NestJS/src/queue/knowledge.processor.ts",
+        "Server-NestJS/src/queue/push.processor.ts",
+        "Server-NestJS/src/queue/reminder.processor.ts"
+      ]
+    },
+    {
+      "name": "raven-swe-backend",
+      "kind": "sample",
+      "repo": "https://github.com/raven-swe/backend",
+      "commit": "750aeea783794a3342a9ed50f9d034db9ab3f8b2",
+      "files": [
+        "src/conversations/messages/messages-push.processor.ts",
+        "src/firebase/push-sender.service.ts"
+      ]
+    },
+    {
+      "name": "robertoalvesneto-mcp-back",
+      "kind": "sample",
+      "repo": "https://github.com/robertoalvesneto/mcp-back",
+      "commit": "59c6caeeeeb1f0278fdc1e59783417736584d8d7",
+      "files": ["src/queue/receiver/image.service.ts"]
+    },
+    {
+      "name": "team9ai-team9",
+      "kind": "sample",
+      "repo": "https://github.com/team9ai/team9",
+      "commit": "fdc1143e9105e8bc0cc6f17fae5bc825d4c973ce",
+      "files": ["apps/server/apps/im-worker/src/consumer/upstream.consumer.ts"]
+    },
+    {
+      "name": "vishalp-65-ai-calling-agent",
+      "kind": "sample",
+      "repo": "https://github.com/vishalp-65/AI_Calling_Agent",
+      "commit": "46ec247a8b23e4928ce7f51ab15843d930354551",
+      "files": ["src/services/messaging/kafka.service.ts"]
+    },
+    {
+      "name": "xynehq-xyne",
+      "kind": "sample",
+      "repo": "https://github.com/xynehq/xyne",
+      "commit": "0fc3313f2c60a42b5ed2d6913789f3bea33f2633",
+      "files": ["server/workers/episodic-memory-worker.ts"]
+    }
+  ]
+}
