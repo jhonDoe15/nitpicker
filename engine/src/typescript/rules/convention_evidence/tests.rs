@@ -124,3 +124,45 @@ fn a_file_votes_for_the_spacing_of_its_boundaries() {
     assert!(votes("a.ts", "const = ;").is_empty());
     assert!(votes("a.ts", "const a = read();\nrun(a);\n").is_empty());
 }
+
+#[test]
+fn jsx_measures_give_the_option_most_places_follow() {
+    let quotes = [
+        ("<a href=\"x\" rel=\"y\" id='z' />;", vec!["double"]),
+        ("<a href='x' />;", vec!["single"]),
+        ("<a href=\"x\" id='y' />;", vec![]),
+        ("<a title='say \"hi\"' label={\"x\"} on />;", vec![]),
+    ];
+    for (text, expected) in quotes {
+        assert_eq!(found(Measure::JsxQuotes, "a.tsx", text), expected, "{text}");
+    }
+    let brackets = [
+        ("<A\n  b=\"1\"\n>\n  x\n</A>;", vec!["newLine"]),
+        ("<A\n  b=\"1\">\n  x\n</A>;", vec!["sameLine"]),
+        ("<A\n  b=\"1\"\n/>;", vec![]),
+        ("<A b=\"1\">\n  x\n</A>;", vec![]),
+    ];
+    for (text, expected) in brackets {
+        assert_eq!(found(Measure::JsxBrackets, "a.jsx", text), expected, "{text}");
+    }
+}
+
+#[test]
+fn route_auth_reads_routes_handlers_and_global_guards() {
+    let express = "import express from 'express';\nconst app = express();\napp.get('/a', requireAuth, requireAuth, list);\napp.get('/health', list);\n";
+    assert_eq!(
+        found(Measure::RouteAuth, "a.ts", express),
+        [
+            "h:route#1",
+            "a:route#1",
+            "s:route:requireAuth#1",
+            "h:route#2",
+            "p:route#2"
+        ]
+    );
+    let nest = "import { Controller, Get } from '@nestjs/common';\n@Controller() class A { @Get() @Roles() list() {} }\napp.useGlobalGuards(guard);\n";
+    assert_eq!(
+        found(Measure::RouteAuth, "a.ts", nest),
+        ["h:nest#1", "a:nest#1", "s:nest:Roles#1", "g:nest"]
+    );
+}

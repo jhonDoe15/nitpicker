@@ -23,6 +23,7 @@ function isSkippedDirectory(
   const relative = relativePath(projectRoot, absolute).split(path.sep).join('/');
   return (
     entry.name.startsWith('.') ||
+    entry.name === 'node_modules' ||
     layout.excludedGlobs.some((glob) => matchesPathGlob(`${relative}/x`, glob)) ||
     isPackageReportFolder(absolute)
   );

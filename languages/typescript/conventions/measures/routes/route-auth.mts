@@ -1,7 +1,5 @@
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
-import { lazyMeasure } from '../parsing/lazy-measure.mts';
-import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
-import type { authEvidence as AuthEvidence } from './route-evidence.mts';
+import { startEngineEvidence } from '../engine/engine-evidence.mts';
 import { mayDeclareRoutes } from './route-hints.mts';
 
 type Counts = Readonly<Record<string, number>>;
@@ -19,11 +17,6 @@ const MIN_SHARE = 0.9;
 const FRAMEWORKS = ['nest', 'route'];
 const MIN_TOP_SHARE = 0.5;
 
-const authEvidence: typeof AuthEvidence = lazyMeasure(
-  checkoutModuleUrl(new URL('route-evidence.mjs', import.meta.url)),
-  'authEvidence',
-);
-
 export const ROUTE_AUTH_CONVENTION = {
   id: 'typescript.routeAuth',
   label: 'Route auth requirement',
@@ -36,8 +29,9 @@ export const ROUTE_AUTH_CONVENTION = {
   files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
   scope: 'source',
   sampleLimit: 2000,
-  measure: (text: string, file: string): string[] =>
-    mayDeclareRoutes(text) ? authEvidence(text, file) : [],
+  evidence: { name: 'route-auth', read: startEngineEvidence, mayHold: mayDeclareRoutes },
+  measure: (_text: string, _file: string, evidence: readonly string[] = []): readonly string[] =>
+    evidence,
   choose: followedAuth,
 };
 

@@ -1158,9 +1158,10 @@ names, is still reported, whatever its stated type is. An `export * as name` is 
 
 `typescript-convention-evidence --requests <file> [--out <file>]` reads JSON lines `{file, text, measures}` and answers one JSON object for
 each line, in the same order, with one list of texts for each measure asked: `assertion-helpers` (`use:<name>`, `def:<name>`),
-`blank-lines` (`padded` or `compact`, at most one) and `table-reads` (`read:<table>#<n>`, `guard:<table>:...#<n>`). A file that does not
-parse gets `{}`. The blank lines are the same boundaries as the spacing rule's (`rules/spacing/`), and the reads the same as the
-soft-delete rule's, so a convention and its rule cannot disagree about what they see.
+`blank-lines` (`padded` or `compact`, at most one), `jsx-quotes` (`double` or `single`), `jsx-brackets` (`newLine` or `sameLine`),
+`route-auth` (listed in `rules/route_auth/evidence.rs`) and `table-reads` (`read:<table>#<n>`, `guard:<table>:...#<n>`). A file that
+does not parse gets `{}`. The blank lines are the same boundaries as the spacing rule's (`rules/spacing/`), the routes the same as
+`no-route-without-auth`'s and the reads the same as the soft-delete rule's, so a convention and its rule cannot disagree about what they see.
 
 `files-with-words --request <file> [--out <file>]` (`engine/src/file_words.rs`) answers which of the listed files hold one of the words of
 a group. A file that cannot be read is in every group.
