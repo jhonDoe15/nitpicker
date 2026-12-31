@@ -11,6 +11,7 @@ mod file_words;
 mod git_commands;
 mod helpers;
 mod java;
+mod listing;
 mod members;
 mod migrations;
 mod mirrored;
@@ -121,6 +122,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-import-scan" => typescript::import_scan::run(rest),
         "typescript-typed" => cli::typescript::typed(rest),
         "typescript-typed-serve" => cli::typescript::typed_serve(rest),
+        "project-files" => listing::command::run(rest),
         "cpd" => java::cpd::run(rest),
         "java-structure" => java::structure::run(rest),
         "java-reuse" => cli::java::reuse(rest),
