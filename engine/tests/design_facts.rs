@@ -174,9 +174,9 @@ fn the_facts_match_the_javac_program_on_every_design_fixture() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// A file the grammar rejects ends the run: status 3, the reason on stderr, no facts.
+/// A file the grammar rejects is handed back with its line, and the facts are of the others.
 #[test]
-fn a_syntax_error_ends_the_run_without_facts() {
+fn a_file_with_a_syntax_error_is_handed_back_and_the_rest_are_read() {
     let project = scratch("design-facts-broken");
     std::fs::create_dir_all(project.join("src")).expect("folder");
     std::fs::write(project.join("src/Broken.java"), "class Broken {\n  void run( {\n}\n").expect("source");
@@ -184,10 +184,47 @@ fn a_syntax_error_ends_the_run_without_facts() {
     let list = project.join("files.txt");
     std::fs::write(&list, "src/Broken.java\nsrc/Fine.java\n").expect("list");
     let facts = project.join("facts.json");
-    let run = engine(&project, &list, &facts);
-    assert_eq!(run.status.code(), Some(3));
-    assert!(String::from_utf8_lossy(&run.stderr).contains("src/Broken.java: syntax error at line "));
-    assert!(!facts.exists());
+    assert!(engine(&project, &list, &facts).status.success());
+    let got = json(&facts);
+    assert_eq!(got["handBacks"][0]["file"], "src/Broken.java");
+    assert!(
+        got["handBacks"][0]["detail"]
+            .as_str()
+            .expect("detail")
+            .starts_with("syntax error at line ")
+    );
+    assert_eq!(got["types"][0]["name"], "Fine");
+    assert_eq!(got["types"].as_array().map(Vec::len), Some(1));
+    let _ = std::fs::remove_dir_all(project);
+}
+
+/// The two forms of Java 25 the grammar lacks: statements before `super(..)` or `this(..)`, and a module import.
+#[test]
+fn java_25_constructor_bodies_and_module_imports_are_read() {
+    let project = scratch("design-facts-java25");
+    std::fs::create_dir_all(project.join("src")).expect("folder");
+    let source = "import /* all of it */ module java.base;\nclass A {\n  A(int a) {\n    check(a);\n    super();\n  }\n  A() {\n    int b = 1; /* c */\n    this(b);\n  }\n  static void check(int a) {}\n}\nclass B extends Outer.Inner {\n  B(Outer o) {\n    A.check(1);\n    o.super();\n  }\n}\n";
+    std::fs::write(project.join("src/A.java"), source).expect("source");
+    let list = project.join("files.txt");
+    std::fs::write(&list, "src/A.java\n").expect("list");
+    let facts = project.join("facts.json");
+    assert!(engine(&project, &list, &facts).status.success());
+    let got = json(&facts);
+    assert_eq!(got["handBacks"], Value::Array(Vec::new()));
+    let constructors: Vec<&Value> = got["callables"]
+        .as_array()
+        .expect("callables")
+        .iter()
+        .filter(|callable| callable["kind"] == "constructor")
+        .collect();
+    assert_eq!(constructors.len(), 3, "{got}");
+    assert!(
+        constructors[1]["calls"][0]["target"]
+            .as_str()
+            .expect("target")
+            .contains("<init>"),
+        "{got}"
+    );
     let _ = std::fs::remove_dir_all(project);
 }
 
@@ -215,4 +252,21 @@ fn a_latin_1_lombok_config_is_read() {
         );
     }
     let _ = std::fs::remove_dir_all(project);
+}
+
+/// A `lombok.config` above the project is not the project's.
+#[test]
+fn no_lombok_config_is_read_above_the_project() {
+    let above = scratch("design-facts-above");
+    let project = above.join("project");
+    std::fs::create_dir_all(project.join("src")).expect("folder");
+    let source = "import lombok.Getter;\n@Getter class Box {\n  private int size;\n}\n";
+    std::fs::write(project.join("src/Box.java"), source).expect("source");
+    std::fs::write(above.join("lombok.config"), "lombok.accessors.fluent = true\n").expect("config");
+    let list = project.join("files.txt");
+    std::fs::write(&list, "src/Box.java\n").expect("list");
+    let facts = project.join("facts.json");
+    assert!(engine(&project, &list, &facts).status.success());
+    assert_eq!(json(&facts)["callables"][0]["name"], "getSize");
+    let _ = std::fs::remove_dir_all(above);
 }

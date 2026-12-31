@@ -8,7 +8,7 @@ import { noteMissingEngine } from '../../../../../shared/engine/notices/notice-s
 import type { JavaEnvironment } from '../../typed/java-values.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { byText } from '../../../../../shared/text-order/by-text.mts';
-import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { liesUnderRoot, ownFilesOf, underRoot } from '../../../builds/paths/module-path.mts';
 
 export type DesignModule = {
@@ -96,6 +96,13 @@ export function markPublished(
   );
 }
 
+function unreadFiles(handBacks: readonly unknown[]): { readonly unread?: string[] } {
+  const unread = handBacks.map(
+    (handBack) => `${textOf(fieldOf(handBack, 'file'))} (${textOf(fieldOf(handBack, 'detail'))})`,
+  );
+  return unread.length === 0 ? {} : { unread };
+}
+
 function engineFacts({ projectRoot, files, environment, engine }: EngineRequest): unknown {
   const none = { modules: [], types: [], callables: [] };
   if (files.length === 0) {
@@ -115,6 +122,7 @@ function engineFacts({ projectRoot, files, environment, engine }: EngineRequest)
     modules: listOf(fieldOf(value, 'modules')),
     types: listOf(fieldOf(value, 'types')),
     callables: listOf(fieldOf(value, 'callables')),
+    ...unreadFiles(listOf(fieldOf(value, 'handBacks'))),
   };
 }
 
