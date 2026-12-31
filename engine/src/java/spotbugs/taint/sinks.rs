@@ -6,6 +6,8 @@ use super::derived::{Body, Derived, Waiting};
 use super::flow::{Flow, Mode, Shared};
 use super::injection::{self, Sink};
 use super::lines;
+use super::markup;
+use super::origins;
 use super::servlet;
 use super::{Level, THIS, Value};
 use crate::engine::finding::Finding;
@@ -137,6 +139,7 @@ fn receiver(flow: &Flow, node: Node) -> Value {
             params: THIS,
             tags: 0,
             made: false,
+            markup: false,
         },
     }
 }
@@ -221,7 +224,14 @@ fn check<'a>(
     let context = shared.context;
     let mut found = sinks(context, own, body);
     found.retain(|(_, sink)| sink.pattern != "XSS_SERVLET" || answers());
-    if found.is_empty() {
+    found.retain(|(node, sink)| !sink.markup || (shared.tagged() && !markup::harmless(context, *node, sink)));
+    found.retain(|(node, sink)| sink.pattern != injection::CORS || !origins::allowed(context, *node));
+    let writes_calls = context.resolver.index.source_level < 9 && context.wants(&[markup::PATTERN]) && shared.tagged();
+    let joined = match writes_calls {
+        true => markup::joined(context, body),
+        false => Vec::new(),
+    };
+    if found.is_empty() && joined.is_empty() {
         if !anonymous && context.text(body).contains('(') {
             note(context, file, own, body, parameters, method, derived);
         }
@@ -236,12 +246,22 @@ fn check<'a>(
                 .map(|site| (method.clone(), site, answers)),
         );
     }
+    let parts = joined
+        .into_iter()
+        .flat_map(|join| markup::appended(context, &flow, join));
+    found.extend(parts.filter(|(node, sink)| !markup::harmless(context, *node, sink)));
     let mut seen = HashSet::new();
     for (node, sink) in found {
-        if sink.header && !injection::header_named(context, node) {
+        if sink.header && !injection::header_named(context, node, sink.pattern) {
             continue;
         }
-        let values = handed(&flow, node, resolved(context, node));
+        if sink.markup && !receiver(&flow, node).markup {
+            continue;
+        }
+        let values = match sink.appended {
+            true => vec![flow.value(node)],
+            false => handed(&flow, node, resolved(context, node)),
+        };
         let open = |value: &Value| !value.plain() && !injection::cleaned(sink.pattern, value.tags);
         let mut deciding = sink
             .positions
@@ -255,8 +275,9 @@ fn check<'a>(
         }
         let Some(value) = deciding else { continue };
         // A tainted value handed straight to a header makes no finding; one that reaches the method through a parameter
-        // does.
-        if sink.header && value.level == Level::Tainted && value.params & !THIS == 0 {
+        // does. An open origin is reported either way.
+        if sink.header && sink.pattern != injection::CORS && value.level == Level::Tainted && value.params & !THIS == 0
+        {
             continue;
         }
         let params = value.params & !THIS;
@@ -268,12 +289,15 @@ fn check<'a>(
         if level == Level::Safe && (params == 0 || method.is_none()) {
             continue;
         }
-        let at = lines::line(context, node);
+        let at = match sink.appended {
+            true => lines::appended(context, node),
+            false => lines::line(context, node),
+        };
         if !seen.insert((sink.pattern, at, sink.named.clone(), level, params)) {
             continue;
         }
         for label in places(context, node) {
-            let message = injection::message(sink.pattern, &sink.named);
+            let message = injection::message(sink.pattern, &sink.named, &label);
             let Some(finding) = context.finding_listed(
                 sink.pattern,
                 node,

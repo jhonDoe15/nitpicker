@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../git/test-support/fixture-files.mts';
 import { commit, useGitFixtures } from '../../git/test-support/git-repository.mts';
-import { runStamp, workingTreeDigest as digestResult } from './run-stamp.mts';
+import { runStamp, runWorkingTree, workingTreeDigest as digestResult } from './run-stamp.mts';
 
 const { createGitRepository, temporaryRoot } = useGitFixtures();
 const OUTPUT = 'reports/quality/diff';
@@ -141,5 +141,35 @@ describe('runStamp', () => {
     const stamp = runStamp({ projectRoot: temporaryRoot('nitpicker-no-git-'), outputRoot: OUTPUT });
 
     expect(Object.keys(stamp)).toEqual(['generatedAt']);
+  });
+});
+
+describe('one digest for the projects of a run', () => {
+  const RUN_OUTPUT = 'reports/quality/snapshot';
+
+  it('is the one each project makes itself, whatever the run wrote for them', () => {
+    const root = createGitRepository({ 'a/a.ts': 'a\n', 'b/b.ts': 'b\n' }).root;
+    const folders = ['a', 'b'].map((name) => path.join(root, name));
+    const output = path.join(root, RUN_OUTPUT);
+    const before = workingTreeDigest(path.join(root, 'a'), path.join(output, 'a'));
+
+    writeFiles(root, {
+      [`${RUN_OUTPUT}/a/summary.json`]: '{}\n',
+      'b/reports/quality/diff/summary.json': '{}\n',
+    });
+
+    expect(runWorkingTree(root, output, folders)).toBe(before);
+  });
+
+  it('is missing outside a repository', () => {
+    expect(runWorkingTree(temporaryRoot('nitpicker-run-stamp-'), OUTPUT, [])).toBeUndefined();
+  });
+
+  it('stamps the reports about a shared head, and only those', () => {
+    const root = repository();
+    const run = { projectRoot: root, outputRoot: OUTPUT };
+
+    expect(runStamp({ ...run, sharedHead: { workingTree: 'shared' } }).workingTree).toBe('shared');
+    expect(runStamp({ ...run, sharedHead: {} }).workingTree).toBe(workingTreeDigest(root, OUTPUT));
   });
 });

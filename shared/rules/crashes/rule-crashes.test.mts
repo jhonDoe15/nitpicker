@@ -40,7 +40,7 @@ function found(rule: string, units: readonly unknown[]): Finding[] {
 
 function message(where: string): string {
   return (
-    `\`shorter-condition\` crashed on ${where} (Reduce of empty array with no initial value), ` +
+    `\`shorter-condition\` crashed on ${where} (the engine failed: operands of a chain), ` +
     'so it did not check that code. The other checks still ran. This is a bug in nitpicker, ' +
     'not in your code: please report it. Until it is fixed, an exception for ' +
     `\`shorter-condition\` on the file stops this error. ${HELP}`

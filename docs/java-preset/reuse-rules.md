@@ -67,7 +67,7 @@ object`. Instance methods are left to the duplicates check, as class methods are
 - **`sibling-copy-edit`.** On the head run of a change the runner reads each changed file of the
   base checkout (`--baseline-root`) again, following renames from `--baseline-moves-file`, and
   compares the edited definition with its base copy and its same-named siblings in the module.
-- **`result-slip`.** The same trees feed `shared/rules/slips/`: an `indexOf` or `lastIndexOf` on a
+- **`result-slip`.** The same trees feed the engine's `condition-rules` command: an `indexOf` or `lastIndexOf` on a
   list or set whose declared type is known, tested with `> 0` (or `>= 1`, `<= 0`, `< 1`), misses a
   match at position 0. Use `>= 0`, `!= -1` or `contains`. SpotBugs `RV_CHECK_FOR_POSITIVE_INDEXOF`
   keeps the `String` case and Error Prone `CompareToZero` keeps `compareTo`/`compare` results
@@ -79,7 +79,7 @@ object`. Instance methods are left to the duplicates check, as class methods are
   it (and sizes, which are bounded) rule a case out. Use `Integer.compare`, `Math.floorMod`, or mask
   with `& Integer.MAX_VALUE`. The remainder slip `x % 2 == 1` is left to SpotBugs
   `IM_BAD_CHECK_FOR_ODD` on Java.
-- **`decided-condition`.** The same trees feed `shared/rules/decided/`, which walks each method body
+- **`decided-condition`.** The same trees feed the engine's `condition-rules` command, which walks each method body
   with what the guards before a condition tell (enclosing `if`s and their `else`, guard clauses that
   return, throw, break or continue, earlier `when` arms, the arms of a `switch` or `when (subject)` (the label in its arm, the earlier
   labels excluded in `default`, nothing for fall-through or pattern arms) and a `case` label the

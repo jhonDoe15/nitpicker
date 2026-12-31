@@ -152,6 +152,7 @@ describe('buildFindings report cleanup', () => {
     expect(message.split('\n')).toEqual([
       `Java preset failed on your change: ${DAEMON_DISAPPEARED}`,
       expect.stringMatching(OUT_OF_MEMORY),
+      'This was the second run, with one worker and without engine sessions.',
     ]);
     expect(message).not.toContain('ENOTEMPTY');
   });

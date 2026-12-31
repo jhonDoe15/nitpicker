@@ -15,6 +15,7 @@ use crate::near::search;
 use crate::near::tree::{Node, Tree, compare_text, pre_order};
 pub(crate) use align::Hole;
 pub(crate) use describe::Finding;
+pub(crate) use logic::literals;
 use logic::logic_key;
 use proof::{inlined_proof, proof_of};
 use rayon::prelude::*;

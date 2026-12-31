@@ -11,7 +11,7 @@ use super::super::Context;
 use super::super::dumb::ranges::fields::lombok_sets;
 use super::super::fields::field_key;
 use super::super::observed::field_stores;
-use super::algorithms::{DES, Use, hit, hits};
+use super::algorithms::{BLOCKS, Use, hit, hits, names_block};
 use super::values::{Held, Key, held, loaded};
 use crate::engine::finding::Finding;
 use crate::engine::source::{ancestor, children, parent};
@@ -24,14 +24,14 @@ use tree_sitter::Node;
 /// The calls of one line of a method, with their findings made but for message and priority, by pattern.
 pub struct Waiting {
     pub calls: Vec<(Use, Held)>,
-    /// Where DES_USAGE may find `DES`, see `Des`.
-    pub des: Vec<Des>,
+    /// Where DES_USAGE and TDES_USAGE may find the name of their cipher, see `Named`.
+    pub named: Vec<Named>,
     pub findings: Vec<Finding>,
 }
 
 /// What a cipher or key generator call hands DES_USAGE: DES_USAGE reads the string constants a method loads, so an
 /// instance field, or a static field of another class with an initializer, gives it nothing.
-pub enum Des {
+pub enum Named {
     Text(String),
     /// A field read in the class named second.
     Field(Key, String),
@@ -210,13 +210,13 @@ impl Fields {
         self.waiting.lock().expect("fields").push(waiting);
     }
 
-    /// Whether a static field read in the class `own` has a store that loads DES.
-    fn des(&self, key: &Key, own: &str) -> bool {
+    /// Whether a static field read in the class `own` has a store that loads the cipher, `DES` or `DESede`.
+    fn named(&self, key: &Key, own: &str, cipher: &str) -> bool {
         let all = self.constants.lock().expect("fields");
         all.get(key).is_some_and(|stores| {
-            stores
-                .iter()
-                .any(|(store, texts)| (*store == Store::Block || key.0 == own) && texts.iter().any(|text| is_des(text)))
+            stores.iter().any(|(store, texts)| {
+                (*store == Store::Block || key.0 == own) && texts.iter().any(|text| names_block(text, cipher))
+            })
         })
     }
 
@@ -237,19 +237,18 @@ impl Fields {
     pub fn settle(&self, out: &mut Vec<Finding>) {
         let waiting: Vec<Waiting> = self.waiting.lock().expect("fields").drain(..).collect();
         for waiting in waiting {
-            out.extend(waiting.made(&|key| self.value(key), &|key, own| self.des(key, own)));
+            out.extend(waiting.made(&|key| self.value(key), &|key, own, cipher| self.named(key, own, cipher)));
         }
     }
 }
 
-fn is_des(name: &str) -> bool {
-    let upper = name.to_uppercase();
-    upper == "DES" || upper.starts_with("DES/")
-}
-
 impl Waiting {
     /// The findings of the calls, once per pattern and message, with what each field holds.
-    pub fn made(self, field: &dyn Fn(&Key) -> Option<String>, des: &dyn Fn(&Key, &str) -> bool) -> Vec<Finding> {
+    pub fn made(
+        self,
+        field: &dyn Fn(&Key) -> Option<String>,
+        named: &dyn Fn(&Key, &str, &str) -> bool,
+    ) -> Vec<Finding> {
         let mut made: Vec<Finding> = Vec::new();
         for (used, value) in &self.calls {
             let text = match value {
@@ -260,7 +259,7 @@ impl Waiting {
             for hit in text
                 .map_or_default(|text| hits(*used, &text))
                 .into_iter()
-                .filter(|hit| hit.pattern != DES)
+                .filter(|hit| BLOCKS.iter().all(|block| block.0 != hit.pattern))
             {
                 if made
                     .iter()
@@ -279,18 +278,20 @@ impl Waiting {
                 });
             }
         }
-        let loads = self.des.iter().any(|source| match source {
-            Des::Text(text) => is_des(text),
-            Des::Field(key, own) => des(key, own),
-        });
-        if loads && let Some(skeleton) = self.findings.iter().find(|finding| finding.rule == DES) {
-            let hit = hit(DES, "DES should be replaced with AES", 2);
-            made.push(Finding {
-                message: hit.message,
-                priority: Some(hit.priority),
-                arguments: Some(hit.arguments),
-                ..skeleton.clone()
+        for (pattern, cipher, priority) in BLOCKS {
+            let loads = self.named.iter().any(|source| match source {
+                Named::Text(text) => names_block(text, cipher),
+                Named::Field(key, own) => named(key, own, cipher),
             });
+            if loads && let Some(skeleton) = self.findings.iter().find(|finding| finding.rule == *pattern) {
+                let hit = hit(pattern, &format!("{cipher} should be replaced with AES"), *priority);
+                made.push(Finding {
+                    message: hit.message,
+                    priority: Some(hit.priority),
+                    arguments: Some(hit.arguments),
+                    ..skeleton.clone()
+                });
+            }
         }
         made
     }

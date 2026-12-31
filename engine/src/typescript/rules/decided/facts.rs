@@ -1,5 +1,4 @@
-//! `facts.mts` and `solve-facts.mts`: a condition as a term, what it tells when it held or failed, which earlier
-//! facts bear on a query, and the fact that decides it.
+//! A condition as a term, what it tells when it held or failed, which earlier facts bear on a query, and the fact that decides it.
 use super::built::{Built, any, has_models, model_reason, not, rebuilt, to_built};
 use super::scan::{Scan, inside};
 use crate::solver::Verdict;
@@ -46,7 +45,7 @@ fn reads_members(root: &Built) -> bool {
     any(root, &|node| matches!(node.kind(), "member" | "index" | "call"))
 }
 
-/// `factOfTerm`: the fact that the already built `raw` term holds or fails.
+/// The fact that the already built `raw` term holds or fails.
 pub fn fact_of_term(raw: Built, holds: bool, reason: Option<String>) -> Fact {
     let mut names = HashSet::default();
     names_of(&raw, &mut names);
@@ -65,7 +64,7 @@ fn is_relation(node: Node) -> bool {
     node.is("BinaryExpression") && matches!(node.text("operator").as_deref(), Some("<" | "<=" | ">" | ">="))
 }
 
-/// `verdictOf` and `solveFacts` answers the rule acts on.
+/// The answers the rule acts on.
 pub fn decided(verdict: Verdict) -> Option<bool> {
     match verdict {
         Verdict::True => Some(true),
@@ -79,7 +78,7 @@ fn solved(conditions: &[&Term], query: &Term) -> Verdict {
     solve_facts(&owned, query)
 }
 
-/// `relevantFacts`: the facts that share a name with the query, through any chain of shared names; the last 24.
+/// The facts that share a name with the query, through any chain of shared names; the last 24.
 pub fn relevant_facts(facts: &[Fact], names: &HashSet<String>) -> Vec<Fact> {
     let mut reached = names.clone();
     let mut kept = vec![false; facts.len()];
@@ -107,7 +106,7 @@ pub fn relevant_facts(facts: &[Fact], names: &HashSet<String>) -> Vec<Fact> {
     chosen.into_iter().skip(skip).collect()
 }
 
-/// `verdictOf`: true or false when the facts decide the condition.
+/// True or false when the facts decide the condition.
 pub fn verdict_of(facts: &[Fact], query: &Built) -> Option<bool> {
     if facts.is_empty() && !has_models(query) {
         return None;
@@ -116,7 +115,7 @@ pub fn verdict_of(facts: &[Fact], query: &Built) -> Option<bool> {
     decided(solved(&terms, &query.term()))
 }
 
-/// `decidingFactWithin`: the reason a value model gives, or the latest of the last 6 facts that decides alone.
+/// The reason a value model gives, or the latest of the last 6 facts that decides alone.
 pub fn deciding_fact(facts: &[Fact], query: &Built, verdict: bool) -> (Option<String>, Option<Fact>) {
     let wanted = if verdict { Verdict::True } else { Verdict::False };
     let term = query.term();

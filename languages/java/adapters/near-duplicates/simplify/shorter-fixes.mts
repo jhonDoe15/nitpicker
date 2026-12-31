@@ -1,10 +1,14 @@
 import type { Node, Parser } from 'web-tree-sitter';
-import { shorterConditions } from '../../../../../shared/rules/shorter/condition-sites.mts';
+import { engineNoticeMessage } from '../../../../../shared/engine/notices/engine-notices.mts';
+import { collectEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
+import {
+  conditionAnswer,
+  crashesOf,
+  type FoundShorter,
+} from '../../../../../shared/rules/conditions/condition-rows.mts';
 import { depthFirst } from '../../../../../shared/traversal.mts';
 import type { Unit } from '../jvm-types.mts';
 
-type Site = ReturnType<typeof shorterConditions>[number];
-type Source = { readonly file: string; readonly text: string };
 type UnitsOf = (program: Node, file: string) => Unit[];
 type ReplaceEdit = {
   readonly type: 'replace';
@@ -23,7 +27,11 @@ export type ShorterFix = {
   readonly edits: readonly ReplaceEdit[];
 };
 export type Grammar = { readonly parser: Parser; readonly unitsOf: UnitsOf };
+type Source = { readonly grammar: Grammar; readonly file: string; readonly text: string };
+type Fixes = { readonly fixes: readonly ShorterFix[]; readonly notes: readonly string[] };
 
+const TOOL = 'structure';
+const RULE = 'shorter-condition';
 const COMMENT = /\/[/*]/u;
 const SPACE = /\s+/gu;
 const OPERATOR_PARENTS = new Set([
@@ -54,16 +62,10 @@ function compact(text: string): string {
   return text.replaceAll(SPACE, '');
 }
 
-function sitesOf(units: readonly Unit[], kotlin: boolean): Site[] {
-  return units
-    .filter((unit) => unit.tree.kind === 'function')
-    .flatMap((unit) => shorterConditions(unit.tree, { isPython: false, kotlin, references: true }));
-}
-
-function nodeFor(root: Node, site: Site): Node | undefined {
+function nodeFor(root: Node, site: FoundShorter): Node | undefined {
   const wanted = compact(site.condition);
   const found = [...depthFirst(root, (node: Node) => node.namedChildren)].filter(
-    (node) => node.startPosition.row + 1 === site.node.start && compact(node.text) === wanted,
+    (node) => node.startPosition.row + 1 === site.line && compact(node.text) === wanted,
   );
   const ids = new Set(found.map(({ id }) => id));
   const outermost = found.filter((node) => !ids.has(Number(node.parent?.id)));
@@ -74,9 +76,9 @@ function replacement(node: Node, form: string): string {
   return OPERATOR_PARENTS.has(String(node.parent?.type)) ? `(${form})` : form;
 }
 
-function fixOf(root: Node, site: Site, file: string): ShorterFix[] {
+function fixOf(root: Node, site: FoundShorter, file: string): ShorterFix[] {
   const node = nodeFor(root, site);
-  const line = site.node.start;
+  const line = site.line;
   if (
     node === undefined ||
     line === undefined ||
@@ -87,7 +89,7 @@ function fixOf(root: Node, site: Site, file: string): ShorterFix[] {
   }
   return [
     {
-      finding: { tool: 'structure', rule: 'shorter-condition', path: file, line },
+      finding: { tool: TOOL, rule: RULE, path: file, line },
       edits: [
         {
           type: 'replace',
@@ -101,15 +103,33 @@ function fixOf(root: Node, site: Site, file: string): ShorterFix[] {
   ];
 }
 
-export function shorterFixes(grammar: Grammar, { file, text }: Source): ShorterFix[] {
+function withTree<Read>({ grammar, text }: Source, read: (root: Node) => Read[]): Read[] {
   const tree = grammar.parser.parse(text);
   if (tree === null) {
     return [];
   }
   try {
-    const sites = sitesOf(grammar.unitsOf(tree.rootNode, file), file.endsWith('.kt'));
-    return sites.flatMap((site) => fixOf(tree.rootNode, site, file));
+    return read(tree.rootNode);
   } finally {
     tree.delete();
   }
+}
+
+/** The edits that write each condition of the sources shorter, and a note for what was not checked. */
+export function shorterFixes(sources: readonly Source[]): Fixes {
+  const units = sources.flatMap((source) =>
+    withTree(source, (root) => source.grammar.unitsOf(root, source.file)),
+  );
+  const { value: answer, notices } = collectEngineNotices(() =>
+    conditionAnswer(units, { rules: [RULE], isExcepted: () => false }),
+  );
+  const found = Map.groupBy(answer.shorter, ({ unit }) => unit.file);
+  const fixes = sources.flatMap((source) => {
+    const sites = found.get(source.file) ?? [];
+    return sites.length === 0
+      ? []
+      : withTree(source, (root) => sites.flatMap((site) => fixOf(root, site, source.file)));
+  });
+  const crashes = crashesOf(answer, RULE, TOOL).map(({ message }) => message);
+  return { fixes, notes: [...notices.map(engineNoticeMessage), ...crashes] };
 }

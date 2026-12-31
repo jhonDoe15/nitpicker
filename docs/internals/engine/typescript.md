@@ -180,8 +180,8 @@ judges alone, in input order, then a `{"report"}` line for each near-duplicate f
 (`near::report::report_of`), with the fields of a `near-duplicate-report` line. With `--excepted <file>`, a file name per
 line as a JSON string, no finding names a function of those files.
 
-- A function is handed back when `near/kept/` says that Node may find something in it alone: a comparison of a call with a
-  number (`result-slip`), or branches that may do the same, start alike or end alike (`duplicate-branch`). That filter may
+- A function is handed back when `near/kept/` says that a rule may find something in it alone: a comparison of a call with
+  a number (`result-slip`), or branches that may do the same, start alike or end alike (`duplicate-branch`). That filter may
   keep too much and never drops a function with a finding.
 - `near/inline.rs` puts the code of a small helper of the same file in place of a call to it, as
   `shared/near-duplicates/proof/inline.mts` does for the rules that still inline in Node; a change to one goes into the other.

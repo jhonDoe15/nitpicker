@@ -264,11 +264,11 @@ describe('switches at the edges', () => {
     const grammar = { parser: { parse: () => null }, unitsOf: () => [] };
     const source = { file: 'A.java', text: '' };
 
-    expect(
-      [switchLabelFixes, shorterFixes].map((fixes): unknown =>
-        Reflect.apply(fixes, undefined, [grammar, source]),
-      ),
-    ).toEqual([[], []]);
+    expect(Reflect.apply(switchLabelFixes, undefined, [grammar, source])).toEqual([]);
+    expect(Reflect.apply(shorterFixes, undefined, [[{ ...source, grammar }]])).toEqual({
+      fixes: [],
+      notes: [],
+    });
   });
 });
 

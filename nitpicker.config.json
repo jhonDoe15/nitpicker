@@ -1055,6 +1055,14 @@
     },
     {
       "rule": "nitpicker/no-production-console",
+      "paths": [
+        "languages/java/fix/format/java-format.mts",
+        "languages/java/maven/format/maven-format.mts"
+      ],
+      "reason": "Both hand the engine run the standard error stream as its log, so the notice that a formatter's own program checks the files instead reaches the user."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
       "paths": ["languages/java/maven/security/spotbugs-engine-plan.mts"],
       "reason": "The engine run writes its progress to the analyzer process's own stderr."
     },
@@ -1161,11 +1169,6 @@
         "languages/typescript/adapters/quality-areas/knip/knip-run.mts"
       ],
       "reason": "A run's shared builds and hosts are reached through the environment: the scheduler sets the shared build directory and the run sets the hosts' address once, every analyzer process inherits them, and a graph build or a knip run hands the caller's whole environment to the host, as its own child process would inherit it."
-    },
-    {
-      "rule": "nitpicker/no-ambiguous-lookup-key",
-      "paths": ["shared/rules/decided/decided-conditions.mts"],
-      "reason": "The counted key is the finding's printed identity: it numbers findings whose identity text is the same, so two that print alike must share a key, and the text cannot change without breaking baselines."
     },
     {
       "rule": "no-restricted-syntax",
