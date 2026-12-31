@@ -374,6 +374,7 @@ fn expression_identifier(node: Node) -> bool {
         | "continue_statement"
         | "scoped_identifier"
         | "import_declaration"
+        | "module_import_declaration"
         | "package_declaration"
         | "method_reference"
         | "element_value_pair"

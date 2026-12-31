@@ -39,6 +39,9 @@ fn read_java(project: &std::path::Path, relative: &str) -> Read {
         return Err((unparsed("cannot read"), None));
     };
     let lost = |detail: &str| Err((unparsed(detail), Some(declared_package(&file.text))));
+    if crate::java::grammar::modules::unknown_import(&file) {
+        return lost(crate::java::grammar::modules::UNKNOWN);
+    }
     if Java.broken(&file) {
         return lost("syntax error");
     }

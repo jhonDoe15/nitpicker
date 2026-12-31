@@ -23,7 +23,12 @@ fn java_declares_nothing(source: &PathBuf) -> bool {
     let header = |kind: &str| {
         matches!(
             kind,
-            "package_declaration" | "import_declaration" | "line_comment" | "block_comment" | ";"
+            "package_declaration"
+                | "import_declaration"
+                | "module_import_declaration"
+                | "line_comment"
+                | "block_comment"
+                | ";"
         )
     };
     let root = file.tree.root_node();

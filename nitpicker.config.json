@@ -86,6 +86,7 @@
     ]
   },
   "exclude": [
+    "engine/vendor/**",
     "evals/cases/*/acceptance/**",
     "evals/cases/*/cheats/**",
     "evals/cases/*/fixture/**",
@@ -1051,6 +1052,14 @@
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["languages/java/maven/maven-command.mts"],
       "reason": "javaCommand locates the toolchain from JAVA_HOME, which is how every Java tool is found."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
+      "paths": [
+        "languages/java/fix/format/java-format.mts",
+        "languages/java/maven/format/maven-format.mts"
+      ],
+      "reason": "Both hand the engine run the standard error stream as its log, so the notice that a formatter's own program checks the files instead reaches the user."
     },
     {
       "rule": "nitpicker/no-production-console",

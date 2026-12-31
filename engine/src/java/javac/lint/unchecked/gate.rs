@@ -177,7 +177,11 @@ fn counted(node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
     match holder.kind() {
         "generic_type" => holder.named_child(0) != Some(node),
-        "scoped_type_identifier" | "type_parameter" | "import_declaration" | "package_declaration" => false,
+        "scoped_type_identifier"
+        | "type_parameter"
+        | "import_declaration"
+        | "module_import_declaration"
+        | "package_declaration" => false,
         "instanceof_expression" => {
             holder.child_by_field_name("right") != Some(node) || holder.child_by_field_name("name").is_some()
         }

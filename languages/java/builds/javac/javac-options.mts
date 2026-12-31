@@ -32,7 +32,7 @@ const DROPPED_PREFIXES = [
   '-Xplugin:',
   '-J',
 ];
-const DROPPED_FLAGS = new Set(['-Werror', '-nowarn']);
+const DROPPED_FLAGS = new Set(['-Werror', '-nowarn', '-deprecation']);
 const DROPPED_OPTIONS = [
   '--processor-path',
   '--processor-module-path',

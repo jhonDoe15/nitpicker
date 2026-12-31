@@ -1,7 +1,8 @@
 //! The values of a file the gate looks at: each must have a type the engine knows, and a value whose type holds a raw
 //! type must be used where javac does no unchecked conversion or call (`uses`). Calls and creations must resolve.
-use super::Unchecked;
+use super::{Unchecked, reifiable};
 use super::uses::{Use, passed, use_of};
+use super::varargs::{in_scope, variables};
 use crate::engine::source::parent;
 use crate::java::types::expr::{Receiver, unwrap};
 use crate::java::types::model::{Method, Type};
@@ -22,6 +23,7 @@ const NAMING: &[&str] = &[
     "record_pattern_component",
     "switch_label",
     "import_declaration",
+    "module_import_declaration",
     "package_declaration",
     "module_declaration",
     "requires_module_directive",
@@ -123,11 +125,13 @@ fn result(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
     match use_of(unchecked, node, &kind) {
         Use::Fine => None,
         Use::Converted(at) => {
-            unchecked.lint.report(
-                super::casts::line_at(at),
-                super::UNCHECKED,
-                "unchecked conversion".to_string(),
-            );
+            for at in at {
+                unchecked.lint.report(
+                    super::casts::line_at(at),
+                    super::UNCHECKED,
+                    "unchecked conversion".to_string(),
+                );
+            }
             None
         }
         Use::Unsure(why) => Some(why),
@@ -189,7 +193,11 @@ fn assigned_through_raw(unchecked: &Unchecked, access: Node) -> bool {
 fn reference(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
     let lint = unchecked.lint;
     let qualifier = node.named_child(0)?;
-    let owner = if matches!(
+    let inferred = inferred_qualifier(unchecked, node, qualifier);
+    let settled = inferred.is_some();
+    let owner = if inferred.is_some() {
+        inferred
+    } else if matches!(
         qualifier.kind(),
         "type_identifier" | "scoped_type_identifier" | "generic_type" | "array_type"
     ) {
@@ -204,12 +212,11 @@ fn reference(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
             None => None,
         }
     };
-    let Some(owner) = owner.filter(|owner| unchecked.clean(owner)) else {
+    let trusted = |owner: &Type| settled || unchecked.clean(owner);
+    let Some(owner) = owner.filter(trusted) else {
         return Some("a method reference on a type the engine does not know, or that holds a raw type");
     };
-    let name = node
-        .child_by_field_name("name")
-        .map_or("new", |name| lint.file.text_of(name));
+    let name = super::super::raw::references::referenced_name(node).map_or("new", |name| lint.file.text_of(name));
     let name = if name == "new" { "<init>" } else { name };
     match &owner {
         Type::Array(_) => None,
@@ -217,10 +224,41 @@ fn reference(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
             .index
             .methods(class, name)
             .iter()
-            .any(|(_, method)| raw_signature(unchecked, method))
+            .any(|(_, method)| raw_signature(unchecked, method) || settled && generic_varargs(method))
             .then_some("a method reference to a method whose signature holds a raw type"),
         _ => Some("a method reference on a type the engine does not place"),
     }
+}
+
+/// The class of a qualifier written without type arguments whose arguments javac infers with no raw type involved:
+/// every parameter of the function type is known and holds none.
+fn inferred_qualifier(unchecked: &Unchecked, reference: Node, qualifier: Node) -> Option<Type> {
+    let lint = unchecked.lint;
+    if !matches!(qualifier.kind(), "identifier" | "type_identifier" | "scoped_identifier" | "field_access") {
+        return None;
+    }
+    super::super::raw::raw_name(lint.index, unchecked.resolver, lint.file, qualifier)?;
+    let text: String = lint.file.text_of(qualifier).split_whitespace().collect();
+    let first = text.split('.').next().unwrap_or_default();
+    if unchecked.resolver.binding(qualifier, first).is_some() {
+        return None;
+    }
+    let class = unchecked.resolver.class_name(qualifier, &text)?;
+    let resolver = unchecked.resolver;
+    let (parameters, _) = resolver.function_type(&resolver.lambda_target(reference)?)?;
+    let scope = in_scope(unchecked, reference);
+    let clean = parameters.iter().all(|kind| {
+        unchecked.clean(kind)
+            && variables(kind).iter().all(|name| scope.contains(name))
+    });
+    let plain = !unchecked.inherits_raw(&class) && !super::super::raw::references::raw_around(resolver, reference);
+    (clean && plain).then(|| Type::class(&class))
+}
+
+/// A varargs method whose element type is not reifiable, which javac warns about where it is called.
+fn generic_varargs(method: &Method) -> bool {
+    let element = method.generic_parameters.last().filter(|_| method.varargs);
+    matches!(element, Some(Type::Array(element)) if !reifiable(element) || element.mentions_variable())
 }
 
 fn raw_signature(unchecked: &Unchecked, method: &Method) -> bool {

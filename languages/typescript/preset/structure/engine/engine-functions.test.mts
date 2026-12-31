@@ -50,11 +50,12 @@ function pairNames(functions: ProjectFunctions): string[] {
   );
 }
 
-function functionsOf(files: Readonly<Record<string, string>>): ProjectFunctions {
-  const question = functionsQuestion({
-    projectRoot: projectWith(files),
-    files: Object.keys(files),
-  });
+function functionsOf(
+  files: Readonly<Record<string, string>>,
+  excepted?: readonly string[],
+): ProjectFunctions {
+  const request = { projectRoot: projectWith(files), files: Object.keys(files) };
+  const question = functionsQuestion(request, excepted);
   const [answer] = engineAnswers([question], process.env);
   return functionsIn(answer?.value, process.env);
 }
@@ -74,6 +75,31 @@ describe.runIf(hasEngine)('the functions the engine compares', () => {
       ['other', 'path:src/taxes#rate'],
       ['sameEitherWay', undefined],
     ]);
+  });
+
+  it('reports the copies over all functions when it is given the excepted files', () => {
+    expect(functionsOf(FILES, []).reported).toEqual([expect.objectContaining({ symbol: 'other' })]);
+    expect(functionsOf(FILES, ['src/a.ts', 'src/b.ts']).reported).toEqual([]);
+    expect(functionsOf(FILES).reported).toEqual([]);
+  });
+
+  it('gives no report when two functions share a name', () => {
+    const clash = [
+      'export const box = {',
+      "  'run#2'(a: number) {",
+      '    return a;',
+      '  },',
+      '  run(a: number) {',
+      '    return a + 1;',
+      '  },',
+      '  run(a: number) {',
+      '    return a + 2;',
+      '  },',
+      '};',
+      '',
+    ].join('\n');
+
+    expect(functionsOf({ 'src/box.ts': clash }, []).reported).toBeUndefined();
   });
 
   it('reads a function with very many names', () => {

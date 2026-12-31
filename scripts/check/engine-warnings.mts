@@ -3,7 +3,7 @@ import path from 'node:path';
 import { TOOL_RUN_CEILING_MS } from '../../shared/processes/deadlines.mts';
 import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
-const ENGINE_SOURCE = /^engine\/(?!tests\/fixtures\/).*\.(?:rs|toml|lock)$/u;
+const ENGINE_SOURCE = /^engine\/(?!tests\/fixtures\/).*\.(?:rs|toml|lock|c|h)$/u;
 
 export const ENGINE_WARNINGS_CHECK: readonly string[] = ['scripts/check/engine-warnings.mts'];
 

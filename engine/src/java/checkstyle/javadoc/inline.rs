@@ -1,3 +1,5 @@
+mod snippet;
+
 use super::{Error, JNode, Parser, Result, flush, push_char};
 
 impl Parser<'_> {
@@ -16,16 +18,17 @@ impl Parser<'_> {
         if name.is_empty() {
             return Err(Error::Other);
         }
-        let mut nodes = vec![
-            JNode::leaf("JAVADOC_INLINE_TAG_START", &self.toks[at], "{@".into()),
-            JNode::leaf("TAG_NAME", &self.toks[at + 2], name.clone()),
-        ];
+        let mut nodes = vec![JNode::leaf("JAVADOC_INLINE_TAG_START", &self.toks[at], "{@".into())];
+        if name != "snippet" {
+            nodes.push(JNode::leaf("TAG_NAME", &self.toks[at + 2], name.clone()));
+        }
         let (kind, index) = match name.as_str() {
             "code" => ("CODE_INLINE_TAG", self.raw_text(index, &mut nodes)?),
             "literal" => ("LITERAL_INLINE_TAG", self.raw_text(index, &mut nodes)?),
             "link" => ("LINK_INLINE_TAG", self.link(index, &mut nodes)?),
             "linkplain" => ("LINKPLAIN_INLINE_TAG", self.link(index, &mut nodes)?),
             "value" => ("VALUE_INLINE_TAG", self.value(index, &mut nodes)?),
+            "snippet" => ("SNIPPET_INLINE_TAG", self.snippet(index, &mut nodes)?),
             "inheritDoc" => ("INHERIT_DOC_INLINE_TAG", index),
             _ => ("CUSTOM_INLINE_TAG", self.description(index, &mut nodes, true)?),
         };

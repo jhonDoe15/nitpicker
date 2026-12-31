@@ -73,8 +73,8 @@ jobs:
     if: needs.changes.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     # Each Java sample builds twice with every Java tool; the samples take about five minutes, and an engine build
-    # without a cache another fifteen.
-    timeout-minutes: 45
+    # without a cache up to forty on Windows.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:

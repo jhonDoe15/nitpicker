@@ -66,6 +66,7 @@ describe('the key the engine binary is stored under', () => {
       'engine/stubs/mimalloc-safe/Cargo.toml',
       'engine/Cargo.toml',
       'engine/build.rs',
+      'engine/vendor/tree-sitter-java/src/parser.c',
       'engine/Cargo.lock',
       'engine/rust-toolchain.toml',
       '.github/actions/engine/action.yml',

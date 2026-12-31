@@ -41,6 +41,8 @@ const ts = typescriptApi();
 const RUST_WHITESPACE =
   /^[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]$/u;
 
+const LINE_TERMINATOR = /[\n\r\u2028\u2029]/u;
+
 const PREFIXES = ['eslint', 'oxlint'];
 
 function isWhitespace(character: string | undefined): boolean {
@@ -129,18 +131,23 @@ function named(text: string, { start, end }: Span, offset: number): Named {
   return { name: text.slice(start, end), span: { start: start + offset, end: end + offset } };
 }
 
+function terminatorFrom(text: string, from: number): number {
+  const found = text.slice(from).search(LINE_TERMINATOR);
+  return found === -1 ? text.length : from + found;
+}
+
 function nextLineStop(text: string, from: number): number {
-  const first = text.indexOf('\n', from);
-  if (first === -1) {
+  const first = terminatorFrom(text, from);
+  if (first === text.length) {
     return text.length;
   }
-  const second = text.indexOf('\n', first + 1);
-  const line = text.slice(first + 1, second === -1 ? text.length : second);
-  return first + 1 + line.replace(/[\r\n]+$/u, '').length;
+  const next = first + (text.startsWith('\r\n', first) ? 2 : 1);
+  return terminatorFrom(text, next);
 }
 
 function lineStart(text: string, before: number): number {
-  return text.lastIndexOf('\n', before - 1) + 1;
+  const lines = text.slice(0, before).split(LINE_TERMINATOR);
+  return before - textOf(lines.at(-1)).length;
 }
 
 function add(build: Build, interval: DisableInterval): void {
@@ -155,7 +162,7 @@ function lineIntervals(
   const range =
     kind === 'disable-line'
       ? { start: lineStart(build.text, comment.content.start), stop: comment.content.start }
-      : { start: comment.content.end, stop: nextLineStop(build.text, comment.content.end) };
+      : { start: comment.content.end, stop: nextLineStop(build.text, comment.outer.end) };
   const shared = { ...range, prefix, commentSpan: comment.outer, nextLine: true };
   if (names.length === 0) {
     add(build, { ...shared, rule: undefined, nameSpan: undefined });
@@ -165,29 +172,22 @@ function lineIntervals(
   }
 }
 
+function closed(opened: Opened, rule: string | undefined, stop: number): DisableInterval {
+  const { start, prefix, outer: commentSpan, nameSpan } = opened;
+  return { start, stop, prefix, rule, nameSpan, commentSpan, nextLine: false };
+}
+
 function enableIntervals(build: Build, comment: Comment, names: readonly Named[]): void {
-  const end = { stop: comment.content.start, commentSpan: comment.outer, nextLine: false };
+  const stop = comment.content.start;
   if (names.length === 0 && build.all !== undefined) {
-    add(build, {
-      ...end,
-      start: build.all.start,
-      prefix: build.all.prefix,
-      rule: undefined,
-      nameSpan: undefined,
-    });
+    add(build, closed(build.all, undefined, stop));
     build.all = undefined;
   }
-  for (const { name, span } of names) {
+  for (const { name } of names) {
     const opened = build.rules.get(name);
     if (opened !== undefined) {
       build.rules.delete(name);
-      add(build, {
-        ...end,
-        start: opened.start,
-        prefix: opened.prefix,
-        rule: name,
-        nameSpan: span,
-      });
+      add(build, closed(opened, name, stop));
     }
   }
 }
@@ -226,27 +226,11 @@ function addComment(build: Build, comment: Comment): void {
 
 function closeLone(build: Build): void {
   const stop = build.text.length;
-  const { all } = build;
-  const lone = { stop, nextLine: false };
-  if (all !== undefined) {
-    add(build, {
-      ...lone,
-      start: all.start,
-      prefix: all.prefix,
-      rule: undefined,
-      nameSpan: undefined,
-      commentSpan: all.outer,
-    });
+  if (build.all !== undefined) {
+    add(build, closed(build.all, undefined, stop));
   }
   for (const [name, opened] of build.rules) {
-    add(build, {
-      ...lone,
-      start: opened.start,
-      prefix: opened.prefix,
-      rule: name,
-      nameSpan: opened.nameSpan,
-      commentSpan: opened.outer,
-    });
+    add(build, closed(opened, name, stop));
   }
 }
 

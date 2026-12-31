@@ -2,7 +2,7 @@
 //! instruction of a method or on the first line of a class (the lowest line any of its methods has code on).
 use super::super::Context;
 use crate::engine::source::{children, named_children};
-use crate::java::helpers::{declarators, has_modifier, is_this_call};
+use crate::java::helpers::{calls_this, constructor_call, declarators, has_modifier};
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
 
@@ -229,20 +229,20 @@ pub fn method_start(context: &Context, method: Node) -> Option<usize> {
     statement_start(context, body).or_else(|| Some(context.line_at(body.end_byte().saturating_sub(1))))
 }
 
-/// The line of a constructor's first instruction: its `this(...)` or `super(...)` call, else the `{` of its body.
+/// The line of a constructor's first instruction: with a `this(...)` or `super(...)` call its first statement, else the
+/// `{` of its body.
 pub fn constructor_start(context: &Context, constructor: Node) -> Option<usize> {
     let body = constructor.child_by_field_name("body")?;
-    let first = first_part(body).filter(|first| first.kind() == "explicit_constructor_invocation");
-    Some(
-        first
-            .and_then(|first| statement_start(context, first))
-            .unwrap_or_else(|| context.line(body)),
-    )
+    let written = constructor_call(body).and_then(|_| {
+        named_children(body)
+            .into_iter()
+            .find_map(|statement| statement_start(context, statement))
+    });
+    Some(written.unwrap_or_else(|| context.line(body)))
 }
 
 pub fn delegates(constructor: Node) -> bool {
-    let first = constructor.child_by_field_name("body").and_then(first_part);
-    first.is_some_and(is_this_call)
+    calls_this(constructor)
 }
 
 /// Whether a static field's initializer is a constant javac writes as an attribute instead of code: it reads only

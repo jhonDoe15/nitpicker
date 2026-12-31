@@ -23,6 +23,7 @@ use super::nulls::redundant::line_before;
 use super::{Context, names, place};
 use crate::engine::source::named_children;
 use crate::java::helpers::{class_body, has_modifier};
+use crate::java::helpers::{constructor_call, is_this_call};
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use flow::Walk;
 use flow::values::State;
@@ -160,19 +161,20 @@ pub(super) fn walk_method<'a>(walk: &mut Walk<'_, 'a>, class: Node<'a>, method: 
                 return;
             };
             let mut parts = named_children(body);
-            let first = parts
-                .first()
-                .copied()
-                .filter(|part| part.kind() == "explicit_constructor_invocation");
+            let call = constructor_call(body);
             let mut state = State::default();
-            match first {
-                Some(call) => {
-                    parts.remove(0);
-                    walk.expression(call, &mut state);
+            match parts
+                .iter()
+                .position(|part| part.kind() == "explicit_constructor_invocation")
+            {
+                Some(at) => {
+                    let early: Vec<Node> = parts.drain(..=at).collect();
+                    state = walk.statements(&early[..at], Some(state)).unwrap_or_default();
+                    walk.expression(early[at], &mut state);
                 }
                 None => walk.called(),
             }
-            let delegates = first.is_some_and(|call| walk.context.text(call).trim_start().starts_with("this"));
+            let delegates = call.is_some_and(is_this_call);
             let state = if delegates {
                 Some(state)
             } else {

@@ -10,6 +10,7 @@ import {
   javaFormatterFlags,
   javaFormatterSettings,
 } from '../adapters/style/java-style.mts';
+import { formatterVersion } from '../adapters/style/jvm-formatters.mts';
 import { formatTool, hostAsmTool, resolveTools } from './maven-tools.mts';
 import { writeSpringRoles } from '../catalog/settings/spring-roles.mts';
 import { writeSpringRuleset } from '../adapters/spring/proxies/proxy-ruleset.mts';
@@ -94,7 +95,16 @@ function readModules(
 function analyzeAll({ analyzed, policy, kotlin, work, ...shared }: AnalyzeRequest): unknown[] {
   const indentation = checkstyleIndentation(policy.conventions);
   const formatterFlags = javaFormatterFlags(policy.conventions);
-  const style = { javaStyle: policy.javaStyle, indentation, formatterFlags };
+  const style = {
+    javaStyle: policy.javaStyle,
+    indentation,
+    formatterFlags,
+    formatterVersion: formatterVersion(
+      policy.javaStyle,
+      shared.pinned,
+      javaFormatterSettings(policy.conventions).version,
+    ),
+  };
   const springRoles = writeSpringRoles(policy['springRoles'], work);
   const springRules = writeSpringRuleset(shared.projectRoot, work);
   return analyzed
@@ -178,7 +188,7 @@ function prepare(
   const since = Date.now() - REPORT_CLOCK_SKEW_MS;
   const build = { ...run, projectRoot: run.mavenRoot, selection: scope.selection, work };
   const { timedOut, failed } = buildReactor(
-    { ...build, modules: built, reruns: testReruns(configs) },
+    { ...build, modules: built, reactor, environment, reruns: testReruns(configs) },
     { policy, reported: modules },
   );
   const failedModules = new Set(failed.map((entry) => entry.module));

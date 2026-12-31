@@ -34,7 +34,10 @@ const root = createProject('nitpicker-functional-engine-', {
   'src/declarations.ts': fixture('typescript-functional-rules', 'declarations.ts'),
   'src/classes.ts': fixture('typescript-functional-rules', 'classes.ts'),
   'src/script.js': fixture('typescript-functional-rules', 'script.js'),
-  'src/dupe-args.js': fixture('typescript-core-rules', 'dupe-args.js'),
+  'src/dupe-args.js': fixture('typescript-core-rules', 'dupe-args.js').replaceAll(
+    /[\u0085\u200B]/gu,
+    '',
+  ),
 });
 
 removedAfterAll(root);

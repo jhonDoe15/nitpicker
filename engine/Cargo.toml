@@ -9,7 +9,7 @@ rayon = "1.12.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["unbounded_depth", "raw_value"] }
 tree-sitter-library = { package = "tree-sitter", version = "0.27.2" }
-tree-sitter-java = "0.23.5"
+tree-sitter-java = { path = "vendor/tree-sitter-java" }
 tree-sitter-rust = "0.24.2"
 regex = "1"
 encoding_rs = "0.8.35"
@@ -37,6 +37,7 @@ oxc_formatter_core = { git = "https://github.com/oxc-project/oxc", tag = "oxfmt_
 formatter_allocator = { package = "oxc_allocator", version = "=0.163.0" }
 formatter_ast = { package = "oxc_ast", version = "=0.163.0" }
 formatter_ast_visit = { package = "oxc_ast_visit", version = "=0.163.0" }
+oxlint = { git = "https://github.com/oxc-project/oxc", tag = "oxlint_v1.100.0", default-features = false }
 cpd-core = "=0.1.9"
 cpd-finder = "=0.1.11"
 cpd-tokenizer = "=0.1.10"

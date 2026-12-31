@@ -11,6 +11,7 @@ const DIFFERENT_NAME: &str = "This type is referred to in different ways within 
 
 const OUTSIDE: &[&str] = &[
     "import_declaration",
+    "module_import_declaration",
     "package_declaration",
     "switch_block_statement_group",
     "switch_rule",

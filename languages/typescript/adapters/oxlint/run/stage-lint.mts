@@ -2,7 +2,7 @@ import { availableParallelism } from 'node:os';
 import { machineMemory } from '../../../../../shared/processes/machine-capacity.mts';
 import { type LintResult, type Naming, diagnosticsOf } from '../plan/oxlint-shapes.mts';
 import { eslintShapedResults } from '../oxlint-diagnostics.mts';
-import { oxlintBinary, spawnJsonAsync } from '../oxlint-process.mts';
+import { oxlintCommand, packagedOxlint, spawnJsonAsync } from '../oxlint-process.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import type { StageConfig } from '../stage/oxlint-stage.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
@@ -69,10 +69,10 @@ export async function settledBeside(
 
 function stageLinter(
   run: StageRun,
-  { configPath, typeAware }: StageConfig,
+  { configPath, typeAware, loadsPlugins }: StageConfig,
   spawnReport: ReportSpawner,
 ): (files: readonly string[]) => Promise<LintResult[]> {
-  return (files) => lintStage({ ...run, configPath, files, typeAware }, spawnReport);
+  return (files) => lintStage({ ...run, configPath, files, typeAware, loadsPlugins }, spawnReport);
 }
 
 function valuesOrFirstFailure<Value>(outcomes: readonly PromiseSettledResult<Value>[]): Value[] {
@@ -223,16 +223,18 @@ type StagePass = StageRun & {
   readonly configPath: string;
   readonly files: readonly string[];
   readonly typeAware: boolean;
+  readonly loadsPlugins: boolean;
 };
 
 async function lintChunk(
-  { stage, configPath, typeAware, naming, environment, timeoutMs }: StagePass,
+  { stage, configPath, typeAware, loadsPlugins, naming, environment, timeoutMs }: StagePass,
   spawnReport: ReportSpawner,
   { chunk, linter }: { readonly chunk: readonly string[]; readonly linter: Environment },
 ): Promise<LintResult[]> {
+  const { command, prefix } = loadsPlugins ? packagedOxlint() : oxlintCommand(environment);
   const report = await spawnReport(
     [
-      oxlintBinary(),
+      ...prefix,
       '--config',
       configPath,
       '--format',
@@ -244,6 +246,7 @@ async function lintChunk(
       ...chunk,
     ],
     {
+      command,
       cwd: stage,
       env: { ...environment, ...linter },
       context: 'oxlint',

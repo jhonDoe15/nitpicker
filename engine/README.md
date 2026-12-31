@@ -177,7 +177,7 @@ The commands that write facts rather than findings start their JSON with the sam
   `spring-arch`): the header, `handBacks`, then the command's fields. `java-structure`'s structure file holds its
   entries as `functions`; nitpicker reads that file and the bare list StructureMetrics writes alike. `effects` hands
   back the project class files it cannot read.
-- JSON lines (`typescript-reuse`, `java-reuse`, `java-review`, `typescript-imports`): the header is the first line; a file the
+- JSON lines (`typescript-reuse`, `java-reuse`, `java-review`, `java-suppressions`, `typescript-imports`): the header is the first line; a file the
   engine cannot read is a line `{"handBack": {file, reason, detail}}`.
 
 `cpd` keeps PMD CPD's XML report, which nitpicker reads as CPD's own.
@@ -591,6 +591,7 @@ engine is found.
 | forbiddenapis                                                                | the whole check of the signature file (`forbidden-apis.txt`), read from the class files                                                                                             | the engine is off, has no binary or no JDK it can read, hands the module back (exit status 3: a glob class pattern, `@includeBundled`, or a signature class or member it cannot find) or fails; the reason is written to `forbidden-apis-engine-log.txt`                    | none left                                                                           |
 | jdeps (class dependency graph)                                               | `java-class-edges`: the edges of `jdeps -verbose:class -filter:none`, read from the class files                                                                                     | the engine is off, has no binary, hands a class file or a missing folder back (exit status 3) or fails; the reason goes to stderr                                                                                                                                           | none left                                                                           |
 | nitpicker's source rules for Java and Kotlin                                 | `java-review`: the ten rules listed in `ENGINE_REVIEW_RULES` (`languages/java/adapters/review-rules/engine-rows/review-rows.mts`)                                                   | never: no other tool has them; with the engine off they leave a notice                                                                                                                                                                                                      |
+| the annotations that silence PMD, SpotBugs or Error Prone                    | `java-suppressions`: reported as `InlineSuppression`                                                                                                                                | never: with the engine off they leave a notice                                                                                                                                                                                                                              |
 | annotation facts of class path jars (test-only classes, unbound Spring keys) | `java-jar-annotations`: meta-annotations and the Spring property keys, read from the class files                                                                                    | the engine is off, has no binary, leaves a jar out (it cannot read the archive or a class) or fails                                                                                                                                                                         | none left                                                                           |
 | the formatter, detekt, Kotlin PSI                                            | nothing                                                                                                                                                                             | always                                                                                                                                                                                                                                                                      | not moved                                                                           |
 
@@ -649,6 +650,10 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   in a string, text block, character literal or comment, where the grammar would stop. A NUL in code leaves the
   file broken. So does a literal the grammar accepts but Java rejects (`'ab'`, `"\q"`, a line break after a
   backslash in a string), as it does for PMD and javac.
+- The grammar is a copy of tree-sitter-java with two forms of Java 25 added (`vendor/tree-sitter-java/`):
+  statements before `this(...)` or `super(...)`, and `import module`. `java.base` is the one module whose packages
+  the engine knows, so a file that imports another one is handed back. PMD's rules leave every file with an
+  `import module` to PMD.
 - The engine's findings in a file PMD could not read are dropped: PMD reports none there.
 - A project's own PMD ruleset goes through the split, all or nothing per module: its rules go to the engine
   vouched, and only when PMD loads every ruleset and the engine answers every rule of the module. Otherwise
@@ -1330,6 +1335,10 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
 | a higher-ranked bound behind a `+`: `impl A + for<'a> B<'a>`                     | `for<'a>`                                                   |
 | a function or macro named like a primitive type: `char::<_, E>('#')`, `str![..]` | the last letter becomes `_`; rules still read the real name |
 | `safe fn`, `safe static` and `unsafe static` in an `extern` block                | `safe`, `unsafe`                                            |
+| a lifetime as the first bound: `dyn 'static + Send`, `impl 'a + Trait`           | the lifetime and its `+`                                    |
+| a unit struct with a `where` clause: `struct A where T: B;`                      | the clause                                                  |
+| an attribute on a later element of a tuple: `(b, #[expect(x)] a.b())`            | every such attribute                                        |
+| an attribute on a closure's parameter: `\|#[a] y: u8\| y`                        | the attribute                                               |
 
 - `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above; `--depth` adds the code
   model's row of each module, the design facts and the repeated conditions, `--imports` one row per import from a
