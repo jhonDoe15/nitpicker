@@ -9,19 +9,31 @@ use std::sync::OnceLock;
 /// its `package.json`, else its `tsconfig.json`.
 fn package_configs() -> &'static Resolver {
     static PACKAGES: OnceLock<Resolver> = OnceLock::new();
-    PACKAGES.get_or_init(|| {
-        Resolver::new(ResolveOptions {
-            condition_names: vec!["node".into(), "import".into()],
-            extensions: vec![".json".into()],
-            main_fields: vec!["tsconfig".into()],
-            main_files: vec!["tsconfig".into()],
-            ..ResolveOptions::default()
-        })
+    PACKAGES.get_or_init(|| resolver_under(&["node", "import"]))
+}
+
+/// The same under the conditions of a `require`, which the linked compiler reads `exports` with.
+pub(super) fn required_configs() -> &'static Resolver {
+    static PACKAGES: OnceLock<Resolver> = OnceLock::new();
+    PACKAGES.get_or_init(|| resolver_under(&["node", "require", "types"]))
+}
+
+fn resolver_under(conditions: &[&str]) -> Resolver {
+    Resolver::new(ResolveOptions {
+        condition_names: conditions.iter().map(ToString::to_string).collect(),
+        extensions: vec![".json".into()],
+        main_fields: vec!["tsconfig".into()],
+        main_files: vec!["tsconfig".into()],
+        ..ResolveOptions::default()
     })
 }
 
 /// The file an `extends` entry names, as `getExtendsConfigPath` finds it.
 pub(super) fn extended_file(written: &str, base: &str) -> Option<String> {
+    extended_file_by(package_configs(), written, base)
+}
+
+pub(super) fn extended_file_by(packages: &Resolver, written: &str, base: &str) -> Option<String> {
     let written = paths::slashes(written);
     if paths::is_rooted(&written) || written.starts_with("./") || written.starts_with("../") {
         let found = paths::absolute(&written, base);
@@ -34,7 +46,7 @@ pub(super) fn extended_file(written: &str, base: &str) -> Option<String> {
     if written.is_empty() {
         return None;
     }
-    let found = package_configs().resolve(Path::new(base), &written).ok()?;
+    let found = packages.resolve(Path::new(base), &written).ok()?;
     Some(paths::slashes(&found.into_path_buf().to_string_lossy()))
 }
 

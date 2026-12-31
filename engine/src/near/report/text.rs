@@ -82,7 +82,7 @@ const TYPE_SLOTTED: [&str; 4] = ["function", "parameter", "declare", "foreach"];
 /// The nodes below a node, types left out.
 fn untyped(tree: &Tree) -> Vec<&Tree> {
     let mut found = vec![tree];
-    let slot = TYPE_SLOTTED.contains(&&*tree.kind);
+    let slot = TYPE_SLOTTED.contains(&tree.kind);
     for child in tree.children.iter().skip(usize::from(slot)) {
         found.extend(untyped(child));
     }
@@ -101,7 +101,7 @@ fn declared_within(value: &Tree) -> Vec<&str> {
     untyped(value)
         .into_iter()
         .filter_map(|node| {
-            if DECLARING.contains(&&*node.kind) {
+            if DECLARING.contains(&node.kind) {
                 return node.children.get(1);
             }
             node.children

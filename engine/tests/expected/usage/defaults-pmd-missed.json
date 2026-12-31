@@ -1,0 +1,9 @@
+[
+["Chosen.java", "UnitTestAssertionsShouldIncludeMessage", 35, 9, "Unit test assertions should include a message"],
+["Funs.java", "ImplicitFunctionalInterface", 11, 1, "Annotate this interface with @FunctionalInterface or with @SuppressWarnings(\"PMD.ImplicitFunctionalInterface\") to clarify your intent."],
+["Funs.java", "ImplicitFunctionalInterface", 17, 1, "Annotate this interface with @FunctionalInterface or with @SuppressWarnings(\"PMD.ImplicitFunctionalInterface\") to clarify your intent."],
+["Funs.java", "ImplicitFunctionalInterface", 18, 1, "Annotate this interface with @FunctionalInterface or with @SuppressWarnings(\"PMD.ImplicitFunctionalInterface\") to clarify your intent."],
+["Inferred.java", "UnitTestAssertionsShouldIncludeMessage", 22, 9, "Unit test assertions should include a message"],
+["Inferred.java", "UnitTestAssertionsShouldIncludeMessage", 27, 9, "Unit test assertions should include a message"],
+["Inferred.java", "UnitTestAssertionsShouldIncludeMessage", 33, 9, "Unit test assertions should include a message"]
+]

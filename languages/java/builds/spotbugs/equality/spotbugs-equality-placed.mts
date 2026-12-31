@@ -1,3 +1,4 @@
+import { EQUALS_DETECTORS } from './spotbugs-equals-placed.mts';
 import type { Placed } from '../typed/placement.mts';
 
 const NOTE = 'note';
@@ -42,6 +43,7 @@ export const COMPARATOR_DETECTORS: Readonly<Record<string, readonly string[]>> =
     'EC_INCOMPATIBLE_ARRAY_COMPARE',
     'DMI_DOH',
   ],
+  ...EQUALS_DETECTORS,
 };
 
 export const EQUALITY_PLACED: Readonly<Record<string, Placed>> = {

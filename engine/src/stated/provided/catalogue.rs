@@ -122,7 +122,7 @@ fn plain(node: &Tree) -> Tree {
     let sorted = node
         .value
         .as_deref()
-        .filter(|_| node.literal.as_deref() == Some("regexp"))
+        .filter(|_| node.literal == Some("regexp"))
         .and_then(sorted_class);
     let value = sorted.map(Arc::from).or_else(|| node.value.clone());
     Arc::new(Node {

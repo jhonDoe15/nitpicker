@@ -5,15 +5,15 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 fn anchor(node: &Node, first: Option<&Node>) -> u64 {
     let mut hasher = DefaultHasher::new();
-    (&*node.kind, node.value.as_deref(), node.children.len()).hash(&mut hasher);
+    (node.kind, node.value.as_deref(), node.children.len()).hash(&mut hasher);
     first
-        .map(|child| (&*child.kind, child.value.as_deref().filter(|_| !child.is_bound())))
+        .map(|child| (child.kind, child.value.as_deref().filter(|_| !child.is_bound())))
         .hash(&mut hasher);
     hasher.finish()
 }
 
 fn atoms<'t>(node: &'t Node, found: &mut HashSet<(u8, &'t str)>) {
-    let kind = match &*node.kind {
+    let kind = match node.kind {
         "name" if !node.is_bound() => Some(0),
         "literal" => Some(1),
         "member" => Some(2),

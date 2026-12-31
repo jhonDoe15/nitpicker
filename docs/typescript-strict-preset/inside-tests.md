@@ -430,8 +430,10 @@ counts code of another workspace package.
   hook or helper whose target the rule cannot name (a loop over mocks) counts as clearing every
   mock. The rule is off for the folders whose runner clears mocks itself: a Vitest or Jest config
   (or the `jest` key of `package.json`) that sets `clearMocks`, `resetMocks` or `mockReset`
-  (to anything but `false`), a setup file or module the config names (followed
-  through its imports) that clears mocks, `react-scripts` (and CRACO or `react-app-rewired`), which
+  (to anything but `false`), a setup file or module the config imports or names
+  by path (followed three levels deep) that clears mocks (a path under a key or variable that names
+  sources, such as `alias`, `dir`, `root`, `include`, `exclude`, `coverage` or `moduleNameMapper`,
+  is not followed), `react-scripts` (and CRACO or `react-app-rewired`), which
   reset mocks by default, and a config that builds on a shared config, a preset or a project alias
   (`@/`, `~/`, `#`) that cannot be read, since that one may clear them.
   What a runner does by itself depends on its version, which the rule reads from the installed package,

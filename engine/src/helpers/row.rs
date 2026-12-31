@@ -104,7 +104,7 @@ fn resolved(node: &TreeNode, source: &Source, scope: Option<&str>) -> TreeNode {
 }
 
 fn distinct(node: &Node) -> bool {
-    let literal = node.is("literal") && !matches!(node.literal.as_deref(), Some("boolean" | "null"));
+    let literal = node.is("literal") && !matches!(node.literal, Some("boolean" | "null"));
     let named = node.is("member") || (node.is("name") && !node.is_bound());
     literal || named
 }
@@ -208,7 +208,7 @@ impl<'s> Sketch<'s> {
         let tree = canonical(source, unit);
         let mut nodes = Vec::new();
         pre_order(&tree, &mut nodes);
-        let operations = nodes.iter().filter(|node| OPERATIONS.contains(&&*node.kind)).count();
+        let operations = nodes.iter().filter(|node| OPERATIONS.contains(&node.kind)).count();
         let block = tree.children.get(2)?;
         let compared = make("function", vec![none(), tree.children.get(1)?.clone(), block.clone()]);
         let mut inner = Vec::new();

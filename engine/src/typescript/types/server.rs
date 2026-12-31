@@ -9,6 +9,7 @@ use super::direct::{self, Answer, Direct, Made};
 use super::held::Held;
 use super::nodes::NodeTable;
 use super::protocol::References;
+use crate::typescript::resolve::extends_in_a_circle;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -122,6 +123,19 @@ pub struct Server {
     is_joined: bool,
 }
 
+/// The linked compiler outlives this way to it while others ask it, and would keep the program loaded for them.
+impl Drop for Server {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.channel.mark_broken();
+        }
+        if self.is_linked() {
+            let released = self.close();
+            drop(released);
+        }
+    }
+}
+
 impl Server {
     pub fn start(executable: &Path, supported: &Supported, directory: &Path) -> Result<Server, String> {
         if supported.is_linked {
@@ -218,6 +232,8 @@ impl Server {
     /// Loads the project of one tsconfig. The program is built here; types are computed when first asked. Each project
     /// gets a new snapshot, so the compiler reads the file system again: one made from the last would keep its folder
     /// listings and file lists. The last one is released only then, so the files both programs hold stay parsed.
+    /// A project whose configs extend each other in a circle loads in a session of its own: the compiler locks a config
+    /// while it reads the one above, so two such loads in one session can wait for each other forever.
     pub fn open(&mut self, tsconfig: &str) -> Result<Project, String> {
         let opened = self.load(tsconfig);
         if opened.is_err() {
@@ -229,9 +245,13 @@ impl Server {
     fn load(&mut self, tsconfig: &str) -> Result<Project, String> {
         self.references.forget();
         self.direct = None;
-        let before = std::mem::take(&mut self.snapshot);
+        if self.is_linked() && extends_in_a_circle(tsconfig) {
+            self.close()?;
+            self.channel.leave_others();
+        }
         let answer = self.ask("createSnapshot", json!({ "openProjects": [tsconfig] }))?;
-        self.snapshot = answer["snapshot"].as_u64().ok_or("no snapshot")?;
+        let made = answer["snapshot"].as_u64().ok_or("no snapshot")?;
+        let before = std::mem::replace(&mut self.snapshot, made);
         self.release(before)?;
         let project = answer["projects"]
             .as_array()
