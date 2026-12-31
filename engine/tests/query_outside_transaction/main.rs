@@ -288,19 +288,15 @@ fn the_message_names_the_query_the_harm_and_the_fix() {
 
 #[test]
 fn long_chains_of_values_and_calls_finish_quickly() {
-    use std::fmt::Write;
     let mut code = String::from("=== chains @prisma\nlet a0: any = prisma;\n");
-    for index in 1..40 {
+    code.extend((1..40).map(|index| {
         let before = index - 1;
-        let _ = writeln!(code, "const a{index} = a{before} ?? a{before};");
-    }
-    for index in 0..200 {
+        format!("const a{index} = a{before} ?? a{before};\n")
+    }));
+    code.extend((0..200).map(|index| {
         let next = index + 1;
-        let _ = writeln!(
-            code,
-            "const f{index} = async () => {{ await f{next}(); await f{next}(); }};"
-        );
-    }
+        format!("const f{index} = async () => {{ await f{next}(); await f{next}(); }};\n")
+    }));
     code.push_str("const f200 = async () => a39.stock.deleteMany();\n");
     code.push_str(
         "export const run = () => prisma.$transaction(async (tx) => { await f0(); await a39.note.count(); });\n",
