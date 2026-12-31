@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 function started(): NodeJS.ProcessEnv {
-  const session = startChecksSession({ ...process.env });
+  const session = startChecksSession({ ...process.env }, { fix: false });
   sessions.push(session);
   return { ...process.env, ...session.environment };
 }
@@ -59,15 +59,17 @@ describe.skipIf(binary === '')('a project-checks call of a monorepo run', () => 
     const { call, answer } = asked('overwritten-merge');
     const environment = { [CHECKS_SESSION_VARIABLE]: missing };
     expect(sharedOrOwnRun(call, { binary, environment }).status).toBe(0);
-    expect(readFileSync(answer, 'utf8')).toContain('"findings"');
+    const own = asked('overwritten-merge');
+    runEngineSync(own.call, { binary });
+    expect(readFileSync(answer, 'utf8')).toBe(readFileSync(own.answer, 'utf8'));
   });
 });
 
 describe('a run without a session', () => {
   it('is what a fix run, a missing engine or sessions turned off get', () => {
     const off = { ...process.env, NITPICKER_NO_ENGINE_SESSIONS: '1' };
-    expect(startChecksSession({ NITPICKER_ENGINE: 'off' }).environment).toEqual({});
-    expect(startChecksSession(off).environment).toEqual({});
+    expect(startChecksSession({ NITPICKER_ENGINE: 'off' }, { fix: false }).environment).toEqual({});
+    expect(startChecksSession(off, { fix: false }).environment).toEqual({});
     expect(startChecksSession({ ...process.env }, { fix: true }).environment).toEqual({});
   });
 });

@@ -38,7 +38,7 @@ function finish(folder: string, child: ChildProcess): void {
 
 export function startChecksSession(
   environment: NodeJS.ProcessEnv,
-  { fix = false }: { readonly fix?: boolean } = {},
+  { fix }: { readonly fix: boolean },
 ): ChecksSession {
   const binary = findEngine(environment);
   if (fix || binary === undefined || sessionsTurnedOff(environment)) {

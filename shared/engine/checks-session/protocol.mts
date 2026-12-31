@@ -10,7 +10,11 @@ const SEEN_FILE = 'seen';
 const READY_WAIT_MS = 5000;
 
 function started(folder: string): boolean {
-  return [READY_FILE, FAILED_FILE, SEEN_FILE].some((file) => existsSync(path.join(folder, file)));
+  return (
+    existsSync(path.join(folder, READY_FILE)) ||
+    existsSync(path.join(folder, FAILED_FILE)) ||
+    existsSync(path.join(folder, SEEN_FILE))
+  );
 }
 
 export function ready(folder: string): boolean {

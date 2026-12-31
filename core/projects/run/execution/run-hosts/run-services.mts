@@ -42,9 +42,12 @@ export async function startRunServices({
       ...runHosts.environment,
     },
     close: async () => {
-      await runHosts.close();
-      session.close();
-      await typedServer.close();
+      try {
+        await runHosts.close();
+      } finally {
+        session.close();
+        await typedServer.close();
+      }
     },
   };
 }

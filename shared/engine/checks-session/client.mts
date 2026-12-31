@@ -3,25 +3,30 @@ import path from 'node:path';
 import { TOOL_RUN_CEILING_MS } from '../../processes/deadlines.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../values/readers.mts';
 import { type EngineRun, type EngineStart, runEngineSync } from '../engine-run.mts';
-import { pause, serving } from '../module/session/session-launch.mts';
+import { serving, waitUntil } from '../module/session/session-launch.mts';
 import { BINARY_FILE, CHECKS_SESSION_VARIABLE, ready } from './protocol.mts';
 
 const REQUEST_SUFFIX = 'project-checks.json';
-const FIRST_POLL_MS = 2;
-const LAST_POLL_MS = 25;
 const LIVENESS_MS = 500;
 const RUST_COMMAND = 'rust';
-let requests = 0;
+const LINE_END = /\r\n|\r|\n/;
+const sent = { requests: 0 };
 
 type Call = Parameters<EngineStart>[1];
 type Files = { readonly steps: string; readonly out: string };
+
+function linesOf(file: string): readonly string[] {
+  return readFileSync(file, 'utf8')
+    .split(LINE_END)
+    .filter((line) => line !== '');
+}
 
 function filesOf([, , steps, , out]: readonly string[]): Files {
   return { steps: textOf(steps), out: textOf(out) };
 }
 
 function namesRust(line: string): boolean {
-  return line !== '' && textOf(listOf(parseJson(line))[0]).startsWith(RUST_COMMAND);
+  return textOf(listOf(parseJson(line))[0]).startsWith(RUST_COMMAND);
 }
 
 function sessionFolder({ environment, binary }: Call): string | undefined {
@@ -35,24 +40,21 @@ function sessionFolder({ environment, binary }: Call): string | undefined {
 }
 
 function answered(folder: string, answer: string, deadline: number): boolean {
-  let wait = FIRST_POLL_MS;
-  let checkAt = Date.now() + LIVENESS_MS;
-  while (!existsSync(answer) && Date.now() < deadline) {
-    if (Date.now() >= checkAt) {
-      if (!serving(folder)) {
-        break;
+  const gaveUp = { checkAt: Date.now() + LIVENESS_MS, gone: false };
+  return (
+    waitUntil(() => {
+      if (Date.now() >= gaveUp.checkAt) {
+        gaveUp.gone = !serving(folder);
+        gaveUp.checkAt = Date.now() + LIVENESS_MS;
       }
-      checkAt = Date.now() + LIVENESS_MS;
-    }
-    pause(wait);
-    wait = Math.min(wait * 2, LAST_POLL_MS);
-  }
-  return existsSync(answer);
+      return gaveUp.gone || existsSync(answer);
+    }, deadline - Date.now()) && existsSync(answer)
+  );
 }
 
 function served(folder: string, files: Files, call: Call): boolean {
-  requests += 1;
-  const id = `${String(process.pid)}-${String(requests)}-${String(Date.now())}`;
+  sent.requests += 1;
+  const id = `${String(process.pid)}-${String(sent.requests)}-${String(Date.now())}`;
   const request = path.join(folder, `${id}.${REQUEST_SUFFIX}`);
   const answer = path.join(folder, `${id}.answer.json`);
   const crashes = call.environment['NITPICKER_ENGINE_CRASHES'];
@@ -67,27 +69,21 @@ function served(folder: string, files: Files, call: Call): boolean {
   return isDone;
 }
 
-function everyStepEnded(out: string): boolean {
-  return readFileSync(out, 'utf8')
-    .split('\n')
-    .every((line) => line === '' || line === 'null');
-}
-
 function sharedRun(argumentList: readonly string[], call: Call): EngineRun | undefined {
   const files = filesOf(argumentList);
   const folder = sessionFolder(call);
-  const isRust = readFileSync(files.steps, 'utf8').split('\n').some(namesRust);
-  if (folder === undefined || isRust || !served(folder, files, call)) {
+  if (folder === undefined || linesOf(files.steps).some(namesRust)) {
     return undefined;
   }
-  return everyStepEnded(files.out) ? { status: 0, stdout: '', stderr: '' } : undefined;
+  const isDone = served(folder, files, call) && linesOf(files.out).every((line) => line === 'null');
+  return isDone ? { status: 0, stdout: '', stderr: '' } : undefined;
 }
 
-export const sharedOrOwnRun: EngineStart = (argumentList, call) => {
+export function sharedOrOwnRun(argumentList: readonly string[], call: Call): EngineRun {
   try {
     return sharedRun(argumentList, call) ?? runEngineSync(argumentList, call);
   } catch (error) {
     process.emitWarning(`engine session not used: ${String(error)}`);
     return runEngineSync(argumentList, call);
   }
-};
+}
