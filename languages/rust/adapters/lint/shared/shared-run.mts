@@ -77,6 +77,11 @@ function hasOwnSetup(folder: string, root: string): boolean {
   });
 }
 
+export function sharesSetup(folder: string, root: string): boolean {
+  const [inside, workspace] = [canonical(folder), canonical(root)];
+  return isInsideDirectory(workspace, inside) && !hasOwnSetup(inside, workspace);
+}
+
 function folderOf({ manifestPath }: CargoPackage): string {
   return canonical(path.dirname(manifestPath));
 }
@@ -94,9 +99,8 @@ function selectedMembers(
     const folder = folderOf(member);
     return (
       folder !== root &&
-      isInsideDirectory(root, folder) &&
       selected.has(path.resolve(live, path.relative(project, folder))) &&
-      !hasOwnSetup(folder, root)
+      sharesSetup(folder, root)
     );
   });
 }

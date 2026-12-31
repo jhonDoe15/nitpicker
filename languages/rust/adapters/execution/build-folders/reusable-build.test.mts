@@ -1,7 +1,10 @@
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { temporaryRootMaker } from '../../../../../core/test-support/temporary-roots.mts';
 import { analyzeRustSnapshot } from '../../rust-runner.mts';
 import { canReuseBuild } from './reusable-build.mts';
+import { runProjectsEnvironment } from '../../../../../shared/processes/run-projects/run-projects.mts';
 import { replyingContext } from '../../test-support/cargo-messages.mts';
 
 const temporaryRoot = temporaryRootMaker('rust-reusable-');
@@ -34,6 +37,48 @@ describe('canReuseBuild', () => {
 
   it('is always so for the project itself, whose path stays the same', () => {
     expect(reusable([MEMBER, BY_PATH], { liveRoot: '/tmp/head' })).toBe(true);
+  });
+});
+
+describe('the packages of one workspace in one run', () => {
+  function resolves(members: readonly string[], setup?: string): number {
+    const root = realpathSync(temporaryRoot());
+    const environment = { XDG_CACHE_HOME: root, ...runProjectsEnvironment(members) };
+    const packages = JSON.stringify({ packages: [], workspace_members: [] });
+    const workspace = JSON.stringify({ workspace_root: root, packages: [], workspace_members: [] });
+    let resolved = 0;
+    for (const member of members) {
+      const projectRoot = path.join(root, member);
+      mkdirSync(projectRoot);
+      if (member === setup) {
+        writeFileSync(path.join(projectRoot, 'rust-toolchain'), 'stable');
+      }
+      canReuseBuild({
+        projectRoot,
+        liveRoot: path.join(root, 'live', member),
+        environment,
+        targetDirectory: path.join(root, 'target'),
+        snapshot: 'head',
+        timeoutMs: 1000,
+        spawn: (_program, args) => {
+          resolved += args.includes('--no-deps') ? 0 : 1;
+          return {
+            status: 0,
+            stdout: args.includes('--no-deps') ? workspace : packages,
+            stderr: '',
+          };
+        },
+      });
+    }
+    return resolved;
+  }
+
+  it('resolve its dependency graph once', () => {
+    expect(resolves(['one', 'two', 'three'])).toBe(1);
+  });
+
+  it('but for a package with its own toolchain, which resolves it itself', () => {
+    expect(resolves(['one', 'two', 'three'], 'two')).toBe(2);
   });
 });
 
