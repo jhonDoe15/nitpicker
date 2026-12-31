@@ -8,6 +8,7 @@ import { readLayout } from '../head-policy.mts';
 import { EXCLUDED_PATH_PATTERN } from '../layout.mts';
 import { layoutTransformFor } from '../tool-configs.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
+import { RUN_FILE_PREFIX } from '../../../../shared/project-files/folders/entry-digests.mts';
 import { fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
 import { forOlderCompilers } from '../../adapters/typecheck/removed-options/inherited-config.mts';
 import type { Layout } from '../../adapters/typed/head-policy.mts';
@@ -69,7 +70,7 @@ function withProjectTypeScriptConfig(
 ): SpawnSyncReturns<string> {
   const linkedConfig = linkPolicyFile(
     path.join(policyRoot, POLICY_TYPESCRIPT_CONFIG),
-    path.join(root, `.nitpicker-${name}-tsconfig.json`),
+    path.join(root, `${RUN_FILE_PREFIX}${name}-tsconfig.json`),
     dependencyGraphTsconfig(readLayout()),
   );
   try {

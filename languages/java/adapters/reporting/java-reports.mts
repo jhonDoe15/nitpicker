@@ -1,4 +1,3 @@
-import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { buildViews } from '../kotlin/review-rules/build-view.mts';
 import { coveredByCpd } from '../../guards/cpd-duplicates.mts';
@@ -56,6 +55,7 @@ import {
   startSpringFindings,
 } from './spring-config/spring-config-findings.mts';
 import { findingsOf, type JavaFinding } from '../typed/java-values.mts';
+import { lintedRoots, projectRoots } from './typed/module-roots.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { JavaManifest, ModuleReport } from '../../builds/typed/java-manifest.mts';
 import type {
@@ -75,15 +75,6 @@ type ModuleRun = ReportRun & {
 type JavaReadout = { readonly findings: JavaFinding[]; readonly imports: unknown };
 
 const KOTLIN = 'kotlin';
-
-export function lintedRoots(manifest: JavaManifest): string[] {
-  return [...new Set(listsOf(manifest, SOURCE_ROOTS, 'testSourceRoots'))];
-}
-
-export function projectRoots(projectRoot: string): string[] {
-  const roots = [path.resolve(projectRoot), realpathSync(projectRoot)];
-  return [...new Set([...roots, realpathSync.native(projectRoot)])];
-}
 
 type ModuleFinish = () => JavaFinding[];
 

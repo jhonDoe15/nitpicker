@@ -4,6 +4,7 @@ import { isAbsent } from '../filesystem.mts';
 import { appendAll } from '../lists/lists.mts';
 import { relativePath } from '../paths/contained-path.mts';
 import { chainOf } from '../traversal.mts';
+import { isRunFile } from './folders/entry-digests.mts';
 import type { WalkOptions } from './project-files-types.mts';
 
 export const REPOSITORY_MARKER = '.git';
@@ -69,6 +70,7 @@ function foldersBelow(folder: Folder, { skipDirectory, registered }: WalkOptions
     if (
       !entry.isDirectory() ||
       entry.name === REPOSITORY_MARKER ||
+      isRunFile(entry.name) ||
       skipDirectory(absolute, entry)
     ) {
       return [];
@@ -86,7 +88,7 @@ function foldersBelow(folder: Folder, { skipDirectory, registered }: WalkOptions
   });
 }
 
-/** The files below `root`, a folder's own files before those of its folders. */
+/** The files below `root`, a folder's own files before those of its folders, without the files of running checks. */
 export function walkedPaths(root: string, options: WalkOptions): string[] {
   const top = path.join(path.resolve(root), path.sep);
   const folders: Folder[] = [
@@ -97,6 +99,7 @@ export function walkedPaths(root: string, options: WalkOptions): string[] {
     const own = folder.entries.filter(
       (entry) =>
         entry.name !== REPOSITORY_MARKER &&
+        !isRunFile(entry.name) &&
         (entry.isFile() || (options.includeLinks === true && entry.isSymbolicLink())),
     );
     appendAll(

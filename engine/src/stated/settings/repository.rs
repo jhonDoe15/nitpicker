@@ -1,3 +1,4 @@
+use crate::typescript::sibling_files::walk::is_run_file;
 use rayon::prelude::*;
 use serde_json::Value;
 use std::collections::HashSet;
@@ -68,6 +69,7 @@ fn listed(root: &Path) -> Vec<PathBuf> {
         .into_iter()
         .filter_entry(kept)
         .filter_map(Result::ok)
+        .filter(|entry| !is_run_file(&entry.file_name().to_string_lossy()))
         .filter(|entry| entry.file_type().is_file() && entry.metadata().is_ok_and(|data| data.len() <= LARGEST))
         .map(walkdir::DirEntry::into_path)
         .collect();
