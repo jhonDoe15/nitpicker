@@ -7,7 +7,7 @@ import { BINARY_EXTENSIONS } from '../project-texts.mts';
 export const DOCUMENT = /\.(?:md|markdown|adoc|rst|html?)$/iu;
 const BUILD_FILES = ['pom.xml', 'build.gradle', 'build.gradle.kts'];
 const NEVER_READ = new Set(['.git', '.gradle', 'node_modules']);
-const OWN_FILE = /(?:^|\/)(?:\.nitpicker\/|target\/nitpicker\/|\.?nitpicker[^/]*$)/u;
+const OWN_FILE = /(?:^|\/)(?:\.nitpicker\/|(?:build|target)\/nitpicker[^/]*\/|\.?nitpicker[^/]*$)/u;
 const MAX_BYTES = 2 * 1024 * 1024;
 
 function isBuildOutput(directory: string): boolean {
