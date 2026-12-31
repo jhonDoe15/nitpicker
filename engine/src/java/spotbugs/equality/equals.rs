@@ -97,7 +97,7 @@ fn plain(shape: &Shape) -> bool {
 }
 
 /// A class's name as a message shows it from `from`: without the package when both are in the same one.
-fn shown(context: &Context, from: &str, class: &str) -> String {
+pub fn shown(context: &Context, from: &str, class: &str) -> String {
     let (from, class) = (names::binary(context, from), names::binary(context, class));
     if names::package_of(&from) == names::package_of(&class) {
         names::short(&class).to_string()

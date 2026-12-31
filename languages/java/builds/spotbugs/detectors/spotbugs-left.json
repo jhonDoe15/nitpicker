@@ -1,5 +1,4 @@
 [
-  "OverridingEqualsNotSymmetrical",
   "FindUseOfNonSerializableValue",
   "UnreadFields",
   "ReadOfInstanceFieldInMethodInvokedByConstructorInSuperclass",
@@ -46,7 +45,6 @@
   "FindRefComparison",
   "FindInconsistentSync2",
   "IncompatMask",
-  "LazyInit",
   "SuperfluousInstanceOf",
   "InstantiateStaticClass",
   "UnnecessaryMath",
@@ -57,6 +55,5 @@
   "FindPuzzlers",
   "IntCast2LongAsInstant",
   "FindUnrelatedTypesInGenericContainer",
-  "CrossSiteScripting",
-  "FindInstanceLockOnSharedStaticData"
+  "CrossSiteScripting"
 ]

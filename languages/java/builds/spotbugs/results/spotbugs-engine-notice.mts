@@ -14,6 +14,7 @@ import { EXCLUDE_FILE } from '../detectors/spotbugs-detectors.mts';
 import { engineSarif } from './spotbugs-engine-sarif.mts';
 
 export const SPOTBUGS_ENGINE_SARIF = 'spotbugs-engine.sarif';
+export const SPOTBUGS_ENGINE_LEFT_OUT = 'spotbugs-engine-left-out.txt';
 export const SPOTBUGS_ENGINE_ARGUMENTS = 'spotbugs-engine-arguments.txt';
 export const SPOTBUGS_HAND_BACK_ARGUMENTS = 'spotbugs-hand-back-arguments.txt';
 
@@ -27,6 +28,7 @@ const SPOTBUGS_STEP = {
 export function withoutSpotbugsEngineReport(reportDir: string): void {
   for (const name of [
     SPOTBUGS_ENGINE_SARIF,
+    SPOTBUGS_ENGINE_LEFT_OUT,
     EXCLUDE_FILE,
     SPOTBUGS_ENGINE_ARGUMENTS,
     SPOTBUGS_HAND_BACK_ARGUMENTS,

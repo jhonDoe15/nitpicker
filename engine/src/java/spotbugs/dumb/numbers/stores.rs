@@ -340,6 +340,15 @@ fn has_jump(node: Node) -> bool {
     found
 }
 
+/// Whether a local is declared `final` with its value.
+pub fn declared_final(context: &Context, node: Node) -> bool {
+    ancestor(node, BODIES).is_some_and(|body| {
+        writes(context, body, context.text(node)).iter().any(|store| {
+            store.kind() == "variable_declarator" && parent(*store).is_some_and(|holder| has_modifier(holder, "final"))
+        })
+    })
+}
+
 pub fn local(context: &Context, node: Node) -> bool {
     node.kind() == "identifier"
         && matches!(

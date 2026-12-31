@@ -9,8 +9,9 @@
 //!   `int` local holding only such values.
 use super::super::super::Context;
 use super::super::super::observed::BODIES;
-pub use super::stores::{held, local, reaching, reaching_from, stores, writes};
-use crate::engine::source::{ancestor, walk};
+pub use super::stores::{declared_final, held, local, reaching, reaching_from, stores, writes};
+use crate::engine::source::{ancestor, parent, walk};
+use crate::java::helpers::has_modifier;
 use crate::java::types::constant::Constant;
 use crate::java::types::constant::joined;
 use crate::java::types::expr::unwrap;
@@ -147,6 +148,17 @@ pub fn local_value<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
         "assignment_expression" if operator(context, store) == "=" => store.child_by_field_name("right"),
         _ => None,
     }
+}
+
+/// The value of a `final` local variable, which javac takes for a constant when the value is one.
+pub fn fixed_local<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
+    if !local(context, node) || !declared_final(context, node) {
+        return None;
+    }
+    let value = local_value(context, node)?;
+    let declaration = ancestor(value, &["local_variable_declaration"])?;
+    let declared = parent(value).and_then(parent) == Some(declaration);
+    (declared && has_modifier(declaration, "final")).then_some(value)
 }
 
 /// The string javac folds an expression to, also through a local holding one.
