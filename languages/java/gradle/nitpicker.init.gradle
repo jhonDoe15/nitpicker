@@ -496,6 +496,7 @@ gradle.ext.nitpickerAffected = [argument: nitpickerArgument('nitpicker.changedFi
 apply(from: new File(initScriptDir, 'affected/affected-projects.gradle'))
 apply(from: new File(initScriptDir, 'state/untracked-tasks.gradle'))
 apply(from: new File(initScriptDir, 'state/build-logic-tests.gradle'))
+apply(from: new File(initScriptDir, 'state/project-scripts.gradle'))
 gradle.ext.nitpickerReviewPlan = [argument: nitpickerArgument('nitpicker.reviewPlan'), javaModules: javaModules]
 apply(from: new File(initScriptDir, 'review/review-plan.gradle'))
 
@@ -1902,7 +1903,7 @@ allprojects {
 
         project.ext.nitpickerErrorProneVersions = pinned.subMap(['errorProne', 'nullAway'])
         project.ext.nitpickerReportDir = reportDir
-        project.apply(from: new File(initScriptDir, 'errorprone/error-prone.gradle'))
+        gradle.ext.nitpickerConfigure.call(project, 'errorprone/error-prone.gradle')
 
         // The source roots the manifest lists and the review rules read (review/review-plan.gradle writes
         // them before the tool tasks run, so the review rules can start during the build).
@@ -2150,7 +2151,7 @@ allprojects {
         ['lint-capture.gradle', 'lint-tasks.gradle', 'cpd-task.gradle', 'dependency-tasks.gradle', 'tool-jdk.gradle',
          'analysis/effects-task.gradle', 'analysis/index-task.gradle', 'analysis/runtime-modules.gradle',
          'engine/engine-families.gradle'].each {
-            project.apply(from: new File(initScriptDir, 'tasks/' + it))
+            gradle.ext.nitpickerConfigure.call(project, 'tasks/' + it)
         }
         // --- end coupling ---
 

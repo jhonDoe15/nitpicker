@@ -67,7 +67,7 @@ pub(super) fn describe(found: &Described) -> Finding {
 
 impl Finding {
     /// The finding as one JSON line, as the caller reads it.
-    pub(super) fn line(&self) -> String {
+    pub(crate) fn line(&self) -> String {
         let mut line = String::from("{\"verdict\":");
         json_text(&mut line, Some(self.verdict));
         line.push_str(",\"identity\":");

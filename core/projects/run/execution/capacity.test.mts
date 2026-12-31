@@ -63,6 +63,32 @@ describe('how many projects run at once', () => {
     expect(capacity.weightOf(row('unknown'))).toBe(CPUS);
   });
 
+  it.each([
+    { cpus: 4, files: [501, 501, 1], weights: [3, 3, 1] },
+    { cpus: 4, files: [501, 1, 1], weights: [3, 1, 1] },
+    { cpus: 4, files: [501, 101, 1], weights: [3, 2, 1] },
+    { cpus: 3, files: [501, 1], weights: [2, 1] },
+    { cpus: 5, files: [501, 1], weights: [4, 1] },
+  ])('leaves room for a small project beside $files on $cpus CPUs', ({ cpus, files, weights }) => {
+    const rows = files.map((count) => project(count));
+    const capacity = capacityOf(rows, monorepoCli(), cpus);
+
+    expect([capacity.slots, rows.map((entry) => capacity.weightOf(entry))]).toEqual([
+      cpus,
+      weights,
+    ]);
+  });
+
+  it.each([
+    { cpus: 1, files: [1, 1] },
+    { cpus: 2, files: [501, 1] },
+    { cpus: 4, files: [501, 101] },
+  ])('runs $files one at a time on $cpus CPUs', ({ cpus, files }) => {
+    const rows = files.map((count) => project(count));
+
+    expect(capacityOf(rows, monorepoCli(), cpus).slots).toBe(1);
+  });
+
   it('runs one at a time when no two projects fit on the CPUs together', () => {
     const rows = [project(101), project(101)];
     const capacity = capacityOf(rows, monorepoCli(), 3);

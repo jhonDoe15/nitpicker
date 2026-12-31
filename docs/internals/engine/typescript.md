@@ -1020,6 +1020,12 @@ the broken file has a `!parse` row of its own. When a rule has to resolve an imp
 `tsconfig.json` does not parse, the file gets a `!parse` row that names the config, because no import can be resolved
 without it.
 
+**One program for the sessions of a call** (`typed/sessions/program.rs`, `types/held.rs`). With the linked compiler the
+first session loads the project and the others ask the same program. A session has a checker of its own, and types,
+symbols and signatures are numbered per checker, so every question that names one has to reach that session's checker
+(`Direct::asked`). Asking another one reads objects it never made and crashes it, or changes findings. A compiler behind
+a pipe has one checker for a program, so each of its sessions loads the project.
+
 ## What our own rules take for granted (`engine/src/typescript/rules/`)
 
 What a rule reports is described for users in [the strict preset](../../typescript-strict-preset.md). These are the
