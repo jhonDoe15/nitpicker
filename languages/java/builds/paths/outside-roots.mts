@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
+import { runEnvironment } from '../spotbugs/left/left-environment.config.mts';
 import { leftDetectorNotes } from '../spotbugs/left/left-detectors.mts';
 import { bytecodeOnlyNotes } from './bytecode-only.mts';
 import { errorPronePlanNotes } from '../../adapters/errorprone/plans/plan-notes.mts';
@@ -69,7 +70,7 @@ export function outsideRootNotes(modules: readonly ReportedModule[]): RunNote[] 
 export function javaRunNotes(
   modules: readonly ReportedModule[],
   root: string,
-  environment: EngineEnvironment = process.env,
+  environment: EngineEnvironment = runEnvironment(),
 ): RunNote[] {
   return [
     ...outsideRootNotes(modules),
