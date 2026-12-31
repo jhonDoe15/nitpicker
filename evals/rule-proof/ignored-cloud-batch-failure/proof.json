@@ -1,0 +1,43 @@
+{
+  "issue": 6205,
+  "language": "typescript",
+  "rules": ["no-ignored-cloud-batch-failure"],
+  "expect": "Reports ignored partial failures on two pinned real DynamoDB callers and a seeded loss of response forwarding. Silent on the original forwarding wrapper and with unrelated rules compared on the seeded call.",
+  "cases": [
+    {
+      "name": "aws-document-client-movie-batches",
+      "kind": "sample",
+      "repo": "https://github.com/awsdocs/aws-doc-sdk-examples",
+      "commit": "9310fe3be3ab8ee95b828c445c917d3a89b6fd83",
+      "files": ["javascriptv3/example_code/dynamodb/actions/document-client/batch-write.js"]
+    },
+    {
+      "name": "analytics-document-client-batches",
+      "kind": "sample",
+      "repo": "https://github.com/guardian/support-analytics",
+      "commit": "0ddd4918e8bc1a24d66c6280e967bfa0bd6750c4",
+      "files": ["bandit/src/query-lambda/dynamo.ts"]
+    },
+    {
+      "name": "aws-forwarded-batch-response",
+      "kind": "seeded",
+      "repo": "https://github.com/awsdocs/aws-doc-sdk-examples",
+      "commit": "9310fe3be3ab8ee95b828c445c917d3a89b6fd83",
+      "files": ["javascriptv3/example_code/dynamodb/actions/batch-write-item.js"],
+      "patch": "discard-response.patch",
+      "at": [
+        {
+          "file": "javascriptv3/example_code/dynamodb/actions/batch-write-item.js",
+          "lines": [47, 47]
+        }
+      ]
+    },
+    {
+      "name": "aws-s3-deletion-postcondition",
+      "kind": "sample",
+      "repo": "https://github.com/awsdocs/aws-doc-sdk-examples",
+      "commit": "9310fe3be3ab8ee95b828c445c917d3a89b6fd83",
+      "files": ["javascriptv3/example_code/s3/actions/delete-objects.js"]
+    }
+  ]
+}

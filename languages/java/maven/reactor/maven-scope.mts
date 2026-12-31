@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { affectedModules } from '../../builds/change-scope/affected/affected-modules.mts';
 
-type ScopeModule = {
+export type ScopeModule = {
   readonly coordinates: string;
   readonly basedir: string;
   readonly packaging: string;

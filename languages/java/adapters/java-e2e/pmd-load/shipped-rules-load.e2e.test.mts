@@ -1,9 +1,11 @@
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { GRADLE_DIRECTORY, readPinnedTools } from '../../../catalog/java-build.mts';
+import { surelyLoads } from '../../../builds/rulesets/engine/load/sure/surely-loads.mts';
+import { propertyTable } from '../../../builds/rulesets/engine/load/sure/property-table.mts';
 import { pmdSafeRulesets } from '../../../builds/rulesets/engine/safe/pmd-safe.mts';
 import { pmdRulesNotRun } from '../../reporting/sarif/processing/load/pmd-rules-not-run.mts';
 
@@ -44,6 +46,36 @@ tasks.register('loadRules', JavaExec) {
 `;
 }
 
+const SAMPLES: Readonly<Record<string, string>> = { any: 'true', pattern: '^(?:[a-z]+|b)$' };
+
+const SUPPRESSIONS = [
+  ['violationSuppressRegex', 'pattern'],
+  ['violationSuppressXPath', 'any'],
+] as const;
+
+function sampleOf(kind: string): string {
+  return SAMPLES[kind] ?? kind.split(/\.\.|\|/u).at(-1) ?? '';
+}
+
+function everyProperty(): string {
+  const rules = Object.entries(propertyTable().rules).map(([name, { category, properties }]) => {
+    const values = [...SUPPRESSIONS, ...Object.entries(properties)].map(
+      ([property, kind]) => `<property name="${property}" value="${sampleOf(kind)}"/>`,
+    );
+    return `<rule ref="category/java/${category}.xml/${name}"><properties>${values.join('')}</properties></rule>`;
+  });
+  return `<ruleset name="every">${rules.join('')}</ruleset>`;
+}
+
+function loadRules(root: string, rulesets: readonly string[]): SpawnSyncReturns<string> {
+  writeFileSync(path.join(root, 'build.gradle'), build(rulesets));
+  return spawnSync(process.env['NITPICKER_GRADLE'] ?? 'gradle', ['--quiet', 'loadRules'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 180_000,
+  });
+}
+
 describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')('shipped Java rules', () => {
   const projectWith = useTempProjects('nitpicker-pmd-load-');
 
@@ -55,13 +87,8 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')('shipped Java rules',
     });
     const shipped = shippedRulesets();
     const rulesets = pmdSafeRulesets([...shipped, path.join(root, 'refused.xml')], root);
-    writeFileSync(path.join(root, 'build.gradle'), build(rulesets));
 
-    const result = spawnSync(
-      process.env['NITPICKER_GRADLE'] ?? 'gradle',
-      ['--quiet', 'loadRules'],
-      { cwd: root, encoding: 'utf8', timeout: 180_000 },
-    );
+    const result = loadRules(root, rulesets);
 
     expect(shipped.map((file) => path.basename(file))).toContain('pmd-ruleset.xml');
     expect(result.error).toBeUndefined();
@@ -69,5 +96,19 @@ describe.skipIf(process.env['NITPICKER_JAVA_E2E'] !== '1')('shipped Java rules',
     expect(pmdRulesNotRun(result.stderr).map(({ identity }) => identity)).toEqual([
       'rule-not-run:RefusedProbe',
     ]);
+  }, 180_000);
+
+  it('all load in PMD with every property set to a value the load check is sure of', () => {
+    const root = projectWith({
+      'settings.gradle': '',
+      'no-files.txt': '',
+      'every.xml': everyProperty(),
+    });
+    const every = path.join(root, 'every.xml');
+    const version = String(readPinnedTools()['pmd']);
+    const result = loadRules(root, [every]);
+
+    expect(surelyLoads([`pmd-core-${version}.jar`, `pmd-java-${version}.jar`], [every])).toBe(true);
+    expect(result.status, result.stderr).toBe(0);
   }, 180_000);
 });

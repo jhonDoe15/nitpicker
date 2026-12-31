@@ -57,7 +57,7 @@ fn read(project: &Path, relative: &str, listing: bool, file: &Opened) -> Result<
     let Some(text) = file.text() else {
         return Err(lost("cannot read"));
     };
-    if file.is_generated() {
+    if file.is_generated() || (matches!(family, facts::Family::Rust) && facts::is_generated_rust_path(relative)) {
         return Ok(None);
     }
     let mut stated = Stated::new(relative, family, facts::package_of(project, relative));

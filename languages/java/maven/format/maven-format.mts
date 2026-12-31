@@ -7,15 +7,17 @@ import { FORMAT_ERRORS, unreadFormatLines } from '../../adapters/reporting/forma
 import { FORMAT_FILES } from '../../adapters/reporting/skips/refuted-formatter.mts';
 import { javaFormatOnEngine } from '../../builds/format/format-engine.mts';
 import { runJava } from '../programs/java-command.mts';
-import { JAVAC_EXPORTS, javaFiles } from '../maven-lint.mts';
+import { JAVAC_EXPORTS } from '../maven-lint.mts';
+import { sourceFiles } from '../lint/java-files.mts';
 import type { GeneratedLocation } from '../generated/generated-roots.mts';
 import type { MavenModule } from '../typed/maven-values.mts';
 import type { ModuleTools } from '../typed/module-run.mts';
-import { walkedRoots } from '../generated/walked-roots.mts';
+import { lintedRoots } from '../generated/walked-roots.mts';
 
 type FormatOptions = Omit<ModuleTools, 'configs' | 'module'> & {
-  readonly module: Pick<MavenModule, 'basedir' | 'sourceRoots' | 'testSourceRoots'> &
+  readonly module: Pick<MavenModule, 'answered' | 'basedir' | 'sourceRoots' | 'testSourceRoots'> &
     GeneratedLocation & { readonly compiler?: unknown };
+  readonly configs?: unknown;
   readonly javaStyle?: string | undefined;
   readonly formatterFlags?: readonly string[] | undefined;
   readonly formatterVersion?: string | undefined;
@@ -27,7 +29,7 @@ export function runFormat(options: FormatOptions): void {
   writeFileSync(path.join(options.reportDir, FORMAT_ERRORS), '');
   writeFileSync(path.join(options.reportDir, FORMAT_FILES), '0');
   const roots = [...module.sourceRoots, ...module.testSourceRoots];
-  const files = javaFiles(walkedRoots(module, roots));
+  const files = sourceFiles(module, lintedRoots(module, roots, options.configs), options.configs);
   const formatter = JAVA_FORMATTERS[options.javaStyle ?? 'google'];
   if (files.length === 0 || formatter === undefined) {
     writeFileSync(report, '');

@@ -6,6 +6,7 @@ import {
   type Classpaths,
   type MavenModule,
 } from '../typed/maven-values.mts';
+import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import { once } from '../../../../shared/values/caching/memoized.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
@@ -22,7 +23,8 @@ import {
 } from '../../builds/effects/effects-requests.mts';
 import { type EffectsContext, effectsJava, inputLines, outputOf } from './maven-effects.mts';
 
-type EffectsModule = Pick<MavenModule, 'basedir' | 'outputDirectory'>;
+type EffectsModule = Pick<MavenModule, 'basedir' | 'outputDirectory'> &
+  Partial<Pick<MavenModule, 'answered' | 'buildDirectory'>>;
 type Analyzed = { readonly module: EffectsModule; readonly classpaths: Classpaths };
 type AnalyzedRun = EffectsModuleRun & { readonly compileClasspath: readonly string[] };
 type BuildContext = Pick<EffectsContext, 'projectRoot' | 'environment'> & {
@@ -52,8 +54,15 @@ function runsOf(context: BuildContext): AnalyzedRun[] {
   }));
 }
 
-function compiledBy(entry: string, { outputDirectory }: EffectsModule): boolean {
-  const packaged = entry.endsWith('.jar') && path.dirname(entry) === path.dirname(outputDirectory);
+export function compiledBy(
+  entry: string,
+  { answered, outputDirectory, buildDirectory }: EffectsModule,
+): boolean {
+  const packaged =
+    entry.endsWith('.jar') &&
+    (answered === undefined || buildDirectory === undefined
+      ? path.dirname(entry) === path.dirname(outputDirectory)
+      : isInsideDirectory(buildDirectory, entry));
   return entry === outputDirectory || packaged;
 }
 
