@@ -88,7 +88,7 @@ const YAML_TEXTS = [
   'a: 1\n\n\nb: 2\n',
   'a: >\n  b\n  c\n',
   'a: "it\'s"\n',
-  'a: \'it\'\'s\'\n',
+  "a: 'it''s'\n",
 ];
 
 describe('YAML that Prettier keeps', () => {
