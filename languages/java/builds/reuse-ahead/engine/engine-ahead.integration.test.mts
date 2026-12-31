@@ -179,7 +179,7 @@ public class Rules {
       computed: [],
       ahead: reviewRuleFindings(root, inputs),
     });
-    expect(ahead.length).toBeGreaterThan(0);
+    expect(ahead).toHaveLength(1);
   });
 });
 
