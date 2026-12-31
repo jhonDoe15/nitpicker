@@ -67,7 +67,7 @@ object`. Instance methods are left to the duplicates check, as class methods are
 - **`sibling-copy-edit`.** On the head run of a change the runner reads each changed file of the
   base checkout (`--baseline-root`) again, following renames from `--baseline-moves-file`, and
   compares the edited definition with its base copy and its same-named siblings in the module.
-- **`result-slip`.** The same trees feed `shared/rules/slips/`: an `indexOf` or `lastIndexOf` on a
+- **`result-slip`.** The same trees feed the engine's `condition-rules` command: an `indexOf` or `lastIndexOf` on a
   list or set whose declared type is known, tested with `> 0` (or `>= 1`, `<= 0`, `< 1`), misses a
   match at position 0. Use `>= 0`, `!= -1` or `contains`. SpotBugs `RV_CHECK_FOR_POSITIVE_INDEXOF`
   keeps the `String` case and Error Prone `CompareToZero` keeps `compareTo`/`compare` results

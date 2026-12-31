@@ -1,13 +1,13 @@
 import { contains, isBound, placedLike, present, rebuild } from '../tree/nodes.mts';
 import type { BoundName, NearUnit, TreeNode } from '../tree/tree-types.mts';
 
-export type LabelParts = {
+type LabelParts = {
   readonly owner: string;
   readonly name: string;
   readonly repeated: boolean;
 };
 
-export type InlinableFunction = {
+type InlinableFunction = {
   readonly parameters: readonly string[];
   readonly statements: readonly TreeNode[];
   readonly owner: string;
@@ -40,7 +40,7 @@ const IDENTIFIER = /^[\w$]+$/u;
 const CLOSED_OVER = new Set(['assign', 'update', 'lambda', 'declare', 'this']);
 const SIMPLE_ARGUMENTS = new Set(['literal', 'this']);
 
-export function labelParts(label: string): LabelParts | undefined {
+function labelParts(label: string): LabelParts | undefined {
   const groups = LABEL.exec(label.replace(REPEAT, ''))?.groups;
   const name = groups?.['name'];
   return name === undefined
@@ -189,7 +189,7 @@ function spliced(statement: TreeNode, scope: HelperScope): readonly TreeNode[] {
     : call.helper.statements.map((part) => substituted(part, call, statement));
 }
 
-export function isExpressionHelper({ statements }: HelperBody): boolean {
+function isExpressionHelper({ statements }: HelperBody): boolean {
   return statements.length === 1 && statements[0]?.kind === 'return';
 }
 

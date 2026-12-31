@@ -71,6 +71,26 @@ pub fn declared_names(root: &Tree) -> Names {
     names
 }
 
+/// The parameters that nothing assigns a new value.
+pub fn parameters_of(tree: &Tree) -> Names {
+    let mut parameters = Names::default();
+    let mut assigned = Vec::new();
+    each(tree, &mut |node| {
+        if matches!(node.kind, "assign" | "update") {
+            written_names(node, &mut assigned);
+        }
+        let name = node
+            .children
+            .get(1)
+            .filter(|name| node.is("parameter") && name.is("name"));
+        parameters.extend(name.and_then(|name| name.value.clone()));
+    });
+    for name in assigned {
+        parameters.remove(&name);
+    }
+    parameters
+}
+
 pub fn is_integer_type(name: &str) -> bool {
     matches!(
         name,

@@ -1,19 +1,15 @@
-import { modelOf } from '../../logic/models/models.mts';
 import { print } from '../../logic/print.mts';
 import { term } from '../../logic/terms.mts';
 import { isOneOf, present, rebuild } from '../tree/nodes.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
-import { goIntegerNames } from './integer-types.mts';
+import { GO_INTEGERS } from './integer-types.mts';
 import { LITERAL_KIND, literalTerm } from './literals/literals.mts';
 
 export type TermContext = {
   readonly locals: { readonly get: (name: string) => Term | undefined };
   readonly parameters: ReadonlyMap<string, Term>;
   readonly strictEquality: boolean;
-  readonly looseBooleans: boolean;
-  readonly exactIntegers: boolean;
-  readonly isOpaque?: (node: TreeNode) => boolean;
 };
 
 type Converter = (node: TreeNode, children: Term[], context: TermContext) => Term | undefined;
@@ -32,7 +28,7 @@ const INTEGER_TYPES = new Set([
   'Long',
   'Short',
   'Byte',
-  ...goIntegerNames(),
+  ...GO_INTEGERS,
 ]);
 const LOGICAL = new Set(['&&', '||']);
 const EQUALITY = new Map([
@@ -51,9 +47,7 @@ const MATH_OWNERS = new Set(['Math', 'StrictMath']);
 const PLAIN_CHAR = /^'(?<char>[^\\'])'$/u;
 const INTEGER_TEXT = /^-?\d+$/u;
 const ARITHMETIC = new Set(['+', '-', '*', '/', '%']);
-const EXACT = new Set(['+', '-', '*']);
 const COMPARISONS = new Set(['==', '!=', '<', '<=', '>', '>=']);
-const LOOSE_EQUALITY = new Set(['==', '!=']);
 const POSITIVE = new Map([
   ['!=', '=='],
   ['!==', '==='],
@@ -61,7 +55,6 @@ const POSITIVE = new Map([
 ]);
 const SYMMETRIC = new Set(['==', '===', 'is']);
 const SINGLETONS = new Set(['null']);
-const COMPARES = new Set(['==', '!=', '===', '!==', 'is', IS_NOT, '<', '<=', '>', '>=']);
 
 export function isIntegerType(type: TreeNode | undefined): boolean {
   return type?.kind === 'type' && isOneOf(INTEGER_TYPES, type.value);
@@ -95,16 +88,12 @@ function isArithmetic(value: string | undefined, children: readonly Term[]): boo
 function isIntegral(child: Term): boolean {
   return (
     child.integer === true ||
-    modelOf(child)?.integer === true ||
     (child.kind === LITERAL_KIND && INTEGER_TEXT.test(String(child.value)))
   );
 }
 
-function valueAtom(built: Term, context: TermContext): Term {
+function valueAtom(built: Term): Term {
   const integral = built.children.every((child) => isIntegral(child));
-  if (integral && context.exactIntegers && isOneOf(EXACT, built.value)) {
-    return built;
-  }
   const atom = term('name', `#value ${print(built)}`);
   return integral ? { ...atom, integer: true } : atom;
 }
@@ -117,24 +106,10 @@ function charCode(operand: Term, source: TreeNode | undefined): Term {
   return char === undefined ? operand : term(LITERAL_KIND, String(char.codePointAt(0)));
 }
 
-function isLooseBoolean(node: TreeNode, context: TermContext): boolean {
-  return (
-    context.looseBooleans &&
-    isOneOf(LOOSE_EQUALITY, node.value) &&
-    node.children.some((child) => child.literal === 'boolean')
-  );
-}
-
 function isIdentityTest(node: TreeNode): boolean {
   return (
     (node.value === 'is' || node.value === IS_NOT) &&
     !node.children.some((child) => isOneOf(SINGLETONS, child.literal))
-  );
-}
-
-function isOpaque(node: TreeNode, context: TermContext): boolean {
-  return (
-    isOneOf(COMPARES, node.value) && (isIdentityTest(node) || context.isOpaque?.(node) === true)
   );
 }
 
@@ -166,14 +141,11 @@ function comparedOperands(node: TreeNode, operands: readonly Term[]): readonly T
 }
 
 function operatorTerm(node: TreeNode, sides: Term[], context: TermContext): Term {
-  if (node.bits !== undefined) {
-    return term(BINARY_KIND, node.value, sides);
-  }
-  if (isOpaque(node, context)) {
+  if (isIdentityTest(node)) {
     return opaqueTerm(node, sides);
   }
   if (isArithmetic(node.value, sides)) {
-    return valueAtom(term(BINARY_KIND, node.value, sides), context);
+    return valueAtom(term(BINARY_KIND, node.value, sides));
   }
   return term(BINARY_KIND, strictOperator(node.value, context), sides);
 }
@@ -181,9 +153,6 @@ function operatorTerm(node: TreeNode, sides: Term[], context: TermContext): Term
 function binaryTerm(node: TreeNode, operands: Term[], context: TermContext): Term | undefined {
   if (isOneOf(LOGICAL, node.value)) {
     return term('logical', node.value, operands);
-  }
-  if (isLooseBoolean(node, context)) {
-    return undefined;
   }
   const [left, right] = comparedOperands(node, operands);
   return left === undefined || right === undefined
@@ -205,16 +174,10 @@ const TERMS: Readonly<Record<string, Converter>> = {
   this: () => term('this'),
   member: (node, children) => term('member', node.value, children),
   index: (_node, children) => term('index', undefined, children),
-  call: (node, children) =>
-    operationOf(node, children) ?? extremeOf(node, children) ?? term('call', undefined, children),
-  expression: (node, children) =>
-    node.operation === 'cast' ? term('cast', node.value, children) : undefined,
-  unary: (node, children, context) => {
-    if (node.bits !== undefined) {
-      return term(UNARY, node.value, children);
-    }
+  call: (node, children) => extremeOf(node, children) ?? term('call', undefined, children),
+  unary: (node, children) => {
     if (node.value === '-' && isArithmetic(node.value, children)) {
-      return valueAtom(term(UNARY, '-', children), context);
+      return valueAtom(term(UNARY, '-', children));
     }
     return node.value === '!' || node.value === '-' ? term(UNARY, node.value, children) : undefined;
   },
@@ -222,27 +185,8 @@ const TERMS: Readonly<Record<string, Converter>> = {
   conditional: (_node, children) => term('conditional', undefined, children),
 };
 
-function operationOf(node: TreeNode, children: readonly Term[]): Term | undefined {
-  if (node.operation === 'abs') {
-    return term('abs', undefined, [present(children[1])]);
-  }
-  return node.operation === 'cast'
-    ? term('cast', node.value, [present(present(children[0]).children[0])])
-    : undefined;
-}
-
 function allBuilt(children: readonly (Term | undefined)[]): children is Term[] {
   return children.every((child) => child !== undefined);
-}
-
-function carrying(node: TreeNode, built: Term): Term {
-  return {
-    ...built,
-    ...(node.model === undefined ? {} : { model: node.model }),
-    ...(node.helper === undefined ? {} : { helper: node.helper }),
-    ...(node.bits === undefined ? {} : { bits: node.bits }),
-    ...(node.signed === undefined ? {} : { signed: node.signed }),
-  };
 }
 
 function termOf(
@@ -258,8 +202,7 @@ function termOf(
   if (built === undefined) {
     return built;
   }
-  const result = carrying(node, built);
-  return node.unstable === true ? term('call', undefined, [result]) : result;
+  return node.unstable === true ? term('call', undefined, [built]) : built;
 }
 
 export function logicTerm(root: TreeNode, context: TermContext): Term | undefined {

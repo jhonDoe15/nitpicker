@@ -10,8 +10,8 @@ import {
   node,
   NONE,
   num,
-} from '../../decided/test-support/flow-nodes.mts';
-import type { FlowNode } from '../../decided/typed/decided-types.mts';
+} from '../test-support/flow-nodes.mts';
+import type { FlowNode } from '../typed/decided-types.mts';
 import { decidedIn } from '../test-support/decided-in.mts';
 
 const c = local('c');

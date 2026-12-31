@@ -171,6 +171,13 @@ pub fn logical(operator: Option<&str>, operands: Vec<Term>) -> Term {
     Term::new("logical", operator, operands).placed(range)
 }
 
+/// Whether both hold or both fail.
+pub fn same_answer(first: Term, second: Term) -> Term {
+    let both = logical(Some("&&"), vec![first.clone(), second.clone()]);
+    let neither = logical(Some("&&"), vec![not(first), not(second)]);
+    logical(Some("||"), vec![both, neither])
+}
+
 fn push_escaped(character: char, quoted: &mut String) {
     match character {
         '"' => quoted.push_str("\\\""),

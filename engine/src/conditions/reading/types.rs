@@ -114,6 +114,12 @@ pub fn without_mark(text: &str) -> &str {
     text.strip_suffix('?').unwrap_or(text)
 }
 
+/// The name of a type without its package, arguments and question mark.
+pub fn base_name(text: &str) -> &str {
+    let bare = without_mark(without_generics(text)).trim();
+    bare.rsplit('.').next().unwrap_or(bare)
+}
+
 fn package_of(import: &str) -> &str {
     match import.rfind('.') {
         Some(at) => &import[..at],
@@ -159,8 +165,7 @@ pub fn kind_of(text: &str, resolver: Option<&Resolver>) -> Kind {
     if text.ends_with("[]") {
         return Kind::Array;
     }
-    let bare = without_mark(without_generics(text)).trim();
-    let name = bare.rsplit('.').next().unwrap_or(bare);
+    let name = base_name(text);
     let kind = kind_named(name);
     let is_library = matches!(kind, Kind::List | Kind::Collection | Kind::Optional);
     if is_library && resolver.is_some_and(|resolver| !resolver.is_library(name, text)) {

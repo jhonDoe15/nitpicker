@@ -30,8 +30,6 @@ on:
       - 'shared/rules/near-duplicates/**'
       - 'shared/logic/**'
       - 'shared/rules/conditions/**'
-      - 'shared/rules/decided/**'
-      - 'shared/rules/shorter/**'
       - 'shared/rules/facts/**'
       - 'core/tooling/**'
       - 'package-lock.json'
@@ -178,7 +176,7 @@ jobs:
         env:
           NITPICKER_NEAR_DUPLICATE_ENGINE: required
       - name: Fact-rule solver questions through the engine
-        run: npx vitest run --config vitest.config.mts shared/logic shared/near-duplicates/proof shared/rules/conditions shared/rules/decided shared/rules/shorter shared/rules/facts
+        run: npx vitest run --config vitest.config.mts shared/logic shared/near-duplicates/proof shared/rules/conditions shared/rules/facts
         env:
           NITPICKER_SOLVER_ENGINE: required
           NITPICKER_STRUCTURE_ENGINE: required

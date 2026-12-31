@@ -1,10 +1,11 @@
-//! `solveFacts` of `shared/logic/sync/solve-facts.mts`: the truth table first, the solver only when values matter.
+//! The truth table first, the solver only when values matter.
 use super::formula::bounds_of;
 use super::table::{decide_by_truth_table, literal_choice};
 use super::{Options, Verdict, decide};
 use crate::typescript::rules::logic_terms::{Term, any_node, key};
 use std::borrow::Borrow;
 use std::collections::HashSet;
+use std::fmt::Write as _;
 
 fn is_relation(node: &Term) -> bool {
     node.is_comparison() || (node.kind == "binary" && matches!(node.value(), Some("===" | "!==")))
@@ -60,6 +61,34 @@ fn has_exact_arithmetic(node: &Term) -> bool {
 /// `hasVectorOperations`: a fixed-width operation, whose wrap-around the truth table cannot see.
 fn has_vector_operation(node: &Term) -> bool {
     node.bits.is_some() && matches!(node.kind, "binary" | "unary" | "cast" | "abs")
+}
+
+/// All of a term that can change an answer.
+fn write_question(term: &Term, question: &mut String) {
+    write!(
+        question,
+        "{}{:?}{:?}{:?}{}{}",
+        key(&Term::new(term.kind, term.value(), Vec::new())),
+        term.model,
+        term.bits,
+        term.signed,
+        u8::from(term.integer),
+        term.children.len()
+    )
+    .expect("write");
+    for child in &term.children {
+        write_question(child, question);
+    }
+}
+
+/// A question as text: two with the same text have the same answer.
+pub fn question_text<Condition: Borrow<Term>>(conditions: &[Condition], query: &Term) -> String {
+    let mut question = String::new();
+    for term in conditions.iter().map(Borrow::borrow).chain([query]) {
+        write_question(term, &mut question);
+        question.push('\n');
+    }
+    question
 }
 
 /// What is known about a query before any solver runs.

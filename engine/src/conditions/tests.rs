@@ -46,7 +46,7 @@ fn found(units: &[(Value, Value)]) -> Vec<Value> {
 }
 
 fn header(file: &str) -> Value {
-    json!({ "file": file, "name": "A.f()", "final": true, "excepted": [] })
+    json!({ "file": file, "name": "A.f()", "final": true, "rules": ["decided-condition"] })
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn an_excepted_unit_and_one_that_is_no_function_have_no_findings() {
         &leave_if(3, &compared("count", ">", "7")),
     ]);
     let mut excepted = header("A.java");
-    excepted["excepted"] = json!(["decided-condition"]);
+    excepted["rules"] = json!([]);
     let block = node("block", &[&decided]);
     assert!(found(&[(excepted, decided), (header("B.java"), block)]).is_empty());
 }
@@ -149,4 +149,23 @@ fn a_unit_that_crashes_does_not_stop_the_others() {
         .map(|row| (&row["unit"], row.get("crash").is_some()))
         .collect();
     assert_eq!(units, [(&json!(0), true), (&json!(1), false)]);
+}
+
+#[test]
+fn a_difference_that_overflows_is_a_slip_of_the_units_that_ask_for_it() {
+    let int = json!({ "kind": "type", "value": "int", "children": [] });
+    let zero = json!({ "kind": "literal", "literal": "number", "value": "0", "text": "0", "children": [] });
+    let difference = json!({ "kind": "binary", "value": "-", "text": "a - b", "children": [name("a"), name("b")] });
+    let below = json!({ "kind": "binary", "value": "<", "text": "a - b < 0", "children": [difference, zero] });
+    let mut tree = function(&[&leave_if(2, &below)]);
+    let parameter = |of: &str| node("parameter", &[&int, &name(of)]);
+    tree["children"][1] = node("parameters", &[&parameter("a"), &parameter("b")]);
+    let mut asks = header("A.java");
+    asks["rules"] = json!(["decided-condition", "integer-slip"]);
+    let found = found(&[(header("B.java"), tree.clone()), (asks, tree)]);
+    let rows: Vec<_> = found
+        .iter()
+        .map(|row| (&row["rule"], &row["unit"], &row["text"]))
+        .collect();
+    assert_eq!(rows, [(&json!("integer-slip"), &json!(1), &json!("a - b < 0"))]);
 }

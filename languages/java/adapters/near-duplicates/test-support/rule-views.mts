@@ -1,10 +1,12 @@
 import { beforeAll } from 'vitest';
 import type { Unit } from '../jvm-types.mts';
 import { present } from '../tree/nodes.mts';
-import { decidedConditionFindings } from '../../../../../shared/rules/conditions/decided-conditions.mts';
+import {
+  decidedConditionFindings,
+  integerSlipFindings,
+  shorterConditionFindings,
+} from '../../../../../shared/rules/conditions/test-support/condition-findings.mts';
 import { duplicateBranchFindings } from '../../../../../shared/rules/branches/duplicate-branches.mts';
-import { integerSlipFindings } from '../../../../../shared/rules/decided/slips/integer-slips.mts';
-import { shorterConditionFindings } from '../../../../../shared/rules/shorter/shorter-conditions.mts';
 import type { RuleFinding } from './engine-views.mts';
 import { javaParser, kotlinParser, type JvmParser } from './parse-jvm.mts';
 

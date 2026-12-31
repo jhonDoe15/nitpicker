@@ -1,14 +1,14 @@
 //! Asks the solver about a condition, with one budget for each unit.
 use super::Fact;
 use crate::conditions::node::Names;
-use crate::solver::facts::{Quick, quick_verdict};
-use crate::solver::{Options, Verdict, decide};
-use crate::typescript::rules::logic_terms::{NamedTest, Term, ValueModel, key};
+use crate::solver::asked::Asked;
+use crate::solver::facts::question_text;
+use crate::solver::{Counterexample, Options, Verdict, counterexample};
+use crate::typescript::rules::logic_terms::{NamedTest, Term, ValueModel};
 use std::collections::HashMap;
 use std::fmt::Write;
 use std::rc::Rc;
 
-const UNIT_QUESTIONS: usize = 300;
 const MAX_FACTS: usize = 24;
 const REASON_TRIES: usize = 6;
 
@@ -35,6 +35,10 @@ pub fn relevant(facts: &[Rc<Fact>], mut reached: Names) -> Vec<Rc<Fact>> {
         .collect();
     let first = relevant.len().saturating_sub(MAX_FACTS);
     relevant[first..].to_vec()
+}
+
+pub fn terms(facts: &[Rc<Fact>]) -> Vec<&Term> {
+    facts.iter().map(|fact| &fact.term).collect()
 }
 
 fn model_reason(term: &Term) -> Option<&'static str> {
@@ -79,63 +83,42 @@ fn helper_note(terms: &[&Term]) -> String {
         })
 }
 
-/// All of a term that can change an answer.
-fn write_question(term: &Term, question: &mut String) {
-    write!(
-        question,
-        "{}{:?}{:?}{:?}{}{}",
-        key(&Term::new(term.kind, term.value(), Vec::new())),
-        term.model,
-        term.bits,
-        term.signed,
-        u8::from(term.integer),
-        term.children.len()
-    )
-    .expect("write");
-    for child in &term.children {
-        write_question(child, question);
-    }
-}
-
+#[derive(Default)]
 pub struct Solver {
-    left: usize,
-    answers: HashMap<String, Verdict>,
+    asked: Asked,
+    examples: HashMap<String, Option<String>>,
 }
 
-impl Default for Solver {
-    fn default() -> Self {
-        Solver {
-            left: UNIT_QUESTIONS,
-            answers: HashMap::new(),
-        }
-    }
+fn owned(conditions: &[&Term]) -> Vec<Term> {
+    conditions.iter().map(|term| Term::clone(term)).collect()
 }
 
 impl Solver {
-    fn decided(&mut self, conditions: &[&Term], query: &Term) -> Verdict {
-        let mut question = String::new();
-        for term in conditions.iter().chain([&query]) {
-            write_question(term, &mut question);
-            question.push('\n');
+    /// The values that break the query although the conditions hold, or nothing when none do or the solver cannot
+    /// tell. With `same_calls` two equal calls return the same value.
+    pub fn counterexample(&mut self, conditions: &[&Term], query: &Term, same_calls: bool) -> Option<String> {
+        let question = format!("{same_calls} {}", question_text(conditions, query));
+        if let Some(known) = self.examples.get(&question) {
+            return known.clone();
         }
-        if let Some(known) = self.answers.get(&question) {
-            return *known;
+        if !self.asked.spend() {
+            return None;
         }
-        if self.left == 0 {
-            return Verdict::Open;
-        }
-        self.left -= 1;
-        let conditions: Vec<Term> = conditions.iter().map(|term| Term::clone(term)).collect();
-        let answer = decide(&conditions, query, Options::default());
-        self.answers.insert(question, answer);
-        answer
+        let options = Options {
+            same_calls,
+            non_zero_divisors: true,
+            ..Options::default()
+        };
+        let found = match counterexample(&owned(conditions), query, options) {
+            Counterexample::Found(values) => Some(values),
+            Counterexample::Impossible | Counterexample::Unsettled => None,
+        };
+        self.examples.insert(question, found.clone());
+        found
     }
 
     pub fn solve(&mut self, conditions: &[&Term], query: &Term) -> Verdict {
-        match quick_verdict(conditions, query) {
-            Quick::Settled(verdict) => verdict,
-            Quick::NeedsValues => self.decided(conditions, query),
-        }
+        self.asked.solve(conditions, query)
     }
 
     /// Why the query has the verdict: a known bound, or the latest fact that decides it alone.

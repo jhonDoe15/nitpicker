@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decidedConditionFindings } from './decided-conditions.mts';
+import { decidedConditionFindings } from './test-support/condition-findings.mts';
 import {
   binary,
   block,
@@ -11,8 +11,8 @@ import {
   node,
   NONE,
   num,
-} from '../decided/test-support/flow-nodes.mts';
-import type { FlowNode } from '../decided/typed/decided-types.mts';
+} from './test-support/flow-nodes.mts';
+import type { FlowNode } from './typed/decided-types.mts';
 import { decidedIn } from './test-support/decided-in.mts';
 
 const x = local('x');

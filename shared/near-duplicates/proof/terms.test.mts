@@ -11,8 +11,6 @@ const CONTEXT: TermContext = {
   locals: new Map<string, Term>(),
   parameters: new Map([['p', term('name', '$p0')]]),
   strictEquality: false,
-  looseBooleans: false,
-  exactIntegers: false,
 };
 
 function literal(literalKind: string, value: string): TreeNode {
@@ -92,13 +90,14 @@ describe('logicTerm names and calls', () => {
 });
 
 describe('logicTerm operators', () => {
-  it('computes exact integer arithmetic in place and names other integer arithmetic', () => {
-    const size: TreeNode = { ...FREE, model: 'size' };
-    const sum = binary('+', [size, number('1')]);
-    const read = logicTerm(sum, { ...CONTEXT, exactIntegers: false });
+  it('names integer arithmetic', () => {
+    const context = {
+      ...CONTEXT,
+      parameters: new Map([['p', { ...term('name', '$p0'), integer: true as const }]]),
+    };
+    const read = logicTerm(binary('+', [BOUND, number('1')]), context);
 
-    expect([read?.kind, read?.value, read?.integer]).toEqual(['name', '#value free:a + 1', true]);
-    expect(printed(sum, { exactIntegers: true })).toBe(`(binary:"+" ${A} literal:"1")`);
+    expect([read?.kind, read?.value, read?.integer]).toEqual(['name', '#value $p0 + 1', true]);
   });
 
   it('compares a character literal by its code point', () => {
@@ -122,19 +121,8 @@ describe('logicTerm operators', () => {
     expect(printed(binary(operator, [FREE, BOUND]), { strictEquality: true })).toBe(expected);
   });
 
-  it('refuses a loose comparison with a boolean where booleans are loose', () => {
-    const compared = binary('==', [FREE, literal('boolean', 'true')]);
-
-    expect(printed(compared, { looseBooleans: true })).toBeUndefined();
-    expect(printed(compared)).toBe(`(binary:"==" ${A} literal:"true")`);
-  });
-
   it('refuses an operator with a single operand', () => {
     expect(printed(binary('+', [FREE]))).toBeUndefined();
-  });
-
-  it('keeps the operator of an operation on fixed-width integers', () => {
-    expect(printed(binary('+', [FREE, BOUND], { bits: 32 }))).toBe(`(binary:"+" ${A} ${P})`);
   });
 
   it('gives an identity test one name whichever way round it is written', () => {
@@ -149,29 +137,11 @@ describe('logicTerm operators', () => {
     ]);
   });
 
-  it('keeps the order of an opaque ordering', () => {
-    const opaque = { isOpaque: () => true };
-
-    expect(printed(binary('<', [FREE, BOUND]), opaque)).toBe('name:"#opaque < free:a $p0"');
-  });
-
   it.each([
     ['!', `(unary:"!" ${A})`],
     ['~', undefined],
   ])('reads the unary %s', (operator, expected) => {
     expect(printed(make('unary', [FREE], { value: operator }))).toBe(expected);
-  });
-
-  it('keeps a fixed-width unary operator', () => {
-    const complement = make('unary', [FREE], { value: '~', bits: 32 });
-
-    expect(printed(complement)).toBe(`(unary:"~" ${A})`);
-  });
-
-  it('casts the value a cast call wraps', () => {
-    const cast = make('call', [memberOf(FREE, 'of'), BOUND], { operation: 'cast', value: 'byte' });
-
-    expect(printed(cast)).toBe(`(cast:"byte" ${A})`);
   });
 
   it('wraps an unstable value in a call', () => {

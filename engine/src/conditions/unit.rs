@@ -15,7 +15,7 @@ pub enum Language {
     Kotlin,
     Python,
     Go,
-    /// Rust, whose trees need no reading of their own.
+    /// Rust, TypeScript and JavaScript, whose trees need no reading of their own.
     Other,
 }
 
@@ -42,6 +42,31 @@ pub struct Imports {
     pub classes: Vec<String>,
 }
 
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum Rule {
+    DecidedCondition,
+    IntegerSlip,
+    ResultSlip,
+    ShorterCondition,
+}
+
+impl Rule {
+    /// Whether the rule looks at what the values of a unit can be, not only at how it is written.
+    pub fn reads_values(self) -> bool {
+        matches!(self, Rule::DecidedCondition | Rule::IntegerSlip)
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Rule::DecidedCondition => "decided-condition",
+            Rule::IntegerSlip => "integer-slip",
+            Rule::ResultSlip => "result-slip",
+            Rule::ShorterCondition => "shorter-condition",
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct Header {
     file: String,
@@ -49,9 +74,8 @@ struct Header {
     #[serde(rename = "final", default)]
     is_final: bool,
     imports: Option<Imports>,
-    /// The rules that have an exception for the file.
-    #[serde(default)]
-    excepted: Vec<String>,
+    /// The rules that check the unit; an exception turns one off for a file.
+    rules: Vec<Rule>,
 }
 
 pub struct Unit {
@@ -59,7 +83,7 @@ pub struct Unit {
     pub name: String,
     pub is_final: bool,
     pub imports: Option<Imports>,
-    pub excepted: Vec<String>,
+    pub rules: Vec<Rule>,
     pub language: Language,
     pub tree: Tree,
 }
@@ -78,7 +102,7 @@ pub fn read(header: &str, tree: &str) -> Result<Unit, serde_json::Error> {
         name: header.name,
         is_final: header.is_final,
         imports: header.imports,
-        excepted: header.excepted,
+        rules: header.rules,
         tree: from_raw(raw),
     })
 }

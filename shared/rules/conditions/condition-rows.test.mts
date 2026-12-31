@@ -1,7 +1,9 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { exceptionHint } from '../exceptions.mts';
+import { troubleshootingSentence } from '../../messages/troubleshooting.mts';
 import { engineFailureFindings } from '../../engine/notices/engine-notices.mts';
 import { collectEngineNotices } from '../../engine/notices/notice-scope.mts';
 import {
@@ -15,9 +17,12 @@ import {
   node,
   NONE,
   num,
-} from '../decided/test-support/flow-nodes.mts';
-import type { DecidedUnit, RuleContext } from '../decided/typed/decided-types.mts';
-import { decidedConditionFindings } from './decided-conditions.mts';
+} from './test-support/flow-nodes.mts';
+import type { DecidedUnit, RuleContext } from './typed/decided-types.mts';
+import { sharedFactFindings } from '../facts/evaluate.mts';
+import { CONDITION_RULES, conditionAnswer } from './condition-rows.mts';
+import { typedFunction, unitOf } from './test-support/decided-in.mts';
+import { decidedConditionFindings } from './test-support/condition-findings.mts';
 
 const CONTEXT: RuleContext = { analyzerName: 'structure', isExcepted: () => false };
 const count = local('count');
@@ -70,9 +75,13 @@ describe('the decided conditions the engine finds', () => {
   it('come from a boolean conversion that an earlier guard settles', () => {
     const flag = local('flag');
     const converted = node('declare', { start: 3 }, NONE, local('y'), call(free('bool'), flag));
-    const guarded = functionOf(node('if', { start: 2 }, flag, block(converted), NONE));
+    const guarded = functionOf(
+      node('if', { start: 2 }, { ...flag, start: 2 }, block(converted), NONE),
+    );
     const [finding] = decidedConditionFindings([unitAt('app/rules.py', guarded)], CONTEXT);
-    expect(finding?.message).toContain('Write the constant (`true` or `false`)');
+    expect(finding?.message).toBe(
+      `\`bool(flag)\` is always true here: it is inside the \`if (flag)\` on line 2. Write the constant (\`true\` or \`false\`), or fix the test that was meant. ${exceptionHint('decided-condition', 'app/rules.py')}`,
+    );
   });
 
   it('leave out an excepted file', () => {
@@ -82,6 +91,42 @@ describe('the decided conditions the engine finds', () => {
       isExcepted: (_, file) => file === 'src/A.java',
     });
     expect(findings.map(({ path: file }) => file)).toEqual(['src/B.java', 'src/B.java']);
+  });
+});
+
+describe('the rules that one run of the engine checks', () => {
+  const a = local('a');
+  const later = check({ ...binary('>', a, num('7')), start: 3 }, 3);
+  const differs = node('return', { start: 4 }, binary('>', binary('-', a, local('b')), num('0')));
+  const tree = typedFunction(
+    { a: 'int', b: 'int' },
+    check(binary('>', a, num('5')), 2),
+    later,
+    differs,
+  );
+  const units = [unitOf(tree)];
+
+  it('each have their own exceptions', () => {
+    const found = (excepted: string) => {
+      const isExcepted = (rule: string) => rule === excepted;
+      const { decided, slips } = conditionAnswer(units, { rules: CONDITION_RULES, isExcepted });
+      return [decided.length, slips.length];
+    };
+    expect([found('none'), found('integer-slip'), found('decided-condition')]).toEqual([
+      [1, 1],
+      [1, 0],
+      [0, 1],
+    ]);
+  });
+
+  it.skipIf(process.platform === 'win32')('start the engine once for a list of facts', () => {
+    const starts = path.join(folder, 'starts');
+    engineRunning(`echo start >> '${starts}'; : > "$5"`);
+    const placed = units.map((unit) => ({ ...unit, start: 1, end: 4, tokens: 20 }));
+    const facts = { nearDuplicateUnits: placed };
+    const options = { language: 'java', analyzerName: 'structure', rules: CONDITION_RULES };
+    expect(sharedFactFindings(facts, options)).toEqual([]);
+    expect(readFileSync(starts, 'utf8')).toBe('start\n');
   });
 });
 
@@ -132,7 +177,8 @@ describe.skipIf(process.platform === 'win32')(
 
     it('keep the findings of the other units when it crashes on one', () => {
       const crash = '{"rule":"decided-condition","unit":1,"crash":"out of range"}';
-      engineRunning(`printf '%s\\n' '${row}' '${crash}' > "$5"`);
+      const other = '{"rule":"integer-slip","unit":0,"crash":"no answer"}';
+      engineRunning(`printf '%s\\n' '${row}' '${other}' '${crash}' > "$5"`);
       const findings = decidedConditionFindings(
         [unitAt('src/A.java'), unitAt('src/B.java')],
         CONTEXT,
@@ -141,7 +187,9 @@ describe.skipIf(process.platform === 'win32')(
         ['decided-condition', 'src/A.java'],
         ['rule-crashed', 'src/B.java'],
       ]);
-      expect(findings[1]?.message).toContain('crashed on `f()` (out of range)');
+      expect(findings[1]?.message).toBe(
+        `\`decided-condition\` crashed on \`f()\` (out of range), so it did not check that code. The other checks still ran. This is a bug in nitpicker, not in your code: please report it. Until it is fixed, an exception for \`decided-condition\` on the file stops this error. ${String(troubleshootingSentence('a-rule-crashes'))}`,
+      );
     });
   },
 );

@@ -1,4 +1,4 @@
-//! `shared/logic/propositional.mts`: decide by trying every row of a truth table, before any number is looked at.
+//! Decides by trying every row of a truth table, before any number is looked at.
 use super::Verdict;
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
 use crate::typescript::rules::logic_terms::{Term, key};
