@@ -63,3 +63,5 @@ export function reactorKit(): {
 
   return { reactor, soloModule, removeReactors };
 }
+
+export const plain = { parallelPlugins: true, links: { artifacts: [], paths: [] } };

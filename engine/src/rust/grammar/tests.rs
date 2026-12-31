@@ -38,6 +38,16 @@ fn valid_rust_the_grammar_rejects_is_read() {
         "fn a() { let x = char::<_, E>('#')(i); }",
         "fn a() { let x = str![[r#\"b \" \"#]]; }",
         "fn a() -> impl A + for<'a> B<'a> {}",
+        "fn a(x: Box<dyn 'static + Send + Fn()>) {}",
+        "fn a<'a>(x: &'a (dyn 'a + Send)) -> impl 'a + Send {}",
+        "fn a(x: Box<dyn 'a + 'b + Send>) {}",
+        "struct A where T: B;",
+        "pub struct A<T: C> where T: Fn(u8) -> [u8; 2];",
+        "fn a() { let x = (b, #[expect(unused)] a.b()); }",
+        "fn a() { f((b, #[allow(unused)] #[cfg(x)] c)); }",
+        "fn a() { let x = &mut (b, #[cfg(x)] c); #[allow(y)] (b, #[cfg(x)] c); }",
+        "fn a() { let f = |#[allow(unused)] #[cfg(x)] y: u8| y; }",
+        "fn a() { let f = move |b: &Vec<u8>, #[cfg(x)] y: u8| y; }",
         "fn a(x: &(dyn A + for<'a, 'b> Fn(&'a P, &'b P) -> P)) {}",
         "fn a(#[files(\"x\")] #[case] p: P, #[case] #[b] q: Q) {}",
         "unsafe extern \"C\" { safe fn a(); pub safe static B: u8; unsafe static C: u8; }",
@@ -77,7 +87,7 @@ fn the_text_and_the_places_stay_those_of_the_file() {
 #[test]
 fn what_the_grammar_reads_is_kept_beside_what_it_rejects() {
     let rejected = "fn r() { char::<E>(1); }\n";
-    let kept = "#[derive(A)] struct S { #[b] x: u8 }\n#[c] fn f(#[d] p: P, #[e] q: Q) {\n    if v { #[f] g(); } if w {}\n    match m { #[g] S { x } => {} }\n    h(S { #[h] x, #[i] y: 1 });\n    E { #[j] x: 1 } == e;\n}\n";
+    let kept = "#[derive(A)] struct S { #[b] x: u8 }\n#[c] fn f(#[d] p: P, #[e] q: Q) {\n    if v { #[f] g(); } if w {}\n    match m { #[g] S { x } => {} }\n    h(S { #[h] x, #[i] y: 1 });\n    E { #[j] x: 1 } == e;\n}\nfn t() { u((#[k] a, b), #[l] c); }\nstruct T(u8, #[m] u8);\n";
     let source = format!("{kept}{rejected}");
     let names: Vec<&str> = texts(&source, "attribute_item");
     assert_eq!(
@@ -92,7 +102,10 @@ fn what_the_grammar_reads_is_kept_beside_what_it_rejects() {
             "#[g]",
             "#[h]",
             "#[i]",
-            "#[j]"
+            "#[j]",
+            "#[k]",
+            "#[l]",
+            "#[m]"
         ]
     );
     let first = "fn a(#[files(\"x\")] #[case] p: P) {}";
