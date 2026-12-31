@@ -12,7 +12,6 @@ import {
 } from '../../../../shared/messages/troubleshooting.mts';
 import { incompatiblePackageMessage } from './compatibility/incompatible-package.mts';
 import { PROJECT_LAYER_VARIABLE } from './project-layer.mts';
-import type { TakeBeside } from '../eslint/carried/standards/beside-lint.mts';
 import type { TestEnvironments } from '../eslint/typed/engine.mts';
 import { type LintEngineOptions, projectLayerValue } from './typed/tools.mts';
 import { readHeadPolicy } from '../../preset/head-policy.mts';
@@ -46,7 +45,6 @@ export type LintEngineRun = {
   readonly trace?: Trace | undefined;
   readonly onFirstReports?: FirstReportsListener | undefined;
   readonly plan?: StartedPlan | undefined;
-  readonly takeBeside?: TakeBeside | undefined;
 };
 
 type EslintInvocation = {
@@ -86,7 +84,6 @@ export async function runLintEngine({
   trace,
   onFirstReports,
   plan,
-  takeBeside,
 }: LintEngineRun): Promise<LintEngineResult> {
   const invocation = eslintInvocation({
     options,
@@ -111,7 +108,7 @@ export async function runLintEngine({
   if (usesEslint()) {
     return { results: await lintWithEslint(lint), crashes: invocation.crashes };
   }
-  const linted = await lintWithOxlint({ ...lint, onFirstReports, plan, takeBeside });
+  const linted = await lintWithOxlint({ ...lint, onFirstReports, plan });
   return { results: withRejectionsTraced(linted, trace), crashes: invocation.crashes };
 }
 

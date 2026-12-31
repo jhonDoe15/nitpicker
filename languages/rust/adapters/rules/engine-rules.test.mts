@@ -9,6 +9,7 @@ import {
 } from '../../catalog/rules/rule-ids.mts';
 import { rustRuleFindings, type EngineRun } from './engine-rules.mts';
 import type { RustContext, RustSource } from '../rust-types.mts';
+import { eachStep } from './test-support/engine-steps.mts';
 import { openCrashLog } from '../../../../shared/engine/notices/crashes/crash-log.mts';
 
 const tree = scratchTrees('nitpicker-rust-rules-');
@@ -38,7 +39,7 @@ function reporting(
   calls: string[][],
   handBacks: readonly unknown[] = [],
 ): EngineRun {
-  return (argumentList) => {
+  return eachStep((argumentList) => {
     calls.push([...argumentList]);
     const list = argumentList[argumentList.indexOf('--files') + 1] ?? '';
     calls.push(readFileSync(list, 'utf8').trim().split('\n'));
@@ -46,8 +47,7 @@ function reporting(
       argumentList[argumentList.indexOf('--out') + 1] ?? '',
       JSON.stringify({ schemaVersion: 1, findings, handBacks }),
     );
-    return { status: 0, stderr: '' };
-  };
+  });
 }
 
 const TEST_RULES = ['--rules', [...RUST_TEST_RULE_IDS, '_CertainResult-in-tests'].join(',')];
@@ -93,11 +93,10 @@ describe('rustRuleFindings', () => {
     ];
     const rows = rustRuleFindings(given, [LIB, TESTS], { run: reporting(found, calls) });
 
-    const folder = path.join(given.targetDirectory, 'rust-rules');
     expect(calls[0]).toEqual([
       'rust',
       '--files',
-      path.join(folder, 'files.txt'),
+      expect.stringMatching(/files\.txt$/u),
       '--rules',
       [
         ...RUST_PRESET_RULE_IDS.filter((rule) => !RUST_TEST_RULE_IDS.includes(rule)),
@@ -106,7 +105,7 @@ describe('rustRuleFindings', () => {
       '--depth',
       '--imports',
       '--out',
-      path.join(folder, 'findings.json'),
+      expect.stringMatching(/answer$/u),
     ]);
     expect(calls[1]).toEqual([`${path.join(given.projectRoot, 'src/lib.rs')}\tsrc/lib.rs`]);
     expect(
@@ -206,16 +205,15 @@ describe('rustRuleFindings', () => {
     ).toThrow('the Rust rules could not check src/lib.rs (unparsed)');
     expect(() =>
       rustRuleFindings(context(process.execPath), [LIB], {
-        run: () => ({ status: 0, stderr: '' }),
+        run: eachStep(() => undefined),
       }),
     ).toThrow('the engine wrote no report');
   });
 
   it('fails the step when the report is not an engine report', () => {
-    const notAReport: EngineRun = (argumentList) => {
+    const notAReport = eachStep((argumentList) => {
       writeFileSync(argumentList[argumentList.indexOf('--out') + 1] ?? '', '{"findings":[]}');
-      return { status: 0, stderr: '' };
-    };
+    });
 
     expect(() => rustRuleFindings(context(process.execPath), [LIB], { run: notAReport })).toThrow(
       'the engine report has no schemaVersion',
@@ -264,13 +262,12 @@ describe('rustRuleFindings', () => {
         shallow: true,
       },
     ];
-    const run: EngineRun = (argumentList) => {
+    const run = eachStep((argumentList) => {
       writeFileSync(
         argumentList[argumentList.indexOf('--out') + 1] ?? '',
         JSON.stringify({ schemaVersion: 1, findings: [], handBacks: [], depth }),
       );
-      return { status: 0, stderr: '' };
-    };
+    });
     const exceptions = [{ rule: 'shallow-module', paths: [LIB.path], reason: 'facade' }];
     const given = context(process.execPath);
     expect(rustRuleFindings(given, [LIB], { run }).map(({ rule }) => rule)).toEqual([

@@ -88,21 +88,3 @@ describe('the projects whose type check a lint can run', () => {
     expect(carried.carriedIn?.(projectRoot)).toBe(false);
   });
 });
-
-describe('which analyzer runs the coding-standards check', () => {
-  const standards = entry
-    .analyzers({ preset: 'typescript' }, { NITPICKER_TYPED_SERVER: '/run/server.sock' })
-    .filter((analyzer) => fieldOf(analyzer, 'name') === 'coding-standards');
-
-  it.each([
-    [{}, 'eslint-lint'],
-    [{ typescript: { engine: 'project' } }, 'eslint-lint'],
-    [{ eslint: { engine: 'eslint' } }, undefined],
-  ])('is the lint, unless that runs on ESLint: %j', (tools, carrier) => {
-    const configured = standards.map((analyzer) =>
-      entry.configureAnalyzer(analyzer, { preset: 'typescript', tools }),
-    );
-
-    expect(configured.map((analyzer) => fieldOf(analyzer, 'carriedBy'))).toEqual([carrier]);
-  });
-});

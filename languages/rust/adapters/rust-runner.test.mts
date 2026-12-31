@@ -1,4 +1,5 @@
 import { chmodSync, writeFileSync } from 'node:fs';
+import { fakeEngineScript } from './test-support/fake-engine.mts';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { temporaryRootMaker, writeFiles } from '../../../core/test-support/temporary-roots.mts';
@@ -442,13 +443,9 @@ describe('the Rust rules and parts', () => {
     const engine = path.join(root, 'engine');
     writeFileSync(
       engine,
-      [
-        `#!${process.execPath}`,
-        "const { writeFileSync } = require('node:fs');",
-        "const out = process.argv[process.argv.indexOf('--out') + 1];",
-        "writeFileSync(out, process.argv[2] === 'rust-structure' ? '{\"functions\":[{}]}' : '{}');",
-        '',
-      ].join('\n'),
+      fakeEngineScript(
+        "writeFileSync(out, args[0] === 'rust-structure' ? '{\"functions\":[{}]}' : '{}');",
+      ),
     );
     chmodSync(engine, 0o755);
     const cargo = fakeCargo(root, { metadata: result(metadataJson(root)) });
