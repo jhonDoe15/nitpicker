@@ -7,11 +7,11 @@ import { evaluateDuplicates } from '../../../shared/rules/duplicates.mts';
 import { projectFile } from '../../../shared/ingest/report-records.mts';
 import {
   byFile,
-  readCpdXml,
   type CpdDuplication,
   type CpdRange as Side,
   type CpdXml,
 } from './cpd/xml/cpd-xml.mts';
+import { parsedCpdReport } from './cpd/xml/parsed-report.mts';
 import type { DuplicateClone } from '../../../core/tooling/jscpd/duplicate-scan.mts';
 import { fieldOf, numberOr, textOf } from '../../../shared/values/readers.mts';
 import { javaCloneNoise } from './clones/java-clones.mts';
@@ -178,9 +178,11 @@ function cloneList(
 function readCpdRanges(reportRoot: string, projectRoot: string): CoveredRanges[] {
   const read = readCpdReport(reportRoot);
   return read.kind === 'report'
-    ? readCpdXml(read.xml, fileNamer(projectRoot)).duplications.flatMap(({ ranges }) =>
-        pairsOf(ranges),
-      )
+    ? parsedCpdReport(
+        { reportRoot, xml: read.xml },
+        projectRoot,
+        fileNamer(projectRoot),
+      ).duplications.flatMap(({ ranges }) => pairsOf(ranges))
     : [];
 }
 
@@ -227,7 +229,11 @@ export function readCpdFindings(
   if (read.kind === 'failed') {
     return [cpdNotRun(read.reason, [...(sourceRoots ?? []), ...testRoots], module)];
   }
-  const report = readCpdXml(read.xml, fileNamer(projectRoot));
+  const report = parsedCpdReport(
+    { reportRoot, xml: read.xml },
+    projectRoot,
+    fileNamer(projectRoot),
+  );
   const clones = cloneList(report, projectRoot, isGenerated);
   function inTests(file: string): boolean {
     return testRoots.some((root) => liesUnderRoot(root, file));
