@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readCpdXml } from './xml/cpd-xml.mts';
-import { coveredByCpd, cpdClones, readCpdFindings } from '../cpd-duplicates.mts';
+import { coveredByCpd, cpdClones, cpdParser, readCpdFindings } from '../cpd-duplicates.mts';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -73,6 +73,18 @@ describe('a CPD report', () => {
     });
 
     expect([covered(clone(17)), covered(clone(18))]).toEqual([true, false]);
+  });
+
+  it('shares one parse between the findings and the jscpd check of a run', () => {
+    const { root, reportRoot } = project(duplication(2, 2));
+    const parse = cpdParser();
+    readCpdFindings(reportRoot, { projectRoot: root, testRoots: [], parse });
+    const report = path.join(reportRoot, 'cpd.xml');
+    writeFileSync(report, '<pmd-cpd/>'.padEnd(readFileSync(report, 'utf8').length));
+    const clone = { first: { file: 'A.java', line: 17 }, second: { file: 'B.java', line: 17 } };
+
+    expect(coveredByCpd([{ reportRoot }], root, parse)(clone)).toBe(true);
+    expect(coveredByCpd([{ reportRoot }], root)(clone)).toBe(false);
   });
 
   it('names a failed run even when the caller has no main source roots', () => {
