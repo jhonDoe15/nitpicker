@@ -156,3 +156,45 @@ export class S {
     });
   }
 }
+=== a_transaction_given_a_callback_that_is_passed_in
+import { DataSource } from 'typeorm';
+const dataSource = new DataSource({ type: 'postgres' });
+export const run = async (callback, level) => {
+  const result = level
+    ? await dataSource.transaction(level, callback)
+    : await dataSource.transaction(callback);
+  return result;
+};
+=== knex_migration_with_a_typed_parameter
+import { Knex } from 'knex';
+export async function up(knex: Knex) {
+  await knex.transaction(async (trx) => {
+    await trx('b').insert({});
+    await knex('a').select('*');
+  });
+}
+=== another_database_in_a_field_of_the_same_type
+import knex, { Knex } from 'knex';
+export class Copy {
+  private source: Knex;
+  private target: Knex;
+  constructor(config) {
+    this.source = knex(config.source);
+    this.target = knex(config.target);
+  }
+  async run() {
+    await this.target.transaction(async (trx) => {
+      await this.source('a').count('*');
+    });
+  }
+}
+=== a_schema_change_in_a_sequelize_migration
+export const up = async (queryInterface) => {
+  const transaction = await queryInterface.sequelize.transaction();
+  try {
+    await queryInterface.sequelize.query(`ALTER TYPE ${schema}.status ADD VALUE 'failed'`);
+    await transaction.commit();
+  } catch (error) {
+    await transaction.rollback();
+  }
+};

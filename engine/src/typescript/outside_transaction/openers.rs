@@ -114,7 +114,10 @@ pub fn outer_client<'a>(world: &mut World<'_, 'a>, object: Thing<'a>, method: &s
     let library = match method {
         "$transaction" => Some(Library::Prisma),
         "transactional" => Some(Library::Mikro),
-        _ => found.library,
+        _ => found.library.or_else(|| {
+            let sequelize = found.id.to_ascii_lowercase().ends_with("sequelize");
+            sequelize.then_some(Library::Sequelize)
+        }),
     };
     let mut client = (*found).clone();
     client.library = library;
@@ -146,7 +149,8 @@ fn migration(text: &str, client: &Client) -> bool {
         "const down",
     ];
     let migrates = names.iter().any(|name| text.contains(name));
-    client.library == Some(Library::Knex) && client.id.starts_with("param:") && migrates
+    let given = client.id.starts_with("param:") || client.id.starts_with("type:");
+    client.library == Some(Library::Knex) && given && migrates
 }
 
 pub fn check<'a>(world: &mut World<'_, 'a>, module: usize, file: &str, findings: &mut Findings) {
@@ -171,7 +175,8 @@ pub fn check<'a>(world: &mut World<'_, 'a>, module: usize, file: &str, findings:
         let transaction = match found.callback {
             Callback::Given(given) => callback(world, module, given, client.clone()).or_else(|| {
                 let unmanaged = found.method == "transaction" && named(given);
-                unmanaged.then(|| by_hand(world, module, call, &found, client))?
+                let opened = unmanaged.then(|| by_hand(world, module, call, &found, client))??;
+                committed(world.module(module).text, &opened).then_some(opened)
             }),
             Callback::ByHand => by_hand(world, module, call, &found, client),
         };
@@ -189,6 +194,13 @@ fn with_library(client: Rc<Client>, body: &str, handle: Option<&str>) -> Option<
     let mut known = (*client).clone();
     known.library = Some(inferred(body, handle?)?);
     Some(Rc::new(known))
+}
+
+fn committed(text: &str, opened: &Transaction) -> bool {
+    let handle = opened.handle.as_deref().unwrap_or_default();
+    [".commit(", ".rollback("]
+        .iter()
+        .any(|end| text.contains(&format!("{handle}{end}")))
 }
 
 fn callback<'a>(

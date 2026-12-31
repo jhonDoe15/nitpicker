@@ -1,4 +1,4 @@
-use oxc_ast::ast::Expression;
+use oxc_ast::ast::{Argument, Expression};
 use oxc_span::GetSpan;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -45,7 +45,21 @@ pub fn survives_rollback(table: &str) -> bool {
     words(table).iter().any(|word| KEPT.contains(&word.as_str()))
 }
 
+fn unwrapped<'a>(given: &'a Expression<'a>) -> &'a Expression<'a> {
+    let Expression::CallExpression(call) = given.get_inner_expression() else {
+        return given;
+    };
+    let raw = call
+        .callee
+        .get_inner_expression()
+        .as_member_expression()
+        .is_some_and(|member| member.static_property_name().is_some_and(|name| name == "raw"));
+    let inner = call.arguments.first().and_then(Argument::as_expression);
+    inner.filter(|_| raw).unwrap_or(given)
+}
+
 pub fn sql_of(given: &Expression, text: &str) -> String {
+    let given = unwrapped(given);
     let span = given.span();
     let written = &text[span.start as usize..span.end as usize];
     let written = written.strip_prefix("sql").unwrap_or(written);

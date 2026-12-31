@@ -128,3 +128,9 @@ export const run = async (client) => {
   await «sequelize.query('UPDATE users SET a = 1');
   await t.commit();
 };
+=== a_read_on_a_sequelize_that_comes_in_as_a_parameter
+export const up = async (queryInterface) => {
+  const transaction = await queryInterface.sequelize.transaction();
+  await «queryInterface.sequelize.query('SELECT id FROM candidates');
+  await transaction.commit();
+};

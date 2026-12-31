@@ -97,12 +97,37 @@ impl<'a> World<'_, 'a> {
         Thing::Unknown(format!("static.{name}"))
     }
 
+    fn constructed(
+        &mut self,
+        module: usize,
+        class: &'a Class<'a>,
+        name: &str,
+        env: &Env<'a>,
+        depth: usize,
+    ) -> Option<Thing<'a>> {
+        let constructor = class.body.body.iter().find_map(|element| match element {
+            ClassElement::MethodDefinition(method) if method.kind.is_constructor() => Some(&method.value),
+            _ => None,
+        })?;
+        let found = self.assigned(module, constructor, name, env, depth)?;
+        let made = self
+            .client_of(&found)
+            .is_some_and(|client| client.id.starts_with("site:"));
+        made.then_some(found)
+    }
+
     fn field(&mut self, module: usize, class: &'a Class<'a>, name: &str, env: &Env<'a>, depth: usize) -> Thing<'a> {
         let lineage = self.lineage(module, class);
         for &(at, current) in &lineage.chain {
             for element in &current.body.body {
                 match element {
                     ClassElement::PropertyDefinition(property) if key_name(&property.key) == Some(name) => {
+                        if property.value.is_none()
+                            && property.decorators.is_empty()
+                            && let Some(made) = self.constructed(at, current, name, env, depth)
+                        {
+                            return made;
+                        }
                         let annotation = property.type_annotation.as_deref().map(|found| &found.type_annotation);
                         if let Some(found) = self.annotated(at, &property.decorators, annotation, depth) {
                             return found;
