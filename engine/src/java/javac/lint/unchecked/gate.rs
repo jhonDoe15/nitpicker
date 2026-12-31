@@ -3,12 +3,15 @@
 //! signature holds a raw type, or an override of a generic method by one that is not. The gate looks at every place
 //! of the file that can bring one in and hands the file back to javac at the first it finds, or at the first whose
 //! type the engine does not know.
+mod generic_overrides;
+
 use super::super::cast::captured;
 use super::Unchecked;
 use super::casts::inferred_result;
 use super::varargs::in_scope;
 use crate::engine::source::{named_children, parent};
 use crate::java::types::expr::unwrap;
+use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 pub fn check(unchecked: &Unchecked) {
@@ -83,13 +86,10 @@ fn inferred_local(unchecked: &Unchecked, written: Node) -> bool {
         return true;
     };
     let value_of = |holder: Node<'_>| {
-        holder
-            .child_by_field_name("value")
-            .map(unwrap)
-            .map(|value| {
-                let inferred = inferred_value(unchecked, value) && !unchecked.resolver.solved(value);
-                (inferred, unchecked.resolver.type_of(value))
-            })
+        holder.child_by_field_name("value").map(unwrap).map(|value| {
+            let inferred = inferred_value(unchecked, value) && !unchecked.resolver.solved(value);
+            (inferred, unchecked.resolver.type_of(value))
+        })
     };
     match declaration.kind() {
         "formal_parameter" => false,
@@ -228,14 +228,24 @@ fn generic_overrides<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<
         };
         let name = lint.file.text_of(node.child_by_field_name("name")?);
         let arity = parameter_count(node);
-        let generic = lint.index.methods(&owner, name).into_iter().any(|(info, method)| {
-            info.name != owner && method.parameters.len() == arity && !method.type_parameters.is_empty()
-        });
-        if generic {
+        if generic_overrides::declares(lint, &owner, name, arity) {
             return Some((node, "a method that overrides a generic method"));
         }
     }
     None
+}
+
+/// A type variable with one bound has the members of that bound. A name that two type variables around the use share
+/// stays a variable.
+pub(super) fn bounded(unchecked: &Unchecked, at: Node, owner: Type) -> Type {
+    let Type::Variable(name) = &owner else {
+        return owner;
+    };
+    let bounds = unchecked.resolver.upper_bounds(at, name);
+    match bounds.as_deref().filter(|_| unchecked.resolver.unambiguous(at, &owner)) {
+        Some([only]) => only.clone(),
+        _ => owner,
+    }
 }
 
 fn values<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &'static str)> {
