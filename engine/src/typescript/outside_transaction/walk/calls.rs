@@ -55,9 +55,7 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             self.settled(call, name == "catch");
             return true;
         }
-        let promise = matches!(&member.object, Expression::Identifier(id) if id.name == "Promise");
-        if promise && SETTLES.contains(&name) {
-            self.value(call.arguments.first().and_then(Argument::as_expression), true);
+        if self.settles_all(call, &member.object, name) {
             return true;
         }
         if !over_array(call, name) {
@@ -66,6 +64,15 @@ impl<'a> Walk<'_, '_, 'a, '_> {
         self.expression(&member.object, false);
         self.callbacks(call, runs);
         true
+    }
+
+    fn settles_all(&mut self, call: &'a CallExpression<'a>, object: &Expression, name: &str) -> bool {
+        let promise = matches!(object, Expression::Identifier(id) if id.name == "Promise");
+        let settles = promise && SETTLES.contains(&name);
+        if settles {
+            self.value(call.arguments.first().and_then(Argument::as_expression), true);
+        }
+        settles
     }
 
     fn settled(&mut self, call: &'a CallExpression<'a>, catches: bool) {
@@ -110,15 +117,15 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             Callback::ByHand => return false,
         };
         if self.joins(call, found, &client) {
-            callback.into_iter().for_each(|function| {
+            if let Some(function) = callback {
                 self.taint.parameter_of(function);
                 self.function(function, true);
-            });
+            }
         } else if matches!(self.sink, Sink::Collect(_)) {
-            callback.into_iter().for_each(|function| {
+            if let Some(function) = callback {
                 self.bind_first(function, Thing::Client(client.clone()));
                 self.function(function, true);
-            });
+            }
         } else if self.nests((&object, &client), runs) {
             let name = self.name_at(call.callee.span());
             let message = report::nested(&name, self.handle.as_deref());

@@ -1,4 +1,7 @@
-use super::lists::*;
+use super::lists::{
+    BUILDER_ENDS, DRIZZLE_STARTS, KNEX_OTHER, KNEX_WRITES, KYSELY_ENDS, KYSELY_STARTS, PRISMA_READS, PRISMA_WRITES,
+    SEQUELIZE_READS, SEQUELIZE_WRITES, TYPEORM_READS, TYPEORM_WRITES,
+};
 use super::{Query, tables};
 use crate::typescript::outside_transaction::chain::Link;
 use crate::typescript::outside_transaction::things::{self, Thing};
@@ -15,7 +18,7 @@ fn named(expression: Option<&Expression>) -> String {
 
 fn raw(text: &str, link: usize, call: &CallExpression) -> Option<Query> {
     let given = call.arguments.first().and_then(Argument::as_expression);
-    let sql = given.map(|given| tables::sql_of(given, text)).unwrap_or_default();
+    let sql = given.map_or_else(String::new, |given| tables::sql_of(given, text));
     let (writes, table) = tables::read_sql(&sql)?;
     Some(Query { writes, table, link })
 }
@@ -39,12 +42,11 @@ pub fn prisma(text: &str, links: &[Link]) -> Option<Query> {
         tables::read_sql(sql)?.1
     } else if method.starts_with('$') {
         let given = links[link].call.and_then(first_argument);
-        let sql = given.map(|given| tables::sql_of(given, text)).unwrap_or_default();
+        let sql = given.map_or_else(String::new, |given| tables::sql_of(given, text));
         tables::read_sql(&sql)?.1
     } else {
         link.checked_sub(1)
-            .map(|before| links[before].name.to_string())
-            .unwrap_or_default()
+            .map_or_else(String::new, |before| links[before].name.to_string())
     };
     Some(Query { writes, table, link })
 }
@@ -59,7 +61,7 @@ pub fn drizzle(text: &str, links: &[Link]) -> Option<Query> {
     let first = &links[start];
     if links.first().is_some_and(|link| link.name == "query") {
         let many = matches!(first.name, "findMany" | "findFirst");
-        let table = links.get(1).map(|link| link.name.to_string()).unwrap_or_default();
+        let table = links.get(1).map_or_else(String::new, |link| link.name.to_string());
         return many.then_some(Query {
             writes: false,
             table,

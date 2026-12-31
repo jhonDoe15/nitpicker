@@ -28,9 +28,10 @@ pub enum Fix<'f> {
 }
 
 fn harm(writes: bool) -> &'static str {
-    match writes {
-        true => "so its change stays when the transaction rolls back",
-        false => "so it can miss what the transaction writes",
+    if writes {
+        "so its change stays when the transaction rolls back"
+    } else {
+        "so it can miss what the transaction writes"
     }
 }
 
@@ -102,11 +103,12 @@ pub fn helper(found: &Helper, handle: Option<&str>) -> String {
         takes_options,
     } = *found;
     let around = around(handle);
-    let head = match writes {
-        true => format!(
+    let head = if writes {
+        format!(
             "`{name}` changes data outside {around} ({place}), so that change stays when the transaction rolls back."
-        ),
-        false => format!("`{name}` reads outside {around} ({place}), so it misses what the transaction has written."),
+        )
+    } else {
+        format!("`{name}` reads outside {around} ({place}), so it misses what the transaction has written.")
     };
     let what = if takes_options {
         "the transaction"

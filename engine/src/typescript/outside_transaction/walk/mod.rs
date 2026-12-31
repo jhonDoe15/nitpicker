@@ -82,7 +82,7 @@ fn ending(handle: &str) -> Option<Regex> {
     .ok()
 }
 
-impl<'w, 'p, 'a, 's> Walk<'w, 'p, 'a, 's> {
+impl<'w, 'p, 'a> Walk<'w, 'p, 'a, '_> {
     fn new(world: &'w mut World<'p, 'a>, shared: &'w mut Shared, scope: Scope<'a>) -> Self {
         Walk {
             world,

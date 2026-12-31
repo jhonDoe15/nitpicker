@@ -112,13 +112,14 @@ impl<'a> Walk<'_, '_, 'a, '_> {
         }
         let factory = matches!(name, "getRepository" | "createEntityManager" | "createQueryRunner");
         let unnamed = name.is_empty() && !database(thing);
-        if !unnamed && !(factory && database(thing)) {
+        if !(unnamed || factory && database(thing)) {
             return self.builder(thing, name);
         }
         let made = self.world.called(At::new(self.module, &self.env), call);
-        match unnamed && !database(&made) {
-            true => Step::Stop,
-            false => Step::Next(made),
+        if unnamed && !database(&made) {
+            Step::Stop
+        } else {
+            Step::Next(made)
         }
     }
 
@@ -128,9 +129,10 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             Thing::Client(client) => client.library == Some(Library::Knex),
             other => self.client.library == Some(Library::Knex) && self.is_outer_path(other),
         };
-        match builder && !database(thing) {
-            true => Step::Last(member),
-            false => Step::Stop,
+        if builder && !database(thing) {
+            Step::Last(member)
+        } else {
+            Step::Stop
         }
     }
 

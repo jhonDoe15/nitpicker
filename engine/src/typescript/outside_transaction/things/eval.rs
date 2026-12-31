@@ -85,7 +85,7 @@ impl<'a> World<'_, 'a> {
             return Thing::Unknown("chain".to_string());
         };
         let object = self.eval(at.deeper(), member.object());
-        let name = member.static_property_name().and_then(|name| name.as_str());
+        let name = member.static_property_name().and_then(oxc_str::JSStr::as_str);
         self.member(at.deeper(), object, private.or(name).unwrap_or("[]"))
     }
 

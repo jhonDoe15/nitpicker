@@ -49,9 +49,7 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             .call
             .and_then(|call| call.arguments.first())
             .and_then(|given| given.as_expression());
-        let sql = given
-            .map(|given| query::tables::sql_of(given, text))
-            .unwrap_or_default();
+        let sql = given.map_or_else(String::new, |given| query::tables::sql_of(given, text));
         query::tables::read_sql(&sql).is_some_and(|found| found.0)
     }
 

@@ -70,7 +70,7 @@ impl<'a> Chain<'a> {
         let Some(member) = found.expression.as_member_expression() else {
             return false;
         };
-        let name = member.static_property_name().and_then(|name| name.as_str());
+        let name = member.static_property_name().and_then(oxc_str::JSStr::as_str);
         self.link(name.unwrap_or("[]"), found.span.end, member.object())
     }
 
