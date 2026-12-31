@@ -121,7 +121,9 @@ describe('the Maven build in a quick run', () => {
     expect(() => runMavenPreset(root, { maven: 'mvn', spawn, policy })).toThrow(
       'stop after the build goals',
     );
-    expect(buildCalls.flat()).toContain('-Dmaven.test.skip=false');
+    expect(buildCalls.flat().filter((argument) => /^-Dmaven\.\w+\.skip=/u.test(argument))).toEqual([
+      '-Dmaven.test.skip=false',
+    ]);
   });
 
   it('runs only the ArchUnit test classes, without the JaCoCo agent', () => {
