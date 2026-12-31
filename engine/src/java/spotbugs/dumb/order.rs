@@ -37,7 +37,7 @@ fn emit<'t>(node: Node<'t>, listed: &HashSet<usize>, out: &mut Vec<Node<'t>>) {
 }
 
 /// The children of a node in the order javac writes their code.
-fn emitted(node: Node) -> Vec<Node> {
+pub(in crate::java::spotbugs) fn emitted(node: Node) -> Vec<Node> {
     let mut parts = children(node);
     match node.kind() {
         "for_statement" => {

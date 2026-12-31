@@ -38,6 +38,7 @@ import {
   handedBack,
   leftToSpotbugs,
   notChecked,
+  SPOTBUGS_ENGINE_LEFT_OUT,
   SPOTBUGS_ENGINE_SARIF,
   unavailableReason,
   withoutSpotbugsEngineReport,
@@ -211,6 +212,10 @@ function reported(
     writeFileSync(
       path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF),
       engineSarif(collect(), { patterns, contextRoots: contextRootsOf(plan) }),
+    );
+    writeFileSync(
+      path.join(plan.reportDir, SPOTBUGS_ENGINE_LEFT_OUT),
+      String(ON_ENGINE.length - patterns.length),
     );
     return true;
   } catch (error) {

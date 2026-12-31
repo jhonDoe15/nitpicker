@@ -5,7 +5,7 @@ pub mod source;
 pub mod stores;
 pub mod values;
 
-use super::super::Context;
+use super::super::{Context, puzzlers};
 use super::found::Findings;
 use std::collections::HashSet;
 use tree_sitter::Node;
@@ -22,7 +22,8 @@ pub const PATTERNS: &[&str] = &[
 ];
 
 /// The tests of a method that the tests before them left a nonnegative value, for the comparisons that check them
-/// against a constant of 0 or less (`values::conditions` follows the values).
+/// against a constant of 0 or less (`values::conditions` follows the values), and the remainders and `>>>` of such a
+/// value.
 pub fn narrowed(context: &Context, method: Node, nodes: &[Node]) -> HashSet<usize> {
     let against_zero = |node: &Node| {
         node.kind() == "binary_expression"
@@ -32,7 +33,8 @@ pub fn narrowed(context: &Context, method: Node, nodes: &[Node]) -> HashSet<usiz
                     .is_some_and(|constant| constant <= 0)
             })
     };
-    if !context.wants(&[compares::NONNEGATIVE]) || !nodes.iter().any(against_zero) {
+    let compared = context.wants(&[compares::NONNEGATIVE]) && nodes.iter().any(against_zero);
+    if !compared && !puzzlers::guarded(context, nodes) {
         return HashSet::new();
     }
     super::super::values::conditions::nonnegative_tests(context, method)

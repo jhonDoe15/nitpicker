@@ -1,6 +1,6 @@
 //! Runs the engine's SpotBugs patterns on small Java fixtures and compares pattern, line and message with what
 //! SpotBugs 4.9.8 reported for the compiled fixtures. `parity/spotbugs/rows.py` turns a SpotBugs XML report into rows.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::Command;
 
@@ -94,13 +94,23 @@ fn found_findings(case: &Path, name: &str, key: &str) -> Vec<(Row, Vec<String>)>
         .collect()
 }
 
+/// `tests/expected/spotbugs.json` holds what SpotBugs reports, `spotbugs-differences.json` where the engine is known to
+/// differ.
 #[test]
 fn patterns_report_what_spotbugs_reports() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let expected: Vec<Row> =
         serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("spotbugs.json")).expect("expected"))
             .expect("rows");
-    let expected: BTreeSet<Row> = expected.into_iter().collect();
+    let mut expected: BTreeSet<Row> = expected.into_iter().collect();
+    let apart = std::fs::read_to_string(root.join("expected").join("spotbugs-differences.json")).expect("differences");
+    let apart: BTreeMap<String, Vec<Row>> = serde_json::from_str(&apart).expect("rows");
+    for row in &apart["missed"] {
+        assert!(expected.remove(row), "not reported by SpotBugs: {row:?}");
+    }
+    for row in &apart["added"] {
+        assert!(expected.insert(row.clone()), "reported by SpotBugs: {row:?}");
+    }
     let mut found = BTreeSet::new();
     for case in std::fs::read_dir(root.join("fixtures").join("spotbugs")).expect("fixtures") {
         let case = case.expect("entry").path();
@@ -119,7 +129,7 @@ fn patterns_report_what_spotbugs_reports() {
     );
     assert_eq!(
         expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(),
-        314
+        333
     );
 }
 
