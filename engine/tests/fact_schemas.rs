@@ -56,6 +56,16 @@ fn java_review_request(folder: &Path) -> PathBuf {
     request
 }
 
+/// A request of `java-suppressions` for one silenced class.
+fn java_suppressions_request(folder: &Path) -> PathBuf {
+    let source = folder.join("Silenced.java");
+    std::fs::write(&source, "@SuppressWarnings(\"PMD\")\nclass Silenced {}\n").expect("java");
+    let file = serde_json::json!({ "path": path(&source), "display": "Silenced.java" });
+    let request = folder.join("suppressions.jsonl");
+    std::fs::write(&request, format!("{{\"suppressible\":[],\"accepted\":[]}}\n{file}\n")).expect("request");
+    request
+}
+
 /// A file list of the custom-rule TypeScript sources and one file no parser reads.
 fn typescript_list(folder: &Path) -> PathBuf {
     let sources = Path::new(ROOT).join("tests/fixtures/custom-rules/typescript/src");
@@ -103,6 +113,11 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
             "java-review",
             true,
             engine(&["java-review", "--in", path(&java_review_request(folder))]),
+        ),
+        (
+            "java-suppressions",
+            true,
+            engine(&["java-suppressions", "--in", path(&java_suppressions_request(folder))]),
         ),
         (
             "typescript-imports",
