@@ -495,7 +495,7 @@ gradle.ext.nitpickerAffected = [argument: nitpickerArgument('nitpicker.changedFi
     javaModules: javaModules, notAffected: [] as Set, reportBase: reportBase, relativeToRoot: relativeToRoot]
 apply(from: new File(initScriptDir, 'affected/affected-projects.gradle'))
 apply(from: new File(initScriptDir, 'state/untracked-tasks.gradle'))
-apply(from: new File(initScriptDir, 'state/quick-tests.gradle'))
+apply(from: new File(initScriptDir, 'state/build-logic-tests.gradle'))
 apply(from: new File(initScriptDir, 'state/project-scripts.gradle'))
 gradle.ext.nitpickerReviewPlan = [argument: nitpickerArgument('nitpicker.reviewPlan'), javaModules: javaModules]
 apply(from: new File(initScriptDir, 'review/review-plan.gradle'))
@@ -624,6 +624,8 @@ def writeRules = { String kind, File plan ->
 }
 def checkstyleConfigs = new java.util.concurrent.ConcurrentHashMap<String, File>()
 def toolCommandsFile = new File(initScriptDir, '../builds/tools/tool-commands.json').canonicalFile
+def engineFormatter = new groovy.json.JsonSlurper()
+    .parse(new File(initScriptDir, '../builds/format/engine-formatter.json').canonicalFile)
 def toolCommandsScript = ['tool-commands.mts', 'tool-commands.mjs']
     .collect { new File(initScriptDir, "../builds/tools/${it}").canonicalFile }
     .find { it.exists() }
@@ -1485,15 +1487,44 @@ allprojects {
                     classpath: configurations.nitpickerFormat.files*.absolutePath,
                     mainClass: formatterMain,
                     cwd      : projectDir.absolutePath,
-                    args     : ['--dry-run'] + ([aosp: ['--aosp'], palantir: ['--palantir']][javaStyle] ?: []) +
-                        javaFormatterFlags + files,
                 ]
+                def leading = ['--dry-run'] + ([aosp: ['--aosp'], palantir: ['--palantir']][javaStyle] ?: []) +
+                    javaFormatterFlags
+                def version = (javaFormatterVersion ?: pinned.googleJavaFormat).toString()
+                def enginePlan = new File(temporaryDir, 'java-format-engine-plan.json')
+                def engineAnswer = new File(temporaryDir, 'java-format-engine-answer.json')
+                def engineFormats = javaStyle in engineFormatter.styles && version in engineFormatter.versions
                 // The formatter runs on a Gradle worker, so the project's other tool tasks run meanwhile.
                 toolHost.inWorker(task) { ExecOperations exec ->
-                    def result = toolHost.javaExec(project, exec, job)
-                    new File(directory, 'format.txt').setText(result.stdout, 'UTF-8')
+                    def answer = [unformatted: [], left: files]
+                    if (engineFormats) {
+                        try {
+                            engineAnswer.delete()
+                            enginePlan.setText(groovy.json.JsonOutput.toJson([
+                                answer : engineAnswer.absolutePath,
+                                style  : javaStyle,
+                                version: version,
+                                flags  : javaFormatterFlags,
+                                java   : job.java,
+                                files  : files,
+                            ]), 'UTF-8')
+                            writeRules('java-format-engine', enginePlan)
+                            answer = new groovy.json.JsonSlurper().parse(engineAnswer, 'UTF-8')
+                        } catch (Exception error) {
+                            answer = [unformatted: [], left: files, reason: error.message]
+                        }
+                        if (answer.reason != null) {
+                            logger.warn('nitpicker: the engine did not check the Java format, ' +
+                                "google-java-format does: ${answer.reason}")
+                        }
+                    }
+                    def unformatted = answer.unformatted.collect { "${it}\n" }.join('')
+                    def result = answer.left.isEmpty()
+                        ? ([status: 0, stdout: '', stderr: ''])
+                        : toolHost.javaExec(project, exec, job + [args: leading + answer.left])
+                    new File(directory, 'format.txt').setText(unformatted + result.stdout, 'UTF-8')
                     def errors = new File(directory, 'format-errors.txt')
-                    checkFormatExit(errors, files as Set, result.status, result.stderr)
+                    checkFormatExit(errors, answer.left as Set, result.status, result.stderr)
                 }
             }
         }

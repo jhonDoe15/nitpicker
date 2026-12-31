@@ -125,11 +125,13 @@ fn result(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
     match use_of(unchecked, node, &kind) {
         Use::Fine => None,
         Use::Converted(at) => {
-            unchecked.lint.report(
-                super::casts::line_at(at),
-                super::UNCHECKED,
-                "unchecked conversion".to_string(),
-            );
+            for at in at {
+                unchecked.lint.report(
+                    super::casts::line_at(at),
+                    super::UNCHECKED,
+                    "unchecked conversion".to_string(),
+                );
+            }
             None
         }
         Use::Unsure(why) => Some(why),
