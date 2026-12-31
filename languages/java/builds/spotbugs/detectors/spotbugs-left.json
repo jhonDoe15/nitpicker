@@ -6,7 +6,6 @@
   "RedosAnnotationDetector",
   "GoogleApiKeyDetector",
   "KotlinHardcodedPasswordEqualsDetector",
-  "SpelViewDetector",
   "DeserializationGadgetDetector",
   "SslDisablerDetector",
   "SSRFDetector",

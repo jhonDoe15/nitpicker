@@ -3380,13 +3380,14 @@ same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not 
 same layer (fixtures `taint_log_forging`, `taint_more_sinks`, `taint_new_objects`, `taint_typed_values`,
 `taint_kept_objects`, `taint_static_fields`, `handled_pages` and `expressions`). The sinks are rows of `taint/injection-sinks.tsv`, measured by handing
 each public method of the libraries a tainted value at every position. `OGNL_INJECTION` and
-`SEAM_LOG_INJECTION` are among them. One detector stays in `spotbugs-left.json` for what the engine does not have yet:
-`SpelViewDetector`. What was measured:
+`SEAM_LOG_INJECTION` are among them. What was measured:
 
 - `REQUESTDISPATCHER_FILE_DISCLOSURE` is an `include` or `forward` of a `javax.servlet.RequestDispatcher`, reported for a
   dispatcher of a path that is no constant. The `jakarta` one is not reported, as by FindSecBugs.
 - `XSS_JSP_PRINT` is a `print`, `println` or `write` on a `JspWriter` in a class that extends `HttpJspBase`, which is
   what a JSP compiles to. `XSS_SERVLET` is not reported in such a class, as in FindSecBugs.
+- `SPEL_INJECTION` is also every constructor call of a class whose simple name ends in `SpelView`, in any case,
+  `super()` and `this()` included, whatever it is given (`handled/calls.rs`).
 
 - `CRLF_INJECTION_LOGS` is reported at priority 2 for a tainted value and 3 for an unknown one. A value counts as clean
   only with both line breaks taken out. A parameter whose callers in the run hand it only safe values stays a priority 3

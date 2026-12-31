@@ -193,6 +193,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'SCALA_SQL_INJECTION_SLICK',
     'SCALA_SQL_INJECTION_ANORM',
   ],
+  SpelViewDetector: ['SPEL_INJECTION'],
   SSRFDetector: ['SCALA_PLAY_SSRF', 'URLCONNECTION_SSRF_FD'],
   ScriptInjectionDetector: [
     'SCRIPT_ENGINE_INJECTION',
@@ -201,11 +202,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'SEAM_LOG_INJECTION',
     'OGNL_INJECTION',
   ],
-  FileDisclosureDetector: [
-    'STRUTS_FILE_DISCLOSURE',
-    'SPRING_FILE_DISCLOSURE',
-    'REQUESTDISPATCHER_FILE_DISCLOSURE',
-  ],
+  FileDisclosureDetector: ['STRUTS_FILE_DISCLOSURE', 'SPRING_FILE_DISCLOSURE', 'REQUESTDISPATCHER_FILE_DISCLOSURE'],
   LdapEntryPoisoningDetector: ['LDAP_ENTRY_POISONING'],
   CrlfLogInjectionDetector: ['CRLF_INJECTION_LOGS'],
   XPathInjectionDetector: ['XPATH_INJECTION'],

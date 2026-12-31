@@ -99,9 +99,20 @@ pub fn handled<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
         };
         let methods = compiled(context, &own, class);
         let handler = methods.iter().any(|method| mapped(context, method.member));
+        let mut implicit = Vec::new();
+        calls::unwritten(context, class, &mut implicit);
+        if let Some(first) = implicit.first() {
+            let constructor = Compiled {
+                label: format!("{}.<init>()", super::names::binary(context, &own)),
+                member: first.at,
+                nodes: Vec::new(),
+                lambda: false,
+            };
+            report(context, &constructor, implicit);
+        }
         for method in &methods {
             let mut found = Vec::new();
-            calls::check(context, &own, method, &mut found);
+            calls::check(context, &own, class, method, &mut found);
             permissions::check(context, method, &mut found);
             if handler {
                 redirect::check(context, method, &mut found);
