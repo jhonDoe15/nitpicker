@@ -32,6 +32,8 @@ Round 7 as of 8ea22428c5, with an engine built like a release (link-time optimiz
 | Right after it, everything warm                                   | 1 min 14 s             | 233         | 478 G        |
 | For comparison: warm, engine without a release's optimizations    | 1 min 20 s, 1 min 22 s | 292         | 575 G        |
 
+- Another program compiled beside these runs and the machine was swapping, so their wall times are too high by an unknown
+  amount. The instructions are not affected. The runs will be repeated on a quiet machine.
 - The release build saves about 59 CPU seconds (20 %) but only 6 to 8 s of wall time.
 - A cold start costs 16 to 18 s. The checks start after 19 s instead of 9, because the copy of the repository is written
   first. The lint engine then needs 4 to 7 s more to start and runs 10 s longer.
@@ -103,6 +105,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Put the checkout into `/dev/shm`                                                  | Dropped. 40.8 s against 40.7 s with four workers on disk, about 300 MB more memory and some 600 lines                                                                             |
 | Keep Java syntax trees from one engine request to the next                        | Not done. Kafka: 7,264 files, 24,929 parses, about 28 of 1,740 CPU s to save, partial run. All trees would stay in memory                                                         |
 | Share parses between the steps of the import graph and structure checks           | Not done yet (#7189, #7190). Time spent reading files again here: about 0.25 s in the import graph and 0.7 s in the structure checks, besides `ignored-falsy-value`               |
+| Record real Java code for the release build (#7149)                               | Dropped. Adding a quarter of Spring Framework to the recording gave no gain on Kafka, commons-lang and commons-cli (202.8 against 206.8 CPU s)                                    |
 | Cut the encoding of file trees for type lookups                                   | Not done. Trees are already shared between the type checkers, 0.5 CPU s                                                                                                           |
 | Faster selector matching for `no-restricted-syntax`                               | Not done. All of it is 1.4 CPU s of the lint call, so a part of that would be saved                                                                                               |
 | Give the lint config the type check's root files, so both use one program (#7167) | Taken out again. A declaration in an added file changes the lint's types, so type-aware findings were lost and added. The saving stays open in the issue                          |

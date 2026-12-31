@@ -175,7 +175,7 @@ export function toolJava({
   );
 }
 
-export function parserJava({
+function parserJava({
   level,
   spawn = spawnSync,
   environment,

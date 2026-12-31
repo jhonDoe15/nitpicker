@@ -20,7 +20,7 @@ tasks.register('nitpickerIndex') {
             def declared = (set.allSource.srcDirs - resourcesAlone) as List
             def processors = tasks.findByName(set.compileJavaTaskName)?.options?.generatedSourceOutputDirectory
                 ?.asFile?.getOrNull()
-            def generated = declared.findAll { isGenerated(it) } + (processors == null ? [] : [processors])
+            def generated = declared.findAll { isGenerated(it) } + (processors == null ? ([]) : [processors])
             [
                 role     : tests.contains(set) ? 'test' : 'main',
                 classes  : compiled(set) ? set.output.classesDirs.files*.absolutePath : [],
