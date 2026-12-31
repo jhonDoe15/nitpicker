@@ -112,6 +112,25 @@ describe('formatStdinCommand', () => {
       '-',
     ]);
   });
+  it('combines project and policy excludes in one config override for older Ruff versions', () => {
+    const command = inContext(
+      { 'pyproject.toml': `${PYPROJECT}[tool.ruff]\nextend-exclude = ["generated"]\n` },
+      { headPolicy: { exclude: ['vendor/**'] } },
+      (context) => formatStdinCommand(context, 'src/a.py'),
+    );
+
+    expect(command).toEqual([
+      'ruff',
+      'format',
+      '--no-cache',
+      ...RUFF_FORMAT_OPTIONS,
+      '--config',
+      'extend-exclude = ["generated","vendor/**"]',
+      '--force-exclude',
+      '--stdin-filename=src/a.py',
+      '-',
+    ]);
+  });
   it('formats one file from standard input with Black and one forced exclude pattern', () => {
     const command = inContext({ 'pyproject.toml': BLACK }, {}, (context) =>
       formatStdinCommand(context, 'src/a.py'),

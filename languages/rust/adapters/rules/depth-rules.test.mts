@@ -94,6 +94,43 @@ describe('rustDepthFindings', () => {
     expect(rustDepthFindings({}, [SERVICE], {})).toEqual([]);
   });
 
+  it('leaves out findings on generated files and cross-file design findings caused by generated callers', () => {
+    const pbjson: RustSource = {
+      path: 'src/generated/pbjson.rs',
+      text: '',
+      test: false,
+      testLines: [],
+    };
+    const lib: RustSource = { path: 'src/lib.rs', text: '', test: false, testLines: [] };
+    const type = {
+      id: 'shop::Method',
+      file: lib.path,
+      name: 'Method',
+      line: 1,
+      kind: 'enum',
+      exported: true,
+      cases: ['Card', 'Cash', 'Paypal'],
+    };
+    const decision = { subject: type.id, groups: [['Card', 'Paypal']], line: 4 };
+    const callables = [pbjson, lib].map(({ path }) => ({
+      id: path,
+      file: path,
+      name: 'online',
+      line: 3,
+      kind: 'function',
+      exported: false,
+      decisions: [decision],
+    }));
+
+    expect(
+      rustDepthFindings(
+        { depth: [{ ...ROW, file: pbjson.path }], design: { types: [type], callables } },
+        [pbjson, lib],
+        {},
+      ),
+    ).toEqual([]);
+  });
+
   it('reports a condition written in two files, unless the project lists it as an exception', () => {
     const row = {
       file: SERVICE.path,

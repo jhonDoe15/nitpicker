@@ -242,7 +242,7 @@ function fileTargets(file: string, scan: Scan): Set<string> {
       path.posix.normalize(path.posix.join(dir, specifier)),
     ),
     ...computedTargets(file, text, scan),
-    ...pathLiterals(text).flatMap((literal) => literalTargets(file, literal, scan.universe)),
+    ...pathLiterals(file, text).flatMap((literal) => literalTargets(file, literal, scan.universe)),
   ]);
   targets.delete(file);
   return targets;

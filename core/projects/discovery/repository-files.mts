@@ -38,10 +38,10 @@ export function readTextOr<Fallback>(
   fallback: Fallback,
 ): string | Fallback {
   const full = path.resolve(root, ...segments);
-  if (!full.startsWith(root + path.sep)) {
+  if (!full.startsWith(root + path.sep) || statInside(root, ...segments)?.isFile() !== true) {
     return fallback;
   }
-  return existsSync(full) ? readFileSync(full, 'utf8') : fallback;
+  return readFileSync(full, 'utf8');
 }
 
 export function readTextInside(root: string, ...segments: string[]): string {
