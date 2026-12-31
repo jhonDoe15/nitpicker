@@ -155,6 +155,11 @@ pub fn lines(path: &str) -> Vec<String> {
         .collect()
 }
 
+/// A value one line of a request holds.
+pub fn json<T: for<'d> serde::Deserialize<'d>>(command: &str, line: &str) -> T {
+    serde_json::from_str(line).unwrap_or_else(|problem| fail(&format!("{command}: {problem} in {line}")))
+}
+
 pub fn write(path: &str, text: &str) {
     crate::engine::cancel::before_write();
     std::fs::write(path, text).unwrap_or_else(|problem| fail(&format!("cannot write {path}: {problem}")));

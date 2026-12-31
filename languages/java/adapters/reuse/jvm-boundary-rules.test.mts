@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES, messageFields } from '../../../../shared/policy.mts';
 import { exceptionText } from '../../../../shared/rules/exceptions.mts';
-import { jvmReuseFacts } from './jvm-reuse-facts.mts';
+import { readReusePart } from './jvm-reuse-facts.mts';
 import {
   createReuseProjects,
   JAVA_ROOT,
@@ -279,13 +279,13 @@ describe('the reuse facts of a Kotlin file without a package', () => {
       [invoice]: 'package inner\n\nclass Invoice\n',
     });
 
-    const { modules, packages, imports } = jvmReuseFacts(root, {
+    const { usage } = readReusePart(root, {
       projects: [{ sourceRoots: [], kotlinSourceRoots: [KOTLIN_ROOT] }],
       kotlin: true,
-      analyzeGeneratedSources: true,
+      policy: { analyzeGeneratedSources: true },
     });
 
-    expect({ modules, packages, imports }).toEqual({
+    expect(usage).toEqual({
       modules: [
         { file: invoice, role: PRODUCTION },
         { file, role: PRODUCTION, publicNames: ['Bill'], entryName: file },
@@ -306,16 +306,16 @@ describe('the reuse facts of a Kotlin file without a package', () => {
       [invoice]: 'package inner\n\nclass Invoice\n',
     });
 
-    const { modules } = jvmReuseFacts(root, {
+    const { usage } = readReusePart(root, {
       projects: [
         { qualifier: 'inner', sourceRoots: [], kotlinSourceRoots: [`${KOTLIN_ROOT}/inner`] },
         { qualifier: 'outer', sourceRoots: [], kotlinSourceRoots: [KOTLIN_ROOT] },
       ],
       kotlin: true,
-      analyzeGeneratedSources: true,
+      policy: { analyzeGeneratedSources: true },
     });
 
-    expect(modules).toEqual([
+    expect(usage.modules).toEqual([
       { file: invoice, role: PRODUCTION },
       { file, role: PRODUCTION, publicNames: ['Bill'], entryName: file },
     ]);

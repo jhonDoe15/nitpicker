@@ -6,7 +6,6 @@ import { JOB_MESSAGES } from './messages/jobs.mts';
 import { RANGE_MESSAGES } from './messages/ranges/ranges.mts';
 import { TRANSACTION_MESSAGES } from './messages/transactions.mts';
 import { callPath, code } from './messages/text.mts';
-import type { Language } from '../reuse/source/jvm-source-types.mts';
 import type {
   AccumulatorFact,
   AsyncBlockingFact,
@@ -25,6 +24,8 @@ import type {
 import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 export { callPath };
+
+export type Language = 'java' | 'kotlin';
 
 const REMOTE = 'remote';
 const BOUNDED: Readonly<Record<Language, string>> = {

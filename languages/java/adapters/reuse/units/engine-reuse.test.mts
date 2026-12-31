@@ -1,14 +1,15 @@
-import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
+import { collectEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { readJvmUnits } from '../../near-duplicates/jvm-trees.mts';
 import { JAVA_COPIES, JAVA_FORMS } from '../../near-duplicates/tree/test-support/java-sources.mts';
-import { jvmReuseFacts } from '../jvm-reuse-facts.mts';
+import { readReusePart } from '../jvm-reuse-facts.mts';
 import { createReuseProjects, JAVA_ROOT, SINGLE_PROJECT } from '../test-support/reuse-projects.mts';
-import { engineJavaFiles } from './engine-units.mts';
+import { engineReuse } from './engine-reuse.mts';
+import { javaUnitFacts } from './java-units.mts';
 
 const { project } = createReuseProjects();
 
@@ -169,134 +170,144 @@ function projected(units: readonly Readonly<Record<string, unknown>>[]) {
   return units.map((unit) => Object.fromEntries(FIELDS.map((field) => [field, unit[field]])));
 }
 
+function asked(root: string, names: readonly string[]) {
+  return engineReuse(root, {
+    files: names.map((file) => ({ file, module: '' })),
+    packages: [{ root: '' }],
+    exceptions: [],
+    baseline: undefined,
+  });
+}
+
 const engineBuilt = findEngine(process.env) !== undefined;
 
 describe.runIf(engineBuilt)('Java units from the engine', () => {
   it.each(SOURCE_SETS)('match the web-tree-sitter units of %s', (_name, files) => {
     const root = project(files);
     const names = Object.keys(files);
-    const fromEngine = engineJavaFiles(root, names);
+    const units = asked(root, names)?.units;
 
-    expect(fromEngine).toBeInstanceOf(Map);
-    const units = names.flatMap((file) => fromEngine?.get(file)?.units ?? []);
-    expect(projected(units)).toEqual(projected(readJvmUnits(root, names)));
+    expect(projected(names.flatMap((file) => units?.get(file) ?? []))).toEqual(
+      projected(readJvmUnits(root, names)),
+    );
   });
 });
 
-describe('Java units without a working engine', () => {
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-java-units-stub-'));
-  const marker = path.join(folder, 'called');
+describe('reuse with an engine that does not answer everything', () => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-java-reuse-stub-'));
+  const FIRST = `${JAVA_ROOT}/p/A.java`;
+  const SECOND = `${JAVA_ROOT}/p/B.java`;
   const files = {
-    [`${JAVA_ROOT}/p/A.java`]: 'package p;\n\npublic class A {\n  int get() { return 1; }\n}\n',
-    [`${JAVA_ROOT}/p/B.java`]: 'package p;\n\npublic class B {\n  int put() { return 2; }\n}\n',
+    [FIRST]: 'package p;\n\npublic class A {\n  int get() { return 1; }\n}\n',
+    [SECOND]: 'package p;\n\npublic class B {\n  int put() { return 2; }\n}\n',
   };
-  const NAMES = ['A.get()', 'B.put()'];
-  const STRUCTURE_SWITCH = 'NITPICKER_STRUCTURE_ENGINE';
-  const NOT_REQUIRED_SO_FALLBACK_ALLOWED = '';
-  const NO_DEFINITIONS = {
-    packageName: 'p',
-    imports: [],
-    tokens: [],
-    headerEnd: 0,
-    declaredTypes: [],
-    memberNames: [],
-    definitions: [],
-  };
+  const NOT_REQUIRED = '';
 
   afterEach(() => {
     vi.unstubAllEnvs();
-    rmSync(marker, { force: true });
   });
 
   afterAll(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  function failingEngine(): string {
+  function stub(lines: readonly string[]): string {
     const binary = path.join(mkdtempSync(path.join(folder, 'engine-')), 'engine');
-    writeFileSync(
-      binary,
-      [
-        `#!${process.execPath}`,
-        `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'called');`,
-        'process.exit(1);',
-        '',
-      ].join('\n'),
-    );
+    writeFileSync(binary, [`#!${process.execPath}`, ...lines, ''].join('\n'));
     chmodSync(binary, 0o755);
     return binary;
   }
 
-  /** An engine that writes a header, the units of the first file and a hand-back for the second. */
-  function answeringEngine(units: readonly Readonly<Record<string, unknown>>[]): string {
-    const binary = path.join(mkdtempSync(path.join(folder, 'engine-')), 'engine');
-    const [first = '', second = ''] = Object.keys(files);
-    const lines = [
-      { schemaVersion: 1, engine: 'stub', command: 'java-reuse' },
-      { path: first, nearDuplicateUnits: units, ...NO_DEFINITIONS },
-      { path: second, handBack: 'unparsed' },
-    ];
+  function answering(lines: readonly unknown[]): string {
     const out = JSON.stringify(lines.map((line) => JSON.stringify(line)).join('\n'));
-    writeFileSync(
-      binary,
-      [
-        `#!${process.execPath}`,
-        'const args = process.argv.slice(2);',
-        `require('node:fs').writeFileSync(args[args.indexOf('--out') + 1], ${out});`,
-        '',
-      ].join('\n'),
+    return stub([
+      'const args = process.argv.slice(2);',
+      `require('node:fs').writeFileSync(args[args.indexOf('--out') + 1], ${out});`,
+    ]);
+  }
+
+  function noticesOf(root: string) {
+    vi.stubEnv('NITPICKER_STRUCTURE_ENGINE', NOT_REQUIRED);
+    const { value, notices } = collectEngineNotices(() =>
+      readReusePart(root, { projects: SINGLE_PROJECT }),
     );
-    chmodSync(binary, 0o755);
-    return binary;
+    return {
+      usage: value.usage,
+      failures: notices
+        .filter(({ step }) => step === 'java-reuse-rules')
+        .map(({ failed }) => failed),
+    };
   }
 
-  function unitNames(root: string): string[] {
-    const facts = jvmReuseFacts(root, {
-      projects: SINGLE_PROJECT,
-      exclude: [],
-      analyzeGeneratedSources: false,
-    });
-    return facts.nearDuplicateUnits
-      .map((unit) => textOf(fieldOf(unit, 'name')))
-      .toSorted((left, right) => left.localeCompare(right));
-  }
+  it('says so and reports nothing when the engine fails', () => {
+    vi.stubEnv('NITPICKER_ENGINE', stub(['process.exit(1);']));
+    const { usage, failures } = noticesOf(project(files));
 
-  it('reads the units with web-tree-sitter when the engine fails', () => {
-    const root = project(files);
-    vi.stubEnv('NITPICKER_ENGINE', failingEngine());
-    vi.stubEnv(STRUCTURE_SWITCH, NOT_REQUIRED_SO_FALLBACK_ALLOWED);
-
-    expect(engineJavaFiles(root, Object.keys(files))).toBeUndefined();
-    expect(existsSync(marker)).toBe(true);
-    expect(unitNames(root)).toEqual(NAMES);
+    expect(usage.modules).toEqual([]);
+    expect(failures).toEqual([true]);
   });
 
-  it('makes no engine call when the engine is off', () => {
-    const root = project(files);
+  it('says so and reports nothing when the engine is off', () => {
     vi.stubEnv('NITPICKER_ENGINE', 'off');
-    vi.stubEnv(STRUCTURE_SWITCH, NOT_REQUIRED_SO_FALLBACK_ALLOWED);
+    const { usage, failures } = noticesOf(project(files));
 
-    expect(engineJavaFiles(root, Object.keys(files))).toBeUndefined();
-    expect(unitNames(root)).toEqual(NAMES);
+    expect(usage.modules).toEqual([]);
+    expect(failures).toEqual([false]);
   });
 
-  it('makes no engine call when the structure engine is off', () => {
-    const root = project(files);
-    vi.stubEnv('NITPICKER_ENGINE', failingEngine());
-    vi.stubEnv(STRUCTURE_SWITCH, 'off');
+  it('starts no engine when the structure engine is off', () => {
+    vi.stubEnv('NITPICKER_ENGINE', stub(['process.exit(1);']));
+    vi.stubEnv('NITPICKER_STRUCTURE_ENGINE', 'off');
+    const { notices } = collectEngineNotices(() => asked(project(files), [FIRST]));
 
-    expect(engineJavaFiles(root, Object.keys(files))).toBeUndefined();
-    expect(existsSync(marker)).toBe(false);
-    expect(unitNames(root)).toEqual(NAMES);
+    expect(notices.map(({ step, failed }) => [step, failed])).toEqual([
+      ['java-reuse-rules', false],
+    ]);
+  });
+
+  it('says so when the answer ends before the findings', () => {
+    vi.stubEnv('NITPICKER_ENGINE', answering([{ command: 'java-reuse-rules' }]));
+    const { value, notices } = collectEngineNotices(() => asked(project(files), [FIRST]));
+
+    expect([value, notices.map(({ failed }) => failed)]).toEqual([undefined, [true]]);
+  });
+
+  it('names a file nobody read, and leaves out the rules that count who uses a file', () => {
+    const module = { file: FIRST, role: 'production' };
+    const imports = [{ from: FIRST, to: SECOND, names: [] }];
+    const answer = { findings: [], modules: [module], imports, testCode: [], unread: [SECOND] };
+    vi.stubEnv('NITPICKER_ENGINE', answering([answer]));
+    const { value, notices } = collectEngineNotices(() => asked(project(files), [FIRST, SECOND]));
+
+    expect([value?.modules, value?.imports]).toEqual([[], []]);
+    expect(notices.map(({ failed, reason }) => [failed, reason])).toEqual([
+      [true, `the engine could not read ${SECOND}`],
+    ]);
   });
 
   it("takes the engine's units, and web-tree-sitter for a file it hands back", () => {
     const root = project(files);
-    const [first = ''] = Object.keys(files);
-    const unit = { file: first, name: 'FromEngine', start: 1, end: 1, tokens: 1, final: false };
-    vi.stubEnv('NITPICKER_ENGINE', answeringEngine([unit]));
+    const unit = { file: FIRST, name: 'FromEngine', start: 1, end: 1, tokens: 1, final: false };
+    const testCode = [SECOND];
+    vi.stubEnv(
+      'NITPICKER_ENGINE',
+      answering([
+        { schemaVersion: 1, engine: 'stub', command: 'java-reuse-rules' },
+        { findings: [], modules: [], imports: [], testCode, unread: [] },
+        { path: FIRST, nearDuplicateUnits: [unit] },
+        { handBack: { file: SECOND, reason: 'unparsed' } },
+      ]),
+    );
+    const units = asked(root, [FIRST, SECOND])?.units ?? new Map();
 
-    expect(engineJavaFiles(root, Object.keys(files))?.get(first)?.units).toEqual([unit]);
-    expect(unitNames(root)).toEqual([NAMES[1], 'FromEngine']);
+    expect(
+      javaUnitFacts(root, [FIRST, SECOND], { units, testCode }).map((found) => [
+        found['name'],
+        found['test'],
+      ]),
+    ).toEqual([
+      ['FromEngine', undefined],
+      ['B.put()', true],
+    ]);
   });
 });
