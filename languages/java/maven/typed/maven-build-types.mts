@@ -69,6 +69,8 @@ export type Prepared = {
   readonly modules: MavenModule[];
   readonly reactor: MavenModule[];
   readonly built: MavenModule[];
+  /** Projects with code that no check reads. */
+  readonly unread?: readonly Pick<MavenModule, 'basedir' | 'coordinates' | 'requires'>[];
   readonly scope: ReturnType<typeof mavenScope<MavenModule>>;
   readonly kotlin: KotlinSetup;
   readonly since: number;
