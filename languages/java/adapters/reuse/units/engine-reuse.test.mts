@@ -285,6 +285,16 @@ describe('reuse with an engine that does not answer everything', () => {
     ]);
   });
 
+  it('leaves a file the crash log already names to the report of the crash', () => {
+    const log = path.join(folder, 'crashes.jsonl');
+    writeFileSync(log, `${JSON.stringify({ file: SECOND })}\n`);
+    vi.stubEnv('NITPICKER_ENGINE_CRASHES', log);
+    const answer = { findings: [], modules: [], imports: [], testCode: [], unread: [SECOND] };
+    vi.stubEnv('NITPICKER_ENGINE', answering([answer]));
+
+    expect(collectEngineNotices(() => asked(project(files), [FIRST, SECOND])).notices).toEqual([]);
+  });
+
   it("takes the engine's units, and web-tree-sitter for a file it hands back", () => {
     const root = project(files);
     const unit = { file: FIRST, name: 'FromEngine', start: 1, end: 1, tokens: 1, final: false };

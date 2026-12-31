@@ -88,8 +88,7 @@ function readAnswer(out: string): EngineReuse {
   return { ...answer, findings, units };
 }
 
-/** Without a file that nobody read, code it shares would look as if fewer files used it. */
-function withoutUnread(answer: EngineReuse): EngineReuse {
+function withoutUsageOfUnread(answer: EngineReuse): EngineReuse {
   if (answer.unread.length === 0) {
     return answer;
   }
@@ -127,5 +126,5 @@ export function engineReuse(
     { lines, environment: engineEnvironment(), step: STEP },
     readAnswer,
   );
-  return answer === undefined || isUnanswered(answer) ? undefined : withoutUnread(answer);
+  return answer === undefined || isUnanswered(answer) ? undefined : withoutUsageOfUnread(answer);
 }
