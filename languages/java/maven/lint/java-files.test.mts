@@ -7,7 +7,7 @@ import {
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { javaFiles, sourceFiles } from './java-files.mts';
 
-let template = '';
+let template: string;
 beforeAll(() => {
   template = createGitTemplate();
 });

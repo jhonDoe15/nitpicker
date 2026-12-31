@@ -74,7 +74,7 @@ describe('readGuardFindings', () => {
     expect(finding?.identity?.split(':fragment:')[0]).toBe(
       'cpd:pair:modules/a/src/main/java/A.java|modules/b/src/main/java/B.java',
     );
-    expect(finding?.message.split(' ').filter((word) => word.includes('.java'))).toEqual([
+    expect(finding?.message?.split(' ').filter((word) => word.includes('.java'))).toEqual([
       'modules/b/src/main/java/B.java:2',
       'modules/a/src/main/java/A.java',
       'modules/b/src/main/java/B.java',
