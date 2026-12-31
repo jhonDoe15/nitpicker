@@ -10,8 +10,8 @@ use super::Unchecked;
 use super::casts::inferred_result;
 use super::varargs::in_scope;
 use crate::engine::source::{SourceFile, named_children, parent};
-use crate::java::types::index::TypeIndex;
 use crate::java::types::expr::unwrap;
+use crate::java::types::index::TypeIndex;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
