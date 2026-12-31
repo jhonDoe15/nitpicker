@@ -107,6 +107,13 @@ impl<'a> Resolver<'a> {
         for (name, variable) in method.type_parameters.iter().zip(&variables) {
             map.insert(name.clone(), variable.clone());
         }
+        // Bounds between variables are lost in the index; a diamond also infers those of its class.
+        problem.bounds.unsure |= method.detail.linked_bounds
+            || (method.name == "<init>" && {
+                let info = self.index.get(&resolved.declaring)?;
+                info.source_bounds.iter().any(Option::is_none)
+                    || info.written_bounds.iter().any(Type::mentions_variable)
+            });
         for (bound, variable) in method.type_bounds.iter().zip(&variables) {
             let Type::Class(name, _) = bound else { continue };
             if name == OBJECT {

@@ -3,6 +3,7 @@
 //! package's own name. Looking a package up in `node_modules` is left to the caller, since its answer is always an
 //! external library. Ported from the compiler's `moduleNameResolver.ts`, so that every engine rule that follows an
 //! import reads the file the TypeScript rule reads.
+pub mod circles;
 pub mod config;
 mod extends;
 mod files;
