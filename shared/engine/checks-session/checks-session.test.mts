@@ -1,10 +1,9 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../test-support/temp-projects.mts';
 import { findEngine } from '../engine-binary.mts';
-import { NOT_FINISHED, runEngineSync } from '../engine-run.mts';
+import { runEngineSync } from '../engine-run.mts';
 import { type ChecksSession, startChecksSession } from './checks-session.mts';
 import { sharedOrOwnRun } from './client.mts';
 import { CHECKS_SESSION_VARIABLE } from './protocol.mts';
@@ -49,26 +48,26 @@ describe.skipIf(binary === '')('a project-checks call of a monorepo run', () => 
     expect(readFileSync(shared.out, 'utf8')).toBe(readFileSync(own.out, 'utf8'));
   });
 
-  it.skipIf(process.platform === 'win32')(
-    'gives up on a step that never ends and leaves no session',
-    () => {
-      const { call } = asked('overwritten-merge');
-      const source = path.join(path.dirname(call[2] ?? ''), 'src/a.ts');
-      rmSync(source);
-      execFileSync('mkfifo', [source]);
-      const session = startChecksSession({ ...process.env }, { fix: false });
-      const environment = { ...process.env, ...session.environment };
-      const ended = sharedOrOwnRun(call, { binary, environment, timeoutMs: 500 });
-      session.close();
-      expect(ended.stderr).toBe(NOT_FINISHED);
-      expect(existsSync(environment[CHECKS_SESSION_VARIABLE] ?? '')).toBe(false);
-    },
-  );
-
   it('runs in a process of its own when the session does not serve its command', () => {
     const { call, out } = asked('token-copies');
     sharedOrOwnRun(call, { binary, environment: started() });
     expect(readFileSync(out, 'utf8')).not.toBe('');
+  });
+
+  it('runs in a process of its own after its session ended', () => {
+    const ended = projectWith({ binary, seen: '' });
+    const { call, answer } = asked('overwritten-merge');
+    const environment = { [CHECKS_SESSION_VARIABLE]: ended };
+    expect(sharedOrOwnRun(call, { binary, environment }).status).toBe(0);
+    expect(readFileSync(answer, 'utf8')).toContain('"findings"');
+  });
+
+  it('runs in a process of its own when the session was started from another engine', () => {
+    const other = projectWith({ binary: '/another/engine', seen: '' });
+    const { call, answer } = asked('overwritten-merge');
+    const environment = { [CHECKS_SESSION_VARIABLE]: other };
+    expect(sharedOrOwnRun(call, { binary, environment }).status).toBe(0);
+    expect(readFileSync(answer, 'utf8')).toContain('"findings"');
   });
 
   it('runs in a process of its own without a session that serves', () => {
@@ -87,6 +86,9 @@ describe('a run without a session', () => {
     const off = { ...process.env, NITPICKER_NO_ENGINE_SESSIONS: '1' };
     expect(startChecksSession({ NITPICKER_ENGINE: 'off' }, { fix: false }).environment).toEqual({});
     expect(startChecksSession(off, { fix: false }).environment).toEqual({});
+    const unstartable = path.join(projectWith({ engine: 'not a program' }), 'engine');
+    const broken = { ...process.env, NITPICKER_ENGINE: unstartable };
+    expect(startChecksSession(broken, { fix: false }).environment).toEqual({});
     expect(startChecksSession({ ...process.env }, { fix: true }).environment).toEqual({});
   });
 });

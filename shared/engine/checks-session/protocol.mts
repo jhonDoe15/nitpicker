@@ -4,7 +4,7 @@ import { serving, waitUntil } from '../module/session/session-launch.mts';
 
 export const CHECKS_SESSION_VARIABLE = 'NITPICKER_ENGINE_CHECKS';
 export const BINARY_FILE = 'binary';
-export const FAILED_FILE = 'failed';
+const FAILED_FILE = 'failed';
 const READY_FILE = 'session.json';
 const SEEN_FILE = 'seen';
 const READY_WAIT_MS = 5000;

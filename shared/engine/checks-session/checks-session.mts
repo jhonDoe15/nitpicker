@@ -5,7 +5,7 @@ import { runTemporaryFolder } from '../../processes/run-folder/run-folder.mts';
 import { findEngine } from '../engine-binary.mts';
 import { sessionsTurnedOff } from '../module/session/build-sessions.mts';
 import { serving, waitUntil } from '../module/session/session-launch.mts';
-import { BINARY_FILE, CHECKS_SESSION_VARIABLE, FAILED_FILE, ready } from './protocol.mts';
+import { BINARY_FILE, CHECKS_SESSION_VARIABLE, ready } from './protocol.mts';
 
 const FINISH_FILE = 'finish';
 const FINISH_WAIT_MS = 5000;
@@ -50,9 +50,7 @@ export function startChecksSession(
     detached: true,
     windowsHide: true,
   });
-  child.on('error', () => {
-    writeFileSync(path.join(folder, FAILED_FILE), '');
-  });
+  child.on('error', () => undefined);
   child.unref();
   if (child.pid === undefined) {
     rmSync(folder, { recursive: true, force: true });
