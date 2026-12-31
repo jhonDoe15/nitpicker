@@ -4,7 +4,10 @@ import {
   failedProjects,
   failedTasksByProject,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
-import { isOneProjectBuild, isPartOfLargerBuild } from '../../catalog/settings-scripts.mts';
+import {
+  isOneProjectBuild,
+  isPartOfLargerBuild,
+} from '../../catalog/discovery/settings-scripts.mts';
 
 type ReportPlace = {
   readonly reportBase: string;

@@ -42,7 +42,7 @@ describe.skipIf(!enabled)('a Gradle build checked by the own runner', () => {
   });
 
   it('reports what the Gradle tasks report, for two projects and an extra source set', () => {
-    expect(own.findings.length).toBeGreaterThan(0);
+    expect(own.findings).toHaveLength(68);
     expect(comparable(own)).toEqual(comparable(tasks));
     expect(own.runNotes).toEqual(tasks.runNotes);
   });
