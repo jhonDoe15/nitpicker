@@ -3,16 +3,14 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../test-support/temp-projects.mts';
 import { findEngine } from '../engine-binary.mts';
-import {
-  answeredBySession,
-  CHECKS_SESSION_VARIABLE,
-  type ChecksSession,
-  startChecksSession,
-} from './checks-session.mts';
+import { runEngineSync } from '../engine-run.mts';
+import { type ChecksSession, startChecksSession } from './checks-session.mts';
+import { sharedOrOwnRun } from './client.mts';
+import { CHECKS_SESSION_VARIABLE } from './protocol.mts';
 
-const binary = findEngine(process.env);
+const binary = findEngine(process.env) ?? '';
 const projectWith = useTempProjects('nitpicker-checks-session-test-');
-const SOURCE = 'export const total = (rows: number[]) => rows.map((row) => row || 1);\n';
+const SOURCE = 'export const merged = (given: object) => ({ name: "a", ...given, name: "b" });\n';
 const sessions: ChecksSession[] = [];
 
 afterEach(() => {
@@ -27,47 +25,49 @@ function started(): NodeJS.ProcessEnv {
   return { ...process.env, ...session.environment };
 }
 
-function callFor(command: string): { steps: string; out: string; answer: string } {
+type Asked = { readonly call: string[]; readonly out: string; readonly answer: string };
+
+function asked(command: string): Asked {
   const root = projectWith({ 'src/a.ts': SOURCE, files: 'src/a.ts\n' });
   const answer = path.join(root, 'answer.json');
   const step = [command, '--project', root, '--files', path.join(root, 'files'), '--out', answer];
   const steps = path.join(root, 'steps');
+  const out = path.join(root, 'ended');
   writeFileSync(steps, `${JSON.stringify(step)}\n`);
-  return { steps, out: path.join(root, 'ended'), answer };
+  return { call: ['project-checks', '--steps', steps, '--out', out], out, answer };
 }
 
-describe.skipIf(binary === undefined)('the session of a monorepo run', () => {
-  it('answers a project-checks call as the engine of its own would', () => {
-    const { steps, out, answer } = callFor('overwritten-merge');
-    const ended = answeredBySession(started(), binary ?? '', { steps, out });
-    expect(ended).toEqual({ status: 0, stdout: '', stderr: '' });
-    expect(readFileSync(out, 'utf8')).toBe('null\n');
+describe.skipIf(binary === '')('a project-checks call of a monorepo run', () => {
+  it('is answered by the session as an engine of its own would', () => {
+    const own = asked('overwritten-merge');
+    runEngineSync(own.call, { binary });
+    const shared = asked('overwritten-merge');
+    const environment = started();
+    expect(sharedOrOwnRun(shared.call, { binary, environment }).status).toBe(0);
+    expect(readFileSync(shared.answer, 'utf8')).toBe(readFileSync(own.answer, 'utf8'));
+    expect(readFileSync(shared.out, 'utf8')).toBe(readFileSync(own.out, 'utf8'));
+  });
+
+  it('runs in a process of its own when the session does not serve its command', () => {
+    const { call, out } = asked('token-copies');
+    sharedOrOwnRun(call, { binary, environment: started() });
+    expect(readFileSync(out, 'utf8')).not.toBe('');
+  });
+
+  it('runs in a process of its own without a session that serves', () => {
+    const missing = path.join(projectWith({ 'a.txt': '' }), 'missing');
+    const { call, answer } = asked('overwritten-merge');
+    const environment = { [CHECKS_SESSION_VARIABLE]: missing };
+    expect(sharedOrOwnRun(call, { binary, environment }).status).toBe(0);
     expect(readFileSync(answer, 'utf8')).toContain('"findings"');
-  });
-
-  it('leaves a command it does not serve to a process of its own', () => {
-    const { steps, out } = callFor('token-copies');
-    expect(answeredBySession(started(), binary ?? '', { steps, out })).toBeUndefined();
-  });
-
-  it('is not asked by a caller with another engine', () => {
-    const { steps, out } = callFor('overwritten-merge');
-    expect(answeredBySession(started(), process.execPath, { steps, out })).toBeUndefined();
   });
 });
 
-describe('a call without a session', () => {
-  it('is left to a process of its own', () => {
-    const folder = path.join(projectWith({ 'a.txt': '' }), 'missing');
-    const files = { steps: 'steps', out: 'out' };
-    expect(answeredBySession({}, 'engine', files)).toBeUndefined();
-    expect(answeredBySession({ [CHECKS_SESSION_VARIABLE]: folder }, 'engine', files)).toBeUndefined();
-  });
-
-  it('is what a run without an engine or with sessions off gets', () => {
+describe('a run without a session', () => {
+  it('is what a fix run, a missing engine or sessions turned off get', () => {
+    const off = { ...process.env, NITPICKER_NO_ENGINE_SESSIONS: '1' };
     expect(startChecksSession({ NITPICKER_ENGINE: 'off' }).environment).toEqual({});
-    expect(
-      startChecksSession({ ...process.env, NITPICKER_NO_ENGINE_SESSIONS: '1' }).environment,
-    ).toEqual({});
+    expect(startChecksSession(off).environment).toEqual({});
+    expect(startChecksSession({ ...process.env }, { fix: true }).environment).toEqual({});
   });
 });

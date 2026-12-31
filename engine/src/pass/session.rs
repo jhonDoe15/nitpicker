@@ -9,7 +9,16 @@ use std::path::{Path, PathBuf};
 
 const SUFFIX: &str = "project-checks.json";
 
-const PATHS: [&str; 6] = ["--files", "--in", "--modules", "--out", "--project", "--questions"];
+const PATHS: [&str; 8] = [
+    "--ask",
+    "--excepted",
+    "--files",
+    "--in",
+    "--modules",
+    "--out",
+    "--project",
+    "--request",
+];
 
 const SERVED: &[&str] = &[
     "failed-read-as-empty",
@@ -51,7 +60,13 @@ struct Request {
 fn request(path: &Path) -> Result<Request, String> {
     let text = std::fs::read_to_string(path).map_err(|problem| problem.to_string())?;
     let value: Value = serde_json::from_str(&text).map_err(|problem| problem.to_string())?;
-    let of = |key: &str| value[key].as_str().map(String::from).ok_or_else(|| format!("no {key}"));
+    let of = |key: &str| {
+        let path = value[key].as_str().ok_or_else(|| format!("no {key}"))?;
+        Path::new(path)
+            .is_absolute()
+            .then(|| String::from(path))
+            .ok_or_else(|| format!("{path} is not an absolute path"))
+    };
     Ok(Request {
         steps: of("steps")?,
         out: of("out")?,
@@ -119,3 +134,7 @@ impl Units for ProjectChecks {
         0
     }
 }
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod tests;

@@ -249,7 +249,7 @@ The inbox is plain files, the same on every platform and from Gradle workers, th
 | `<id>.java-module.json.taken` | session    | the request, renamed when the session claims it; removed after the answer                                                                                                                                                                                                                                                                                                                                  |
 | `<id>.effects-module.json`    | caller     | one module of an `effects` request (with `id` and `output`) and `needs`, the ids of the modules it reads from; written like the request above                                                                                                                                                                                                                                                              |
 | `<id>.index-module.json`      | caller     | one module for the build index (see "The build index"); written like the requests above                                                                                                                                                                                                                                                                                                                    |
-| `<id>.project-checks.json`    | caller     | `{"steps", "out", "crashes"}`: a `project-checks` call (see "Parallel monorepo runs"), written like the requests above                                                                                                                                                                                                                                                                                         |
+| `<id>.project-checks.json`    | caller     | `{"steps", "out", "crashes"}`: a `project-checks` call (see "Parallel monorepo runs"), written like the requests above                                                                                                                                                                                                                                                                                     |
 | `<id>.caller`                 | caller     | empty; `java-module --session` creates it before its request, holds a lock on it while it waits and removes it with the answer. A lock the system released without that means the caller ended (it was killed, or its deadline passed)                                                                                                                                                                     |
 | `<id>.answer.json`            | session    | `{"status": "done"}`, or `{"status": "failed", "exit", "reason"}` with the exit status `java-module` would have stopped with; renamed from `.part` once whole; the caller removes it                                                                                                                                                                                                                       |
 | `finish`                      | the build  | empty, or the plan of the build index. The session serves every request already in the inbox, runs the build phase, removes its files, answers a request that arrived meanwhile as failed (its caller serves it) and exits 0                                                                                                                                                                               |
@@ -270,15 +270,6 @@ its canonical path, size and time; a class folder under the bytes, the count and
 so a folder that the build recompiles between two units is listed again. The scheduler and the inbox
 (`src/engine/session/`) know no language: a kind of unit (`session::Units`, here `src/java/module/unit.rs`) says how to
 estimate, serve and keep what its units share.
-#### Parallel monorepo runs
-
-A parallel monorepo run that does not fix files starts one session of its own (`shared/engine/checks-session/`,
-exported to the project workers as `NITPICKER_ENGINE_CHECKS`; #7407). The workers' `project-checks` calls go to it as
-`<id>.project-checks.json` requests. The session refuses a request whose steps
-name a command it does not serve, or a path that is not absolute (`src/pass/session.rs`). A worker starts a `project-checks` process of its own
-whenever the request is refused or fails, the session does not answer, or the session was started from another engine
-binary. `NITPICKER_NO_ENGINE_SESSIONS` turns it off.
-
 The Gradle and Maven runners use it (#4444): `openBuildSessions` (`shared/engine/module/session/`) makes one folder per
 run and exports it as `NITPICKER_ENGINE_SESSIONS` (to Gradle's Node calls as `-Pnitpicker.engineSessions`). The first
 `java-module` request of a settings group (the build-wide settings, the working folder and `JAVA_HOME`, which are the
@@ -334,6 +325,15 @@ listed classes plus four times the bytes of the class files decoded), `classesPa
 numbers are the process's (Linux), so with several units in flight a unit's peak and classes read include the others'.
 An `effects-module` line has no `files` or `parts`, and `store.effects` counts `classesDecoded`, `decodedAgain` and
 `summariesKept`.
+
+#### Parallel monorepo runs
+
+A parallel monorepo run that does not fix files starts one session of its own (`shared/engine/checks-session/`,
+exported to the project workers as `NITPICKER_ENGINE_CHECKS`; #7407). The workers' `project-checks` calls go to it as
+`<id>.project-checks.json` requests. The session refuses a request whose steps
+name a command it does not serve, or a path that is not absolute (`src/pass/session.rs`). A worker starts a `project-checks` process of its own
+whenever the request is refused or fails, a step stops, the session does not answer, or the session was started from
+another engine binary. A `--fix` run starts no session. `NITPICKER_NO_ENGINE_SESSIONS` turns it off.
 
 #### The build index
 

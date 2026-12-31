@@ -6,16 +6,13 @@ import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts'
 import { createWeightedSemaphore } from '../../../diff/execution/capacity.mts';
 import { startMemoryBroker } from '../../../diff/execution/memory/memory-broker.mts';
 import { runMemoryMegabytes } from '../../../../shared/processes/memory/available-memory.mts';
-import { PROJECT_CORES_ENVIRONMENT } from '../../../../shared/processes/machine-capacity.mts';
-import { startChecksSession } from '../../../../shared/engine/checks-session/checks-session.mts';
-import { startTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
 import { untilShutdown } from '../../../diff/execution/scheduler/stopping.mts';
-import { startRunHosts } from './run-hosts/run-hosts.mts';
 import { withProcessPackage } from '../../../../shared/processes/process-log/process-log.mts';
 import { importScansEnvironment } from '../../../../shared/engine/import-scans/import-scans-folder.mts';
 import { ambientFilesEnvironment } from '../../../../shared/engine/ambient-files/ambient-files-folder.mts';
 import { siblingImportsEnvironment } from '../../../../shared/processes/sibling-imports/sibling-imports-folder.mts';
 import { capacityOf, packageChecksOf, type Capacity } from './capacity.mts';
+import { startRunServices } from './run-hosts/run-services.mts';
 import { projectHeading } from '../../report/console.mts';
 import { outcomeOf } from '../../report/outcome.mts';
 import type { Finished, Launch, ProjectJob } from './launch.mts';
@@ -178,23 +175,8 @@ async function runRowsInParallel(
   const semaphore = createWeightedSemaphore(capacity.slots);
   const resultsRoot = await mkdtemp(path.join(tmpdir(), 'nitpicker-projects-'));
   const broker = await startMemoryBroker(runMemoryMegabytes());
-  const typedServer = await startTypedServer(context.cli.environment, {
-    memory: broker.resident,
-  });
-  const runHosts = await startRunHosts(context.cli.environment, {
-    memory: broker.idle,
-    workers: capacity.slots,
-    checks,
-  });
-  const checksSession = context.cli.options.fix
-    ? undefined
-    : startChecksSession({ ...context.cli.environment, ...PROJECT_CORES_ENVIRONMENT });
-  const jobEnvironment = {
-    ...PROJECT_CORES_ENVIRONMENT,
-    ...checksSession?.environment,
-    ...typedServer.environment,
-    ...runHosts.environment,
-  };
+  const services = await startRunServices({ context, broker, workers: capacity.slots, checks });
+  const jobEnvironment = services.environment;
   const pool: Pool = {
     context: withJobEnvironment(context, jobEnvironment),
     acquire: (row) => semaphore.acquire(capacity.weightOf(row)),
@@ -218,9 +200,7 @@ async function runRowsInParallel(
     return await allRowsRun(rows, pool);
   } finally {
     await pool.workers.close();
-    await runHosts.close();
-    checksSession?.close();
-    await typedServer.close();
+    await services.close();
     await broker.close();
     await rm(resultsRoot, { recursive: true, force: true });
   }
