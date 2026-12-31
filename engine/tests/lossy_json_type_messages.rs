@@ -4,17 +4,28 @@ mod lossy_json;
 use serde_json::Value;
 
 fn one(files: &[(&str, &str)]) -> Value {
-    let files: Vec<(String, String)> = files.iter().map(|(file, text)| (file.to_string(), text.to_string())).collect();
-    let [found] = lossy_json::findings(&files).try_into().unwrap_or_else(|all| panic!("not one finding: {all:?}"));
+    let files: Vec<(String, String)> = files
+        .iter()
+        .map(|(file, text)| (file.to_string(), text.to_string()))
+        .collect();
+    let [found] = lossy_json::findings(&files)
+        .try_into()
+        .unwrap_or_else(|all| panic!("not one finding: {all:?}"));
     found
 }
 
 fn message(text: &str) -> String {
-    one(&[("load.ts", text)])["message"].as_str().expect("message").to_string()
+    one(&[("load.ts", text)])["message"]
+        .as_str()
+        .expect("message")
+        .to_string()
 }
 
 fn subject(text: &str) -> String {
-    one(&[("load.ts", text)])["data"]["subject"].as_str().expect("subject").to_string()
+    one(&[("load.ts", text)])["data"]["subject"]
+        .as_str()
+        .expect("subject")
+        .to_string()
 }
 
 #[test]
@@ -87,18 +98,38 @@ fn a_type_given_to_a_wrapper_is_named_as_written() {
 interface Order { id: string; createdAt: Date }
 export const load = () => api<Order[]>('/orders');";
     let found = one(&[("api.ts", api), ("load.ts", load)]);
-    assert!(found["message"].as_str().expect("message").starts_with("`Order[]` is declared with a `Date`"));
+    assert!(
+        found["message"]
+            .as_str()
+            .expect("message")
+            .starts_with("`Order[]` is declared with a `Date`")
+    );
 }
 
 #[test]
 fn it_is_known_by_the_function_it_stands_in() {
     let order = "interface Order { id: string; at: Date }";
     let cases = [
-        ("load", "export const load = (text: string) => { const raw = JSON.parse(text) as Order; return raw; };"),
-        ("load", "export function load(text: string): Order { return JSON.parse(text); }"),
-        ("Store.load", "export class Store { load(text: string): Order { return JSON.parse(text); } }"),
-        ("api.load", "export const api = { load: (text: string): Order => JSON.parse(text) };"),
-        ("saved", "export const saved: Order = JSON.parse(localStorage.getItem('saved')!);"),
+        (
+            "load",
+            "export const load = (text: string) => { const raw = JSON.parse(text) as Order; return raw; };",
+        ),
+        (
+            "load",
+            "export function load(text: string): Order { return JSON.parse(text); }",
+        ),
+        (
+            "Store.load",
+            "export class Store { load(text: string): Order { return JSON.parse(text); } }",
+        ),
+        (
+            "api.load",
+            "export const api = { load: (text: string): Order => JSON.parse(text) };",
+        ),
+        (
+            "saved",
+            "export const saved: Order = JSON.parse(localStorage.getItem('saved')!);",
+        ),
     ];
     for (known, code) in cases {
         assert_eq!(subject(&format!("{order}\n{code}")), known, "{code}");
@@ -108,10 +139,15 @@ fn it_is_known_by_the_function_it_stands_in() {
 #[test]
 fn it_stays_the_same_when_the_type_changes_or_half_of_it_is_fixed() {
     let load = |fields: &str, name: &str, code: &str| {
-        subject(&format!("interface {name} {{ {fields} }}\nexport const load = (text: string): {name} => {code};"))
+        subject(&format!(
+            "interface {name} {{ {fields} }}\nexport const load = (text: string): {name} => {code};"
+        ))
     };
     let known = load("at: Date; until: Date", "Order", "JSON.parse(text)");
     assert_eq!(load("at: Date", "Order", "JSON.parse(text)"), known);
     assert_eq!(load("at: Date; until: Date", "Purchase", "JSON.parse(text)"), known);
-    assert_eq!(load("at: Date; until: Date", "Order", "(\n  JSON.parse(text)\n)"), known);
+    assert_eq!(
+        load("at: Date; until: Date", "Order", "(\n  JSON.parse(text)\n)"),
+        known
+    );
 }

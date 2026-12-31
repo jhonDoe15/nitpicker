@@ -2340,8 +2340,8 @@ remove it. The same rules run on every preset whose column in the
   key to two halves of one condition, such as the start and the end of a period, so only the last one is left.
 - `overwritten-merge` (TypeScript and JavaScript): a value made from `options.headers` or `props.className` that
   `...options` or `{...props}` after it sets again, so what was merged in is thrown away.
-- `lossy-json-type` (TypeScript): a value read with `.json()` or `JSON.parse` whose declared type has a `Date`,
-  `Map` or `Set` in it, which JSON cannot hold, so the first method called on it throws.
+- `lossy-json-type` (TypeScript): a value read from JSON whose declared type has a `Date`, `Map`, `Set`, `bigint`,
+  `URL` or another thing JSON cannot hold, or a method of a class, and which is then used as one or handed on.
 - `failed-read-as-empty` (TypeScript and JavaScript): a read whose failure becomes `[]`, `null` or another empty
   value, where later code takes that for "nothing found": it skips a removal and claims success, makes a second row,
   or replaces what is stored. Throwing on, an answer that says it failed, stopping the work and a typed result are

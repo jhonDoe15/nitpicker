@@ -4,12 +4,12 @@
   "status": "supported",
   "reasons": [],
   "counts": {
-    "true": 31,
+    "true": 33,
     "false": 0,
     "debatable": 0,
     "same": 1,
     "unrelated": 6,
-    "other": 0,
+    "other": 1,
     "unjudged": 0
   },
   "missed": [],
@@ -17,7 +17,7 @@
     {
       "name": "ratchet-history-dates",
       "kind": "fix",
-      "total": 2,
+      "total": 3,
       "findings": [
         {
           "key": "3232f948c5f3",
@@ -34,9 +34,26 @@
           "line": 69,
           "message": "`HistoryEntry` is declared with a `Date` in `run.clicks.timestamp`, `run.startedAt`, `run.finishedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
           "verdict": "true"
+        },
+        {
+          "key": "bc202b575f79",
+          "rule": "lossy-json-type",
+          "file": "src/core/history.ts",
+          "line": 102,
+          "message": "`RatchetRun` is declared with a `Date` in `clicks.timestamp`, `startedAt`, `finishedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
         }
       ],
-      "after": [],
+      "after": [
+        {
+          "key": "bad00c6141aa",
+          "rule": "lossy-json-type",
+          "file": "src/core/history.ts",
+          "line": 113,
+          "message": "`RatchetRun` is declared with a `Date` in `clicks.timestamp`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "other"
+        }
+      ],
       "today": [
         {
           "key": "06135665727d",
@@ -79,7 +96,7 @@
     {
       "name": "airwaylab-nights-dates",
       "kind": "fix",
-      "total": 1,
+      "total": 2,
       "findings": [
         {
           "key": "bf189f76b30f",
@@ -87,6 +104,14 @@
           "file": "lib/storage/nights-sync.ts",
           "line": 19,
           "message": "`{ nights?: NightResult[] }` is declared with a `Date` in `nights.date`, `nights.sessionStartTime`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "749076a6b634",
+          "rule": "lossy-json-type",
+          "file": "lib/storage/nights-sync.ts",
+          "line": 20,
+          "message": "`NightResult[]` is declared with a `Date` in `date`, `sessionStartTime`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
           "verdict": "true"
         }
       ],
@@ -116,7 +141,7 @@
           "rule": "lossy-json-type",
           "file": "src/ferex/hooks/useScenario.ts",
           "line": 17,
-          "message": "`UserProfile` is declared with a `Date` in `employment.servicePeriods.startDate`, `employment.servicePeriods.endDate`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "message": "`UserProfile` is declared with a `Date` in `employment.servicePeriods.startDate`, `employment.servicePeriods.endDate`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Copy the value with `structuredClone`, which keeps it.",
           "verdict": "true"
         }
       ],
@@ -168,16 +193,8 @@
     {
       "name": "amirardalan-portfolio",
       "kind": "sample",
-      "total": 2,
+      "total": 1,
       "findings": [
-        {
-          "key": "86e75e2db079",
-          "rule": "lossy-json-type",
-          "file": "src/app/api/posts/route.ts",
-          "line": 75,
-          "message": "`Partial<BlogPost> & { id: number }` is declared with a `Date` in `category.created_at`, `category.updated_at`, `created_at` and 1 more, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
-          "verdict": "true"
-        },
         {
           "key": "8d0b09bbc5de",
           "rule": "lossy-json-type",
@@ -204,7 +221,7 @@
           "rule": "lossy-json-type",
           "file": "packages/evlog/src/shared/nitroConfigBridge.ts",
           "line": 107,
-          "message": "`EvlogConfig` is declared with a `Set` in `redact._pathMatchers.exactPaths`, `redact._pathMatchers.caseInsensitiveLeaves`, but this value comes from JSON, where a `Set` arrives as a plain object, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "message": "`EvlogConfig` is declared with a `RegExp` in `redact.patterns`, `redact._maskers`, `redact._pathMatchers.pathGlobs` and 1 more and with a `Set` in `redact._pathMatchers.exactPaths`, `redact._pathMatchers.caseInsensitiveLeaves`, but this value comes from JSON, where a `RegExp` arrives as a plain object and a `Set` arrives as a plain object, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
           "verdict": "true"
         }
       ],
@@ -218,7 +235,7 @@
     {
       "name": "omnichat",
       "kind": "sample",
-      "total": 1,
+      "total": 3,
       "findings": [
         {
           "key": "82a0b041293a",
@@ -226,6 +243,22 @@
           "file": "src/components/chat/file-upload.tsx",
           "line": 46,
           "message": "`UploadResponse` is declared with a `Date` in `attachment.uploadedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "71d5874d6075",
+          "rule": "lossy-json-type",
+          "file": "src/services/streaming/stream-state-manager.ts",
+          "line": 104,
+          "message": "`Record<string, StreamState>` is declared with a `Date` in `startedAt`, `lastChunkAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "verdict": "true"
+        },
+        {
+          "key": "ffa2ff112a96",
+          "rule": "lossy-json-type",
+          "file": "src/store/conversations.ts",
+          "line": 79,
+          "message": "`{ conversation: Conversation; }` is declared with a `Date` in `conversation.createdAt`, `conversation.updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
           "verdict": "true"
         }
       ],
@@ -403,14 +436,14 @@
     {
       "name": "hash",
       "kind": "sample",
-      "total": 4,
+      "total": 3,
       "findings": [
         {
           "key": "b887bf6f1011",
           "rule": "lossy-json-type",
           "file": "src/pages/dev/[username]/index.tsx",
           "line": 290,
-          "message": "The type of this value is declared with a `Date` in `handle.customTabs.createdAt`, `handle.customTabs.updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "message": "The type of this value is declared with a `Date` in `handle.customTabs.createdAt`, `handle.customTabs.updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Copy the value with `structuredClone`, which keeps it.",
           "verdict": "true"
         },
         {
@@ -418,15 +451,7 @@
           "rule": "lossy-json-type",
           "file": "src/pages/dev/[username]/series/[slug].tsx",
           "line": 120,
-          "message": "The type of this value is declared with a `Date` in `handle.customTabs.createdAt`, `handle.customTabs.updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
-          "verdict": "true"
-        },
-        {
-          "key": "7f8fd067a30d",
-          "rule": "lossy-json-type",
-          "file": "src/pages/u/[username]/[slug]/index.tsx",
-          "line": 129,
-          "message": "`Article & { isFollowing: boolean; }` is declared with a `Date` in `comments.updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "message": "The type of this value is declared with a `Date` in `handle.customTabs.createdAt`, `handle.customTabs.updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Copy the value with `structuredClone`, which keeps it.",
           "verdict": "true"
         },
         {
@@ -455,7 +480,7 @@
           "rule": "lossy-json-type",
           "file": "src/app/(course-completion)/course-completion/[slug]/page.tsx",
           "line": 39,
-          "message": "`{ course: ICourse | null; enrollState: IEnrollState | null }` is declared with a `Date` in `course.createdAt`, `course.updatedAt`, `enrollState.createdAt` and 1 more, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
+          "message": "`{ course: ICourse | null; enrollState: IEnrollState | null }` is declared with a `Date` in `course.createdAt`, `course.updatedAt`, but this value comes from JSON, where a `Date` arrives as a string, so its methods throw. Convert it where the value is read, or declare what JSON holds.",
           "verdict": "true"
         },
         {

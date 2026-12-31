@@ -234,26 +234,40 @@ variables in a row to follow is left alone too. It does not see `Object.assign({
 ## Types that JSON cannot hold (`engine/src/typescript/lossy_json/`)
 
 `nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>` reads the TypeScript files and reports a
-value from `<response>.json()` or `JSON.parse(text)` that is given a type with a `Date`, `Map`, `Set`, `ReadonlyMap` or
-`ReadonlySet` in it. The type is given by `as` or `<T>value`, by the declared type of the variable, or by the return type
-of the function (`Promise<T>` too), also when the value sits in a variable first or comes from
-`.then((response) => response.json())`. The type is followed through aliases, interfaces and what they extend, unions,
-intersections, arrays, the values of a `Record`, `Partial` and similar, and into the project's other modules.
+value read from JSON that is given a type with a member JSON cannot hold, when something uses that member or the value
+goes where it cannot be followed. Each finding has the function it stands in as `data.subject`.
+
+Where the type is given (`reads/`): `as` and `<T>value`; a declared variable, a later assignment and a field of the
+class; a return type; a typed parameter of the next `.then` step or of a function of the project; a `useState<T>` and its
+setter; the props of a page or component that gets `JSON.parse(JSON.stringify(x))`; and the type argument of a function
+of the project that returns what it read, of axios, ky, got, ofetch, SWR and TanStack Query.
+
+Which members (`types/`): `Date`, `Map`, `Set`, `bigint`, `URL`, `RegExp`, `Uint8Array`, `Buffer` and Prisma's
+`Decimal`, and the methods of a class, followed through aliases, interfaces, generics, `Pick`, `Omit`, `Record`,
+`Partial`, indexed access, tuples, index signatures, classes, namespace and default imports, `z.infer`, Drizzle's
+`$inferSelect` and `InferSelectModel`, and the models of `schema.prisma`.
+
+What the value does next (`flow/`): each member is followed on its own through bindings, destructuring, spreads, list
+methods and callbacks, returns to the callers of private functions, and parameters of the project's functions. A method
+of a class counts only when it is called.
 
 It stays silent for:
 
-- a member whose type also allows something JSON holds, such as `string | Date`, and a cast of which only other members
-  are read;
-- a member that the code around it writes again, or hands to `new Date`, `new Map`, `new Set` or a function named after
-  dates;
-- a value handed to a reviver, to a function or class of the project that makes dates, maps or sets, or to a function
+- a member that is written again, or goes to `new Date`, `new Map`, `new Set`, a schema, a date library or a function
   named after reviving, converting or parsing;
-- `.json()` of an own client: a receiver whose declared type is no response or request, or that was made with `new`;
-- files that use `superjson`, `devalue`, `class-transformer` or `serialize-javascript`.
+- a member nobody needs: the value is only logged, stored as JSON again, sent on, or other members are read, and a date
+  is only shown as text, checked for being there or compared with another one of the value;
+- a member whose type also allows something JSON holds, such as `string | Date`;
+- a reviver that makes the kind, or one whose code the project does not show;
+- a client with `transformResponse`, `parseJson`, `parseResponse`, `responseType`, an adapter or a response interceptor
+  that does more than handle errors, set in any file of the project;
+- a database client that takes a date as text: Prisma, a Mongoose model and a TypeORM `Repository`;
+- `.json()` of an own client, and a `select` of a query hook.
 
-It does not read generic types, classes, mapped types, namespaces and the types of installed packages, types declared
-inside a function, nor values that reach their type through a library's type argument, such as `useSWR<Event>`. A
-function that converts what another one returns does not silence the other one: its declared type is still wrong.
+It does not read mapped and conditional types, types of installed packages or types declared inside a function. Angular's
+`HttpClient`, Nuxt's `useFetch`, `postMessage`, merged interfaces, overloads and generators are not followed.
+
+An exported function is reported although the callers in sight convert: the next caller trusts the type.
 
 ## Failed reads that look like nothing found (`engine/src/typescript/failures/`)
 

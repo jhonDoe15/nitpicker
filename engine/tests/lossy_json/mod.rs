@@ -1,11 +1,21 @@
+#![allow(dead_code)]
 use serde_json::Value;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 const EVENT: &str = "export interface Ev { id: string; at: Date }\n";
-const KINDS: [&str; 9] =
-    ["Date", "Map", "Set", "bigint", "URL", "RegExp", "Uint8Array", "Buffer", "Decimal"];
+const KINDS: [&str; 9] = [
+    "Date",
+    "Map",
+    "Set",
+    "bigint",
+    "URL",
+    "RegExp",
+    "Uint8Array",
+    "Buffer",
+    "Decimal",
+];
 const EXPECTED: &str = "//~ ";
 const START: char = '«';
 static RUNS: AtomicUsize = AtomicUsize::new(0);
@@ -23,14 +33,21 @@ impl Case {
             return self.files.push((file.to_string(), String::new()));
         }
         let (file, text) = self.files.last_mut().expect("a case starts with a file");
-        let (code, members) = line.split_once(EXPECTED).map_or((line, None), |(code, members)| (code, Some(members)));
+        let (code, members) = line
+            .split_once(EXPECTED)
+            .map_or((line, None), |(code, members)| (code, Some(members)));
         let start = code.find(START).map(|at| code[..at].encode_utf16().count() + 1);
-        assert_eq!(start.is_some(), members.is_some(), "a start and its members stand on one line: {line}");
+        assert_eq!(
+            start.is_some(),
+            members.is_some(),
+            "a start and its members stand on one line: {line}"
+        );
         text.push_str(code.replace(START, "").trim_end());
         text.push('\n');
         if let (Some(column), Some(members)) = (start, members) {
             let members = sorted(members.split_whitespace().map(str::to_string).collect());
-            self.expected.push(format!("{file}:{}:{column} {members}", text.lines().count()));
+            self.expected
+                .push(format!("{file}:{}:{column} {members}", text.lines().count()));
         }
     }
 }
@@ -45,8 +62,13 @@ fn sorted(mut members: Vec<String>) -> String {
 /// a date in it, beside the files that import it as `./ev`.
 fn read(cases: &str, wanted: &str) -> Case {
     let mut case = Case::default();
-    let of_case = cases.lines().skip_while(|line| line.strip_prefix("=== ") != Some(wanted)).skip(1);
-    of_case.take_while(|line| !line.starts_with("=== ")).for_each(|line| case.add(line));
+    let of_case = cases
+        .lines()
+        .skip_while(|line| line.strip_prefix("=== ") != Some(wanted))
+        .skip(1);
+    of_case
+        .take_while(|line| !line.starts_with("=== "))
+        .for_each(|line| case.add(line));
     assert!(!case.files.is_empty(), "no case `{wanted}`");
     case.files.push(("ev.ts".to_string(), EVENT.to_string()));
     case
@@ -66,7 +88,11 @@ pub fn findings(files: &[(String, String)]) -> Vec<Value> {
         std::fs::create_dir_all(path.parent().expect("parent")).expect("folder");
         std::fs::write(path, text).expect("fixture");
     }
-    let listed: Vec<&str> = files.iter().map(|(file, _)| file.as_str()).filter(|file| is_script(file)).collect();
+    let listed: Vec<&str> = files
+        .iter()
+        .map(|(file, _)| file.as_str())
+        .filter(|file| is_script(file))
+        .collect();
     std::fs::write(root.join("files.txt"), listed.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["lossy-json-type", "--project"])
@@ -104,7 +130,10 @@ fn members(message: &str) -> String {
 pub fn assert_case(cases: &str, name: &str) {
     let Case { files, mut expected } = read(cases, name);
     let row = |found: &Value| {
-        let (file, message) = (found["file"].as_str().expect("file"), found["message"].as_str().expect("message"));
+        let (file, message) = (
+            found["file"].as_str().expect("file"),
+            found["message"].as_str().expect("message"),
+        );
         format!("{file}:{}:{} {}", found["line"], found["column"], members(message))
     };
     let mut found: Vec<String> = findings(&files).iter().map(row).collect();
