@@ -1,5 +1,6 @@
 [
 ["scope/Hides.java", "NullArgumentForNonNullParameter", 9, 23],
+["com/google/common/nullargscope/Inside.java", "NullArgumentForNonNullParameter", 7, 23],
 ["com/google/common/nullargscope/Plain.java", "NullArgumentForNonNullParameter", 13, 10],
 ["com/google/common/nullargscope/Unsure.java", "NullArgumentForNonNullParameter", 17, 13],
 ["com/google/common/nullargscope/Unsure.java", "NullArgumentForNonNullParameter", 18, 11],

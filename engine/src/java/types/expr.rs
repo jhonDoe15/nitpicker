@@ -2,7 +2,7 @@
 use super::constant::{Constant, cast, char_value, literal, unary};
 use super::model::{ClassInfo, Field, Method, MethodParts, OBJECT, Type};
 use super::scope::{Resolver, enclosing_type, enclosing_types};
-use crate::engine::source::children;
+use crate::engine::source::{children, named_children};
 use crate::java::fields::Fields;
 use crate::java::types::model::{Bindings, mentions};
 use tree_sitter::Node;
@@ -142,7 +142,7 @@ fn lambda_results(lambda: Node) -> (bool, bool) {
     let returns = returns_of(body);
     let valued = returns.iter().any(|found| found.named_child_count() > 0);
     let bare = returns.iter().any(|found| found.named_child_count() == 0);
-    let last = crate::engine::source::named_children(body)
+    let last = named_children(body)
         .into_iter()
         .rfind(|kid| !kid.kind().ends_with("comment"));
     let ends = last.is_some_and(|last| last.kind() == "throw_statement" || endless(last));
@@ -750,13 +750,16 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// Whether code in this file can see `method`: a package-private one only from its package, a protected one also
-    /// from a subclass.
+    /// Whether code in this file can see `method`: a private one only inside the top-level class that declares it, a
+    /// package-private one only from its package, a protected one also from a subclass.
     fn visible(&self, class: &ClassInfo, method: &Method) -> bool {
+        if method.is_private {
+            return self.declares_top_level(class);
+        }
         if class.package == self.scope.package {
             return true;
         }
-        if method.package_private || method.is_private {
+        if method.package_private {
             return false;
         }
         method.flags & crate::java::types::model::flag::PROTECTED == 0
@@ -765,6 +768,17 @@ impl<'a> Resolver<'a> {
                 .names
                 .values()
                 .any(|own| self.index.is_subtype(own, &class.name))
+    }
+
+    /// Whether this file declares the top-level class that `class` is or sits in.
+    fn declares_top_level(&self, class: &ClassInfo) -> bool {
+        let inside = class.name.strip_prefix(self.scope.package.as_str());
+        let top = inside.and_then(|inside| inside.trim_start_matches('.').split('.').next());
+        class.package == self.scope.package
+            && named_children(self.file.tree.root_node()).into_iter().any(|declared| {
+                let name = declared.child_by_field_name("name");
+                name.is_some_and(|name| Some(self.file.text_of(name)) == top)
+            })
     }
 
     /// The three phases of overload resolution: without boxing, with boxing, with variable arity.
