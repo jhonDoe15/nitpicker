@@ -36,7 +36,7 @@ export function comparisonPolicy(
   run: ComparisonRun,
   compared: () => { readonly mergeBaseSha: string },
 ): HeadPolicy {
-  const { config, currentProjectRoot, headPolicy, stdout, repositoryRoot } = run;
+  const { config, currentProjectRoot, headPolicy, stdout, repositoryRoot, sharedCommit } = run;
   return followConventions({
     config,
     projectRoot: currentProjectRoot,
@@ -44,6 +44,7 @@ export function comparisonPolicy(
     commit: () => ({
       repositoryRoot,
       commitSha: compared().mergeBaseSha,
+      shared: sharedCommit,
     }),
     stdout,
   });
@@ -54,7 +55,7 @@ export function snapshotPolicy({
   currentProjectRoot,
   headPolicy,
   stdout,
-}: Omit<ComparisonRun, 'repositoryRoot'>): HeadPolicy {
+}: Omit<ComparisonRun, 'repositoryRoot' | 'sharedCommit'>): HeadPolicy {
   return followConventions({ config, projectRoot: currentProjectRoot, headPolicy, stdout });
 }
 

@@ -33,7 +33,10 @@ export async function runComparisonCli(cli: ComparisonCli): Promise<unknown> {
   const selection = selectComparisonAnalyzers(cli);
   const { analyzers } = selection;
   clearDiffReports(outputRoot);
-  const headPolicy = comparisonPolicy({ ...cli, repositoryRoot }, compared);
+  const headPolicy = comparisonPolicy(
+    { ...cli, repositoryRoot, sharedCommit: cli.sharedComparison !== undefined },
+    compared,
+  );
   const fixResult = await fixIfRequested({ ...cli, headPolicy, outputRoot }, repositoryRoot, base);
   const cacheStore = resolveRunCacheStore(cli);
   const requestedBaseRef = base.baseRef;

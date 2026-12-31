@@ -15,6 +15,7 @@ export type ConventionSource = {
 export type CommitRef = {
   readonly repositoryRoot: string;
   readonly commitSha: string;
+  readonly shared?: boolean | undefined;
 };
 
 export type ConfigRoot = {
@@ -88,6 +89,7 @@ export type ComparisonRun = {
   readonly headPolicy: unknown;
   readonly stdout?: TextOutput | undefined;
   readonly repositoryRoot: string;
+  readonly sharedCommit?: boolean | undefined;
 };
 
 export type ConventionContext = {
