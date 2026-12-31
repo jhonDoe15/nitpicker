@@ -1,5 +1,5 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { AFFIX_BOUNDARY_RULE } from '../../../catalog/rules/review-rule-names.mts';
-import { findAffixChecks } from './affix-calls.mts';
 import type { MinedRule } from '../review-types.mts';
 
 export const AFFIX_BOUNDARY_EXCEPTION_RULE = `pmd/${AFFIX_BOUNDARY_RULE}`;
@@ -15,7 +15,7 @@ const FORMS: Readonly<Record<'java' | 'kotlin', { prefix: string; host: string }
   },
 };
 
-function messageFor(kind: string | undefined, kotlin: boolean): string {
+function messageFor(kind: string, kotlin: boolean): string {
   const form = FORMS[kotlin ? 'kotlin' : 'java'];
   if (kind === 'suffix') {
     return (
@@ -37,8 +37,7 @@ function messageFor(kind: string | undefined, kotlin: boolean): string {
 
 export const affixBoundaryRule: MinedRule = {
   id: AFFIX_BOUNDARY_RULE,
-  find: findAffixChecks,
-  message: ({ kind }, kotlin) => messageFor(kind, kotlin),
+  message: (data, kotlin) => messageFor(textOf(data['kind']), kotlin),
 };
 
 export const AFFIX_BOUNDARY_ALLOWED = messageFor('prefix', false);

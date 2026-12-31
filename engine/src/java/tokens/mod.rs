@@ -3,8 +3,11 @@
 //! both must agree on every token: the character tests below spell out what `\s`, `\w`, `\d` and `.` match in
 //! JavaScript.
 mod literals;
+mod templates;
 #[cfg(test)]
 mod tests;
+
+pub use templates::template;
 
 use regex::Regex;
 use std::sync::OnceLock;
@@ -45,7 +48,7 @@ const OPERATORS: [&str; 30] = [
 ];
 
 /// JavaScript's `\s`: the Zs space separators, the ASCII controls, the line terminators and the byte order mark.
-fn is_space(character: char) -> bool {
+pub fn is_space(character: char) -> bool {
     matches!(
         character,
         '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'
