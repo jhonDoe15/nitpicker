@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { acquireFileLock, withWaitedLock } from '../../../../../core/tooling/file-lock.mts';
+import { withWaitedLock } from '../../../../../core/tooling/file-lock.mts';
 import { containedPath } from '../../../../../shared/paths/contained-path.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
@@ -37,16 +37,11 @@ function removeEarlierRuns(folder: string, run: string): void {
   }
 }
 
-export type SharedCommand = {
-  readonly wait: () => ProcessResult;
-  readonly tryNow: () => ProcessResult | undefined;
-};
-
 export function sharedCommand(
   context: RustContext,
   command: readonly string[],
   { runId, cwd }: { readonly runId: string; readonly cwd: string },
-): SharedCommand {
+): ProcessResult {
   const folder = path.join(context.targetDirectory, FOLDER);
   mkdirSync(folder, { recursive: true });
   const run = hashOf(runId);
@@ -66,23 +61,9 @@ export function sharedCommand(
     }
     return result;
   }
-  return {
-    wait: () =>
-      withWaitedLock(
-        lockPath,
-        { timeoutMs: context.timeoutMs, describe: 'waiting for a shared cargo run' },
-        runOnce,
-      ),
-    tryNow: () => {
-      const lock = acquireFileLock(lockPath);
-      if (!lock.acquired) {
-        return undefined;
-      }
-      try {
-        return runOnce();
-      } finally {
-        lock.release();
-      }
-    },
-  };
+  return withWaitedLock(
+    lockPath,
+    { timeoutMs: context.timeoutMs, describe: 'waiting for a shared cargo run' },
+    runOnce,
+  );
 }

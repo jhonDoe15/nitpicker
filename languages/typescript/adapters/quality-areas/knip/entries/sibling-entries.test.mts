@@ -194,7 +194,7 @@ describe('entries imported by sibling workspace packages', () => {
       '--no-full-name',
       '-I',
       '-z',
-      '-F',
+      '-P',
       '-f',
       expect.any(String),
       '--',

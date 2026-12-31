@@ -1068,6 +1068,7 @@ impl<'a> Resolver<'a> {
             annotations.push(super::model::NONNULL_MAYBE.to_string());
         }
         super::model::Detail {
+            linked_bounds: self.linked_bounds(member),
             access,
             annotations,
             parameter_annotations,

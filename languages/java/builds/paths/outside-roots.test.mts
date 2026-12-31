@@ -1,12 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { isInOutsideRoot, outsideRootNotes } from './outside-roots.mts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { leftDetectorNotes } from '../spotbugs/left/left-detectors.mts';
+import { isInOutsideRoot, javaRunNotes, outsideRootNotes } from './outside-roots.mts';
 
 const made: string[] = [];
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const folder of made.splice(0)) {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -62,5 +64,26 @@ describe('outsideRootNotes', () => {
       'The source folder ../shared/src/main/java is outside the project folder',
       'The source folder common/src is outside its Maven module folder',
     ]);
+  });
+});
+
+describe('javaRunNotes', () => {
+  it('names the SpotBugs detectors that ran nowhere', () => {
+    const reportRoot = reportRootWith({});
+    writeFileSync(path.join(reportRoot, 'spotbugs-engine.sarif'), '{}');
+    const module = { dir: '', reportRoot, project: ':', manifest: {} };
+
+    const notes = javaRunNotes([module], reportRoot, {});
+
+    expect(notes).toStrictEqual(leftDetectorNotes([reportRoot], {}));
+    expect(notes).toHaveLength(1);
+  });
+
+  it('reads the environment of the run when none is given', () => {
+    const reportRoot = reportRootWith({});
+    writeFileSync(path.join(reportRoot, 'spotbugs-engine.sarif'), '{}');
+    vi.stubEnv('NITPICKER_SPOTBUGS_JVM', '1');
+
+    expect(javaRunNotes([{ dir: '', reportRoot }], reportRoot)).toStrictEqual([]);
   });
 });

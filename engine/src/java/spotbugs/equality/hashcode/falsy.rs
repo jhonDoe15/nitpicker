@@ -2,11 +2,14 @@
 //! jump and no `goto` before the first `ireturn`, which returns `iconst_0`, and `iconst_0` right before every later
 //! `ireturn`. A `switch` and an exception handler are not jumps; javac drops a test it can fold, the code that makes
 //! dead, and a `goto` to the next instruction out of a loop or a label.
+//!
+//! `constants` follows the same code on past the first `return`, for every constant returned before the first jump.
 use super::super::super::{Context, folds};
 use crate::engine::source::named_children;
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::unwrap;
 use crate::java::types::scope::TYPE_DECLARATIONS;
+use std::cell::RefCell;
 use tree_sitter::Node;
 
 /// How code up to the first `return` ends: it goes on to the next statement, reaches that `return`, throws, or
@@ -22,6 +25,8 @@ enum End<'t> {
 struct Walk<'c, 'a, 't> {
     context: &'c Context<'a>,
     body: Node<'t>,
+    /// The constants returned so far with their lines, when the walk goes on past the first `return`.
+    seen: Option<&'c RefCell<Vec<(usize, bool)>>>,
 }
 
 fn listed(node: Node) -> Vec<Node> {
@@ -64,10 +69,7 @@ impl<'t> Walk<'_, '_, 't> {
             "throw_statement" => self.clean(node).then_some(End::Throws),
             "break_statement" => Some(End::Breaks(listed(node).first().copied())),
             "yield_statement" => self.clean(node).then_some(End::Breaks(None)),
-            "return_statement" => listed(node)
-                .first()
-                .is_some_and(|value| self.falsy(*value))
-                .then_some(End::Returns),
+            "return_statement" => self.returned(node, *listed(node).first()?).then_some(End::Returns),
             "if_statement" => {
                 if self.fixed(field("condition"))? {
                     self.statement(field("consequence")?)
@@ -97,6 +99,18 @@ impl<'t> Walk<'_, '_, 't> {
         }
     }
 
+    /// Whether the walk goes on to a `return` of the value.
+    fn returned(&self, statement: Node, value: Node<'t>) -> bool {
+        let Some(seen) = self.seen else {
+            return self.falsy(value);
+        };
+        match self.literal(value) {
+            Some(constant) => seen.borrow_mut().push((statement.start_position().row + 1, constant)),
+            None => return self.clean(value),
+        }
+        true
+    }
+
     /// A loop javac never tests: it must return or break out, or it jumps back.
     fn endless(&self, body: Node<'t>) -> Option<End<'t>> {
         match self.statement(body)? {
@@ -110,12 +124,32 @@ impl<'t> Walk<'_, '_, 't> {
         node.child_by_field_name("body").map_or_default(listed)
     }
 
-    fn plain_labels(arm: Node) -> bool {
-        let plain = |value: &Node| !matches!(value.kind(), "pattern" | "guard" | "string_literal" | "null_literal");
+    fn plain_labels(&self, arm: Node) -> bool {
+        let plain = |value: &Node| match value.kind() {
+            "guard" | "string_literal" => false,
+            "null_literal" => self.seen.is_some(),
+            "pattern" => self.seen.is_some() && !self.narrows(*value),
+            _ => true,
+        };
         listed(arm)
             .into_iter()
             .filter(|part| part.kind() == "switch_label")
             .all(|label| listed(label).iter().all(plain))
+    }
+
+    /// Whether a pattern tests the type of a component of a record, which jumps.
+    fn narrows(&self, pattern: Node) -> bool {
+        let tests = |part: &Node| {
+            let Some(written) = part.named_child(0) else {
+                return false;
+            };
+            let primitive = matches!(written.kind(), "integral_type" | "floating_point_type" | "boolean_type");
+            let total = primitive || matches!(self.context.text(written), "var" | "Object" | "_");
+            part.kind() == "record_pattern_component" && !total
+        };
+        named_children(pattern)
+            .into_iter()
+            .any(|part| tests(&part) || self.narrows(part))
     }
 
     fn arm_body(arm: Node<'t>) -> Vec<Node<'t>> {
@@ -131,8 +165,11 @@ impl<'t> Walk<'_, '_, 't> {
         let condition = node
             .child_by_field_name("condition")
             .is_some_and(|condition| self.clean(condition));
-        if !condition || !arms.iter().all(|arm| Self::plain_labels(*arm)) {
+        if !condition || !arms.iter().all(|arm| self.plain_labels(*arm)) {
             return None;
+        }
+        if self.seen.is_some() {
+            return self.every_arm(&arms);
         }
         for (place, arm) in arms.iter().enumerate() {
             match self.sequence(&Self::arm_body(*arm))? {
@@ -145,6 +182,27 @@ impl<'t> Walk<'_, '_, 't> {
         Some(End::Falls)
     }
 
+    /// All arms of a `switch` statement: only the last one leaves it without a `goto`.
+    fn every_arm(&self, arms: &[Node<'t>]) -> Option<End<'t>> {
+        let defaults = |arm: &Node| {
+            listed(*arm)
+                .into_iter()
+                .filter(|part| part.kind() == "switch_label")
+                .any(|label| self.context.text(label).starts_with("default"))
+        };
+        let mut goes = !arms.iter().any(defaults);
+        for (place, arm) in arms.iter().enumerate() {
+            let last = place + 1 == arms.len();
+            match self.sequence(&Self::arm_body(*arm))? {
+                End::Falls | End::Breaks(None) if last => goes = true,
+                End::Falls if arm.kind() != "switch_rule" => {}
+                End::Returns | End::Throws => {}
+                _ => return None,
+            }
+        }
+        Some(if goes { End::Falls } else { End::Returns })
+    }
+
     /// A `try` statement: a `finally` keeps the returned value in a local, and code that leaves the `try` block
     /// jumps over the handlers; the handlers come after the first `return`.
     fn attempt(&self, node: Node<'t>) -> Option<End<'t>> {
@@ -153,8 +211,19 @@ impl<'t> Walk<'_, '_, 't> {
         if finished.is_some_and(|clause| listed(*clause).first().is_some_and(|block| !listed(*block).is_empty())) {
             return None;
         }
-        let handled = parts.iter().any(|part| part.kind() == "catch_clause");
+        let handlers: Vec<_> = parts.iter().filter(|part| part.kind() == "catch_clause").collect();
+        let handled = !handlers.is_empty();
         match self.statement(node.child_by_field_name("body")?)? {
+            End::Returns | End::Throws if handled && self.seen.is_some() => {
+                let mut end = End::Returns;
+                for (place, handler) in handlers.iter().enumerate() {
+                    end = self.statement(handler.child_by_field_name("body")?)?;
+                    if place + 1 < handlers.len() && !matches!(end, End::Returns | End::Throws) {
+                        return None;
+                    }
+                }
+                Some(end)
+            }
             End::Returns => Some(End::Returns),
             end if !handled => Some(end),
             _ => None,
@@ -185,7 +254,7 @@ impl<'t> Walk<'_, '_, 't> {
                     .is_some_and(|condition| self.clean(condition));
                 condition
                     && arms.len() == 1
-                    && Self::plain_labels(arms[0])
+                    && self.plain_labels(arms[0])
                     && self.sequence(&Self::arm_body(arms[0])).is_some()
             }
             _ if !own_code(&node) => true,
@@ -193,46 +262,37 @@ impl<'t> Walk<'_, '_, 't> {
         }
     }
 
-    /// Whether javac pushes the value with a single `iconst_0`.
-    fn falsy(&self, value: Node<'t>) -> bool {
+    /// The constant javac pushes for the value with a single instruction.
+    fn literal(&self, value: Node<'t>) -> Option<bool> {
         let value = unwrap(value);
-        let arm = |chosen: bool| value.child_by_field_name(if chosen { "consequence" } else { "alternative" });
         match value.kind() {
-            "cast_expression"
-                if value
-                    .child_by_field_name("type")
-                    .is_some_and(|kind| self.context.text(kind) == "boolean") =>
-            {
-                value
-                    .child_by_field_name("value")
-                    .is_some_and(|inner| self.falsy(inner))
+            "cast_expression" => {
+                let kind = value.child_by_field_name("type")?;
+                (self.context.text(kind) == "boolean")
+                    .then(|| self.literal(value.child_by_field_name("value")?))
+                    .flatten()
             }
-            "ternary_expression" => self
-                .fixed(value.child_by_field_name("condition"))
-                .and_then(arm)
-                .is_some_and(|arm| self.falsy(arm)),
+            "ternary_expression" => {
+                let chosen = self.fixed(value.child_by_field_name("condition"))?;
+                self.literal(value.child_by_field_name(if chosen { "consequence" } else { "alternative" })?)
+            }
             "switch_expression" => {
-                let arms = Self::arms(value);
-                let only = arms
-                    .first()
-                    .copied()
-                    .filter(|arm| arms.len() == 1 && Self::plain_labels(*arm));
-                let yielded = only.and_then(|arm| {
-                    Self::arm_body(arm)
-                        .into_iter()
-                        .find(|part| part.kind() == "expression_statement")
-                });
-                let condition = value
-                    .child_by_field_name("condition")
-                    .is_some_and(|condition| self.clean(condition));
-                condition
-                    && yielded
-                        .and_then(|statement| listed(statement).first().copied())
-                        .is_some_and(|inner| self.falsy(inner))
+                let [only] = Self::arms(value)[..] else { return None };
+                let clean = self.plain_labels(only) && self.clean(value.child_by_field_name("condition")?);
+                let yielded = Self::arm_body(only)
+                    .into_iter()
+                    .find(|part| part.kind() == "expression_statement")?;
+                clean.then(|| self.literal(*listed(yielded).first()?)).flatten()
             }
-            "identifier" if self.constant(self.context.text(value)) => true,
-            _ => self.fixed(Some(value)) == Some(false),
+            "identifier" => self
+                .constant(self.context.text(value))
+                .or_else(|| self.fixed(Some(value))),
+            _ => self.fixed(Some(value)),
         }
+    }
+
+    fn falsy(&self, value: Node<'t>) -> bool {
+        self.literal(value) == Some(false)
     }
 
     /// Whether the code of a later `return` ends with `iconst_0`: false, or a test javac turns into a value.
@@ -302,13 +362,17 @@ impl<'t> Walk<'_, '_, 't> {
         }
     }
 
-    /// A `final` local of the method that javac folds to `false`.
-    fn constant(&self, name: &str) -> bool {
+    /// The value of a `final` local of the method that javac folds.
+    fn constant(&self, name: &str) -> Option<bool> {
         let context = self.context;
         let mut found = Vec::new();
         locals(context, self.body, name, &mut found);
-        let folded = |declarator: &Node| folds::fixed(context, declarator.child_by_field_name("value")) == Some(false);
-        matches!(found.as_slice(), [(declaration, declarator)] if has_modifier(*declaration, "final") && folded(declarator))
+        let [(declaration, declarator)] = found[..] else {
+            return None;
+        };
+        has_modifier(declaration, "final")
+            .then(|| folds::fixed(context, declarator.child_by_field_name("value")))
+            .flatten()
     }
 }
 
@@ -349,6 +413,40 @@ fn locals<'t>(context: &Context, node: Node<'t>, name: &str, found: &mut Vec<(No
 
 /// Whether SpotBugs reads an `equals(Object)` body as always returning false.
 pub fn always_false(context: &Context, body: Node) -> bool {
-    let walk = Walk { context, body };
+    let walk = Walk {
+        context,
+        body,
+        seen: None,
+    };
     walk.sequence(&listed(body)) == Some(End::Returns) && walk.later(body)
+}
+
+/// The constants the code returns before the first conditional jump or `goto` with the lines of their `return`, and
+/// whether one of them is all it ever returns.
+pub fn constants(context: &Context, body: Node) -> (Vec<(usize, bool)>, bool) {
+    let seen = RefCell::new(Vec::new());
+    let walk = Walk {
+        context,
+        body,
+        seen: Some(&seen),
+    };
+    walk.sequence(&listed(body));
+    let mut found = seen.borrow().clone();
+    found.sort_unstable();
+    found.dedup();
+    let mut returns = Vec::new();
+    returned_values(body, &mut returns);
+    let alone = found
+        .iter()
+        .all(|(_, constant)| returns.iter().all(|value| walk.literal(*value) == Some(*constant)));
+    (found, alone)
+}
+
+fn returned_values<'t>(node: Node<'t>, found: &mut Vec<Node<'t>>) {
+    for part in named_children(node).into_iter().filter(own_code) {
+        if part.kind() == "return_statement" {
+            found.extend(listed(part).first());
+        }
+        returned_values(part, found);
+    }
 }

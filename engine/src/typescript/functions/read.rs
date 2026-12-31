@@ -99,7 +99,7 @@ fn may_hold_halves(text: &str) -> bool {
 
 fn named(node: &Tree, names: &Names) -> Tree {
     let children = node.children.iter().map(|child| named(child, names)).collect();
-    let is_free = node.binding.as_deref() == Some("free");
+    let is_free = node.binding == Some("free");
     let name = node
         .text
         .as_deref()

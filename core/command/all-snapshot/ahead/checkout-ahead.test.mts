@@ -3,7 +3,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
-import { captureWorkingTree } from '../../../diff/git/repository/git.mts';
 import { addReusableHeadWorktree } from '../../../diff/git/head-checkout/reusable-checkout.mts';
 import { runStamp } from '../../../diff/reporting/run-stamp/run-stamp.mts';
 import { temporaryRootMaker } from '../../../test-support/temporary-roots.mts';
@@ -38,7 +37,7 @@ describe('the head checkout that starts beside the policy work', () => {
     const { request, reusedRoot } = dirtyProject();
     const ahead = await startCheckoutAhead(request)?.take();
 
-    expect(ahead?.captured).toEqual(captureSnapshot(request.projectRoot, captureWorkingTree));
+    expect(ahead?.captured).toEqual(captureSnapshot(request.projectRoot, {}));
     expect(ahead?.stamp.workingTree).toBe(runStamp(request).workingTree);
     const root = ahead?.worktree.worktreeRoot ?? '';
     expect(readFileSync(path.join(root, 'src/a.ts'), 'utf8')).toBe('changed\n');

@@ -279,6 +279,8 @@ export function referenceLinks(): ReferenceLinks {
   };
 }
 
+export const SHARED_REFERENCE = referenceLinks();
+
 export function helpUriFor(links: ReferenceLinks, finding: FindingKey): string | undefined {
   const entry = entryForFinding(links.index(), finding);
   return entry === undefined ? undefined : referenceUrl(entry, links.root());
@@ -286,7 +288,7 @@ export function helpUriFor(links: ReferenceLinks, finding: FindingKey): string |
 
 export function withHelpUris<Finding extends HelpedFinding>(
   findings: readonly Finding[],
-  links: ReferenceLinks = referenceLinks(),
+  links: ReferenceLinks = SHARED_REFERENCE,
 ): readonly Finding[] {
   if (findings.length === 0) {
     return findings;

@@ -120,7 +120,11 @@ fn judge<'t>(
         next.narrow(&test.key, set, (test.value, node.id()), nonnegative);
         Some(next)
     };
-    (side(yes, tracks(context, node, test)), side(no, false), verdict)
+    (
+        side(yes, tracks(context, node, test, true)),
+        side(no, tracks(context, node, test, false)),
+        verdict,
+    )
 }
 
 /// Whether the earlier tests left the value of a test nonnegative in the way SpotBugs remembers (`tracks`): it then
@@ -130,47 +134,95 @@ fn left_nonnegative(state: &State, test: &Test) -> bool {
         && state.fact(&test.key).is_some_and(|fact| fact.nonnegative)
 }
 
-/// Whether a test `x > 0` or `x >= 0` of a local `int`, `short` or `byte` makes it nonnegative where it holds, as
-/// SpotBugs sees it: only when the compiled test falls through into the code it guards, never for a test that
-/// jumps there (an operand of `||` that is not the last, `!`), for `0 <= x`, for another constant, for a field, or
-/// for the failing side of a test such as `x < 0`.
-fn tracks(context: &Context, node: Node, test: &Test) -> bool {
+/// The nodes that work with a nonnegative value: comparisons where any copy of a `finally` body does, and `%` and
+/// `>>>` where every copy does.
+#[derive(Default)]
+struct Signs {
+    held: Vec<usize>,
+    open: Vec<usize>,
+}
+
+impl Signs {
+    fn note(&mut self, context: &Context, state: &State, step: Node) {
+        match left_operand_nonnegative(context, state, step) {
+            Some(true) => self.held.push(step.id()),
+            Some(false) => self.open.push(step.id()),
+            None => {}
+        }
+    }
+
+    fn settled(self) -> HashSet<usize> {
+        let mut held: HashSet<usize> = self.held.into_iter().collect();
+        for node in self.open {
+            held.remove(&node);
+        }
+        held
+    }
+}
+
+/// Whether the earlier tests left the value of a `%` or `>>>` nonnegative (nothing for another node): as SpotBugs remembers it, or, hardened,
+/// because they ruled out every negative number.
+fn left_operand_nonnegative(context: &Context, state: &State, step: Node) -> Option<bool> {
+    let operator = step
+        .child_by_field_name("operator")
+        .map(|operator| context.text(operator));
+    if !matches!(operator, Some("%" | ">>>" | ">>>=")) {
+        return None;
+    }
+    let value = step.child_by_field_name("left").and_then(|left| key(context, left));
+    Some(value.is_some_and(|value| {
+        state.fact(&value).is_some_and(|fact| {
+            let tracked = fact.nonnegative && matches!(value.kind, Kind::Int | Kind::Short | Kind::Byte);
+            let ruled_out = || fact.set.as_ref().is_some_and(Set::nonnegative);
+            tracked || (crate::java::spotbugs::hardened() && ruled_out())
+        })
+    }))
+}
+
+/// Whether a test of a local `int`, `short` or `byte` against 0 makes it nonnegative on the side where it holds
+/// (`x > 0`, `x >= 0`) or fails (`x < 0`, `x <= 0`), as SpotBugs sees it: only when the compiled test falls through
+/// to that side, never for a side it jumps to, for `0 <= x`, for another constant or for a field.
+fn tracks(context: &Context, node: Node, test: &Test, holds: bool) -> bool {
     let node = unwrap(node);
     let bound = node.kind() == "binary_expression"
         && node
             .child_by_field_name("right")
             .is_some_and(|right| constant(context, right, test.key.kind) == Some(0));
     let local = test.key.fields.is_empty() && test.key.root.as_deref() == Some(test.key.name.as_str());
+    let op = if holds {
+        matches!(test.op, Op::Gt | Op::Ge)
+    } else {
+        matches!(test.op, Op::Lt | Op::Le)
+    };
     bound
         && local
         && matches!(test.key.kind, Kind::Int | Kind::Short | Kind::Byte)
-        && matches!(test.op, Op::Gt | Op::Ge)
+        && op
         && test.value == 0
-        && falls_through(context, node)
+        && falls_through(context, node) == holds
 }
 
-/// Whether javac compiles the test so that its true side runs on without a jump.
+/// The side of a test that runs on without a jump, as javac compiles it: whether it is the one where the test holds.
 fn falls_through(context: &Context, node: Node) -> bool {
-    let Some(holder) = parent(node) else { return false };
-    match holder.kind() {
-        "parenthesized_expression" => falls_through(context, holder),
-        "binary_expression" => match holder
-            .child_by_field_name("operator")
-            .map(|operator| context.text(operator))
-        {
-            Some("&&") => falls_through(context, holder),
-            Some("||") => {
-                holder
-                    .child_by_field_name("right")
-                    .is_some_and(|right| right.id() == node.id())
-                    && falls_through(context, holder)
+    let Some(holder) = parent(node) else { return true };
+    let first = holder
+        .child_by_field_name("left")
+        .is_some_and(|left| left.id() == node.id());
+    let operator = holder
+        .child_by_field_name("operator")
+        .map(|operator| context.text(operator));
+    match (holder.kind(), operator) {
+        ("parenthesized_expression", _) => falls_through(context, holder),
+        ("unary_expression", Some("!")) => !falls_through(context, holder),
+        ("binary_expression", Some(joined @ ("&&" | "||"))) => {
+            if first {
+                joined == "&&"
+            } else {
+                falls_through(context, holder)
             }
-            _ => false,
-        },
-        "if_statement" | "while_statement" | "for_statement" | "ternary_expression" => holder
-            .child_by_field_name("condition")
-            .is_some_and(|condition| condition.id() == node.id()),
-        _ => false,
+        }
+        ("do_statement" | "assert_statement", _) => false,
+        _ => true,
     }
 }
 
@@ -269,7 +321,7 @@ pub fn verdicts<'t>(context: &Context, graph: &Cfg<'t>) -> (Vec<Verdict<'t>>, Ha
         let mut changed = false;
         for block in 0..count {
             let Some(start) = entry[block].clone() else { continue };
-            let (state, ..) = run(context, graph, block, &start);
+            let (state, _) = run(context, graph, block, &start, &mut Signs::default());
             let mut next = Vec::new();
             match &graph.blocks[block].exit {
                 Exit::End => {}
@@ -305,12 +357,16 @@ pub fn verdicts<'t>(context: &Context, graph: &Cfg<'t>) -> (Vec<Verdict<'t>>, Ha
     verdicts_final(context, graph, &entry)
 }
 
-/// The state after a block's steps, the verdicts of the comparisons it uses as values, and the ids of those whose
-/// value is nonnegative.
-fn run<'t>(context: &Context, graph: &Cfg<'t>, block: usize, start: &State) -> (State, Vec<Verdict<'t>>, Vec<usize>) {
+/// The state after a block's steps, and the verdicts of the comparisons it uses as values.
+fn run<'t>(
+    context: &Context,
+    graph: &Cfg<'t>,
+    block: usize,
+    start: &State,
+    signs: &mut Signs,
+) -> (State, Vec<Verdict<'t>>) {
     let mut state = start.clone();
     let mut found = Vec::new();
-    let mut nonnegative = Vec::new();
     let ending = match &graph.blocks[block].exit {
         Exit::Branch(node, ..) => Some(node.id()),
         _ => None,
@@ -322,12 +378,13 @@ fn run<'t>(context: &Context, graph: &Cfg<'t>, block: usize, start: &State) -> (
         if let Some(value) = value_test(context, *step) {
             found.extend(judge(context, &state, &value, *step, None).2);
             if left_nonnegative(&state, &value) {
-                nonnegative.push(step.id());
+                signs.held.push(step.id());
             }
         }
+        signs.note(context, &state, *step);
         apply(context, &mut state, *step);
     }
-    (state, found, nonnegative)
+    (state, found)
 }
 
 fn verdicts_final<'t>(
@@ -336,12 +393,11 @@ fn verdicts_final<'t>(
     entry: &[Option<State>],
 ) -> (Vec<Verdict<'t>>, HashSet<usize>) {
     let mut found: Vec<Verdict<'t>> = Vec::new();
-    let mut nonnegative = HashSet::new();
+    let mut signs = Signs::default();
     let mut seen = HashSet::new();
     for (block, start) in entry.iter().enumerate() {
         let Some(start) = start else { continue };
-        let (state, values, tests) = run(context, graph, block, start);
-        nonnegative.extend(tests);
+        let (state, values) = run(context, graph, block, start, &mut signs);
         found.extend(
             values
                 .into_iter()
@@ -350,14 +406,18 @@ fn verdicts_final<'t>(
         let Exit::Branch(node, ..) = &graph.blocks[block].exit else {
             continue;
         };
+        let compared = ["left", "right"].map(|side| unwrap(*node).child_by_field_name(side).map(unwrap));
+        for part in compared.into_iter().flatten() {
+            signs.note(context, &state, part);
+        }
         if let Some(parsed) = test(context, *node) {
             found.extend(judge(context, &state, &parsed, *node, Some(block)).2);
             if left_nonnegative(&state, &parsed) {
-                nonnegative.insert(node.id());
+                signs.held.push(node.id());
             }
         }
     }
-    (found, nonnegative)
+    (found, signs.settled())
 }
 
 /// A comparison javac compiles to a value, not to a jump the statement follows.

@@ -1,4 +1,4 @@
-import { referenceLinks } from '../../shared/reference/store.mts';
+import { SHARED_REFERENCE } from '../../shared/reference/store.mts';
 import { withDependencies, withoutTestRun } from '../quick/profile.mts';
 import { type LabelFilter, labelFilter, matchesFilter, selectedLabels } from './taxonomy.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../shared/values/readers.mts';
@@ -27,7 +27,7 @@ const TEST_RUN_TOOLS = ['coverage', 'crap', 'mutation', 'test-runtime', 'test-co
 const TEST_RUN_ANALYZERS = TEST_RUN_TOOLS;
 
 function referenceEntries(): readonly unknown[] {
-  return listOf(fieldOf(referenceLinks().index(), 'entries'));
+  return listOf(fieldOf(SHARED_REFERENCE.index(), 'entries'));
 }
 
 function ruleLabels(entries: readonly unknown[], preset: string): RuleLabels[] {

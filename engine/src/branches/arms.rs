@@ -120,7 +120,7 @@ fn is_switch(node: &Tree) -> bool {
 }
 
 fn kind_of(node: &Tree) -> Option<Kind> {
-    match &*node.kind {
+    match node.kind {
         "if" => Some(Kind::If),
         "conditional" => Some(Kind::Ternary),
         _ if is_switch(node) => Some(if node.child(0).is("none") {

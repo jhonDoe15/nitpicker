@@ -10,6 +10,7 @@ import type { AnalyzerReport } from '../../../shared/values/findings.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import { engineFile, engineIdentity } from './keys/engine-identity.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
+import { runSelection } from '../../../shared/processes/run-projects/run-projects.mts';
 
 export type FindingsCache = {
   readonly read: (analyzer: unknown, resolved?: AnalyzerMetadata) => AnalyzerReport | undefined;
@@ -86,6 +87,7 @@ export function cacheKey({
         ...(fieldOf(analyzer, 'quick') === true ? ['quick'] : []),
         engine,
         ...STEP_SWITCHES.filter((name) => environment[name] === 'off'),
+        ...(fieldOf(analyzer, 'sharesRunBuilds') === true ? runSelection(environment) : []),
       ]),
     )
     .digest('hex');

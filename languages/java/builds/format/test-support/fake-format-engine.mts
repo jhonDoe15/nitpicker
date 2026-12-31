@@ -24,11 +24,11 @@ while IFS= read -r file; do
 done < "$files"
 `;
 
-/** The flags of the last call of the engine that stands in this folder. */
+/** The arguments of the last call of the engine that stands in this folder, without its name and the paths. */
 export function engineFlags(directory: string): string[] {
   const file = path.join(directory, 'fake-format-engine.arguments');
   const words = readFileSync(file, 'utf8').trim().split(' ');
-  return words.filter((word) => word.startsWith('--'));
+  return words.slice(1).filter((word) => !path.isAbsolute(word));
 }
 
 /** An engine that answers for each file but the ones named `…Left.java`, which it has begun to write. */

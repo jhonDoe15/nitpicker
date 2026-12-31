@@ -3,13 +3,13 @@ mod boxing;
 pub(crate) mod calls;
 pub(super) mod found;
 pub(super) mod numbers;
-mod order;
+pub(super) mod order;
 pub(super) mod ranges;
 mod threads;
 mod urls;
 
 use super::idioms::{Compiled, compiled};
-use super::{Context, place};
+use super::{Context, place, puzzlers};
 use crate::engine::source::children;
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use found::Findings;
@@ -18,7 +18,10 @@ use tree_sitter::Node;
 pub const URLS: &[&str] = &[urls::COLLECTION, urls::BLOCKING];
 
 pub fn dumb<'a>(context: &Context<'a>, class: Node<'a>) {
-    let values = context.wants(numbers::PATTERNS) || context.wants(ranges::PATTERNS) || calls::wanted(context);
+    let values = context.wants(numbers::PATTERNS)
+        || context.wants(ranges::PATTERNS)
+        || calls::wanted(context)
+        || context.wants(puzzlers::PATTERNS);
     if !context.wants(URLS) && !context.wants(boxing::PATTERNS) && !context.wants(threads::PATTERNS) && !values {
         return;
     }
@@ -51,10 +54,12 @@ fn constants<'a>(context: &Context<'a>, own: &str, methods: &[Compiled<'a>]) {
     for method in methods {
         let mut found = Findings::default();
         let narrowed = numbers::narrowed(context, method.member, &method.nodes);
+        let puzzled = puzzlers::Method::new(context, own, method, &narrowed);
         for node in method.nodes.iter().copied() {
             numbers::check(context, node, &method.label, &narrowed, &mut found);
             calls::check(context, own, method, node, &mut found);
             ranges::check(context, &known, own, node, &mut found);
+            puzzlers::check(&puzzled, node, &mut found);
         }
         found.report(context, &method.label);
     }

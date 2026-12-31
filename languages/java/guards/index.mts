@@ -2,7 +2,8 @@ import { readCpdFindings } from './cpd-duplicates.mts';
 import { readDependencyFindings } from './dependencies.mts';
 import { readForbiddenApiFindings } from './forbidden-apis.mts';
 import { readLintFindings } from './javac-lint.mts';
-import { liesInProject, type GuardModule } from '../builds/paths/module-path.mts';
+import { inModule, liesInProject, type GuardModule } from '../builds/paths/module-path.mts';
+import { isGeneratedJvm } from '../adapters/generated/generated-sources.mts';
 import type { JavaManifest } from '../builds/typed/java-manifest.mts';
 import { textsOf } from '../../../shared/values/readers.mts';
 import { memoized } from '../../../shared/values/caching/memoized.mts';
@@ -11,6 +12,7 @@ import type { JavaFinding } from '../adapters/typed/java-values.mts';
 type GuardReports = {
   readonly reportRoot: string;
   readonly projectRoot: string;
+  readonly reactorRoot?: string | undefined;
   readonly manifest: JavaManifest;
   readonly module?: GuardModule | undefined;
   readonly locate: Parameters<typeof readForbiddenApiFindings>[1]['locate'];
@@ -19,11 +21,15 @@ type GuardReports = {
 export function readGuardFindings({
   reportRoot,
   projectRoot,
+  reactorRoot = projectRoot,
   manifest,
   module,
   locate,
 }: GuardReports): JavaFinding[] {
   const sourceRoots = textsOf(manifest.sourceRoots);
+  const isGenerated = memoized((file: string) =>
+    isGeneratedJvm(reactorRoot, inModule(module?.modulePath, file)),
+  );
   const findings: readonly JavaFinding[] = [
     ...readLintFindings(reportRoot, {
       projectRoot,
@@ -37,6 +43,7 @@ export function readGuardFindings({
       sourceRoots,
       testRoots: manifest.testSourceRoots ?? [],
       module,
+      isGenerated,
     }),
     ...readDependencyFindings(reportRoot),
   ];
