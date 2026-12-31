@@ -274,6 +274,24 @@ describe('Spring test contexts that differ only in their mock beans', () => {
     expect(reported(application, ...classes)).toEqual([]);
   });
 
+  it('compares the classes of one package beside an application class of the tests', () => {
+    const application = {
+      'src/test/java/shop/TestApplication.java':
+        'package shop;\n@SpringBootApplication\nclass TestApplication {}\n',
+    };
+    expect(
+      reported(
+        application,
+        testClass('OrderTest'),
+        testClass('MailTest', mocking('MailClient')),
+        testClass('PaymentTest', mocking('PaymentClient')),
+      ),
+    ).toEqual([
+      `${SPRING_CONTEXT_RULE} src/test/java/shop/MailTest.java:3`,
+      `${SPRING_CONTEXT_RULE} src/test/java/shop/PaymentTest.java:3`,
+    ]);
+  });
+
   it('skips sources the policy excludes and projects without Spring Boot tests', () => {
     const classes = [
       testClass('OrderTest'),

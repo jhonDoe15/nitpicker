@@ -27,8 +27,8 @@ describe('the message about a copied constant', () => {
 
     expect(message).toBe(
       'This literal copies LIMIT (and TOP, MAX, which hold the same value) from app/limits.py: when LIMIT ' +
-        'changes, the test keeps checking the old value or stops testing the case it was written for. Use LIMIT. ' +
-        'If the value is a contract the test pins on purpose, assert it next to the constant: x.',
+        'changes, the test keeps checking the old value or stops testing the case it was written for. Use LIMIT ' +
+        '(or an expression on it, such as LIMIT + 1). If the value is a contract the test pins on purpose, assert it next to the constant: x.',
     );
   });
 });
