@@ -31,7 +31,7 @@ impl Line {
         self.is_item
     }
 
-    /// Whether Prettier moves the value to a line of its own when the line is too long. A scalar stays where it is,
+    /// Whether Prettier breaks the line when it is too long: it moves the value down or opens `[]` and `{}`. A scalar stays where it is,
     /// as its text is never folded without `proseWrap`, which this check does not take.
     pub fn breaks_when_long(self) -> bool {
         self.breaks_when_long
@@ -136,6 +136,6 @@ pub fn parsed(rest: &str, single_quote: bool) -> Option<Line> {
         has_key: key.is_some(),
         has_value: !value.is_empty(),
         is_block,
-        breaks_when_long: key.is_some() && (is_block || matches!(value, "[]" | "{}")),
+        breaks_when_long: key.is_some() && is_block || matches!(value, "[]" | "{}"),
     })
 }

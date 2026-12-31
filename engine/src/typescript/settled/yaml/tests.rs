@@ -59,6 +59,7 @@ fn another_form_is_left_to_prettier() {
         "'it''s': 1\n",
         "a: >+\n  b\n",
         "a: 'it''s'\n",
+        "a漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢: []\n",
         "a: \"say \\\"a\\\"\"\n",
         "a: 'b' 'c'\n",
         "a: \"b\" # \"c\"\n",
@@ -68,4 +69,15 @@ fn another_form_is_left_to_prettier() {
     ] {
         assert!(!kept(text), "{text:?}");
     }
+}
+
+#[test]
+fn an_empty_collection_on_a_long_line_is_left_to_prettier() {
+    let layout = DataLayout {
+        width: 3,
+        is_plain: true,
+        single_quote: true,
+    };
+    assert!(!is_settled("- []\n", &layout));
+    assert!(!is_settled("- {}\n", &layout));
 }

@@ -10,7 +10,7 @@ use oxc_span::{SourceType, Span};
 /// The start of an HTML-like comment, which some of Prettier's parsers refuse.
 const HTML_COMMENT: &str = "<!--";
 
-/// The literals of a script: whether one is a legacy octal number or escape, which the check above lets pass in
+/// The literals of a script: whether one is a legacy octal number or escape, which the semantic check lets pass in
 /// TypeScript and Prettier refuses, and where each text stands.
 #[derive(Default)]
 struct Literals {
@@ -50,11 +50,14 @@ impl<'a> Visit<'a> for Literals {
     }
 }
 
-/// Whether every `<!--` stands in a literal or in a comment of the script's own, where it starts no comment.
-fn has_only_quoted_html(text: &str, program: &Program, texts: &[Span]) -> bool {
-    let comments = program.comments.iter().map(|comment| comment.span);
-    let own = comments.filter(|span| text[span.start as usize..].starts_with('/'));
-    let mut quoting: Vec<Span> = texts.iter().copied().chain(own).collect();
+/// Whether no comment is an HTML-like one, `<!--` or `-->`, which some of Prettier's parsers refuse, and every
+/// `<!--` stands in a literal or a comment, where it starts none.
+fn has_no_html_comment(text: &str, program: &Program, texts: &[Span]) -> bool {
+    let comments = || program.comments.iter().map(|comment| comment.span);
+    if !comments().all(|span| text[span.start as usize..].starts_with('/')) {
+        return false;
+    }
+    let mut quoting: Vec<Span> = texts.iter().copied().chain(comments()).collect();
     quoting.sort_unstable_by_key(|span| span.start);
     text.match_indices(HTML_COMMENT).all(|(at, _)| {
         let before = quoting.partition_point(|span| span.start as usize <= at);
@@ -71,7 +74,7 @@ pub fn surely_parses(text: &str, source_type: SourceType) -> bool {
     let mut literals = Literals::default();
     literals.visit_program(&parsed.program);
     !literals.octal
-        && has_only_quoted_html(text, &parsed.program, &literals.texts)
+        && has_no_html_comment(text, &parsed.program, &literals.texts)
         && SemanticBuilder::new()
             .with_check_syntax_error(true)
             .build(&parsed.program)
@@ -93,7 +96,7 @@ mod tests {
 
     #[test]
     fn a_comment_start_in_code_is_left_to_prettier() {
-        for code in ["const a = 1; <!-- b\n", "<!-- b\nconst a = \"<!--\";\n", "const a = 1 <!--a;\n"] {
+        for code in ["const a = 1; <!-- b\n", "<!-- b\nconst a = \"<!--\";\n", "const a = 1 <!--a;\n", "// <!--\n--> a\n"] {
             for source in [SourceType::cjs(), SourceType::mjs(), SourceType::ts()] {
                 assert!(!surely_parses(code, source), "{code}");
             }
