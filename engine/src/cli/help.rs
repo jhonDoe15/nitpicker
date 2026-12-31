@@ -231,6 +231,11 @@ nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\
 nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] \
 [--release <n>]"),
+    internal("java-format", "the files that google-java-format would write in another way", "\
+nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp] [--formatter-jdk <n>] \
+[--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]
+  --out gets the files as its --dry-run prints them, --left the ones it has to judge itself;
+  --replace writes the formatted files, like its flag of that name"),
     internal("java-design-facts", "the modules, types and callables of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
     internal("typescript-functions", "the functions that may be copies or repeat a branch, as JSON lines", "\
@@ -257,6 +262,8 @@ nitpicker-engine files-with-words --request <file> [--out <file>]"),
 nitpicker-engine near-duplicate-search --in <file> --out <file>"),
     internal("near-duplicate-report", "the findings of the near-duplicate rule", "\
 nitpicker-engine near-duplicate-report --in <file> --out <file>"),
+    internal("condition-rules", "the decided and overlong conditions and the misread numbers", "\
+nitpicker-engine condition-rules --in <file> --out <file>"),
     internal("logic-decide", "answer shared/logic questions with the engine solver, one JSON line each", "\
 nitpicker-engine logic-decide --in <jsonl> --out <jsonl>"),
     internal("bytecode-dump", "class files as ASM's tree API shows them", "\

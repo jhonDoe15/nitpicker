@@ -1,7 +1,8 @@
-//! `shared/logic/propositional.mts`: decide by trying every row of a truth table, before any number is looked at.
+//! Decides by trying every row of a truth table, before any number is looked at.
 use super::Verdict;
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
 use crate::typescript::rules::logic_terms::{Term, key};
+use std::borrow::Borrow;
 
 const MAX_ROWS: usize = 4096;
 
@@ -156,11 +157,11 @@ fn picks_of(sizes: &[usize], row: usize) -> Vec<usize> {
 }
 
 /// The verdict of the truth table, or nothing when the table would have more than 4,096 rows.
-pub fn decide_by_truth_table(conditions: &[Term], query: &Term) -> Option<Verdict> {
+pub fn decide_by_truth_table<Condition: Borrow<Term>>(conditions: &[Condition], query: &Term) -> Option<Verdict> {
     let mut table = Table::default();
     let path = conditions
         .iter()
-        .map(|condition| table.compiled(condition))
+        .map(|condition| table.compiled(condition.borrow()))
         .collect::<Option<Vec<Test>>>()?;
     let asked = table.compiled(query)?;
     let sizes = table.sizes();

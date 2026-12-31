@@ -14,6 +14,7 @@ mod facts;
 pub(crate) mod fields;
 mod flow;
 pub mod forbidden_apis;
+pub mod formatter;
 mod git_environment;
 pub(crate) mod grammar;
 pub(crate) mod helpers;

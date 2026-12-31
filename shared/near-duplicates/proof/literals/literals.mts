@@ -29,9 +29,6 @@ function numberValue(text: string): number {
 }
 
 export function literalTerm(node: TreeNode): Term | undefined {
-  if (node.bits !== undefined) {
-    return term(LITERAL_KIND, node.value);
-  }
   if (node.literal === 'number') {
     const value = numberValue(present(node.value));
     return Number.isFinite(value) ? term(LITERAL_KIND, String(value)) : undefined;

@@ -51,18 +51,12 @@ pub fn start() -> Result<(), String> {
 pub fn file<R>(pass: &str, file: &str, work: impl FnOnce() -> R) -> Result<R, String> {
     super::cancel::before_file();
     let started = Instant::now();
-    let result = catch_unwind(AssertUnwindSafe(|| {
+    let result = caught(|| {
         assert!(
             !test_panic().is_some_and(|marker| file.contains(marker)),
             "test panic on {file}"
         );
         work()
-    }))
-    .map_err(|payload| {
-        if super::stop::is_stop(payload.as_ref()) {
-            std::panic::resume_unwind(payload)
-        }
-        reason(payload.as_ref())
     });
     let took = started.elapsed();
     if SLOW.get().copied().flatten().is_some_and(|limit| took > limit) {
@@ -73,6 +67,16 @@ pub fn file<R>(pass: &str, file: &str, work: impl FnOnce() -> R) -> Result<R, St
         record_crash(pass, file, reason);
     }
     result
+}
+
+/// Runs work that the caller reports itself when it panics: the reason of the panic comes back.
+pub fn caught<R>(work: impl FnOnce() -> R) -> Result<R, String> {
+    catch_unwind(AssertUnwindSafe(work)).map_err(|payload| {
+        if super::stop::is_stop(payload.as_ref()) {
+            std::panic::resume_unwind(payload)
+        }
+        reason(payload.as_ref())
+    })
 }
 
 /// Appends the crash to the file named by `NITPICKER_ENGINE_CRASHES`, where nitpicker reads it into its report: a

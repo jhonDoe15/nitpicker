@@ -511,6 +511,28 @@ impl TypeIndex {
             .any(|info| info.superclass.as_deref() == Some(class))
     }
 
+    /// The classes of the run's sources below `class`, at any depth, in no particular order.
+    pub fn subclasses_in_sources(&self, class: &str) -> Vec<String> {
+        let mut below: HashMap<&str, Vec<&str>> = HashMap::new();
+        for info in self.classes.own.values() {
+            if let Some(above) = info.superclass.as_deref() {
+                below.entry(above).or_default().push(&info.name);
+            }
+        }
+        let mut found = HashSet::new();
+        let mut pending = vec![class];
+        while let Some(above) = pending.pop() {
+            pending.extend(
+                below
+                    .get(above)
+                    .into_iter()
+                    .flatten()
+                    .filter(|name| found.insert(**name)),
+            );
+        }
+        found.into_iter().map(String::from).collect()
+    }
+
     /// The names of the member classes declared directly in a class, in no particular order.
     pub fn nested(&self, outer: &str) -> Vec<String> {
         self.classes.inside(outer).into_iter().map(String::from).collect()

@@ -42,6 +42,7 @@ mod nulls;
 mod observed;
 mod order;
 pub mod place;
+mod practice;
 mod resources;
 mod returns;
 mod sequence;
@@ -422,6 +423,7 @@ impl FileRule for SpotBugs {
         crypto::crypto(&context, &declared, &self.crypto);
         tls::tls(&context, &declared);
         misused::misused(&context, &declared);
+        practice::practice(&context, &declared);
         cookies::cookies(&context, &declared);
         xml::xml(&context, &declared);
         inconsistent::gather(&context, &self.sync);

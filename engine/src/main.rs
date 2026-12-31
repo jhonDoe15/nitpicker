@@ -1,5 +1,6 @@
 mod behaviours;
 mod cli;
+mod conditions;
 mod container_images;
 mod context;
 mod custom;
@@ -138,6 +139,7 @@ fn run(command: &str, rest: &[String]) {
         "effects" => java::effects::run(rest),
         "spring-arch" => java::spring_arch::run(rest),
         "forbidden-apis" => java::forbidden_apis::run(rest),
+        "java-format" => java::formatter::run(rest),
         "java-class-edges" => java::class_graph::run(rest),
         "java-jar-annotations" => java::jar_annotations::run(rest),
         "typescript-knip-report" => typescript::knip::report::run(rest),
@@ -145,6 +147,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-loaded-packages" => typescript::knip::loaded_folders::packages::run(rest),
         "near-duplicate-search" => near::near_duplicate_search(rest),
         "near-duplicate-report" => near::report::near_duplicate_report(rest),
+        "condition-rules" => conditions::run(rest),
         "logic-decide" => solver::cli::run(rest),
         "bytecode-dump" => java::bytecode::dump::run(rest),
         other => unreachable!("{other} is listed in cli::help but not run"),

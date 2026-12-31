@@ -14,7 +14,7 @@ import {
   textConventions,
 } from '../../adapters/kotlin/style/kotlin-style-files.mts';
 import type { KotlinTools } from '../../adapters/kotlin/typed/kotlin-tool-types.mts';
-import { JAVA_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
+import { formatterVersion, JAVA_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
 import { kotlinStyleFile, resolveKotlinTools } from '../../adapters/kotlin/kotlin-tools.mts';
 import {
   javaFormatterFlags,
@@ -96,6 +96,8 @@ function javaStep(
           spawn: fixSpawn({ operation: 'java-probe', executeFixCommand }),
           environment: { ...settings.environment },
         }),
+        version: formatterVersion(style, pinned, version),
+        environment: settings.environment,
         executeFixCommand,
       });
       if (!voted) {

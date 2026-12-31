@@ -74,6 +74,7 @@ describe('the parts of the report that run side by side after the build', () => 
       'class-uses',
       'duplicates',
       'error-prone',
+      'gradle-design',
       REUSE_PART,
       REVIEW_PART,
       'spring',

@@ -1040,7 +1040,10 @@ mod tests {
             !site_is_safe(&site("p/Src", 0, "Ljava/lang/Integer;"), &world),
             "2: source G"
         );
-        assert!(site_is_safe(&site("p/Open", 0, "TU;"), &world), "2: source G, Object bound");
+        assert!(
+            site_is_safe(&site("p/Open", 0, "TU;"), &world),
+            "2: source G, Object bound"
+        );
         assert!(site_is_safe(&site("p/Free", 0, "TU;"), &world), "3: Object bound");
         assert!(
             !site_is_safe(&site("p/Two", 0, "Ljava/lang/Integer;"), &world),

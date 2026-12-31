@@ -174,6 +174,7 @@ function runSourceTools(run: SourceRun, { coverageModule, ...kotlin }: Kotlin): 
       ...base,
       javaStyle: style.javaStyle,
       formatterFlags: style.formatterFlags,
+      formatterVersion: style.formatterVersion,
     }),
     sourceTask(runJdeps, METRICS_URL, base),
   ];

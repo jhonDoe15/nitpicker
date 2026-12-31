@@ -147,19 +147,11 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   `JAVA_TOOL_OPTIONS` to restore all tiers. Full runs add no flag. A reused daemon keeps its
   original compiler settings, even for later builds outside nitpicker. Run `./gradlew --stop`
   before switching if you need the new setting to take effect immediately.
-- **Tests a quick run would still start.** A `--quick` run asks for no `Test` task but its own ArchUnit
-  ones, yet another task can pull one in, such as a `jar` that depends on `check`. When only archives wait
-  for the project's `Test` tasks, directly or through `check` and test or coverage reports, those tasks finish
-  without starting a test or running their `doFirst` and `doLast`. What they depend on, such as the test
-  compilation, still runs. As soon as one other task may read what a test writes, all of them run: a task that
-  waits for a test or its report, one that a test is `finalizedBy`, an archive that packs a test's
-  declared output, or a user nitpicker cannot see. One case is left: an archive that depends on `check` and names
-  a folder the tests fill by its path alone gets an empty folder in a quick run.
 - **Tests of the build logic.** Gradle builds `buildSrc` and the included builds before it configures the
   first project, and a build whose `buildSrc` jar depends on `check` runs their tests there. In a `--quick`
   run the `Test` tasks of these nested builds finish without starting a test, so a task that reads their
   output finds empty folders; a full run runs them. A nested build does not get the run's `-P` properties,
-  so `gradle/state/quick-tests.gradle` reads `nitpicker.quick` from the root build. Gradle does not
+  so `gradle/state/build-logic-tests.gradle` reads `nitpicker.quick` from the root build. Gradle does not
   pass init scripts of the command line to a build that a `GradleBuild` task starts, so its tests still run.
 - **Gradle task state.** In a temporary checkout nitpicker's own tasks and the Checkstyle tasks do
   not track state: the checkout is new on every run, so Gradle would fingerprint their inputs,
@@ -178,7 +170,9 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   - the project sets its own threads (`.mvn/maven.config` or `MAVEN_ARGS`);
   - a module has a plugin that runs before the tests and is not known to be safe in parallel;
   - a module reads or writes a folder outside itself, or its annotation processor is another module it
-    does not depend on. Maven does not know that order, so a parallel build could use an old file.
+    does not depend on. Maven does not know that order, so a parallel build could use an old file. A single
+    file outside every module that builds classes is fine;
+  - a module that builds classes holds another module in its folder.
 
   When a parallel build fails, it runs again one module at a time, and only that build is reported.
   Code that does not compile is therefore built twice: 17 s instead of 14 s on a project of seven
@@ -211,6 +205,8 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   CPUs, `--max-workers` drops to the slot count (or to the build's own lower
   `org.gradle.workers.max`). When the daemon or a JVM runs out of memory, the tool error names
   the machine's memory and the number of tool JVMs.
+  When Gradle loses its daemon or a tool JVM is killed (exit 137), nitpicker runs that build once
+  more with one worker and without engine sessions, which is slower, and the report says so.
 - **SpotBugs off by default.** When nitpicker's engine covers a module, no SpotBugs JVM starts: the
   engine's rebuilt patterns are the SpotBugs findings, and the patterns of the detectors not rebuilt
   yet are not reported (#4499). Set `NITPICKER_SPOTBUGS_JVM=1` to keep SpotBugs running beside the
