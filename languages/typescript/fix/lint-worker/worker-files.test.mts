@@ -3,11 +3,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { exists, isZombie, pollUntil, readReply, requestId } from './worker-files.mts';
+import { exists, pollUntil, readReply, requestId } from './worker-files.mts';
 
 const scratchTree = scratchTrees('nitpicker-worker-files-');
-
-const MISSING_PID = 2 ** 30;
 
 async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
   try {
@@ -36,9 +34,6 @@ describe('worker files', () => {
       { status: 1, stdout: '[]', stderr: 'warn' },
       { status: 2, stdout: '', stderr: '' },
     ]);
-  });
-  it('sees no zombie in a running process or one that is gone', () => {
-    expect([isZombie(process.pid), isZombie(MISSING_PID)]).toEqual([false, false]);
   });
   it('tells a missing file from a path it cannot check', async () => {
     const root = scratchTree({ 'file.txt': '' });
