@@ -1,4 +1,4 @@
-//! `settled-files` on small scripts and JSON files: only what Prettier would keep is settled.
+//! `settled-files` on small scripts, JSON and YAML files: only what Prettier would keep is settled.
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -102,4 +102,43 @@ fn json_is_settled_as_prettier_prints_it() {
         ("package.json", "{\n  \"a\": 1\n}\n"),
     ];
     assert_eq!(settled("json", &files, OPTIONS), ["plain.json", "package.json"]);
+}
+
+#[test]
+fn block_style_yaml_is_settled() {
+    let files = [("plain.yaml", "a:\n  - b\n"), ("flow.yml", "a: {b: 1}\n")];
+    assert_eq!(settled("yaml", &files, OPTIONS), ["plain.yaml"]);
+}
+
+#[test]
+fn a_script_that_prettier_may_refuse_or_print_apart_is_not_settled() {
+    let refused = [
+        "break;\n",
+        "continue;\n",
+        "x: break y;\n",
+        "label: label: x();\n",
+        "class A {\n  constructor() {}\n  constructor() {}\n}\n",
+        "class A {\n  #a;\n  #a;\n}\n",
+        "class A {\n  constructor() {\n    super();\n  }\n}\n",
+        "class A {\n  a = arguments;\n}\n",
+        "({ __proto__: 1, __proto__: 2 });\n",
+        "let let = 1;\n",
+        "function f(a = 1) {\n  'use strict';\n}\n",
+        "async function f(a = await 1) {}\n",
+        "<!-- a\n",
+    ];
+    let names: Vec<String> = (0..refused.len()).map(|index| format!("{index}.js")).collect();
+    let files: Vec<(&str, &str)> = names.iter().map(String::as_str).zip(refused).collect();
+    assert_eq!(settled("refused", &files, OPTIONS), Vec::<String>::new());
+    let typed = [
+        ("octal.ts", "const x = 010;\n"),
+        ("decimal.ts", "x = 08.1;\n"),
+        ("escape.ts", "const a = '\\01';\n"),
+    ];
+    assert_eq!(settled("typed", &typed, OPTIONS), Vec::<String>::new());
+    let mapped = [("mapped.ts", "type A = {\n  [K in T]: V;\n};\n")];
+    let collapse = OPTIONS.replace("\"preserve\",", "\"collapse\",");
+    assert!(settled("collapse", &mapped, &collapse).is_empty());
+    let no_tabs = OPTIONS.replace("\"tabWidth\":2", "\"tabWidth\":0");
+    assert!(settled("tabless", &[("a.ts", "const a = 1;\n")], &no_tabs).is_empty());
 }

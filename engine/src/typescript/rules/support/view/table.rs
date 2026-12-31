@@ -18,8 +18,6 @@ pub(super) struct NodeData {
     pub children: (u32, u32),
     /// One past the index of the last node inside this one: nodes are kept in the order they open.
     pub last: u32,
-    /// The marks of the names of the first fields, a byte each, zero where there is no field.
-    pub marks: u128,
 }
 
 impl NodeData {
@@ -32,7 +30,6 @@ impl NodeData {
             fields: (0, 0),
             children: (0, 0),
             last: 0,
-            marks: 0,
         }
     }
 }
@@ -51,30 +48,6 @@ pub(super) fn interned(name: &str) -> &'static str {
         names.insert(kept);
         kept
     })
-}
-
-/// How many fields of a node have a mark. Few nodes have more, and those are looked through one by one.
-const MARKED: usize = 16;
-const EACH_BYTE: u128 = u128::from_le_bytes([1; MARKED]);
-
-/// A byte that tells most field names apart, never zero. The compiler works it out for a name written in the code.
-#[inline(always)]
-pub(super) const fn mark(name: &str) -> u8 {
-    let bytes = name.as_bytes();
-    let length = bytes.len();
-    if length == 0 {
-        return 0x80;
-    }
-    let ends = bytes[0].wrapping_mul(7) ^ bytes[length - 1].wrapping_mul(3).wrapping_add(length as u8);
-    (ends ^ bytes[length / 2].wrapping_mul(29)) | 0x80
-}
-
-fn marks(fields: &[Field]) -> u128 {
-    let mut found = [0; MARKED];
-    for (kept, field) in found.iter_mut().zip(fields) {
-        *kept = mark(field.key);
-    }
-    u128::from_le_bytes(found)
 }
 
 #[derive(Clone, Copy)]
@@ -113,7 +86,6 @@ impl Table {
         let start = self.fields.len() as u32;
         self.fields.extend_from_slice(found);
         self.nodes[index as usize].fields = (start, self.fields.len() as u32);
-        self.nodes[index as usize].marks = marks(found);
         Value::Node(index)
     }
 
@@ -167,27 +139,9 @@ impl Table {
     }
 
     /// The slot of a field of a node, in `fields`.
-    #[inline(always)]
-    pub fn slot(&self, node: u32, key: &str) -> Option<usize> {
-        self.marked_slot(node, mark(key), key)
-    }
-
-    /// Rules look for fields more than they do anything else, mostly for one the node does not have. The marks of the
-    /// node are compared all at once, and only a field with the same mark by its name.
-    fn marked_slot(&self, node: u32, mark: u8, key: &str) -> Option<usize> {
-        let node = &self.nodes[node as usize];
-        let (start, end) = (node.fields.0 as usize, node.fields.1 as usize);
-        let differing = node.marks ^ (EACH_BYTE * u128::from(mark));
-        // The lowest bit set is at a byte that is zero; those above it may be at others too.
-        let mut equal = differing.wrapping_sub(EACH_BYTE) & !differing & (EACH_BYTE << 7);
-        while equal != 0 {
-            let at = start + (equal.trailing_zeros() / 8) as usize;
-            if at < end && self.fields[at].key == key {
-                return Some(at);
-            }
-            equal &= equal - 1;
-        }
-        (start + MARKED..end).find(|at| self.fields[*at].key == key)
+    fn slot(&self, node: u32, key: &str) -> Option<usize> {
+        let (start, end) = self.nodes[node as usize].fields;
+        (start as usize..end as usize).find(|at| self.fields[*at].key == key)
     }
 
     fn child(&self, node: u32, key: &str) -> Option<u32> {
