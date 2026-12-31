@@ -1,8 +1,9 @@
 //! Loops: what a loop stores holds, at its head, a value met from each pass.
 use super::calls::known::{Known, open};
 use super::kinds::Kind;
-use super::values::Walk;
+use super::values::{STRING, Walk};
 use crate::engine::source::named_children;
+use crate::java::types::model::Type;
 use std::collections::HashSet;
 use std::rc::Rc;
 use tree_sitter::Node;
@@ -42,6 +43,9 @@ fn stored(context: &super::super::Context, node: Node, names: &mut HashSet<Strin
     }
 }
 
+/// How many loops deep a pass is walked ahead: each more doubles the walks of the code inside.
+const SETTLED: usize = 2;
+
 /// A local that is stored in a loop, where what is known of its value depends on each pass.
 pub struct Head {
     pub name: Rc<str>,
@@ -64,6 +68,10 @@ impl Walk<'_, '_> {
             let entry = local.value;
             local.value = self.fresh(super::values::Origin::Plain);
             local.kind = local.declared.clone().or(local.kind.take());
+            let text = |kind: &Option<Rc<Type>>| kind.as_ref().is_some_and(|kind| kind.name() == STRING);
+            if self.mixed.contains(&entry) || !text(&local.kind) && self.kinds.contains_key(&entry) {
+                self.mixed.insert(local.value);
+            }
             let kind = self.kinds.get(&entry).copied();
             if let Some(kind) = kind {
                 self.kinds.insert(local.value, kind);
@@ -94,9 +102,17 @@ impl Walk<'_, '_> {
         if heads.is_empty() {
             return;
         }
+        if self.settling == SETTLED {
+            for head in heads {
+                self.holds(&head.name, Known::Nothing);
+            }
+            return;
+        }
+        self.settling += 1;
         let (head, mark, frame) = (self.env.clone(), self.found.len(), self.frame);
         let (equals, calls) = (self.equals.len(), self.calls.len());
         pass(self);
+        self.settling -= 1;
         let end = std::mem::replace(&mut self.env, head);
         self.found.truncate(mark);
         self.equals.truncate(equals);
@@ -114,6 +130,12 @@ impl Walk<'_, '_> {
                 (left, self.env.locals.iter_mut().rev().find(|local| local.name == *name))
             {
                 local.known = known.clone().met(left.known.clone());
+            }
+            if left.is_some_and(|left| left.kind.as_ref().is_some_and(|kind| kind.name() == STRING))
+                && left.is_some_and(|left| !self.mixed.contains(&left.value))
+                && !self.mixed.contains(entry)
+            {
+                self.mixed.remove(fresh);
             }
             let left = left.map_or(*fresh, |local| local.value);
             let came = self.kinds.get(entry).copied();

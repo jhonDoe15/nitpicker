@@ -6,8 +6,8 @@ Part of the [Java preset guide](../java-preset.md).
   over 50 lines, 15 statements, control nesting 2, 3 parameters or cyclomatic complexity 15 fails with the same rule ids
   (`function-lines-limit`, `function-statements-limit`, `function-control-nesting-limit`,
   `function-parameters-limit`, `function-complexity-limit`) and the same messages (`{name} has {value} {metric}; limit is
-{limit}`, and for nesting `{name} nests control flow {value} deep (limit {limit})`) as TypeScript, followed by the `exceptions` entry that accepts the method (`If this is intended, add {...} to
-"exceptions" in nitpicker.config.json.`). `shared/policy.mts` marks the five rules as enforced for Java; the
+  {limit}`, and for nesting `{name} nests control flow {value} deep (limit {limit})`) as TypeScript, followed by the `exceptions` entry that accepts the method (`If this is intended, add {...} to
+  "exceptions" in nitpicker.config.json.`). `shared/policy.mts` marks the five rules as enforced for Java; the
   catalog in `spec/checks.md` is generated from it.
 - **Long nested functions.** Only the outermost function over the line limit is reported: a lambda or other nested
   function inside it is not reported for its lines again. A long one inside a function within the limit still is. This

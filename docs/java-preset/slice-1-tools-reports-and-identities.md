@@ -33,7 +33,7 @@ Notes on the glue in `java-reports.mts`:
   report is then read up to that point: its findings are kept and the cut-off failure keeps its file and
   first line.
 - **Rules that crash on a file.** When one rule throws on a file, PMD logs `Exception applying rule X on
-file Y, continuing with next rule` and checks the file with the other rules. Both builds keep PMD's
+  file Y, continuing with next rule` and checks the file with the other rules. Both builds keep PMD's
   stderr in `pmd-log.txt` next to `pmd.sarif`, and each crashing rule becomes one descriptive
   `pmd/rule-crashed` note that names the files it skipped. Its identity is the rule name, so the same crash
   on both sides is not new. The report's notification for that file is not also read as a processing error.

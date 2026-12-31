@@ -6,7 +6,7 @@
   },
   {
     "primary": ["errorprone/ArrayEquals"],
-    "secondary": ["spotbugs/EC_BAD_ARRAY_COMPARE"],
+    "secondary": ["spotbugs/EC_BAD_ARRAY_COMPARE", "spotbugs/EC_INCOMPATIBLE_ARRAY_COMPARE"],
     "scope": "line"
   },
   {
@@ -34,12 +34,26 @@
   },
   {
     "primary": ["errorprone/EqualsIncompatibleType"],
-    "secondary": ["spotbugs/EC_UNRELATED_TYPES"],
+    "secondary": [
+      "spotbugs/EC_UNRELATED_TYPES",
+      "spotbugs/EC_UNRELATED_CLASS_AND_INTERFACE",
+      "spotbugs/EC_UNRELATED_INTERFACES",
+      "spotbugs/EC_ARRAY_AND_NONARRAY",
+      "spotbugs/EC_INCOMPATIBLE_ARRAY_COMPARE"
+    ],
     "scope": "line"
   },
   {
     "primary": ["errorprone/CollectionIncompatibleType"],
     "secondary": ["spotbugs/GC_UNRELATED_TYPES"],
+    "scope": "line"
+  },
+  {
+    "primary": ["errorprone/ModifyingCollectionWithItself"],
+    "secondary": [
+      "spotbugs/DMI_USING_REMOVEALL_TO_CLEAR_COLLECTION",
+      "spotbugs/DMI_VACUOUS_SELF_COLLECTION_CALL"
+    ],
     "scope": "line"
   },
   {
@@ -691,7 +705,13 @@
   },
   {
     "primary": ["errorprone/NonOverridingEquals"],
-    "secondary": ["spotbugs/EQ_SELF_NO_OBJECT", "spotbugs/EQ_SELF_USE_OBJECT"],
+    "secondary": [
+      "spotbugs/EQ_SELF_NO_OBJECT",
+      "spotbugs/EQ_SELF_USE_OBJECT",
+      "spotbugs/EQ_OTHER_NO_OBJECT",
+      "spotbugs/EQ_OTHER_USE_OBJECT",
+      "spotbugs/EQ_DONT_DEFINE_EQUALS_FOR_ENUM"
+    ],
     "scope": "member"
   },
   {

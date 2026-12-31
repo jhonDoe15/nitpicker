@@ -83,6 +83,10 @@ pub struct Walk<'c, 'a> {
     pub found: Vec<(Node<'a>, Vec<Note>, Hit)>,
     /// The kind of each string value that is not plain.
     pub kinds: std::collections::HashMap<u32, Kind>,
+    /// Values typed as strings for `==` that hold something else on other ways.
+    pub mixed: std::collections::HashSet<u32>,
+    /// How many loops around are walked to see what a pass leaves.
+    pub settling: usize,
     /// The code walked is a public or protected method's: SpotBugs is surer about its parameters.
     pub public: bool,
     /// Calls of `equals`: the call and the types of the two values it compares.
@@ -168,7 +172,11 @@ impl Walk<'_, '_> {
             let string = text(mine) || text(&theirs);
             let kind = self.met(mine.value, theirs.value);
             let held = |local: &Local| (local.value, local.kind.as_deref().cloned());
+            let mixed = self.mixes(&held(mine), &held(&theirs));
             mine.value = self.met_field(&held(mine), &held(&theirs));
+            if mixed {
+                self.mixed.insert(mine.value);
+            }
             mine.known = std::mem::take(&mut mine.known).met(theirs.known);
             if let Some(kind) = kind {
                 self.kinds.insert(mine.value, kind);
@@ -190,6 +198,14 @@ impl Walk<'_, '_> {
         }
         self.env.locals = locals;
         self.env.loads.retain(|load| other.loads.contains(load));
+    }
+
+    /// Whether one of two values that meet is a string and the other, unless it is `null`, is not.
+    pub fn mixes(&self, first: &Value, second: &Value) -> bool {
+        let known = |value: &Value| value.1.clone().filter(|kind| *kind != Type::Null);
+        let apart = matches!((known(first), known(second)), (Some(one), Some(two))
+            if (one.name() == STRING) != (two.name() == STRING));
+        apart || self.mixed.contains(&first.0) || self.mixed.contains(&second.0)
     }
 
     /// The value two values make where they meet: two final fields of a boxed type other than `Boolean` make the second

@@ -1,7 +1,8 @@
 //! The few calls whose result SpotBugs types from the receiver's type arguments rather than from the erased return
 //! type: `get` of the common maps, `getKey` and `getValue` of `Map.Entry`, `next` of `Iterator`. The receiver must
 //! be a local, parameter or field declared with its type arguments, a view (`iterator`, `values`, `keySet`,
-//! `entrySet`) of one, or a value whose type arguments are known (`calls/known.rs`); other results (`m.get(k).get(i)`, `Iterable.iterator()`) keep the erased type.
+//! `entrySet`) of one, or a value whose type arguments are known (`calls/known.rs`); other results (`m.get(k).get(i)`,
+//! `Iterable.iterator()`) keep the erased type.
 use super::values::Walk;
 use crate::java::types::model::Type;
 use tree_sitter::Node;

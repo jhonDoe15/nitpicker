@@ -399,7 +399,7 @@ one of three plans:
 - **none**: Error Prone does not start for the source set. Its findings are the engine's. The reason is
   `the engine ran every check that can report there`, or, when the engine handed files back and nothing else would
   start Error Prone, `the engine cannot check these files exactly for the checks named, and Error Prone does not start
-for them`, with the files and checks it handed back (see below).
+  for them`, with the files and checks it handed back (see below).
 - **narrowed**: Error Prone compiles only the files where a remaining check may report (one the engine does not run,
   or one the project turns on under a name Error Prone does not know), with only those checks on, and the handed-back
   files and checks with them, against the build's own classes. A file the engine cannot read (a syntax error its
@@ -728,13 +728,14 @@ thread and runs for a static field: both name the `start()` line.
 The pairs:
 
 - line: `errorprone/ArrayHashCode` over `spotbugs/DMI_INVOKING_HASHCODE_ON_ARRAY`
-- line: `errorprone/ArrayEquals` over `spotbugs/EC_BAD_ARRAY_COMPARE`
+- line: `errorprone/ArrayEquals` over `spotbugs/EC_BAD_ARRAY_COMPARE`, `spotbugs/EC_INCOMPATIBLE_ARRAY_COMPARE`
 - line: `errorprone/ArrayToString` over `spotbugs/DMI_INVOKING_TOSTRING_ON_ARRAY`
 - line: `errorprone/EqualsUnsafeCast` over `spotbugs/BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS`, `spotbugs/NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT`
 - line: `errorprone/DoubleCheckedLocking` over `spotbugs/DC_DOUBLECHECK`, `spotbugs/IS2_INCONSISTENT_SYNC`
 - line: `errorprone/DefaultCharset` over `spotbugs/DM_DEFAULT_ENCODING`
-- line: `errorprone/EqualsIncompatibleType` over `spotbugs/EC_UNRELATED_TYPES`
+- line: `errorprone/EqualsIncompatibleType` over `spotbugs/EC_UNRELATED_TYPES`, `spotbugs/EC_UNRELATED_CLASS_AND_INTERFACE`, `spotbugs/EC_UNRELATED_INTERFACES`, `spotbugs/EC_ARRAY_AND_NONARRAY`, `spotbugs/EC_INCOMPATIBLE_ARRAY_COMPARE`
 - line: `errorprone/CollectionIncompatibleType` over `spotbugs/GC_UNRELATED_TYPES`
+- line: `errorprone/ModifyingCollectionWithItself` over `spotbugs/DMI_USING_REMOVEALL_TO_CLEAR_COLLECTION`, `spotbugs/DMI_VACUOUS_SELF_COLLECTION_CALL`
 - line: `errorprone/BadShiftAmount` over `spotbugs/ICAST_BAD_SHIFT_AMOUNT`
 - line: `errorprone/NarrowCalculation` over `spotbugs/ICAST_IDIV_CAST_TO_DOUBLE`
 - line: `errorprone/IntLongMath`, `errorprone/NarrowCalculation` over `spotbugs/ICAST_INTEGER_MULTIPLY_CAST_TO_LONG`
@@ -844,7 +845,7 @@ The pairs:
 - member: `errorprone/EqualsHashCode`, `pmd/OverrideBothEqualsAndHashcode` over `spotbugs/HE_*`
 - member: `errorprone/NullAway`, `errorprone/ToStringReturnsNull` over `spotbugs/NP_TOSTRING_COULD_RETURN_NULL`
 - member: `errorprone/NullAway` over `errorprone/ToStringReturnsNull`
-- member: `errorprone/NonOverridingEquals` over `spotbugs/EQ_SELF_NO_OBJECT`, `spotbugs/EQ_SELF_USE_OBJECT`
+- member: `errorprone/NonOverridingEquals` over `spotbugs/EQ_SELF_NO_OBJECT`, `spotbugs/EQ_SELF_USE_OBJECT`, `spotbugs/EQ_OTHER_NO_OBJECT`, `spotbugs/EQ_OTHER_USE_OBJECT`, `spotbugs/EQ_DONT_DEFINE_EQUALS_FOR_ENUM`
 - member: `errorprone/SynchronizeOnNonFinalField` over `spotbugs/ML_SYNC_ON_FIELD_TO_GUARD_CHANGING_THAT_FIELD`
 - field: `errorprone/URLEqualsHashCode` over `spotbugs/DMI_COLLECTION_OF_URLS`
 - field: `pmd/UnusedPrivateField` over `spotbugs/URF_UNREAD_FIELD`, `spotbugs/UUF_UNUSED_FIELD`
@@ -1078,7 +1079,7 @@ no fixture.
   method and may be dropped: the setters of a Lombok `@Builder` or `@SuperBuilder` builder class and the setters of
   `@Accessors(chain = true)`. Both are read from the class files of the build (`--classes`) and need the
   `@lombok.Generated` marker Lombok adds by default from 1.18.34 (earlier, `lombok.addLombokGeneratedAnnotation =
-true`). A method whose name is `with` followed by an upper-case letter or `_` is taken for a `@With` method, which
+  true`). A method whose name is `with` followed by an upper-case letter or `_` is taken for a `@With` method, which
   hands back a copy, and stays reported, as do `build()`, `toBuilder()` and every other method (`engine/tests/fixtures/errorprone-fp/lombok-builders`).
 - `IdentifierName` (#4129): a name that is the written form of a value is not reported, as a rename changes that
   form. The constants of an enum are spared when the run turns the enum to or from text: `Shade.valueOf(...)`
@@ -1100,8 +1101,8 @@ true`). A method whose name is `with` followed by an upper-case letter or `_` is
   the field in the file is `get`, `put`, `putIfAbsent`, `computeIfAbsent`, `containsKey`, `getOrDefault`, `size` or
   `isEmpty` (no `remove`, `clear`, view, assignment outside a constructor, return or argument). Or the call just before
   the read is to a private, final or static method of the same class, picked by the type of its parameter, whose one statement is `field.computeIfAbsent(key,
-...)`, `field.put(key, <not null>)` or `field.putIfAbsent(key, <not null>)`, possibly behind `if
-(!field.containsKey(key))` or `if (field.get(key) == null)`, with the key as its parameter (any map field of the class, static ones too): that call settles the
+  ...)`, `field.put(key, <not null>)` or `field.putIfAbsent(key, <not null>)`, possibly behind `if
+  (!field.containsKey(key))` or `if (field.get(key) == null)`, with the key as its parameter (any map field of the class, static ones too): that call settles the
   entry for the key it is given, as an inline `put` does in NullAway. Every other `get` on a map stays `@Nullable`,
   among them maps filled from outside the constructor, by a loop that skips a constant, or in a class with a
   constructor that does not fill them (`engine/tests/fixtures/errorprone-fp/map-fills`).

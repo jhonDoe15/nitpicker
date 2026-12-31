@@ -310,7 +310,7 @@ when the code is right, for example `{ "rule": "pmd/SpringDataNoSaveInLoop", "pa
   display concern; a filter on a page is reported, because it leaves the page short.
 
   `findAll()` without arguments keeps its older, wider forms: any `stream().filter/count/anyMatch/
-findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all`,
+  findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all`,
   `hasElements`, `next`, `take` and `elementAt`, whatever the predicate reads. On a reactive
   repository it also fires on `collectList()` followed by `map`, `flatMap` or `filter` with
   `List::size`, `List::isEmpty` or a lambda that calls `size()`, `isEmpty()` or `stream()` and a
@@ -535,7 +535,7 @@ findFirst/...` and the `Flux` forms `filter`, `filterWhen`, `count`, `any`, `all
   the value type of a map need `@Enumerated(EnumType.STRING)`, an enum map key
   `@MapKeyEnumerated(EnumType.STRING)`. It skips static and transient fields, `@Transient`, `@Convert` and Hibernate type
   annotations, entities that put `@Id` on a getter, and enums that an `@Converter(autoApply =
-true)` class in the same file converts, directly or through a generic base class
+  true)` class in the same file converts, directly or through a generic base class
   (`extends NameConverter<Shade>`). `JpaIdentityHashCode` reports the first read of a
   `@GeneratedValue` field (or its `getX()` getter) inside `hashCode`. Without a hand-written
   `hashCode`, Lombok counts too: `@Data` or `@Value` without `@EqualsAndHashCode`, and

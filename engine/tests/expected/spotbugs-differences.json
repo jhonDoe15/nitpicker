@@ -34,7 +34,10 @@
 ["unrelated_contains_raw2/s/E.java", "GC_UNRELATED_TYPES", 39, "Integer is incompatible with expected argument type String in s.E.c32()"],
 ["unrelated_contains_raw2/s/E.java", "GC_UNRELATED_TYPES", 44, "Integer is incompatible with expected argument type String in s.E.c37(List[])"],
 ["unrelated_contains_raw2/s/E.java", "NP_NULL_ON_SOME_PATH_EXCEPTION", 20, "Possible null pointer dereference of l in s.E.c13() on exception path"],
-["unrelated_contains_raw2/s/E.java", "NP_NULL_ON_SOME_PATH_EXCEPTION", 21, "Possible null pointer dereference of l in s.E.c14() on exception path"]
+["unrelated_contains_raw2/s/E.java", "NP_NULL_ON_SOME_PATH_EXCEPTION", 21, "Possible null pointer dereference of l in s.E.c14() on exception path"],
+["unrelated_equals_arguments/s/E.java", "EC_UNRELATED_TYPES", 7, "Call to java.util.AbstractList<s.P>.equals(java.util.Deque<s.P>) in s.E.a2(AbstractList, Deque)"],
+["unrelated_equals_arguments/s/E.java", "EC_UNRELATED_INTERFACES", 8, "Call to java.util.Deque<s.P>.equals(java.util.List<s.P>) in s.E.a3(Deque, List)"],
+["unrelated_types_mixed/p/H.java", "RpC_REPEATED_CONDITIONAL_TEST", 20, "Repeated conditional test in p.H.h(Object)"]
 ],
 "added": [
 ["equality_unusual/bindings/M.java", "DLS_DEAD_LOCAL_STORE", 65, "Dead store to s in bindings.Bare.equals(Object)"],

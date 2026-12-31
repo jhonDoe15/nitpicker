@@ -51,6 +51,7 @@ import {
   DROPPED_PATTERNS,
   FILTERED_PATTERNS,
   HIDDEN_AT_MEDIUM,
+  NEVER_SEEN,
 } from './spotbugs-dropped.mts';
 
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
@@ -259,6 +260,7 @@ function omittedDetectors(patterns: readonly string[]): [string, readonly string
     ...DROPPED_PATTERNS,
     ...FILTERED_PATTERNS,
     ...HIDDEN_AT_MEDIUM,
+    ...NEVER_SEEN,
   ]);
   return Object.entries(DETECTORS).filter(([, reported]) =>
     reported.every((pattern) => covered.has(pattern)),

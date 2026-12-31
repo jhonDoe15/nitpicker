@@ -1,6 +1,6 @@
 //! `equals` between values of types that are never equal: EC_UNRELATED_TYPES, EC_UNRELATED_CLASS_AND_INTERFACE,
-//! EC_UNRELATED_INTERFACES, EC_ARRAY_AND_NONARRAY, EC_BAD_ARRAY_COMPARE and EC_INCOMPATIBLE_ARRAY_COMPARE. It counts for
-//! `a.equals(b)`, `Objects.equals(a, b)`, Guava's `Objects.equal(a, b)` and any static `void assertEquals(Object,
+//! EC_UNRELATED_INTERFACES, EC_ARRAY_AND_NONARRAY, EC_BAD_ARRAY_COMPARE and EC_INCOMPATIBLE_ARRAY_COMPARE. It counts
+//! for `a.equals(b)`, `Objects.equals(a, b)`, Guava's `Objects.equal(a, b)` and any static `void assertEquals(Object,
 //! Object)`, not where the call is the last argument of an `assertFalse`. One of two classes is less sure, and hidden,
 //! when the `equals` it calls tests its argument for exactly the other class; that `equals` may be in another file, so
 //! those findings wait for the whole run.
@@ -81,14 +81,19 @@ impl Equalities {
     }
 }
 
-/// Whether a call may be one of these, from its name alone.
+/// Whether a call may be one of these, from its name and what it is called on.
 pub fn may_ask(context: &Context, call: Node) -> bool {
     let name = call
         .child_by_field_name("name")
         .map_or_default(|name| context.text(name));
     match name {
         "equals" | "equal" | "assertEquals" => context.wants(PATTERNS),
-        _ => collections::CALLS.contains(&name) && context.wants(collections::PATTERNS),
+        _ => {
+            collections::CALLS.contains(&name)
+                && context.wants(collections::PATTERNS)
+                && !passed(call).is_empty()
+                && collections::on_collection(context, call)
+        }
     }
 }
 
@@ -241,8 +246,11 @@ impl<'a> Walk<'_, 'a> {
             .is_subtype(&self.around(node), &found.declaring)
     }
 
-    /// The type of a value as `given`, a primitive one boxed.
+    /// The type of a value as `given`, a primitive one boxed. None for one that is a string on some ways only.
     pub fn boxed_given(&self, node: Node<'a>, value: &Value) -> Option<Type> {
+        if self.mixed.contains(&value.0) {
+            return None;
+        }
         let written = self.kind_of(node).filter(|kind| matches!(kind, Type::Primitive(_)));
         match written.as_ref().or(value.1.as_ref()) {
             Some(Type::Primitive("boolean")) => Some(Type::class("java.lang.Boolean")),
@@ -286,11 +294,12 @@ impl<'a> Walk<'_, 'a> {
             .find(|name| index.get_seen(name).is_some_and(declares_equals))
     }
 
-    /// Whether two classes have one `equals` from a class above both, other than that of `Object` or `Enum`.
+    /// Whether two classes have one `equals` from a class above both, other than that of `Object`, `Enum` or
+    /// `Record`.
     fn shared_equals(&self, one: &Type, two: &Type) -> bool {
         let holder = |kind: &Type| {
             self.equals_holder(&kind.name())
-                .filter(|name| name != OBJECT && name != "java.lang.Enum")
+                .filter(|name| ![OBJECT, "java.lang.Enum", "java.lang.Record"].contains(&name.as_str()))
         };
         holder(one).is_some_and(|holder_of_one| holder(two) == Some(holder_of_one))
     }
@@ -320,7 +329,7 @@ fn declares_equals(info: &crate::java::types::model::ClassInfo) -> bool {
 }
 
 /// Whether a node is the last argument of a call of a method with that name.
-fn last_of(context: &Context, node: Node, name: &str) -> bool {
+pub fn last_of(context: &Context, node: Node, name: &str) -> bool {
     asserted_by(context, node)
         .is_some_and(|(call, called)| called == name && passed(call).last().is_some_and(|last| last.id() == node.id()))
 }
@@ -334,9 +343,9 @@ fn asserted_by<'t, 'c>(context: &'c Context, node: Node<'t>) -> Option<(Node<'t>
     Some((call, context.text(call.child_by_field_name("name")?)))
 }
 
-/// Whether a test expects the call to give `false`: under an uneven number of `!` in an `assertTrue`, in an
+/// Whether a test expects the call to give `false`: under an uneven number of `!` in an `assertTrue` or `assert`, in an
 /// `assertFalse` with a message, compared with `false`, or in `assertThat(...).isFalse()`.
-fn denied(context: &Context, node: Node) -> bool {
+pub fn denied(context: &Context, node: Node) -> bool {
     let mut value = node;
     let mut negated = false;
     while let Some(holder) = parent(value) {
@@ -346,6 +355,9 @@ fn denied(context: &Context, node: Node) -> bool {
             _ => break,
         }
         value = holder;
+    }
+    if parent(value).is_some_and(|holder| holder.kind() == "assert_statement") {
+        return negated;
     }
     let Some((call, name)) = asserted_by(context, value) else {
         return false;

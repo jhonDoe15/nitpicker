@@ -44,6 +44,24 @@ const IMPLEMENTED: &[&str] = &[
     "java.util.function.Consumer",
 ];
 
+/// The exported supertypes of each JDK class that joins types otherwise unrelated, such as `List` and `Deque` in
+/// `LinkedList`. Read with reflection from JDK 21, without `java.desktop`; a class with no more of them than another is
+/// left out. SpotBugs knows only the classes it happened to read, so it takes some of these types for unrelated.
+const SHARED: &str = include_str!("shared.txt");
+
+/// Whether a class of the sources or of the JDK is of both types.
+fn joined(context: &Context, one: &str, two: &str) -> bool {
+    let both = |line: &str| {
+        let mut names = [false; 2];
+        for name in line.split(' ') {
+            names[0] |= name == one;
+            names[1] |= name == two;
+        }
+        names == [true; 2]
+    };
+    common_box(context, one, two) || SHARED.lines().any(both) || context.resolver.index.common_below(one, two)
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Verdict {
     pub pattern: &'static str,
@@ -152,14 +170,14 @@ fn classes(context: &Context, one: &str, two: &str) -> Option<Verdict> {
             Some(Verdict { classes: true, ..found })
         }
         (true, true) => {
-            if index.common_below(one, two) || common_box(context, one, two) {
+            if joined(context, one, two) {
                 return None;
             }
             let seen = |name: &str| IMPLEMENTED.contains(&name) || index.common_below(name, name);
             verdict(INTERFACES, 2).filter(|_| seen(one) && seen(two))
         }
         (above, _) => {
-            if index.common_below(one, two) || common_box(context, one, two) {
+            if joined(context, one, two) {
                 return None;
             }
             if closed(if above { second } else { first }) {

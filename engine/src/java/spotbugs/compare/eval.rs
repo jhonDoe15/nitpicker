@@ -340,7 +340,11 @@ impl<'a> Walk<'_, 'a> {
             return (first.0, kind);
         }
         let met = self.met(first.0, second.0);
+        let mixed = self.mixes(&first, &second);
         let value = self.met_field(&first, &second);
+        if mixed {
+            self.mixed.insert(value);
+        }
         if let Some(met) = met {
             self.kinds.insert(value, met);
         }
@@ -372,6 +376,9 @@ impl<'a> Walk<'_, 'a> {
 /// The type a field read gives: that of the values stored in the field, boxed when the field is of a boxed type.
 fn stored_kind(observed: Option<Type>, declared: &Type) -> Type {
     match (observed, declared) {
+        (Some(Type::Primitive(name)), Type::Class(object, _)) if object == "java.lang.Object" => {
+            super::values::box_of(name).map_or_else(|| declared.clone(), Type::class)
+        }
         (Some(Type::Primitive(_)) | None, _) => declared.clone(),
         (Some(kind), _) => kind,
     }

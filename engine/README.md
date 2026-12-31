@@ -3554,8 +3554,8 @@ Nineteen patterns, which take `FindRefComparison`, `FindHEmismatch` and `FindUnr
 `spotbugs-left.json`. The module comments give the rules.
 
 - `compare/calls/` (fixtures `unrelated_equals*`): `equals` between types that are never equal.
-  `EC_UNRELATED_TYPES` (1 or 2), `EC_UNRELATED_CLASS_AND_INTERFACE` and `EC_UNRELATED_INTERFACES` (1 or 2),
-  `EC_ARRAY_AND_NONARRAY`, `EC_BAD_ARRAY_COMPARE` and `EC_INCOMPATIBLE_ARRAY_COMPARE`.
+  `EC_UNRELATED_TYPES` (1 or 2), `EC_UNRELATED_CLASS_AND_INTERFACE` (1 or 2), `EC_UNRELATED_INTERFACES`,
+  `EC_BAD_ARRAY_COMPARE`, `EC_INCOMPATIBLE_ARRAY_COMPARE` (2) and `EC_ARRAY_AND_NONARRAY` (1).
 - `compare/calls/collections.rs` (fixtures `unrelated_contains*`): `GC_UNRELATED_TYPES` (1 or 2),
   `DMI_COLLECTIONS_SHOULD_NOT_CONTAIN_THEMSELVES` (1), `DMI_USING_REMOVEALL_TO_CLEAR_COLLECTION` and
   `DMI_VACUOUS_SELF_COLLECTION_CALL` (2). `calls/known.rs` follows type arguments with a value, so
@@ -3570,25 +3570,35 @@ Equal findings of one method are one, on the line SpotBugs meets first. `compare
 order: blocks breadth first, the failing way of a test before the other.
 
 `EQ_ABSTRACT_SELF`, `CO_ABSTRACT_SELF`, `HE_HASHCODE_USE_OBJECT_EQUALS` and `HE_HASHCODE_NO_EQUALS` only ever get
-priority 3, which is not shown, and `GC_UNCHECKED_TYPE_IN_GENERIC_CALL` was never seen.
+priority 3, which is not shown: a `-low` run gives it to all their findings in the fixtures `covariant_equals*`,
+`unhashable` and `hashcode_equals`, and to the 21 on the real libraries. `GC_UNCHECKED_TYPE_IN_GENERIC_CALL` was never
+seen, not in the fixtures and not on the libraries, so it is in `NEVER_SEEN`.
 
 Known differences, also with `--spotbugs-exact`:
 
 - For a value declared as an interface SpotBugs places the finding at the `equals` of some class that implements it;
   the engine places it at the interface's.
 - Of several equal findings around a `synchronized` block or a `try`, the engine may name another line than SpotBugs.
+- SpotBugs takes two types for unrelated until it has read a class that is of both, so `List` and `Deque` are apart
+  unless the code uses a `LinkedList`. The engine never reports types that a class of the JDK joins
+  (`compare/calls/shared.txt`), and reports two common interfaces of the JDK also where SpotBugs has read no class of
+  either. A class of a dependency that joins two types is not looked for.
+- A field inherited from a generic class (`class Kid extends Base<String>`, `all.contains(3)`) has its type arguments;
+  SpotBugs loses them. A variable that holds an anonymous class is taken for its superclass.
+- In code more than two loops deep, type arguments that change inside the inner loops are not followed.
 - `EC_NULL_ARG` is found for `equals(null)`, not yet for a variable known to be `null` (#2982).
 - The type arguments a value came with are lost when it comes out of a `switch` expression or an array, is stored in
   the variable of an `instanceof` pattern, or was stored in the middle of a `try` that its handler reads it after.
 - Known upstream bug: SpotBugs fails on a whole class in which a collection of arrays of a primitive is asked for
   another array. The engine reports nothing for that call and goes on.
 
-The hardened engine also leaves out an `equals` the code expects to be false (`assertFalse(a.equals(b), "text")`), a
+The hardened engine also leaves out an `equals` the code expects to be false (`assertFalse(a.equals(b), "text")`,
+`assert !a.equals(b)`), the same for a call of a collection, a
 collection of `? super X`, which may hold anything above `X`, and a class without `hashCode` in an `IdentityHashMap`,
 which does not call it (`tests/spotbugs_equality_false_positives.rs`).
 
-On 41 of the libraries above SpotBugs shows five findings of the nineteen patterns: `RC_REF_COMPARISON_BAD_PRACTICE` 4,
-all reported, and `GC_UNRELATED_TYPES` 1, missed because of the raw local above. The engine reports nothing else there.
+On 41 of the libraries above SpotBugs shows five findings of the nineteen patterns, `RC_REF_COMPARISON_BAD_PRACTICE` 4
+and `GC_UNRELATED_TYPES` 1. The engine reports the same five.
 
 ### Untrusted input patterns (FindSecBugs)
 

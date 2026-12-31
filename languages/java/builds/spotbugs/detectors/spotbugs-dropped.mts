@@ -137,5 +137,7 @@ export const HIDDEN_AT_MEDIUM: readonly string[] = [
   'PA_PUBLIC_MUTABLE_OBJECT_ATTRIBUTE',
   'DM_FP_NUMBER_CTOR',
   ...HIDDEN_MISMATCHES,
-  'GC_UNCHECKED_TYPE_IN_GENERIC_CALL',
 ];
+
+/** Patterns that SpotBugs lists and that no fixture and no real library ever showed at any priority. */
+export const NEVER_SEEN: readonly string[] = ['GC_UNCHECKED_TYPE_IN_GENERIC_CALL'];

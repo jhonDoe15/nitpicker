@@ -187,8 +187,7 @@ impl<'a> Walk<'_, 'a> {
 
     fn element(&self, node: Node<'a>, value: &Value, declared: Option<&Type>) -> Option<Type> {
         if let Some(Type::Array(element)) = &value.1 {
-            let reference =
-                declared.is_some_and(|kind| !matches!(kind, Type::Primitive(_)));
+            let reference = declared.is_some_and(|kind| !matches!(kind, Type::Primitive(_)));
             return reference.then(|| (**element).clone()).filter(Type::is_class_or_array);
         }
         if !declared.is_some_and(is_object) || self.kind_of(node)?.name() == "java.lang.Iterable" {

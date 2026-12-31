@@ -474,7 +474,7 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   qualified labels (`case Status.NEW`), else from the declared type of a variable subject
   (`Status s`), else from every project enum that declares all the labels: the finding is kept only
   when the switch is partial for each of them, and names the enum when there is one. A `switch
-(this)` inside the enum itself is one of its own methods and is not flagged, like `this == A`.
+  (this)` inside the enum itself is one of its own methods and is not flagged, like `this == A`.
 - `StaticForwardingWrapper` skips annotated methods, generic methods, `main`, `valueOf`,
   `fromString`, `of` and `from` (names frameworks and callers look up), methods of Spring
   stereotype and configuration classes, wrappers around `copyOf`, `copyOfRange`, `unmodifiable*`,
@@ -667,7 +667,7 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   name, so a project's own `getInstance` or `lookup` is not flagged, and it needs the container
   library on the compile classpath to see its types. `Instance.select` on an injected `Instance`
   is the declarative CDI form and is not flagged; `select` on a `CDI` is, and `CDI.current()
-.select(...)` is one finding. Only the composition point itself may look dependencies up, never
+  .select(...)` is one finding. Only the composition point itself may look dependencies up, never
   the rest of its class or a nested class: the entry method (`static void main(String[])`, and the
   Java 25 `void main()`; a `main` with another signature is an ordinary method), a Guice
   `Module`'s `configure()` (also in an anonymous `AbstractModule`), a `@Provides` or `@Produces`

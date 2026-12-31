@@ -173,6 +173,8 @@ pub fn ref_comparisons(context: &Context, equalities: &calls::report::Equalities
         wanted: &wanted,
         found: Vec::new(),
         kinds: HashMap::new(),
+        mixed: HashSet::new(),
+        settling: 0,
         public: false,
         equals: Vec::new(),
         calls: Vec::new(),

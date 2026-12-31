@@ -24,7 +24,7 @@ The findings have tool `structure` and are lifted with the top-level `exceptions
   `annotation class` and `typealias` as `type`), and the members that need no instance: Java
   `static` methods and `static final` fields (every interface field), Kotlin top-level `fun`, `val`
   and `const val`, and the functions and `val`s of a top-level `object` or of a class's `companion
-object`. Instance methods are left to the duplicates check, as class methods are in the
+  object`. Instance methods are left to the duplicates check, as class methods are in the
   TypeScript preset. A member is named `Owner.name` (`Money.of`), with its parameter types when it
   is overloaded (`Money.of(long)`), so two classes' copies of a helper stay apart in findings;
   copies are grouped by the plain name. Everything but `private` counts as exported, since

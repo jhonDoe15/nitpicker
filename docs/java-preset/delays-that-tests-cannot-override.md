@@ -17,7 +17,7 @@ builds. The finding is on the line of the timer call.
   name says delay, timeout, interval, wait, duration, options, config, clock, scheduler or the like.
 - **Allowed forms, not reported:** a parameter or a field set by the constructor that defaults to the constant
   (`Thread.sleep(delayMs)` with `Poller() { this(RETRY_DELAY_MS); }`; Kotlin `suspend fun poll(delayMs: Long =
-RETRY_DELAY)`), a delay under 500 ms, a private or protected method, and a literal or non-constant delay.
+  RETRY_DELAY)`), a delay under 500 ms, a private or protected method, and a literal or non-constant delay.
 - **Not covered:** test sources and files under `exclude`, a constant declared in another file, and a private
   helper that a public method calls.
 

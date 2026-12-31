@@ -406,7 +406,17 @@ fn anonymous(value: Node) -> bool {
 
 /// Whether the collection is one that was made from an `IdentityHashMap`.
 fn by_identity(context: &Context, held: &[Node]) -> bool {
-    held.iter().all(|value| context.text(*value).contains("IdentityHash"))
+    held.iter().all(|value| {
+        let mut found = false;
+        crate::engine::source::walk(*value, |part| {
+            found |= part.kind() == "object_creation_expression"
+                && context
+                    .resolver
+                    .type_of(part)
+                    .is_some_and(|kind| kind.erased().name() == IDENTITY);
+        });
+        found
+    })
 }
 
 /// The line SpotBugs gives a class: that of its first instruction, or the body of an anonymous class; none for a

@@ -1,15 +1,19 @@
 //! Calls that ask a collection for something it cannot hold (GC_UNRELATED_TYPES) or hand it itself: a collection that
 //! would contain itself (DMI_COLLECTIONS_SHOULD_NOT_CONTAIN_THEMSELVES), `c.removeAll(c)`
-//! (DMI_USING_REMOVEALL_TO_CLEAR_COLLECTION), `c.containsAll(c)` and `c.retainAll(c)` (DMI_VACUOUS_SELF_COLLECTION_CALL).
+//! (DMI_USING_REMOVEALL_TO_CLEAR_COLLECTION), `c.containsAll(c)` and `c.retainAll(c)`
+//! (DMI_VACUOUS_SELF_COLLECTION_CALL).
 //!
 //! Measured on SpotBugs 4.9.8 (labs in `tests/fixtures/spotbugs/unrelated_contains*`): the type arguments of the
-//! collection are read by position, so a class of the project counts when it hands on its own ones, at priority 2; an `EnumMap` does not count. SpotBugs fails on a whole class where an array of a primitive meets
-//! another array; the engine reports nothing for that call only. It takes a collection of `? super X` for
-//! one of `X`, though it may hold anything above: outside `--spotbugs-exact` such a collection does not count.
+//! collection are read by position, so a class of the project counts when it hands on its own ones, at priority 2; an
+//! `EnumMap` does not count, nor does a call an `assertFalse` ends with. SpotBugs fails on a whole class where an array
+//! of a primitive meets another array; the engine reports nothing for that call only. It takes a collection of
+//! `? super X` for one of `X`, though it may hold anything above: outside `--spotbugs-exact` such a collection does not
+//! count, and neither does a call the code expects to be false in another way.
 use super::super::values::{Note, Value, Walk};
 use super::kinds::{passed, text};
 use super::relate::{Verdict, relate};
-use super::report::Found;
+use super::report::{Found, denied, last_of};
+use crate::java::spotbugs::Context;
 use crate::java::spotbugs::names;
 use crate::java::types::expr::Call;
 use crate::java::types::model::Type;
@@ -52,6 +56,15 @@ pub const CALLS: &[&str] = &[
     "removeLastOccurrence",
     "retainAll",
 ];
+
+/// Whether a call is on a collection or map, or on no object.
+pub fn on_collection(context: &Context, call: Node) -> bool {
+    let index = context.resolver.index;
+    call.child_by_field_name("object").is_none_or(|object| {
+        let kind = context.resolver.type_of(object).map(|kind| kind.erased().name());
+        kind.is_none_or(|kind| [COLLECTION, MAP].iter().any(|above| index.is_subtype(&kind, above)))
+    })
+}
 
 /// What each argument of a call of a collection or map is compared with; empty for any other call.
 fn asked(walk: &Walk, found: &Call) -> Vec<Against> {
@@ -105,7 +118,9 @@ fn expected(argument: &Type) -> Option<Type> {
 
 /// How sure SpotBugs is that a collection never holds a value of a type.
 fn apart(walk: &Walk, held: &Type, asked: &Type) -> Option<u8> {
-    if primitive_array(held) || primitive_array(asked) {
+    let arrays = matches!((held, asked), (Type::Array(_), Type::Array(_)));
+    let open = matches!(held, Type::Variable(_)) || matches!(asked, Type::Variable(_));
+    if open || arrays && (primitive_array(held) || primitive_array(asked)) {
         return None;
     }
     let Verdict { pattern, priority, .. } = relate(walk.context, held, asked, true)?;
@@ -140,6 +155,10 @@ impl<'a> Walk<'_, 'a> {
         let (Some(object), Some(_)) = (object, held) else {
             return;
         };
+        if last_of(self.context, node, "assertFalse") || crate::java::spotbugs::hardened() && denied(self.context, node)
+        {
+            return;
+        }
         let Some(Type::Class(name, holds)) = self.given(object, receiver.1.as_ref()) else {
             return;
         };
@@ -229,7 +248,12 @@ impl<'a> Walk<'_, 'a> {
         }
         let name = found.method.name.as_str();
         let holder = match &receiver.1 {
-            Some(kind) if receiver.0 != 0 => kind.erased().name(),
+            Some(kind) if receiver.0 != 0 => {
+                let written = node
+                    .child_by_field_name("object")
+                    .and_then(|object| self.kind_of(object));
+                written.unwrap_or_else(|| kind.clone()).erased().name()
+            }
             _ => self.around(node),
         };
         let parameters: Vec<String> = found

@@ -123,8 +123,8 @@ fn plain(kind: &Type) -> Type {
     }
 }
 
-/// The text of a type in a message: the outer class without a leading `java.lang.` and, when `own` names one, without that
-/// package; type arguments in full.
+/// The text of a type in a message: the outer class without a leading `java.lang.` and, when `own` names one, without
+/// that package; type arguments in full.
 pub fn text(walk: &Walk, kind: &Type, own: Option<&str>) -> String {
     match kind {
         Type::Array(element) => format!("{}[]", text(walk, &element.erased(), own)),

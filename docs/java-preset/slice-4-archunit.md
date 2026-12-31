@@ -16,7 +16,7 @@ Part of the [Java preset guide](../java-preset.md).
   project must have one of the two libraries on its test classpath; Nitpicker adds no dependency
   and so pins no ArchUnit version (the version map is unchanged). Test classes named `*ArchTest` or
   `*ArchitectureTest` are selected; `-Pnitpicker.archunit.includes=<Gradle class patterns,
-comma-separated>` changes that. Those classes are excluded from the regular `test` task in
+  comma-separated>` changes that. Those classes are excluded from the regular `test` task in
   Nitpicker runs, so a violated rule produces findings instead of failing the JaCoCo step. No
   matching classes means no `archunit` report directory and no findings.
 - **Report.** Gradle's JUnit XML, one file per test class, in `archunit/` of the report directory.

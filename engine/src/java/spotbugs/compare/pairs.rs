@@ -134,11 +134,7 @@ fn arrays(context: &Context, one: &Type, two: &Type) -> Option<u8> {
 /// Whether the run knows the class and every type above it.
 pub fn known(context: &Context, name: &str) -> bool {
     let index = context.resolver.index;
-    index.get(name).is_some()
-        && index
-            .lineage_seen(name)
-            .iter()
-            .all(|ancestor| index.get(ancestor).is_some())
+    index.get(name).is_some() && index.complete_seen(name)
 }
 
 fn classes(context: &Context, one: &str, two: &str) -> Option<u8> {
