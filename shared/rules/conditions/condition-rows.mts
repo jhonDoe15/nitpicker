@@ -29,23 +29,33 @@ type SlipRow = RowPlace & {
   readonly subject: string;
   readonly fix: string;
 };
+type BranchRow = RowPlace & {
+  readonly rule: 'duplicate-branch';
+  readonly identity: string;
+  readonly subject: string;
+  readonly fix: string;
+  readonly repeat: boolean;
+};
 type CrashRow = { readonly rule: string; readonly unit: number; readonly crash: string };
-type Row = DecidedRow | ShorterRow | SlipRow | CrashRow;
+type Row = DecidedRow | ShorterRow | SlipRow | BranchRow | CrashRow;
 type InUnit<Found> = Omit<Found, 'unit'> & { readonly unit: DecidedUnit };
 export type FoundCondition = InUnit<DecidedRow>;
 export type FoundShorter = InUnit<ShorterRow>;
 export type FoundSlip = InUnit<SlipRow>;
+type FoundBranch = InUnit<BranchRow>;
 
 export type ConditionAnswer = {
   readonly decided: readonly FoundCondition[];
   readonly shorter: readonly FoundShorter[];
   readonly slips: readonly FoundSlip[];
+  readonly branches: readonly FoundBranch[];
   readonly crashes: readonly RuleCrash[];
 };
 
 /** The rules that the engine checks in one run over the units. */
 export const CONDITION_RULES: readonly string[] = [
   RULE_IDS.decidedCondition,
+  RULE_IDS.duplicateBranch,
   RULE_IDS.integerSlip,
   RULE_IDS.resultSlip,
   RULE_IDS.shorterCondition,
@@ -61,7 +71,7 @@ function stepOf(rules: readonly string[]) {
     step: COMMAND,
     tool: 'structure',
     label: 'another solver',
-    unchecked: `The rules about conditions and calculations (${rules.join(', ')})`,
+    unchecked: `The rules about conditions, branches and calculations (${rules.join(', ')})`,
   };
 }
 
@@ -84,6 +94,7 @@ function answerOf(rows: readonly Row[], units: readonly DecidedUnit[]): Conditio
     decided: Array.of<FoundCondition>(),
     shorter: Array.of<FoundShorter>(),
     slips: Array.of<FoundSlip>(),
+    branches: Array.of<FoundBranch>(),
     crashes: Array.of<RuleCrash>(),
   };
   for (const row of rows) {
@@ -98,6 +109,8 @@ function answerOf(rows: readonly Row[], units: readonly DecidedUnit[]): Conditio
       answer.decided.push({ ...row, unit });
     } else if (row.rule === 'shorter-condition') {
       answer.shorter.push({ ...row, unit });
+    } else if (row.rule === 'duplicate-branch') {
+      answer.branches.push({ ...row, unit });
     } else {
       answer.slips.push({ ...row, unit });
     }

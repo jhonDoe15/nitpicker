@@ -192,8 +192,8 @@ judges the kept pairs itself.
   finding. The limits stand in `judge/mod.rs`, `judge/runs.rs` and `shared/near-duplicates/thresholds/thresholds.mts`: a change
   to one goes into the others. `near-duplicate-search` drops pairs the same way for the other languages.
 - A function is kept when one of its pairs is, or when `near/kept/` says that a rule may find something in it alone:
-  a comparison of a call with a number (`result-slip`), or branches that may do the same, start alike or end alike
-  (`duplicate-branch`). That filter may keep too much and never drops a function with a finding.
+  a comparison of a call with a number (`result-slip`), which may keep too much, or branches that `duplicate-branch`
+  reports (`engine/src/branches/`). No function with a finding is dropped.
 - `near/inline.rs` puts the code of a small helper of the same file in place of a call to it, as
   `shared/near-duplicates/proof/inline.mts` does for the other languages; a change to one goes into the other.
 - A file whose strings may hold half of a surrogate pair is read through JSON first, so that its texts compare as

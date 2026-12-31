@@ -70,15 +70,19 @@ fn is_local(name: &Text, nodes: &[Placed]) -> bool {
     is_declared_first && uses.all(|(at, _)| scopes.iter().any(|scope| scope.contains(&at)))
 }
 
+/// The names the nodes declare.
+pub fn declared_names<'t>(nodes: impl IntoIterator<Item = &'t Tree>) -> HashSet<Text> {
+    let names = nodes.into_iter().filter_map(|node| declared_name(node));
+    names
+        .filter(|name| name.is_bound())
+        .filter_map(|name| name.value.clone())
+        .collect()
+}
+
 pub fn local_names(scope: &Tree) -> HashSet<Text> {
     let mut nodes = Vec::new();
     place(scope, None, &mut nodes);
-    let declared: HashSet<Text> = nodes
-        .iter()
-        .filter_map(|placed| declared_name(placed.node))
-        .filter(|name| name.is_bound())
-        .filter_map(|name| name.value.clone())
-        .collect();
+    let declared = declared_names(nodes.iter().map(|placed| placed.node));
     declared.into_iter().filter(|name| is_local(name, &nodes)).collect()
 }
 
@@ -101,4 +105,9 @@ fn with_outer_names(node: &Tree, local: &HashSet<Text>) -> Tree {
 
 pub fn branch_key(root: &Tree, local: &HashSet<Text>) -> String {
     key_of(&canonical_tree(with_outer_names(root, local)).tree, &EXACT)
+}
+
+/// The key of a branch that stands alone.
+pub fn own_key(body: &Tree) -> String {
+    branch_key(body, &local_names(body))
 }

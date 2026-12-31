@@ -1,18 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { identifier } from '../../near-duplicates/test-support/trees.mts';
-import { NONE, make } from '../../near-duplicates/tree/nodes.mts';
-import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
-import { branchKey } from './arm-keys.mts';
-import { duplicateBranchFindings } from './duplicate-branches.mts';
+import { identifier } from '../../../near-duplicates/test-support/trees.mts';
+import { NONE, make } from '../../../near-duplicates/tree/nodes.mts';
+import type { TreeNode } from '../../../near-duplicates/tree/tree-types.mts';
+import { duplicateBranchFindings } from '../test-support/condition-findings.mts';
 
 const CONTEXT = { analyzerName: 'facts', isExcepted: () => false };
 
 function at(node: TreeNode, start: number): TreeNode {
   return { ...node, start };
-}
-
-function bound(value: string): TreeNode {
-  return identifier(value, 'bound');
 }
 
 function run(name: string): TreeNode {
@@ -35,31 +30,11 @@ function chain(first: TreeNode, second: TreeNode, otherwise: TreeNode = NONE): T
 
 function findings(file: string, ...statements: TreeNode[]): string[] {
   const tree = make('function', [NONE, make('parameters'), make('block', statements)]);
-  return duplicateBranchFindings([{ file, name: 'pick', tree }], CONTEXT).map(
-    ({ message }) => message.split(/\.? If this/u)[0] ?? '',
-  );
+  return duplicateBranchFindings(
+    [{ id: 'pick', file, name: 'pick', final: false, tree }],
+    CONTEXT,
+  ).map(({ message }) => message.split(/\.? If this/u)[0] ?? '');
 }
-
-describe('the local names a branch arm declares', () => {
-  const named = (value: string) => make('declare', [NONE, bound(value), NONE]);
-  const loop = (value: string) =>
-    make('foreach', [
-      NONE,
-      bound(value),
-      identifier('list'),
-      make('block', [make('evaluate', [bound(value)])]),
-    ]);
-  const wrapped = (value: string) =>
-    make('block', [make('evaluate', [named(value)]), make('evaluate', [bound(value)])]);
-
-  it('spells a loop variable as a local', () => {
-    expect(branchKey(loop('a'))).toBe(branchKey(loop('b')));
-  });
-
-  it('looks past a node that is no scope for the block of a declaration', () => {
-    expect(branchKey(wrapped('a'))).toBe(branchKey(wrapped('b')));
-  });
-});
 
 describe('arms left to the other tool of a language', () => {
   const tests = chain(condition('p', 'p', 1), condition('q', 'q', 3));
