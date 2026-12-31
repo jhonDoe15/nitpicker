@@ -201,6 +201,7 @@ describe.skipIf(findEngine({}) === undefined)('stored Java check results', () =>
         release: undefined,
         source: undefined,
         target: undefined,
+        compilerArgs: [],
       },
     });
     const answered = {

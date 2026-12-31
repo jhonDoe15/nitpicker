@@ -56,6 +56,10 @@ function isIncomplete({ name, content }: Output): boolean {
   if (ENGINE_LOG.test(file) && content.toString('utf8').startsWith(NOT_DONE)) {
     return true;
   }
+  return reportsFailure(file, content);
+}
+
+function reportsFailure(file: string, content: Buffer): boolean {
   if (file === CUSTOM_RUN) {
     return fieldOf(parseJson(content.toString('utf8')), 'failure') !== undefined;
   }
