@@ -249,7 +249,14 @@ describe('startMavenEffects with an engine session', () => {
     const { module } = analyzedIn(root);
     const jar = path.join(module.basedir, 'target/libs/app.jar');
     const located = { ...module, buildDirectory: path.join(module.basedir, 'target') };
-    const answered = { sets: [], otherSets: [], writtenFolders: [], dependencies: [] };
+    const answered = {
+      sets: [],
+      otherSets: [],
+      writtenFolders: [],
+      dependencies: [],
+      projectRoot: root,
+      buildFolders: [],
+    };
 
     expect(compiledBy(jar, located)).toBe(false);
     expect(compiledBy(jar, { ...located, answered })).toBe(true);

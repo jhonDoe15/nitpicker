@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs';
 import path from 'node:path';
 import {
   archunitPatterns,
@@ -20,12 +21,15 @@ import type { PinnedTools } from '../../catalog/java-build.mts';
 import type { MavenModule } from '../typed/maven-values.mts';
 import type { SpawnSettings } from '../typed/module-run.mts';
 import {
+  dependencyFolder,
   dependencyListArguments,
   PROJECT_CHECKS_OFF,
   usesArchunit,
 } from './maven-build-arguments.mts';
+import type { BuiltOutputs } from './reuse/built-outputs.mts';
 import {
   threadArguments,
+  wasStopped,
   withSequentialRetry,
   type ReactorModule,
 } from './parallel/parallel-build.mts';
@@ -41,6 +45,7 @@ type BuildRequest = SpawnSettings & {
   readonly environment: JavaEnvironment;
   readonly reruns?: readonly string[] | undefined;
   readonly selection?: readonly string[] | undefined;
+  readonly built?: BuiltOutputs | undefined;
 };
 type TestRunsRequest = Parameters<typeof collectArchunitResults>[0] & {
   readonly projectRoot: string;
@@ -137,7 +142,31 @@ export function runCoverageTools({
   }
 }
 
-export function buildAndTest({
+function compileSkips(built: BuiltOutputs | undefined, testsSkipped: boolean): string[] {
+  if (built === undefined) {
+    return ['-Dmaven.test.skip=false'];
+  }
+  return ['-Dmaven.main.skip=true', `-Dmaven.test.skip=${String(testsSkipped)}`];
+}
+
+export function buildAndTest(request: BuildRequest): void {
+  if (request.built === undefined) {
+    runBuild(request);
+    return;
+  }
+  try {
+    runBuild(request);
+  } catch (error) {
+    if (wasStopped(error)) {
+      throw error;
+    }
+    request.built.discard();
+    rmSync(dependencyFolder(request.work), { recursive: true, force: true });
+    runBuild({ ...request, built: undefined });
+  }
+}
+
+function runBuild({
   projectRoot,
   maven,
   work,
@@ -150,6 +179,7 @@ export function buildAndTest({
   quick,
   selection = [],
   reruns = TEST_RERUNS_OFF,
+  built,
 }: BuildRequest): void {
   const goals = buildGoals({ quick, pinned, modules });
   const skipsTests = goals.includes(SKIP_TESTS);
@@ -172,7 +202,7 @@ export function buildAndTest({
           ...dependencyListArguments(work),
           '-Dmaven.test.failure.ignore=true',
           ...(skipsTests ? [] : ['-DskipTests=false']),
-          '-Dmaven.test.skip=false',
+          ...compileSkips(built, skipsTests),
           ...reruns,
           ...PROJECT_CHECKS_OFF,
           ...springAotSkip(modules),
