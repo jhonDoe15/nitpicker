@@ -31,10 +31,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                 None => base.clone(),
             },
             Shape::Request(handed) => Self::of_request(base, *handed, key),
-            Shape::Module(module) => match self.project.find(*module, key, 0) {
-                Some(found) => self.exported(found),
-                None => Value::server(),
-            },
+            Shape::Module(module) => self.of_module(*module, key),
             Shape::Instance(module, class) | Shape::Class(module, class) => self.of_class(*module, class, base, key),
             Shape::Foreign { source, name, .. } => {
                 let name = if &**name == "*" {
@@ -63,6 +60,27 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         }
     }
 
+    pub(super) fn module_default(&mut self, mut module: usize) -> Option<Value<'a>> {
+        for _ in 0..4 {
+            let default = self.project.find(module, "default", 0)?;
+            let value = self.exported(default);
+            match value.shape {
+                Shape::Module(next) if next != module => module = next,
+                Shape::Module(_) => return None,
+                _ => return Some(value),
+            }
+        }
+        None
+    }
+
+    fn of_module(&mut self, module: usize, key: &str) -> Value<'a> {
+        if let Some(found) = self.project.find(module, key, 0) {
+            return self.exported(found);
+        }
+        self.module_default(module)
+            .map_or_else(Value::server, |default| self.member(&default, key))
+    }
+
     fn of_request(base: &Value<'a>, handed: Option<Place>, key: &str) -> Value<'a> {
         let caller = |path: &str, name: &str| {
             let mut origin = Origin::of(path, name);
@@ -71,10 +89,12 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         };
         match key {
             "body" => caller("body", "req.body"),
-            "query" => caller("query", "req.query"),
+            "query" | "searchParams" => caller("query", "req.query"),
+            "queryStringParameters" | "multiValueQueryStringParameters" => caller("query", &format!("event.{key}")),
             "params" => caller("params", "req.params"),
-            "searchParams" => caller("query", "req.query"),
-            "req" | "request" | "raw" | "nextUrl" | "url" => base.clone(),
+            "pathParameters" => caller("params", "event.pathParameters"),
+            "rawQuery" | "rawQueryString" => caller("query", &format!("event.{key}")),
+            "req" | "request" | "raw" | "nextUrl" | "url" | "rawUrl" => base.clone(),
             _ => Value::server(),
         }
     }

@@ -214,6 +214,7 @@ export const strictEslintRuleIds = [
   'nitpicker/no-weak-hash',
   'nitpicker/preserve-error-cause',
   'nitpicker/no-nested-client-retry',
+  'nitpicker/no-ignored-cloud-batch-failure',
   'nitpicker/require-client-timeout',
   'nitpicker/promise-wait-deadline',
   'nitpicker/reusable-object-per-call',

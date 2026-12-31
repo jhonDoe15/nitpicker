@@ -1,0 +1,14 @@
+{
+  "418cbd83c3f6": {
+    "verdict": "true",
+    "reason": "The movie import awaits each document-client batch write and discards the entire response. UnprocessedItems are never inspected or retried, so a successful request can silently omit movies."
+  },
+  "77f387edfee7": {
+    "verdict": "true",
+    "reason": "The analytics writer sends each chunk through a DynamoDBDocumentClient parameter and discards the response. There is no retry or partial-failure check for the returned UnprocessedItems."
+  },
+  "41aa49348944": {
+    "verdict": "true",
+    "reason": "The seed removes response forwarding from the real BatchWriteItem wrapper. The patched function now discards UnprocessedItems, while the original returns the response for its caller to handle. No other engine rule reports this problem at the call."
+  }
+}

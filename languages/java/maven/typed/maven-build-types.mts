@@ -16,9 +16,10 @@ export type MavenRun = {
   readonly quick: boolean;
   readonly mutationOff: boolean;
 };
-type AnalyzedModule = {
+export type AnalyzedModule = {
   readonly module: MavenModule;
   readonly classpaths: ResolvedClasspaths;
+  readonly environment?: JavaEnvironment | undefined;
 };
 export type AnalyzeRequest = MavenRun & {
   readonly analyzed: readonly AnalyzedModule[];
