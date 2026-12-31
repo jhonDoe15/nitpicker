@@ -1,13 +1,18 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RunHostAnswer } from '../../../../shared/processes/run-hosts/run-host-client.mts';
 import {
   hostedJson,
+  oxlintBinary,
+  packagedOxlint,
+  oxlintCommand,
   spawnCollected,
   spawnJsonAsync,
   tsgolintBinary,
   withEngineHint,
 } from './oxlint-process.mts';
-import { textOf } from '../../../../shared/values/readers.mts';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 
 const runOnRunHost =
@@ -26,6 +31,38 @@ describe('the engine hint on an oxlint failure', () => {
       'oxlint planning failed: nitpicker.config.json "exceptions" name unknown rules: formatjs/enforce-id';
 
     expect(withEngineHint(detail)).toBe(detail);
+  });
+});
+
+describe('the oxlint a lint runs', () => {
+  const engine = findEngine(process.env);
+  const packaged = { command: process.execPath, prefix: [oxlintBinary()] };
+
+  it('is the one linked into the engine when the config loads no JavaScript plugin', () => {
+    expect(oxlintCommand(process.env)).toEqual({ command: engine, prefix: ['oxlint'] });
+  });
+
+  it('is the package one for JavaScript plugins, and without an engine', () => {
+    expect(packagedOxlint()).toEqual(packaged);
+    expect(oxlintCommand({ ...process.env, NITPICKER_ENGINE: 'off' })).toEqual(packaged);
+  });
+
+  it('has the version of the package, which the findings cache is keyed by', async () => {
+    const { command, prefix } = oxlintCommand(process.env);
+    const manifest: unknown = parseJson(
+      readFileSync(new URL('../../../../package.json', import.meta.url), 'utf8'),
+    );
+
+    const { stdout } = await spawnCollected(command, [...prefix, '--version'], {
+      cwd: process.cwd(),
+      env: process.env,
+      maxBuffer: 1024,
+      timeoutMs: 10_000,
+    });
+
+    expect(stdout.trim()).toBe(
+      `Version: ${textOf(fieldOf(fieldOf(manifest, 'dependencies'), 'oxlint'))}`,
+    );
   });
 });
 

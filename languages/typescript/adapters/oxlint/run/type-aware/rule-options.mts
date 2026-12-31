@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../../shared/values/readers.mts';
-import { oxlintBinary, spawnJsonAsync } from '../../oxlint-process.mts';
+import { oxlintCommand, spawnJsonAsync } from '../../oxlint-process.mts';
 
 const OWNER_EXECUTABLE = 0o700;
 const RECORDED = 'request.json';
@@ -47,9 +47,10 @@ export async function typeAwareRequests(
     config,
     JSON.stringify({ plugins: ['typescript'], categories: { correctness: 'off' }, overrides }),
   );
+  const { command, prefix } = oxlintCommand(environment);
   await spawnJsonAsync(
     [
-      oxlintBinary(),
+      ...prefix,
       '--config',
       config,
       '--format',
@@ -60,6 +61,7 @@ export async function typeAwareRequests(
       ...files,
     ],
     {
+      command,
       cwd: directory,
       env: { ...environment, OXLINT_TSGOLINT_PATH: recorder },
       context: 'oxlint',
