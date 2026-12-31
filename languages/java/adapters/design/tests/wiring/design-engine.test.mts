@@ -74,8 +74,8 @@ describe('the design facts from the engine', () => {
     }
     const policy = { protocols: [{ type: 'Pool', open: ['acquire'], close: ['release'] }] };
     const rules = () =>
-      designFindings({ projectRoot: root, listModules: () => SINGLE, policy }).map((finding) =>
-        finding.rule === DESIGN_FACTS_FAILURE_RULE ? finding.message : finding.rule,
+      designFindings({ projectRoot: root, listModules: () => SINGLE, policy }).map(
+        (finding) => finding.rule,
       );
 
     expect(rules()).toEqual(['protocol-contract']);
