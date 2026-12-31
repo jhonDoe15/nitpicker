@@ -2061,7 +2061,6 @@
     "no-constructor-return": "error",
     "no-useless-return": "error",
     "@typescript-eslint/no-unused-private-class-members": "error",
-    "no-unused-private-class-members": "off",
     "no-useless-concat": "error",
     "no-useless-call": "error"
    }
