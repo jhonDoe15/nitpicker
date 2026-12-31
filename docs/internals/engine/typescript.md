@@ -37,6 +37,8 @@ the report files.
   parser and TypeScript read differently), and some names only it can look up (`imports` and `exports` of a package,
   a mapping of tsconfig paths the engine does not follow). The engine writes a line `{"questions": [...]}` with those of
   a whole step of the walk and reads a line with as many answers. dependency-cruiser is loaded at the first question.
+  It keeps its resolver between calls, and only its own cruise clears it. `cruiser-answers.mts` clears it for each graph,
+  because one host makes the graphs of several packages.
   A file it fails on is left out of the graph with a notice, as before.
 - **When dependency-cruiser makes the graph.** The engine answers `{"uncovered": "<reason>"}`, the reason goes to
   stderr, and the real tool runs in the same process:

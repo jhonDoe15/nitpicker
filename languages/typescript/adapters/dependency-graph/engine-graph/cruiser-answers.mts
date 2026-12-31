@@ -24,12 +24,14 @@ async function readerOf(
   cruiser: Cruiser,
 ): Promise<Reader> {
   const { resolveOptions, transpileOptions } = settings;
-  const [normalize, extract, resolve, isFollowable] = await Promise.all([
+  const [clearCaches, normalize, extract, resolve, isFollowable] = await Promise.all([
+    cruiser.exported('extract/clear-caches.mjs'),
     cruiser.exported('main/resolve-options/normalize.mjs'),
     cruiser.exported('extract/extract-dependencies.mjs'),
     cruiser.exported('extract/resolve/index.mjs'),
     cruiser.exported('extract/resolve/module-classifiers.mjs', 'isFollowable'),
   ]);
+  call(clearCaches, []);
   const { tsConfig } = transpileOptions;
   const resolving = await call(normalize, [resolveOptions, options, tsConfig]);
   const base = textOf(options['baseDir']);
