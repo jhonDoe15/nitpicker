@@ -99,17 +99,18 @@ function journaledFiles(journal: Journal, entries: readonly JournalEntry[]) {
   const names = entries.flatMap(({ fix }) => fix.edits.flatMap(namesOf));
   return [...new Set(names)].flatMap((name) => {
     const { file } = locate(journal.projectRoot, name);
-    return file !== undefined && journal.originals.has(file) ? [file] : [];
+    const original = file === undefined ? undefined : journal.originals.get(file);
+    return file === undefined || original === undefined ? [] : [{ file, original }];
   });
 }
 
-function stateOf(original: Original | undefined): FixedState | undefined {
-  return original === undefined ? undefined : (savedOf(original) ?? { gone: true });
+function stateOf(original: Original): FixedState {
+  return savedOf(original) ?? { gone: true };
 }
 
 function noteOutsideEdits(journal: Journal, entries: readonly JournalEntry[]) {
-  for (const file of journaledFiles(journal, entries)) {
-    const left = journal.fixed.get(file) ?? stateOf(journal.originals.get(file));
+  for (const { file, original } of journaledFiles(journal, entries)) {
+    const left = journal.fixed.get(file) ?? stateOf(original);
     if (!holdsFixed(currentOf(file), left)) {
       journal.fixed.set(file, { edited: true });
     }
@@ -117,7 +118,7 @@ function noteOutsideEdits(journal: Journal, entries: readonly JournalEntry[]) {
 }
 
 function noteFixed(journal: Journal, applied: readonly JournalEntry[]) {
-  for (const file of journaledFiles(journal, applied)) {
+  for (const { file } of journaledFiles(journal, applied)) {
     const fixed = journal.fixed.get(file);
     if (fixed === undefined || !('edited' in fixed)) {
       journal.fixed.set(file, currentOf(file) ?? { gone: true });
