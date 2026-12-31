@@ -101,8 +101,8 @@ fn subject(module: &Module, place: Span) -> String {
         let found = route(kind)
             .or_else(|| member_name(kind, method.as_deref()))
             .or_else(|| function_name(kind));
-        if found.is_some() {
-            return found.unwrap_or_default();
+        if let Some(found) = found {
+            return found;
         }
         if let AstKind::MethodDefinition(found) = kind {
             method = key_name(&found.key);

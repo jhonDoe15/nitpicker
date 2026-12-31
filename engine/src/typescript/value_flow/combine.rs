@@ -105,7 +105,7 @@ impl<'a> Value<'a> {
                 shape: Shape::Plain,
                 ..self.with(&other)
             },
-            (Shape::Literal(_), Shape::Plain) if other.is_unsourced() => self,
+            (Shape::Literal(_), Shape::Plain) if other.is_unsourced() || self.reaching() == other.reaching() => self,
             (Shape::Literal(_), Shape::Plain) => self.with(&other),
             (Shape::Literal(_), _) => other,
             _ => self,
