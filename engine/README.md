@@ -1536,10 +1536,8 @@ idle compiler, or starts another when none is idle, and one compiler stays idle 
 with their call. Compilers of the linked release that are open at once ask one session, whatever their projects are, so
 a program that loads beside others reuses the files they hold parsed, such as the library and dependency files of a
 monorepo's packages; each still has a program, checkers and a snapshot of its own, released when it stops. A session one
-of them failed in takes no new compilers. A project whose configs extend each other in a circle loads in a session of its own. A
-snapshot is released only while no program loads in the session (`types/loads.rs`): a load holds the config it extends
-but not yet the configs above that one, and fails when the last program that holds those goes. Once two
-snapshots wait for that, further loads wait until they are gone. A compiler over a pipe shares nothing and parses its program from nothing. The
+of them failed in takes no new compilers. A project whose configs extend each other in a circle loads in a session of its own.
+A compiler over a pipe shares nothing and parses its program from nothing. The
 compiler's JSON-RPC mode
 (`--api --async`) takes several callers, but tsrs starts a thread for every question there, which made a question
 cost about four times as much. A call that leaves its compiler unfit (a type check that failed part way) stops it. A

@@ -8,7 +8,7 @@ use super::junit_init::{TEST, annotated_on_overridden, enclosing_class, is_junit
 use super::nodes::name_position;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::nodes::sitter::code_children;
-use crate::engine::source::{ancestor, children, parent, walk};
+use crate::engine::source::{ancestor, children, parent};
 use crate::java::helpers::class_members;
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::Type;
@@ -132,22 +132,14 @@ fn called(context: &Context, class: &str, method: Node) -> bool {
     let Some((_, declared)) = declared_method(context, method) else {
         return false;
     };
-    let mut found = false;
-    walk(context.file.tree.root_node(), |node| {
-        if found
-            || node.kind() != "method_invocation"
-            || node
-                .child_by_field_name("name")
-                .is_none_or(|part| context.text(part) != name)
-        {
-            return;
-        }
-        found = match context.resolver.resolve_call(node) {
+    context.scopes().uses(name).iter().any(|used| {
+        let call = parent(*used)
+            .filter(|call| call.kind() == "method_invocation" && call.child_by_field_name("name") == Some(*used));
+        call.is_some_and(|node| match context.resolver.resolve_call(node) {
             Some(resolved) => resolved.declaring == class && resolved.method.parameters == declared.parameters,
             None => super::positions::arguments(node).len() == declared.parameters.len(),
-        };
-    });
-    found
+        })
+    })
 }
 
 fn upper_first(name: &str) -> String {

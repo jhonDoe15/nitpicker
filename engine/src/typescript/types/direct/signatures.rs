@@ -4,6 +4,7 @@ use crate::typescript::types::server::{self, Predicate};
 use std::rc::Rc;
 use tsrs_checker::{ContextFlags, Signature, SignatureKind, Type};
 use tsrs_core::P;
+use tsrs_core::stringutil::encode_js_string;
 
 impl Direct {
     fn known_type(&self, id: u64) -> Result<P<Type>, String> {
@@ -81,7 +82,7 @@ impl Direct {
     /// `getPropertyOfType`.
     pub fn property(&mut self, kind: u64, name: &str, made: &mut Made) -> Result<Option<Rc<server::Symbol>>, String> {
         self.asked(|direct, checker| {
-            let property = checker.get_property_of_type_exported(direct.known_type(kind)?, name);
+            let property = checker.get_property_of_type_exported(direct.known_type(kind)?, &encode_js_string(name));
             property.map(|property| direct.made_symbol(property, made)).transpose()
         })
     }

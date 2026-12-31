@@ -10,6 +10,7 @@ type DirectoryEntry = { readonly name: string };
 const UNSHIPPED_DIRECTORIES = new Set(['fixtures', 'test-support', '__tests__', '__pycache__']);
 const TEST_MODULE = /\.test\.m[jt]s$/u;
 const MODULE = /\.m[jt]s$/u;
+const GENERATED = ['eslint-inventory.json'];
 
 function onceComputed(compute: () => string): () => string {
   const known: string[] = [];
@@ -51,6 +52,8 @@ function isShippedCode(directory: string, file: string): boolean {
   return (
     !TEST_MODULE.test(file) &&
     !file.endsWith('.pyc') &&
+    !file.endsWith('.tmp') &&
+    !GENERATED.includes(path.basename(file)) &&
     path.basename(file) !== 'README.md' &&
     (directory === 'languages' || MODULE.test(file))
   );

@@ -1,4 +1,4 @@
-//! `nest-facts.mts`: the route handlers of the Nest controllers in a file and the auth decorators each has, its
+//! The route handlers of the Nest controllers in a file and the auth decorators each has, its
 //! own and its class's.
 use super::shapes::{DecoratorInfo, decorator_info};
 use crate::typescript::rules::support::view::{Node, View};

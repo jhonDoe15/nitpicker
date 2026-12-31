@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises';
-import { locate } from '../dry-run/journal.mts';
-import { currentOf, restoreOne, restoreUnlessEdited, savedOf } from '../dry-run/restore.mts';
+import { locate, noteRestored } from '../dry-run/journal.mts';
+import { currentOf, restoreOne, restoreUnlessEdited } from '../dry-run/restore.mts';
 import type { Journal, Original } from '../dry-run/journal-types.mts';
 import { restoreIndex } from '../engine/edits/untrack.mts';
 
@@ -19,7 +19,7 @@ export function restoreFiles(journal: Journal, names: readonly string[]): string
   const edited = new Set<string>();
   for (const { name, file, original } of savedStates(journal, names)) {
     if (restoreUnlessEdited(file, original, journal.fixed.get(file))) {
-      journal.fixed.set(file, savedOf(original) ?? { gone: true });
+      noteRestored(journal, file, original);
     } else {
       edited.add(name);
     }

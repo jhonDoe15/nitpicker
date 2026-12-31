@@ -91,7 +91,7 @@ export function interruptGuard(): InterruptGuard {
       const result = run(invocation);
       if (endedByInterrupt(result)) {
         state.stopped = new Error(
-          `--fix stopped: ${invocation.operation} was interrupted (${endOf(result)})`,
+          `--fix stopped: ${String(invocation.operation)} was interrupted (${endOf(result)})`,
         );
       }
       stopIfInterrupted();
