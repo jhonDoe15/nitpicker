@@ -5,6 +5,7 @@ import type { SourceLists } from '../../errorprone/lombok/source-text.mts';
 import type { buildViews } from '../../kotlin/review-rules/build-view.mts';
 import type { DependencyUsage } from '../../../builds/classes/usage/engine-usage.mts';
 import type { JavaManifest, ModuleReport } from '../../../builds/typed/java-manifest.mts';
+import type { ReportProject } from '../../../builds/typed/project-wide-views.mts';
 import type { JavaPolicy } from '../../typed/java-values.mts';
 import type { Fields } from '../../../../../shared/values/readers.mts';
 
@@ -17,6 +18,7 @@ export type ModuleLimits = {
 export type ReportPolicy = JavaPolicy & {
   readonly reportBase?: string;
   readonly report?: { readonly modules: readonly ModuleReport[]; readonly manifest: JavaManifest };
+  readonly projects?: readonly ReportProject[];
   readonly reactorRoot?: string;
   readonly modulePath?: string;
   readonly projectWide?: false;

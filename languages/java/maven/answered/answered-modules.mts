@@ -1,11 +1,20 @@
 import path from 'node:path';
-import type { AnsweredModule, GradleSet } from '../../builds/gradle-answer/read-answer.mts';
+import type {
+  AnsweredModule,
+  GradleSet,
+  OtherProject,
+} from '../../builds/gradle-answer/read-answer.mts';
 import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import type { JavaEnvironment } from '../../adapters/typed/java-values.mts';
 import type { AnalyzedModule } from '../typed/maven-build-types.mts';
-import type { MavenModule, ResolvedClasspaths } from '../typed/maven-values.mts';
+import type { AnsweredParts, MavenModule, ResolvedClasspaths } from '../typed/maven-values.mts';
 
-type Answered = { readonly projectRoot: string; readonly modules: readonly AnsweredModule[] };
+type Answered = {
+  readonly projectRoot: string;
+  readonly modules: readonly AnsweredModule[];
+  readonly others: readonly OtherProject[];
+};
+type BuildFolders = Pick<AnsweredParts, 'projectRoot' | 'buildFolders'>;
 type Sets = { readonly main: GradleSet; readonly tests: readonly GradleSet[] };
 
 const NO_TESTS = 'no-test-classes';
@@ -22,7 +31,7 @@ function unique(lists: readonly (readonly string[])[]): string[] {
   return [...new Set(lists.flat())];
 }
 
-function describeModule(answer: AnsweredModule): MavenModule {
+function describeModule(answer: AnsweredModule, build: BuildFolders): MavenModule {
   const { directory, buildDirectory } = answer;
   const { main, tests } = setsOf(answer);
   const test = tests.find((set) => set.name === 'test') ?? tests[0];
@@ -53,6 +62,7 @@ function describeModule(answer: AnsweredModule): MavenModule {
     requires: answer.requires,
     kotlin: undefined,
     answered: {
+      ...build,
       sets: answer.sets,
       otherSets: answer.otherSets,
       writtenFolders: answer.writtenFolders,
@@ -102,8 +112,10 @@ export function answeredModules(
   answered: Answered,
   environment: JavaEnvironment,
 ): (AnalyzedModule & { readonly environment: JavaEnvironment })[] {
-  return answered.modules.map((module) => ({
-    module: describeModule(module),
+  const { projectRoot, modules, others } = answered;
+  const buildFolders = [...modules, ...others].map(({ buildDirectory }) => buildDirectory);
+  return modules.map((module) => ({
+    module: describeModule(module, { projectRoot, buildFolders }),
     classpaths: classpathsOf(answered, module),
     environment: { ...environment, JAVA_HOME: module.javaHome },
   }));

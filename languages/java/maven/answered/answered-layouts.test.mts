@@ -8,6 +8,7 @@ import { fieldOf } from '../../../../shared/values/readers.mts';
 import { listedFiles } from '../compile-sets/answered-sets.mts';
 import { dependencyReport } from '../guards/maven-dependencies.mts';
 import { answeredLint } from '../guards/answered-lint.mts';
+import { lintPlan } from '../guards/maven-guards.mts';
 import { moduleManifest } from '../manifest/maven-manifest.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../typed/maven-values.mts';
 import { answeredModules } from './answered-modules.mts';
@@ -18,7 +19,10 @@ const SETS = [{ name: 'main' }];
 const AWAITILITY = '/jars/awaitility-4.2.2.jar';
 
 function analyzed(root: string, fields: Readonly<Record<string, unknown>>) {
-  const [only] = answeredModules({ projectRoot: root, modules: [moduleOf(fields)] }, {});
+  const [only] = answeredModules(
+    { projectRoot: root, modules: [moduleOf(fields)], others: [] },
+    {},
+  );
   if (only === undefined) {
     throw new Error('no module');
   }
@@ -50,6 +54,31 @@ describe('an answered module', () => {
       classDirectories: ['/p/build/classes/java/main'],
       declared: [],
     });
+  });
+
+  it('names its files from the checked folder in the lint and dependency reports', () => {
+    const fields = answeredModuleFields('/p/app', { name: 'app', sets: SETS });
+    const { module, classpaths } = analyzed('/p', fields);
+    const project = { projectRoot: '/p', baselineRoot: undefined, reactor: [] };
+
+    expect(dependencyReport({ module, resolved: [], reactor: [] })['buildFile']).toBe(
+      'app/build.gradle.kts',
+    );
+    const plan = lintPlan({ module, classpaths, project, tools: {}, spawn: undefined });
+    expect([plan['basedir'], plan['reportRoot']]).toEqual(['/p/app', '/p']);
+  });
+
+  it('knows the build folders of all projects, those without Java included', () => {
+    const app = moduleOf(answeredModuleFields('/p/app', { name: 'app', sets: SETS }));
+    const platform = {
+      path: ':bom',
+      directory: '/p/bom',
+      buildDirectory: '/p/bom/out',
+      requires: [],
+    };
+    const [only] = answeredModules({ projectRoot: '/p', modules: [app], others: [platform] }, {});
+
+    expect(only?.module.answered?.buildFolders).toEqual(['/p/app/build', '/p/bom/out']);
   });
 
   it('names no generated folder for a source set without processor output', () => {
