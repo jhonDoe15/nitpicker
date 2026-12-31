@@ -21,6 +21,7 @@ mod git_environment;
 pub(crate) mod grammar;
 pub(crate) mod helpers;
 pub mod index;
+pub mod jar;
 pub mod jar_annotations;
 pub mod javac;
 mod live_jobs;
