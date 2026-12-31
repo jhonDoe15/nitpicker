@@ -16,4 +16,16 @@ describe('the message about a copied constant', () => {
         'If the value is a contract the test pins on purpose, assert it next to the constant: see {nowhere}.',
     );
   });
+  it('names every constant with the value', () => {
+    const message = copiedConstantMessage({
+      names: ['LIMIT', 'TOP', 'MAX'],
+      owner: 'app/limits.py',
+      literal: { kind: 'number', value: 40 },
+      pin: 'x',
+    });
+
+    expect(message).toContain(
+      'This literal copies LIMIT (and TOP, MAX, which hold the same value) from app/limits.py:',
+    );
+  });
 });

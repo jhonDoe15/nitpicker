@@ -5,12 +5,6 @@ export type ConstantLiteral =
 type TemplateKind = ConstantLiteral['kind'];
 type ShownLiteral = { readonly kind: TemplateKind; readonly value: string | number };
 
-const CONSTANT_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/u;
-
-export function isConstantName(name: string): boolean {
-  return name.length >= 2 && CONSTANT_NAME.test(name);
-}
-
 export function valueKey({ kind, value }: ConstantLiteral): string {
   return `${kind}:${String(value)}`;
 }
