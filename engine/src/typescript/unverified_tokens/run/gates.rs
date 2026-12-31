@@ -100,13 +100,12 @@ fn verifies_always(machine: &mut Running, found: &Value) -> bool {
     always
 }
 
+/// A class of a module.
+type ClassOf<'a> = (usize, &'a Class<'a>);
+
 /// Runs the first of `names` that a class has.
-fn method<'a>(
-    machine: &mut Running<'_, 'a>,
-    step: &Step<'a>,
-    (module, class): (usize, &'a Class<'a>),
-    names: &[&str],
-) -> Option<Value<'a>> {
+fn method<'a>(machine: &mut Running<'_, 'a>, step: &Step<'a>, of: ClassOf<'a>, names: &[&str]) -> Option<Value<'a>> {
+    let (module, class) = of;
     if let Some(heritage) = &class.heritage {
         let found = machine.evaluate_in(module, &heritage.expression);
         verifies_always(machine, &found);

@@ -44,7 +44,7 @@ fn wrapped<'a>(expression: &'a Expression<'a>) -> Option<(Function<'a>, &'a Expr
     Some((function, &call.callee))
 }
 
-fn chain_of<'a>(step: Step<'a>) -> Chain<'a> {
+fn chain_of(step: Step<'_>) -> Chain<'_> {
     let mut chain = Chain::of(step);
     if let Runs::Value(expression) = step.runs
         && let Some((function, wrapper)) = wrapped(expression)

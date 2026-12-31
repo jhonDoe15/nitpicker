@@ -29,12 +29,6 @@ fn handles(method: &MethodDefinition) -> bool {
     decorated || key_name(&method.key).as_deref() == Some("handleConnection")
 }
 
-fn is_open(decorators: &[Decorator]) -> bool {
-    decorators
-        .iter()
-        .any(|one| decorator_name(&one.expression).is_some_and(|name| OPEN.contains(&name)))
-}
-
 /// A decorator of the project or of a package that signs callers in, which is not read.
 fn signs_in(decorators: &[Decorator]) -> bool {
     decorators.iter().any(|one| {
@@ -67,16 +61,16 @@ fn controllers<'a>(sources: &Sources<'a>) -> Vec<Controller<'a>> {
             AstKind::Class(class) => Some(class),
             _ => None,
         });
-        let decorated = classes.filter(|class| is_controller(&class.decorators));
+        let decorated = classes.filter(|class| has_one_of(&class.decorators, &CONTROLLERS));
         controllers.extend(decorated.map(|class| Controller { module: *module, class }));
     }
     controllers
 }
 
-fn is_controller(decorators: &[Decorator]) -> bool {
+fn has_one_of(decorators: &[Decorator], names: &[&str]) -> bool {
     decorators
         .iter()
-        .any(|one| decorator_name(&one.expression).is_some_and(|name| CONTROLLERS.contains(&name)))
+        .any(|one| decorator_name(&one.expression).is_some_and(|name| names.contains(&name)))
 }
 
 impl<'a> Controller<'a> {
@@ -88,7 +82,7 @@ impl<'a> Controller<'a> {
         everywhere: &Application<'a>,
     ) -> Vec<Step<'a>> {
         let class = &self.class.decorators;
-        let open = is_open(&method.decorators) || is_open(class);
+        let open = has_one_of(&method.decorators, &OPEN) || has_one_of(class, &OPEN);
         let global = everywhere.gates.iter().zip(&everywhere.skips);
         let global = global.filter(|(_, skips)| !(open && **skips));
         let mut gates: Vec<Step<'a>> = global.map(|(gate, _)| *gate).collect();

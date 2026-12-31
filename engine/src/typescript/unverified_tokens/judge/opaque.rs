@@ -154,7 +154,7 @@ fn judged(judge: &mut Judge, site: &Call) {
 }
 
 /// Moves what was decoded inside a function to the call of it, and says where it went.
-fn moved(judge: &mut Judge, site: &Call, id: usize, given: &[String]) -> Option<usize> {
+fn moved(judge: &mut Judge, site: &Call, (id, given): (usize, &[String])) -> Option<usize> {
     let known = judge.candidates.get(id)?;
     let span = site.expression.span;
     let inside = known.place.0 == site.module && span.start <= known.place.1.start && known.place.1.end <= span.end;
@@ -178,7 +178,7 @@ pub fn returned<'a>(judge: &mut Judge, site: &Call<'_, 'a>, found: Value<'a>) ->
     }
     let mut result = found;
     for (id, _) in claims_in(&result) {
-        if let Some(to) = moved(judge, site, id, &given) {
+        if let Some(to) = moved(judge, site, (id, &given)) {
             result = renumbered(&result, id, to);
         }
     }

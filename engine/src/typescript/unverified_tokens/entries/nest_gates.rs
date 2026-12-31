@@ -1,7 +1,7 @@
 //! The guards and interceptors of NestJS: which run, and which let a handler pass.
 use super::nest::{CONTROLLERS, HANDLING};
 use super::{Runs, Sources, Step, Takes};
-use crate::typescript::value_flow::{Machine, Project, Shape, Value, decorator_name, key_name};
+use crate::typescript::value_flow::{Machine, Module, Project, Shape, Value, decorator_name, key_name};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Decorator, Expression, ObjectExpression, ObjectPropertyKind};
 
@@ -61,19 +61,20 @@ fn provided<'a>(module: usize, object: &'a ObjectExpression<'a>) -> Option<Step<
     class.filter(|_| global).map(|class| step(module, class))
 }
 
+fn registered_by<'a>(module: usize, source: &Module<'a>) -> impl Iterator<Item = Step<'a>> {
+    source.semantic.nodes().iter().flat_map(move |node| match node.kind() {
+        AstKind::CallExpression(call) => globally_used(module, call),
+        AstKind::ObjectExpression(object) => provided(module, object).into_iter().collect(),
+        _ => Vec::new(),
+    })
+}
+
 /// Guards and interceptors of the whole application.
 pub fn application<'a>(sources: &Sources<'a>) -> Vec<Step<'a>> {
-    let mut found = Vec::new();
-    for (module, source, _) in sources {
-        for node in source.semantic.nodes().iter() {
-            match node.kind() {
-                AstKind::CallExpression(call) => found.extend(globally_used(*module, call)),
-                AstKind::ObjectExpression(object) => found.extend(provided(*module, object)),
-                _ => {}
-            }
-        }
-    }
-    found
+    let found = sources
+        .iter()
+        .flat_map(|(module, source, _)| registered_by(*module, source));
+    found.collect()
 }
 
 /// The text of the class that a guard of the application is.

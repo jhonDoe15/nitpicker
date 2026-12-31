@@ -98,23 +98,26 @@ fn subject(module: &Module, place: Span) -> String {
     let mut method = None;
     for above in nodes.ancestor_ids(at) {
         let kind = nodes.kind(above);
-        if let Some(found) = route(kind) {
-            return found;
+        let found = route(kind)
+            .or_else(|| member_name(kind, method.as_deref()))
+            .or_else(|| function_name(kind));
+        if found.is_some() {
+            return found.unwrap_or_default();
         }
-        match kind {
-            AstKind::MethodDefinition(found) => method = key_name(&found.key),
-            AstKind::Class(class) if method.is_some() => {
-                let class = class.id.as_ref().map_or_else(String::new, |id| id.name.to_string());
-                return format!("{class}.{}", method.unwrap_or_default());
-            }
-            _ => {
-                if let Some(name) = function_name(kind) {
-                    return name;
-                }
-            }
+        if let AstKind::MethodDefinition(found) = kind {
+            method = key_name(&found.key);
         }
     }
     method.unwrap_or_default()
+}
+
+/// The class and the method, once both are known.
+fn member_name(kind: AstKind, method: Option<&str>) -> Option<String> {
+    let AstKind::Class(class) = kind else {
+        return None;
+    };
+    let class = class.id.as_ref().map_or_else(String::new, |id| id.name.to_string());
+    method.map(|method| format!("{class}.{method}"))
 }
 
 trait SpanOf {
@@ -144,17 +147,23 @@ fn places<'n>(listed: &[(usize, &'n str)], found: Vec<Candidate>) -> Places<'n> 
     places
 }
 
-fn row(module: &Module, relative: &str, candidate: &Candidate, said: (String, &Trust)) -> Value {
+/// A decoding call to report, under its name, and what it is trusted with.
+struct Row<'t> {
+    candidate: Candidate,
+    name: String,
+    trust: &'t Trust,
+}
+
+fn row(module: &Module, relative: &str, row: Row) -> Value {
     let lines = LineTable::of(module.text);
-    let start = candidate.place.1.start;
+    let start = row.candidate.place.1.start;
     let at = (
         lines.line(start) as usize,
         lines.column_utf16(module.text, start) as usize + 1,
     );
-    let (name, trust) = said;
     let mut data = Map::new();
-    data.insert("subject".to_string(), json!(name));
-    report::finding(relative, COMMAND, at, None, &message(candidate, trust), data)
+    data.insert("subject".to_string(), json!(row.name));
+    report::finding(relative, COMMAND, at, None, &message(&row.candidate, row.trust), data)
 }
 
 pub fn findings(project: &Project, listed: &[(usize, &str)], found: Vec<Candidate>) -> Vec<Value> {
@@ -169,7 +178,8 @@ pub fn findings(project: &Project, listed: &[(usize, &str)], found: Vec<Candidat
             if *count > 1 {
                 name = format!("{name}#{count}");
             }
-            Some(row(module, relative, &candidate, (name, gravest(&trusts)?)))
+            let trust = gravest(&trusts)?;
+            Some(row(module, relative, Row { candidate, name, trust }))
         });
     rows.collect()
 }

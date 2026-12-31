@@ -1,6 +1,7 @@
 //! Express, Fastify, Hono and socket servers: routes, what is registered before them, and where routers are mounted.
+use super::routers::{Mount, is_router, mounts};
 use super::{Chain, Runs, Sources, Step, Takes};
-use crate::typescript::value_flow::{Export, Module, Project, Top, route_path, segments};
+use crate::typescript::value_flow::{Project, route_path, segments};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Expression};
 use std::collections::HashMap;
@@ -9,16 +10,16 @@ const VERBS: [&str; 7] = ["get", "post", "put", "patch", "delete", "all", "optio
 const HOOKS: [&str; 3] = ["onRequest", "preHandler", "preValidation"];
 
 #[derive(Clone, PartialEq, Eq, Hash)]
-struct Router {
-    module: usize,
-    name: String,
+pub struct Router {
+    pub module: usize,
+    pub name: String,
 }
 
-struct Registered<'a> {
-    on: Router,
-    at: u32,
-    path: Option<String>,
-    steps: Vec<&'a Expression<'a>>,
+pub struct Registered<'a> {
+    pub on: Router,
+    pub at: u32,
+    pub path: Option<String>,
+    pub steps: Vec<&'a Expression<'a>>,
 }
 
 #[derive(Default)]
@@ -111,45 +112,6 @@ impl<'a> Found<'a> {
     }
 }
 
-/// Whether a name of a module stands for a router, which answers nothing until it is mounted.
-fn is_router(module: &Module, name: &str) -> bool {
-    let Some(Top::Variable(declarator)) = module.tops.get(name) else {
-        return false;
-    };
-    let Some(init) = &declarator.init else {
-        return false;
-    };
-    let mut chain = Vec::new();
-    segments(init, &mut chain);
-    chain.last().is_some_and(|last| last == "Router")
-}
-
-/// The router that an argument of `use` names, here or in the module it is imported from.
-fn mounted(project: &mut Project<'_>, module: usize, expression: &Expression) -> Option<Router> {
-    let Expression::Identifier(name) = expression else {
-        return None;
-    };
-    let source = project.modules[module].clone();
-    if is_router(&source, &name.name) {
-        return Some(Router {
-            module,
-            name: name.name.to_string(),
-        });
-    }
-    let import = source.imports.get(name.name.as_str())?;
-    let target = project.follow(module, &import.source)?;
-    let found = project.modules[target].clone();
-    let wanted = import.name.as_deref().unwrap_or("default");
-    let local = match found.exports.get(wanted) {
-        Some(Export::Local(local)) => local.clone(),
-        _ => return None,
-    };
-    is_router(&found, &local).then_some(Router {
-        module: target,
-        name: local,
-    })
-}
-
 fn covers(prefix: Option<&String>, path: Option<&String>) -> bool {
     let Some(prefix) = prefix else {
         return true;
@@ -161,14 +123,6 @@ fn covers(prefix: Option<&String>, path: Option<&String>) -> bool {
     let path = path.rsplit(' ').next().unwrap_or_default();
     path.strip_prefix(prefix)
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-}
-
-struct Mount<'a> {
-    parent: Router,
-    at: u32,
-    path: Option<String>,
-    router: Router,
-    steps: Vec<&'a Expression<'a>>,
 }
 
 struct App<'a> {
@@ -269,38 +223,13 @@ impl<'a> App<'a> {
 fn registrations<'a>(sources: &Sources<'a>) -> Found<'a> {
     let mut found = Found::default();
     for (module, source, _) in sources {
-        for node in source.semantic.nodes().iter() {
-            if let AstKind::CallExpression(call) = node.kind() {
-                registration(*module, call, &mut found);
-            }
-        }
+        let calls = source.semantic.nodes().iter().filter_map(|node| match node.kind() {
+            AstKind::CallExpression(call) => Some(call),
+            _ => None,
+        });
+        calls.for_each(|call| registration(*module, call, &mut found));
     }
     found
-}
-
-/// Takes the routers out of what each `use` runs, and says where each is mounted.
-fn mounts<'a>(project: &mut Project<'a>, uses: &mut [Registered<'a>]) -> Vec<Mount<'a>> {
-    let mut mounts = Vec::new();
-    for one in uses {
-        let mut kept = Vec::new();
-        let before = mounts.len();
-        for expression in std::mem::take(&mut one.steps) {
-            match mounted(project, one.on.module, expression) {
-                Some(router) => mounts.push(Mount {
-                    parent: one.on.clone(),
-                    at: one.at,
-                    path: one.path.clone(),
-                    router,
-                    steps: kept.clone(),
-                }),
-                None => kept.push(expression),
-            }
-        }
-        if mounts.len() == before {
-            one.steps = kept;
-        }
-    }
-    mounts
 }
 
 pub fn chains<'a>(project: &mut Project<'a>, sources: &Sources<'a>) -> Vec<Chain<'a>> {

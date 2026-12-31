@@ -1,7 +1,7 @@
 //! `if` and `try`, which tell the rules where their arms start and end.
 use super::Env;
 use crate::typescript::value_flow::machine::{Machine, Rules};
-use oxc_ast::ast::{IfStatement, TryStatement};
+use oxc_ast::ast::{IfStatement, Statement, TryStatement};
 use oxc_span::{GetSpan, Span};
 
 impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
@@ -15,16 +15,11 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             return taken.is_some_and(|taken| self.statement(taken));
         }
         self.begin(found);
-        let (then, then_exits) = self.apart(|machine| machine.statement(&found.consequent));
-        self.rules.close(then_exits);
+        let (then, then_exits) = self.arm(Some(&found.consequent));
         if let Some(alternate) = &found.alternate {
             self.rules.arm(self.text(alternate.span()));
         }
-        let (other, other_exits) = self.apart(|machine| {
-            let alternate = found.alternate.as_ref();
-            alternate.is_some_and(|alternate| machine.statement(alternate))
-        });
-        self.rules.close(other_exits);
+        let (other, other_exits) = self.arm(found.alternate.as_ref());
         self.rules.merge();
         self.join(&match (then_exits, other_exits) {
             (true, false) => vec![other],
@@ -32,6 +27,12 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             _ => vec![then, other],
         });
         then_exits && other_exits
+    }
+
+    fn arm(&mut self, statement: Option<&'a Statement<'a>>) -> (Env<'a>, bool) {
+        let (changed, exits) = self.apart(|machine| statement.is_some_and(|one| machine.statement(one)));
+        self.rules.close(exits);
+        (changed, exits)
     }
 
     fn begin(&mut self, found: &'a IfStatement<'a>) {

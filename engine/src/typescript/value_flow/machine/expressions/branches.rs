@@ -58,7 +58,10 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         let Some(symbol) = reference.and_then(|id| scoping.get_reference(id).symbol_id()) else {
             return false;
         };
-        if scoping.get_resolved_references(symbol).any(|one| one.is_write()) {
+        if scoping
+            .get_resolved_references(symbol)
+            .any(oxc_semantic::Reference::is_write)
+        {
             return false;
         }
         let nodes = source.semantic.nodes();

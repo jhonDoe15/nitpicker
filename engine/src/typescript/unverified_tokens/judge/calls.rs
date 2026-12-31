@@ -48,7 +48,7 @@ fn decode<'a>(judge: &mut Judge, site: &Call<'_, 'a>, reading: Reading) -> Value
 }
 
 /// `decode` of a token that a call names.
-fn called<'a>(judge: &mut Judge, site: &Call<'_, 'a>, tokens: Vec<String>, check: &'static str) -> Value<'a> {
+fn called<'a>(judge: &mut Judge, site: &Call<'_, 'a>, (tokens, check): (Vec<String>, &'static str)) -> Value<'a> {
     let reading = Reading {
         tokens,
         by_hand: false,
@@ -96,7 +96,7 @@ fn library<'a>(judge: &mut Judge, site: &Call<'_, 'a>) -> Option<Value<'a>> {
     }
     let tokens = first_tokens(site);
     Some(match reads(&target, turns_off(site))? {
-        Reads::Unchecked(check) => called(judge, site, tokens, check),
+        Reads::Unchecked(check) => called(judge, site, (tokens, check)),
         Reads::Checked => verified(judge, tokens),
     })
 }
@@ -122,7 +122,7 @@ fn of_request<'a>(judge: &mut Judge, site: &Call<'_, 'a>, name: &str) -> Option<
     let base = receiver.origins.first()?;
     let jwt = || vec!["req.jwt".to_string()];
     Some(match name {
-        "jwtDecode" => called(judge, site, jwt(), FASTIFY),
+        "jwtDecode" => called(judge, site, (jwt(), FASTIFY)),
         "jwtVerify" => verified(judge, jwt()),
         "getRequest" | "getClient" | "getContext" => request(),
         "json" | "formData" | "text" | "parseBody" => Value::caller(base.member("body")),
@@ -174,7 +174,7 @@ fn of_fastify<'a>(judge: &mut Judge, site: &Call<'_, 'a>, name: &str) -> Option<
     }
     let tokens = first_tokens(site);
     match name {
-        "decode" => Some(called(judge, site, tokens, FASTIFY)),
+        "decode" => Some(called(judge, site, (tokens, FASTIFY))),
         "verify" => Some(verified(judge, tokens)),
         _ => None,
     }
