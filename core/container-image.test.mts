@@ -25,7 +25,10 @@ const expectedCopyInstructions = [
   'COPY scripts/typescript/emit.mjs /opt/nitpicker/scripts/typescript/emit.mjs',
   'COPY scripts/typescript/ship-compilers.mjs /opt/nitpicker/scripts/typescript/ship-compilers.mjs',
   'COPY shared/ /opt/nitpicker/shared/',
+  'COPY shared/exceptions/engine/ /src/shared/exceptions/engine/',
   'COPY shared/library-behaviours/ /src/shared/library-behaviours/',
+  'COPY shared/limits/ /src/shared/limits/',
+  'COPY shared/unused-api/ /src/shared/unused-api/',
   'COPY spec/ /opt/nitpicker/spec/',
 ];
 const expectedDockerignoreLines = [

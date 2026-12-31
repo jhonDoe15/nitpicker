@@ -1,5 +1,5 @@
 import { cruise, type IFlattenedRuleSet } from 'dependency-cruiser';
-import { ESLint, type Linter } from 'eslint';
+import { ESLint } from 'eslint';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -7,21 +7,18 @@ import ts from 'typescript';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import architectureConfig from '../../preset/defaults/dependency-cruiser.config.mts';
-import { strictSyntaxConfigFor } from '../../preset/eslint-config/strict.mts';
+import { strictSyntaxPolicy } from '../../preset/eslint-config/test-support/strict-scopes.mts';
 import { lintTextOnEngine } from '../../preset/eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
-import { resolveLayout } from '../../preset/layout.mts';
 import { staticChecks } from '../../preset/quality-checks.mts';
 import { REACH_THROUGH_SHARED_RULE } from '../../preset/architecture/strict-boundary-rules.mts';
 import { fieldOf, isPlainObject, textOf } from '../../../../shared/values/readers.mts';
 import { sharedReachPath } from '../typed/checks/static-checks.mts';
 import { writeFileTree } from '../test-support/file-tree.mts';
 
+const strictSyntaxConfig = await strictSyntaxPolicy();
+
 function isRuleSet(value: unknown): value is IFlattenedRuleSet {
   return isPlainObject(value) && Array.isArray(value['forbidden']);
-}
-
-function isLinterConfig(value: unknown): value is Linter.Config {
-  return typeof value === 'object' && value !== null;
 }
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-architecture-packages-'));
@@ -96,7 +93,7 @@ async function domainSyntaxRules(file: 'view.ts' | 'total.ts') {
     overrideConfigFile: true,
     overrideConfig: [
       { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser } },
-      ...strictSyntaxConfigFor(resolveLayout()).filter(isLinterConfig),
+      ...strictSyntaxConfig,
     ],
   });
   const filename = path.join(root, domain, file);

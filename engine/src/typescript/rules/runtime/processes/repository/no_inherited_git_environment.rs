@@ -162,7 +162,7 @@ pub fn check(context: &mut Context) {
     let bindings = subprocess_bindings(view.program());
     let bindings = with_promisified(view.program(), &bindings);
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(method) = call.node("callee").and_then(|callee| callee_method(callee, &bindings)) else {
             continue;
         };

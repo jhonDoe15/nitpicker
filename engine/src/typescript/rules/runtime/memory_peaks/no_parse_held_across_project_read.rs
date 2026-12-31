@@ -76,7 +76,7 @@ pub fn check(context: &mut Context) {
         source: context.file.text,
     };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("VariableDeclarator")) {
+    for node in view.of_kind("VariableDeclarator") {
         let Some(source) = per_file_source(node) else { continue };
         let Some(block) = node
             .parent()

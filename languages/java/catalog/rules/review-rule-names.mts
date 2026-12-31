@@ -1,7 +1,11 @@
 export const ROUND_TRIP_RULE = 'UntestedRoundTrip';
 export const ROUND_TRIP_EXCEPTION_RULE = `pmd/${ROUND_TRIP_RULE}`;
+export const SPRING_CONTEXT_RULE = 'SpringContextPerMockSet';
+export const SPRING_CONTEXT_EXCEPTION_RULE = `pmd/${SPRING_CONTEXT_RULE}`;
 export const COPIED_CONSTANT_RULE = 'CopiedConstantInTest';
 export const COPIED_CONSTANT_EXCEPTION_RULE = `pmd/${COPIED_CONSTANT_RULE}`;
+export const COPY_PASTED_TEST_RULE = 'CopyPastedTest';
+export const COPY_PASTED_TEST_EXCEPTION_RULE = `pmd/${COPY_PASTED_TEST_RULE}`;
 export const MAX_VALUE_RULE = 'MaxValueOverflow';
 export const MAX_VALUE_EXCEPTION_RULE = `pmd/${MAX_VALUE_RULE}`;
 export const FIXED_DELAY_RULE = 'UninjectableDelay';

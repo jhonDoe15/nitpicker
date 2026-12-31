@@ -49,14 +49,21 @@ function sharedString(strings: Map<string, string>, value: unknown): unknown {
   return value;
 }
 
+function shareMembers(strings: Map<string, string>, container: object, pending: unknown[]): void {
+  for (const key of Object.keys(container)) {
+    const item: unknown = Reflect.get(container, key);
+    if (typeof item === 'string') {
+      Reflect.set(container, key, sharedString(strings, item));
+    } else if (typeof item === 'object') {
+      pending.push(item);
+    }
+  }
+}
+
 function shared(strings: Map<string, string>, root: unknown): unknown {
   const pending: unknown[] = [root];
   for (const value of pending) {
-    const container = objectOf(value) ?? {};
-    for (const [key, item] of Object.entries(container)) {
-      setMember(container, key, sharedString(strings, item));
-      pending.push(item);
-    }
+    shareMembers(strings, objectOf(value) ?? {}, pending);
   }
   return sharedString(strings, root);
 }

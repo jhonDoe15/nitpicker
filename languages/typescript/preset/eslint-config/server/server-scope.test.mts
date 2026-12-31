@@ -2,15 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { defaultResolvedLayout } from '../../layout.mts';
 import { usePresetConfig } from '../../test-support/preset-config-import.mts';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
-import {
-  booleanCastScopeConfigFor,
-  isServerProject,
-  serverScopeConfigFor,
-  usesBrowserAppTool,
-} from './server-scope.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
 
 const { linterConfigFor } = usePresetConfig('boolean-casts');
 const roots: string[] = [];
@@ -26,12 +20,16 @@ function projectWith(manifest: object) {
   return root;
 }
 
-function ruleIdsFor(filename: string, code: string, browser = false) {
-  return lintFixture({
-    config: serverScopeConfigFor(defaultResolvedLayout, { browser }),
-    filename,
-    code,
-  })
+const EXPRESS = { express: '^5.0.0' };
+const policyFor = async (manifest: object) => policyPart(['server'], { manifest });
+const configs = {
+  server: await policyFor({ dependencies: EXPRESS }),
+  serverAndReact: await policyFor({ dependencies: { ...EXPRESS, react: '^19.0.0' } }),
+  browserApp: await policyFor({ devDependencies: { vite: '^7.0.0' } }),
+};
+
+function ruleIdsFor(filename: string, code: string, config = configs.server) {
+  return lintFixture({ config, filename, code })
     .map(({ ruleId }) => ruleId)
     .filter((ruleId) => ruleId !== null);
 }
@@ -49,8 +47,10 @@ describe('server scope', () => {
     [{ devDependencies: { express: '^5.0.0' } }, false],
     [{ dependencies: { react: '^19.0.0' } }, false],
     [{}, false],
-  ])('treats %j as a server project: %s', (manifest, expected) => {
-    expect(isServerProject(projectWith(manifest))).toBe(expected);
+  ])('treats %j as a server project: %s', async (manifest, expected) => {
+    const rules = (await policyFor(manifest)).flatMap((entry) => Object.keys(entry.rules ?? {}));
+
+    expect(rules.includes('nitpicker/no-local-time-zone')).toBe(expected);
   });
 
   it('reports local time in production code of a server project', () => {
@@ -70,48 +70,36 @@ describe('server scope', () => {
   });
 
   it('leaves component files out when the project also has a browser framework', () => {
-    expect(ruleIdsFor('src/view.tsx', LOCAL_HOUR, true)).toEqual([]);
+    expect(ruleIdsFor('src/view.tsx', LOCAL_HOUR, configs.serverAndReact)).toEqual([]);
     expect(ruleIdsFor('src/view.tsx', LOCAL_HOUR)).toEqual(['nitpicker/no-local-time-zone']);
-    expect(ruleIdsFor('src/clock.ts', LOCAL_HOUR, true)).toEqual(['nitpicker/no-local-time-zone']);
+    expect(ruleIdsFor('src/clock.ts', LOCAL_HOUR, configs.serverAndReact)).toEqual([
+      'nitpicker/no-local-time-zone',
+    ]);
   });
 });
 
 const ENV_FLAG =
   "import { z } from 'zod';\nexport const env = z.object({ DEBUG: z.coerce.boolean() }).parse(process.env);";
 
-function castRuleIdsFor(filename: string, code: string, componentsOnly = false) {
-  return lintFixture({
-    config: booleanCastScopeConfigFor(defaultResolvedLayout, { componentsOnly }),
-    filename,
-    code,
-  })
-    .map(({ ruleId }) => ruleId)
-    .filter((ruleId) => ruleId !== null);
-}
-
 describe('boolean cast scope', () => {
-  it.each([
-    [['next'], true],
-    [['nuxt'], true],
-    [['vite'], true],
-    [['express'], false],
-  ])('treats %j as a browser app tool: %s', (names, expected) => {
-    expect(usesBrowserAppTool(names)).toBe(expected);
-  });
-
   it('reports a boolean cast and no other request input in a browser app', () => {
-    expect(castRuleIdsFor('src/env.ts', ENV_FLAG)).toEqual([
-      'nitpicker/no-uncoerced-request-input',
-    ]);
-    expect(castRuleIdsFor('src/routes.ts', UNCONVERTED_QUERY)).toEqual([]);
-    expect(castRuleIdsFor('src/env.test.ts', ENV_FLAG)).toEqual([]);
+    const reported = (filename: string, code: string) =>
+      ruleIdsFor(filename, code, configs.browserApp);
+
+    expect(reported('src/env.ts', ENV_FLAG)).toEqual(['nitpicker/no-uncoerced-request-input']);
+    expect(reported('src/routes.ts', UNCONVERTED_QUERY)).toEqual([]);
+    expect(reported('src/env.test.ts', ENV_FLAG)).toEqual([]);
   });
 
-  it('covers only component files where the server rules cover the rest', () => {
-    expect(castRuleIdsFor('src/view.tsx', ENV_FLAG, true)).toEqual([
+  it('covers only casts in component files where the server rules cover the rest', () => {
+    const reported = (filename: string, code: string) =>
+      ruleIdsFor(filename, code, configs.serverAndReact);
+
+    expect(reported('src/view.tsx', ENV_FLAG)).toEqual(['nitpicker/no-uncoerced-request-input']);
+    expect(reported('src/view.tsx', UNCONVERTED_QUERY)).toEqual([]);
+    expect(reported('src/env.ts', UNCONVERTED_QUERY)).toEqual([
       'nitpicker/no-uncoerced-request-input',
     ]);
-    expect(castRuleIdsFor('src/env.ts', ENV_FLAG, true)).toEqual([]);
   });
 });
 
@@ -126,6 +114,7 @@ describe('preset wiring of the boolean cast check', () => {
   it.each([
     [{ devDependencies: { vite: '^7.0.0' } }, [['error', { castsOnly: true }]]],
     [{ dependencies: { nuxt: '^4.0.0' } }, [['error', { castsOnly: true }]]],
+    [{ dependencies: { next: '^16.0.0' } }, [['error', { castsOnly: true }]]],
     [{ dependencies: { react: '^19.0.0' } }, [['error', { castsOnly: true }]]],
     [{ dependencies: { express: '^5.0.0' } }, ['error']],
     [

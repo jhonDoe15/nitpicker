@@ -33,6 +33,7 @@ import { loadLanguages } from '../../languages/language-table.mts';
 
 await loadLanguages(['java', 'python', 'go']);
 
+const ENGINE = process.env['NITPICKER_ENGINE'];
 const EMPTY_JDEPS = { 'jdeps/jdeps.txt': '', 'jdeps/jdeps-classes.txt': '' };
 const addedField = unusedFieldMessage('added');
 const xmlText = (text: string) =>
@@ -50,10 +51,17 @@ const CLONE_MESSAGE = [
   'src/main/java/demo/Second.java to "exclude" in nitpicker.config.json.',
 ].join(' ');
 
+const CLONE_PAIR = 'pair:src/main/java/demo/First.java|src/main/java/demo/Second.java';
+// The engine runs in the fake Maven build, and there PMD CPD reports the clone in place of jscpd.
+const CLONE_REPORTS = {
+  'a Gradle build': [`${CLONE_PAIR}:fragment:41aa749b80d76291fc31cc1b:occurrence:1`, 381],
+  'a Maven build': [`cpd:${CLONE_PAIR}:fragment:9f0a5cfa69c8eb219c987d00:occurrence:1`, 347],
+} as const;
+
 // The fake Maven build runs the effects step, and with the engine off it reports the rules as not run;
 // the fake Gradle build writes its reports directly and has no effects step.
 const EFFECTS_NOT_RUN =
-  '  effects/effects-unavailable . The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform';
+  '  effects/effects-unavailable . The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off)';
 
 const UNUSED_FIELD_HELP_URI = docsUrl('docs/rules/java-pmd.md', 'pmd-unusedprivatefield');
 
@@ -219,6 +227,7 @@ ${junitRunNotes(runNotes)}</testsuite>
     expect(result.json('new-findings.json')).toEqual([]);
   });
   it('fails a newly added clone', async () => {
+    vi.stubEnv('NITPICKER_ENGINE', ENGINE);
     const body = Array.from(
       { length: 12 },
       (_, i) =>
@@ -232,32 +241,36 @@ ${junitRunNotes(runNotes)}</testsuite>
 
     const result = await run(root);
 
-    const cloneOutput: unknown = expect.stringMatching(exactText`Base: comparison-base (argument)
+    const onlyClone: unknown = expect.stringMatching(exactText`Base: comparison-base (argument)
 
 Quality gate summary
 ✖ 1 new enforceable violation
   src/main/java/demo/First.java
     line 3: ${CLONE_MESSAGE} [duplicates/duplicate-clone]
-${consoleRunNotes(runNotes)}Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
+Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `);
+    const amongEngineFindings: unknown = expect.stringContaining(
+      '    line 3: This code repeats src/main/java/demo/Second.java:3 (30 lines).',
+    );
     expect({ exitCode: result.exitCode, output: result.text }).toEqual({
       exitCode: 1,
-      output: cloneOutput,
+      output: name === 'a Maven build' ? amongEngineFindings : onlyClone,
     });
-    const clones = whereField(result.json('new-findings.json'), 'rule', 'duplicate-clone');
+    const [identity, value] = CLONE_REPORTS[name];
+    const found = whereField(result.json('new-findings.json'), 'rule', 'duplicate-clone');
+    const clones = whereField(found, 'path', 'src/main/java/demo/First.java');
     expect(clones).toEqual([
       {
         tool: 'duplicates',
         rule: 'duplicate-clone',
         path: 'src/main/java/demo/First.java',
-        identity:
-          'pair:src/main/java/demo/First.java|src/main/java/demo/Second.java:fragment:41aa749b80d76291fc31cc1b:occurrence:1',
+        identity,
         message: CLONE_MESSAGE,
         classification: 'enforceable',
         location: { line: 3 },
         ratchet: {
-          key: 'pair:src/main/java/demo/First.java|src/main/java/demo/Second.java:clone',
-          value: 381,
+          key: `${CLONE_PAIR}:clone`,
+          value,
           divisible: true,
           mustKeepUnchangedLines: [
             { path: 'src/main/java/demo/First.java', startLine: 3, endLine: 32 },
@@ -476,8 +489,8 @@ ${consoleRunNotes(runNotes)}Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/
         ...(effectsNotes.length === 0
           ? []
           : ['Design note for review (not failing): 1 in the snapshot', ...effectsNotes]),
-        `${consoleRunNotes(runNotes)}By analyzer:`,
-        `  java: 1 enforceable, ${String(3 + effectsNotes.length)} descriptive`,
+        `${consoleRunNotes(runNotes, false)}By analyzer:`,
+        `  java: 1 enforceable, ${String(effectsNotes.length)} descriptive`,
         '  1 analyzer ran clean',
         'Full diagnostics: <path>',
         '',

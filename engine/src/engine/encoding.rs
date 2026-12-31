@@ -309,14 +309,15 @@ pub fn decode(bytes: &[u8], set: Charset) -> String {
 }
 
 pub fn read_typescript(path: impl AsRef<std::path::Path>) -> std::io::Result<String> {
-    typescript_text(std::fs::read(path)?)
+    typescript_text(&std::fs::read(path)?)
 }
 
-fn typescript_text(bytes: Vec<u8>) -> std::io::Result<String> {
-    match utf16_text(&bytes) {
+pub fn typescript_text(bytes: &[u8]) -> std::io::Result<String> {
+    match utf16_text(bytes) {
         Some(text) => Ok(text),
-        None => String::from_utf8(bytes)
-            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error.utf8_error())),
+        None => std::str::from_utf8(bytes)
+            .map(String::from)
+            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error)),
     }
 }
 
@@ -392,9 +393,9 @@ mod tests {
     #[test]
     fn a_typescript_file_is_read_by_its_utf16_mark() {
         for bytes in [&b"\xFF\xFEa\x00\xE9\x00"[..], b"\xFE\xFF\x00a\x00\xE9", b"a\xC3\xA9"] {
-            assert_eq!(typescript_text(bytes.to_vec()).unwrap(), "a\u{e9}", "{bytes:02X?}");
+            assert_eq!(typescript_text(bytes).unwrap(), "a\u{e9}", "{bytes:02X?}");
         }
-        assert!(typescript_text(b"a\xE9".to_vec()).is_err());
+        assert!(typescript_text(b"a\xE9").is_err());
         assert_eq!(typescript_lossy(b"\xFF\xFEa\x00"), "a");
         assert_eq!(typescript_lossy(b"a\xE9"), "a\u{FFFD}");
     }

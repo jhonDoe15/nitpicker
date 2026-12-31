@@ -5,6 +5,10 @@ import { descriptor } from './descriptor.mts';
 import { TYPESCRIPT_RECIPES } from './fix/recipes/typescript-recipes.mts';
 import { fixTypeScript } from './fix/typescript-fix.mts';
 import { configuredAnalyzers, javascriptAnalyzers } from './preset/diff/configured-analyzers.mts';
+import {
+  lintsWithoutEngine,
+  withoutTypecheckCarrier,
+} from './preset/diff/compiler/typecheck-carrier.mts';
 import { withOwnTypecheckProgram } from './preset/diff/memory-scales.mts';
 import { outsideRootsNotices } from './preset/notices/outside-roots-notice.mts';
 import { typescriptDoctor } from './doctor/typescript-doctor.mts';
@@ -19,8 +23,12 @@ export const entry: LanguageEntry = {
         ? javascriptAnalyzers(environment)
         : configuredAnalyzers(environment),
     ),
-  configureAnalyzer: (analyzer, config) =>
-    withOwnTypecheckProgram(analyzer, config.tools?.['typescript']),
+  configureAnalyzer(analyzer, config) {
+    const checked = withOwnTypecheckProgram(analyzer, config.tools?.['typescript']);
+    return lintsWithoutEngine(config.tools?.['eslint'])
+      ? withoutTypecheckCarrier(checked)
+      : checked;
+  },
   fix: fixTypeScript,
   notices: (config, headPolicy) => (changedFiles) =>
     config.preset === JAVASCRIPT ? [] : outsideRootsNotices(changedFiles, headPolicy),

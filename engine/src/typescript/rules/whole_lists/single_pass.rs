@@ -83,7 +83,7 @@ fn iterates_once<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>, index: usize) -> b
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         for (index, argument) in node.nodes("arguments").into_iter().enumerate() {
             if copied_list(scopes, argument) && iterates_once(scopes, node, index) {
                 found.push(argument);

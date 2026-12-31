@@ -12,8 +12,8 @@ export type IdleHost = {
 
 /**
  * How a process that runs one job after another (a project worker) keeps its idle hosts: at most `maxIdle`,
- * none past `lingerMs` without a job, each holding a lease of its resident size from `memory`, granted at once
- * or the host ends.
+ * none past `lingerMs` without a job, each holding a lease of its resident size from `memory`, granted within
+ * a second or the host ends.
  */
 export type Keeping = {
   readonly maxIdle: number;
@@ -27,7 +27,9 @@ type Entry = {
   release: Release | undefined;
 };
 
-const ANSWER_WAIT_MS = 1_000;
+const UNLEASED_MS = 1_000;
+const ASK_AGAIN_MS = 50;
+const UNLEASED_MEGABYTES = 600;
 
 const shelf: Entry[] = [];
 const state: { keeping: Keeping | undefined; inJob: boolean } = {
@@ -82,38 +84,54 @@ function endIfShelved(entry: Entry): void {
   }
 }
 
-type Leasing = { readonly kind: 'held' | 'not held' };
-
-async function leaseResident(entry: Entry, memory: ImmediateLease): Promise<Leasing> {
+async function leaseResident(entry: Entry, memory: ImmediateLease): Promise<void> {
   try {
     await holdResident(entry, memory);
-    return { kind: 'held' };
   } catch {
     endIfShelved(entry);
-    return { kind: 'not held' };
   }
 }
 
 async function holdResident(entry: Entry, memory: ImmediateLease): Promise<void> {
-  const unanswered = setTimeout(() => {
-    if (stillUnleased(entry)) {
-      discard(entry);
-    }
-  }, ANSWER_WAIT_MS);
-  unanswered.unref();
   const release = await memory.tryAcquire(entry.host.residentMegabytes(), () => {
     endIfShelved(entry);
   });
-  clearTimeout(unanswered);
-  if (release === undefined) {
+  if (!stillUnleased(entry)) {
+    release?.();
+  } else if (release !== undefined) {
+    entry.release = release;
+  } else if (unleasedMegabytes(memory) > UNLEASED_MEGABYTES) {
+    discard(entry);
+  } else {
+    askAgain(entry, memory);
+  }
+}
+
+function unleasedMegabytes(memory: ImmediateLease): number {
+  return shelf
+    .filter(
+      ({ host, release }) =>
+        release === undefined && (host.pool ?? state.keeping)?.memory === memory,
+    )
+    .reduce((total, { host }) => total + host.residentMegabytes(), 0);
+}
+
+function askAgain(entry: Entry, memory: ImmediateLease): void {
+  const waiting = setTimeout(() => {
+    if (stillUnleased(entry)) {
+      void leaseResident(entry, memory);
+    }
+  }, ASK_AGAIN_MS);
+  waiting.unref();
+}
+
+function endUnlessLeased(entry: Entry): void {
+  const unleased = setTimeout(() => {
     if (stillUnleased(entry)) {
       discard(entry);
     }
-  } else if (stillUnleased(entry)) {
-    entry.release = release;
-  } else {
-    release();
-  }
+  }, UNLEASED_MS);
+  unleased.unref();
 }
 
 function inPool(pool: Keeping | undefined): Entry[] {
@@ -141,6 +159,7 @@ export function shelveHost(host: IdleHost): void {
   shelf.push(entry);
   startExpiry(entry);
   if (keeping?.memory !== undefined) {
+    endUnlessLeased(entry);
     void leaseResident(entry, keeping.memory);
   }
 }

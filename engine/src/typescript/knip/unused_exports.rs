@@ -16,12 +16,13 @@ mod tests;
 
 use super::files::paths;
 use super::unused_files::{Analysed, Hand, ignore_matchers, is_ignored};
-pub(super) use collect::{Facts, Reading, comments_import, facts};
+pub(super) use collect::{Facts, Reading, facts, named_in_comments};
 use collect::{Kind, Maps, Spot};
 use explore::{Graph, has_strictly_enum_references, has_strictly_ns_references, is_member_referenced, is_referenced};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 /// The tags `isAlwaysIgnored` (`util/tag.ts`) skips an export for.
 const ALWAYS_IGNORED: [&str; 3] = ["@public", "@beta", "@alias"];
@@ -45,9 +46,6 @@ pub(super) fn issues_in(analysed: &Analysed, config: &Value) -> Result<Vec<Value
         .get("includeEntryExports")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    if !analysed.unsettled.is_empty() {
-        return Err(analysed.unsettled.clone());
-    }
     let facts = &analysed.facts;
     let mut imported_by: HashMap<PathBuf, Maps> = HashMap::new();
     for found in facts.values() {
@@ -165,7 +163,7 @@ fn always_ignored(tags: &BTreeSet<String>) -> bool {
 /// `namespaceMembers` on).
 fn unused_in<'f>(
     graph: &Graph,
-    facts: &BTreeMap<PathBuf, Facts>,
+    facts: &BTreeMap<PathBuf, Rc<Facts>>,
     path: &Path,
     found: &'f Facts,
     include_entry: bool,

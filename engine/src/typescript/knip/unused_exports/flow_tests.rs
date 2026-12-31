@@ -312,19 +312,30 @@ fn a_script_of_a_call_is_an_entry() {
         ("src/job.ts", NUMBERS),
     ];
     assert_eq!(names("flow-script", &files, json!({})), json!({}));
-    let index = format!("import './job';\n{index}");
-    let files = [
-        ("package.json", MANIFEST),
-        ("src/index.ts", &index),
-        ("src/job.ts", "export default 1;\n"),
-    ];
-    let found = names("flow-script-imported", &files, json!({}));
-    assert!(
-        found["handBack"][0]
-            .as_str()
-            .is_some_and(|reason| reason.contains("an entry of a call")),
-        "{found}"
+}
+
+// knip reads a file once: one that the walk comes to before a call makes it an entry has its exports read.
+#[test]
+fn a_call_makes_an_entry_only_of_a_file_not_read_yet() {
+    let caller = "import { execSync } from 'node:child_process';\nexecSync('node ./job.ts');\n";
+    let job = "export const a = 1;\nexport default a;\n";
+    let found = |name: &str, index: &str| {
+        let files = [
+            ("package.json", MANIFEST),
+            ("src/index.ts", index),
+            ("src/caller.ts", caller),
+            ("src/mid.ts", "import './job';\n"),
+            ("src/job.ts", job),
+        ];
+        names(name, &files, json!({}))["src/job.ts"].clone()
+    };
+    assert_eq!(found("flow-same", &format!("import './job';\n{caller}")), json!(null));
+    assert_eq!(
+        found("flow-before", "import './caller';\nimport './mid';\n"),
+        json!(null)
     );
+    let later = found("flow-after", "import './job';\nimport './caller';\n");
+    assert_eq!(later, json!({"duplicates": ["a|default"]}));
 }
 
 // The knex visitor adds the driver package of a client name to the imports of the file.
@@ -345,6 +356,7 @@ fn a_knex_client_imports_its_driver() {
             super::Reading {
                 skip_exports: false,
                 knex,
+                globs: false,
             },
             &resolver,
         )
@@ -371,19 +383,13 @@ fn an_overloaded_default_export_starts_at_function() {
     assert_eq!(found["issues"][0]["exports"], expected);
 }
 
-// knip's parser takes neither JSX nor types in a `.js` file and answers from what is left of it, which goes back.
+// knip's parser takes neither JSX nor types in a `.js` file and has no tree of one that holds them, so no export of it either.
 #[test]
-fn jsx_in_a_js_file_goes_back() {
+fn a_js_file_with_jsx_has_no_exports() {
     let files = [
         ("package.json", MANIFEST),
         ("src/index.ts", "import './a.js';\n"),
         ("src/a.js", "export const App = () => <p />;\n"),
     ];
-    let found = answer("flow-jsx", &files, &json!({}));
-    assert!(
-        found["handBack"][0]
-            .as_str()
-            .is_some_and(|reason| reason.starts_with("not parsed")),
-        "{found}"
-    );
+    assert_eq!(answer("flow-jsx", &files, &json!({})), json!({ "issues": [] }));
 }

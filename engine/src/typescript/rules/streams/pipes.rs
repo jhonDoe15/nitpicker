@@ -308,7 +308,7 @@ pub fn check(context: &mut Context) {
     };
     let mut facts = Facts::default();
     let mut chains = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         env.record_call(call, &mut facts);
         if is_pipe(call) && !feeds_pipe(call) {
             chains.push(call);

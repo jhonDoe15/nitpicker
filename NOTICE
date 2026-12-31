@@ -3,6 +3,12 @@ Copyright (c) 2026 Noam G.O.Y
 
 This product includes software derived from the following works.
 
+tree-sitter-java (https://github.com/tree-sitter/tree-sitter-java)
+Copyright (c) 2017 Ayman Nadeem
+Licensed under the MIT License; a copy is in engine/licenses/tree-sitter-java-MIT.txt.
+
+  engine/vendor/tree-sitter-java/ is version 0.23.5 with two grammar rules changed for Java 25, as its README says.
+
 TypeScript (https://github.com/microsoft/TypeScript)
 Copyright (c) Microsoft Corporation.
 Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt.
@@ -32,6 +38,25 @@ Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apa
   engine/src/java/bytecode/extras.rs serves it. Most classes in engine/tests/fixtures/forbidden-apis/ are inputs
   written for the engine, and the expected reports are the tool's own output.
 
+google-java-format (https://github.com/google/google-java-format)
+Copyright 2015 Google Inc. and the google-java-format authors.
+Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt.
+
+  The java-format command in engine/src/java/formatter/ is a port of google-java-format 1.35.0: the layout of each
+  construct, the document model and its line breaking, the Javadoc and comment formatter, the order and removal of
+  imports, the order of modifiers and the wrapping of long strings. It was rewritten in Rust with a parser of its own
+  in place of javac's. The files in engine/tests/fixtures/java-format/ were written for the engine, and those in
+  engine/tests/expected/java-format/ are the tool's own output for them.
+
+palantir-java-format (https://github.com/palantir/palantir-java-format)
+(c) Copyright 2019 Palantir Technologies Inc. All rights reserved.
+Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt.
+
+  The java-format command in engine/src/java/formatter/ also ports what palantir-java-format 2.90.0 does in another way
+  than google-java-format, which it was derived from: the search for the best line breaks in engine/src/java/formatter/doc/
+  explore/, and the levels, comments and string wrapping it changed. It was rewritten in Rust. The files in
+  engine/tests/expected/java-format/palantir/ are the tool's own output for nitpicker's own fixtures.
+
 PMD (https://pmd.github.io)
 Copyright (c) 2003-2009, InfoEther, LLC. All rights reserved.
 Licensed under PMD's BSD-style license (a copy is in engine/licenses/PMD-BSD.txt); PMD's license file also carries
@@ -52,6 +77,22 @@ Licensed under the ISC License; a copy with its copyright notice is in engine/li
   follows its graph build, ProjectPrincipal and IssueCollector the same way, unused_exports.rs its
   getImportsAndExports, graph explorer and analyze, and dependencies/ its DependencyDeputy, PackagePeeker and
   analyzeSourceFile.
+
+minimatch (https://github.com/isaacs/minimatch)
+Licensed under the ISC License; a copy with its copyright notice is in engine/licenses/minimatch-ISC.txt.
+brace-expansion (https://github.com/juliangruber/brace-expansion)
+balanced-match (https://github.com/juliangruber/balanced-match)
+Licensed under the MIT License; a copy with their copyright notices is in engine/licenses/brace-expansion-MIT.txt.
+
+  engine/src/typescript/minimatch/ matches globs as minimatch 9.0 does with its brace-expansion 2.1 and
+  balanced-match 1.0, rewritten in Rust.
+
+Prettier (https://prettier.io)
+Copyright © James Long and contributors
+Licensed under the MIT License; a copy is in engine/licenses/prettier-MIT.txt.
+
+  engine/src/typescript/settled/json/ prints JSON by the rules of Prettier 3.9.6's estree printer
+  for its json parser, rewritten to tell whether Prettier would change a file.
 
 ASM (https://asm.ow2.io)
 Copyright (c) 2000-2011 INRIA, France Telecom. All rights reserved.
@@ -184,6 +225,10 @@ Licensed under the MIT License; a copy is in engine/licenses/oxlint-MIT.txt.
   engine/src/typescript/rules/esquery/ follows oxlint 1.88.0's JavaScript plugin host: which selectors it treats
   as plain node types, its child keys (keys.rs is generated from them) and its node classes.
 
+  The engine links oxlint 1.100.0 (the crates oxlint and oxc_linter and the oxc crates they use) unmodified, and
+  runs its command line as `nitpicker-engine oxlint`. The notices of the projects whose rules oxlint ports are in
+  engine/licenses/oxlint-THIRD-PARTY.txt, a copy of oxlint's THIRD-PARTY-LICENSE.
+
 eslint-plugin-testing-library (https://github.com/testing-library/eslint-plugin-testing-library)
 Copyright (c) 2019 Mario Beltrán Alarcón
 Licensed under the MIT License; a copy is in engine/licenses/testing-library-MIT.txt.
@@ -272,3 +317,42 @@ Licensed under the BSD 3-Clause License; a copy is in engine/licenses/go-referen
 
   languages/go/reference/lint-rules.json holds the analyzer documentation of the vet and modernize passes of
   golang.org/x/tools 0.52.0, which the rule reference shows as the summaries of those rules.
+
+tsrs (https://github.com/oxc-project/tsrs)
+Copyright 2026 Max Schwenk and the tsrs contributors
+A derivative work of TypeScript, Copyright (c) Microsoft Corporation.
+Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt, and tsrs's own notices,
+which include TypeScript's, are in engine/licenses/tsrs-NOTICE.txt.
+
+  The engine links the tsrs 7.1.0-rc.3 crates unmodified: engine/src/typescript/types/linked.rs asks its type
+  checker in the engine's own process, and engine/src/typescript/types/direct/ answers the questions of tsrs_api's
+  request handlers with calls of its own, ported from them. engine/src/typescript/rules/typed/type_aware/ runs the
+  rules of tsrs_lint, a port of tsgolint (https://github.com/oxc-project/tsgolint), with a walk of the file ported
+  from its engine.
+
+dependency-cruiser (https://github.com/sverweij/dependency-cruiser), enhanced-resolve, tsconfig-paths-webpack-plugin and
+safe-regex
+Copyright (c) 2016-2026 Sander Verweij; Copyright JS Foundation and other contributors; Copyright (c) 2016 Jonas Kello;
+Copyright 2019-present the authors of the safe-regex module.
+Licensed under the MIT License; the license texts with their copyright notices are in
+engine/licenses/dependency-cruiser-MIT.txt.
+
+  engine/src/typescript/import_graph/ is a port of the module walk, the rule validation and the report of
+  dependency-cruiser 18.2.0, with its messages, and of safe-regex's test of a pattern (config/safety.rs).
+  engine/src/typescript/imports/ gives the module names dependency-cruiser extracts from a file and resolves them as
+  enhanced-resolve 5.24.5 and tsconfig-paths-webpack-plugin 4.2.0 do.
+
+jscpd (https://github.com/kucherenko/jscpd)
+Copyright (c) 2013-2024 Andrey Kucherenko
+Licensed under the MIT License; a copy is in engine/licenses/jscpd-MIT.txt.
+
+  The engine links the crates cpd-core 0.1.9, cpd-tokenizer 0.1.10 and cpd-finder 0.1.11 of jscpd 5.0.16 unmodified.
+  engine/src/token_copies/ runs them as jscpd's own command line program does, with that program's reading of sizes,
+  its names relative to the scanned folder and its threshold rewritten.
+
+oxc (https://github.com/oxc-project/oxc)
+Copyright (c) 2024-present VoidZero Inc. & Contributors; Copyright (c) 2023 Boshen.
+Licensed under the MIT License; a copy is in engine/licenses/oxlint-MIT.txt.
+
+  The engine links oxfmt's formatter, the crates oxc_formatter and oxc_formatter_core 0.83.0, unmodified.
+  engine/src/typescript/settled/options.rs maps Prettier's options to its own as oxfmt does.

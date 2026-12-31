@@ -3,6 +3,7 @@
 pub const CONTROL_NESTING_LIMIT: u32 = 2;
 
 pub mod cancel;
+pub mod collation;
 pub mod encoding;
 pub mod finding;
 pub mod guard;

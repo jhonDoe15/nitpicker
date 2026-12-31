@@ -1,6 +1,7 @@
 pub use super::text::{compare_text, json_text};
 use crate::near::units::TreeNode;
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
@@ -103,10 +104,16 @@ fn block_slots(kind: &str) -> &'static [usize] {
 }
 
 pub fn from_unit(node: &TreeNode) -> Tree {
+    from_unit_with(node, &HashMap::new())
+}
+
+/// `from_unit`, where a free name of the map stands for what the map says.
+pub fn from_unit_with(node: &TreeNode, names: &HashMap<String, String>) -> Tree {
+    let free = node.text.as_ref().filter(|_| node.binding == Some("free"));
     let raw = RawNode {
         kind: node.kind.to_string(),
         children: Vec::new(),
-        value: node.value.clone(),
+        value: free.and_then(|text| names.get(text)).or(node.value.as_ref()).cloned(),
         text: node.text.clone(),
         item: node.item.clone(),
         binding: node.binding.map(String::from),
@@ -115,7 +122,8 @@ pub fn from_unit(node: &TreeNode) -> Tree {
         start: node.start.map(i64::from),
         end: node.end.map(i64::from),
     };
-    assemble(raw, node.children.iter().map(from_unit).collect())
+    let children = node.children.iter().map(|child| from_unit_with(child, names));
+    assemble(raw, children.collect())
 }
 
 pub fn text(value: Option<String>) -> Option<Text> {
@@ -240,6 +248,15 @@ pub fn with_children(node: &Node, children: Vec<Tree>) -> Tree {
         children,
         ..node.clone()
     })
+}
+
+/// The node with these children: the same node when they are its own.
+pub fn rebuilt(node: &Tree, children: Vec<Tree>) -> Tree {
+    let own = &node.children;
+    if own.len() == children.len() && own.iter().zip(&children).all(|(one, other)| Arc::ptr_eq(one, other)) {
+        return node.clone();
+    }
+    with_children(node, children)
 }
 
 pub fn spanning(mut node: Node, first: &Node, last: &Node) -> Tree {

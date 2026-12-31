@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import { jscpdVersion } from '../../../core/tooling/jscpd/run-jscpd.mts';
+import { JSCPD_VERSION } from '../../../core/tooling/jscpd/token-copies/token-copies.mts';
 import { JAVA_TOOLS } from '../catalog/gradle-presets.mts';
 import { DOC_COMMENT_TOOL } from './doc-comments/doc-comment-findings.mts';
 import { INIT_SCRIPT, JAVA_BUILD_TOOLS, readPinnedTools } from '../catalog/java-build.mts';
@@ -54,7 +54,6 @@ const ENTRY_FILES = [
 const PROGRAMS_ROOT = 'languages/java/gradle';
 const PROGRAM_DIRECTORIES = [
   'languages/java/gradle/kotlin-psi',
-  'languages/java/gradle/design',
   'languages/java/gradle/host',
   'languages/java/gradle/structure',
   'languages/java/gradle/errorprone/report',
@@ -90,6 +89,7 @@ const RESOURCE_FILES = [
   'languages/java/gradle/review/review-plan.gradle',
   'languages/java/builds/write-rules/write-rules.mjs',
   'languages/java/builds/tools/tool-commands.json',
+  'languages/java/builds/format/engine-formatter.json',
   'languages/java/builds/rulesets/engine/marks/context-marks.json',
   'languages/java/builds/tools/tool-commands.mjs',
   'languages/java/adapters/gradle-reports/gradle-guards.mjs',
@@ -106,11 +106,14 @@ const RESOURCE_FILES = [
   'languages/java/gradle/pit/pit-scope.gradle',
   'languages/java/gradle/pit/pit-process.gradle',
   'languages/java/gradle/affected/affected-projects.gradle',
+  'languages/java/gradle/state/build-logic-tests.gradle',
+  'languages/java/gradle/state/project-scripts.gradle',
   'languages/java/gradle/state/untracked-tasks.gradle',
   'languages/java/gradle/pit/pit-retry.gradle',
   'languages/java/gradle/pit/pit-task.gradle',
   'languages/java/gradle/kotlin/kotlin-detekt.gradle',
   'languages/java/gradle/kotlin/kotlin-format.gradle',
+  'languages/java/gradle/kotlin/ktlint-build.gradle',
   'languages/java/gradle/kotlin/kotlin-lint.gradle',
   'languages/java/gradle/kotlin/kotlin-multiplatform-tests.gradle',
   'languages/java/gradle/kotlin/kotlin-source-modules.gradle',
@@ -146,8 +149,7 @@ function readPinnedVersions(): string {
   const versions = Object.entries(fieldsOf(pinned)).map(
     ([name, version]) => `${name}@${textOf(version)}`,
   );
-  const jscpd = jscpdVersion();
-  return [...versions, `jscpd@${textOf(jscpd)}`].join(';');
+  return [...versions, `jscpd@${JSCPD_VERSION}`].join(';');
 }
 
 export function javaRuntimeVersion(spawn: JavaSpawn = spawnSync): string {

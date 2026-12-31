@@ -1,4 +1,4 @@
-import { jscpdVersion } from '../../../../core/tooling/jscpd/run-jscpd.mts';
+import { JSCPD_VERSION } from '../../../../core/tooling/jscpd/token-copies/token-copies.mts';
 import { importLinterEnabled } from '../analysis/python-import-linter.mts';
 import { probeVersion } from '../execution/processes/python-process.mts';
 import { pytestLabel, testRunnerLabel } from '../execution/python-test-runner.mts';
@@ -42,7 +42,7 @@ export function toolVersions(context: ToolContext): string {
     typeCheckerVersion(context),
     `coverage@${probeVersion(context, ['coverage', VERSION_FLAG])}`,
     testRunnerLabel(context),
-    `jscpd@${jscpdVersion()}`,
+    `jscpd@${JSCPD_VERSION}`,
     ...importLinterVersion(context),
   ].join(';');
 }

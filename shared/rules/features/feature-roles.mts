@@ -1,4 +1,5 @@
 import { globMatcher } from '../../paths/glob.mts';
+import { memoized } from '../../values/caching/memoized.mts';
 import { fieldOf, objectOf, textOf } from '../../values/readers.mts';
 import type {
   FeatureLayout,
@@ -83,11 +84,9 @@ function folderPrefixes(file: string): Prefix[] {
   }));
 }
 
-function matchesAny(
-  patterns: readonly { test(value: string): boolean }[],
-  folder: string,
-): boolean {
-  return patterns.some((pattern) => pattern.test(folder));
+function folderMatcher(globs: readonly string[]): (folder: string) => boolean {
+  const patterns = globs.map((glob) => globMatcher(glob));
+  return memoized((folder: string) => patterns.some((pattern) => pattern.test(folder)));
 }
 
 function joinedFolder(folder: string, child: string): string {
@@ -115,19 +114,19 @@ export function featureRoles({
   notFeatureFolders = [],
   aliases = {},
 }: RoleLayout): (file: string) => FeatureRole {
-  const shared = sharedRoots.map((glob) => globMatcher(glob));
-  const features = featureRoots.map((glob) => globMatcher(glob));
+  const isSharedRoot = folderMatcher(sharedRoots);
+  const isFeatureRoot = folderMatcher(featureRoots);
   const excluded = new Set(notFeatures);
   const excludedFolders = new Set(notFeatureFolders);
   return (file) => {
     const prefixes = folderPrefixes(file);
-    const sharedFolder = prefixes.find(({ folder }) => matchesAny(shared, folder))?.folder;
+    const sharedFolder = prefixes.find(({ folder }) => isSharedRoot(folder))?.folder;
     const feature = prefixes.findLast(
       ({ folder, child, isLast }) =>
         !isLast &&
         !excluded.has(child) &&
         !excludedFolders.has(joinedFolder(folder, child)) &&
-        matchesAny(features, folder),
+        isFeatureRoot(folder),
     );
     const folder = feature === undefined ? undefined : joinedFolder(feature.folder, feature.child);
     if (isShared(sharedFolder, folder, sharedInsideFeatures)) {
@@ -161,7 +160,7 @@ export function featureRoleContract(
   return withPublicFace(featureRoles(featureLayout(objectOf(layout))), publicFace);
 }
 
-export function withPublicFace<Role extends RoleLike>(
+function withPublicFace<Role extends RoleLike>(
   roleOf: (file: string) => Role,
   publicFace: PublicFace,
 ): (file: string) => Role | (Role & { readonly isPublic: boolean; readonly face: string }) {

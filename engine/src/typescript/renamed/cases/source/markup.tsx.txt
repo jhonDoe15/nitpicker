@@ -1,0 +1,4 @@
+export const C = () => <Foo.Bar<string> a="b" c={d} e={f(g)} {...h} {...i()} on={() => { go(1); }}>
+  text /* kept text */ {name} {list.map((x) => <li key={x}>{x.y} {/* c */}</li>)}
+  <></> <br/>
+</Foo.Bar>;

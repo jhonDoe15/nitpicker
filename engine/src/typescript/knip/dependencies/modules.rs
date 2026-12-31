@@ -6,8 +6,9 @@ use crate::typescript::knip::configs::package_from_path;
 use crate::typescript::knip::files::{Globber, paths};
 use crate::typescript::knip::follow::handle::package_name;
 use crate::typescript::knip::resolve::{Found, Resolver, sanitized};
+use crate::typescript::knip::scripts::extract_binary;
 use crate::typescript::knip::unused_exports::imports::Named;
-use crate::typescript::knip::unused_files::{Analysed, Hand, hand};
+use crate::typescript::knip::unused_files::{Analysed, Hand};
 use std::path::Path;
 
 /// An import of a package: `imports.external` of the file.
@@ -79,9 +80,11 @@ impl<'a> ImportReader<'a> {
                 })
             };
             let specifier = sanitized(raw);
-            match self.resolved(raw, file)? {
+            match self.resolver.resolve(raw, file) {
                 Found::Package(path) => {
                     let path = path.to_string_lossy();
+                    let through = through_modules(raw);
+                    let specifier = through.as_deref().unwrap_or(specifier);
                     let package = known(attributed(specifier, file, &path), "a package in a Yarn store")?;
                     let named_so = package_name(&package).is_none() || package_name(specifier) == Some(&package);
                     packages.extend(external(if named_so { specifier } else { &package }, true));
@@ -112,13 +115,6 @@ impl<'a> ImportReader<'a> {
         Ok(Imports { packages, unresolved })
     }
 
-    fn resolved(&self, raw: &str, file: &Path) -> Result<Found, Hand> {
-        if raw.contains("node_modules") {
-            return hand(format!("an import through node_modules in {}", file.display()));
-        }
-        Ok(self.resolver.resolve(raw, file))
-    }
-
     /// The end of the `unresolved` loop of `analyzeSourceFile`: a file that is gitignored, under its own extension or
     /// one it stands for, or that no script engine loads, is not reported.
     fn is_unresolved(&self, specifier: &str, containing: &str) -> Result<bool, Hand> {
@@ -138,6 +134,18 @@ impl<'a> ImportReader<'a> {
         }
         Ok(extension.is_empty() || !FOREIGN.split(' ').any(|foreign| foreign == extension))
     }
+}
+
+/// The package that a specifier through `node_modules` names (`getPackageNameFromFilePath`), or the command of a file
+/// in its `.bin`.
+fn through_modules(raw: &str) -> Option<String> {
+    if !raw.contains("node_modules") {
+        return None;
+    }
+    if raw.contains("node_modules/.bin/") {
+        return Some(extract_binary(raw));
+    }
+    package_from_path(raw)
 }
 
 /// `path.posix.extname`.

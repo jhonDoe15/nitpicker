@@ -24,15 +24,16 @@ mod targets;
 mod uses;
 
 use crate::typescript::typed::sources::is_declaration_file;
-use crate::typescript::types::nodes::{NodeTable, parse_handle};
+use crate::typescript::types::nodes::{NodeTable, ROOT, parse_handle};
 use crate::typescript::types::session::Session;
 use regex::Regex;
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
+use std::sync::Arc;
 use syntax::Passes;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct FileInput {
     pub role: String,
     #[serde(default, rename = "packageDir")]
@@ -41,10 +42,22 @@ pub struct FileInput {
 }
 
 /// What the Node side knows about the project: whether components count, and each root file's role.
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct Input {
     pub react: bool,
     pub files: HashMap<String, FileInput>,
+}
+
+/// Whether the file declares a component with props or a function with options, as its tree alone tells.
+pub fn is_checkable(table: &NodeTable, file: &str, react: bool) -> bool {
+    syntax::candidates_of(table, ROOT).iter().any(|candidate| {
+        let parameters = table.listed(candidate.function, "parameters");
+        if syntax::is_component_candidate(&candidate.name, file, react) {
+            return !parameters.is_empty();
+        }
+        let is_options = |parameter: &u32| syntax::is_options_parameter(table, *parameter);
+        parameters.iter().any(is_options)
+    })
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -84,9 +97,9 @@ pub struct Registry {
     pub targets: Vec<Target>,
     pub cloned: Vec<Reference>,
     #[serde(skip)]
-    by_declaration: HashMap<String, usize>,
+    by_declaration: FxHashMap<String, usize>,
     #[serde(skip)]
-    names: HashSet<String>,
+    names: FxHashSet<String>,
     #[serde(skip)]
     outside: outside::OutsideReads,
 }
@@ -103,13 +116,13 @@ pub struct Analysis<'a> {
 }
 
 impl Analysis<'_> {
-    pub fn table(&mut self, path: &str) -> Result<Rc<NodeTable>, String> {
+    pub fn table(&mut self, path: &str) -> Result<Arc<NodeTable>, String> {
         self.session.table(path)
     }
 }
 
 /// The node a declaration handle names, with the tree it is in.
-pub fn declared(analysis: &mut Analysis, handle: &str) -> Result<(Rc<NodeTable>, u32), String> {
+pub fn declared(analysis: &mut Analysis, handle: &str) -> Result<(Arc<NodeTable>, u32), String> {
     let (index, _, path) = parse_handle(handle).ok_or_else(|| format!("unexpected node handle {handle}"))?;
     Ok((analysis.table(path)?, index))
 }
@@ -144,6 +157,9 @@ pub fn check(session: &mut Session, input: &Input) -> Result<Registry, String> {
         }
     }
     targets::collect(&mut analysis)?;
+    if analysis.registry.targets.is_empty() {
+        return Ok(analysis.registry);
+    }
     targets::register_wrapper_aliases(&mut analysis)?;
     references::collect(&mut analysis)?;
     outside::settle_element_reads(&mut analysis)?;

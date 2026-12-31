@@ -108,13 +108,13 @@ optimised again in each short-lived process.
 | lint runner                                   |            176 to 191 |                                 139 | #7054, #7052 |
 | dead code                                     |            126 to 135 |                                  56 | #7052, #2431 |
 | knip (already on the run's hosts)             |             91 to 100 |                        not replayed | #2431        |
-| type check                                    |              75 to 79 |                        not replayed |              |
+| type check                                    |              75 to 79 |                        not replayed | #7069        |
 | coding standards                              |              73 to 78 |                                  14 | #7052        |
 | duplicates                                    |              48 to 56 |                                  20 | #7052        |
 | dependency graph (already on the run's hosts) |              48 to 52 |                        not replayed | #3046        |
 | lint planner (already on the run's hosts)     |              42 to 45 |                        not replayed |              |
 | test runtime                                  |                    35 |                                  25 | #7052        |
-| entry points                                  |              30 to 31 |                        not replayed |              |
+| entry points                                  |              30 to 31 |                        not replayed | #7069        |
 | coupling                                      |                    26 |                                  11 | #7052        |
 
 The replay sent every third package's recorded requests to one host, without the run's shared services, and
@@ -129,16 +129,16 @@ above did not replay. Medians, the first request a process serves against later 
 | entry points |                 0.27 |  0.08 |
 | lint planner |                 0.72 |  0.16 |
 
-The samples are small: the later type check median comes from 5 requests, and another run gave 0.14. Running the
-first two on long-lived hosts is #7069, the planner's repeated work is #7070.
+The samples are small: the later type check median comes from 5 requests, and another run gave 0.14. The
+first two run on long-lived hosts since #7069, the planner's repeated work is #7070.
 
-- **Longer-lived processes.** Parallel runs with more than 12 selected TypeScript projects share hosts
-  for Prettier, coding standards, coupling, test runtime, duplicates and dead code. Smaller runs keep these
-  checks on project workers because sharing slowed both initial 12-package trials.
-  On machines with at most two CPUs, the six checks use one shared host when every selected TypeScript
-  project has at most 100 files. Nested tools run separately. The initial Backstage trial measured two pairs of
-  runs: wall -2 to -11%, all CPU -3 to -11%, Node CPU -11 to -19%, peak memory +0.3 to +1.0 GB, same findings
-  (#7052).
+- **Longer-lived processes.** Parallel runs with more than 12 selected TypeScript or JavaScript projects share hosts
+  for Prettier, type check, entry points, coding standards, coupling, test runtime, duplicates and dead code (#7052,
+  #7069). Smaller runs keep these checks on project workers because sharing slowed both initial 12-package trials.
+  On machines with at most two CPUs, these checks use one shared host when every selected TypeScript or JavaScript
+  project has at most 100 files. Nested tools run separately. The initial Backstage trial for the first six checks
+  measured two pairs of runs: wall -2 to -11%, all CPU -3 to -11%, Node CPU -11 to -19%, peak memory +0.3 to +1.0 GB,
+  same findings (#7052).
 - **Tried before, under 3% each** (#7033): a Node compile cache, V8 flags, and one pool of hosts for every task
   on small samples.
 - **Orchestration.** The project worker, main and CLI processes use about 275 of 2,787 CPU-s on Backstage, so at
@@ -186,8 +186,10 @@ Each was measured once or twice on 4 cores. Do not repeat these without a new re
 | Clippy with `CARGO_INCREMENTAL=0`                                 | 152 s against 158 s                                                                                                             |
 | One `git grep -F` over everything the sibling import search needs | that one search took 20 s (#7025)                                                                                               |
 
-Not settled: both Kafka projects at once (`--jobs 2`) took 570 s against 546 s, inside the spread of single
-runs, and `api-checker` failed both times (#7032). An AOT cache for the compile JVMs was not measured, because the
+Two projects at once: on a repository of two Java projects (531 and 92 files, 4 CPUs) running the small one beside
+the large one took 49.6 s against 62.2 s (mean of three alternating pairs, the same 13,461 findings, 120 against
+116 CPU s), and that is the default since #7032. On Kafka it is not settled: 570 s with `--jobs 2` against 546 s, one
+run each, and `api-checker` failed both times. An AOT cache for the compile JVMs was not measured, because the
 JVMs rejected the cache that the trial wrote.
 
 ## Runs without `--quick`

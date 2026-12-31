@@ -232,7 +232,7 @@ describe('memory broker', () => {
     expect(socket.sent).toEqual([]);
   });
 
-  it('lets the requests behind a withdrawn request take its place', async () => {
+  it('lets a request that fits go ahead of one that has to wait', async () => {
     const budget = ledger(1000);
     const releaseHolder = await budget.semaphore.acquire(600);
     const socket = fakeLeaseSocket();
@@ -241,13 +241,10 @@ describe('memory broker', () => {
     requests.handle('{"id":2,"acquire":300}');
     requests.handle('{"id":3,"acquire":1001,"now":true}');
     await vi.waitFor(() => {
-      expect(socket.sent).toEqual(['{"id":3,"refused":true}\n']);
+      expect(socket.sent).toEqual(['{"id":2}\n', '{"id":3,"refused":true}\n']);
     });
 
     requests.handle('{"id":1,"release":true}');
-    await vi.waitFor(() => {
-      expect(socket.sent).toEqual(['{"id":3,"refused":true}\n', '{"id":2}\n']);
-    });
 
     releaseHolder();
     requests.close();

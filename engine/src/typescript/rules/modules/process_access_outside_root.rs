@@ -261,8 +261,8 @@ pub fn check(context: &mut Context) {
         allow_bundler_env: setting("allow-bundler-env"),
     };
     let guards = view
-        .nodes()
-        .filter(|node| node.is("IfStatement") && node.node("test").is_some_and(mentions_entry_point))
+        .of_kind("IfStatement")
+        .filter(|node| node.node("test").is_some_and(mentions_entry_point))
         .map(|node| (node.start(), node.end()))
         .collect();
     let mut state = State {

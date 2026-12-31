@@ -1,6 +1,7 @@
+import { RULE_PACKAGE, TUNED_RULES } from './pmd-tuned-rules.mts';
+
 export const UNUSED_SUPPRESSION_RULE =
   'net.sourceforge.pmd.lang.rule.impl.UnnecessaryPmdSuppressionRule';
-const RULE_PACKAGE = 'net.sourceforge.pmd.lang.java.rule';
 
 export const PORTED_RULES: ReadonlySet<string> = new Set(
   [
@@ -31,14 +32,10 @@ export const PORTED_RULES: ReadonlySet<string> = new Set(
     'bestpractices.UseCollectionIsEmptyRule',
     'bestpractices.UseEnumCollectionsRule',
     'bestpractices.UseTryWithResourcesRule',
-    'codestyle.ClassNamingConventionsRule',
     'codestyle.ConfusingTernaryRule',
     'codestyle.EmptyControlStatementRule',
-    'codestyle.FormalParameterNamingConventionsRule',
     'codestyle.IdenticalCatchBranchesRule',
     'codestyle.LambdaCanBeMethodReferenceRule',
-    'codestyle.LocalVariableNamingConventionsRule',
-    'codestyle.MethodNamingConventionsRule',
     'codestyle.UnnecessaryConstructorRule',
     'codestyle.UnnecessaryFullyQualifiedNameRule',
     'codestyle.UnnecessaryImportRule',
@@ -99,5 +96,5 @@ export const PORTED_RULES: ReadonlySet<string> = new Set(
     'security.InsecureCryptoIvRule',
   ]
     .map((rule) => `${RULE_PACKAGE}.${rule}`)
-    .concat(UNUSED_SUPPRESSION_RULE),
+    .concat(UNUSED_SUPPRESSION_RULE, ...TUNED_RULES),
 );

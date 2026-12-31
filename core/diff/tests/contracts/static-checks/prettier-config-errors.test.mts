@@ -18,8 +18,8 @@ afterEach(() => {
 });
 
 function runPrettierOn(projectRoot: string) {
-  return runPrettier(
-    parseArguments([
+  return runPrettier({
+    ...parseArguments([
       '--analyzer-name',
       'prettier-format',
       '--kind',
@@ -39,7 +39,8 @@ function runPrettierOn(projectRoot: string) {
       '--tool-root',
       toolRoot,
     ]),
-  );
+    environment: process.env,
+  });
 }
 
 describe('a project Prettier config that cannot load', () => {

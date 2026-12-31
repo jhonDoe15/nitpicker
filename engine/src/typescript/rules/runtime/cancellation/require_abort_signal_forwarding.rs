@@ -149,8 +149,7 @@ pub fn check(context: &mut Context) {
     let mut found = Vec::new();
     if SIGNAL_TEXT.is_match(context.file.text) {
         found.extend(
-            view.nodes()
-                .filter(|node| node.is("AwaitExpression"))
+            view.of_kind("AwaitExpression")
                 .filter_map(|node| unforwarded(env, node)),
         );
     }

@@ -143,17 +143,32 @@ function isGroup(entry: unknown): entry is GroupEntry {
   );
 }
 
+export function membersOfEntry(entry: unknown): unknown[] {
+  if (!isGroup(entry)) {
+    return [entry];
+  }
+  const { metrics, ...shared } = entry;
+  return Object.entries(metrics).map(([name, value]) => ({
+    ...shared,
+    identity: `${shared.identity}:${name}`,
+    message: `${name} for ${shared.symbol}`,
+    metric: { name, value },
+  }));
+}
+
 export function expandMetricFindings(entries: readonly unknown[]): unknown[] {
-  return entries.flatMap((entry): unknown[] => {
-    if (!isGroup(entry)) {
-      return [entry];
-    }
-    const { metrics, ...shared } = entry;
-    return Object.entries(metrics).map(([name, value]) => ({
-      ...shared,
-      identity: `${shared.identity}:${name}`,
-      message: `${name} for ${shared.symbol}`,
-      metric: { name, value },
-    }));
-  });
+  return entries.flatMap(membersOfEntry);
+}
+
+export function siblingOf<Parsed extends object>(
+  first: Parsed & { readonly message: string; readonly exception?: unknown },
+  member: unknown,
+): Parsed | undefined {
+  if (!hasMemberShape(member) || first.exception !== undefined) {
+    return undefined;
+  }
+  const { identity, metric, symbol } = member;
+  return first.message.endsWith(` for ${symbol}`)
+    ? { ...first, identity, message: `${metric.name} for ${symbol}`, metric }
+    : undefined;
 }

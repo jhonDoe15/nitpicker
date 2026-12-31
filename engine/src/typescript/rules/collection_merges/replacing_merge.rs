@@ -113,7 +113,7 @@ pub fn check(context: &mut Context) {
     let text = context.file.text;
     let of = |node: Node| &text[node.start() as usize..node.end() as usize];
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(merge) = set_merge(call).or_else(|| assign_merge(call)) else {
             continue;
         };

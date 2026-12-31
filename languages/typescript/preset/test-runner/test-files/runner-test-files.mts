@@ -1,11 +1,12 @@
 import path from 'node:path';
-import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, optionalText, textsOf } from '../../../../../shared/values/readers.mts';
 import type {
   DetectionLayout,
   TestCommand,
   TestFileFacts,
   TestFileRequest,
 } from '../typed/command-types.mts';
+import { SCOPED_PRESETS } from '../../layout.mts';
 import type { LayoutTestFiles } from '../../layout/layout-types.mts';
 import { projectConfigFile } from '../../test-environment/files/config-files.mts';
 import { hasDomEnvironment } from '../../test-environment/files/environments.mts';
@@ -13,8 +14,8 @@ import {
   globalDomEnvironments,
   nodeSetupEntries,
 } from '../../test-environment/global-dom/global-dom.mts';
-import { readViteConfig } from '../../test-environment/vite/vite-reader.mts';
-import { testRunnerFor } from '../detect-runner.mts';
+import { readViteConfig, startViteConfig } from '../../test-environment/vite/vite-reader.mts';
+import { scriptedRunner, testRunnerFor } from '../detect-runner.mts';
 import { NODE_TEST_OPTIONS_NITPICKER_SETS } from '../runners.mts';
 import { runnerCommand } from '../script-command.mts';
 import { jestTestFiles } from './jest-test-files.mts';
@@ -27,6 +28,7 @@ import {
 } from './test-file-patterns.mts';
 
 const TIMEOUT_MS = 30_000;
+const VITEST = 'vitest';
 const NO_COMMAND: TestCommand = {
   environment: {},
   nodeArguments: [],
@@ -106,17 +108,13 @@ function vitestTestFiles({
 }: TestFileRequest): TestFileFacts {
   const configFile = projectConfigFile(projectRoot);
   if (configFile === undefined) {
-    return { testFiles: defaultTestFiles('vitest'), domEnvironment: false };
+    return { testFiles: defaultTestFiles(VITEST), domEnvironment: false };
   }
-  const read = readViteConfig({
-    configFile,
-    projectRoot,
-    resolveRoots: [...new Set([projectRoot, liveProjectRoot])],
-    timeoutMs,
-  });
+  const resolveRoots = [...new Set([projectRoot, liveProjectRoot])];
+  const read = readViteConfig({ configFile, projectRoot, resolveRoots, timeoutMs });
   if (read.result === undefined) {
     return {
-      testFiles: defaultTestFiles('vitest'),
+      testFiles: defaultTestFiles(VITEST),
       domEnvironment: false,
       notices: [viteFailure(projectRoot, configFile, read.failure)],
     };
@@ -137,6 +135,23 @@ const READERS: Readonly<Record<string, (request: TestFileRequest) => TestFileFac
   mocha: mochaTestFiles,
   node: nodeTestFiles,
 };
+
+/** Starts reading the Vitest config that `runnerTestFileFacts` needs when the test script alone names Vitest. */
+export function startTestFileFacts(
+  projectRoot: string,
+  { preset, tools }: { readonly preset?: string | undefined; readonly tools?: unknown },
+): void {
+  const configFile = SCOPED_PRESETS.includes(preset) ? projectConfigFile(projectRoot) : undefined;
+  const configured = optionalText(fieldOf(fieldOf(tools, 'tests'), 'runner'));
+  if (configFile !== undefined && (configured ?? scriptedRunner(projectRoot)) === VITEST) {
+    startViteConfig({
+      configFile,
+      projectRoot,
+      resolveRoots: [projectRoot],
+      timeoutMs: TIMEOUT_MS,
+    });
+  }
+}
 
 export function runnerTestFileFacts(
   projectRoot: string,

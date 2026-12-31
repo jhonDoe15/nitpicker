@@ -123,7 +123,7 @@ pub fn check(context: &mut Context) {
         text: context.file.text,
     };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some(callee) = every_call(node) else { continue };
         let Some(object) = callee.node("object") else { continue };
         let receiver = if object.is("ChainExpression") {

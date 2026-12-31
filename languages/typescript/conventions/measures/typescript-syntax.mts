@@ -1,9 +1,12 @@
 import { createRequire } from 'node:module';
 import type TypeScript from 'typescript';
 import { latestOnly } from '../../../../shared/values/caching/latest-only.mts';
+import { once } from '../../../../shared/values/caching/memoized.mts';
 import { selectTypeScriptApi } from '../../typescript-api/api-selection.mts';
 
 const loadTypeScript: (file: string) => typeof TypeScript = createRequire(import.meta.url);
+
+const selectedApi = once(() => selectTypeScriptApi().file);
 
 type ParsedSource = { readonly ts: typeof TypeScript; readonly source: TypeScript.SourceFile };
 
@@ -18,7 +21,7 @@ const latestSource = latestOnly(
 );
 
 export function parsedSource(text: string, file: string): ParsedSource {
-  return latestSource({ api: selectTypeScriptApi().file, file, text });
+  return latestSource({ api: selectedApi(), file, text });
 }
 
 export function descendants(ts: typeof TypeScript, root: TypeScript.Node): TypeScript.Node[] {

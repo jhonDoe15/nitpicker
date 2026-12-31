@@ -1,5 +1,5 @@
 //! Runs the engine on TypeScript fixtures and compares the structure facts with what the Node analyzer
-//! reported for the same files. The expected file comes from `parity/typescript-structure-expected.mts`.
+//! reported for the same files. The expected file is what that analyzer reported last: a new case is a unit test.
 use std::path::Path;
 use std::process::Command;
 

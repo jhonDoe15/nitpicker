@@ -42,6 +42,30 @@ fn java_list(folder: &Path) -> PathBuf {
     list
 }
 
+/// A request of `java-review` for one file with an overflowing sum.
+fn java_review_request(folder: &Path) -> PathBuf {
+    let source = folder.join("Sum.java");
+    std::fs::write(
+        &source,
+        "class Sum { int f(int from) { return Math.min(from + Integer.MAX_VALUE, 3); } }\n",
+    )
+    .expect("java");
+    let file = serde_json::json!({ "path": path(&source), "display": "Sum.java", "part": "main" });
+    let request = folder.join("review.jsonl");
+    std::fs::write(&request, format!("{{\"checks\":[\"MaxValueOverflow\"]}}\n{file}\n")).expect("request");
+    request
+}
+
+/// A request of `java-suppressions` for one silenced class.
+fn java_suppressions_request(folder: &Path) -> PathBuf {
+    let source = folder.join("Silenced.java");
+    std::fs::write(&source, "@SuppressWarnings(\"PMD\")\nclass Silenced {}\n").expect("java");
+    let file = serde_json::json!({ "path": path(&source), "display": "Silenced.java" });
+    let request = folder.join("suppressions.jsonl");
+    std::fs::write(&request, format!("{{\"suppressible\":[],\"accepted\":[]}}\n{file}\n")).expect("request");
+    request
+}
+
 /// A file list of the custom-rule TypeScript sources and one file no parser reads.
 fn typescript_list(folder: &Path) -> PathBuf {
     let sources = Path::new(ROOT).join("tests/fixtures/custom-rules/typescript/src");
@@ -86,14 +110,19 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
             engine(&["java-reuse", "--files", path(&java_list(folder))]),
         ),
         (
+            "java-review",
+            true,
+            engine(&["java-review", "--in", path(&java_review_request(folder))]),
+        ),
+        (
+            "java-suppressions",
+            true,
+            engine(&["java-suppressions", "--in", path(&java_suppressions_request(folder))]),
+        ),
+        (
             "typescript-imports",
             true,
             engine(&["typescript-imports", "--files", list]),
-        ),
-        (
-            "typescript-import-extract",
-            true,
-            engine(&["typescript-import-extract", "--files", list, "--extensions", ".ts,.js"]),
         ),
     ];
     let (structure, classes) = (folder.join("structure.json"), folder.join("classes.json"));
@@ -412,19 +441,17 @@ fn every_fact_command_hands_files_back_in_one_form() {
             .collect::<Vec<_>>(),
         [broken.clone()]
     );
-    for name in ["typescript-reuse", "typescript-import-extract"] {
-        let lines: Vec<serde_json::Value> = text(name)
-            .lines()
-            .map(|line| serde_json::from_str(line).expect("json"))
-            .collect();
-        assert_eq!(lines[0]["command"], name);
-        let hand_backs: Vec<serde_json::Value> = lines
-            .iter()
-            .filter(|line| !line["handBack"].is_null())
-            .map(|line| without_detail(line["handBack"].clone()))
-            .collect();
-        assert!(hand_backs.contains(&broken), "{name}: {hand_backs:?}");
-    }
+    let lines: Vec<serde_json::Value> = text("typescript-reuse")
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("json"))
+        .collect();
+    assert_eq!(lines[0]["command"], "typescript-reuse");
+    let hand_backs: Vec<serde_json::Value> = lines
+        .iter()
+        .filter(|line| !line["handBack"].is_null())
+        .map(|line| without_detail(line["handBack"].clone()))
+        .collect();
+    assert!(hand_backs.contains(&broken), "{hand_backs:?}");
     let effects = document("effects");
     let unread = effects["handBacks"].as_array().expect("handBacks");
     assert!(

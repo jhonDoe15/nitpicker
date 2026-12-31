@@ -357,7 +357,7 @@ Using a coding agent? Copy the [agent guidance snippet](agents-snippet.md) into 
 
 - **Base**: the merge base of the base ref and `HEAD`.
 - **Head**: your checkout, including committed, staged, unstaged and untracked changes (ignored
-  files are excluded). Your index, branches and files are not touched. In CI the checkout is clean,
+  files are excluded, and so are the untracked reports of earlier runs under `reports/quality/`). Your index, branches and files are not touched. In CI the checkout is clean,
   so the same command checks the committed `HEAD`.
 - **No changes**: when the head has the same files as the merge base (before your first edit, after
   `git stash`, or after you undo a change), no finding can be new, so no analyzer runs. The run
@@ -616,7 +616,7 @@ settle everything that is said about a function. Each line ends with the rule, f
   the function helps with all of them.
 - A rule's advice is printed at its first finding. The later ones leave out what was already said.
 - Code outside a function comes directly under the file. nitpicker finds the functions of TypeScript,
-  JavaScript, Java and Rust files; in other languages, and without the engine, findings are listed
+  JavaScript, Java and Rust files; in other languages, and with the engine off, findings are listed
   under their file by line.
 - The `exceptions` entry that accepts a finding is only in `report.txt`, after "If this is intended".
 
@@ -782,16 +782,16 @@ in its header (`Project: e2e`), and when it is not the folder the run started in
 prints `Project: <path from the current folder>` first, in comparison, `--all` and `--fix` runs.
 
 `--all` has no baseline, so it writes `reports/quality/snapshot/` with `report.txt`, `summary.json`,
-`findings.json` (every finding in the checkout), `tool-errors.json`, `report.junit.xml`,
-`report.sarif` and `codequality.json`. Its `report.txt` has the same layout: enforceable findings
-first, then the descriptive ones with their metric values, and the same per-tool table. The console
-prints the same summary layout as a comparison run: findings by file and function, at most ten design
-notes, the tool errors, one line for each analyzer with findings and a count of the analyzers that
-ran clean, and the path of `report.txt`, which keeps the full list. The one difference: the `style`
-rules fold into one line after the others, such as `style: 412 findings from 23 rules, folded (list
-them with --label style or --details)`, so a first survey shows what is worth fixing; `--details`, a
-`--label` run and a snapshot with only style findings list them in full. The exit codes do not
-change.
+`findings.json` (every finding in the checkout; the plain metrics only with
+[`--metrics`](#command-line)), `tool-errors.json`, `report.junit.xml`, `report.sarif` and
+`codequality.json`. Its `report.txt` has the same layout: enforceable findings first, then the
+descriptive ones, and the same per-tool table. The console prints the same summary layout as a
+comparison run: findings by file and function, at most ten design notes, the tool errors, one line
+for each analyzer with findings and a count of the analyzers that ran clean, and the path of
+`report.txt`, which keeps the full list. The one difference: the `style` rules fold into one line
+after the others, such as `style: 412 findings from 23 rules, folded (list them with --label style
+or --details)`, so a first survey shows what is worth fixing; `--details`, a `--label` run and a
+snapshot with only style findings list them in full. The exit codes do not change.
 
 The summary records every config override, a policy hash and any `notices`. A notice is information that never fails the run, and
 `report.txt` lists the same notices. Changed code files that lie outside the roots the preset checks
@@ -984,7 +984,7 @@ A run also needs a writable checkout and `TMPDIR` with room; see
 ```text
 nitpicker [<path>...] [--base <ref>] [--output <dir>] [--all [--fix --rule <tool/rule>] | --fix [--dry-run] [--verify narrow|full]]
           [--analyzer <name>]... [--rule <substring>]... [--label <label>]... [--project <path>]...
-          [--jobs <n>] [--details] [--json] [--quick] [--staged]
+          [--jobs <n>] [--details] [--json] [--metrics] [--quick] [--staged]
           [--shard-count <n> --shard-index <i>] [--defer-exit] [--no-cache]
           [--help] [--version]
 nitpicker init [--agents-md] [--ci github] [--help]
@@ -1050,7 +1050,8 @@ nitpicker rules [--preset <name>] [--tool <name>] [--label <label>]... [--fixabl
   `rust-tests` and `mutation` analyzers. Go skips `mutation`, `tests`, `race`, `slow-test`,
   `test-console`, `coverage` and `crap`. It still checks test imports without running the tests.
   The ArchUnit rules still run: Gradle compiles the tests and runs only the `nitpickerArchunit` task, and Maven runs
-  `test` with `-Dtest` limited to the ArchUnit classes, so no other test runs. Read the printed list
+  `test` with `-Dtest` limited to the ArchUnit classes, so no other test runs. Without ArchUnit classes, Maven only
+  compiles the tests, [several modules at a time](java-preset/how-it-works.md) where that is safe. Read the printed list
   rather than assuming it: it names only the checks this configuration turns on. The format check and
   the untyped ESLint rule sets (`prettier-format`, `eslint-errors`, `eslint-logging`,
   `eslint-module-effects`) look only at the changed files on both sides, since their findings depend
@@ -1058,12 +1059,18 @@ nitpicker rules [--preset <name>] [--tool <name>] [--label <label>]... [--fixabl
   dead-code, duplicates, structure and coding-standards checks still read the whole project. Gradle
   runs with `--build-cache` in every run, quick or full (see
   [Gradle build cache](java-preset/how-it-works.md#build-cache-and-side-by-side-tools)); Maven runs
-  the tools of a module side by side in every run too.
+  the tools of a module side by side in every run too, and in a quick run those of all modules.
   The console summary, `report.txt`, `summary.json`, `report.junit.xml` and `report.sarif` name what
   was skipped, and exit codes keep their meaning, but a quick run is never a pass: run `nitpicker`
   without `--quick` before you finish. `--quick` works with `--base`, `--all`, `--analyzer` (a name
   that quick mode skips is refused) and `--fix`: the fixers run in full on the changed files, then the
   quick comparison runs. Cannot be combined with sharding.
+- `--metrics`: with `--all`, also report the plain metrics: descriptive findings that only state a
+  number, such as the lines of every function, the fan-in of every module or the line coverage of
+  every file. A large project has hundreds of thousands, so `--all` leaves them out. No other
+  finding, limit, count of enforceable findings or exit code depends on it. It is refused without
+  `--all`: a comparison always compares the metrics and lists the ones that moved in
+  `changed-metrics.json`.
 - `--staged`: judge the git index (what the next commit would contain) instead of the working tree.
   Unstaged edits and untracked files are ignored, and the base is still the merge base with the base
   ref. Inside a hook it honours the `GIT_INDEX_FILE` that Git sets. It works with every preset and
@@ -1240,7 +1247,8 @@ merge-base commit, project path, analyzer name and version, the analyzer's confi
 config-file overrides and the head policy (`exclude`, `layout`, `exceptions`, `thresholds`, `react`, `i18n`, `testConsole`, `protocols`, `history`) with the
 legacy inventory path, so changing any of them is a miss. A content fingerprint of nitpicker's
 package manifest and shipped code and tool configs is computed once per process and included in
-the key, so changing rules without a version bump also invalidates old findings. Only clean
+the key, so changing rules without a version bump also invalidates old findings. The engine is in the key by
+what it was built from, so a rebuilt engine does not reuse findings of the one before. Only clean
 reports are stored. When the base is reused, the progress line names the local cache directory
 (or the remote cache when there is no local directory); use `--no-cache` to rerun the analysis.
 
@@ -1794,7 +1802,7 @@ tarball a `package.json` installs with a `file:` spec. Lock files (`package-lock
 LFS is sized by its pointer.
 
 `migration-changed` and `migration-not-null` run on the engine and also need the
-comparison; without an engine binary they report nothing. What `migration-changed` counts depends on the runner:
+comparison; with `NITPICKER_ENGINE=off` they report nothing. What `migration-changed` counts depends on the runner:
 
 - Flyway: any edit of a SQL migration but line endings and empty lines, and a rename or delete. A Java or Kotlin
   migration may be edited, because Flyway keeps no checksum for it. `validateOnMigrate=false` and
@@ -2745,17 +2753,19 @@ jobs:
 ### Projects at once
 
 The selected projects run at the same time, sized by how many files each holds, since each project
-already runs its own analyzers in parallel: a project of up to 100 files takes one CPU, one of up to
-500 files two, and a larger one four, so a workspace of small packages keeps every CPU busy while large
-projects still run about a quarter of the CPUs at once. When no two projects fit together, they run one
+already runs its own analyzers in parallel: a project of up to 100 files takes one CPU, one of up to 500
+files two, and a larger one four, so a workspace of small packages keeps every CPU busy while large
+projects still run about a quarter of the CPUs at once. No project takes more CPUs than the machine has.
+On 3 or 4 CPUs, a project that would take them all leaves one free when the run also holds a project of
+up to 100 files, so a small project can run beside it. When no two projects fit together, they run one
 after another. `--jobs <n>` instead runs up to `n` at once whatever their size; `--jobs 1` runs them one
-after another. While they run, stderr shows one progress line per step, labelled with
-the project (`nitpicker: [web] head: running 6 analyzers`). Each project's console output is printed
-as one block when it finishes, in the order of the plan, so the console reads the same as a run one
-project at a time, and the summary and exit code are the same. A project runs in its own process
-with its own run lock, report folder and head checkout; the shared Maven and Gradle tool caches are
-filled through a staging folder, so two projects filling them at once do not clash. A
-programmatic run that passes its own analyzers runs its projects one after another.
+after another. While they run, stderr shows one progress line per step, labelled with the project
+(`nitpicker: [web] head: running 6 analyzers`). Each project's console output is printed as one block
+when it finishes, in the order of the plan, so the console reads the same as a run one project at a
+time, and the summary and exit code are the same. A project runs in its own process with its own run
+lock, report folder and head checkout; the shared Maven and Gradle tool caches are filled through a
+staging folder, so two projects filling them at once do not clash. A programmatic run that passes its
+own analyzers runs its projects one after another.
 
 The selected projects share one checkout of the base: nitpicker adds one git worktree at the merge
 base for the run, and each project reads its base from its own folder inside it. When the base needs
@@ -2769,7 +2779,8 @@ build Gradle runs from an enclosing folder.
 The same projects share one checkout of the head as well: nitpicker records the working tree as one
 commit for the run (the projects would each record the same tree) and adds one git worktree for it,
 so a repository's files are checked out once per run instead of once per project. A `--staged` run
-and the projects that get a base checkout of their own still check out their own head.
+and the projects that get a base checkout of their own still check out their own head, and so does a
+project in which `--fix` changed something, so that its report is about the fixed files.
 
 ### Reports and exit code
 
@@ -2998,7 +3009,8 @@ names in place of the condition, in Java and Kotlin functions, and puts it in pa
 operator wraps it. It leaves a condition that holds a comment, a condition whose text appears twice
 on its line, and generated sources. It is a `review` recipe: the shorter form evaluates fewer
 operands, so a dropped operand that could throw (unboxing a `null` `Boolean`, a call with a side
-effect) no longer runs.
+effect) no longer runs. The engine finds the conditions, so with the engine off or failing
+the recipe fixes nothing and says so.
 
 Switch labels. `jvm-merge-switch-labels` handles the `structure/duplicate-branch` findings on
 switch cases with the same body. It adds the labels of the later cases to the first one and removes
@@ -4769,7 +4781,8 @@ Findings match ESLint's with these known differences:
 - Type-aware rules see the project through TypeScript 7, so a rule such as
   `@typescript-eslint/unbound-method` can find a few cases TypeScript 6 missed.
   TypeScript 7 removed some compiler options, so oxlint gets a copy of the lint config with those
-  unset (TypeScript 7's defaults apply), `rootDir` unset, `isolatedDeclarations` off, and `types` that
+  unset (TypeScript 7's defaults apply), `rootDir` unset (with `outDir` and
+  `declarationDir` when it reaches outside the project), `isolatedDeclarations` off, and `types` that
   are not installed and options TypeScript 6 does not know left out, and `es2026` read as `esnext`.
   A config error oxlint still reports fails the analyzer; see
   [The TypeScript config cannot be read](troubleshooting.md#the-typescript-config-cannot-be-read).
@@ -4800,7 +4813,9 @@ about 70% less CPU time than tsgolint, the program that ran these rules before. 
 tsrs is a release candidate; nitpicker pins its exact version. Its findings differ a little, because it
 follows newer releases of tsgolint than the one nitpicker installs. On those packages 75 of about 11,100
 findings were new and 23 were gone. One difference is known to be wrong: `no-unnecessary-type-assertion`
-misses a cast that does nothing on a call of a generic function.
+misses a cast that does nothing on a call of a generic function. When the engine runs that rule itself, it
+does not judge `x!` after `if (typeof x !== 'function') { this.skip(); }` in a `function`: the answer there
+changed from run to run.
 
 By itself, `no-deprecated` in this linter reports `computed` in `use({ type: 'member', computed: true })`
 even when only the type with `type: 'enum'` deprecates it. nitpicker's engine finds these keys and drops
@@ -5324,10 +5339,12 @@ npx nitpicker aggregate --input-root shards --shard-count 3
 - The Python steps after linting, formatting and the tests, such as the type check, run beside the
   rule script, one at a time, unless `NITPICKER_MAX_PARALLEL` is 1, or is unset on a machine with
   one CPU.
-- Set `NITPICKER_MAX_PARALLEL` to a positive integer to cap how many analyzers run at once within
-  one job. It also sizes the heap of every built-in Node analyzer (and of the Node tools it starts,
+- As many analyzers run at once as the machine has cores, and the lint opens up to that many type
+  checkers, as long as their memory estimates fit. When the packages of a monorepo run side by side, each
+  package gets up to 4. Set `NITPICKER_MAX_PARALLEL` to a positive integer to cap how many analyzers run
+  at once within one job. It also sizes the heap of every built-in Node analyzer (and of the Node tools it starts,
   ESLint among them): three quarters of the memory less 1.5 GB for each other analyzer that can run at
-  once, unless `NODE_OPTIONS` already sets `--max-old-space-size`, and a 64 MB young generation
+  once (counting at most 4 when the variable is unset), unless `NODE_OPTIONS` already sets `--max-old-space-size`, and a 64 MB young generation
   (`--max-semi-space-size=64`, which cuts garbage collection time on large programs) unless
   `NODE_OPTIONS` already sets one. The built-in TypeScript analyzers also carry a memory estimate for
   their whole process tree (the TypeScript API servers and linters they start included): a base per

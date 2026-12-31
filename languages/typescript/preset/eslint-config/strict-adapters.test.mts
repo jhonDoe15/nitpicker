@@ -2,13 +2,13 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ESLint } from 'eslint';
-import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { lintFixture } from '../failure-messages/test-support/harness.mts';
-import { strictAdaptersTypedConfig } from './strict-adapters.mts';
-import { strictSyntaxConfig } from './strict.mts';
-import { strictAdaptersConfig } from './test-support/strict-scopes.mts';
+import { policyPart } from '../test-support/policy-part.mts';
+import { strictAdaptersPolicy, strictSyntaxPolicy } from './test-support/strict-scopes.mts';
 
+const strictSyntaxConfig = await strictSyntaxPolicy();
+const strictAdaptersConfig = await strictAdaptersPolicy();
 const adapterFile = 'src/main/features/billing/adapters/store.ts';
 
 function ruleIds(filename: string, code: string) {
@@ -60,7 +60,7 @@ describe('strict adapters syntactic rules', () => {
   it.each(['load().then(use);', 'load().catch(use);', 'load().finally(use);'])(
     'rejects the promise chain %s through the rule for all production code',
     (code) => {
-      const messages = lintFixture({ config: strictSyntaxConfig(), filename: adapterFile, code });
+      const messages = lintFixture({ config: strictSyntaxConfig, filename: adapterFile, code });
       expect(messages.map(({ ruleId }) => ruleId)).toContain('nitpicker/no-promise-chain');
     },
   );
@@ -71,7 +71,7 @@ describe('strict adapters syntactic rules', () => {
   });
 });
 
-describe('strict adapters type-aware rules', () => {
+describe('strict adapters type-aware rules', async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'strict-adapters-'));
   afterAll(() => {
     rmSync(root, { recursive: true, force: true });
@@ -103,18 +103,18 @@ describe('strict adapters type-aware rules', () => {
       include: ['src/**/*'],
     }),
   );
+  const typed = await policyPart(['typed']);
   const eslint = new ESLint({
     cwd: root,
     overrideConfigFile: true,
     overrideConfig: [
       {
         files: ['**/*.ts'],
-        languageOptions: {
-          parser: tseslint.parser,
-          parserOptions: { project: './tsconfig.json', tsconfigRootDir: root },
-        },
+        languageOptions: { parserOptions: { project: './tsconfig.json', tsconfigRootDir: root } },
       },
-      ...strictAdaptersTypedConfig,
+      ...typed.filter(
+        ({ files = [] }) => files.length === 0 || String(files).includes('/adapters/'),
+      ),
     ],
   });
 

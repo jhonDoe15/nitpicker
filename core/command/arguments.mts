@@ -9,7 +9,17 @@ import { didYouMean } from '../../shared/messages/closest-match.mts';
 import { labelFilter } from '../labels/taxonomy.mts';
 
 type BooleanOption =
-  'all' | 'details' | 'dryRun' | 'fix' | 'help' | 'json' | 'version' | 'cache' | 'quick' | 'staged';
+  | 'all'
+  | 'details'
+  | 'dryRun'
+  | 'fix'
+  | 'help'
+  | 'json'
+  | 'metrics'
+  | 'version'
+  | 'cache'
+  | 'quick'
+  | 'staged';
 type ValueOption = 'baseRef' | 'outputRoot' | 'verify';
 
 type CommandOptions = Record<BooleanOption, boolean> &
@@ -26,6 +36,7 @@ const FLAGS = new Map<string, { readonly property: BooleanOption; readonly value
   ['--fix', { property: 'fix', value: true }],
   ['--help', { property: 'help', value: true }],
   ['--json', { property: 'json', value: true }],
+  ['--metrics', { property: 'metrics', value: true }],
   ['--version', { property: 'version', value: true }],
   ['--no-cache', { property: 'cache', value: false }],
   ['--quick', { property: 'quick', value: true }],
@@ -88,6 +99,7 @@ function remainingOptions(commandArguments: readonly string[]): CommandOptions {
     fix: false,
     help: false,
     json: false,
+    metrics: false,
     version: false,
     cache: true,
     quick: false,
@@ -162,6 +174,10 @@ function validateModes(options: ParsedArguments): void {
   validateFixOptions(options);
   if (options.all) {
     validateWholeProject(options);
+  } else if (options.metrics) {
+    throw new Error(
+      '--metrics only works with --all; a comparison always compares the metrics and reports the ones that changed',
+    );
   }
 }
 

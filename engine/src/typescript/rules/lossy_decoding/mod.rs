@@ -177,7 +177,7 @@ pub fn check(context: &mut Context) {
         filename: context.file.path,
     };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some(source) = origin.decoded_source(scopes, node) else {
             continue;
         };

@@ -116,7 +116,7 @@ fn invoked_locally<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> bool {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(name) = debounce_name(scopes, call) else {
             continue;
         };

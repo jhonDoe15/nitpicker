@@ -274,7 +274,7 @@ pub fn check(context: &mut Context) {
         text: context.file.text,
     };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("MemberExpression")) {
+    for node in view.of_kind("MemberExpression") {
         let Some(member) = field_name_of(node) else { continue };
         let Some(object) = node.node("object").map(unwrapped_object) else {
             continue;

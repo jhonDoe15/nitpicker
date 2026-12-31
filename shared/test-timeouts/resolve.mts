@@ -7,6 +7,7 @@ import {
 } from '../config.mts';
 import { globMatcher } from '../paths/glob.mts';
 import { didYouMean } from '../messages/closest-match.mts';
+import { latestOnly } from '../values/caching/latest-only.mts';
 import { fieldOf, fieldsOf, mappedFields, textOf, textsOf } from '../values/readers.mts';
 
 export const TIMEOUT_LIMIT_KEYS = [
@@ -211,12 +212,22 @@ function subjectLanguage(selectedLanguage: unknown, context: Context, config: un
   return selectedLanguage ?? context.language ?? fieldOf(config, 'preset') ?? 'typescript';
 }
 
+const NO_TIMEOUTS = {};
+
+const validatedSettings = latestOnly(
+  (tests: unknown) => {
+    validateTestTimeouts(tests);
+    const settings = fieldsOf(tests);
+    return { settings, projects: projectsOf(settings['projects'] ?? {}) };
+  },
+  (left, right) => left === right,
+);
+
 export function resolveTestTimeouts(config: unknown = {}, context: Context = {}): ResolvedTimeouts {
   const thresholds = { ...TEST_TIME_DEFAULTS, ...fieldsOf(fieldOf(config, 'thresholds')) };
-  const tests = fieldOf(fieldOf(fieldOf(config, 'tools'), 'tests'), 'timeouts') ?? {};
-  validateTestTimeouts(tests);
-  const settings = fieldsOf(tests);
-  const selected = matchingProject(projectsOf(settings['projects'] ?? {}), context);
+  const tests = fieldOf(fieldOf(fieldOf(config, 'tools'), 'tests'), 'timeouts') ?? NO_TIMEOUTS;
+  const { settings, projects } = validatedSettings(tests);
+  const selected = matchingProject(projects, context);
   const language = subjectLanguage(selected?.[1].language, context, config);
   validateLanguage(language, 'timeout subject language');
   const tiers = {

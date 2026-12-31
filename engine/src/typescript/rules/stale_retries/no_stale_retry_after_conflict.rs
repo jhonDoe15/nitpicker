@@ -129,7 +129,7 @@ pub fn no_stale_retry_after_conflict(context: &mut Context) {
         source: context.file.text,
         found: Vec::new(),
     };
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         if check.refused() {
             break;
         }

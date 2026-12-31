@@ -15,6 +15,7 @@ use crate::typescript::rules::support::nodes::held_text;
 use crate::typescript::rules::support::static_value::calls::take_unsure;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::{Context, Reported};
+pub use dollars::runtime_dependent;
 pub use pattern::check as check_pattern;
 use std::collections::HashMap;
 
@@ -132,6 +133,7 @@ fn report(context: &mut Context, rule: &str, (start, end): Span, message: String
         end,
         conditions: Vec::new(),
         offered: Default::default(),
+        silenced_over: None,
         halves: None,
     });
 }

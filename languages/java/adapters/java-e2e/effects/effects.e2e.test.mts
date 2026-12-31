@@ -69,7 +69,7 @@ describe.skipIf(!enabled)('the effects rules on a Gradle Java project', () => {
   it('reports the rules as not run, in one notice and with no Java fallback, with the engine off', () => {
     expect(reportIn(off)).toEqual({
       unavailable:
-        'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
+        'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off)',
     });
     expect(existsSync(path.join(off, 'reports', 'root', 'effects-engine.json'))).toBe(false);
   });

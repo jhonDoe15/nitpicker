@@ -18,11 +18,13 @@ import { assertProjectPeers } from './init/preflight/project-peers.mts';
 import { withRunLock } from './command/run-lock.mts';
 import { withRunListings } from './tooling/run-listings/run-listings.mts';
 import { runSnapshotCli } from './command/snapshot.mts';
+import { type AheadCli, withCheckoutAhead } from './command/all-snapshot/ahead/run-ahead.mts';
 import { snapshotNotes } from './command/policy-review/notices.mts';
 import { snapshotPolicy } from './conventions/resolve.mts';
 import { detachLocalGitVariables } from './diff/git/environment/local-variables.mts';
 import { runComparisonCli } from './command/run/run-comparison.mts';
 import { fixAllFilesIfRequested } from './command/fix-request.mts';
+import { headAfterFixes } from './command/fix/fixed-head.mts';
 import { applyRunProfile } from './quick/profile.mts';
 import { labeledRun } from './labels/analyzer-labels.mts';
 import { stagedCapture, withIndexFile } from './staged/capture-index.mts';
@@ -32,6 +34,8 @@ import { runMonorepo } from './projects/run/monorepo.mts';
 import { checkCommandOf } from './command/checks/check-cli.mts';
 import { runScoped } from './projects/run/refusal.mts';
 import { noProjectAdvice } from './projects/plan/suggested-projects.mts';
+import { startProjectListing } from '../shared/project-files/project-files.mts';
+import { withFrozenListings } from '../shared/project-files/scope/frozen-checks.mts';
 import { fieldOf, numberOr, optionalText, textOf } from '../shared/values/readers.mts';
 import {
   type ConfiguredCli,
@@ -157,6 +161,7 @@ function runConfigured(configured: ConfiguredCli): ExitCode {
   const cli = withRunListings(configured);
   const target = resolveRunTarget({ ...cli, missingPathHint, noProjectAdvice });
   const currentProjectRoot = textOf(target.currentProjectRoot);
+  startProjectListing(currentProjectRoot);
   const currentFolder =
     cli.currentProjectRoot === undefined
       ? realpathSync(cli.workingDirectory ?? process.cwd())
@@ -173,13 +178,22 @@ function runConfigured(configured: ConfiguredCli): ExitCode {
 
 function runSingle(cli: ConfiguredCli, currentProjectRoot: string): ExitCode {
   const config: NitpickerConfig = loadConfig(currentProjectRoot, { overlay: cli.configOverlay });
-  return withRunLanguages([config.preset], () => runLoaded(cli, { currentProjectRoot, config }));
+  return withRunLanguages([config.preset], () => {
+    typescriptRuntime.startSourceWords(currentProjectRoot, config.preset);
+    if (cli.analyzers === undefined && cli.options.analyzerNames.length === 0) {
+      typescriptRuntime.startTestFileFacts(currentProjectRoot, config);
+    }
+    const project = { currentProjectRoot, config };
+    return withCheckoutAhead(cli, project, (ahead) => runWithAnalyzers(ahead, project));
+  });
 }
 
-async function runLoaded(
-  cli: ConfiguredCli,
-  { currentProjectRoot, config }: Pick<ConfiguredRun, 'currentProjectRoot' | 'config'>,
-): Promise<number> {
+type LoadedProject = Pick<ConfiguredRun, 'currentProjectRoot' | 'config'>;
+
+function configuredRun(
+  cli: AheadCli,
+  { currentProjectRoot, config }: LoadedProject,
+): ConfiguredRun {
   const { options } = cli;
   writePresetHint(cli.stderr, config, currentProjectRoot);
   const { presetSet, headPolicy, analyzers } = configuredWithTestFiles(cli, {
@@ -203,10 +217,15 @@ async function runLoaded(
     analyzers: selected,
     configuredRunner: config.tools?.tests?.runner,
   });
-  const run = { currentProjectRoot, config, headPolicy, scope: cli.scope, setup };
+  return { currentProjectRoot, config, headPolicy, scope: cli.scope, setup };
+}
+
+async function runWithAnalyzers(cli: AheadCli, project: LoadedProject): Promise<number> {
+  const { currentProjectRoot } = project;
+  const run = withFrozenListings(() => configuredRun(cli, project));
   const exitCode: unknown = await withRunLock(
     { projectRoot: currentProjectRoot, stderr: cli.stderr, projectKey: cli.projectKey },
-    () => (options.all ? runSnapshot(cli, run) : runComparison(cli, run)),
+    () => (cli.options.all ? runSnapshot(cli, run) : runComparison(cli, run)),
   );
   return numberOr(exitCode, 2);
 }
@@ -216,16 +235,13 @@ function sharedCapture(cli: ConfiguredCli): (() => string) | undefined {
   return commitSha === undefined ? undefined : () => commitSha;
 }
 
-async function runSnapshot(cli: ConfiguredCli, run: ConfiguredRun): Promise<unknown> {
+async function runSnapshot(cli: AheadCli, run: ConfiguredRun): Promise<unknown> {
   const { config, currentProjectRoot, headPolicy } = run;
   writeNotes(cli.stderr, snapshotNotes(config, headPolicy, currentProjectRoot));
-  const snapshotHeadPolicy = snapshotPolicy({
-    config,
-    currentProjectRoot,
-    headPolicy,
-    stdout: cli.stdout,
-  });
-  const fixToolErrors = await fixAllFilesIfRequested(cli, {
+  const snapshotHeadPolicy = withFrozenListings(() =>
+    snapshotPolicy({ config, currentProjectRoot, headPolicy, stdout: cli.stdout }),
+  );
+  const fixResult = await fixAllFilesIfRequested(cli, {
     ...run,
     headPolicy: snapshotHeadPolicy,
   });
@@ -234,7 +250,9 @@ async function runSnapshot(cli: ConfiguredCli, run: ConfiguredRun): Promise<unkn
     currentProjectRoot,
     currentFolder: cli.currentFolder,
     ...run.setup,
-    headPolicy: snapshotHeadPolicy,
+    headPolicy: cli.options.metrics
+      ? snapshotHeadPolicy
+      : { ...snapshotHeadPolicy, metrics: false },
     configOverrides: describeConfigOverrides(config),
     stdout: cli.stdout,
     jsonOutput: cli.jsonOutput,
@@ -242,8 +260,9 @@ async function runSnapshot(cli: ConfiguredCli, run: ConfiguredRun): Promise<unkn
     environment: cli.environment,
     runTasks: cli.runTasks,
     scope: run.scope,
-    additionalToolErrors: fixToolErrors,
-    sharedHeadWorktree: cli.sharedHeadWorktree,
+    additionalToolErrors: fixResult.toolErrors,
+    ...headAfterFixes({ ...cli, ...run.setup }, fixResult),
+    ahead: cli.ahead,
     build: { preset: config.preset, buildTool: optionalText(fieldOf(config.java, 'buildTool')) },
   });
 }

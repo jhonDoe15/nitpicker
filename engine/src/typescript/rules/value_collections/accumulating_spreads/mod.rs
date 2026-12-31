@@ -197,7 +197,7 @@ pub fn no_accumulating_spread(context: &mut Context) {
         imported: false,
     };
     let mut found = Vec::new();
-    for spread in view.nodes().filter(|node| node.is("SpreadElement")) {
+    for spread in view.of_kind("SpreadElement") {
         if let Some(name) = grown_property(&module, context.file.text, spread).filter(|_| !is_fixed_shape(spread)) {
             found.push((spread.start(), spread.end(), property_text(&name), Fixes::default()));
             continue;

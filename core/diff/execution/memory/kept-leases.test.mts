@@ -57,6 +57,25 @@ describe('kept leases', () => {
     expect(await chainedSemaphore({ acquire }, undefined).tryAcquireKept(1)).toBeUndefined();
   });
 
+  it('let a job go ahead of a waiting one, but never a lease that stays for the run', async () => {
+    const ledger = createWeightedSemaphore(1000);
+    const release = await ledger.acquire(600);
+    const order: string[] = [];
+    async function noted(name: string, granted: Promise<unknown>): Promise<void> {
+      await granted;
+      order.push(name);
+    }
+    const large = noted('large job', ledger.acquire(800));
+    const resident = noted('resident', ledger.acquireLasting(100));
+    const small = await ledger.acquire(300);
+    order.push('small job');
+    small();
+    release();
+    await Promise.all([large, resident]);
+
+    expect(order).toEqual(['small job', 'large job', 'resident']);
+  });
+
   it('are never asked back, so a request that needs the memory waits for them', async () => {
     const ledger = createWeightedSemaphore(1000);
     const lease = await ledger.tryAcquireKept(600);

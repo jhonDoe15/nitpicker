@@ -3,7 +3,7 @@
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::{NodeTable, parse_handle};
 use crate::typescript::types::tables::{kind as k, node_flags};
-use std::rc::Rc;
+use std::sync::Arc;
 
 #[derive(Clone, Copy)]
 enum Probe {
@@ -53,7 +53,7 @@ pub fn skip_outer(table: &NodeTable, mut index: u32) -> u32 {
 
 pub struct Walker<'t> {
     types: &'t mut Types,
-    table: Rc<NodeTable>,
+    table: Arc<NodeTable>,
     path: String,
 }
 

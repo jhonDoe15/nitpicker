@@ -11,13 +11,14 @@ import { formatFindings, unformattedFiles } from './format/rustfmt-check.mts';
 import { readRustSources } from './structure/rust-sources.mts';
 import { rustStructureFindings } from './structure/rust-structure.mts';
 import { globsMatcher } from '../../../shared/paths/glob.mts';
-import { statedValueFindings } from '../../../shared/engine-checks/stated-values/stated-values.mts';
+import { statedValueCheck } from '../../../shared/engine-checks/stated-values/stated-values.mts';
+import { rustFactCheck } from './structure/engine/engine-findings.mts';
+import { ruleHooks, rustRuleCheck } from './rules/engine-rules.mts';
 import {
-  engineFunctions,
-  rustFunctionFindings,
-  rustUnitFindings,
-} from './structure/engine/engine-findings.mts';
-import { rustRuleFindings } from './rules/engine-rules.mts';
+  type ProjectCheck,
+  projectCheckFindings,
+} from '../../../shared/engine-checks/project-checks/engine-rule-findings.mts';
+import type { EngineAnswer } from '../../../shared/engine/model/engine-facts.mts';
 import { certainPlaces } from './rules/certain-results/certain-results.mts';
 import { withoutDeadCode } from './rules/unused-items/reported-once.mts';
 import { droppedErrorsOnce } from './rules/dropped-errors/reported-once.mts';
@@ -108,34 +109,52 @@ function cargoFindings(
   ];
 }
 
-function engineFindings(
+function statedCheck(
   context: RustContext,
   sources: readonly RustSource[],
   policy: RustPolicy,
-): FindingRow[] {
-  const functions = engineFunctions(context, sources);
+): ProjectCheck<FindingRow> {
   const isExcluded = globsMatcher(policy.exclude);
-  return [
-    ...rustFunctionFindings(context, functions),
-    ...(functions === undefined ? [] : rustUnitFindings(context, sources, { policy, functions })),
-    ...statedValueFindings({
-      projectRoot: context.projectRoot,
-      files: sources
-        .filter((source) => !(source.test || isExcluded(source.path)))
-        .map((source) => source.path),
-      environment: context.environment,
-      analyzerName: 'structure',
-      exceptions: policy.exceptions,
-    }),
-  ];
+  return statedValueCheck({
+    projectRoot: context.projectRoot,
+    files: sources
+      .filter((source) => !(source.test || isExcluded(source.path)))
+      .map((source) => source.path),
+    environment: context.environment,
+    analyzerName: 'structure',
+    exceptions: policy.exceptions,
+  });
 }
 
-function sourceFindings(context: RustContext, { sources, policy, failures }: Steps): FindingRow[] {
-  return [
-    ...rustStructureFindings(sources, policy),
-    ...(attempt(() => engineFindings(context, sources, policy), failures) ?? []),
-    ...(attempt(() => rustRuleFindings(context, sources, { policy }), failures) ?? []),
+/** The checks of the engine, answered in one run of it, which parses each file once for all of them. */
+function engineFindings(context: RustContext, { sources, policy, failures }: Steps): FindingRow[] {
+  const planners: (() => ProjectCheck<FindingRow>)[] = [
+    () => rustFactCheck(context, sources, policy),
+    () => statedCheck(context, sources, policy),
+    () =>
+      rustRuleCheck(context, sources, {
+        policy,
+        onUnchecked: (error) =>
+          attempt(() => {
+            throw error;
+          }, failures),
+      }),
   ];
+  const checks = planners.flatMap((planned) => attempt(planned, failures) ?? []);
+  const guarded = checks.map(({ questions, findings }) => ({
+    questions,
+    findings: (answers: readonly EngineAnswer[]) =>
+      attempt(() => findings(answers), failures) ?? [],
+  }));
+  const found = attempt(
+    () => projectCheckFindings(context.environment, guarded, ruleHooks(context)),
+    failures,
+  );
+  return found?.flat() ?? [];
+}
+
+function sourceFindings(context: RustContext, steps: Steps): FindingRow[] {
+  return [...rustStructureFindings(steps.sources, steps.policy), ...engineFindings(context, steps)];
 }
 
 function snapshotFindings(

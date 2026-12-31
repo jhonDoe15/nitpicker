@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Finding } from '../../adapters/static-checks/shared.mts';
-import { resolveLayout } from '../layout.mts';
-import { componentStoryFindings } from './component-stories.mts';
+import { findingsOfRules } from './test-support/rule-findings.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
 
 const storybookManifest = JSON.stringify({ devDependencies: { storybook: '^8.0.0' } });
@@ -34,12 +33,11 @@ function findingsOf(
     readonly liveProjectRoot?: string;
   } = {},
 ) {
-  return componentStoryFindings({
+  const { liveProjectRoot, ...policy } = options;
+  return findingsOfRules(['component-story-missing'], {
     projectRoot: root,
-    analyzerName: 'structure',
-    layout: resolveLayout(options.layout),
-    exceptions: options.exceptions ?? [],
-    liveProjectRoot: options.liveProjectRoot,
+    liveProjectRoot,
+    policy,
   });
 }
 

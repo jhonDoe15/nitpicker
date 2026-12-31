@@ -1,22 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { lintFixture } from '../../../failure-messages/test-support/harness.mts';
-import { applyRuleExceptions } from '../../../eslint-config/exceptions.mts';
-import { strictSyntaxConfig } from '../../../eslint-config/strict.mts';
+import { strictSyntaxPolicy } from '../../../eslint-config/test-support/strict-scopes.mts';
+import { policyPart } from '../../../test-support/policy-part.mts';
 
+const strictSyntaxConfig = await strictSyntaxPolicy();
 const code = [
   'export const value = null;',
   'export function load(x: Promise<number>) { return x.then((m) => m + 1); }',
   'export default function Page() { return 1; }',
 ].join('\n');
 
-function ruleIdsWith(exceptions: Parameters<typeof applyRuleExceptions>[1]) {
-  const config = applyRuleExceptions(strictSyntaxConfig(), exceptions);
+async function ruleIdsWith(exceptions: readonly object[]) {
+  const config = await policyPart(['syntax', 'rule-exception'], { policy: { exceptions } });
   return lintFixture({ config, filename: 'src/app/page.ts', code }).map(({ ruleId }) => ruleId);
 }
 
 describe('the default-export, null and promise-chain bans', () => {
-  it('report under their own rule ids', () => {
-    expect(ruleIdsWith([])).toEqual([
+  it('report under their own rule ids', async () => {
+    expect(await ruleIdsWith([])).toEqual([
       'nitpicker/no-null',
       'nitpicker/no-promise-chain',
       'nitpicker/no-default-export',
@@ -25,10 +26,10 @@ describe('the default-export, null and promise-chain bans', () => {
 
   it.each(['nitpicker/no-default-export', 'nitpicker/no-null', 'nitpicker/no-promise-chain'])(
     'let an exception for %s lift only that pattern',
-    (rule) => {
+    async (rule) => {
       const exception = { rule, paths: ['src/app/**'], reason: 'Framework convention' };
 
-      expect(ruleIdsWith([exception])).toEqual(
+      expect(await ruleIdsWith([exception])).toEqual(
         ['nitpicker/no-null', 'nitpicker/no-promise-chain', 'nitpicker/no-default-export'].filter(
           (id) => id !== rule,
         ),
@@ -38,7 +39,7 @@ describe('the default-export, null and promise-chain bans', () => {
 
   it('allow a default export in a config file', () => {
     const config = lintFixture({
-      config: strictSyntaxConfig(),
+      config: strictSyntaxConfig,
       filename: 'src/vite.config.ts',
       code: 'export default { plugins: [] };',
     });

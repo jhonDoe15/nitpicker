@@ -4,8 +4,16 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseJson, textOf } from '../../values/readers.mts';
-import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
-import { TYPED_SERVER_VARIABLE, type TypedServer, startTypedServer } from './typed-server.mts';
+import {
+  admissionMemoryMegabytes,
+  sharedCompilerLimitMegabytes,
+} from '../../processes/memory/node-heap.mts';
+import {
+  SERVE,
+  TYPED_SERVER_VARIABLE,
+  type TypedServer,
+  startTypedServer,
+} from './typed-server.mts';
 import type { Semaphore } from '../../processes/memory/memory-lease.mts';
 import { recordingLedger } from './test-support/recording-ledger.mts';
 import { type Answer, answerOf, exchange, NO_ANSWER } from './test-support/exchange.mts';
@@ -301,6 +309,7 @@ describe('typed server', () => {
   });
 
   it('grows its lease to the measured size of the engine while it runs, and gives it all back', async () => {
+    vi.stubEnv('NITPICKER_RUN_MEMORY_MB', String(admissionMemoryMegabytes()));
     const memory = ledger();
     const address = await started({
       memoryMegabytes: 2560,
@@ -448,7 +457,7 @@ describe('typed server', () => {
       servers.push(server);
       expect(await call(textOf(server.environment[TYPED_SERVER_VARIABLE]), 'argv')).toEqual({
         status: 0,
-        stderr: 'typescript-typed-serve',
+        stderr: SERVE,
       });
     },
   );

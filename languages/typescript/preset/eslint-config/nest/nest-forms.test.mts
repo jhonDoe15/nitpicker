@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { defaultResolvedLayout } from '../../layout.mts';
-import { strictSyntaxConfig, strictSyntaxConfigFor } from '../strict.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
+import { strictSyntaxPolicy } from '../test-support/strict-scopes.mts';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
-import { nestClassMessage } from './nest-forms.mts';
 
-const nestConfig = strictSyntaxConfigFor(defaultResolvedLayout, { nest: true });
+const strictSyntaxConfig = await strictSyntaxPolicy();
+const NEST_CLASSES =
+  'Classes are only for `Error` subclasses and, with NestJS, `*Exception` subclasses';
+
+const nestConfig = await policyPart(['syntax'], {
+  manifest: { dependencies: { '@nestjs/core': '^11.0.0' } },
+});
 const ADAPTER = 'src/main/features/cats/adapters/cats.ts';
 const DOMAIN = 'src/main/features/cats/domain/cats.ts';
 const INJECTION = 'Take each dependency as a `private readonly` constructor parameter';
@@ -89,7 +94,8 @@ describe('NestJS class forms', () => {
   });
 
   it.each(Object.entries(BANNED_FORMS))('bans a %s and names the NestJS forms', (_form, code) => {
-    expect(restricted(code)).toEqual([{ line: 1, message: nestClassMessage }]);
+    expect(linesNaming(code, NEST_CLASSES)).toEqual([1]);
+    expect(restricted(code)).toHaveLength(1);
   });
 
   it('keeps every class out of domain/', () => {
@@ -98,7 +104,7 @@ describe('NestJS class forms', () => {
     expect(
       messages.map(({ message }) => message.startsWith('Classes are only for `Error`')),
     ).toEqual([true]);
-    expect(messages[0]?.message).not.toBe(nestClassMessage);
+    expect(messages[0]?.message).not.toContain(NEST_CLASSES);
   });
 
   it('keeps exception subclasses out of domain/', () => {
@@ -106,7 +112,7 @@ describe('NestJS class forms', () => {
   });
 
   it('keeps the class ban when the project does not use NestJS', () => {
-    expect(restricted(ALLOWED_FORMS.provider, { config: strictSyntaxConfig() })).toHaveLength(1);
+    expect(restricted(ALLOWED_FORMS.provider, { config: strictSyntaxConfig })).toHaveLength(1);
   });
 });
 
@@ -174,6 +180,6 @@ describe('dependencies of NestJS classes', () => {
   it('leaves the dependency rules out of projects without NestJS', () => {
     const code = 'export class CatMissing extends Error {\n  @Inject(Store) store!: Store;\n}';
 
-    expect(restricted(code, { config: strictSyntaxConfig() })).toEqual([]);
+    expect(restricted(code, { config: strictSyntaxConfig })).toEqual([]);
   });
 });

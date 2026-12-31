@@ -1,4 +1,10 @@
-import { execFile, spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import {
+  type ChildProcess,
+  execFile,
+  spawn,
+  spawnSync,
+  type SpawnSyncReturns,
+} from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runTemporaryFolder } from '../processes/run-folder/run-folder.mts';
@@ -15,6 +21,7 @@ export type EngineOptions = {
   readonly cwd?: string | undefined;
   readonly timeoutMs?: number | undefined;
   readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
+  readonly input?: string | undefined;
 };
 
 export type EngineEnvironment = Readonly<Record<string, string | undefined>>;
@@ -72,7 +79,7 @@ function runOutcome(result: SpawnSyncReturns<string>): EngineRun {
 
 export function runEngineSync(
   argumentList: readonly string[],
-  { binary, cwd, timeoutMs, environment }: EngineOptions,
+  { binary, cwd, timeoutMs, environment, input }: EngineOptions,
 ): EngineRun {
   if (binary === undefined) {
     return NOT_FOUND;
@@ -84,7 +91,8 @@ export function runEngineSync(
       timeout: timeoutMs,
       encoding: 'utf8',
       maxBuffer: MAX_OUTPUT_BYTES,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      ...(input === undefined ? {} : { input }),
+      stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     }),
   );
 }
@@ -149,10 +157,12 @@ export function startEngine(
     binary,
     environment,
     timeoutMs,
+    cwd,
   }: {
     readonly binary: string;
     readonly environment: EngineEnvironment;
     readonly timeoutMs: number;
+    readonly cwd?: string | undefined;
   },
 ): EngineHandle {
   const deadline = Date.now() + timeoutMs;
@@ -160,6 +170,7 @@ export function startEngine(
   const done = path.join(directory, 'done.json');
   const helperArguments = ['-e', HELPER_SOURCE, done, String(deadline), binary, ...argumentList];
   const child = spawn(process.execPath, helperArguments, {
+    cwd,
     env: Object.fromEntries(
       Object.entries(environment).filter(
         (entry): entry is [string, string] => entry[1] !== undefined,
@@ -211,29 +222,55 @@ export function engineLaunch(
   };
 }
 
-export function runEngine(
+type BesideOptions = Omit<EngineOptions, 'input'> & {
+  readonly input?: Promise<string> | undefined;
+};
+
+type Launched = Pick<ChildProcess, 'stdin'> & { readonly ended: Promise<EngineRun> };
+
+function launchedBeside(
+  binary: string,
   argumentList: readonly string[],
-  { binary, cwd, timeoutMs }: EngineOptions,
+  { cwd, timeoutMs, environment }: Omit<BesideOptions, 'binary' | 'input'>,
+): Launched {
+  const { promise: ended, resolve } = Promise.withResolvers<EngineRun>();
+  const { stdin } = execFile(
+    binary,
+    [...argumentList],
+    {
+      cwd,
+      ...(environment === undefined ? {} : { env: environment }),
+      timeout: timeoutMs,
+      encoding: 'utf8',
+      maxBuffer: MAX_OUTPUT_BYTES,
+    },
+    (error, stdout, stderr) => {
+      if (error === null) {
+        resolve({ status: 0, stdout, stderr });
+      } else if (typeof error.code === 'number') {
+        resolve({ status: error.code, stdout, stderr });
+      } else {
+        resolve(notStarted(error));
+      }
+    },
+  );
+  stdin?.on('error', () => undefined);
+  return { stdin, ended };
+}
+
+/** Runs the engine beside the caller's own work. The engine waits for an `input` that is not known yet. */
+export async function runEngine(
+  argumentList: readonly string[],
+  { binary, input, ...options }: BesideOptions,
 ): Promise<EngineRun> {
   if (binary === undefined) {
-    return Promise.resolve(NOT_FOUND);
+    return NOT_FOUND;
   }
-  return new Promise((resolve) => {
-    execFile(
-      binary,
-      [...argumentList],
-      { cwd, timeout: timeoutMs, encoding: 'utf8', maxBuffer: MAX_OUTPUT_BYTES },
-      (error, stdout, stderr) => {
-        if (error === null) {
-          resolve({ status: 0, stdout, stderr });
-        } else if (typeof error.code === 'number') {
-          resolve({ status: error.code, stdout, stderr });
-        } else {
-          resolve(notStarted(error));
-        }
-      },
-    );
-  });
+  const { stdin, ended } = launchedBeside(binary, argumentList, options);
+  if (input !== undefined) {
+    stdin?.end(await input);
+  }
+  return ended;
 }
 
 export function writtenFile(file: string, text: string): string {

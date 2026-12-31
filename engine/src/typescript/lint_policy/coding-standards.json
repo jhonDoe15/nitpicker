@@ -1,0 +1,58 @@
+{
+ "entries": [
+  {
+   "ignores": [
+    "**/node_modules/",
+    ".git/"
+   ]
+  },
+  {
+   "ignores": [
+    "...$lintIgnoredGlobs"
+   ]
+  },
+  {
+   "files": [
+    "...$sourceGlobs",
+    "...$testGlobs"
+   ],
+   "noInlineConfig": true,
+   "rules": {
+    "nitpicker/no-wait-for-with-fake-timers": "error",
+    "nitpicker/no-internal-module-mocks": "error",
+    "nitpicker/preserve-error-cause": [
+     "error",
+     {
+      "wrappers": [
+       {
+        "name": "Error",
+        "optionsIndex": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "files": [
+    "...$unitTestGlobs"
+   ],
+   "rules": {
+    "nitpicker/no-external-executables-in-unit-tests": "error"
+   }
+  },
+  {
+   "files": [
+    "...$sourceGlobs"
+   ],
+   "ignores": [
+    "**/__tests__/**",
+    "**/*.test.ts",
+    "**/*.spec.ts"
+   ],
+   "rules": {
+    "nitpicker/structured-catch-logging": "error"
+   }
+  }
+ ]
+}

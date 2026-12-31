@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { PolicyInput } from '../test-support/policy-views.mts';
-import { headPolicyEnvironment, withHeadPolicyFile } from '../../head-policy.mts';
-import { typescriptFileLimitFindings } from './file-limits.mts';
+import { findingsOfRules } from '../test-support/rule-findings.mts';
 import { useTemporaryProjects, writeProjectFiles } from '../../test-support/temporary-projects.mts';
 
 const { emptyProject } = useTemporaryProjects('nitpicker-ts-folder-depth-');
@@ -15,16 +14,9 @@ function write(files: readonly string[]): void {
 }
 
 function depthFindings(policy: PolicyInput = {}) {
-  return withHeadPolicyFile(policy, (policyFile) =>
-    typescriptFileLimitFindings(projectRoot, 'structure', headPolicyEnvironment(policyFile))
-      .filter(({ rule }) => rule === 'folder-depth-limit')
-      .map(({ path: findingPath, identity, message }) => ({
-        path: findingPath,
-        identity,
-        message,
-      }))
-      .toSorted((a, b) => (`${a.path}\0${a.identity}` < `${b.path}\0${b.identity}` ? -1 : 1)),
-  );
+  return findingsOfRules(['folder-depth-limit'], { projectRoot, policy })
+    .map(({ path: findingPath, identity, message }) => ({ path: findingPath, identity, message }))
+    .toSorted((a, b) => (`${a.path}\0${a.identity}` < `${b.path}\0${b.identity}` ? -1 : 1));
 }
 
 describe('TypeScript folder depth', () => {

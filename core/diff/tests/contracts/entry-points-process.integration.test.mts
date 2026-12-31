@@ -2,7 +2,10 @@ import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { createEntryPointAnalyzer } from '../../../../languages/typescript/adapters/entry-points.mts';
+import {
+  ANALYZER_NAME,
+  createEntryPointAnalyzer,
+} from '../../../../languages/typescript/adapters/entry-points.mts';
 import { PACKAGE_ROOT } from '../../../tooling/tool-resolution.mts';
 import { type AnalyzerRequest, runAnalyzers } from '../../execution/run-analyzers.mts';
 
@@ -40,7 +43,7 @@ it('runs the entry-point policy through the differential analyzer process', asyn
     };
     const run = await runAnalyzers(request);
     expect(run.toolErrors).toEqual([]);
-    expect(run.reports.get('entry-points')?.findings).toHaveLength(3);
+    expect(run.reports.get(ANALYZER_NAME)?.findings).toHaveLength(3);
   } finally {
     rmSync(temporaryRoot, { recursive: true, force: true });
   }

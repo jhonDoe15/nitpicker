@@ -3,7 +3,8 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, parseJson, textOf, textsOf } from '../../../shared/values/readers.mts';
-import { DUPLICATES_TOOL, jscpdVersion } from '../../../core/tooling/jscpd/run-jscpd.mts';
+import { DUPLICATES_TOOL } from '../../../core/tooling/jscpd/run-jscpd.mts';
+import { JSCPD_VERSION } from '../../../core/tooling/jscpd/token-copies/token-copies.mts';
 import { PYTEST_PROBE } from './execution/python-test-runner.mts';
 import { MUTMUT_VERSION_PROBE } from './mutation/python-mutation.mts';
 import { stubCallsLog } from './test-support/runs/calls-log.mts';
@@ -238,7 +239,7 @@ describe('Python analyzer', () => {
     const live = temporaryRoot();
     installFakeToolchain(path.join(live, '.venv/bin'));
 
-    const jscpd = `jscpd@${jscpdVersion()}`;
+    const jscpd = `jscpd@${JSCPD_VERSION}`;
 
     expect(createPythonAnalyzer({ testRunner: 'pytest' }).resolveVersion(live)).toBe(
       `ruff@0.9.9;mypy@1.13.0;coverage@7.6.1;pytest@8.3.1;${jscpd}`,
@@ -313,7 +314,7 @@ describe('Python analyzer', () => {
       ]);
       vi.stubEnv('PATH', temporaryRoot());
       const python = createPythonAnalyzer({ typeChecker: 'mypy' });
-      const jscpd = `jscpd@${jscpdVersion()}`;
+      const jscpd = `jscpd@${JSCPD_VERSION}`;
 
       const before: unknown = python.resolveVersion(live);
       installFakeToolchain(path.join(live, '.venv/bin'), ['mypy']);

@@ -1,5 +1,3 @@
-import { expect, it } from 'vitest';
-import { featureOf } from '../../engine/facts/contract-feature.mts';
 import { typedProject, writeCustomPrismaClient } from './test-support/typed-project.mts';
 
 const { write, tester, folder } = typedProject('nitpicker-contract-types-');
@@ -37,11 +35,6 @@ function feature(
   }));
   return { filename, code: index, ...(errors === undefined ? {} : { errors }) };
 }
-
-it('names the feature of a feature index file', () => {
-  expect(featureOf('src/main/features/orders/index.ts')).toBe('orders');
-  expect(featureOf('src/main/features/orders/service.ts')).toBe('');
-});
 
 tester.run('contract-infrastructure-type', {
   valid: [

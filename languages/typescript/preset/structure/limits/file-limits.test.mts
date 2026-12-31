@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { PolicyInput } from '../test-support/policy-views.mts';
-import { headPolicyEnvironment, withHeadPolicyFile } from '../../head-policy.mts';
-import { typescriptFileLimitFindings } from './file-limits.mts';
+import { findingsOfRules } from '../test-support/rule-findings.mts';
 import { useTemporaryProjects, writeProjectFiles } from '../../test-support/temporary-projects.mts';
+
+const FILE_LIMITS = ['folder-files-limit', 'file-lines-limit', 'line-length-limit'];
 
 const { emptyProject } = useTemporaryProjects('nitpicker-ts-file-limits-');
 let projectRoot: string;
@@ -15,10 +16,8 @@ function write(files: readonly string[]): void {
 }
 
 function findingsWith(policy: PolicyInput) {
-  return withHeadPolicyFile(policy, (policyFile) =>
-    typescriptFileLimitFindings(projectRoot, 'structure', headPolicyEnvironment(policyFile)).map(
-      ({ rule, path: findingPath, identity }) => [rule, findingPath, identity],
-    ),
+  return findingsOfRules(FILE_LIMITS, { projectRoot, policy }).map(
+    ({ rule, path: findingPath, identity }) => [rule, findingPath, identity],
   );
 }
 

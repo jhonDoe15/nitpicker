@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
-import type { ESLint } from 'eslint';
+import { ESLint } from 'eslint';
 import { fieldOf, listOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
 import type { LintMessage, LintResult } from '../../../adapters/oxlint/plan/oxlint-shapes.mts';
+import { scriptTolerantParser } from '../../syntax/diagnostics/script-parser.mts';
 
 type ConfigSource = Pick<ESLint, 'calculateConfigForFile'>;
 type SourceFile = {
@@ -63,4 +64,14 @@ export async function parseOutcome(eslint: ConfigSource, file: string): Promise<
     parsed: false,
     result: { filePath: file, messages: listOf(fieldOf(parsed, 'errors')).map(fatalMessage) },
   };
+}
+
+/** Reads files of a project with ESLint's parsers, whose words for a file that does not parse are the ones reported. */
+export function parserFor(root: string): (file: string) => Promise<ParseOutcome> {
+  const eslint = new ESLint({
+    cwd: root,
+    overrideConfigFile: true,
+    overrideConfig: [{ files: ['**/*.*'], languageOptions: { parser: scriptTolerantParser } }],
+  });
+  return (file) => parseOutcome(eslint, file);
 }

@@ -128,7 +128,7 @@ type LimitViolations = {
 };
 
 const FIXED_BY_API = 'parameters';
-const FIXED_SIGNATURES = ['override', 'boundParameters', 'derivedQuery', 'fixedByType'];
+const FIXED_SIGNATURES = ['override', 'boundParameters', 'derivedQuery'];
 
 function signatureFixedByApi(entry: Entry): boolean {
   return FIXED_SIGNATURES.some((flag) => entry[flag] === true);
@@ -160,6 +160,12 @@ function violationOccurrence(
     : numbering.occurrence;
 }
 
+function sourceHashOf(entry: Entry): string {
+  return textOf(
+    entry.sourceHash ?? hash(`${textOf(entry.file)}:${textOf(entry.start)}:${textOf(entry.end)}`),
+  );
+}
+
 export function limitViolations({
   analyzerName,
   entry,
@@ -167,9 +173,6 @@ export function limitViolations({
   messageOptions: { hints },
   linesReportedOutside,
 }: LimitViolations): Finding[] {
-  const sourceHash = textOf(
-    entry.sourceHash ?? hash(`${textOf(entry.file)}:${textOf(entry.start)}:${textOf(entry.end)}`),
-  );
   return Object.entries(FUNCTION_STRUCTURE_LIMITS).flatMap(([metricName, { limit, ruleId }]) => {
     const metricValue = entry[metricName];
     if (
@@ -179,6 +182,7 @@ export function limitViolations({
     ) {
       return [];
     }
+    const sourceHash = sourceHashOf(entry);
     return [
       limitFinding({
         analyzerName,

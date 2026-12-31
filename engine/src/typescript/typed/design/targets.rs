@@ -4,9 +4,8 @@ use super::{At, Cx, Found};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::server::Symbol;
 use crate::typescript::types::tables::kind as K;
-use crate::typescript::types::tables::node_flags;
+use rustc_hash::FxHashSet as HashSet;
 use serde_json::json;
-use std::collections::HashSet;
 use std::rc::Rc;
 
 /// The symbol of a name; for the name of `{ name }` the variable it reads, not the property it writes.
@@ -99,7 +98,7 @@ fn imported_names(cx: &mut Cx, file: u32) -> Found<Rc<HashSet<String>>> {
     }
     let table = cx.table(file);
     let t = &*table;
-    let mut names = HashSet::new();
+    let mut names = HashSet::default();
     let mut bindings = Vec::new();
     for statement in t.listed(ROOT, "statements") {
         if t.kind(statement) != K::IMPORT_DECLARATION {
@@ -150,13 +149,13 @@ fn imported_names(cx: &mut Cx, file: u32) -> Found<Rc<HashSet<String>>> {
 }
 
 fn ask_ahead(cx: &mut Cx, file: u32, nodes: &[u32]) -> Found<()> {
-    let handles: Vec<String> = nodes.iter().map(|node| cx.handle(At { file, node: *node })).collect();
-    if cx.session.symbols_ahead(&handles).is_err() {
+    let path = &cx.paths[file as usize];
+    if cx.session.symbols_of_ahead(path, nodes).is_err() {
         return Ok(());
     }
-    let found: Vec<Rc<Symbol>> = handles
+    let found: Vec<Rc<Symbol>> = nodes
         .iter()
-        .filter_map(|handle| cx.session.known_symbol_at(handle).flatten())
+        .filter_map(|node| cx.session.known_symbol_of(path, *node).flatten())
         .collect();
     let _ = cx.session.aliased_ahead(found.iter().map(|symbol| &**symbol));
     Ok(())
@@ -173,21 +172,16 @@ pub fn symbols_ahead(cx: &mut Cx, file: u32) -> Found<()> {
     let mut names = Vec::new();
     let mut pending = vec![ROOT];
     while let Some(node) = pending.pop() {
-        pending.extend(
-            t.children(node)
-                .filter(|child| t.flags(*child) & node_flags::REPARSED == 0),
-        );
+        pending.extend(t.children(node));
         if !matches!(t.kind(node), K::IDENTIFIER | K::PRIVATE_IDENTIFIER) {
             continue;
         }
-        let shorthand = t.parent(node).is_some_and(|parent| {
-            t.kind(parent) == K::SHORTHAND_PROPERTY_ASSIGNMENT && name_of(t, parent) == Some(node)
-        });
-        let text = own_text(t, node);
+        let text = t.text(node).unwrap_or_default();
         let registry = &cx.registry;
-        if !shorthand
-            && (registry.site_names.contains(&text) || registry.class_names.contains(&text) || imported.contains(&text))
-        {
+        let is_known =
+            registry.site_names.contains(&*text) || registry.class_names.contains(&*text) || imported.contains(&*text);
+        let shorthand = |parent| t.kind(parent) == K::SHORTHAND_PROPERTY_ASSIGNMENT && name_of(t, parent) == Some(node);
+        if is_known && !t.parent(node).is_some_and(shorthand) {
             names.push(node);
         }
     }
@@ -210,7 +204,7 @@ fn symbol_at(cx: &mut Cx, file: u32, target: u32) -> Found<Option<Rc<Symbol>>> {
         value
     };
     let is_name = matches!(t.kind(node), K::IDENTIFIER | K::PRIVATE_IDENTIFIER);
-    let is_local = t.kind(target) == K::IDENTIFIER && !may_be_project(cx, file, &own_text(t, target))?;
+    let is_local = t.kind(target) == K::IDENTIFIER && !may_be_project(cx, file, &t.text(target).unwrap_or_default())?;
     if is_name && !is_local {
         cx.symbol(At { file, node })
     } else {
@@ -275,7 +269,8 @@ pub fn target_site(cx: &mut Cx, file: u32, node: u32) -> Found<Option<usize>> {
                 return super_site(cx, file, node);
             }
             if t.kind(callee) == K::PROPERTY_ACCESS_EXPRESSION
-                && !name_of(t, callee).is_some_and(|name| cx.registry.site_names.contains(&own_text(t, name)))
+                && !name_of(t, callee)
+                    .is_some_and(|name| cx.registry.site_names.contains(&*t.text(name).unwrap_or_default()))
             {
                 return Ok(None);
             }
@@ -290,13 +285,13 @@ pub fn value_site(cx: &mut Cx, file: u32, node: u32) -> Found<Option<usize>> {
     let table = cx.table(file);
     let t = &*table;
     if t.kind(node) == K::IDENTIFIER {
-        if !may_be_project(cx, file, &own_text(t, node))? {
+        if !may_be_project(cx, file, &t.text(node).unwrap_or_default())? {
             return Ok(None);
         }
         let symbol = symbol_of(cx, At { file, node })?;
         return site_of_symbol(cx, symbol);
     }
-    match name_of(t, node).filter(|name| cx.registry.site_names.contains(&own_text(t, *name))) {
+    match name_of(t, node).filter(|name| cx.registry.site_names.contains(&*t.text(*name).unwrap_or_default())) {
         Some(name) => {
             let symbol = cx.symbol(At { file, node: name })?;
             site_of_symbol(cx, symbol)

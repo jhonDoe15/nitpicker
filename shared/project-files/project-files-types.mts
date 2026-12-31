@@ -1,3 +1,5 @@
+import type { Dirent } from 'node:fs';
+
 export type DirectoryEntry = { readonly name: string; isDirectory(): boolean };
 
 export type SkipDirectory = (absolute: string, entry: DirectoryEntry) => boolean;
@@ -23,10 +25,15 @@ export type TreeListing = {
   readonly gitPaths: string[];
 };
 
+/** What the walk read of each folder, by its path below the top. */
+export type ReadFolders = ReadonlyMap<string, readonly Dirent[]>;
+
 export type TreeSources = {
-  readonly load: (top: string) => TreeListing | undefined;
+  /** `walked` holds the folders known to be no repository of their own. */
+  readonly load: (top: string, walked?: ReadFolders) => TreeListing | undefined;
   readonly relist: (top: string, folders: readonly string[]) => ListedEntry[] | undefined;
   readonly ignored?: (top: string, folders?: readonly string[]) => string[] | undefined;
+  readonly ignoredEntries?: (top: string, names: readonly string[]) => string[];
 };
 
 export type GitResult = { readonly status: number; readonly stdout: string };

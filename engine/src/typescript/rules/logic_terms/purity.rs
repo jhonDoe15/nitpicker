@@ -50,17 +50,25 @@ fn is_pure_callee(callee: Option<&Term>) -> bool {
     let Some(callee) = callee.filter(|callee| callee.kind == "member") else {
         return false;
     };
-    let method = callee.value().unwrap_or("undefined");
-    if let Some(receiver) = callee.children.first().filter(|receiver| receiver.kind == "name") {
-        let name = receiver.value().unwrap_or("undefined");
-        if PURE_NAMESPACES.contains(&name) {
-            return method != "random";
-        }
-        if pure_static(name, method) {
-            return true;
-        }
+    let receiver = callee.children.first().filter(|receiver| receiver.kind == "name");
+    is_pure_method(
+        receiver.map(|receiver| receiver.value().unwrap_or("undefined")),
+        callee.value().unwrap_or("undefined"),
+    )
+}
+
+/// Whether calling the method changes nothing; `receiver` is the name it is read from, when that is a plain name.
+pub fn is_pure_method(receiver: Option<&str>, method: &str) -> bool {
+    match receiver {
+        Some(name) if PURE_NAMESPACES.contains(&name) => method != "random",
+        Some(name) if pure_static(name, method) => true,
+        _ => STRING_READS.contains(&method),
     }
-    callee.value().is_some_and(|value| STRING_READS.contains(&value))
+}
+
+/// The operators whose value depends on their operands alone.
+pub fn is_pure_operator(operator: &str) -> bool {
+    OPERATORS.contains(&operator)
 }
 
 /// `isSideEffectFree`; with `repeatable`, the operators that only throw or give NaN count as pure too.

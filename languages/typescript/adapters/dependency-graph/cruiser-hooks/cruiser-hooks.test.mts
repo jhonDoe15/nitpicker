@@ -14,12 +14,17 @@ import {
   cruiserNodeArguments,
   reportSkippedFiles,
   skippedFiles,
-} from '../shared-graph/cruiser-process.mts';
+} from '../cruiser/cruiser-process.mts';
 import { failureReason, isolatedExtract } from './extract-dependencies.mts';
 import { shimUrl } from './hook-shims.mts';
 import { normalizedManifest } from './merge-manifests.mts';
 import { installResolveHook, requiredTypeScript, resolve } from './register.mts';
-import { inputFileName, withInputFileName } from './typescript-wrap.mts';
+import {
+  inputFileName,
+  type ReadDirectory,
+  withInputFileName,
+  withNearListing,
+} from './typescript-wrap.mts';
 
 const CRUISER = path.join(
   PACKAGE_ROOT,
@@ -31,6 +36,8 @@ const MANIFESTS = [{}, { bundleDependencies: true }, { bundleDependencies: true,
 
 type Run = ReturnType<typeof cruiseCli>;
 
+const NO_INPUTS =
+  "\n  ERROR: error TS18003: No inputs were found in config file 'tsconfig.json'. Specified 'include' paths were '[\"app/**/*\"]' and 'exclude' paths were '[\"app/old/**\"]'.\n\n";
 const AFOUL = '\n  ERROR: Extracting dependencies ran afoul of...\n\n';
 
 afterAll(() => {
@@ -135,6 +142,71 @@ describe('dependency-cruiser hooks', () => {
     expect(edges(report.modules)).toEqual([
       'src/index.ts -> src/actions.ts',
       'src/index.ts -> src/module.ts',
+    ]);
+  });
+});
+
+describe('the files that the TypeScript config includes', () => {
+  function included(files: Readonly<Record<string, string>>) {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-cruiser-include-')));
+    roots.push(root);
+    writeFileTree(root, {
+      'package.json': '{"name":"p"}\n',
+      'tsconfig.json':
+        '{"compilerOptions":{"resolveJsonModule":true},"include":["app/**/*"],"exclude":["app/old/**"]}\n',
+      'cruiser.config.cjs':
+        "module.exports = { options: { tsConfig: { fileName: 'tsconfig.json' } } };\n",
+      'src/index.ts': 'export const one = 1;\n',
+      ...files,
+    });
+    return [cruiserNodeArguments(), []].map((nodeArguments) => {
+      const { status, stdout, stderr } = cruiseCli(root, nodeArguments);
+      return { status, stdout, stderr: stderr.replaceAll(root, '') };
+    });
+  }
+
+  describe.each([
+    ['nothing', 1, {}],
+    ['only styles', 1, { 'app/a.css': 'a {}\n' }],
+    ['only JSON', 1, { 'app/a.json': '{}\n' }],
+    ['only excluded code', 1, { 'app/old/a.ts': 'export {};\n' }],
+    ['code near the top', 0, { 'app/a.ts': 'export {};\n' }],
+    ['code deep below JSON', 0, { 'app/a.json': '{}\n', 'app/b/c/d/e/a.ts': 'export {};\n' }],
+  ])('when they are %s', (_files, status, files) => {
+    let runs: ReturnType<typeof included>;
+
+    beforeAll(() => {
+      runs = included(files);
+    });
+
+    it('end the cruise as without the hooks', () => {
+      const [hooked, plain] = runs;
+
+      expect(hooked).toEqual(plain);
+      expect([hooked?.status, hooked?.stderr]).toEqual([status, status === 0 ? '' : NO_INPUTS]);
+    });
+  });
+
+  it('are listed whole only when the top folders have no code', () => {
+    const depths: unknown[] = [];
+    const compiler = {
+      sys: {
+        readDirectory: (...[folder, , , , depth]: Parameters<ReadDirectory>) => {
+          depths.push([folder, depth]);
+          return folder === 'near' || depth === undefined ? ['a.ts'] : ['a.json'];
+        },
+      },
+    };
+    const wrapped = withNearListing(compiler);
+
+    expect(withNearListing(false)).toBe(false);
+    expect(
+      ['near', 'deep'].map((folder) => wrapped !== false && wrapped.sys.readDirectory(folder)),
+    ).toEqual([['a.ts'], ['a.ts']]);
+    expect(depths).toEqual([
+      ['near', 3],
+      ['deep', 3],
+      ['deep', undefined],
     ]);
   });
 });
@@ -317,11 +389,11 @@ describe('the resolve hook', () => {
   });
 
   it('replaces a package-internal import with a shim', () => {
-    const context = contextOf(`${SOURCE}main/cruise.mjs`);
-    const result = resolve('#extract/index.mjs', context, passThrough);
+    const context = contextOf(`${SOURCE}config-utl/extract-ts-config.mjs`);
+    const result = resolve('#utl/try-import.mjs', context, passThrough);
 
     expect(result).toEqual({
-      url: shimUrl('extract-index', `${SOURCE}extract/index.mjs`),
+      url: shimUrl('config-typescript', `${SOURCE}utl/try-import.mjs`),
       shortCircuit: true,
     });
   });
@@ -330,12 +402,6 @@ describe('the resolve hook', () => {
 describe('the hook shims', () => {
   it('has no shim for an unknown name', () => {
     expect(shimUrl('nothing', 'file:///a.mjs')).toBeUndefined();
-  });
-
-  it('refuses to place a sibling next to an original that is not a URL', () => {
-    expect(() => shimUrl('extract-index', 'not a url')).toThrow(
-      'Cannot place ./gather-initial-sources.mjs next to not a url',
-    );
   });
 });
 

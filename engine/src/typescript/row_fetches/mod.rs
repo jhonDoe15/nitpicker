@@ -6,8 +6,8 @@ pub mod render;
 mod value;
 pub(crate) mod walk;
 
-use crate::typescript::ParsedFile;
-use crate::typescript::support::each_file::{Check, each_file, has_extension};
+use crate::typescript::SharedFile;
+use crate::typescript::support::each_file::{Check, has_extension};
 use find::{Callable, Module, default_function, resolve};
 use std::collections::BTreeMap;
 use walk::{Frame, Site, Walk, bind_parameters};
@@ -20,9 +20,8 @@ fn considered(relative: &str) -> bool {
 }
 
 /// The names of the functions a module declares at its top level.
-pub fn declared_names(parsed: &ParsedFile) -> Vec<String> {
-    let semantic = parsed.semantic();
-    let scoping = semantic.scoping();
+pub fn declared_names(parsed: &SharedFile) -> Vec<String> {
+    let scoping = parsed.nodes().semantic.scoping();
     let own = scoping
         .iter_bindings_in(scoping.root_scope_id())
         .filter(|id| !scoping.symbol_flags(*id).is_import());
@@ -43,7 +42,7 @@ fn component(walk: &mut Walk, module: Module, found: Module, name: &str, callabl
 }
 
 /// The lists of the file whose rows fetch, or nothing to say when there is too much to read.
-fn sites(parsed: &ParsedFile) -> Option<BTreeMap<u32, String>> {
+fn sites(parsed: &SharedFile) -> Option<BTreeMap<u32, String>> {
     let module = Module::of(parsed);
     if module.batches() {
         return Some(BTreeMap::new());
@@ -86,15 +85,12 @@ fn message(Site { list, hit }: &Site) -> String {
     )
 }
 
-pub fn run(args: &[String]) {
+pub fn check() -> Check<String> {
     let concerned = |text: &str| text.contains(".map(") || text.contains(".flatMap(");
-    each_file(
-        COMMAND,
-        args,
-        Check {
-            considered,
-            concerned,
-            found: sites,
-        },
-    );
+    Check {
+        command: COMMAND,
+        considered,
+        concerned,
+        found: |file| sites(file),
+    }
 }

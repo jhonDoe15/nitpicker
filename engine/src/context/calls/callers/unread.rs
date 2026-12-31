@@ -1,10 +1,10 @@
 //! `unread-result-field` (#5000): a field of the object a function returns that none of its callers reads.
 use super::production;
 use crate::context::calls::{Function, Use};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct Unread {
     pub file: String,
     pub line: usize,

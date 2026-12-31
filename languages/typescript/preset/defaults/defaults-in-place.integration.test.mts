@@ -1,10 +1,11 @@
 import { cpSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
-import { createEntryPointAnalyzer } from '../../adapters/entry-points.mts';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { ANALYZER_NAME, createEntryPointAnalyzer } from '../../adapters/entry-points.mts';
 import { createEslintAnalyzer } from '../../adapters/eslint/analyzer.mts';
 import { createStaticCheckAnalyzer } from '../../adapters/static-checks/analyzer.mts';
 import { createQualityAreaAnalyzer } from '../../adapters/quality-areas/analyzer.mts';
@@ -49,7 +50,6 @@ const POLICY_PATHS = [
   'languages/typescript/preset/architecture/outside-roots/outside-roots.mjs',
   'languages/typescript/preset/architecture/outside-roots/gated-elsewhere.mjs',
   'languages/typescript/preset/unused-api/workspace',
-  'languages/typescript/preset/unused-api/inputs/shared-inputs.mjs',
   'languages/typescript/preset/architecture/strict-boundary-rules.mjs',
   'languages/typescript/preset/architecture/domain-packages.mjs',
   'languages/typescript/preset/architecture/strict-layout.mjs',
@@ -57,8 +57,6 @@ const POLICY_PATHS = [
   'languages/typescript/preset/coupling/features/feature-layout.mjs',
   'languages/typescript/preset/dependency-graph',
   'languages/typescript/preset/dependency-versions',
-  'languages/typescript/preset/entry-points/analyze.mjs',
-  'languages/typescript/preset/test-runtime',
   'languages/typescript/preset/eslint-config',
   'languages/typescript/preset/eslint-project',
   'languages/typescript/preset/eslint-plugin/index.mjs',
@@ -81,7 +79,7 @@ const POLICY_PATHS = [
   'languages/typescript/adapters/typecheck/removed-options',
   'languages/typescript/adapters/typed',
   'languages/typescript/adapters/dependency-graph/cruiser-hooks',
-  'languages/typescript/adapters/dependency-graph/shared-graph/cruiser-process.mjs',
+  'languages/typescript/adapters/dependency-graph/cruiser/cruiser-process.mjs',
   'languages/typescript/preset/structure/reuse/reuse-paths.mjs',
   'languages/typescript/preset/syntax',
   'languages/typescript/preset/modules',
@@ -110,6 +108,14 @@ afterEach(() => {
   for (const root of temporaryRoots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+beforeAll(() => {
+  vi.stubEnv('NITPICKER_ENGINE', findEngine(process.env));
+});
+
+afterAll(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('default configs used in place', () => {
@@ -200,8 +206,8 @@ describe('default configs used in place', () => {
 
     it('reports no error for entry points and ESLint when both layouts are absent', async () => {
       const run = await runEmptyProject();
-      expect(toolErrorsFor(run, ['entry-points', 'eslint-lint'])).toEqual([]);
-      expect(run.reports.get('entry-points')?.findings).toEqual([]);
+      expect(toolErrorsFor(run, [ANALYZER_NAME, 'eslint-lint'])).toEqual([]);
+      expect(run.reports.get(ANALYZER_NAME)?.findings).toEqual([]);
       expect(run.reports.get('eslint-lint')?.findings).toEqual([]);
     });
 
@@ -276,8 +282,8 @@ describe('default configs used in place', () => {
 
     it('builds the dependency graph with the policy TypeScript config without tool errors', async () => {
       const run = await runOldLayoutProject();
-      expect(run.toolErrors.filter(({ tool }) => tool === 'entry-points')).toEqual([]);
-      expect(run.reports.get('entry-points')?.findings).toEqual([]);
+      expect(run.toolErrors.filter(({ tool }) => tool === ANALYZER_NAME)).toEqual([]);
+      expect(run.reports.get(ANALYZER_NAME)?.findings).toEqual([]);
       expect(run.temporaryPolicyLinks).toEqual([]);
     });
   });

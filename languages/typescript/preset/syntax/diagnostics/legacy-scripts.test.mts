@@ -4,13 +4,11 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { collectSignals } from '../../coding-standards/check.mts';
-import { analyzeProductionFiles, analyzeSource } from '../../structure/analyze.mts';
 import { blockingParseDiagnostics } from './legacy-scripts.mts';
 
 const ts = typescriptApi();
 const LEGACY_SCRIPT =
   "var fs = require('fs');\n\nfunction makeExecutable(path) {\n  fs.chmodSync(path, 0755);\n}\n";
-const policyRoot = path.resolve(import.meta.dirname, '../../../../..');
 
 function codes(filename: string, source: string): number[] {
   const file = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
@@ -29,46 +27,13 @@ describe('legacy script syntax', () => {
     expect(codes('lib/broken.js', 'var = ;')).toEqual([1134]);
   });
 
-  it('measures a CommonJS file with a legacy octal literal', () => {
-    expect(analyzeSource(LEGACY_SCRIPT, 'lib/mode.js').functions).toEqual([
-      {
-        source: 'lib/mode.js',
-        function: 'makeExecutable',
-        start: 3,
-        end: 5,
-        lines: 3,
-        parameters: 1,
-        statements: 1,
-        maxControlNesting: 0,
-      },
-    ]);
-  });
-
-  it('measures the other files when one file does not parse', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-legacy-script-'));
-    try {
-      mkdirSync(path.join(root, 'src'));
-      writeFileSync(path.join(root, 'src/ok.ts'), 'export function ok() {\n  return 1;\n}\n');
-      writeFileSync(path.join(root, 'src/broken.ts'), 'export function (\n');
-      const analysis = analyzeProductionFiles(path.join(root, 'src'), 'src', {
-        environment: process.env,
-      });
-      expect(analysis.functions.map(({ source }) => source)).toEqual(['src/ok.ts']);
-      expect(analysis.unparsed).toEqual([
-        { file: 'src/broken.ts', reason: "Identifier expected.; ')' expected." },
-      ]);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
   it('checks coding standards on a legacy script and notes a file that does not parse', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-legacy-standards-'));
     try {
       mkdirSync(path.join(root, 'src/main'), { recursive: true });
       writeFileSync(path.join(root, 'src/main/mode.js'), LEGACY_SCRIPT);
       writeFileSync(path.join(root, 'src/main/broken.ts'), 'export function (\n');
-      const signals = await collectSignals(root, policyRoot);
+      const signals = await collectSignals(root);
       expect(signals).toEqual([
         {
           file: 'src/main/broken.ts',

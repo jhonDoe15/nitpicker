@@ -1,25 +1,16 @@
 import { parseForESLint, type ParserOptions } from '@typescript-eslint/parser';
 import { Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { routedEslintFields } from '../../../adapters/hints/test-support/hint-input.mts';
-import { defaultResolvedLayout, resolveLayout } from '../../layout.mts';
-import { applyJavascriptDialect } from '../../../../javascript/preset/eslint-dialect.mts';
-import { applyRuleExceptions } from '../exceptions.mts';
-import { atomicUpdateConfigFor } from './atomic-updates.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
 import { verifyOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 import { ruleMessages } from '../../eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
 import { namedMessage } from '../../eslint-plugin/test-support/engine-cases/message-ids.mts';
 
 const rule = 'nitpicker/require-atomic-updates';
 const texts = ruleMessages('require-atomic-updates');
-const parser = { languageOptions: { parser: tseslint.parser } };
-const config = [{ ...atomicUpdateConfigFor(defaultResolvedLayout), ...parser }];
-const javascriptLayout = resolveLayout({}, [], { javascript: true });
-const javascriptConfig = applyJavascriptDialect(
-  [{ ...atomicUpdateConfigFor(javascriptLayout), ...parser }],
-  { preset: 'javascript' },
-);
+const config = await policyPart(['atomic-updates']);
+const javascriptConfig = await policyPart(['atomic-updates'], { policy: { preset: 'javascript' } });
 
 function messages(
   code: string,
@@ -254,9 +245,9 @@ describe('atomic updates', () => {
     };
     const code =
       'export async function update(state, load) { let previous; previous = state.total; const delta = await load(); state.total = previous + delta; }';
-    expect(
-      messages(code, [{ ...atomicUpdateConfigFor(defaultResolvedLayout), ...nullParent }]),
-    ).toEqual([{ ruleId: rule, messageId: 'nonAtomicObjectUpdate' }]);
+    expect(messages(code, [...config, nullParent])).toEqual([
+      { ruleId: rule, messageId: 'nonAtomicObjectUpdate' },
+    ]);
   });
 
   it('records the upstream blind spot for this', () => {
@@ -271,10 +262,10 @@ describe('atomic updates', () => {
     ).toEqual([]);
   });
 
-  it('honors only the reviewed exception paths', () => {
-    const entries = applyRuleExceptions(config, [
-      { rule, paths: ['src/main/serialized.ts'], reason: 'Caller owns an exclusive lock.' },
-    ]);
+  it('honors only the reviewed exception paths', async () => {
+    const exception = { rule, paths: ['src/main/serialized.ts'], reason: 'Caller owns the lock.' };
+    const policy = { exceptions: [exception] };
+    const entries = await policyPart(['atomic-updates', 'rule-exception'], { policy });
     expect(messages(propertyUpdate, entries, 'src/main/serialized.ts')).toEqual([]);
     expect(messages(propertyUpdate, entries)).toEqual([
       { ruleId: rule, messageId: 'nonAtomicObjectUpdate' },
@@ -282,11 +273,8 @@ describe('atomic updates', () => {
   });
 
   it('retains the upstream allowProperties option', () => {
-    expect(
-      messages(propertyUpdate, [
-        { ...config[0], rules: { [rule]: ['error', { allowProperties: true }] } },
-      ]),
-    ).toEqual([]);
+    const allowing: Linter.Config = { rules: { [rule]: ['error', { allowProperties: true }] } };
+    expect(messages(propertyUpdate, [...config, allowing])).toEqual([]);
   });
 
   it('explains the mechanism, the remediation and the exception route', () => {

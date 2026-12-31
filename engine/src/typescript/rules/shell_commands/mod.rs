@@ -194,8 +194,7 @@ pub fn check(context: &mut Context) {
         return;
     }
     let found: Vec<(Node, (String, Fixes))> = view
-        .nodes()
-        .filter(|node| node.is("CallExpression"))
+        .of_kind("CallExpression")
         .filter_map(|call| finding(context, scopes, call, &bindings).map(|found| (call, found)))
         .collect();
     for (call, (message, fixes)) in found {

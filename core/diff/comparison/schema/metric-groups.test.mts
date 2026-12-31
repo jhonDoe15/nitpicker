@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeStructure } from '../../../../languages/typescript/adapters/quality-areas/reporting/repository.mts';
 import { compactMetricFindings } from '../../../../shared/report-output/metric-groups.mts';
+import { evaluateStructure } from '../../../../shared/rules/structure.mts';
 import { compareFindings } from '../test-support/typed-compare.mts';
 import { parseAnalyzerReportKeepingValid } from './invalid-findings.mts';
 import { parseAnalyzerReport } from '../finding-schema.mts';
@@ -8,8 +8,8 @@ import { parseAnalyzerReport } from '../finding-schema.mts';
 type Function = Readonly<Record<string, unknown>>;
 
 const callback = (overrides: Function = {}): Function => ({
-  source: 'src/main/callbacks.ts',
-  function: '<anonymous>',
+  file: 'src/main/callbacks.ts',
+  name: '<anonymous>',
   sourceHash: 'callback',
   start: 10,
   end: 20,
@@ -22,8 +22,8 @@ const callback = (overrides: Function = {}): Function => ({
 
 const handler = (overrides: Function = {}): Function => ({
   ...callback(),
-  source: 'src/main/handler.ts',
-  function: 'handle',
+  file: 'src/main/handler.ts',
+  name: 'handle',
   sourceHash: 'handler',
   start: 1,
   end: 60,
@@ -34,11 +34,11 @@ const handler = (overrides: Function = {}): Function => ({
 
 const written = (functions: readonly Function[]) =>
   JSON.stringify({
-    findings: compactMetricFindings(normalizeStructure({ functions }, 'structure')),
+    findings: compactMetricFindings(evaluateStructure({ functions }, 'structure')),
   });
 
 const perMetric = (functions: readonly Function[]) =>
-  parseAnalyzerReport({ findings: normalizeStructure({ functions }, 'structure') }, 'structure')
+  parseAnalyzerReport({ findings: evaluateStructure({ functions }, 'structure') }, 'structure')
     .findings;
 
 const grouped = (functions: readonly Function[]) =>
@@ -84,7 +84,7 @@ describe('grouped structure metrics', () => {
   it('compare like per-metric findings when a function is renamed or a callback moves', () => {
     const { expected, actual } = comparisons(
       [handler(), callback()],
-      [handler({ function: 'process' }), callback({ start: 12, end: 22 })],
+      [handler({ name: 'process' }), callback({ start: 12, end: 22 })],
     );
 
     expect(actual).toEqual(expected);

@@ -3,8 +3,7 @@ import parser from '@typescript-eslint/parser';
 import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
 import { strictCruiserConfig } from '../../architecture/cruiser/strict-cruiser-config.mts';
 import { featureLayout, layoutFeatures } from '../../architecture/strict-layout.mts';
-import { testControlFlowSelectors } from '../../eslint-config/strict/strict-control-flow.mts';
-import { escapeHatchSelectors } from '../../eslint-config/strict/strict-escape-hatches.mts';
+import { policyRequest } from '../../eslint-config/shipped/policy-request.mts';
 import { testingLibraryPlugin } from '../../eslint-config/react/react-plugins.mts';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { verifyOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
@@ -45,19 +44,17 @@ function lintMessages(): string[] {
   return [...production, ...test].map(({ ruleId, message }) => `${String(ruleId)}: ${message}`);
 }
 
-function fingerprint(): unknown {
+async function fingerprint(): Promise<unknown> {
   return {
     cruiser: strictCruiserConfig(),
     layoutFeatures: layoutFeatures(),
     featureLayout: featureLayout(),
-    escapeHatches: escapeHatchSelectors(),
-    testControlFlow: testControlFlowSelectors(),
+    lintPolicy: await policyRequest(process.cwd(), process.env),
     lint: lintMessages(),
   };
 }
 
-const fingerprints = process.argv.slice(2).map((policyFile) => {
+for (const policyFile of process.argv.slice(2)) {
   process.env[HEAD_POLICY_ENV] = policyFile;
-  return fingerprint();
-});
-process.stdout.write(JSON.stringify(fingerprints));
+  process.stdout.write(`${JSON.stringify(await fingerprint())}\n`);
+}

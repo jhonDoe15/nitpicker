@@ -4,7 +4,7 @@ use super::flags::{Flag, assigns_flag, flag_of, mentions_flag};
 use super::including::{Slot, includes_deleted, inner_receiver, parameter_slot};
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::{
-    breadth_first, is_callback, member_name, text_of, without_parentheses,
+    breadth_first_of, is_callback, member_name, text_of, without_parentheses,
 };
 use crate::typescript::rules::queries::soft_delete::columns::is_helper_name;
 use crate::typescript::rules::typed::types::Types;
@@ -51,11 +51,10 @@ fn is_helper_reference(node: &At) -> bool {
 }
 
 fn calls_helper_on(body: &At, element_names: &[String]) -> bool {
-    breadth_first(body).iter().any(|node| {
-        let helper = node.is(k::CALL_EXPRESSION)
-            && node
-                .child("expression")
-                .is_some_and(|callee| is_helper_reference(&callee));
+    breadth_first_of(body, &[k::CALL_EXPRESSION]).iter().any(|node| {
+        let helper = node
+            .child("expression")
+            .is_some_and(|callee| is_helper_reference(&callee));
         helper
             && node
                 .listed("arguments")
@@ -201,10 +200,10 @@ fn indexed_reads(types: &mut Types, node: &At, index: &str) -> Vec<At> {
         return Vec::new();
     };
     let mut found = Vec::new();
-    for current in breadth_first(&statement) {
+    for current in breadth_first_of(&statement, &[k::ELEMENT_ACCESS_EXPRESSION]) {
         let argument = current
             .child("argumentExpression")
-            .filter(|argument| current.is(k::ELEMENT_ACCESS_EXPRESSION) && argument.is(k::IDENTIFIER));
+            .filter(|argument| argument.is(k::IDENTIFIER));
         let matched = argument.and_then(|argument| argument.text()).as_deref() == Some(index) && !is_written(&current);
         if matched
             && current
@@ -296,7 +295,8 @@ fn iteration_at(types: &mut Types, node: &At) -> Option<Iteration> {
 /// `iterationsIn`: the file's iterations over flagged element types, in the plugin's queue order.
 pub fn iterations_in(types: &mut Types, root: &At) -> Vec<Iteration> {
     let mut found = Vec::new();
-    for node in breadth_first(root) {
+    let kinds = [k::CALL_EXPRESSION, k::FOR_STATEMENT, k::FOR_OF_STATEMENT];
+    for node in breadth_first_of(root, &kinds) {
         if let Some(iteration) = iteration_at(types, &node) {
             found.push(iteration);
         }

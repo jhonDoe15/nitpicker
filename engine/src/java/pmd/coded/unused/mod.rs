@@ -2,6 +2,8 @@
 mod members;
 mod methods;
 
+pub use methods::{Candidate, called, candidate};
+
 use super::Port;
 
 pub fn port(class: &str) -> Option<Port> {

@@ -226,11 +226,38 @@ describe('moduleLaunch', () => {
     expect(engine.calls).toHaveLength(1);
   });
 
+  it('groups calls that name class-file parameters differently', () => {
+    const engine = engineOf(writingHandBack([]));
+    const launch = moduleLaunch(engine.launch);
+    const plain = [
+      '--files',
+      'b.txt',
+      '--synthetic-parameter-names',
+      '--jdk',
+      '/jdk',
+      '--out',
+      'b',
+    ];
+    const main = launch(['--files', 'a.txt', '--jdk', '/jdk', '--out', 'a'], OPTIONS);
+    const test = launch(plain, OPTIONS);
+
+    expect([main(), test()]).toStrictEqual([DONE, DONE]);
+    expect(engine.calls).toHaveLength(1);
+    expect(engine.calls[0]?.argumentList.slice(0, 3)).toStrictEqual([
+      '--jdk',
+      '/jdk',
+      'java-module',
+    ]);
+    expect(engine.calls[0]?.request).toMatchObject({
+      families: [{}, { arguments: plain }],
+    });
+  });
+
   it('starts calls with other build-wide settings alone, all before the first wait', () => {
     const engine = engineOf(() => DONE);
     const launch = moduleLaunch(engine.launch);
     const main = launch(MAIN, OPTIONS);
-    const test = launch([...TEST, '--synthetic-parameter-names'], OPTIONS);
+    const test = launch([...TEST, '--spotbugs-exact'], OPTIONS);
 
     expect([main(), test()]).toStrictEqual([DONE, DONE]);
     expect(engine.calls.map(({ request }) => request)).toStrictEqual([undefined, undefined]);
@@ -315,8 +342,12 @@ describe('moduleLaunch', () => {
       ([, flag, value]) => [flag ?? '', value === 'Some'] as const,
     );
 
-    expect(new Set(perRequest)).toStrictEqual(PER_REQUEST_SETTINGS);
-    expect(new Map(all.filter(([flag]) => !PER_REQUEST_SETTINGS.has(flag)))).toStrictEqual(
+    const ofRequest = new Set(perRequest);
+
+    expect(new Map(all.filter(([flag]) => ofRequest.has(flag)))).toStrictEqual(
+      PER_REQUEST_SETTINGS,
+    );
+    expect(new Map(all.filter(([flag]) => !ofRequest.has(flag)))).toStrictEqual(
       BUILD_WIDE_SETTINGS,
     );
   });

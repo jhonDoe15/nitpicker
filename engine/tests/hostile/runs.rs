@@ -5,10 +5,10 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 /// The Java passes the callers run, in one process.
-const JAVA_PASSES: &str =
-    "Checkstyle,MagicNumber,VisibilityModifier,_XPath,_PmdTree,_JavacLint,_JavacNames,_ErrorProne,_SpotBugs";
+const JAVA_PASSES: &str = "Checkstyle,CheckstyleAdded,CheckstyleLayout4,MagicNumber,VisibilityModifier,_XPath,\
+    _PmdTree,_JavacLint,_JavacNames,_ErrorProne,_SpotBugs";
 
-/// Exit status with which `cpd`, `java-structure` and `java-design-facts` leave a project to the old tool.
+/// Exit status with which `cpd`, `java-structure` and `java-design-facts` refuse a project they cannot read.
 const LEAVE_TO_JVM: i32 = 3;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -41,12 +41,6 @@ pub const SUBCOMMANDS: &[Subcommand] = &[
     },
     Subcommand {
         name: "typescript-reuse",
-        language: Language::TypeScript,
-        output: Output::JsonLines,
-        may_leave: false,
-    },
-    Subcommand {
-        name: "typescript-import-extract",
         language: Language::TypeScript,
         output: Output::JsonLines,
         may_leave: false,
@@ -222,11 +216,12 @@ pub fn kept_ordinary(subcommand: &Subcommand, ran: &Ran) -> bool {
     match subcommand.name {
         "typescript-structure" => ran.output.contains("\"source\":\"ok.ts\"") && !handed_back_file(ran, "ok.ts"),
         "typescript-lint" => !handed_back_file(ran, "ok.ts"),
-        "typescript-reuse" | "typescript-import-extract" | "typescript-imports" => {
+        "typescript-reuse" | "typescript-imports" => {
             lines(ran).any(|line| line["handBack"].is_null() && (line["file"] == "ok.ts" || line["path"] == "ok.ts"))
                 && !handed_back_line(ran, "ok.ts")
         }
         "java" => ran.output.contains("Ok.java") && !unparsed_java(ran, "Ok.java"),
+        "java-design-facts" => ran.output.contains("src/Ok.java#Ok") && !handed_back_file(ran, "Ok.java"),
         _ => true,
     }
 }
@@ -237,10 +232,11 @@ pub fn kept_ordinary(subcommand: &Subcommand, ran: &Ran) -> bool {
 pub fn handed_back(subcommand: &Subcommand, ran: &Ran) -> bool {
     match subcommand.name {
         "typescript-lint" | "typescript-structure" => handed_back_file(ran, "d.ts"),
-        "typescript-reuse" | "typescript-import-extract" => handed_back_line(ran, "d.ts"),
+        "typescript-reuse" => handed_back_line(ran, "d.ts"),
         "typescript-imports" => ran.output.lines().any(|line| line.contains("\"d.ts\"")),
         "java" => unparsed_java(ran, "A.java"),
-        "java-structure" | "java-design-facts" => ran.status == Some(LEAVE_TO_JVM),
+        "java-structure" => ran.status == Some(LEAVE_TO_JVM),
+        "java-design-facts" => handed_back_file(ran, "A.java"),
         _ => true,
     }
 }

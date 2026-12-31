@@ -1,8 +1,7 @@
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { messageOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { toolBinaryPath } from '../../typed/tooling.mts';
@@ -17,10 +16,7 @@ import type {
   KnipConfig,
   KnipReport,
 } from '../../../preset/unused-api/test-only/typed/knip-types.mts';
-import {
-  trackTemporaryPath,
-  untrackTemporaryPath,
-} from '../../../../../core/tooling/temporary-files.mts';
+import { inTemporaryFolder } from '../../../../../core/tooling/temporary-files.mts';
 import { readHeadPolicy } from '../../../preset/head-policy.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../../shared/processes/deadlines.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
@@ -29,6 +25,7 @@ import { runNodeTool } from '../typed/tooling.mts';
 import { layeredKnipConfig, withoutTemporaryFiles, writtenKnipConfig } from './knip-layers.mts';
 import { KNIP_JSON_REPORTER_VARIABLE } from './knip-reporter.mts';
 import { engineKnipReports } from './engine/engine-reports.mts';
+import type { LoadedFolder } from './entries/loaded/loaded-folders.mts';
 import { SPENT_HOST_STATUS } from './runs/scope/process-marks.mts';
 
 const RUNS_ENTRY = fileURLToPath(checkoutModuleUrl(new URL('runs/knip-runs.mjs', import.meta.url)));
@@ -55,6 +52,7 @@ function knipPaths(options: QualityAreaOptions): { dist: string; jsonReporter: s
   return { dist, jsonReporter: path.join(dist, 'reporters', 'json.js') };
 }
 const CONFIG_BASENAME = '.nitpicker-diff-knip';
+const REPORT_FOLDER = 'nitpicker-knip-report-';
 
 export function withProjectKnipConfig(config: KnipConfig): KnipConfig {
   return layeredKnipConfig(config, projectToolLayer(KNIP_TOOL, readHeadPolicy().tools['knip']));
@@ -167,23 +165,44 @@ async function groupOutcomes(
   return group.map((files) => outcomeOf(files.report, printed));
 }
 
+function askedOf(options: QualityAreaOptions, runs: readonly KnipRunFiles[]) {
+  return {
+    projectRoot: options.projectRoot,
+    configFiles: runs.map(({ config }) => config),
+    environment: options.environment,
+    knipDist: knipPaths(options).dist,
+  };
+}
+
 export async function knipReports(
   options: QualityAreaOptions,
   configs: readonly KnipConfig[],
   processes: KnipProcesses = {},
 ): Promise<readonly KnipOutcome[]> {
-  const root = await mkdtemp(path.join(runTemporaryFolder(), 'nitpicker-knip-report-'));
-  trackTemporaryPath(root);
-  try {
+  return await inTemporaryFolder(REPORT_FOLDER, async (root) => {
     const runs = writtenRuns(root, configs);
-    const answered = await engineKnipReports({
-      projectRoot: options.projectRoot,
-      configFiles: runs.map(({ config }) => config),
-      environment: options.environment,
-    });
-    return answered ?? (await groupOutcomes(options, runs, processes));
-  } finally {
-    await rm(root, { recursive: true, force: true });
-    untrackTemporaryPath(root);
-  }
+    const answered = await engineKnipReports(askedOf(options, runs));
+    return answered?.reports ?? (await groupOutcomes(options, runs, processes));
+  });
+}
+
+type LoadedReport = { readonly report: KnipReport; readonly loaders: readonly string[] };
+
+/**
+ * The engine's report with the files that used loaders load as entries, and those loaders; `undefined` when it has
+ * none, and knip has to answer round by round.
+ */
+export async function loadedKnipReport(
+  options: QualityAreaOptions,
+  config: KnipConfig,
+  folders: readonly LoadedFolder[],
+): Promise<LoadedReport | undefined> {
+  return await inTemporaryFolder(REPORT_FOLDER, async (root) => {
+    const loadedFile = path.join(root, 'loaded.json');
+    await writeFile(loadedFile, JSON.stringify(folders));
+    const asked = askedOf(options, writtenRuns(root, [config]));
+    const answered = await engineKnipReports({ ...asked, loadedFile });
+    const report = answered?.reports[0];
+    return report === undefined ? undefined : { report, loaders: answered?.loaded ?? [] };
+  });
 }

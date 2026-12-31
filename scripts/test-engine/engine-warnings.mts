@@ -1,12 +1,12 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import {
+  ENGINE_BUILD,
   engineCandidates,
   findEngine,
   type EngineHost,
 } from '../../shared/engine/engine-binary.mts';
 
-const BUILD = 'npm run build:engine';
 const INPUT_SEPARATOR = /(?<!\\) /u;
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -31,7 +31,7 @@ function missingWarning(host: EngineHost): string {
   const places = engineCandidates(host).map((file) => path.relative(host.root, file));
   return (
     `No engine binary in ${places.join(' or ')}. Tests that pass their own environment look only there, ` +
-    `not at NITPICKER_ENGINE or a debug build, so the engine checks they test find nothing. Run: ${BUILD}`
+    `not at NITPICKER_ENGINE or a debug build, so the engine checks they test find nothing. Run: ${ENGINE_BUILD}`
   );
 }
 
@@ -41,7 +41,7 @@ function changedInputWarnings(binary: string): string[] {
   return changed === undefined
     ? []
     : [
-        `The engine binary ${binary} is older than ${changed}, so engine tests can fail on code that is right. Build it again, for a release build with: ${BUILD}`,
+        `The engine binary ${binary} is older than ${changed}, so engine tests can fail on code that is right. Build it again, for a release build with: ${ENGINE_BUILD}`,
       ];
 }
 

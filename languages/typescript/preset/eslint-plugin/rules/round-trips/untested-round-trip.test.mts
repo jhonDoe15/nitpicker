@@ -183,6 +183,18 @@ describe('untested-round-trip with helpers and links', () => {
     expect(found(root)).toEqual([]);
   });
 
+  it('follows helpers over files that do not name the pair themselves', () => {
+    const root = project({
+      'test/codec-helpers.ts':
+        "export function token() { return decodeToken(encodeToken('a')); }\nexport function order() { return Order.fromJson(new Order(1).toJson()); }",
+      'test/more-helpers.ts': 'export const both = () => [token(), order()];',
+      'test/codec.test.ts': "it('round-trips', () => { expect(both()).toEqual(['a', 1]); });",
+      'test/tokens.test.ts': "it('encodes', () => { expect(encodeTokens()).toBe(1); });",
+    });
+
+    expect(found(root)).toEqual([]);
+  });
+
   it('ignores a link that leads to nothing or to a file', () => {
     const root = project({ 'src/.keep': '', 'notes.txt': '' });
     symlinkSync(path.join(root, 'gone'), path.join(root, 'broken'));

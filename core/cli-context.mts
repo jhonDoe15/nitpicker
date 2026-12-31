@@ -26,6 +26,7 @@ export type CliOptions = {
   readonly help: boolean;
   readonly version: boolean;
   readonly json: boolean;
+  readonly metrics: boolean;
   readonly cache: boolean;
   readonly staged: boolean;
   readonly baseRef?: string;

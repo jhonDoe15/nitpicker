@@ -1,9 +1,12 @@
 //! `no-restricted-syntax`: each node an option's selector picks, reported with the option's message, as oxlint
 //! calls the rule's visitor for it. Options with the same selector are one visitor key: the last message wins.
 use super::Context;
-use crate::typescript::rules::esquery::{Selector, walk};
+use crate::typescript::rules::esquery::{Selector, Selectors};
 use crate::typescript::rules::support::view::Node;
+use rustc_hash::FxHashMap;
 use serde_json::Value as Json;
+use std::cell::RefCell;
+use std::rc::Rc;
 
 const RULE: &str = "eslint/no-restricted-syntax";
 
@@ -36,37 +39,56 @@ fn visitors(options: &[Json]) -> Vec<(String, String)> {
     keyed
 }
 
+struct Visitors {
+    selectors: Selectors,
+    messages: Vec<String>,
+}
+
+/// The visitors of an options array, or `None` when there is nothing to run. A project gives most of its files the same
+/// few arrays, so each is read once per thread.
+fn parsed(options: &str) -> Option<Rc<Visitors>> {
+    thread_local! {
+        static KNOWN: RefCell<FxHashMap<String, Option<Rc<Visitors>>>> = RefCell::default();
+    }
+    if let Some(known) = KNOWN.with_borrow(|known| known.get(options).cloned()) {
+        return known;
+    }
+    let read = || {
+        let options: Vec<Json> = serde_json::from_str(options).ok()?;
+        let selectors = visitors(&options).into_iter();
+        let (list, messages): (Vec<Selector>, Vec<String>) = selectors
+            .map(|(key, message)| Some((Selector::parse(&key)?, message)))
+            .collect::<Option<Vec<_>>>()?
+            .into_iter()
+            .unzip();
+        (!list.is_empty()).then(|| {
+            Rc::new(Visitors {
+                selectors: Selectors::new(list),
+                messages,
+            })
+        })
+    };
+    let found = read();
+    KNOWN.with_borrow_mut(|known| known.insert(options.to_string(), found.clone()));
+    found
+}
+
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
-    let Some(options) = super::options(context, RULE) else {
+    let Some(parsed) = context.setting("eslint/no-restricted-syntax.options").and_then(parsed) else {
         return;
     };
-    let mut parsed = Vec::new();
-    for (key, message) in visitors(&options) {
-        let Some(selector) = Selector::parse(&key) else { return };
-        parsed.push((selector, message));
-    }
-    if parsed.is_empty() {
-        return;
-    }
     let text = context.file.text;
     let mut found = Vec::new();
-    let mut unanswered = false;
-    walk(view.program(), &mut |node, ancestors| {
-        for (selector, message) in &parsed {
-            match selector.matches(node, ancestors) {
-                Ok(true) => found.push((span(node, text), message.clone())),
-                Ok(false) => {}
-                Err(_) => unanswered = true,
-            }
-        }
+    let answered = parsed.selectors.each_match(view.program(), &mut |node, at| {
+        found.push((span(node, text), &parsed.messages[at]));
     });
-    if unanswered {
+    if answered.is_err() {
         context.leave_to_javascript("a selector's regular expression is beyond the engine's matcher");
         return;
     }
     for ((start, end), message) in found {
-        context.report_range(RULE, start, Some(end), message);
+        context.report_range(RULE, start, Some(end), message.clone());
     }
 }
 

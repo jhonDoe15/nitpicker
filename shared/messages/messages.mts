@@ -1,8 +1,6 @@
-import {
-  SIZE_HELD_MESSAGES,
-  sizeGrewMessages,
-  sizeMessages,
-} from '../project-rules/size-rules.mts';
+import LIMITS from '../limits/limits.json' with { type: 'json' };
+import UNUSED_API from '../unused-api/unused-api.json' with { type: 'json' };
+import { sizeTexts } from '../project-rules/size-rules.mts';
 import { sourceRuleMessages } from '../project-rules/source-rules.mts';
 import { textOf } from '../values/readers.mts';
 import { exceptionSentence } from './exception-sentence.mts';
@@ -10,6 +8,7 @@ import { exceptionSentence } from './exception-sentence.mts';
 export type MessageValues = Readonly<Record<string, string | number | undefined>>;
 
 const FIX_PLACEHOLDER = '{fix}';
+const { functions } = LIMITS;
 
 export const EXCEPTION_HINT = exceptionSentence('{exception}');
 
@@ -27,29 +26,32 @@ export function allowedForm(text: string): string {
   return `${ALLOWED_OPEN}${text}${ALLOWED_CLOSE}`;
 }
 
-export const NESTING_FIX =
-  'Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first.';
+function allowedTextOf(message: string): string {
+  return [...message.matchAll(ALLOWED_SPAN)].map(([, text = '']) => text).join('');
+}
 
-export const UNUSED_OPTION_FIX = 'Remove it, or set it from a real call ({scope}).';
+export const NESTING_FIX: string = allowedTextOf(functions.maxControlNesting.found);
 
-export const UNUSED_OPTION_TEXT = `Option {name} is never set. ${allowedForm(UNUSED_OPTION_FIX)}`;
+export const UNUSED_OPTION_FIX: string = allowedTextOf(UNUSED_API.unusedOption.found);
+
+export const UNUSED_OPTION_TEXT: string = UNUSED_API.unusedOption.found;
 
 const SHARED_IMPORTS_FEATURE_FORM =
   'Move what it needs into a shared root, pass it in from the composition root, or move {importer} into {feature}.';
 
 export const BASE_MESSAGES = {
-  functionStructure: '{name} has {value} {metric}; limit is {limit}',
-  functionStatements: `{name} has {value} statements; limit is {limit}. ${allowedForm('Split by responsibility and name each part for what it checks or does.')}`,
-  functionControlNesting: `{name} nests control flow {value} deep (limit {limit}). ${allowedForm(NESTING_FIX)}`,
-  functionComplexity: `{name} has cyclomatic complexity {value}; limit is {limit}. ${allowedForm('Move each group of branches into a function named for the decision it makes, or replace a branch chain with a lookup.')}`,
+  functionStructure: functions.lines.found,
+  functionStatements: functions.statements.found,
+  functionControlNesting: functions.maxControlNesting.found,
+  functionComplexity: functions.complexity.found,
   crapScoreLimit: `{name} has CRAP {crap}; score must be below {limit}. ${allowedForm('Test its uncovered branches, or split a branchy part into its own function.')}`,
   crapScoreLimitCovered: `{name} has CRAP {crap} although tests cover it; score must be below {limit}. ${allowedForm('Reduce its branches: split a branchy part into its own function.')}`,
   crapCoverageUnknown: `{name} has unknown coverage and no CRAP score: no test runs it. ${allowedForm('Add a test that calls it; for inline composition-root wiring, move it to a named function in adapters/ and test that.')}`,
   crapCoverageUnknownJava: `{name} has unknown coverage and no CRAP score: JaCoCo has no data for it, so no test runs it or it is annotated @Generated. ${allowedForm('Add a test that calls it, and remove @Generated from hand-written code.')}`,
   crapCoverageUnknownPlain: `{name} has unknown coverage and no CRAP score: no test runs it. ${allowedForm('Add a test that calls it.')}`,
   changedBranchCoverage: 'Branch coverage is {percent}%; minimum is {minimum}%',
-  unusedProp: `Prop {name} is never passed. ${allowedForm('Remove it, or pass it from a real caller ({scope}).')} ${EXCEPTION_HINT}`,
-  unreadProp: `No code in \`{component}\` reads the prop \`{prop}\`, but callers pass it. ${allowedForm('Remove it from the props type and from the callers, or use it.')} ${EXCEPTION_HINT}`,
+  unusedProp: `${UNUSED_API.unusedProp.found} ${EXCEPTION_HINT}`,
+  unreadProp: `${UNUSED_API.unreadProp.found} ${EXCEPTION_HINT}`,
   unusedOption: `${UNUSED_OPTION_TEXT} ${EXCEPTION_HINT}`,
   testOnlyExport: `Export {name} is only imported by tests. ${allowedForm('Remove `export`, or import it from production code.')} ${EXCEPTION_HINT}`,
   testOnlyReexport: `Export {name} is only imported by tests, and {reexporter} re-exports it, which is not a use. ${allowedForm('Remove the re-export and `export`, or import it from production code. If a host or tool loads {reexporter} instead of importing it, list it in "layout.entryPoints".')} ${EXCEPTION_HINT}`,
@@ -115,37 +117,32 @@ export function messageFields(
 }
 
 export const BASE_GREW_MESSAGES = {
-  lines: `{name} grew from {base} to {value} lines (limit {limit}). ${allowedForm('Put new code in a new function.')}`,
-  statements: `{name} grew from {base} to {value} statements (limit {limit}). ${allowedForm('Put new code in a new function.')}`,
-  maxControlNesting: `{name} control nesting grew from {base} to {value} levels (limit {limit}). ${allowedForm('Put the new nested code in a new function.')}`,
-  parameters: `{name} grew from {base} to {value} parameters (limit {limit}). ${allowedForm('Group related parameters into one object instead of adding another.')}`,
-  complexity: `{name} complexity grew from {base} to {value} (limit {limit}). ${allowedForm('Put the new branches in a new function.')}`,
+  lines: functions.lines.grew,
+  statements: functions.statements.grew,
+  maxControlNesting: functions.maxControlNesting.grew,
+  parameters: functions.parameters.grew,
+  complexity: functions.complexity.grew,
   crap: `{name} CRAP rose from {base} to {crap} (limit {limit}). ${allowedForm('Put new code in a new function and cover it with tests.')}`,
 };
 
 const BASE_HELD_MESSAGES = {
-  lines:
-    '{name}: {value} lines (limit {limit}), allowed because base was {base}; any increase fails.',
-  statements:
-    '{name}: {value} statements (limit {limit}), allowed because base was {base}; any increase fails.',
-  maxControlNesting:
-    '{name}: control nesting {value} (limit {limit}), allowed because base was {base}; any increase fails.',
-  parameters:
-    '{name}: {value} parameters (limit {limit}), allowed because base was {base}; any increase fails.',
-  complexity:
-    '{name}: complexity {value} (limit {limit}), allowed because base was {base}; any increase fails.',
+  lines: functions.lines.held,
+  statements: functions.statements.held,
+  maxControlNesting: functions.maxControlNesting.held,
+  parameters: functions.parameters.held,
+  complexity: functions.complexity.held,
   crap: '{name}: CRAP {crap} (limit {limit}), allowed because base was {base}; any increase fails.',
 };
 
 export const MESSAGES = {
   ...BASE_MESSAGES,
-  ...sizeMessages(EXCEPTION_HINT, allowedForm),
+  ...sizeTexts('found', ` ${EXCEPTION_HINT}`),
   ...sourceRuleMessages(EXCEPTION_HINT, allowedForm),
 };
 
 export const GREW_MESSAGES = {
   ...BASE_GREW_MESSAGES,
-  ...sizeGrewMessages(EXCEPTION_HINT, allowedForm),
+  ...sizeTexts('grew', ` ${EXCEPTION_HINT}`),
 };
 
-export const HELD_MESSAGES = { ...BASE_HELD_MESSAGES, ...SIZE_HELD_MESSAGES };
+export const HELD_MESSAGES = { ...BASE_HELD_MESSAGES, ...sizeTexts('held') };

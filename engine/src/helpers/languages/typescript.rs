@@ -6,8 +6,8 @@ use super::Listing;
 use crate::helpers::{Declared, Source, Traits, Visibility};
 use crate::stated::facts::is_generated;
 use crate::typescript::structure::reuse::definitions::{self, Declared as Top};
-use crate::typescript::structure::reuse::file_facts;
-use crate::typescript::{ParsedFile, with_tokens};
+use crate::typescript::structure::reuse::{file_facts, imported_names};
+use crate::typescript::{ParsedFile, SharedFile};
 use oxc_ast::ast::{
     BindingPattern, Class, ClassElement, Expression, FormalParameters, Function, Statement, TSAccessibility, TSType,
     TSTypeName, TSTypeParameterDeclaration,
@@ -202,56 +202,54 @@ impl Found<'_> {
     }
 }
 
-pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String> {
-    let path = listing.project.join(name);
-    with_tokens(&path.to_string_lossy(), text, |file| {
-        if file.panicked || !file.errors.is_empty() {
-            return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
-        }
-        let mut facts = file_facts(file, name);
-        let mut source = Source {
-            file: name.to_string(),
-            text: text.to_string(),
-            language: "typescript",
-            test: test_file(name),
-            ..Source::default()
-        };
-        let semantic = file.semantic();
-        let scoping = semantic.scoping();
-        for symbol in scoping.iter_bindings_in(scoping.root_scope_id()) {
-            let bound = scoping.symbol_name(symbol);
-            source.origins.insert(bound.to_string(), format!("{name}#{bound}"));
-        }
-        let erased = exports::erased(file);
-        links::link(listing, file, &mut source, &facts, &erased);
-        let exported = exports::names(file, &facts, &erased);
-        source.exported = exported.values().flatten().cloned().collect();
-        let mut found = Found {
-            file,
-            name,
-            exported,
-            declared: Vec::new(),
-        };
-        for top in definitions::tops(file) {
-            found.top(&top.declared, top.span.0);
-        }
-        let overloads = overloaded(file);
-        found
-            .declared
-            .iter_mut()
-            .for_each(|one| one.traits.wired |= overloads.contains(&one.name));
-        source.runs = runs_on_import(file);
-        let mut units: HashMap<String, _> = std::mem::take(&mut facts.near_duplicate_units)
-            .into_iter()
-            .map(|unit| (unit.name.clone(), unit))
-            .collect();
-        source.units = found
-            .declared
-            .into_iter()
-            .filter_map(|declared| Some((units.remove(&declared.unit)?, declared)))
-            .collect();
-        source.others = units.into_values().collect();
-        source.others.sort_by_key(|unit| unit.start);
-        Ok(source)
-    })
+pub fn read(listing: &Listing, name: &str, file: &SharedFile) -> Result<Source, String> {
+    if file.panicked || !file.errors.is_empty() {
+        return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
+    }
+    let facts = file_facts(file, file.tree(), name);
+    let mut source = Source {
+        file: name.to_string(),
+        text: file.text.to_string(),
+        language: "typescript",
+        test: test_file(name),
+        imported: imported_names(&facts.imports),
+        ..Source::default()
+    };
+    let scoping = file.nodes().semantic.scoping();
+    for symbol in scoping.iter_bindings_in(scoping.root_scope_id()) {
+        let bound = scoping.symbol_name(symbol);
+        source.origins.insert(bound.to_string(), format!("{name}#{bound}"));
+    }
+    let erased = exports::erased(file);
+    links::link(listing, file, &mut source, &facts, &erased);
+    let exported = exports::names(file, &facts, &erased);
+    source.exported = exported.values().flatten().cloned().collect();
+    let mut found = Found {
+        file,
+        name,
+        exported,
+        declared: Vec::new(),
+    };
+    for top in definitions::tops(file) {
+        found.top(&top.declared, top.span.0);
+    }
+    let overloads = overloaded(file);
+    found
+        .declared
+        .iter_mut()
+        .for_each(|one| one.traits.wired |= overloads.contains(&one.name));
+    source.runs = runs_on_import(file);
+    let mut units: HashMap<String, _> = file
+        .units()
+        .iter()
+        .map(|unit| (unit.name.clone(), unit.clone()))
+        .collect();
+    source.units = found
+        .declared
+        .into_iter()
+        .filter_map(|declared| Some((units.remove(&declared.unit)?, declared)))
+        .collect();
+    source.others = units.into_values().collect();
+    source.others.sort_by_key(|unit| unit.start);
+    Ok(source)
 }

@@ -7,7 +7,7 @@ mod simplify;
 mod statements;
 
 use self::exact_fix::exact_fix_text;
-use self::simplify::{Found, simpler_forms};
+use self::simplify::{Found, may_be_simpler, simpler_forms};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::logic_terms::Term;
 use crate::typescript::rules::logic_terms::estree::{is_term_part, to_typed_term};
@@ -145,6 +145,12 @@ impl Scan<'_> {
         to_typed_term(node, self.source, &|part| is_boolean_typed(self.types, part))
     }
 
+    /// The term if every value in it were a boolean. A simpler form needs more parts to be booleans, never fewer, so
+    /// no type is asked for where this term has none.
+    fn assumed(&self, node: Node) -> Term {
+        to_typed_term(node, self.source, &|part| TYPE_PROBES.contains(&part.kind()))
+    }
+
     fn report(&mut self, root: &Term, boolean_context: bool) {
         for found in simpler_forms(root, boolean_context)
             .into_iter()
@@ -164,6 +170,10 @@ impl Scan<'_> {
         let (Some(first), Some(last)) = (statements.first(), statements.last()) else {
             return;
         };
+        let assumed = statements.iter().map(|statement| self.assumed(*statement)).collect();
+        if !may_be_simpler(Term::new("block", None, assumed), false) {
+            return;
+        }
         let range = Some((first.start(), last.end()));
         let children = statements.iter().map(|statement| self.term(*statement)).collect();
         self.report(&Term::new("block", None, children).placed(range), false);
@@ -171,9 +181,10 @@ impl Scan<'_> {
 
     fn check_expression(&mut self, node: Node, seen: &mut HashSet<u32>) {
         let Some(root) = expression_root(node) else { return };
-        if seen.insert(root.index) {
+        let boolean_context = is_loop_test(root);
+        if seen.insert(root.index) && may_be_simpler(self.assumed(root), boolean_context) {
             let term = self.term(root);
-            self.report(&term, is_loop_test(root));
+            self.report(&term, boolean_context);
         }
     }
 }

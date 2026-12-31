@@ -8,6 +8,7 @@ use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::{kind, object_flags, type_flags};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// A node of any file of the program.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -38,7 +39,7 @@ pub fn data(walker: &mut Walker, kind: Type, node: Option<NodeRef>) -> Option<Da
 }
 
 impl Walker<'_> {
-    pub fn table(&mut self, node: &NodeRef) -> Option<Rc<NodeTable>> {
+    pub fn table(&mut self, node: &NodeRef) -> Option<Arc<NodeTable>> {
         self.types.table_of(&node.path)
     }
 

@@ -14,6 +14,10 @@ import {
   dependencyListArguments,
   PROJECT_CHECKS_OFF,
 } from '../../../maven/quick/maven-build-arguments.mts';
+import {
+  threadArguments,
+  withSequentialRetry,
+} from '../../../maven/quick/parallel/parallel-build.mts';
 import { runMaven } from '../../../maven/maven-command.mts';
 import { readReactor } from '../../../maven/maven-project.mts';
 import { resolveToolSet, toolDependencies } from '../../../maven/maven-tools.mts';
@@ -39,12 +43,27 @@ function classpathsOf(work: string, module: MavenModule): ResolvedClasspaths {
   return { ...moduleClasspaths(module, dependencies), dependencies };
 }
 
-function compileProject({ projectRoot, maven, spawn, work }: MavenRun): void {
-  runMaven({
-    projectRoot,
-    maven,
-    spawn,
-    args: ['--quiet', 'test-compile', ...dependencyListArguments(work), ...PROJECT_CHECKS_OFF],
+function compileProject(
+  { projectRoot, maven, spawn, work, environment }: MavenRun,
+  reactor: readonly MavenModule[],
+): void {
+  withSequentialRetry(threadArguments({ projectRoot, reactor, environment }), {
+    work,
+    build: (threads) => {
+      runMaven({
+        projectRoot,
+        maven,
+        spawn,
+        length: 'short',
+        args: [
+          ...threads,
+          '--quiet',
+          'test-compile',
+          ...dependencyListArguments(work),
+          ...PROJECT_CHECKS_OFF,
+        ],
+      });
+    },
   });
 }
 
@@ -59,11 +78,6 @@ function toolsFor(run: MavenRun, modules: readonly MavenModule[]): ToolClasspath
     environment: run.environment,
     tools: Object.fromEntries(Object.entries(all).filter(([name]) => wanted.has(name))),
   });
-}
-
-function reactorModules(run: MavenRun): MavenModule[] {
-  const effectivePom = readEffectivePom(run);
-  return readReactor(run.projectRoot, effectivePom).filter(({ packaging }) => packaging !== 'pom');
 }
 
 export function runMavenPatch({
@@ -85,8 +99,9 @@ export function runMavenPatch({
   const patchRoot = path.join(work, 'patches');
   const reportRoot = path.join(work, 'reports');
   mkdirSync(patchRoot, { recursive: true });
-  const modules = reactorModules(run);
-  compileProject(run);
+  const reactor = readReactor(projectRoot, readEffectivePom(run));
+  const modules = reactor.filter(({ packaging }) => packaging !== 'pom');
+  compileProject(run, reactor);
   const tools = toolsFor(run, modules);
   mkdirSync(reportRoot, { recursive: true });
   const configs = { errorprone: { arguments: [...flags, ...patchFlags({ checks, patchRoot })] } };

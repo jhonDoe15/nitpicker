@@ -1,4 +1,5 @@
-//! knip's `handleInput` (`util/create-input-handler.ts`) for the plugin and script inputs of the workspace, as far as
+//! knip's `handleInput` (`util/create-input-handler.ts`) for the plugin and script inputs of the workspace and the
+//! scripts that its files run, as far as
 //! it references packages and binaries and reports issues. The files it finds are `unused_files`' part, which hands
 //! back the inputs neither side reads: aliases, packages outside `node_modules` and the workspace's own name.
 use super::deputy::{Deputy, Reference};
@@ -16,7 +17,10 @@ pub(super) fn handle_all(
     issues: &mut Issues,
 ) -> Result<(), Hand> {
     let inputs = |key: &str| analysed.plugins[key].as_array().into_iter().flatten();
-    for input in inputs("configInputs").chain(inputs("inputs")) {
+    for input in inputs("configInputs")
+        .chain(inputs("inputs"))
+        .chain(&analysed.script_inputs)
+    {
         match input["type"].as_str().unwrap_or_default() {
             "entry" | "project" | "catalog" => {}
             "ignore" => return hand("an ignore input of a plugin"),

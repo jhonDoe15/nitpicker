@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+// note
+import { a } from './a.js'; /* kept
+line */ export type { B } from "b";
+export * from 'c';
+export default interface I { a: string }
+declare enum E { A = 1 }
+@Dec() export class K<T> extends Base implements P.Q {
+  static readonly x = 1; #p?: string;
+  @Input() rows = [1, { a: 'b' }];
+  run = () => this.go(2n);
+  accessor y = f();
+  constructor(private a: number) { super(a); }
+  get size(): number { return this.#p!.length; }
+  [key: string]: unknown;
+}
+declare global { interface W {} }
+label: for (const { a, b: c = 3, ...d } of [1, 2]) { if (/x\/y/u.test(`p${a}q${c}r`)) continue label; }
+function g(this: Window, x: typeof this.a, y: import('m').N): asserts x is T { new.target; import.meta.url; }
+[a, b] = [b, a]; ({ a: b, c } = d); [, a] = e;
+const v = <const T,>(k: `a${T}b`, w: 'lit' | -1) => ({ k, w: k } as const) satisfies object;
+const t = [{ k: a.b!.c, n: -1 }, ...r]; const s = tag`x\u`;
+export { v as w }; export = v;

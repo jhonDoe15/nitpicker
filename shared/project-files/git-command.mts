@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { execFile, spawnSync } from 'node:child_process';
 import { fieldOf } from '../values/readers.mts';
 import type { GitResult } from './project-files-types.mts';
 
@@ -19,23 +20,58 @@ const NOT_A_REPOSITORY =
 const SUCCESS = 0;
 const GIT_TIMEOUT_MS = 10 * 60 * 1000;
 
-function spawnGit(directory: string, args: readonly string[]) {
-  const options = {
+type Answers = ReadonlyMap<string, GitResult>;
+
+const answersAhead = new AsyncLocalStorage<Answers>();
+
+function keyOf(directory: string, args: readonly string[]): string {
+  return JSON.stringify([directory, ...args]);
+}
+
+function optionsIn(directory: string) {
+  return {
     cwd: directory,
     encoding: 'utf8' as const,
     maxBuffer: Number.POSITIVE_INFINITY,
     timeout: GIT_TIMEOUT_MS,
   };
-  const gitArgs = [...NEUTRAL_CONFIGURATION, ...args];
-  const scrubbed = spawnSync(
-    ENV_PROGRAM,
-    [...NEUTRAL_ENVIRONMENT, GIT_PROGRAM, ...gitArgs],
-    options,
-  );
+}
+
+function scrubbedArguments(args: readonly string[]): string[] {
+  return [...NEUTRAL_ENVIRONMENT, GIT_PROGRAM, ...NEUTRAL_CONFIGURATION, ...args];
+}
+
+function answerTo(
+  directory: string,
+  args: readonly string[],
+): Promise<readonly [string, GitResult] | undefined> {
+  return new Promise((resolve) => {
+    execFile(ENV_PROGRAM, scrubbedArguments(args), optionsIn(directory), (error, stdout) => {
+      resolve(error === null ? [keyOf(directory, args), { status: SUCCESS, stdout }] : undefined);
+    });
+  });
+}
+
+/**
+ * Asks git the `queries` side by side and runs `read` with their answers, which `neutralGit` then returns without
+ * starting git. A query that fails is asked again by `neutralGit`, which says why.
+ */
+export async function withGitAnswers<Value>(
+  directory: string,
+  queries: readonly (readonly string[])[],
+  read: () => Value,
+): Promise<Value> {
+  const answers = await Promise.all(queries.map((args) => answerTo(directory, args)));
+  return answersAhead.run(new Map(answers.filter((answer) => answer !== undefined)), read);
+}
+
+function spawnGit(directory: string, args: readonly string[]) {
+  const options = optionsIn(directory);
+  const scrubbed = spawnSync(ENV_PROGRAM, scrubbedArguments(args), options);
   if (fieldOf(scrubbed.error, 'code') !== MISSING_PROGRAM) {
     return scrubbed;
   }
-  return spawnSync(GIT_PROGRAM, gitArgs, options);
+  return spawnSync(GIT_PROGRAM, [...NEUTRAL_CONFIGURATION, ...args], options);
 }
 
 export function neutralGit(
@@ -44,6 +80,10 @@ export function neutralGit(
   options: { readonly accepted?: readonly number[] } = {},
 ): GitResult | undefined {
   const { accepted = [SUCCESS] } = options;
+  const answered = answersAhead.getStore()?.get(keyOf(directory, args));
+  if (answered !== undefined) {
+    return answered;
+  }
   const result = spawnGit(directory, args);
   if (result.error !== undefined) {
     throw new Error(`Cannot run git in ${directory}: ${result.error.message}`, {

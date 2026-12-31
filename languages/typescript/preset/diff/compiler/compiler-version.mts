@@ -4,6 +4,7 @@ import { CUSTOM_RULES_ANALYZER } from '../../../../../shared/custom-rules/settin
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { withOtherCompilerSizes } from '../memory-scales.mts';
 import type { AnalyzerBody } from '../typed/analyzer-types.mts';
+import { withoutTypecheckCarrier } from './typecheck-carrier.mts';
 
 const COMPILER_FREE_ANALYZERS = new Set([
   'coverage',
@@ -62,7 +63,9 @@ export function applyCompilerVersion<Analyzer extends AnalyzerBody>(
   const analyzers = withLinterBuild(configured, headPolicy, environment);
   if (compilerOf(headPolicy, environment) !== 'tsrs') {
     return analyzers.map((analyzer) =>
-      analyzer.memoryScale === undefined ? analyzer : withOtherCompilerSizes(analyzer, environment),
+      analyzer.memoryScale === undefined
+        ? analyzer
+        : withoutTypecheckCarrier(withOtherCompilerSizes(analyzer, environment)),
     );
   }
   const build = tsrsBuild(environment);

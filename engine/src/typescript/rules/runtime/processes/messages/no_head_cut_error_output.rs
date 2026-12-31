@@ -159,7 +159,7 @@ pub fn check(context: &mut Context) {
         source: context.file.text,
     };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let output = head_cut(node).is_some_and(is_output_text);
         let sunk = output && sink_of(node).or_else(|| held_sink(env, node)).is_some();
         if sunk && !keeps_end(enclosing_function(node).unwrap_or(view.program())) {

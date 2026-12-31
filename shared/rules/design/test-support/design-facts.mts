@@ -1,6 +1,4 @@
-import { sharedFactFindings } from '../../facts/evaluate.mts';
 import { byText } from '../../../text-order/by-text.mts';
-import type { Finding } from '../../../values/findings.mts';
 import type { Facts, FactModule, FactPackage } from '../../facts/typed/fact-types.mts';
 import type { DesignCallable, DesignType } from '../typed/design-types.mts';
 
@@ -62,23 +60,4 @@ export function designFacts({
     types,
     callables,
   };
-}
-
-export function designRun(facts: Facts, rule: string, policy: object = {}): Finding[] {
-  return sharedFactFindings(facts, {
-    language: 'typescript',
-    analyzerName: 'structure',
-    policy,
-    rules: [rule],
-  });
-}
-
-export function summaries(findings: readonly Finding[]): object[] {
-  return findings.map(({ rule, path, identity, classification, location }) => ({
-    rule,
-    path,
-    identity,
-    classification,
-    line: location?.line,
-  }));
 }

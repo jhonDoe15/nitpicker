@@ -7,7 +7,7 @@ use serde_json::json;
 
 impl Types {
     pub fn is_array_type(&mut self, kind: &Type) -> bool {
-        self.about("isArrayType", kind.id, json!({ "type": kind.id }))
+        self.about("isArrayType", kind.id, || json!({ "type": kind.id }))
     }
 
     pub fn is_tuple_type(&mut self, kind: &Type) -> bool {

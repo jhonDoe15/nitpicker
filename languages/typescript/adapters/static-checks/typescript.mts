@@ -123,7 +123,7 @@ function contextOnlyFor(request: ContextOnlyRequest): ReadonlySet<string> {
 
 async function reportedDiagnostics(run: TypecheckRun): Promise<TypeScript.Diagnostic[]> {
   const { options, ts, native, targetPath, configRelativePath } = run;
-  const { projectRoot, environment } = options;
+  const { projectRoot, environment, beside } = options;
   const layout = readLayout();
   const roots = contextRoots(targetPath, projectRoot, layout);
   const scoped = scopedConfig(targetPath, roots);
@@ -133,6 +133,7 @@ async function reportedDiagnostics(run: TypecheckRun): Promise<TypeScript.Diagno
       engine: typecheckEngine(),
       compiler: configuredCompiler(environment),
       environment,
+      beside,
       configPath: targetPath,
       configName: configRelativePath,
       projectRoot,
@@ -140,6 +141,9 @@ async function reportedDiagnostics(run: TypecheckRun): Promise<TypeScript.Diagno
       scopedConfigPath: scoped?.path,
       reportsFile: projectFiles(projectRoot),
     });
+    if (diagnostics.length === 0) {
+      return [];
+    }
     const contextOnly = contextOnlyFor({ roots, files, targetPath, projectRoot, layout, ts });
     const filter = diagnosticFilter(contextOnly, projectRoot, layout);
     return withoutDependentDiagnostics(diagnostics)

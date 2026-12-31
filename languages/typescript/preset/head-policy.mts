@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   builtInExcludedGlobs,
@@ -9,6 +9,7 @@ import {
   sourceRoots,
   testRoots,
   globMatcher,
+  SCOPED_PRESETS,
 } from './layout.mts';
 import { detectLibraries } from './libraries/project-libraries.mts';
 import { hasPrettierConventions } from '../conventions/prettier-conventions.mts';
@@ -17,13 +18,13 @@ import { customRulesFact } from '../../../shared/custom-rules/rule-files.mts';
 import { withTestRunnerFacts } from './test-runner/detect-runner.mts';
 import { jscpdPolicy, readPolicyFile } from './typed/head-policy-views.mts';
 import {
-  HEAD_POLICY_ENV,
   resolveHeadPolicy as resolveSharedPolicy,
   readHeadPolicySource,
 } from '../../../shared/head-policy.mts';
 import { withHeadToolConfigs } from './project-configs/head-tool-configs.mts';
 import { isPlainObject, optionalText, textsOf } from '../../../shared/values/readers.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
+import { latestOnly } from '../../../shared/values/caching/latest-only.mts';
 import { withProjectToolConfigs } from './project-tools/project-tool-policy.mts';
 import { usesProjectConfig } from './head-policy/head-checkout-facts.mts';
 import { eslintProjectFacts } from './eslint-project/project-config.mts';
@@ -83,8 +84,6 @@ function withTestPlacement(
   return { ...policy, layout: { ...policy.layout, colocatedTests: true } };
 }
 
-const SCOPED_PRESETS = [undefined, 'typescript', 'javascript'];
-
 export function resolveHeadPolicy(config: HeadConfig = {}, projectRoot?: string): HeadPolicyFile {
   const { react, i18n, ...shared } = resolveSharedPolicy(config);
   const policy = withTestPlacement(
@@ -123,12 +122,13 @@ function withProjectFacts(
     projectRoot,
     Array.isArray(disabled) ? { disabled: textsOf(disabled) } : {},
   );
+  const libraries = scoped ? detectLibraries(projectRoot, excludedPathMatcher(policy)) : undefined;
   const withScopes = {
     ...policy,
     ...(scoped
       ? {
           ...withDetectedScopes(policy, projectRoot, { customRules: config.customRules, preset }),
-          libraries: detectLibraries(projectRoot, excludedPathMatcher(policy)),
+          libraries,
         }
       : {}),
     ...(preset === 'java'
@@ -241,30 +241,16 @@ function recentlyResolved(): (key: string, resolve: () => HeadLayout) => HeadLay
 
 const layoutForPolicy = recentlyResolved();
 
-type SeenPolicy = { readonly identity: string; readonly key: string };
-
-function policyKeys(): (environment: Environment) => string {
-  const seen: { last?: SeenPolicy } = {};
-  return (environment) => {
-    const policyFile = environment[HEAD_POLICY_ENV];
-    if (policyFile === undefined || policyFile === '') {
-      return JSON.stringify([]);
-    }
-    const stats = statSync(policyFile, { bigint: true });
-    const identity = [policyFile, stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join('\0');
-    if (seen.last?.identity === identity) {
-      return seen.last.key;
-    }
-    const { text } = readHeadPolicySource(environment);
-    seen.last = { identity, key: JSON.stringify([policyFile, text]) };
-    return seen.last.key;
-  };
-}
-
-const policyKey = policyKeys();
+const sourceKey = latestOnly(
+  ({ policyFile, text }: ReturnType<typeof readHeadPolicySource>) =>
+    JSON.stringify(policyFile === undefined ? [] : [policyFile, text]),
+  (left, right) => left === right,
+);
 
 export function readLayout(environment: Environment = process.env): HeadLayout {
-  return layoutForPolicy(policyKey(environment), () => resolvedLayout(environment));
+  return layoutForPolicy(sourceKey(readHeadPolicySource(environment)), () =>
+    resolvedLayout(environment),
+  );
 }
 
 function resolvedLayout(environment: Environment): HeadLayout {

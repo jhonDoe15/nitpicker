@@ -2,7 +2,7 @@
 //! All checks of a run share one session, so the project is loaded once.
 mod ambient;
 pub mod design;
-mod global_types;
+pub(crate) mod global_types;
 pub mod plan;
 pub mod public_contracts;
 pub mod report_types;

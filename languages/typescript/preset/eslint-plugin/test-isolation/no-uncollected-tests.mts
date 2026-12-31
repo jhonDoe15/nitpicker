@@ -54,11 +54,15 @@ function runtimeImports(entries: string[], files: ReadonlySet<string>): Readonly
   return reached;
 }
 
-export function isCollected(context: CollectionContext, followImports = true): boolean {
+/** `followImports` is asked last, and tells whether a file that a collected one imports counts as collected. */
+export function isCollected(
+  context: CollectionContext,
+  followImports: (filename: string) => boolean = () => true,
+): boolean {
   return (
     collectedByRunner(context) ||
     (runnerOf(context) === 'vitest' && TYPE_TEST_FILE.test(context.filename)) ||
-    (followImports &&
+    (followImports(context.filename) &&
       existsSync(context.filename) &&
       importedTests()(context).has(path.resolve(context.filename)))
   );

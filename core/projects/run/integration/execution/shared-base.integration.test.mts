@@ -8,7 +8,7 @@ import {
   useMonorepoFixtures,
   violation,
 } from '../../test-support/monorepo-harness.mts';
-import { tracedWorktrees } from '../../test-support/git-trace.mts';
+import { tracedGit } from '../../test-support/git-trace.mts';
 import { loadLanguages } from '../../../../languages/language-table.mts';
 
 await loadLanguages(['java', 'python', 'go']);
@@ -37,7 +37,7 @@ function changeAll(root: string) {
 }
 
 function traced(): () => string[] {
-  return tracedWorktrees(temporaryRoot, BASE_WORKTREE);
+  return tracedGit(temporaryRoot, BASE_WORKTREE);
 }
 
 describe('one base worktree for the projects of a monorepo run', () => {

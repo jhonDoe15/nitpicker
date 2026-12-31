@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { gradleBudget } from '../../gradle-wrapper/gradle-budget.mts';
-import { gradleStages } from '../../gradle-wrapper/gradle-stages.mts';
+import { gradleArguments } from '../../gradle-wrapper/gradle-invocation.mts';
 import type { FailedToolRecord } from '../../gradle-wrapper/partial/failed-tool-tasks.mts';
 import { runGradleStage } from '../../red-base/gradle-stage.mts';
 import { failingTestsUnlessStopped } from '../../red-base/tests-failed.mts';
@@ -45,7 +45,7 @@ function runJavaPreset(
         hostArguments,
         kotlinArguments,
       ]);
-      const stages = gradleStages(common, {
+      const args = gradleArguments(common, {
         projectRoot,
         initScript,
         policy,
@@ -55,10 +55,8 @@ function runJavaPreset(
         budget,
       });
       const checkTests = testsFailedModules.length === 0 && !testsSkipped;
-      const run = { gradle, budget, reportBase, policy, spawn, environment, failedTools };
-      for (const stage of stages) {
-        runGradleStage({ args: stage(), checkTests, projectRoot, since, ...run });
-      }
+      const run = { gradle, budget, reportBase, policy, spawn, environment, failedTools, warn };
+      runGradleStage({ args, checkTests, projectRoot, since, ...run });
     });
   });
 }

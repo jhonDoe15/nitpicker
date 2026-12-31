@@ -2,7 +2,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
-import { domProductionConfigFor } from '../dom-code/dom-code.mts';
+import { domTestedProductionFiles } from '../dom-code/dom-code.mts';
 import {
   nodeSetupEntries,
   typeScriptFrom,
@@ -73,13 +73,13 @@ describe('the production files tests with a DOM reach', () => {
     });
     const scopes = [{ files: ['test/**'], environment: 'jsdom' }];
 
-    const config = domProductionConfigFor(
+    const files = domTestedProductionFiles(
       resolveLayout(undefined, undefined, { javascript: true }),
       { environment: 'node', scopes },
       root,
     );
 
-    expect(config[0]?.files).toEqual(['src/view.js']);
+    expect(files).toEqual(['src/view.js']);
   });
 });
 

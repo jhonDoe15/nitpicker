@@ -6,7 +6,7 @@ import { onTestFinished, vi } from 'vitest';
 import { engineEnvironment } from '../../../../../../../shared/engine/engine-environment.config.mts';
 import { compareText } from '../../../../../../../shared/paths/path-order.mts';
 import { writeFileTree } from '../../../../test-support/file-tree.mts';
-import { runDeadCode } from '../../../runners/repository.mts';
+import { runDeadCode } from '../../../runners/dead-code.mts';
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../../../../..');
 

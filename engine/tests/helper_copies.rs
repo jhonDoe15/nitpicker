@@ -1,5 +1,5 @@
 use serde_json::Value;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const BODY: &str = "(p: string) => p.split('\\\\').join('/');\n";
@@ -18,13 +18,20 @@ fn reported(case: &str, files: &[(&str, String)]) -> Vec<String> {
     }
     let listed: Vec<&str> = files.iter().map(|(path, _)| *path).collect();
     std::fs::write(project.join("list"), listed.join("\n")).expect("file list");
+    let alone = found(&project, &["--rules", "helper-copy"]);
+    assert_eq!(alone, found(&project, &[]), "the rule reports the same on its own");
+    alone
+}
+
+fn found(project: &Path, rules: &[&str]) -> Vec<String> {
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["helpers", "--language", "typescript", "--findings", "--project"])
-        .arg(&project)
+        .arg(project)
         .arg("--files")
         .arg(project.join("list"))
         .arg("--out")
         .arg(project.join("out.json"))
+        .args(rules)
         .status()
         .expect("engine");
     assert!(status.success());
@@ -67,6 +74,20 @@ fn a_group_is_one_finding_that_names_the_shared_copy() {
         reported("shared", &files),
         vec![format!("{expected} So can the same body at src/b/two.ts:1.")]
     );
+}
+
+#[test]
+fn a_third_copy_that_is_written_otherwise_leaves_the_group_alone() {
+    let bracketed = "export const other = (p: string) => (p.split('\\\\')).join('/');\n";
+    let mut files = vec![
+        ("src/a/one.ts", copy("slashed")),
+        ("src/shared/paths.ts", copy("posix")),
+    ];
+    let used = "import { posix } from '../shared/paths';\nexport const at = posix;\n";
+    files.push(("src/a/use.ts", used.to_string()));
+    assert_eq!(reported("twins", &files).len(), 1);
+    files.push(("src/shared/other.ts", bracketed.to_string()));
+    assert_eq!(reported("inexact", &files), Vec::<String>::new());
 }
 
 #[test]

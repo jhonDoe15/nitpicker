@@ -1,6 +1,6 @@
 //! An `&&`/`||` chain whose operands are all negated becomes one negation of the flipped chain, `!a && !b` as `!(a ||
 //! b)`.
-use super::simplify::{Applied, with_children};
+use super::simplify::Applied;
 use crate::typescript::rules::logic_terms::{Term, logical, not};
 
 fn flipped(operator: Option<&str>) -> Option<&'static str> {
@@ -38,24 +38,22 @@ fn factored(node: &Term) -> Option<Term> {
     Some(not(chained.placed(node.range)).placed(node.range))
 }
 
-fn factor(node: &Term, parent_operator: Option<&str>, applied: &mut Vec<Applied>) -> Term {
-    let own = if node.kind == "logical" { node.value() } else { None };
-    let children = node.children.iter().map(|child| factor(child, own, applied)).collect();
-    let rebuilt = with_children(node, children);
-    let is_chain_root =
-        flipped(rebuilt.value()).is_some() && rebuilt.kind == "logical" && parent_operator != rebuilt.value();
-    match if is_chain_root { factored(&rebuilt) } else { None } {
-        Some(negated) => {
-            applied.push(Applied {
-                rewrite: "negation-factoring",
-                range: node.range,
-            });
-            negated
-        }
-        None => rebuilt,
+fn factor(node: &mut Term, parent_operator: Option<&str>, applied: &mut Vec<Applied>) {
+    let own = node.value.clone().filter(|_| node.kind == "logical");
+    for child in &mut node.children {
+        factor(child, own.as_deref(), applied);
+    }
+    let is_chain_root = flipped(own.as_deref()).is_some() && parent_operator != own.as_deref();
+    let negated = if is_chain_root { factored(node) } else { None };
+    if let Some(negated) = negated {
+        applied.push(Applied {
+            rewrite: "negation-factoring",
+            range: node.range,
+        });
+        *node = negated;
     }
 }
 
-pub fn factor_negations(root: &Term, applied: &mut Vec<Applied>) -> Term {
-    factor(root, None, applied)
+pub fn factor_negations(root: &mut Term, applied: &mut Vec<Applied>) {
+    factor(root, None, applied);
 }

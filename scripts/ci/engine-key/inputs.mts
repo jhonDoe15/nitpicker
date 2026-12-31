@@ -5,7 +5,7 @@ import { fieldAt, requiredText } from '../../json/fields.mts';
 
 export function engineInputPatterns(root: string): string[] {
   const action: unknown = parse(
-    readFileSync(path.join(root, '.github/actions/engine/action.yml'), 'utf8'),
+    readFileSync(path.join(root, '.github/actions/engine/key/action.yml'), 'utf8'),
   );
   const expression = requiredText(
     fieldAt(action, 'runs', 'steps', 0, 'env', 'SOURCES'),

@@ -2,19 +2,22 @@
 //! (`typescript/get-imports-and-exports.ts`) with the export, import and member visitors of `typescript/visitors/`.
 //! The file's exports with their position, type and JSDoc tags, the exports that alias another (`duplicates`), and
 //! what it imports from each project file in knip's import maps. A construct whose handling is not ported here, such as
-//! CommonJS exports or a custom element, hands the workspace back to knip.
+//! a custom element, hands the workspace back to knip.
 mod calls;
+mod comments;
+mod commonjs;
 mod declarators;
 mod members;
 mod namespaces;
 mod scopes;
 
-use super::imports::{Named, Names, Package, Phase, Site, identifier_of};
+use super::imports::{Named, Package, Phase, Site, identifier_of};
 use super::refs::{Finder, Pending, RefCollector};
 use crate::typescript::knip::resolve::{Found, Resolver};
-use crate::typescript::knip::unused_files::calls_of_files::{is_call_of_file, is_new_of_file};
-use crate::typescript::resolve::{is_builtin, with_named_parsed};
+use crate::typescript::knip::unused_files::calls_of_files::is_glob_import;
+use crate::typescript::resolve::{is_builtin, recorded, with_named_parsed};
 use calls::Callers;
+pub(in crate::typescript::knip) use comments::named_in_comments;
 use declarators::spread_names;
 use members::Last;
 use namespaces::{is_module, is_plain};
@@ -156,13 +159,15 @@ pub(in crate::typescript::knip) struct Facts {
     pub exports: Vec<Export>,
     pub duplicates: Vec<Vec<Spot>>,
     pub internal: BTreeMap<PathBuf, Maps>,
+    /// The files of `internal` in the order knip adds them, which is the order it reads them in.
+    pub order: Vec<(Phase, PathBuf)>,
     pub packages: Vec<Package>,
-    /// The files that `child_process` calls name (`imports.entryFiles`) and the scripts they run (`scripts`).
+    /// The files that calls name (`imports.entryFiles`) and the scripts they run (`scripts`).
     pub entries: Vec<PathBuf>,
     pub scripts: Vec<String>,
     /// What the import list does not cover, so the dependency checks go back to knip.
     pub unclassified: Vec<String>,
-    pub names: Names,
+    pub named: Vec<Named>,
 }
 
 impl Facts {
@@ -273,13 +278,21 @@ struct Local {
     dynamic: bool,
 }
 
-/// How a project file is read: whether its exports count (`skipExportsAnalysis`) and whether the knex plugin reads
-/// its calls.
-#[derive(Clone, Copy)]
+/// How a project file is read: whether its exports count (`skipExportsAnalysis`), whether the knex plugin reads its
+/// calls and whether the plugin of a bundler reads its glob imports.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(in crate::typescript::knip) struct Reading {
     pub skip_exports: bool,
     pub knex: bool,
+    pub globs: bool,
 }
+
+/// A file without a tree has no exports and no calls, only the modules that its record names.
+const NAMES_ONLY: Reading = Reading {
+    skip_exports: true,
+    knex: false,
+    globs: false,
+};
 
 /// The local declarations knip follows from a call (`localDeclarations`), by kind and span.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -302,29 +315,21 @@ enum How {
 pub(in crate::typescript::knip) fn facts(file: &Path, options: Reading, modules: &Resolver) -> Result<Facts, String> {
     let path = file.to_string_lossy();
     let text = crate::engine::encoding::read_typescript(file).map_err(|_| format!("unread {path}"))?;
-    if text.contains("customElement") || text.contains("CustomElementRegistry") {
-        return Err(format!("custom elements in {path}"));
-    }
     let answer = with_named_parsed(&path, &text, |parsed| {
-        if comments_import(parsed.program, parsed.text) {
-            return Err(format!("import type in a comment in {path}"));
+        let read = |program: &Program, options: Reading| {
+            let mut collector = Collector::new(file, parsed.text, modules, options, program);
+            collector.static_imports(program);
+            collector.visit_program(program);
+            collector.follow_calls(program);
+            collector.comments(parsed.program);
+            collector.finish()
+        };
+        match recorded(parsed) {
+            Some(recorded) => with_named_parsed(&path, &recorded.statements, |kept| read(kept.program, NAMES_ONLY)),
+            None => Some(read(parsed.program, options)),
         }
-        let mut collector = Collector::new(file, parsed.text, modules, options, parsed.program);
-        collector.static_imports(parsed.program);
-        collector.visit_program(parsed.program);
-        collector.follow_calls(parsed.program);
-        collector.finish()
     });
-    answer.unwrap_or_else(|| Err(format!("not parsed {path}")))
-}
-
-/// Whether a block comment holds an `import()` type, which `extractImportsFromComments` reads.
-pub(in crate::typescript::knip) fn comments_import(program: &Program, text: &str) -> bool {
-    let mut blocks = program.comments.iter().filter(|comment| comment.is_block());
-    blocks.any(|comment| {
-        text.get(comment.span.start as usize..comment.span.end as usize)
-            .is_some_and(|comment| comment.contains("import("))
-    })
+    answer.flatten().unwrap_or_else(|| Err(format!("not parsed {path}")))
 }
 
 struct Collector<'s> {
@@ -351,6 +356,7 @@ struct Collector<'s> {
     handled_imports: HashSet<u32>,
     is_module: Option<bool>,
     knex: bool,
+    globs: bool,
     callers: Callers,
     scopes: Scopes,
     spaces: Vec<Span>,
@@ -397,6 +403,7 @@ impl<'s> Collector<'s> {
             handled_imports: HashSet::new(),
             is_module: is_module(program, text),
             knex: options.knex,
+            globs: options.globs,
             callers: Callers::default(),
             scopes: Scopes::default(),
             spaces: Vec::new(),
@@ -422,7 +429,7 @@ impl<'s> Collector<'s> {
         let spot = self.lines.spot(self.text, "", site.at);
         let type_only = self.dts || site.type_only;
         let (pos, line, col, phase) = (spot.pos, spot.line, spot.col, site.phase);
-        self.facts.names.named.push(Named {
+        self.facts.named.push(Named {
             specifier: specifier.to_string(),
             pos,
             line,
@@ -478,6 +485,7 @@ impl<'s> Collector<'s> {
             _ => SIDE_EFFECTS,
         });
         let file = self.file;
+        self.facts.order.push((site.phase, target.clone()));
         let maps = self.facts.internal.entry(target).or_default();
         let star = identifier == STAR;
         if how == How::ReExport {
@@ -550,6 +558,7 @@ impl<'s> Collector<'s> {
         let Some(specifier) = import.source.value.as_str() else {
             return self.unsure("a module name");
         };
+        self.callers.module(specifier);
         let specifiers = import.specifiers.as_ref().filter(|list| !list.is_empty());
         let Some(specifiers) = specifiers else {
             let site = Site::new(import.source.span.start, false, Phase::Import);
@@ -1035,12 +1044,9 @@ impl<'s> Collector<'s> {
             item.referenced_in = self.referenced_in.get(&item.spot.name).cloned().unwrap_or_default();
             item.refs_in_file = self.bare.contains(&item.spot.name);
         }
-        if !self.facts.scripts.is_empty() {
-            self.facts.unclassified.push("a script of a call".to_string());
-            self.facts.names.gaps.push("a script of a call");
-        }
+        self.facts.order.sort_by_key(|(phase, _)| *phase);
         self.facts.packages.sort_by_key(|item| item.phase);
-        self.facts.names.named.sort_by_key(|item| item.phase);
+        self.facts.named.sort_by_key(|item| item.phase);
         self.facts.duplicates = self.aliased.into_iter().map(|(_, spots)| spots).collect();
         Ok(self.facts)
     }
@@ -1211,16 +1217,19 @@ impl<'a> Visit<'a> for Collector<'_> {
         {
             self.bare.insert(name.name.to_string());
         }
-        if self.js && is_commonjs_export(&it.expression) {
-            self.unsure("CommonJS exports");
+        if self.js {
+            self.commonjs_export(&it.expression);
         }
         walk::walk_expression_statement(self, it);
     }
 
     fn visit_call_expression(&mut self, it: &oxc_ast::ast::CallExpression<'a>) {
         self.call(it);
-        if is_call_of_file(it) {
-            self.unsure("a call that names a file");
+        if self.globs && is_glob_import(it) {
+            self.unsure("import glob");
+        }
+        if registers_element(it, self.text) {
+            self.unsure("custom elements");
         }
         if self.knex {
             self.knex_call(it);
@@ -1229,9 +1238,7 @@ impl<'a> Visit<'a> for Collector<'_> {
     }
 
     fn visit_new_expression(&mut self, it: &NewExpression<'a>) {
-        if is_new_of_file(it, self.text) {
-            self.unsure("a new expression that names a file");
-        }
+        self.new_call(it);
         walk::walk_new_expression(self, it);
     }
 
@@ -1374,6 +1381,13 @@ impl Collector<'_> {
     }
 }
 
+/// Whether a call may be `getRegisteredCustomElement`: `define(name, Element)` in a file that names the registry.
+fn registers_element(call: &oxc_ast::ast::CallExpression, text: &str) -> bool {
+    let is_define =
+        matches!(&call.callee, Expression::StaticMemberExpression(member) if member.property.name == "define");
+    is_define && call.arguments.len() > 1 && (text.contains("customElement") || text.contains("CustomElementRegistry"))
+}
+
 fn bound(pattern: &BindingPattern) -> Option<(String, u32)> {
     match pattern {
         BindingPattern::BindingIdentifier(id) => Some((id.name.to_string(), id.span.start)),
@@ -1425,19 +1439,4 @@ fn has_return_type(expression: &Expression) -> bool {
         Expression::FunctionExpression(function) => function.return_type.is_some(),
         _ => false,
     }
-}
-
-/// The assignments `handleExpressionStatement` reads as CommonJS exports in a JavaScript file.
-fn is_commonjs_export(expression: &Expression) -> bool {
-    let Expression::AssignmentExpression(assignment) = expression else {
-        return false;
-    };
-    let Some(member) = assignment.left.as_member_expression() else {
-        return false;
-    };
-    let mut object = member.object();
-    while let Some(inner) = object.as_member_expression() {
-        object = inner.object();
-    }
-    matches!(object, Expression::Identifier(root) if root.name == "exports" || root.name == "module")
 }

@@ -1,17 +1,6 @@
-import type { EngineRule, FactProject } from '../typed/rule-facts.mts';
-import { fileLibraries } from '../library-facts/project-libraries-fact.mts';
+import type { EngineRule } from '../typed/rule-facts.mts';
 
-const EFFECT = 'effect';
-
-function effectFacts(
-  filename: string,
-  _options: readonly unknown[],
-  project: FactProject,
-): Record<string, string> {
-  return { effect: String(fileLibraries(filename, project)?.validation.includes(EFFECT) === true) };
-}
-
-const EFFECT_RULE: EngineRule = { facts: effectFacts };
+const EFFECT_RULE: EngineRule = { asks: true };
 
 export const IDIOM_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['effect-no-manual-error-tag', EFFECT_RULE],

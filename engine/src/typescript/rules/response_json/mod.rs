@@ -156,21 +156,17 @@ fn in_scope_header(call: Node) -> bool {
 
 /// `import a = r.b;`: ESLint counts the root of the entity name as a read of `r`.
 fn read_by_import_equals(scopes: &Scopes, view_node: Node, variable: oxc_semantic::SymbolId, before: u32) -> bool {
-    view_node
-        .view
-        .nodes()
-        .filter(|node| node.is("TSImportEqualsDeclaration"))
-        .any(|declaration| {
-            let mut root = declaration.node("moduleReference");
-            while let Some(qualified) = root.filter(|root| root.is("TSQualifiedName")) {
-                root = qualified.node("left");
-            }
-            root.filter(|root| root.is("Identifier") && root.start() < before)
-                .is_some_and(|root| {
-                    root.name()
-                        .is_some_and(|name| scopes.variable_by_name(&name, root.start()) == Some(variable))
-                })
-        })
+    view_node.view.of_kind("TSImportEqualsDeclaration").any(|declaration| {
+        let mut root = declaration.node("moduleReference");
+        while let Some(qualified) = root.filter(|root| root.is("TSQualifiedName")) {
+            root = qualified.node("left");
+        }
+        root.filter(|root| root.is("Identifier") && root.start() < before)
+            .is_some_and(|root| {
+                root.name()
+                    .is_some_and(|name| scopes.variable_by_name(&name, root.start()) == Some(variable))
+            })
+    })
 }
 
 fn unchecked(scopes: &Scopes, node: Node, target: Node) -> bool {
@@ -198,7 +194,7 @@ fn unchecked(scopes: &Scopes, node: Node, target: Node) -> bool {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some(target) = json_read(node) else { continue };
         if is_caught(node) || is_in_try_with_catch(node) {
             continue;

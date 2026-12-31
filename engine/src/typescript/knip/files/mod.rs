@@ -10,19 +10,51 @@ mod tests;
 
 use gitignore::{GLOBAL_IGNORES, Gitignores};
 use paths::{join, relative};
+use rustc_hash::FxHashMap;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+thread_local! {
+    /// The workspaces read so far: a report reads its gitignore files for the plugins and for its own globs.
+    static KNOWN: RefCell<HashMap<String, Option<Rc<Globber>>>> = RefCell::default();
+}
 
 pub struct Globber {
     cwd: String,
     gitignores: Gitignores,
+    /// Every glob of a report asks about the same files again.
+    ignored: RefCell<FxHashMap<String, bool>>,
+}
+
+/// knip's `_syncGlob`: `patterns`, a negated one leaving out what it matches, without names that start with a dot and
+/// whatever the gitignore files say.
+pub fn sync_glob(cwd: &str, patterns: &[String]) -> Option<Vec<String>> {
+    crawl::glob(cwd, patterns, &[], false)
+}
+
+/// Forgets the folders read so far.
+#[cfg(test)]
+pub fn forget() {
+    KNOWN.take();
+    crawl::forget();
 }
 
 impl Globber {
     /// For the workspace `cwd`, an absolute real path; `None` when its gitignore files cannot be read exactly.
-    pub fn new(cwd: &str) -> Option<Globber> {
-        Some(Globber {
-            cwd: cwd.to_string(),
-            gitignores: Gitignores::read(cwd)?,
-        })
+    pub fn of(cwd: &str) -> Option<Rc<Globber>> {
+        if let Some(known) = KNOWN.with_borrow(|known| known.get(cwd).cloned()) {
+            return known;
+        }
+        let globber = Gitignores::read(cwd).map(|gitignores| {
+            Rc::new(Globber {
+                cwd: cwd.to_string(),
+                gitignores,
+                ignored: RefCell::default(),
+            })
+        });
+        KNOWN.with_borrow_mut(|known| known.insert(cwd.to_string(), globber.clone()));
+        globber
     }
 
     /// knip's `_glob({ cwd, dir, patterns, gitignore, label })`: absolute paths, sorted.
@@ -56,7 +88,7 @@ impl Globber {
             GLOBAL_IGNORES.iter().map(ToString::to_string).collect()
         };
         ignore.extend(negated.iter().map(|pattern| pattern[1..].to_string()));
-        let mut paths = crawl::glob(&self.cwd, &positive, &ignore)?;
+        let mut paths = crawl::glob(&self.cwd, &positive, &ignore, true)?;
         if gitignore && self.gitignores.reconciles() {
             let mut kept = Vec::new();
             for path in paths {
@@ -72,6 +104,11 @@ impl Globber {
 
     /// knip's `isGitIgnored` for an absolute path.
     pub fn is_ignored(&self, path: &str) -> Option<bool> {
-        self.gitignores.is_ignored(&self.cwd, path)
+        if let Some(answer) = self.ignored.borrow().get(path) {
+            return Some(*answer);
+        }
+        let answer = self.gitignores.is_ignored(&self.cwd, path)?;
+        self.ignored.borrow_mut().insert(path.to_string(), answer);
+        Some(answer)
     }
 }

@@ -327,7 +327,7 @@ pub fn check(context: &mut Context) {
         path_module: module_bindings(program, PATH_MODULES),
     };
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         if sink_paths(call, &scope.fs)
             .into_iter()
             .any(|argument| scope.is_unsafe_argument(call, argument))

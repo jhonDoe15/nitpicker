@@ -1,6 +1,9 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { normalizeArchitectureViolations } from '../../../../../languages/typescript/adapters/static-checks-runner.mts';
+import {
+  architectureFindings,
+  statedMessage,
+} from '../../../../../languages/typescript/adapters/test-support/graph-check-findings.mts';
 import { runQualityDiff } from '../../../comparison/run-diff.mts';
 import type { DiffReport } from '../../../comparison/results.mts';
 import { fieldAt } from '../../../../../scripts/json/fields.mts';
@@ -18,6 +21,10 @@ import { commit } from '../../../git/test-support/git-repository.mts';
 
 const packageAnalyzers = configuredAnalyzers({});
 const { createRepository } = useStaticCheckFixtures();
+
+function stated(finding: Finding) {
+  return { path: finding.path, identity: finding.identity, message: statedMessage(finding) };
+}
 
 describe('static differential adapters', () => {
   let difference: DiffReport | undefined;
@@ -138,13 +145,11 @@ describe('static differential adapters', () => {
     expect(atPath(report.unchangedFindings, driftPath)).toEqual([]);
   });
   it('canonicalizes equivalent dependency cycle rotations', () => {
-    const first = normalizeArchitectureViolations(
+    const first = architectureFindings(
       architectureReport(['src/main/b.ts', 'src/main/c.ts', 'src/main/a.ts'], 'src/main/b.ts'),
-      'dependency-architecture',
     );
-    const second = normalizeArchitectureViolations(
+    const second = architectureFindings(
       architectureReport(['src/main/a.ts', 'src/main/b.ts', 'src/main/c.ts'], 'src/main/a.ts'),
-      'dependency-architecture',
     );
 
     expect(fieldAt(first, 0, 'identity')).toBe(fieldAt(second, 0, 'identity'));
@@ -154,16 +159,13 @@ describe('static differential adapters', () => {
   it('reports a self-import cycle alongside the other architecture findings', () => {
     const selfImport = architectureReport(['src/main/self.ts'], 'src/main/self.ts');
     const other = architectureReport(['src/main/b.ts', 'src/main/a.ts']);
-    const findings = normalizeArchitectureViolations(
-      {
-        summary: {
-          violations: [...selfImport.summary.violations, ...other.summary.violations],
-        },
+    const findings = architectureFindings({
+      summary: {
+        violations: [...selfImport.summary.violations, ...other.summary.violations],
       },
-      'dependency-architecture',
-    );
+    });
 
-    expect(findings.map(({ path, identity, message }) => ({ path, identity, message }))).toEqual([
+    expect(findings.map(stated)).toEqual([
       {
         path: 'src/main/self.ts',
         identity: 'cycle:src/main/self.ts|occurrence:1',
@@ -181,16 +183,13 @@ describe('static differential adapters', () => {
     ({ cycle }) => {
       const report = architectureReport(['src/main/a.ts', 'src/main/b.ts']);
       const violation = report.summary.violations[0];
-      const findings = normalizeArchitectureViolations(
-        {
-          summary: {
-            violations: [{ ...violation, cycle }, violation],
-          },
+      const findings = architectureFindings({
+        summary: {
+          violations: [{ ...violation, cycle }, violation],
         },
-        'dependency-architecture',
-      );
+      });
 
-      expect(findings.map(({ path, identity, message }) => ({ path, identity, message }))).toEqual([
+      expect(findings.map(stated)).toEqual([
         {
           path: 'src/main/a.ts',
           identity: 'target:src/main/b.ts|occurrence:1',
@@ -206,40 +205,36 @@ describe('static differential adapters', () => {
   );
   it('reports dependencies on modules outside the analyzed snapshot', () => {
     const from = 'src/main/features/greeting/domain/stamp.ts';
-    const findings = normalizeArchitectureViolations(
-      {
-        modules: [
-          { source: from, dependencies: [{ resolved: '../libs/shared/clock.ts' }] },
-          { source: '../libs/shared/clock.ts', dependencies: [{ resolved: 'fs' }] },
+    const findings = architectureFindings({
+      modules: [
+        { source: from, dependencies: [{ resolved: '../libs/shared/clock.ts' }] },
+        { source: '../libs/shared/clock.ts', dependencies: [{ resolved: 'fs' }] },
+      ],
+      summary: {
+        violations: [
+          {
+            type: 'reachability',
+            from,
+            to: 'fs',
+            rule: { name: 'domain-does-not-reach-io-through-shared', severity: 'error' },
+            via: [{ name: '../libs/shared/clock.ts' }, { name: 'fs' }],
+          },
+          {
+            from,
+            to: '../node_modules/pg/lib/index.js',
+            rule: {
+              name: 'domain-does-not-import-network-or-database-clients',
+              severity: 'error',
+            },
+          },
         ],
-        summary: {
-          violations: [
-            {
-              type: 'reachability',
-              from,
-              to: 'fs',
-              rule: { name: 'domain-does-not-reach-io-through-shared', severity: 'error' },
-              via: [{ name: '../libs/shared/clock.ts' }, { name: 'fs' }],
-            },
-            {
-              from,
-              to: '../node_modules/pg/lib/index.js',
-              rule: {
-                name: 'domain-does-not-import-network-or-database-clients',
-                severity: 'error',
-              },
-            },
-          ],
-        },
       },
-      'dependency-architecture',
-    );
-    const cycles = normalizeArchitectureViolations(
+    });
+    const cycles = architectureFindings(
       architectureReport(['../libs/a.ts', 'src/main/b.ts'], 'src/main/b.ts'),
-      'dependency-architecture',
     );
 
-    expect(findings.map(({ message }) => message)).toEqual([
+    expect(findings.map(statedMessage)).toEqual([
       `${from} must not depend on fs through ../libs/shared/clock.ts`,
       `${from} must not depend on ../node_modules/pg/lib/index.js`,
     ]);

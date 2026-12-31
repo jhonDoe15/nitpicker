@@ -1,4 +1,4 @@
-//! `models.mts`: the reads and writes of the model and repository ORMs (Prisma, TypeORM and MikroORM
+//! The reads and writes of the model and repository ORMs (Prisma, TypeORM and MikroORM
 //! repositories and managers, Sequelize models) and the table each names.
 use super::builders::{is_client_name, step_in};
 use super::table_names::table_key;

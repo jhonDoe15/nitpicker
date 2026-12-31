@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { messageOf, textOf } from '../../values/readers.mts';
 import { groupBy } from './graph/fact-graph.mts';
+import { textOfDefinition } from './graph/reuse-modules.mts';
 import type { BaselineFile, BaselineSource, FactDefinition } from './typed/fact-types.mts';
 
 function movePair(entry: unknown): [string, string] {
@@ -52,7 +53,7 @@ export function baselineFromFacts(
   const byFile = groupBy(
     (baseFacts.definitions ?? []).map((definition) => ({
       ...definition,
-      text: definition.text ?? definition.tokens.join(' '),
+      text: textOfDefinition(definition),
     })),
     ({ file }) => file,
   );

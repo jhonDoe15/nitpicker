@@ -1,17 +1,14 @@
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { defaultResolvedLayout } from '../../layout.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { i18nRuleNames, i18nRules } from './i18n-rules.mts';
 import { ruleNamed } from '../typed/rule-views.mts';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { i18nPlugin } from './i18n-plugin.mts';
-import { i18nScopeConfigFor } from './i18n-scope.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
 
-const config = [
-  { languageOptions: { parser: tseslint.parser } },
-  ...(await i18nScopeConfigFor(defaultResolvedLayout)),
-];
+const config = await policyPart(['i18n'], {
+  manifest: { dependencies: { 'react-intl': '7.0.0' } },
+});
 const filename = 'src/main/ui/panel.tsx';
 const lint = (code: string) => lintFixture({ config, filename, code });
 const ruleIds = (code: string) => lint(code).map(({ ruleId }) => ruleId);

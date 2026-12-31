@@ -177,7 +177,7 @@ describe('translatePlan', () => {
         groups: [
           { files: ['a.ts'], rules: { 'no-debugger': [2] }, settings: {} },
           { files: ['b.ts'], rules: { 'no-debugger': [2] }, settings },
-          { files: ['c.ts'], rules: { 'no-console': [2] }, settings: {} },
+          { files: ['c.ts'], rules: { 'no-debugger': [2] }, settings: {} },
         ],
         typedPluginRules: [],
         noInlineConfig: [],
@@ -193,6 +193,26 @@ describe('translatePlan', () => {
         [settings, ['b.ts']],
       ],
     );
+  });
+
+  it('keeps files that need no plugin out of the config that loads the plugins', () => {
+    const translated = translatePlan(
+      {
+        ...plan,
+        groups: [
+          { files: ['a.ts'], rules: { 'no-debugger': [2] } },
+          { files: ['b.ts'], rules: { 'no-debugger': [2], 'nitpicker/no-comments': [2] } },
+          { files: ['c.ts'], rules: { 'no-debugger': [2] } },
+          { files: ['d.ts'], rules: { 'nitpicker/no-comments': [2] }, settings: {} },
+        ],
+      },
+      { nativeRules, bridgedRules: new Set() },
+    );
+
+    expect(translated.partitions.map(({ files }) => files)).toEqual([
+      ['a.ts', 'c.ts'],
+      ['b.ts', 'd.ts'],
+    ]);
   });
 
   it('leaves type-aware plugin rules oxlint cannot run to ESLint', () => {
@@ -270,6 +290,29 @@ describe('eslintShapedResults', () => {
 
   afterAll(() => {
     rmSync(stage, { recursive: true, force: true });
+  });
+
+  it("keeps the plain unused-private rule to `#` members, as ESLint's own rule does", () => {
+    const source = 'class A {\n  #kept = 1;\n  private dropped = 2;\n}\n';
+    writeFileSync(path.join(stage, 'members.ts'), source);
+    const diagnostics = ['#kept', 'dropped'].map((name) => ({
+      filename: 'members.ts',
+      code: 'eslint(no-unused-private-class-members)',
+      message: `'${name}' is defined but never used.`,
+      labels: [{ span: { offset: source.indexOf(name), length: name.length } }],
+    }));
+    const naming = {
+      ruleNames: new Map([
+        ['eslint/no-unused-private-class-members', 'no-unused-private-class-members'],
+      ]),
+      messageIdOf: () => undefined,
+      ruleMessages: {},
+      neutralized: new Map(),
+    };
+
+    const results = eslintShapedResults(stage, diagnostics, { naming, listed: ['members.ts'] });
+
+    expect(firstOf(results).messages.map(({ line }) => line)).toEqual([2]);
   });
 
   function shaped(diagnostic: { code: string; message: string; help?: string }) {

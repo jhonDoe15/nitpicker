@@ -152,7 +152,7 @@ fn has_defined_key<'a>(facts: Facts<'a>, node: Node<'a>) -> bool {
             || values_of(facts, target).into_iter().any(|value| is_one(value, node))
             || values_of(facts, node).into_iter().any(|value| is_one(value, target))
     };
-    node.view.nodes().filter(|call| call.is("CallExpression")).any(|call| {
+    node.view.of_kind("CallExpression").any(|call| {
         let defines = call
             .node("callee")
             .and_then(|callee| callee.node("property"))

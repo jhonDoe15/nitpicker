@@ -38,10 +38,7 @@ export function knownSelectors(options: readonly unknown[]): boolean {
   return options.every((option) => selectorKind(option) !== undefined);
 }
 
-export function syntaxBanFacts(
-  _filename: string,
-  options: readonly unknown[],
-): Record<string, string> {
+export function syntaxBanFacts(options: readonly unknown[]): Record<string, string> {
   const bans = new Map(
     options.map((option) => [selectorKind(option), String(fieldOf(option, 'message'))]),
   );

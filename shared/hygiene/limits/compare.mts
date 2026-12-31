@@ -23,6 +23,11 @@ function idsOf(fact: Fact): string[] {
   return fact.entities.flatMap((entity) => fact.fields.map((field) => `${entity}#${field}`));
 }
 
+/** Whether any finding can come from the group: each one is about a column width or a value of the specification. */
+export function isComparable(group: readonly Fact[]): boolean {
+  return group.some((fact) => isColumnFact(fact) || fact.kind === 'spec');
+}
+
 export function groupFacts(facts: readonly Fact[]): Fact[][] {
   const groupOf = new Map<string, Merged>();
   for (const [order, fact] of facts.entries()) {

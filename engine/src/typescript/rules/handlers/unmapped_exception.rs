@@ -6,7 +6,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::contracts::infrastructure::interpolate;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes;
-use crate::typescript::rules::program_index::nodes::breadth_first;
+use crate::typescript::rules::program_index::nodes::breadth_first_of;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::server::Symbol;
@@ -203,11 +203,10 @@ fn has_opaque_base(chain: &[At]) -> bool {
 
 fn instance_checks(types: &mut Types, filter: &At) -> Vec<At> {
     let mut classes = Vec::new();
-    for node in breadth_first(filter) {
-        let checks = node.is(k::BINARY_EXPRESSION)
-            && node
-                .child("operatorToken")
-                .is_some_and(|operator| operator.is(k::INSTANCE_OF_KEYWORD));
+    for node in breadth_first_of(filter, &[k::BINARY_EXPRESSION]) {
+        let checks = node
+            .child("operatorToken")
+            .is_some_and(|operator| operator.is(k::INSTANCE_OF_KEYWORD));
         if checks {
             classes.extend(class_declaration_of(types, node.child("right").as_ref()));
         }
@@ -319,7 +318,7 @@ fn global_filters(types: &mut Types) -> Vec<At> {
             path: Rc::from(file.as_str()),
             index: ROOT,
         };
-        for node in breadth_first(&root) {
+        for node in breadth_first_of(&root, &[k::CALL_EXPRESSION, k::OBJECT_LITERAL_EXPRESSION]) {
             found.extend(registered_filters(types, &node));
         }
     }

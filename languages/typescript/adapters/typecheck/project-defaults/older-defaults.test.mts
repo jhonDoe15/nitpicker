@@ -49,6 +49,9 @@ beforeAll(() => {
     'older/pinned.json',
     '{"extends":"./tsconfig.json","compilerOptions":{"types":[]},"include":["src"]}',
   );
+  project('failing', '5.0.4');
+  write('failing/src/type.ts', "export const count: number = 'none';\n");
+  write('failing/scoped.json', '{"extends":"./tsconfig.json","files":["src/read.ts"]}');
   write('older/scoped.json', '{"extends":"./tsconfig.json","files":["src/read.ts"]}');
 });
 
@@ -89,10 +92,12 @@ describe('the defaults of a project below TypeScript 6', () => {
   });
 
   it('loads every @types package, in the scoped program too, and restores the config', async () => {
-    const { codes, files } = await check('older', 'tsconfig.json', 'scoped.json');
-    expect(codes).toEqual([]);
+    expect((await check('older', 'tsconfig.json', 'scoped.json')).codes).toEqual([]);
+    const { codes, files } = await check('failing', 'tsconfig.json', 'scoped.json');
+    expect(codes).toEqual([2322]);
     expect(files?.scoped.some((file) => file.endsWith('@types/ambient/index.d.ts'))).toBe(true);
     expect(readFileSync(path.join(root, 'older/tsconfig.json'), 'utf8')).toBe(CONFIG);
+    expect(readFileSync(path.join(root, 'failing/tsconfig.json'), 'utf8')).toBe(CONFIG);
   });
 
   it('keeps the TypeScript 6 default from TypeScript 6 on', async () => {

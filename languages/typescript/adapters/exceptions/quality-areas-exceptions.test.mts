@@ -9,7 +9,6 @@ import { applyFindingExceptions } from '../../../../shared/exceptions/finding-ex
 import type { Finding } from '../static-checks/shared.mts';
 import { parseArguments } from '../quality-areas/arguments.mts';
 import { normalizeCoverage, normalizeCrap } from '../quality-areas/reporting/tests.mts';
-import { normalizeStructure } from '../quality-areas/reporting/repository.mts';
 import { runQualityAreaReport } from '../quality-areas-runner.mts';
 
 const roots: string[] = [];
@@ -338,19 +337,6 @@ describe('exceptions for CRAP and coverage findings in the TypeScript analyzers'
       ).map(({ message }) => message),
     ).toEqual([
       'Branch coverage is 50.00%; minimum is 95%. Add a test for each outcome it misses. To accept the file, add it to "exclude" in nitpicker.config.json.',
-    ]);
-  });
-
-  it('names the route in the normalized structure findings', () => {
-    expect(
-      failures(
-        normalizeStructure(
-          { functions: [{ source: 'src/a.ts', function: 'f', parameters: 4, sourceHash: 'h' }] },
-          'structure',
-        ),
-      ).map(({ message }) => message),
-    ).toEqual([
-      'f has 4 parameters; limit is 3. If this is intended, add {"rule":"function-parameters-limit","paths":["src/a.ts"],"function":"f","reason":"..."} to "exceptions" in nitpicker.config.json.',
     ]);
   });
 });

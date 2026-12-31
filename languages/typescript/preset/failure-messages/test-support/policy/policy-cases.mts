@@ -1,41 +1,39 @@
 import type { FailureMessageCase } from '../typed/case-types.mts';
-import {
-  productionLayoutConfigFor,
-  productionPolicyConfigFor,
-} from '../../../eslint-config/policy/production-policy.mts';
-import { strictSyntaxConfigFor } from '../../../eslint-config/strict.mts';
-import { defaultResolvedLayout } from '../../../layout.mts';
+import { policyPart } from '../../../test-support/policy-part.mts';
 
-const config = [
-  ...productionPolicyConfigFor(defaultResolvedLayout),
-  ...productionLayoutConfigFor(defaultResolvedLayout),
-  ...strictSyntaxConfigFor(defaultResolvedLayout),
-];
+const NEST_MODULE = '@nestjs/common';
 
-const databaseConfig = [
-  ...productionPolicyConfigFor(defaultResolvedLayout, {
-    databaseWrites: { orms: ['typeorm'], opensTransactions: true },
-  }),
-  ...productionLayoutConfigFor(defaultResolvedLayout),
-];
+const PARTS = ['production-policy', 'layout'];
 
-const routeAuthConfig = [
-  ...productionPolicyConfigFor(defaultResolvedLayout, {
-    routeAuth: { entries: ['nest__Authenticated__permission'] },
-  }),
-  ...productionLayoutConfigFor(defaultResolvedLayout),
-];
+async function syntaxPolicy() {
+  return policyPart([...PARTS, 'syntax']);
+}
 
-const softDeleteConfig = [
-  ...productionPolicyConfigFor(defaultResolvedLayout, {
-    softDeleteFilters: { orms: ['kysely'], filters: ['asset__helper__withDefaultVisibility'] },
-  }),
-  ...productionLayoutConfigFor(defaultResolvedLayout),
-];
+async function databasePolicy() {
+  return policyPart(PARTS, {
+    manifest: { dependencies: { typeorm: '0.3.0' } },
+    policy: { conventions: { 'typescript.transactions': 'used' } },
+  });
+}
+
+async function routeAuthPolicy() {
+  return policyPart(PARTS, {
+    policy: { conventions: { 'typescript.routeAuth': ['nest__Authenticated__permission'] } },
+  });
+}
+
+async function softDeletePolicy() {
+  return policyPart(PARTS, {
+    manifest: { dependencies: { kysely: '0.28.0' } },
+    policy: {
+      conventions: { 'typescript.softDeleteFilters': ['asset__helper__withDefaultVisibility'] },
+    },
+  });
+}
 
 function casesIn(filename: string) {
   return function policyCase(name: string, banned: string, allowed: string): FailureMessageCase {
-    return { name: `policy: ${name}`, config, filename, banned, allowed };
+    return { name: `policy: ${name}`, config: syntaxPolicy, filename, banned, allowed };
   };
 }
 
@@ -126,7 +124,7 @@ export const policyFailureMessageCases: FailureMessageCase[] = [
       'export class Store { async run(o) { await this.orderRepository.save(o); await this.itemRepository.save(o); } }',
       'one transaction',
     ),
-    config: databaseConfig,
+    config: databasePolicy,
   },
   {
     ...adapterCase(
@@ -134,7 +132,7 @@ export const policyFailureMessageCases: FailureMessageCase[] = [
       'export class Store { async run(o) { await this.dataSource.transaction(async (manager) => { await this.roleRepository.save(o); }); } }',
       'callback parameter',
     ),
-    config: databaseConfig,
+    config: databasePolicy,
   },
   {
     ...adapterCase(
@@ -142,15 +140,15 @@ export const policyFailureMessageCases: FailureMessageCase[] = [
       "export function reads(db) { return db.selectFrom('asset').selectAll().execute(); }",
       'withDefaultVisibility',
     ),
-    config: softDeleteConfig,
+    config: softDeletePolicy,
   },
   {
     ...adapterCase(
       'a route without the project auth decorator names it',
-      "import { Controller, Get } from '@nestjs/common'; @Controller('orders') export class Orders { @Get() list() { return []; } }",
+      `import { Controller, Get } from '${NEST_MODULE}'; @Controller('orders') export class Orders { @Get() list() { return []; } }`,
       '@Authenticated({ permission })',
     ),
-    config: routeAuthConfig,
+    config: routeAuthPolicy,
   },
   adapterCase(
     'resolver map query names the DataLoader',

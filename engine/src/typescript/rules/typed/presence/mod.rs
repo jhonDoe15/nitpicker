@@ -6,7 +6,7 @@ use crate::typescript::types::tables::{object_flags, type_flags};
 use serde::Deserialize;
 use serde_json::json;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 struct IndexEntry {
     #[serde(rename = "keyType")]
     key_type: Type,
@@ -26,7 +26,7 @@ impl Types {
     }
 
     fn index_type(&mut self, kind: &Type, key: u32) -> Option<Type> {
-        let found: Option<Vec<IndexEntry>> = self.about("getIndexInfosOfType", kind.id, json!({ "type": kind.id }));
+        let found: Option<Vec<IndexEntry>> = self.about("getIndexInfosOfType", kind.id, || json!({ "type": kind.id }));
         found
             .unwrap_or_default()
             .into_iter()
@@ -40,13 +40,13 @@ impl Types {
     }
 
     pub fn type_arguments(&mut self, kind: &Type) -> Vec<Type> {
-        let found: Option<Vec<Type>> = self.about("getTypeArguments", kind.id, json!({ "type": kind.id }));
+        let found: Option<Vec<Type>> = self.about("getTypeArguments", kind.id, || json!({ "type": kind.id }));
         found.unwrap_or_default()
     }
 
     /// The value types of every index signature of a type, in the compiler's order.
     pub fn index_value_types(&mut self, kind: &Type) -> Vec<Type> {
-        let found: Option<Vec<IndexEntry>> = self.about("getIndexInfosOfType", kind.id, json!({ "type": kind.id }));
+        let found: Option<Vec<IndexEntry>> = self.about("getIndexInfosOfType", kind.id, || json!({ "type": kind.id }));
         found
             .unwrap_or_default()
             .into_iter()

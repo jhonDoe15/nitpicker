@@ -5,9 +5,16 @@ use crate::engine::{Language, Options, guard};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// A file's outline for the project pass, or `None` when it cannot be read, parsed or walked.
-pub fn outline_of(path: &PathBuf, language: &dyn Language, options: &Options) -> Option<SourceFile> {
-    outlined(path, || project_outline(walkable(path, language, options)?, language))
+/// A file's outline for the project pass, or `None` when it cannot be read, parsed or walked. The caller reads the
+/// file itself, so that one it holds parsed is not parsed again.
+pub fn outline_from(
+    path: &Path,
+    read: impl FnOnce() -> Option<SourceFile>,
+    language: &dyn Language,
+) -> Option<SourceFile> {
+    outlined(path, || {
+        project_outline(read().filter(|file| guard::within_limit(&file.tree))?, language)
+    })
 }
 
 /// A file's outline with the file it was made from, for a caller that keeps the parsed file.

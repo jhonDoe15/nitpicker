@@ -3,7 +3,7 @@ use crate::typescript::rules::decided::facts::Fact;
 use crate::typescript::rules::decided::scan::{Scan, inside, outside_functions, pattern_names};
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
-use std::collections::HashSet;
+use rustc_hash::FxHashSet as HashSet;
 
 fn jump(node: Node) -> Option<&'static str> {
     match node.kind() {

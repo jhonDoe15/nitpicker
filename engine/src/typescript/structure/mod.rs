@@ -1,10 +1,15 @@
 //! The structure checks of the TypeScript preset: the same facts the Node analyzer hands to the shared rules.
 mod callbacks;
+pub mod check;
+pub mod families;
+pub mod limits;
 pub mod literals;
 pub mod metrics;
 pub mod names;
+pub mod project;
 pub mod reuse;
 pub mod shape;
+mod typed;
 
 use super::tree::Tree;
 use super::{ParsedFile, with_parsed};
@@ -73,14 +78,18 @@ pub fn analyze_source(file: &ParsedFile, display: &str) -> Result<SourceAnalysis
     if literals::has_sloppy_literal(file.text, &tree, display) {
         return Err("a literal the TypeScript compiler refuses outside a script".to_string());
     }
-    let shape = shape::Shape { file, tree: &tree };
-    let names = names::function_names(&shape);
-    let (functions, classes) = metrics::entries(&shape, &names, display);
-    Ok(SourceAnalysis {
-        lines: file.lines.count(),
+    Ok(analyzed(&shape::Shape { file, tree: &tree }, display))
+}
+
+/// The figures of the functions and classes of a file.
+pub fn analyzed(shape: &shape::Shape, display: &str) -> SourceAnalysis {
+    let names = names::function_names(shape);
+    let (functions, classes) = metrics::entries(shape, &names, display);
+    SourceAnalysis {
+        lines: shape.file.lines.count(),
         functions,
         classes,
-    })
+    }
 }
 
 /// `files` pairs the path to read with the path to report, in the order the report lists them.

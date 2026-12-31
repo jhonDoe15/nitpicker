@@ -19,6 +19,8 @@ import {
 } from './equality/spotbugs-equality-placed.mts';
 import { HASH_COMPARISONS } from './spotbugs-placed.mts';
 import { INJECTIONS } from './taint/spotbugs-taint-placed.mts';
+import { MISUSED_PATTERNS } from './misused/spotbugs-misused-placed.mts';
+import { PRACTICE_PATTERNS } from './practice/spotbugs-practice-placed.mts';
 import { TLS_PATTERNS } from './tls/spotbugs-tls-placed.mts';
 import {
   DIVISION_PATTERNS,
@@ -216,6 +218,8 @@ export const ON_ENGINE: readonly string[] = [
   ...CALENDAR_PATTERNS,
   ...CRYPTO_PATTERNS,
   ...TLS_PATTERNS,
+  ...MISUSED_PATTERNS,
+  ...PRACTICE_PATTERNS,
   ...COOKIE_PATTERNS,
   ...XML_PATTERNS,
   ...UNTRUSTED_INPUT_PATTERNS,

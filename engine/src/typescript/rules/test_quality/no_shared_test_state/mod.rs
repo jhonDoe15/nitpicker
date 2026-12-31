@@ -79,11 +79,11 @@ fn is_top_level_or_suite_level(declaration: Node) -> bool {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut reset = HashSet::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         reset_names(call, &mut reset);
     }
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("VariableDeclaration")) {
+    for node in view.of_kind("VariableDeclaration") {
         if node.text("kind").as_deref() != Some("let") || !is_top_level_or_suite_level(node) {
             continue;
         }

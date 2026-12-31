@@ -1,0 +1,70 @@
+name: optimized-engine
+
+# Builds the engine the way a release does and stores it, so that keep-clean runs on it from the next push
+# that leaves the engine alone. Nothing waits for this build: until it is stored, keep-clean takes the
+# quick one.
+on:
+  push:
+    branches: [integration]
+    paths:
+      - '.github/actions/engine/**'
+      - '.github/actions/optimized-engine/**'
+      - '.github/workflows/optimized-engine.yml'
+      - 'engine/Cargo.toml'
+      - 'engine/Cargo.lock'
+      - 'engine/build.rs'
+      - 'engine/rust-toolchain.toml'
+      - 'engine/src/**'
+      - 'engine/vendor/**'
+      - 'engine/stubs/**'
+      - 'engine/tests/rules/**'
+      - 'languages/java/gradle/*.xml'
+      - 'languages/java/gradle/errorprone/*.json'
+      - 'shared/library-behaviours/**/*.json'
+      - 'shared/exceptions/engine/*.json'
+      - 'shared/report-output/engine/*.json'
+      - 'shared/paths/glob-cases.json'
+      - 'shared/limits/**/*.json'
+      - 'shared/unused-api/*.json'
+      - 'languages/python/rules/environment/roots.py'
+      - 'languages/python/rules/honesty/round_trips/pairs.py'
+      - 'shared/rules/design/fixtures/design-cases.json'
+      - 'shared/rules/facts/fixtures/reuse-cases.json'
+      - 'languages/typescript/preset/layout/test-support/layout-cases.json'
+  workflow_dispatch:
+
+# As in keep-clean.yml, a newer push does not cancel a started build, which would never finish otherwise.
+# GitHub keeps only the newest waiting run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: keys
+        uses: ./.github/actions/engine/key
+      - id: stored
+        uses: actions/cache/restore@v5.1.0
+        with:
+          path: engine/target/release/nitpicker-engine
+          key: ${{ steps.keys.outputs.optimized }}
+          lookup-only: true
+      - if: steps.stored.outputs.cache-hit != 'true'
+        uses: ./.github/actions/optimized-engine
+        with:
+          name: linux-x64
+          target: x86_64-unknown-linux-musl
+      - if: steps.stored.outputs.cache-hit != 'true'
+        run: install -D engine/bin/linux-x64/nitpicker-engine engine/target/release/nitpicker-engine
+      - if: steps.stored.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5.1.0
+        with:
+          path: engine/target/release/nitpicker-engine
+          key: ${{ steps.keys.outputs.optimized }}

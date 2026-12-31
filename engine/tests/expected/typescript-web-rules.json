@@ -7236,7 +7236,13 @@
   41,
   "q comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   1,
-  56
+  56,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/13.ts",
@@ -7245,7 +7251,13 @@
   59,
   "req.query.email comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   1,
-  74
+  74,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/14.ts",
@@ -7263,7 +7275,13 @@
   41,
   "q comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   1,
-  42
+  42,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/15.ts",
@@ -7272,7 +7290,13 @@
   37,
   "q comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   1,
-  57
+  57,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/16.ts",
@@ -7281,7 +7305,13 @@
   39,
   "q comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   1,
-  54
+  54,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/17.ts",
@@ -7299,7 +7329,13 @@
   43,
   "q comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   1,
-  68
+  68,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/18.ts",
@@ -7317,7 +7353,13 @@
   34,
   "q comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   3,
-  55
+  55,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/20.ts",
@@ -7326,7 +7368,13 @@
   34,
   "q comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   3,
-  55
+  55,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7344,7 +7392,13 @@
   9,
   "term comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   10,
-  44
+  44,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7353,7 +7407,13 @@
   24,
   "req.query.title comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   14,
-  39
+  39,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7362,7 +7422,13 @@
   14,
   "req.query.direct comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   15,
-  30
+  30,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7371,7 +7437,13 @@
   17,
   "req.query.tpl comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   16,
-  30
+  30,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7380,7 +7452,13 @@
   31,
   "req.query.a comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   17,
-  42
+  42,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7389,7 +7467,13 @@
   45,
   "req.query.b comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   17,
-  56
+  56,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7398,7 +7482,13 @@
   15,
   "req.query.paren comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   18,
-  30
+  30,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7407,7 +7497,13 @@
   14,
   "req.query.x comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   19,
-  25
+  25,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7416,7 +7512,13 @@
   54,
   "req.body.email comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   21,
-  68
+  68,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7425,7 +7527,13 @@
   11,
   "c.req.query('k') comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   23,
-  27
+  27,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7434,7 +7542,13 @@
   11,
   "req.query['bracket'] comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   24,
-  31
+  31,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7443,7 +7557,13 @@
   11,
   "request.req.query.deep comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   25,
-  33
+  33,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7452,7 +7572,13 @@
   9,
   "trimmed comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   26,
-  31
+  31,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7461,7 +7587,13 @@
   14,
   "String(req.query.s) comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   27,
-  33
+  33,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7470,7 +7602,13 @@
   14,
   "req.query.n comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   29,
-  25
+  25,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7479,7 +7617,13 @@
   9,
   "q comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   3,
-  24
+  24,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7488,7 +7632,13 @@
   20,
   "req.query.m comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   30,
-  31
+  31,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7497,7 +7647,13 @@
   14,
   "req.query.p comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   31,
-  25
+  25,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7506,7 +7662,13 @@
   36,
   "req.query.sq comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   36,
-  48
+  48,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7515,7 +7677,13 @@
   23,
   "req.query.sq2 comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   37,
-  36
+  36,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7524,7 +7692,13 @@
   43,
   "req.query.fd comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   39,
-  55
+  55,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7533,7 +7707,13 @@
   22,
   "req.query.cn comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   40,
-  34
+  34,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7542,7 +7722,13 @@
   25,
   "req.query.tern comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   41,
-  39
+  39,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7551,7 +7737,13 @@
   14,
   "req?.query?.opt comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   42,
-  29
+  29,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7560,7 +7752,13 @@
   15,
   "req.query.optcall comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   43,
-  32
+  32,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7569,7 +7767,13 @@
   14,
   "this.req.query.member comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   44,
-  35
+  35,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7578,7 +7782,13 @@
   21,
   "req.query.assign comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   45,
-  37
+  37,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7587,7 +7797,13 @@
   12,
   "q comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   48,
-  33
+  33,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7596,7 +7812,13 @@
   12,
   "q2 comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   49,
-  46
+  46,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7605,7 +7827,13 @@
   9,
   "name comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   5,
-  40
+  40,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7614,7 +7842,13 @@
   12,
   "b comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   52,
-  32
+  32,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7623,7 +7857,13 @@
   15,
   "ctor comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   56,
-  47
+  47,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7632,7 +7872,13 @@
   12,
   "def comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   57,
-  40
+  40,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7641,7 +7887,13 @@
   11,
   "city comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   7,
-  15
+  15,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7650,7 +7902,13 @@
   17,
   "zip comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   7,
-  28
+  28,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/21.ts",
@@ -7659,7 +7917,13 @@
   30,
   "rest comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   7,
-  37
+  37,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-untrimmed-request-text/22.ts",
@@ -7668,7 +7932,13 @@
   7,
   "q comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field.",
   2,
-  22
+  22,
+  [
+   [
+    "no-global-trimmer",
+    ""
+   ]
+  ]
  ],
  [
   "no-weak-hash/22.ts",

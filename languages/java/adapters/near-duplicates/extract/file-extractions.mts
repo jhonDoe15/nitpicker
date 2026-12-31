@@ -120,8 +120,8 @@ export function javaExtractions(
 ): Collected {
   const strategy = present(STRATEGIES[mode]);
   const units = sources.flatMap(({ rootNode, file }) => javaUnits(rootNode, file));
-  const matches = nearDuplicateMatches(units, { isExcepted: () => false });
-  const { candidates, notes } = strategy.candidatesOf(matches);
+  const near = nearDuplicateMatches(units, { isExcepted: () => false });
+  const { candidates, notes } = strategy.candidatesOf(near.matches);
   const byFile = sourcesByFile(sources);
   const context = {
     strategy,
@@ -158,5 +158,5 @@ export function javaExtractions(
       ),
     ...crossOutcomes(plain, { scan: packageScanner(root), typeSources: context.typeSources }),
   ];
-  return collected(outcomes, notes);
+  return collected(outcomes, [...near.notes, ...notes]);
 }

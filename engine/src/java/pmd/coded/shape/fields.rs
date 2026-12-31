@@ -1,4 +1,4 @@
-//! Final instance fields whose value is the same for every instance.
+//! Rules about fields: final ones with the same value in every instance, and ones below other members.
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::hit;
 
@@ -124,4 +124,31 @@ pub fn final_field_could_be_static(ctx: &Ctx, out: &mut Vec<Hit>) {
             }
         }
     }
+}
+
+pub fn fields_at_start_of_class(ctx: &Ctx, out: &mut Vec<Hit>) {
+    let ignores_anonymous = ctx.property_flag("ignoreAnonymousClassDeclarations", true);
+    let ignores_enums = ctx.property_flag("ignoreEnumDeclarations", true);
+    let ignores_interfaces = ctx.property_flag("ignoreInterfaceDeclarations", false);
+    let may_come_first = |member: u32| match ctx.name(member) {
+        "FieldDeclaration" | "Initializer" | "EnumConstant" | "EmptyDeclaration" => true,
+        "EnumDeclaration" => ignores_enums,
+        _ => ignores_interfaces && ctx.flag(member, "RegularInterface"),
+    };
+    for declaration in ctx.all_of(crate::java::pmd::coded::ctx::TYPE_DECLARATIONS) {
+        let mut members = ctx.members(declaration).iter();
+        members.by_ref().find(|member| !may_come_first(**member));
+        let late = members.filter(|member| ctx.is(**member, "FieldDeclaration"));
+        out.extend(
+            late.filter(|field| !(ignores_anonymous && is_one_anonymous_object(ctx, **field)))
+                .map(|field| hit(*field)),
+        );
+    }
+}
+
+fn is_one_anonymous_object(ctx: &Ctx, field: u32) -> bool {
+    let variables: Vec<u32> = ctx.declared_variables(field).collect();
+    let [only] = variables.as_slice() else { return false };
+    initializer(ctx, *only)
+        .is_some_and(|value| ctx.is(value, "ConstructorCall") && ctx.kid(value, "AnonymousClassDeclaration").is_some())
 }

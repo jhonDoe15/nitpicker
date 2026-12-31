@@ -85,7 +85,7 @@ pub fn no_inconsistent_comparator(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let text = context.file.text;
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(function) = sorted_with(scopes, call) else {
             continue;
         };

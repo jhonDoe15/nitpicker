@@ -249,8 +249,8 @@ pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String>
     for unit in crate::rust::units::units(&file, name) {
         let found = unit.start.and_then(|start| starts.get(&start));
         match found.and_then(|function| declared(&file, *function, unit.name.clone(), &seen)) {
-            Some(declared) => source.units.push((unit, declared)),
-            None => source.others.push(unit),
+            Some(declared) => source.units.push((unit.into(), declared)),
+            None => source.others.push(unit.into()),
         }
     }
     Ok(source)

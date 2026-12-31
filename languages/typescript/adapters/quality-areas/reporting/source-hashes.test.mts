@@ -156,6 +156,18 @@ describe('the source hashes of reports with parts left out', () => {
     expect(report.functions).toEqual([{ source: 'src/a.ts', function: 'f', sourceHash: hash('') }]);
   });
 
+  it('leaves a function that needs no hash as it was', () => {
+    const functions = ['f', 'g'].map((name) => ({ source: 'src/a.ts', function: name, start: 1 }));
+    const report = withFunctionSourceHashes(
+      { functions },
+      root(),
+      (entry) => entry.function === 'g',
+    );
+
+    expect(report.functions?.[0]).toEqual(functions[0]);
+    expect(report.functions?.[1]?.sourceHash).toMatch(/^[0-9a-f]{24}$/u);
+  });
+
   it('describes a file without branches', () => {
     const report = withBranchSourceHashes({ 'src/a.ts': {} }, root());
 

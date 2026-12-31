@@ -101,7 +101,7 @@ pub fn check(context: &mut Context) {
         load_strategy,
     };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         for site in joins.sites(node) {
             if let Some((first, second)) = crossed_collections(&site.joined) {
                 let fixes = join_strategy_fix(context, &joins, &site, node);

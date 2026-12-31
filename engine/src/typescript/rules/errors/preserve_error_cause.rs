@@ -153,7 +153,7 @@ pub fn check(context: &mut Context) {
     let configured = wrappers(context);
     let mut found = Vec::new();
     let mut cache = CaughtRanges::new();
-    for node in view.nodes().filter(|node| node.is("NewExpression")) {
+    for node in view.of_kind("NewExpression") {
         let Some(wrapper) = matching_wrapper(&configured, node) else {
             continue;
         };

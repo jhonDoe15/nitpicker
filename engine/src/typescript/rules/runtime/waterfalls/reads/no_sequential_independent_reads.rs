@@ -111,7 +111,7 @@ pub fn check(context: &mut Context) {
         orms: &options.orms,
     };
     let mut found = Vec::new();
-    for block in view.nodes().filter(|node| node.is("BlockStatement")) {
+    for block in view.of_kind("BlockStatement") {
         if in_loop(block) || opener_callback(block).is_some() {
             continue;
         }

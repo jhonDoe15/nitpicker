@@ -1,34 +1,37 @@
-import type { Allowed, LanguageColumns, RuleEntry, SizeColumns } from './typed/rule-types.mts';
+import LIMITS from '../limits/limits.json' with { type: 'json' };
+import type { LanguageColumns, RuleEntry, SizeColumns } from './typed/rule-types.mts';
 
 const STRUCTURE_TOOL = 'structure';
 
+const { sizes, wordings } = LIMITS;
+
 export const FILE_RULE_IDS = {
-  fileLines: 'file-lines-limit',
-  lineLength: 'line-length-limit',
-  folderFiles: 'folder-files-limit',
+  fileLines: sizes.fileLines.rule,
+  lineLength: sizes.lineLength.rule,
+  folderFiles: sizes.folderFiles.rule,
 };
 
 export const SIZE_RULE_IDS = {
-  folderDepth: 'folder-depth-limit',
-  classMethods: 'class-methods-limit',
-  classFields: 'class-fields-limit',
-  inheritanceDepth: 'inheritance-depth-limit',
+  folderDepth: sizes.folderDepth.rule,
+  classMethods: sizes.classMethods.rule,
+  classFields: sizes.classFields.rule,
+  inheritanceDepth: sizes.inheritanceDepth.rule,
 };
 
 export const FILE_LIMIT_DEFAULTS = {
-  fileLines: 300,
-  testFileLines: 500,
-  lineLength: 120,
-  folderFiles: 6,
+  fileLines: sizes.fileLines.limit,
+  testFileLines: sizes.fileLines.testLimit,
+  lineLength: sizes.lineLength.limit,
+  folderFiles: sizes.folderFiles.limit,
 };
 
 export const CLASS_LIMIT_DEFAULTS = {
-  classMethods: 20,
-  classFields: 10,
-  inheritanceDepth: 3,
+  classMethods: sizes.classMethods.limit,
+  classFields: sizes.classFields.limit,
+  inheritanceDepth: sizes.inheritanceDepth.limit,
 };
 
-export const FOLDER_DEPTH_DEFAULTS = { typescript: 1, java: 4, python: 4, go: 4 };
+export const FOLDER_DEPTH_DEFAULTS = sizes.folderDepth.limits;
 
 export const JAVA_SIZE_RULES: string[] = Object.values(SIZE_RULE_IDS);
 
@@ -44,60 +47,33 @@ export const GO_SIZE_RULES: string[] = [
 
 export const JAVA_LINE_LENGTH = 100;
 
-type SizeMessages = Record<keyof typeof SIZE_HELD_MESSAGES, string>;
+type SizeTextName =
+  | 'fileLines'
+  | 'lineLength'
+  | 'folderFiles'
+  | 'folderDepth'
+  | 'classMethods'
+  | 'classFields'
+  | 'recordComponents'
+  | 'typeMethods'
+  | 'structFields'
+  | 'inheritanceDepth';
 
-export function sizeMessages(hint: string, allowed: Allowed): SizeMessages {
+/** The texts of the size limits by what they say: `found` over the limit, `grew` since the base, or `held` at it. */
+export function sizeTexts(said: 'found' | 'grew' | 'held', end = ''): Record<SizeTextName, string> {
   return {
-    fileLines: `File has {value} lines (limit {limit}). ${allowed('Split it into files by responsibility.')} ${hint}`,
-    lineLength: `Line is {value} characters (limit {limit}). ${allowed('Break it up or extract a named value.')} ${hint}`,
-    folderFiles: `Folder has {value} {kind} files directly in it (limit {limit}). ${allowed('Group related files into subfolders (packages in Java).')} ${hint}`,
-    folderDepth: `{subject} is {value} levels below {below} (limit {limit}). ${allowed('{advice}')} ${hint}`,
-    classMethods: `{name} has {value} methods (limit {limit}). ${allowed('Split it into classes by responsibility.')} ${hint}`,
-    classFields: `{name} has {value} fields (limit {limit}). ${allowed('Group related fields into a record or a class of their own.')} ${hint}`,
-    recordComponents: `{name} has {value} components (limit {limit}). ${allowed('Group related components into nested records or data classes, or split it by responsibility.')} ${hint}`,
-    typeMethods: `{name} has {value} methods (limit {limit}). ${allowed('Split it into types by responsibility.')} ${hint}`,
-    structFields: `{name} has {value} fields (limit {limit}). ${allowed('Group related fields into a struct of their own and hold it as one field.')} ${hint}`,
-    inheritanceDepth: `{name} extends {value} classes deep (limit {limit}). ${allowed('Hold the shared part as a field and delegate to it instead of extending.')} ${hint}`,
+    fileLines: sizes.fileLines[said] + end,
+    lineLength: sizes.lineLength[said] + end,
+    folderFiles: sizes.folderFiles[said] + end,
+    folderDepth: sizes.folderDepth[said] + end,
+    classMethods: sizes.classMethods[said] + end,
+    classFields: sizes.classFields[said] + end,
+    recordComponents: wordings.recordComponents[said] + end,
+    typeMethods: wordings.typeMethods[said] + end,
+    structFields: wordings.structFields[said] + end,
+    inheritanceDepth: sizes.inheritanceDepth[said] + end,
   };
 }
-
-export function sizeGrewMessages(hint: string, allowed: Allowed): SizeMessages {
-  return {
-    fileLines: `File grew from {base} to {value} lines (limit {limit}). ${allowed('Put new code in a new file.')} ${hint}`,
-    lineLength: `Line grew from {base} to {value} characters (limit {limit}). ${allowed('Break it up or extract a named value.')} ${hint}`,
-    folderFiles: `Folder grew from {base} to {value} {kind} files (limit {limit}). ${allowed('Put the new file in a subfolder.')} ${hint}`,
-    folderDepth: `{subject} grew from {base} to {value} levels below {below} (limit {limit}). ${allowed('{advice}')} ${hint}`,
-    classMethods: `{name} grew from {base} to {value} methods (limit {limit}). ${allowed('Put the new method in a new class.')} ${hint}`,
-    classFields: `{name} grew from {base} to {value} fields (limit {limit}). ${allowed('Put the new field in a new class, or group it with related fields in a record.')} ${hint}`,
-    recordComponents: `{name} grew from {base} to {value} components (limit {limit}). ${allowed('Put the new component in a nested record or data class, or split it by responsibility.')} ${hint}`,
-    typeMethods: `{name} grew from {base} to {value} methods (limit {limit}). ${allowed('Put the new method on a new type.')} ${hint}`,
-    structFields: `{name} grew from {base} to {value} fields (limit {limit}). ${allowed('Put the new field in a struct of its own, or group it with related fields there.')} ${hint}`,
-    inheritanceDepth: `{name} now extends {value} classes deep, up from {base} (limit {limit}). ${allowed('Hold the shared part as a field and delegate to it instead of extending.')} ${hint}`,
-  };
-}
-
-export const SIZE_HELD_MESSAGES = {
-  fileLines:
-    'File: {value} lines (limit {limit}), allowed because base was {base}; any increase fails.',
-  lineLength:
-    'Line: {value} characters (limit {limit}), allowed because base was {base}; any increase fails.',
-  folderFiles:
-    'Folder: {value} {kind} files (limit {limit}), allowed because base was {base}; any increase fails.',
-  folderDepth:
-    '{subject}: {value} levels below {below} (limit {limit}), allowed because base was {base}; any increase fails.',
-  classMethods:
-    '{name}: {value} methods (limit {limit}), allowed because base was {base}; any increase fails.',
-  classFields:
-    '{name}: {value} fields (limit {limit}), allowed because base was {base}; any increase fails.',
-  recordComponents:
-    '{name}: {value} components (limit {limit}), allowed because base was {base}; any increase fails.',
-  typeMethods:
-    '{name}: {value} methods (limit {limit}), allowed because base was {base}; any increase fails.',
-  structFields:
-    '{name}: {value} fields (limit {limit}), allowed because base was {base}; any increase fails.',
-  inheritanceDepth:
-    '{name}: extends {value} classes deep (limit {limit}), allowed because base was {base}; any increase fails.',
-};
 
 function fileRules(enforcedBy: LanguageColumns): RuleEntry[] {
   return [

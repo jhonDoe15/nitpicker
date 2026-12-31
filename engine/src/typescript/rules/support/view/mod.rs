@@ -11,6 +11,7 @@ mod text;
 use crate::engine::settings;
 use crate::typescript::strings::Halves;
 use oxc_ast::ast::Program;
+use rustc_hash::FxHashMap;
 use std::any::{Any, TypeId};
 use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
@@ -38,6 +39,8 @@ pub struct View {
     table: Table,
     /// Where the file keeps a lone surrogate half that a string holds.
     pub halves: Halves,
+    /// The nodes of each type, in source order: most rules only look at one or two types.
+    by_kind: FxHashMap<&'static str, Vec<u32>>,
     /// Facts the rules work out once per file and share, one of each type.
     memos: Mutex<Vec<(TypeId, Arc<dyn Any + Send + Sync>)>>,
 }
@@ -70,9 +73,16 @@ impl View {
 
     fn finished(mut table: Table, halves: Halves) -> View {
         table.finish(halves);
+        let mut by_kind: FxHashMap<&'static str, Vec<u32>> = FxHashMap::default();
+        for (index, node) in (0u32..).zip(&table.nodes) {
+            if !node.kind.is_empty() {
+                by_kind.entry(node.kind).or_default().push(index);
+            }
+        }
         View {
             table,
             halves,
+            by_kind,
             memos: Mutex::new(Vec::new()),
         }
     }
@@ -113,6 +123,12 @@ impl View {
         (0..self.table.nodes.len() as u32)
             .map(|index| Node { view: self, index })
             .filter(|node| !node.kind().is_empty())
+    }
+
+    /// Every node of one type, in source order of their opening.
+    pub fn of_kind(&self, kind: &str) -> impl DoubleEndedIterator<Item = Node<'_>> + Clone {
+        let found = self.by_kind.get(kind).map_or(&[][..], Vec::as_slice);
+        found.iter().map(|index| self.at(*index))
     }
 
     fn slice(&self, start: u32, end: u32) -> &str {
@@ -245,7 +261,14 @@ impl<'v> Node<'v> {
     }
 
     pub fn nodes(&self, key: &str) -> Vec<Node<'v>> {
-        self.list(key).into_iter().flatten().collect()
+        self.view
+            .items(self.get(key))
+            .iter()
+            .filter_map(|item| match item {
+                Value::Node(index) => Some(self.view.at(*index)),
+                _ => None,
+            })
+            .collect()
     }
 
     #[inline]
@@ -265,7 +288,8 @@ impl<'v> Node<'v> {
         self.held().collect()
     }
 
-    fn held(&self) -> impl DoubleEndedIterator<Item = Node<'v>> + use<'v> {
+    /// `children`, without gathering them.
+    pub fn held(&self) -> impl DoubleEndedIterator<Item = Node<'v>> + use<'v> {
         let (start, end) = self.data().children;
         let view = self.view;
         view.table.children[start as usize..end as usize]

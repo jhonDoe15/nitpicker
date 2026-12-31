@@ -43,7 +43,9 @@ export async function lintWithEslint({
   const plan = withOwnRulesOnly(await planFor(options, environment));
   return withEngineLint(
     { plan, projectRoot, projectConfigPath, environment, timeoutMs, trace },
-    ({ environment: { [ENGINE_FINDINGS_FILE]: replay } }) =>
-      runEslintCli(patterns, findingsEnvironment(replay)),
+    async ({ answer }) => {
+      const { [ENGINE_FINDINGS_FILE]: replay } = (await answer).environment;
+      return runEslintCli(patterns, findingsEnvironment(replay));
+    },
   );
 }

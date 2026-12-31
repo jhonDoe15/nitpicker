@@ -121,7 +121,7 @@ impl Types {
 
     fn literal_type(&mut self, method: &'static str, value: Option<Value>) -> Option<Type> {
         let parameters = value.map_or_else(|| json!({}), |value| json!({ "value": value }));
-        self.about(method, 0, parameters)
+        self.about(method, 0, || parameters)
     }
 
     fn accepts_falsy_value(&mut self, kind: &Type) -> bool {

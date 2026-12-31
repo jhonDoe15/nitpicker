@@ -2,7 +2,7 @@ import { symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resolveLayoutFor } from '../../layout.mts';
-import { codeFilesUnder } from '../program.mts';
+import { codeFilesUnder } from '../walked-files.mts';
 import { createProject, removeProject } from '../test-support/project.mts';
 import { loadPackages } from '../workspace/packages.mts';
 import { reexportScan, reexportedTestOnlyEntries } from './reexported-exports.mts';

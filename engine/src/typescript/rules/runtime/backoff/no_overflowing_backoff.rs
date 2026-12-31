@@ -174,8 +174,8 @@ pub fn check(context: &mut Context) {
     let source = context.file.text;
     let mut found = Vec::new();
     for node in view
-        .nodes()
-        .filter(|node| node.is("BinaryExpression") && node.text("operator").as_deref() == Some("*"))
+        .of_kind("BinaryExpression")
+        .filter(|node| node.text("operator").as_deref() == Some("*"))
     {
         if let Some(message) = finding(source, node) {
             found.push((node.start(), node.end(), message));

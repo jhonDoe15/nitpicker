@@ -4,9 +4,13 @@ import { exceptionMatcher } from '../../rules/exceptions.mts';
 import { type FindingAnchor, hash, ruleFindingFactory } from '../../rules/finding-parts.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf, listOf, numberOr, optionalText, textOf } from '../../values/readers.mts';
-import { findEngine } from '../../engine/engine-binary.mts';
-import type { EngineEnvironment, EngineHooks } from '../../engine/engine-run.mts';
-import { engineAnswer } from '../../engine/model/engine-facts.mts';
+import { type EngineEnvironment, type EngineHooks, NOT_FOUND } from '../../engine/engine-run.mts';
+import {
+  engineAnswers,
+  filesQuestion,
+  type EngineQuestion,
+} from '../../engine/model/engine-answers.mts';
+import type { EngineAnswer } from '../../engine/model/engine-facts.mts';
 import { NO_ENGINE_REASON } from '../../engine/notices/engine-notices.mts';
 import {
   noteEngineFailure,
@@ -36,6 +40,12 @@ export type ProjectCheckRun = {
   readonly files: readonly string[];
 };
 
+/** A check that asks the engine and reads its answers, which come in the order of the questions. */
+export type ProjectCheck<Row = Finding> = {
+  readonly questions: readonly EngineQuestion[];
+  readonly findings: (answers: readonly EngineAnswer[]) => readonly Row[];
+};
+
 export type ProjectCheckRules = {
   readonly ids: readonly string[];
   readonly failing?: readonly string[];
@@ -44,7 +54,7 @@ export type ProjectCheckRules = {
   readonly anchorOf?: (rule: string, subject: string) => FindingAnchor | undefined;
 };
 
-type SingleRuleCheck = {
+export type SingleRuleCheck = {
   readonly rule: string;
   readonly label: string;
   readonly unchecked: string;
@@ -74,24 +84,27 @@ function placeCounter(): (key: string, line: number) => number {
   };
 }
 
-function engineRows(
-  { projectRoot, environment }: ProjectCheckRequest,
-  { step, command, files }: ProjectCheckRun,
-  hooks: EngineHooks,
+type Answered = EngineAnswer & { readonly command: string };
+
+function answeredRows(
+  step: ProjectCheckStep,
+  { value, command, ended }: Answered,
 ): readonly unknown[] {
-  const request = { projectRoot, files, environment };
-  const { value: output, ended } = engineAnswer(command, request, hooks);
-  if (output === undefined) {
-    noteFailedEngine(step, command.join(' '), ended);
+  if (ended === NOT_FOUND) {
+    noteMissingEngine(step, NO_ENGINE_REASON);
     return [];
   }
-  const unread = listOf(fieldOf(output, 'handBacks'))
+  if (value === undefined) {
+    noteFailedEngine(step, command, ended);
+    return [];
+  }
+  const unread = listOf(fieldOf(value, 'handBacks'))
     .map((entry) => textOf(fieldOf(entry, 'file')))
     .filter((file) => !engineCrashedOn(file));
   if (unread.length > 0) {
     noteEngineFailure(step, `the engine could not read ${unread.join(', ')}`);
   }
-  return listOf(fieldOf(output, 'findings'));
+  return listOf(fieldOf(value, 'findings'));
 }
 
 export function rowFindings(
@@ -120,38 +133,60 @@ export function rowFindings(
   });
 }
 
-export function engineRuleFindings(
+/** The check whose findings are the rows of these runs, which leave out those without files. */
+export function rulesCheck(
   request: ProjectCheckRequest,
-  check: ProjectCheckRules & { readonly runs: readonly ProjectCheckRun[] },
-  hooks: EngineHooks,
-): Finding[] {
-  if (request.files.length === 0) {
-    return [];
-  }
-  if (findEngine(request.environment) === undefined) {
-    for (const { step } of check.runs) {
-      noteMissingEngine(step, NO_ENGINE_REASON);
-    }
-    return [];
-  }
-  const rows = check.runs.flatMap((run) => engineRows(request, run, hooks));
-  return rowFindings(request, check, rows);
+  { runs: all, ...rules }: ProjectCheckRules & { readonly runs: readonly ProjectCheckRun[] },
+): ProjectCheck {
+  const { projectRoot } = request;
+  const runs = all.filter(({ files }) => files.length > 0);
+  return {
+    questions: runs.map(({ command, files }) => filesQuestion(command, { projectRoot, files })),
+    findings: (answers) => {
+      const rows = runs.flatMap(({ step, command }, at) => {
+        const { value, ended = NOT_FOUND } = answers[at] ?? {};
+        return answeredRows(step, { value, ended, command: command.join(' ') });
+      });
+      return rowFindings(request, rules, rows);
+    },
+  };
 }
 
-export function singleRuleFindings(
-  request: ProjectCheckRequest,
-  { rule, label, unchecked }: SingleRuleCheck,
-  hooks: EngineHooks,
-): Finding[] {
-  const step = { step: rule, tool: 'structure', label, unchecked };
-  const accepted = acceptedBy(request.rules, rule);
-  const command = accepted.length === 0 ? [rule] : [rule, '--accept', accepted.join(',')];
-  const runs = [{ step, command, files: request.files }];
-  const check = {
+/** The findings of each check, from one run of the engine. */
+export function projectCheckFindings<Row = Finding>(
+  environment: EngineEnvironment,
+  checks: readonly ProjectCheck<Row>[],
+  hooks: EngineHooks = {},
+): readonly (readonly Row[])[] {
+  const questions = checks.flatMap((check) => check.questions);
+  const answers = engineAnswers(questions, environment, hooks);
+  let from = 0;
+  return checks.map((check) => {
+    const own = answers.slice(from, from + check.questions.length);
+    from += own.length;
+    return check.findings(own);
+  });
+}
+
+function stepOf({ rule, label, unchecked }: SingleRuleCheck): ProjectCheckStep {
+  return { step: rule, tool: 'structure', label, unchecked };
+}
+
+function singleRules(rule: string): ProjectCheckRules {
+  return {
     ids: [rule],
     subjectOf: placeOrMessageOf,
     isPlace: (row: unknown) => placeOf(row) !== undefined,
-    runs,
   };
-  return engineRuleFindings(request, check, hooks);
+}
+
+export function singleRuleCheck(
+  request: ProjectCheckRequest,
+  check: SingleRuleCheck,
+): ProjectCheck {
+  const { rule } = check;
+  const accepted = acceptedBy(request.rules, rule);
+  const command = accepted.length === 0 ? [rule] : [rule, '--accept', accepted.join(',')];
+  const runs = [{ step: stepOf(check), command, files: request.files }];
+  return rulesCheck(request, { ...singleRules(rule), runs });
 }

@@ -48,7 +48,7 @@ fn is_safe_rel(value: Option<&Js>) -> bool {
 fn elements<'v>(context: &Context<'_, 'v>) -> Vec<Node<'v>> {
     context
         .estree
-        .map_or_default(|(view, _)| view.nodes().filter(|node| node.is("JSXElement")).collect())
+        .map_or_default(|(view, _)| view.of_kind("JSXElement").collect())
 }
 
 pub fn inner_html(context: &mut Context) {
@@ -168,7 +168,7 @@ fn never_string(scopes: &Scopes, node: Option<Node>, depth: usize) -> bool {
 pub fn script_url(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut unsure = take_unsure();
-    for attribute in view.nodes().filter(|node| node.is("JSXAttribute")) {
+    for attribute in view.of_kind("JSXAttribute") {
         let named = attribute.node("name").is_some_and(|name| name.is("JSXIdentifier"));
         let Some(value) = attribute.node("value").filter(|_| named) else {
             continue;

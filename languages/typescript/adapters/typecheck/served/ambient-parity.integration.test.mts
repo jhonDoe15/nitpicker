@@ -124,14 +124,14 @@ const CASES: Readonly<Record<string, Case>> = {
   },
   'opens the whole program when a declaration cannot name a type': {
     types: { 'heavy.d.ts': augmenting('heavy', 'added', `${HEAVY}import 'nice';\n`) },
-    app: "import { make } from 'maker';\nexport const made = make();\n",
+    app: "import { make } from 'maker';\nexport const made = make();\nexport const no: string = 1;\n",
     packages: {
       maker: "import { Deep } from 'inner';\nexport declare function make(): Deep;\n",
       'maker/node_modules/inner': 'export interface Deep {\n  deep: 1;\n}\n',
       nice: "export { Deep } from '../maker/node_modules/inner';\n",
     },
     without: [],
-    codes: [],
+    codes: [2322],
     options: { declaration: true },
   },
   'keeps a global that only an import of a left out file declares': {

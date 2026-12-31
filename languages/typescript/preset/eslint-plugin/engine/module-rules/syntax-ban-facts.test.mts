@@ -1,16 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { promiseChainRule } from '../../../eslint-config/strict/strict-control-flow.mts';
-import { defaultExportSelectors } from '../../../eslint-config/strict/strict-declarations.mts';
-import { nullSelectorsFor } from '../../../eslint-config/strict/strict-escape-hatches.mts';
+import {
+  ruleOptions,
+  strictSyntaxPolicy,
+} from '../../../eslint-config/test-support/strict-scopes.mts';
+import { policyPart } from '../../../test-support/policy-part.mts';
 import { runsOnEngine } from '../engine-requests.mts';
 import { knownSelectors, syntaxBanFacts } from './syntax-ban-facts.mts';
 
-const promiseChain = promiseChainRule['nitpicker/no-promise-chain'];
+const strictSyntaxConfig = await strictSyntaxPolicy();
+const reactSyntaxConfig = await policyPart(['syntax'], {
+  manifest: { dependencies: { react: '19.0.0' } },
+});
+
+function given(rule: string, config = strictSyntaxConfig): unknown[] {
+  return ruleOptions(config, rule).flat();
+}
+
 const configured = {
-  'nitpicker/no-promise-chain': Array.isArray(promiseChain) ? promiseChain.slice(1) : [],
-  'nitpicker/no-default-export': defaultExportSelectors,
-  'nitpicker/no-null': nullSelectorsFor(),
-  'nitpicker/no-null (React)': nullSelectorsFor({ react: true }),
+  'nitpicker/no-promise-chain': given('nitpicker/no-promise-chain'),
+  'nitpicker/no-default-export': given('nitpicker/no-default-export'),
+  'nitpicker/no-null': given('nitpicker/no-null'),
+  'nitpicker/no-null (React)': given('nitpicker/no-null', reactSyntaxConfig),
 };
 
 describe('facts of the syntax ban rules', () => {
@@ -41,7 +51,7 @@ describe('facts of the syntax ban rules', () => {
     const selector: unknown = Reflect.get(Object(chain), 'selector');
 
     expect(
-      syntaxBanFacts('src/a.ts', [
+      syntaxBanFacts([
         { selector, message: 'First.' },
         { selector: "ExportSpecifier[exported.name='default']", message: 'Named.' },
         { selector, message: 'Last.' },
@@ -56,7 +66,7 @@ describe('facts of the syntax ban rules', () => {
 
   it('knows no selector of an option that gives none as text', () => {
     expect(knownSelectors([{ message: 'No selector.' }, { selector: 7 }])).toBe(false);
-    expect(syntaxBanFacts('src/a.ts', [{ selector: 7, message: 'Bad.' }])).toEqual({
+    expect(syntaxBanFacts([{ selector: 7, message: 'Bad.' }])).toEqual({
       bans: JSON.stringify([[null, 'Bad.']]),
     });
   });

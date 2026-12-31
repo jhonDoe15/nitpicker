@@ -17,10 +17,6 @@ export function isProjectRoot(root: string): boolean {
   return root === PROJECT_ROOT;
 }
 
-export function isTestsAsAWhole({ testRoots }: { readonly testRoots: readonly string[] }): boolean {
-  return testRoots.some((root) => isProjectRoot(root));
-}
-
 export function underRoot(root: string, rest: string): string {
   return isProjectRoot(root) ? rest : `${root}/${rest}`;
 }
@@ -126,20 +122,4 @@ export function rootOf(roots: readonly string[], file: string): string | undefin
 export function pathBelowRoot(roots: readonly string[], file: string): string {
   const root = rootOf(roots, file);
   return root === undefined ? file : relativeToRoot(file, root);
-}
-
-export function isInRootFolder(
-  file: string,
-  {
-    roots,
-    folder,
-    cwd = process.cwd(),
-  }: { roots: readonly string[]; folder: string; cwd?: string },
-): boolean {
-  const normalized = file.replaceAll('\\', '/');
-  return roots.some((root) =>
-    isProjectRoot(root)
-      ? path.resolve(cwd, file).startsWith(`${path.resolve(cwd, folder)}${path.sep}`)
-      : normalized.includes(`/${root}/${folder}/`),
-  );
 }

@@ -9,7 +9,7 @@ mod sources;
 mod waits;
 
 use crate::typescript::ParsedFile;
-use crate::typescript::support::each_file::{Check, each_file, has_extension};
+use crate::typescript::support::each_file::{Check, has_extension};
 use crate::typescript::support::nodes::Nodes;
 use sources::Sources;
 use std::collections::BTreeMap;
@@ -17,9 +17,8 @@ use std::collections::BTreeMap;
 const COMMAND: &str = "rescanned-stream-text";
 const EXTENSIONS: [&str; 8] = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 
-fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
-    let nodes = Nodes::of(parsed.program);
-    let sources = Sources::of(&nodes);
+fn rows(parsed: &ParsedFile, nodes: &Nodes) -> BTreeMap<u32, String> {
+    let sources = Sources::of(nodes);
     let lengths = long::Lengths::of(&sources, parsed.text);
     let mut rows = BTreeMap::new();
     for add in adds::all(&sources) {
@@ -42,18 +41,15 @@ fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
     rows
 }
 
-pub fn run(args: &[String]) {
+pub fn check() -> Check<String> {
     let considered = |relative: &str| has_extension(relative, &EXTENSIONS);
     let concerned = |text: &str| {
         ['+'].iter().any(|sign| text.contains(*sign)) || ["concat", "${", "..."].iter().any(|sign| text.contains(sign))
     };
-    each_file(
-        COMMAND,
-        args,
-        Check {
-            considered,
-            concerned,
-            found: |parsed| Some(rows(parsed)),
-        },
-    );
+    Check {
+        command: COMMAND,
+        considered,
+        concerned,
+        found: |file| Some(rows(file, file.nodes())),
+    }
 }

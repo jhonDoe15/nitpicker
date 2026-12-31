@@ -1,11 +1,12 @@
 import { parseAnalyzerReport, parseFinding } from '../finding-schema.mts';
 import { isRecord } from './values.mts';
+import { appendAll } from '../../../../shared/lists/lists.mts';
 import type { ParsedReport, TrackedFinding } from '../model/finding-types.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
   withTroubleshooting,
 } from '../../../../shared/messages/troubleshooting.mts';
-import { expandMetricFindings } from '../../../../shared/report-output/metric-groups.mts';
+import { membersOfEntry, siblingOf } from '../../../../shared/report-output/metric-groups.mts';
 
 const INVALID_RULE = 'invalid-finding';
 
@@ -56,6 +57,33 @@ function parsedOrProblem(
   }
 }
 
+function parsedEntries(
+  entries: readonly unknown[],
+  analyzerName: string,
+  problems: Problems,
+): TrackedFinding[] {
+  const findings: TrackedFinding[] = [];
+  let index = 0;
+  for (const entry of entries) {
+    let first: TrackedFinding | undefined;
+    for (const member of membersOfEntry(entry)) {
+      const sibling = first === undefined ? undefined : siblingOf(first, member);
+      const parsed =
+        sibling === undefined
+          ? parsedOrProblem(member, {
+              context: `${analyzerName} findings[${String(index)}]`,
+              analyzerName,
+              problems,
+            })
+          : [sibling];
+      first ??= parsed[0];
+      appendAll(findings, parsed);
+      index += 1;
+    }
+  }
+  return findings;
+}
+
 /**
  * The analyzer report `value` like parseAnalyzerReport, with each finding that fails the schema
  * left out and named in one tool error for its tool, so one bad finding does not cost the
@@ -71,14 +99,7 @@ export function parseAnalyzerReportKeepingValid(
   }
   const report = parseAnalyzerReport({ ...value, findings: [] }, analyzerName);
   const problems: Problems = new Map();
-  const findings = expandMetricFindings(value['findings']).flatMap(
-    (finding: unknown, index: number) =>
-      parsedOrProblem(finding, {
-        context: `${analyzerName} findings[${String(index)}]`,
-        analyzerName,
-        problems,
-      }),
-  );
+  const findings = parsedEntries(value['findings'], analyzerName, problems);
   return {
     ...report,
     findings: [

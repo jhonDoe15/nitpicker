@@ -195,7 +195,6 @@ pub fn is_path_key<'s>(scopes: &Scopes<'_, 's>, collection: Node<'s>, key: Node<
     is_kept_as(scopes, key, &extension.property)
         && key
             .view
-            .nodes()
-            .filter(|node| node.is("CallExpression"))
+            .of_kind("CallExpression")
             .any(|node| is_split_key(scopes, node, collection, &extension.delimiter))
 }

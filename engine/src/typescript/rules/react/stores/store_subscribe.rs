@@ -97,7 +97,7 @@ fn fresh_snapshot(scopes: &Scopes, node: Node) -> Option<String> {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(callee) = call.node("callee") else { continue };
         let is_hook = hook_name(scopes, callee).as_deref() == Some(HOOK) || is_shim_hook(scopes, callee);
         if !is_hook {

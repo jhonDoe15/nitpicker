@@ -1,5 +1,325 @@
 # Engine, TypeScript
 
+## Runners in the engine (`engine/src/typescript/runner/`, `engine/src/project/`)
+
+A TypeScript runner that has moved to the engine is one call: `typescript-runner --request <file> --out <file>`. The
+adapter (`adapters/typed/engine-report/`) writes the request, copies the report to its stdout as it is and words a
+failure. The request holds the paths of the resolved policy and of the file listing, and `facts`: values that only Node
+can work out, by name. A missing fact is a tool error. Nothing falls back to TypeScript.
+
+- `Project` holds what every runner asks for: policy, layout, code files, texts and manifests. It can be shared by
+  threads. A step takes its threads from rayon's pool (`join`, `par_iter`), and `Known` works each value out once: a
+  second thread that asks for it waits, so working a value out must not start parallel work itself.
+- The listing holds all files of the project and, apart, those under each source and test root, because a root can be a
+  repository of its own. A root that does not exist is `null`, and a root that is not listed is a tool error.
+- `Report` ends every runner the same way: it offers an exception in the message, leaves out what the policy accepts,
+  puts the metrics of one function together and writes the rows.
+- Globs, exceptions, identities and rows exist in TypeScript too, because core and the other languages use them. Both
+  sides are tested against the same files: `shared/paths/glob-cases.json`, `shared/exceptions/engine/`,
+  `shared/report-output/engine/` and, for the layout, `preset/layout/test-support/layout-cases.json`. A change on one
+  side fails its test until the case file has the new answer, and then the other side's until it has the change too.
+- `glob-cases.json` holds a digest per first character over every glob of up to three characters, so new syntax cannot
+  go unnoticed. `rule-tools.json` lists the tools of every rule and whether
+  its findings offer an exception, and the engine reads that file.
+- `?` in a glob takes one UTF-16 code unit, as in JavaScript. The matcher replaces a character outside the Basic
+  Multilingual Plane with two stand-ins, in the glob and in the path.
+
+## The import graph and its checks (`engine/src/typescript/import_graph/`)
+
+`typescript-import-graph` makes the graph dependency-cruiser 18.2.0 makes, and in the same call the reports of the
+checks that read it: `dependency-architecture`, `coupling`, `entry-points` and `test-runtime`. It reads one request line
+from stdin and answers with one line. `engine-graph/engine-cruise.mts` writes the request and `graph-checks.mts` names
+the report files.
+
+- **What Node does before the call.** The config is code: it is loaded, merged with the project's own config and
+  normalized by the modules of dependency-cruiser, and the tsconfig is read by `typescript`. The engine gets the result.
+- **Questions.** Some files only dependency-cruiser can read (`.vue`, `.svelte`, CoffeeScript, a file the engine's
+  parser and TypeScript read differently), and some names only it can look up (`imports` and `exports` of a package,
+  a mapping of tsconfig paths the engine does not follow). The engine writes a line `{"questions": [...]}` with those of
+  a whole step of the walk and reads a line with as many answers. dependency-cruiser is loaded at the first question.
+  It keeps its resolver between calls, and only its own cruise clears it. `freshResolving` clears it for each graph,
+  because one host makes the graphs of several packages.
+  A file it fails on is left out of the graph with a notice, as before.
+- **When dependency-cruiser makes the graph.** The engine answers `{"uncovered": "<reason>"}`, the reason goes to
+  stderr, and the real tool runs in the same process:
+  - an option of the project's own config that `config/options.rs` does not list as followed or without effect:
+    `webpackConfig`, `babelConfig`, another `parser` or `externalModuleResolutionStrategy`, `detectJSDocImports`,
+    `detectProcessBuiltinModuleCalls`, `exoticRequireStrings`, or a key of `enhancedResolveOptions` besides
+    `extensions`. Options nitpicker owns, such as `focus` or `cache`, never get that far;
+  - a rule about folders (`scope`), licenses, instability or the dependency type `deprecated`;
+  - a pattern that dependency-cruiser refuses as unsafe, so that its own message is reported;
+  - a list under `via.pathNot` or `viaOnly.pathNot`. dependency-cruiser joins that list with commas, or fails with
+    `pAll.replaceAll is not a function` when the pattern refers to a group: a known upstream bug;
+  - a source given as a glob or an absolute path, or one outside the project with `combinedDependencies`;
+  - a project on Plug'n'Play.
+
+  The engine then checks that graph (`--report <file> --checks <file>`), so each check has one implementation.
+
+- **One graph per side.** The four checks are written by the call that makes the graph. The first analyzer that asks
+  makes it (`buildOnceAsync`), the others read their file. A check that cannot be made fails alone: its reason is in
+  `failed`, under the name of its analyzer.
+- **Order.** Violations keep dependency-cruiser's order. Findings are sorted by the project's fixed collation
+  (`engine/src/engine/collation.rs`), which does not change with the language of the machine. That is a known
+  difference: the TypeScript these checks replaced sorted by the machine's own language.
+- **Module names of tests.** The test runtime check reads them itself, from the tree of the file. A script with a syntax
+  error is read by the tokens of `import_scan/scanner.rs`, because TypeScript's parser goes on after an error and
+  oxc's keeps nothing. A component (`.vue`, `.svelte`) is read by its `<script>` parts. Known difference: after a
+  half-written `import {` or `function (`, TypeScript loses the next import, and the check still counts it.
+- **Which extensions are followed.** Known upstream bug: dependency-cruiser decides it once per process, at the first
+  import it resolves. When that import is `./a.js` for a file `a.ts`, only `.ts`, `.tsx` and `.d.ts` files count as
+  followable for the whole run. The engine always uses the whole list, and `freshResolving` gives dependency-cruiser the
+  whole list for each graph it makes.
+- **Inherited `paths`.** Known upstream bug: without a `baseUrl`, dependency-cruiser resolves the `paths` of a tsconfig
+  from the folder it runs in. A package that inherits them from the root of a monorepo then loses each import that uses
+  them. The tsconfig written for the graph states inherited `paths` with absolute targets (`withInheritedPaths`), so
+  the engine and dependency-cruiser both resolve them as TypeScript does.
+
+## One pass over the files (`engine/src/pass/`)
+
+`nitpicker-engine project-checks --steps <file> --out <file>` answers several commands in one run. Each line of the
+steps is one command, a JSON array of its name and arguments, and each command writes its own `--out` file. The run's own
+`--out` has a line for each command: `null` when it answered, else its exit status and what it said.
+
+- A command that starts by reading its files one at a time is a `Step`: `typescript-runner`, `typescript-functions`,
+  `stated-values`, `helpers` and the checks that judge one script at a time (`typescript/support/each_file.rs`). The steps share one pass,
+  in which a file is read and parsed once and its scopes are built once, whichever of them ask (`Opened`,
+  `ParsedFile::nodes`, `ParsedFile::tree`, `ParsedFile::units`). A step keeps its facts of each file and answers after the pass.
+- Such a command on its own is a pass with one step, so there is one way to read a file.
+- The other commands of the list follow one by one after the pass.
+- A crash of one step on a file hands the file back for that step only, and a command that stops leaves the others their
+  answers (`engine::stop::family`).
+- `Opened::script` compares the text a step wants with the shared one. `typescript-runner`, `typescript-functions` and `helpers` read a file
+  with its byte order mark or carriage returns otherwise than the others, and parse such a file for themselves.
+
+## Rules that are on for a file (`engine/src/typescript/rules/on_here.rs`)
+
+`--rules` of `typescript-lint` holds for the whole call. The setting `rules=<rule,rule>` of a file names those of them
+that are on there. `lint_text` then leaves out each function of which no rule is on, gives the others only the names
+that are on, and drops what a function that serves several rules still reports for one that is off. Rows that no config
+turns on (`typed::PROBES`) and rows that start with `!` or `_` are not touched. A file without the setting gets every
+rule of the call. Settings are shared strings (`Setting`), because thousands of files have the same lines.
+
+## What a rule is told about a file (`engine/src/typescript/lint_facts/`)
+
+Some rules need more than the text of a file: its place in the layout, the manifests and libraries around it, or the
+names beside it. The settings of the file then hold `project=<file>` and one line `facts:<rule>=<options as JSON>` for
+each such rule. The engine replaces each of these lines by its answers, one setting `<rule>.<fact>=<answer>` each, before
+the rules run. Files share the lines, so each is read once.
+
+The file of `project=` is JSON that nitpicker writes once in a run (`preset/eslint-plugin/engine/project-description.mts`):
+
+- `root`, and `base` when the reported paths start in another folder
+- `policy`: the resolved policy, if there is one
+- `listing`: a file with the absolute path of each file of the repository around the project, one on each line. Rules
+  that follow calls through the program read from it which files are test sources
+- `setupFiles`: the files the test runner loads before the tests
+- `timeouts`: the limits for unit and integration tests, and those of each part of the tests with limits of its own
+- `libraries`: the tables of validation and logger libraries
+
+A rule the engine knows no facts for, or a project it cannot read, is a tool error. Three answers cost too much for
+every file, so Node gives them once a finding asks (`data.conditions`): `not-collected` (whether another runner collects
+the test, or a test imports the file), `not-entry-point` (whether the options name the file as an entry point) and
+`no-global-trimmer` (whether the project trims all request text in one place). Only `no-ui-framework-in-domain` is still
+told its fact by Node, because it follows imports with TypeScript's own resolution.
+
+Two rules used to ask Node about nearly every finding, and nearly every answer was "no finding". They now look for the
+common answer themselves, and ask only without it. Neither ever decides that there is a finding:
+
+- `test-must-use-production-runtime` is settled when an import names a file below a source root by its text alone. Node
+  still resolves aliases, packages and helpers that import production code in their turn
+- `untested-round-trip` is settled when a test named like the file (`store.test.ts` for `store.ts`) has one test call
+  that names both functions. Node still reads all tests of the project and follows their helpers
+
+## Lint plan (`engine/src/typescript/lint_config/`)
+
+`nitpicker-engine typescript-lint-plan` reads a request from stdin. Its first line is `{"root", "patterns"}`, which is
+answered with the files the globs name, or `{"root", "files"}`, followed by an evaluated ESLint config as data, which is
+answered with the files in groups that have the same rules, globals and settings:
+
+- `entries`: the entries of the flat config in order, ESLint's default ones first. `scope` holds `files`, `ignores` and
+  whether there is nothing but `ignores` (`onlyIgnores`); a pattern is a glob or, for one that is a function, the
+  `{"paths"}` it takes. `refused` is why ESLint takes no file with the entry
+- `accepted`: for each rule, the options that run in another form than they are written in (`runs`), or that ESLint
+  refuses (`refused`)
+- `rules`: message texts of each rule and whether it needs types. A rule of a plugin whose name stands for several
+  plugins is listed as `<rule>#<number>`, and `pluginCopies` of an entry says which number it means
+- `metadataProjects`: the tsconfig files that emit decorator metadata. In a file with a decorator the rule that wants
+  `import type` is off then, because a type that metadata names has to stay an import
+
+Globs are matched as minimatch matches them for ESLint, and listed as `globSync` of Node lists them
+(`engine/src/typescript/minimatch/`), except that a link to a missing file is left out, because every listed file is
+read. That is another dialect than picomatch, which the project's own globs use.
+
+## Lint policy (`engine/src/typescript/lint_policy/`)
+
+`policy.json` is nitpicker's own lint policy for TypeScript and JavaScript: the entries of an ESLint config in order,
+as data. A request with `"shipped": true` gets its plan from it, so a project without lint rules of its own needs no
+config from Node. `typescript-lint-policy` answers with the same entries for ESLint itself.
+
+- `name` says which part of the policy an entry belongs to
+- `when` is the condition a project has to fulfil for the entry, such as `react & !nativeApp`; `each` repeats the entry
+  for every item of a list
+- `$name` stands for a value of the project, `...$name` puts a list in place, `$eachSourceRoot` repeats globs below
+  every source root, and `$when` picks one of several values
+- `typed` entries are parsed with the types of `tsconfig.quality.json`
+- `scopes` names the conditions whose rules an exception may name in a project without them, such as a React rule
+- `rules.generated.json` holds the message texts of each rule and whether it needs types
+
+`coding-standards.json` holds the entries of the `coding-standards` check in the same form. A request with
+`"codingStandards": true` asks about them. They need no value from Node, only the globs of the project's layout.
+
+The values come from the project's policy file, `package.json` and layout (`values/`). `policy-request.mts` adds what only
+Node works out so far, such as the installed React version, setup files and HTTP clients with a timeout for the project.
+
+## Functions that may be copies (`engine/src/typescript/functions/`)
+
+`nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>` reads the functions of a project in
+one process. Each input line is a file, its path in the project as a JSON string. A name the file imports stands for the
+module it leads to (`Links::names`, see below). The output is JSON lines: a `{"unit"}` for each function that Node
+judges alone, in input order, then a `{"report"}` line for each near-duplicate finding over all the functions
+(`near::report::report_of`), with the fields of a `near-duplicate-report` line. With `--excepted <file>`, a file name per
+line as a JSON string, no finding names a function of those files.
+
+- A function is handed back when `near/kept/` says that a rule may find something in it alone: a comparison of a call with
+  a number (`result-slip`), which may keep too much, or branches that `duplicate-branch` reports
+  (`engine/src/branches/`). No function with a finding is dropped.
+- `near/inline.rs` puts the code of a small helper of the same file in place of a call to it, as
+  `shared/near-duplicates/proof/inline.mts` does for the rules that still inline in Node; a change to one goes into the other.
+- A file whose strings may hold half of a surrogate pair is read through JSON first, so that its texts compare as
+  JavaScript compares them.
+
+## Rules over all modules of a project (`engine/src/typescript/structure/project/`)
+
+The `structure` runner of `typescript-runner` reads every production file once and judges what needs all of them: copies,
+colliding names, edits of one of two copies, modules that repeat parts, another feature's persistence, and in a project
+with React components of a library and icons. The limits of the next section run beside it. The structure check calls it
+(`preset/structure/structure-findings.mts`) and adds the rules whose code is still in TypeScript.
+
+- A file without a syntax tree is left out: the limits of the same runner name it as `unparsed-file`, with TypeScript's
+  own words for the problem (`structure/limits/refused.rs` has its parser read such a file once more). A file whose tree
+  the parser recovered past an error is read.
+- `files.rs` says which files count as production code and which package each one belongs to: the nearest folder with a
+  `package.json`, else its source root.
+- `links.rs` says where a module name leads: a file of the project, a package (with its source when that is in the
+  repository) or neither, as `resolveModuleSpecifier` does for Node (`Modules::resolution`). A file is one of the project
+  when it is below the project folder, the real folder behind it, or the checkout that `node_modules` is linked from.
+- `definition.rs` makes the key of a definition: a digest of its text and of each name it reads, with the hash of what
+  declares it for a name of its own file, with the module and the name there for an imported one. Two definitions with
+  one key are the same.
+- `persistence.rs` lists the database packages and the names that define an entity.
+- The request fact `baseline` is `null` without a comparison, else the checkout to compare with (`root`) and the files
+  that moved since (`moved`). Only then are the text and the untyped tokens of a definition kept, which only
+  `sibling-copy-edit` reads. A baseline file with the same text is not parsed, and one without a function that has a
+  copy is not read.
+
+## Limits of a project (`engine/src/typescript/structure/limits/`)
+
+The rules that need no other language stand here: which functions and classes a file has, which class one of another
+module extends, how deep a feature's folders are, scripts in a TypeScript project, components without a story and packages
+whose tests nothing runs. `engine/src/project/limits/` compares the values with the limits and words the findings, for
+every language that moves to the engine.
+
+- The numbers and texts are in `shared/limits/limits.json`, and what tells generated code in
+  `shared/limits/generator-texts.json`. The analyzers written in TypeScript read the same files.
+- Until those languages move, `shared/rules/` judges the same limits in TypeScript.
+  `shared/limits/fixtures/limit-cases.json` holds cases both have to answer alike.
+- What a pull request's own files must not decide comes from `Project::live()`, the live project: whether it is a
+  TypeScript project, and whether most of its components have a story.
+
+## The project rules for every language (`engine/src/project/facts/`)
+
+`copies.rs` (`duplicate-definition`), `collisions.rs` (`exported-name-collision`) and `siblings.rs`
+(`sibling-copy-edit`) know no language. They read modules, imports and definitions as
+[the shared facts](../shared/facts.md) describe them, and what differs between languages is an argument.
+
+- `similarity.rs` counts the fewest tokens to remove and add between two lists (Myers). A pair and a run may only do so
+  much work, counted in steps and not in time, so a result does not depend on the machine.
+- `unique` gives each finding once and in the order of `localeCompare`, which findings are listed in.
+
+## Rules over the definitions of all modules (`engine/src/typescript/structure/families/`)
+
+`parallel-modules` and `repeated-key-table` compare the definitions of every production file.
+
+- A default export and the handler of an HTTP method are entries, under whichever name they are exported.
+- `parallel.rs` buckets the definitions by name (`words.rs`, `buckets.rs`), compares the bodies in a bucket
+  (`bodies.rs`) and joins what matches (`groups.rs`). The limits are described under Module families in
+  [the shared facts](../shared/facts.md).
+- `key_tables.rs` reads the tables of a constant from its tokens. A key called `constructor` or `toString` is a key like
+  any other. The TypeScript version looked tokens up in an object, found the inherited member and took such a name for
+  a bracket.
+
+## Copied code (`engine/src/token_copies/`)
+
+`nitpicker-engine token-copies --in <file> --out <file>` finds the copies of every language with the published crates of
+jscpd 5.0.16 (`cpd-finder`, `cpd-tokenizer`, `cpd-core`), unmodified. `core/tooling/jscpd/token-copies/token-copies.mts`
+is its only caller.
+
+- Each input line is one scan: the settings of a jscpd config file that nitpicker sets, and `project`, the absolute
+  folder that `path` starts from. Each output line is its report: `sources`, the number of files with enough tokens, and
+  `duplicates`, with the fields of jscpd's JSON report that nitpicker reads.
+- jscpd's crates want oxc 0.144. `engine/stubs/oxc_*` are crates of that version that only pass on the engine's own oxc,
+  so there is one parser in the binary. An oxc update has to keep the few parts that `cpd-tokenizer` uses.
+- What only jscpd's program does is written again: the size limit of 1 MB with its units, and names relative to the scanned
+  folder. The library fills in every other default.
+- jscpd's `threshold`, which fails a scan with a larger share of copied lines, is left out on purpose. Overlapping
+  copies count their lines more than once and the scan of blanked files reads only those that can hold a copy, so even
+  a threshold of 100 % could fail and hide every copy.
+- jscpd's program reads the tokens of each file twice, to count them and to compare them. `sources.rs` reads them once.
+- `renamed` names TypeScript and JavaScript files to compare once more with their names and values blanked
+  (`engine/src/typescript/renamed/`). They stay in memory, and count as files of a folder that is scanned whole.
+
+Files that cannot hold a renamed copy are left out first (`engine/src/typescript/renamed/copies.rs`): only files that may
+share a run of `minTokens` tokens with another file, or repeat one themselves, are read by jscpd, which pairs nothing
+shorter.
+
+- The tokens counted here are words and single characters, which every token of jscpd consists of. White space between
+  tags is a token to jscpd, so `.tsx` files are compared with runs half as long.
+- To compare every run would cost more than jscpd saves. Of each run only the smallest hash of its shorter runs counts,
+  which equal runs have in common, so some files without a copy stay and no file with one is lost.
+- Every file is read when the project sets `ignoreCase` or `ignorePattern`. A file with a byte order mark after its
+  start is always read, because jscpd takes the mark for a token when it does not parse the file.
+
+## Formatted scripts (`engine/src/typescript/settled/`)
+
+`nitpicker-engine settled-files --files <list> --options <json> --out <file>` lists the scripts, JSON and YAML
+files that Prettier would leave as they are, so that it only has to read the others. A script is settled when oxfmt's formatter
+prints it as it stands. `adapters/prettier/prefilter/settled-files.mts` is the only caller.
+
+- JSON is not judged with the formatter, because oxfmt keeps arrays that Prettier joins. `json/` prints it as Prettier's
+  `json` printer does, and `package.json`, `package-lock.json` and `composer.json` as `JSON.stringify` does. Anything
+  else in the file (a comment, a number written another way, a wide character near the line end, an array index as a key
+  of a package file, more than 200 levels) leaves it to Prettier.
+- A script is also left to Prettier when a full semantic check reports anything or it holds a legacy octal, a `-->`
+  comment or a `<!--` outside literals and comments, since Prettier may refuse to parse it (`parses.rs`), and under
+  `objectWrap: collapse`.
+- Known upstream bug: Prettier does not print some deeply indented JSX the same way twice (a blank line appears between
+  `<br />` and a following `(` at tab width 8). The formatter keeps the text as written, so such a script is settled.
+- YAML is judged in `yaml/`, which knows one strict block style: mappings and sequences indented by two, keys and
+  scalars of one line in the quotes Prettier gives them, `|` and `>` block scalars and comments on lines of their
+  own, and a text that parses. A long line is kept as it is, since Prettier never folds a scalar without
+  `proseWrap`, which this check does not take; it does break a long `[]` or `{}`, and moves a block scalar below a
+  long key, so such a line has to be ASCII and within the width. Anything else (other flow collections, `|+` and
+  `>+`, anchors, tags, `---`, a comment after a value) leaves it to Prettier. Check a change to it against Prettier
+  on real YAML files with random edits.
+
+- The formatter is `oxc_formatter` 0.83.0, unmodified. It is not on crates.io, so Cargo takes it from the tag
+  `oxfmt_v0.83.0`; `[patch]` in `Cargo.toml` gives it the published crates of its release, oxc 0.163.0. The engine's rules
+  stay on their own oxc release, because a newer tree changes what they match, so the engine holds two. Only this module
+  uses the formatter's: text goes in, a yes or no comes out. The copy goes once the engine is on the same release.
+- Prettier's options come in complete. An option or a value the formatter does not have settles nothing.
+- Prettier formats the CSS, GraphQL, HTML and Markdown in a template, the formatter here does not. A script with such a
+  template is left to Prettier (`embedded.rs`). Templates without a tag are found by their marks (`/* HTML */`, `css={`,
+  `@Component`, ...) in the spelling of Prettier's own print, since a script that spells them otherwise is not formatted.
+- Some forms are kept by the formatter and printed in another way by Prettier (`apart.rs`): a broken union that fits on
+  one line, JSX as the value of a class field, a cast comment before a bracket, `(infer X)`, a dotted base after type
+  parameters on lines of their own, a comment after `&`, a comment between `=` and a parenthesis, and a split union followed by `= value`. A script with one of them is left to Prettier. The last
+  lines of a union whose earlier member spans several lines are not such a form: that union can never fit on one line.
+- A union that is too long for the line it starts on and fits on the next one stays on that line in Prettier and gets a
+  line per member in the formatter. A script whose only differences are such unions (`unions.rs`: the joined members are
+  the line, which fits, would not fit behind the line before it, and holds no comment and no wide character) is settled.
+- Look for more such forms after an update by fuzzing: print scripts of real projects with one of the two at widths of
+  40 to 100, and compare what the other makes of them.
+
 ## List rows that fetch (`engine/src/typescript/row_fetches/`)
 
 `nitpicker-engine list-item-fetch --out <file> --project <folder> --files <list>` reads the listed `.tsx` and
@@ -83,7 +403,8 @@ Nuxt, Wasp and similar) have their own rules for names and are not read.
 `nitpicker-engine request-without-route --out <file> --project <folder> --files <list>` reads the requests of the
 listed files and the routes of the repository's Next.js apps. It reads the folders from the disk, from the nearest
 folder above `--project` that holds `.git`, because the list leaves out folders such as `build`, in which routes can
-live.
+live. It reads them only when a `package.json` at or above a listed file, inside that folder, lists `next`: without
+one, no listed file belongs to an app, so it reports nothing and reads no listed file either.
 
 An app is a package that depends on `next` and has a `next.config.*`, a script that runs Next.js, or an `app` or
 `pages` folder. Only requests in the files of an app are judged, and calls there to a function that hands its argument
@@ -506,7 +827,8 @@ month set on today's date, and a step through a date library are not reported.
 a value from a caller: a request body, a procedure or resolver argument, a server action or a parameter of a function
 that writes to the database. It reports where the value reaches a stored record, a search or a refusal and where `0`,
 `false` or empty text can be meant. It needs no types. It reads zod and Mongoose schemas, class-validator classes,
-TypeScript types and enums from the file and the modules it imports.
+TypeScript types and enums from the file and the modules it imports. What an imported file declares is kept by its path for
+the run, so the files that import it share one reading; its syntax tree is not kept.
 
 A declared limit decides first, then the declared type, then the name. A price, discount, stock, quantity or position
 can be `0` by its name. Any other number needs a sign that `0` is a value: a limit that allows it, a default of `0`, an
@@ -699,6 +1021,12 @@ the broken file has a `!parse` row of its own. When a rule has to resolve an imp
 `tsconfig.json` does not parse, the file gets a `!parse` row that names the config, because no import can be resolved
 without it.
 
+**One program for the sessions of a call** (`typed/sessions/program.rs`, `types/held.rs`). With the linked compiler the
+first session loads the project and the others ask the same program. A session has a checker of its own, and types,
+symbols and signatures are numbered per checker, so every question that names one has to reach that session's checker
+(`Direct::asked`). Asking another one reads objects it never made and crashes it, or changes findings. A compiler behind
+a pipe has one checker for a program, so each of its sessions loads the project.
+
 ## What our own rules take for granted (`engine/src/typescript/rules/`)
 
 What a rule reports is described for users in [the strict preset](../../typescript-strict-preset.md). These are the
@@ -825,3 +1153,14 @@ variable that is set again may hold anything and is reported.
 
 Lines of a text are not a list here: a function that splits text for the member that is asked for, also through other
 names, is still reported, whatever its stated type is. An `export * as name` is not followed.
+
+## Convention evidence (`engine/src/typescript/rules/convention_evidence/`)
+
+`typescript-convention-evidence --requests <file> [--out <file>]` reads JSON lines `{file, text, measures}` and answers one JSON object for
+each line, in the same order, with one list of texts for each measure asked: `assertion-helpers` (`use:<name>`, `def:<name>`),
+`blank-lines` (`padded` or `compact`, at most one) and `table-reads` (`read:<table>#<n>`, `guard:<table>:...#<n>`). A file that does not
+parse gets `{}`. The blank lines are the same boundaries as the spacing rule's (`rules/spacing/`), and the reads the same as the
+soft-delete rule's, so a convention and its rule cannot disagree about what they see.
+
+`files-with-words --request <file> [--out <file>]` (`engine/src/file_words.rs`) answers which of the listed files hold one of the words of
+a group. A file that cannot be read is in every group.

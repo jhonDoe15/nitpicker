@@ -1,5 +1,7 @@
 import { type SpawnSyncReturns, spawn } from 'node:child_process';
 import { toolBinaryPath } from '../typed/tooling.mts';
+import { engineEnvironment } from '../../../../shared/engine/engine-environment.config.mts';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { CONFIG_FILE_NAME } from '../../../../shared/config.mts';
@@ -16,10 +18,7 @@ import {
   describeProcessEnd,
   failureDetail,
 } from '../../../../shared/processes/process-failure.mts';
-import {
-  RUN_ALONE_STATUS,
-  runOnRunHost,
-} from '../../../../shared/processes/run-hosts/run-host-client.mts';
+import { runOnRunHost } from '../../../../shared/processes/run-hosts/run-host-client.mts';
 
 type Status = SpawnSyncReturns<string>['status'];
 
@@ -38,7 +37,10 @@ type JsonRun = {
   readonly timeoutMs: number | undefined;
   readonly acceptedStatuses?: readonly Status[];
   readonly host?: typeof runOnRunHost;
+  readonly command?: string;
 };
+
+export type OxlintCommand = { readonly command: string; readonly prefix: readonly string[] };
 
 type CollectedOutput = {
   readonly stdout: Buffer[];
@@ -53,6 +55,17 @@ const ENGINE_HINT =
 
 export function oxlintBinary(): string {
   return toolBinaryPath('oxlint', { bin: 'bin/oxlint' });
+}
+
+/** The oxlint of the package, run in Node: the only one that loads a config's JavaScript plugins. */
+export function packagedOxlint(): OxlintCommand {
+  return { command: process.execPath, prefix: [oxlintBinary()] };
+}
+
+/** How a lint runs oxlint: the one linked into the engine, or the package's when there is no engine. */
+export function oxlintCommand(environment?: Environment): OxlintCommand {
+  const engine = findEngine(engineEnvironment(environment));
+  return engine === undefined ? packagedOxlint() : { command: engine, prefix: ['oxlint'] };
 }
 
 export function tsgolintBinary(): string {
@@ -83,9 +96,9 @@ export function withEngineHint(detail: string): string {
 
 export function spawnJson(
   argumentList: readonly string[],
-  { cwd, env, context, timeoutMs, acceptedStatuses = [0] }: JsonRun,
+  { cwd, env, context, timeoutMs, acceptedStatuses = [0], command = process.execPath }: JsonRun,
 ): unknown {
-  const result = spawnSyncWithOutputFile(process.execPath, argumentList, {
+  const result = spawnSyncWithOutputFile(command, argumentList, {
     cwd,
     env: withCompileCache(env),
     encoding: 'utf8',
@@ -97,9 +110,9 @@ export function spawnJson(
 
 export async function spawnJsonAsync(
   argumentList: readonly string[],
-  { cwd, env, context, timeoutMs, acceptedStatuses = [0] }: JsonRun,
+  { cwd, env, context, timeoutMs, acceptedStatuses = [0], command = process.execPath }: JsonRun,
 ): Promise<unknown> {
-  const result = await spawnCollected(process.execPath, argumentList, {
+  const result = await spawnCollected(command, argumentList, {
     cwd,
     env: withCompileCache(env),
     maxBuffer: MAX_OUTPUT_BYTES,
@@ -112,7 +125,7 @@ const NO_LIMIT_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Runs a hostable script on one of the run's shared hosts and parses its JSON output, or runs it in a process of
- * its own when the run has no hosts or the script asks for one.
+ * its own when the run has no hosts.
  */
 export async function hostedJson(argumentList: readonly string[], run: JsonRun): Promise<unknown> {
   const [script = '', ...args] = argumentList;
@@ -123,7 +136,7 @@ export async function hostedJson(argumentList: readonly string[], run: JsonRun):
     env: withCompileCache(run.env),
     timeoutMs: run.timeoutMs ?? NO_LIMIT_MS,
   });
-  if (answer === undefined || answer.status === RUN_ALONE_STATUS) {
+  if (answer === undefined) {
     return spawnJsonAsync(argumentList, run);
   }
   if (answer.status === undefined) {

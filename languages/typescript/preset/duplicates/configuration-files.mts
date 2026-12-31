@@ -1,5 +1,6 @@
 export const DUPLICATES_CONFIGURATION_FILES = [
   'languages/typescript/preset/defaults/jscpd.json',
+  'languages/typescript/preset/duplicates/blanked.mjs',
   'languages/typescript/preset/duplicates/normalize.mjs',
   'languages/typescript/preset/duplicates/renamed.mjs',
   'languages/typescript/preset/duplicates/rows/row-shapes.mjs',
@@ -22,6 +23,5 @@ export const DUPLICATES_CONFIGURATION_FILES = [
   'shared/renamed-clones/normalize/normalize.mjs',
   'shared/renamed-clones/normalize/scanned.mjs',
   'shared/renamed-clones/normalize/scanner.mjs',
-  'shared/renamed-clones/normalize/typescript/typescript.mjs',
   'shared/rules/duplicates.mjs',
 ];

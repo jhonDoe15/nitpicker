@@ -9,7 +9,7 @@ rayon = "1.12.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["unbounded_depth", "raw_value"] }
 tree-sitter-library = { package = "tree-sitter", version = "0.27.2" }
-tree-sitter-java = "0.23.5"
+tree-sitter-java = { path = "vendor/tree-sitter-java" }
 tree-sitter-rust = "0.24.2"
 regex = "1"
 encoding_rs = "0.8.35"
@@ -29,17 +29,44 @@ oxc_estree = { version = "0.159.0", features = ["serialize"] }
 oxc_data_structures = { version = "0.159.0", features = ["code_buffer"] }
 oxc_syntax = "0.159.0"
 oxc_str = "0.159.0"
+# oxfmt's formatter prints with the oxc release it was made for, a second copy beside the engine's own. The rules stay on
+# theirs because a newer tree changes what they match. Only src/typescript/settled uses these; with the engine on the
+# formatter's release, the three renamed crates and the copy go.
+oxc_formatter = { git = "https://github.com/oxc-project/oxc", tag = "oxfmt_v0.83.0" }
+oxc_formatter_core = { git = "https://github.com/oxc-project/oxc", tag = "oxfmt_v0.83.0" }
+formatter_allocator = { package = "oxc_allocator", version = "=0.163.0" }
+formatter_ast = { package = "oxc_ast", version = "=0.163.0" }
+formatter_ast_visit = { package = "oxc_ast_visit", version = "=0.163.0" }
+oxlint = { git = "https://github.com/oxc-project/oxc", tag = "oxlint_v1.100.0", default-features = false }
+cpd-core = "=0.1.9"
+cpd-finder = "=0.1.11"
+cpd-tokenizer = "=0.1.10"
+globset = "0.4"
 oxc_resolver = "11.24.3"
+icu_collator = "2.3"
 yaml-rust2 = { version = "0.13", default-features = false }
 num-bigint = "0.5"
 num-integer = "0.1"
 num-traits = "0.2"
 rustc-hash = "2.1.3"
 memchr = "2.8"
+aho-corasick = "1.1.5"
 wasmi = { version = "2.0.5", default-features = false, features = ["std", "validate", "auto-dispatch"] }
 roxmltree = "0.21.3"
+tsrs_api = "=7.1.0-rc.3"
+tsrs_api_codec = "=7.1.0-rc.3"
+tsrs_ast = "=7.1.0-rc.3"
+tsrs_checker = "=7.1.0-rc.3"
+tsrs_compiler = "=7.1.0-rc.3"
+tsrs_core = "=7.1.0-rc.3"
+tsrs_lint = "=7.1.0-rc.3"
+tsrs_ls = "=7.1.0-rc.3"
+tsrs_parser = "=7.1.0-rc.3"
+tsrs_project = "=7.1.0-rc.3"
+tsrs_tsoptions = "=7.1.0-rc.3"
+tsrs_vfs = { version = "=7.1.0-rc.3", features = ["noembed"] }
 
-[target.'cfg(target_env = "musl")'.dependencies]
+[target.'cfg(target_os = "linux")'.dependencies]
 mimalloc = { version = "0.1.52", features = ["override"] }
 
 [profile.release]
@@ -52,5 +79,29 @@ inherits = "release"
 lto = "thin"
 codegen-units = 16
 
+[patch.crates-io]
+oxc_parser_for_copies = { package = "oxc_parser", path = "stubs/oxc_parser" }
+oxc_allocator_for_copies = { package = "oxc_allocator", path = "stubs/oxc_allocator" }
+oxc_span_for_copies = { package = "oxc_span", path = "stubs/oxc_span" }
+oxc_ast_for_copies = { package = "oxc_ast", path = "stubs/oxc_ast" }
+oxc_ast_visit_for_copies = { package = "oxc_ast_visit", path = "stubs/oxc_ast_visit" }
+oxc_syntax_for_copies = { package = "oxc_syntax", path = "stubs/oxc_syntax" }
+mimalloc-safe = { path = "stubs/mimalloc-safe" }
+
+[patch."https://github.com/oxc-project/oxc"]
+oxc_allocator = "=0.163.0"
+oxc_ast = "=0.163.0"
+oxc_data_structures = "=0.163.0"
+oxc_diagnostics = "=0.163.0"
+oxc_jsdoc = "=0.163.0"
+oxc_parser = "=0.163.0"
+oxc_span = "=0.163.0"
+oxc_str = "=0.163.0"
+oxc_syntax = "=0.163.0"
+
+[build-dependencies]
+sha2 = "0.10"
+
 [dev-dependencies]
+tsrs_astnav = "=7.1.0-rc.3"
 wat = "1.264.0"

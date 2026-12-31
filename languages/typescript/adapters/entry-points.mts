@@ -1,8 +1,6 @@
 import path from 'node:path';
-import { RULE_IDS } from '../../../shared/policy.mts';
 import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import { sourceRoots as defaultSourceRoots } from '../preset/layout.mts';
-import type { Finding } from './static-checks/shared.mts';
 
 type EntryPointSettings = {
   readonly version?: string | undefined;
@@ -18,17 +16,7 @@ type EntryPointRoots = {
   readonly toolRoot: string;
 };
 
-type EntryPointBypassReport = {
-  readonly publicAlternativeBypasses: readonly {
-    readonly source: string;
-    readonly target: string;
-    readonly publicEntryPoint: string;
-    readonly dependencyKind: string;
-  }[];
-};
-
-const ANALYZER_NAME = 'entry-points';
-const PUBLIC_ALTERNATIVE_BYPASS = RULE_IDS.publicAlternativeBypass;
+export const ANALYZER_NAME = 'entry-points';
 const runnerPath = checkoutModulePath(path.join(import.meta.dirname, 'entry-points-runner.mjs'));
 
 export function createEntryPointAnalyzer({
@@ -71,15 +59,4 @@ export function createEntryPointAnalyzer({
       };
     },
   };
-}
-
-export function toEntryPointDiffFindings(report: EntryPointBypassReport): Finding[] {
-  return report.publicAlternativeBypasses.map((bypass) => ({
-    tool: ANALYZER_NAME,
-    rule: PUBLIC_ALTERNATIVE_BYPASS,
-    path: bypass.source,
-    identity: `target:${bypass.target}`,
-    message: `Import ${bypass.target} through ${bypass.publicEntryPoint} (${bypass.dependencyKind})`,
-    classification: 'enforceable',
-  }));
 }

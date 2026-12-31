@@ -1,7 +1,7 @@
 # Delays that tests cannot override
 
 A public method, constructor or function that waits a constant it cannot be given another value for is an
-enforceable `pmd/UninjectableDelay` finding (`languages/java/adapters/review-rules/fixed-delays/`), in the Java
+enforceable `pmd/UninjectableDelay` finding (`engine/src/java/review/fixed_delays/`), in the Java
 and Kotlin presets alike. A test of that code has to wait the whole delay out or fake the clock. The rule is
 read from the main sources of every module and printed as a PMD rule, so it runs the same on Gradle and Maven
 builds. The finding is on the line of the timer call.

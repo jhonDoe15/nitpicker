@@ -16,7 +16,7 @@ use code::{At, Env, Module, Modules};
 use rayon::prelude::*;
 use report::{App, Others, Wrong, judge};
 use requests::{Client, Helpers, Reader, client_of};
-use routes::Disk;
+use routes::{Disk, may_be_in_app};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
@@ -129,9 +129,17 @@ fn check(reader: &Reader, app: &App, others: &Others, files: &[(String, Rc<Modul
     }
 }
 
+fn written(out: &str, hand_backs: Vec<Value>, findings: Vec<Value>) {
+    let report = output::facts(COMMAND, hand_backs, json!({ "findings": findings }));
+    crate::cli::args::write(out, &format!("{}\n", serde_json::to_string(&report).expect("json")));
+}
+
 pub fn run(args: &[String]) {
     let ListedProject { out, project, names } = ListedProject::read(COMMAND, args, considered);
-    let mut findings = Findings::new();
+    if !may_be_in_app(&project, &names) {
+        written(&out, Vec::new(), Vec::new());
+        return;
+    }
     let disk = Disk::of(&project);
     let has_app = disk.packages.iter().any(|package| disk.is_app(package));
     let (read, hand_backs) = if has_app {
@@ -139,6 +147,12 @@ pub fn run(args: &[String]) {
     } else {
         (Vec::new(), Vec::new())
     };
+    let findings = judged(&project, disk, read);
+    written(&out, hand_backs, findings);
+}
+
+fn judged(project: &std::path::Path, disk: Disk, read: Vec<(String, Module)>) -> Vec<Value> {
+    let mut findings = Findings::new();
     let modules = Modules::default();
     let files: Vec<(String, Rc<Module>)> = read
         .into_iter()
@@ -158,12 +172,12 @@ pub fn run(args: &[String]) {
         let reader = Reader::new(&modules, &reached);
         check(&reader, app, &repository.others(at), &own, &mut findings);
     }
-    let findings: Vec<Value> = findings
+    findings
         .into_iter()
         .map(|((file, place, subject), message)| {
             let data = Map::from_iter([("subject".to_string(), json!(subject))]);
             output::finding(
-                &shown(&project.join(&file), &project),
+                &shown(&project.join(&file), project),
                 COMMAND,
                 place,
                 None,
@@ -171,7 +185,5 @@ pub fn run(args: &[String]) {
                 data,
             )
         })
-        .collect();
-    let report = output::facts(COMMAND, hand_backs, json!({ "findings": findings }));
-    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&report).expect("json")));
+        .collect()
 }

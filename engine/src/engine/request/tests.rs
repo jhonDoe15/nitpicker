@@ -13,6 +13,9 @@ fn a_request_keeps_its_own_values() {
     );
     assert_eq!(request.text("--errorprone-only"), Some("C"));
     assert_eq!(Request::default().names("--errorprone-only"), None);
+    let switch = "--synthetic-parameter-names";
+    assert!(!request.on(switch));
+    assert!(request.with(switch, "").on(switch));
 }
 
 #[test]
@@ -55,7 +58,6 @@ const BUILD_WIDE: &[&str] = &[
     "--slow-files",
     "--spotbugs-exact",
     "--spotbugs-low-priority",
-    "--synthetic-parameter-names",
 ];
 
 #[test]

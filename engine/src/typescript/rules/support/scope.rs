@@ -6,8 +6,8 @@ use crate::typescript::rules::typed::types::Types;
 use oxc_ast::AstKind;
 use oxc_semantic::{ReferenceId, ScopeId, Semantic, SymbolId};
 use oxc_span::GetSpan;
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum DefKind {
@@ -78,9 +78,9 @@ pub struct Scopes<'a, 's> {
     semantic: &'s Semantic<'a>,
     view: &'s View,
     types: Option<&'s RefCell<Types>>,
-    identifiers: HashMap<u32, u32>,
-    blocks: HashMap<(u32, u32), u32>,
-    uses: HashMap<u32, Use>,
+    identifiers: FxHashMap<u32, u32>,
+    blocks: FxHashMap<(u32, u32), u32>,
+    uses: FxHashMap<u32, Use>,
     spans: Vec<(u32, u32, ScopeId)>,
     /// For each of `spans`, the closest span that holds it: scopes nested as the text nests them, which is how
     /// ESLint scopes a function written inside a parameter decorator.
@@ -134,8 +134,8 @@ impl<'a, 's> Scopes<'a, 's> {
     }
 
     pub fn of(semantic: &'s Semantic<'a>, view: &'s View) -> Scopes<'a, 's> {
-        let mut identifiers = HashMap::new();
-        let mut blocks = HashMap::new();
+        let mut identifiers = FxHashMap::default();
+        let mut blocks = FxHashMap::default();
         let mut type_names = Vec::new();
         for node in view.nodes() {
             let kind = node.kind();
@@ -153,7 +153,7 @@ impl<'a, 's> Scopes<'a, 's> {
                 blocks.insert((node.start(), node.end()), node.index);
             }
         }
-        let mut uses = HashMap::new();
+        let mut uses = FxHashMap::default();
         for node in semantic.nodes().iter() {
             match node.kind() {
                 AstKind::IdentifierReference(reference) => {
@@ -649,8 +649,8 @@ mod tests {
             let view = View::of(file.program, file.halves);
             let scopes = Scopes::of(&built.semantic, &view);
             let identifier = view
-                .nodes()
-                .filter(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
+                .of_kind("Identifier")
+                .filter(|node| node.name().as_deref() == Some(name))
                 .last()
                 .expect("identifier");
             (
@@ -760,8 +760,8 @@ mod tests {
             let view = View::of(file.program, file.halves);
             let scopes = Scopes::of(&built.semantic, &view);
             let used = view
-                .nodes()
-                .filter(|node| node.is("Identifier") && node.name().as_deref() == Some("Array"))
+                .of_kind("Identifier")
+                .filter(|node| node.name().as_deref() == Some("Array"))
                 .last()
                 .expect("identifier");
             let found = scopes.find_by_name("Array", used).expect("parameter");

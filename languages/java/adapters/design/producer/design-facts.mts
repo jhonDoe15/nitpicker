@@ -1,25 +1,14 @@
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { isGeneratedJvm } from '../../generated/generated-sources.mts';
-import { toolJava } from './design-jdk.mts';
-import { compileDesignProgram, runDesignProgram } from './design-program.mts';
+import { type EngineHooks, NOT_FOUND } from '../../../../../shared/engine/engine-run.mts';
+import { engineAnswer } from '../../../../../shared/engine/model/engine-facts.mts';
 import { modelDepth } from '../../../../../shared/engine/model/model-depth.mts';
-import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
-import type { JavaEnvironment, JavaSpawn } from '../../typed/java-values.mts';
+import { noteMissingEngine } from '../../../../../shared/engine/notices/notice-scope.mts';
+import type { JavaEnvironment } from '../../typed/java-values.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { byText } from '../../../../../shared/text-order/by-text.mts';
-import { fieldOf, fieldsOf, listOf, numberOr } from '../../../../../shared/values/readers.mts';
-import { writePieces } from '../../../../../shared/values/json/pieces/json-pieces.mts';
-import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
+import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { liesUnderRoot, ownFilesOf, underRoot } from '../../../builds/paths/module-path.mts';
 
 export type DesignModule = {
@@ -27,27 +16,29 @@ export type DesignModule = {
   readonly sourceRoots: readonly string[];
   readonly testSourceRoots?: readonly string[] | undefined;
   readonly published: boolean;
-  readonly sourceJava?: unknown;
 };
-type SourceJava = { readonly java: string; readonly feature: number };
-type ProgramInput = {
+type EngineRequest = {
   readonly projectRoot: string;
   readonly files: readonly string[];
-  readonly work: string;
-  readonly target: string;
-  readonly java: string | undefined;
-  readonly environment: JavaEnvironment | undefined;
-  readonly spawn: JavaSpawn | undefined;
+  readonly environment: JavaEnvironment;
+  readonly engine?: EngineHooks | undefined;
 };
 type FactsRequest = {
   readonly projectRoot: string;
   readonly modules: readonly DesignModule[];
   readonly output?: string | undefined;
   readonly environment?: JavaEnvironment | undefined;
-  readonly spawn?: JavaSpawn | undefined;
+  readonly engine?: EngineHooks | undefined;
 };
 
 const SKIPPED_FILES = new Set(['module-info.java', 'package-info.java']);
+const DESIGN_STEP = {
+  step: 'design-facts',
+  tool: 'design',
+  label: 'Design',
+  unchecked: 'The design rules',
+  advice: 'Install or fix the engine to check them.',
+};
 
 function javaFilesUnder(projectRoot: string, sourceRoot: string): string[] {
   const directory = resolveInside(projectRoot, sourceRoot);
@@ -105,56 +96,34 @@ export function markPublished(
   );
 }
 
-function sourceJavaOf(value: unknown): SourceJava | undefined {
-  const java = fieldOf(value, 'java');
-  return typeof java === 'string'
-    ? { java, feature: numberOr(fieldOf(value, 'feature'), 0) }
-    : undefined;
-}
-
-export function sourceJava(
-  modules: readonly Pick<DesignModule, 'sourceJava'>[],
-): string | undefined {
-  return modules
-    .map((module) => sourceJavaOf(module.sourceJava))
-    .filter((source) => source !== undefined)
-    .filter(({ java }) => !path.isAbsolute(java) || existsSync(java))
-    .reduce<SourceJava | undefined>(
-      (best, source) => (best === undefined || source.feature > best.feature ? source : best),
-      undefined,
-    )?.java;
-}
-
-function programFacts({
-  projectRoot,
-  files,
-  work,
-  target,
-  java,
-  environment,
-  spawn,
-}: ProgramInput): unknown {
-  if (files.length === 0) {
-    return { modules: [], types: [], callables: [] };
-  }
-  const fileList = path.join(work, 'files.txt');
-  writePieces(
-    files.map((file) => `${file}\n`),
-    (text) => {
-      appendFileSync(fileList, text);
-    },
+function unreadFiles(handBacks: readonly unknown[]): { readonly unread?: string[] } {
+  const unread = handBacks.map(
+    (handBack) => `${textOf(fieldOf(handBack, 'file'))} (${textOf(fieldOf(handBack, 'detail'))})`,
   );
-  const spawned = spawn === undefined ? {} : { spawn };
-  const jdk = toolJava({ java, environment, ...spawned });
-  runDesignProgram({
-    classes: compileDesignProgram({ environment, java: jdk, ...spawned }),
-    projectRoot,
-    fileList,
-    output: target,
-    java: jdk,
-    ...spawned,
-  });
-  return jsonFile(target);
+  return unread.length === 0 ? {} : { unread };
+}
+
+function engineFacts({ projectRoot, files, environment, engine }: EngineRequest): unknown {
+  const none = { modules: [], types: [], callables: [] };
+  if (files.length === 0) {
+    return none;
+  }
+  const request = { projectRoot, files, environment };
+  const { value, ended } = engineAnswer(['java-design-facts'], request, engine);
+  if (ended === NOT_FOUND) {
+    noteMissingEngine(DESIGN_STEP);
+    return none;
+  }
+  if (value === undefined) {
+    const why = ended.stderr.trim();
+    throw new Error(why === '' ? `exit status ${String(ended.status)}` : why);
+  }
+  return {
+    modules: listOf(fieldOf(value, 'modules')),
+    types: listOf(fieldOf(value, 'types')),
+    callables: listOf(fieldOf(value, 'callables')),
+    ...unreadFiles(listOf(fieldOf(value, 'handBacks'))),
+  };
 }
 
 export function produceDesignFacts({
@@ -162,32 +131,27 @@ export function produceDesignFacts({
   modules,
   output,
   environment,
-  spawn,
+  engine,
 }: FactsRequest): Readonly<Record<string, unknown>> {
-  const files = designSourceFiles(projectRoot, modules);
-  const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-design-'));
-  try {
-    const target = output ?? path.join(work, 'design-facts.json');
-    mkdirSync(path.dirname(target), { recursive: true });
-    rmSync(target, { force: true });
-    const facts = programFacts({
-      projectRoot,
-      files,
-      work,
-      target,
-      java: sourceJava(modules),
-      environment,
-      spawn,
-    });
-    const bundle = {
-      ...fieldsOf(facts),
-      types: markPublished(listOf(fieldOf(facts, 'types')), modules),
-      packages: designPackages(modules),
-      depth: modelDepth({ language: 'java', projectRoot, files, environment: environment ?? {} }),
-    };
-    writeFileSync(target, `${JSON.stringify(bundle)}\n`);
-    return bundle;
-  } finally {
-    removeQuietly(work);
+  if (output !== undefined) {
+    rmSync(output, { force: true });
   }
+  const files = designSourceFiles(projectRoot, modules);
+  const facts = engineFacts({
+    projectRoot,
+    files,
+    environment: environment ?? process.env,
+    engine,
+  });
+  const bundle = {
+    ...fieldsOf(facts),
+    types: markPublished(listOf(fieldOf(facts, 'types')), modules),
+    packages: designPackages(modules),
+    depth: modelDepth({ language: 'java', projectRoot, files, environment: environment ?? {} }),
+  };
+  if (output !== undefined) {
+    mkdirSync(path.dirname(output), { recursive: true });
+    writeFileSync(output, `${JSON.stringify(bundle)}\n`);
+  }
+  return bundle;
 }

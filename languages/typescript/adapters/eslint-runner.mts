@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import { type EslintOptions, parseArguments } from './eslint/arguments.mts';
 import { realpathSync, statSync } from 'node:fs';
 import {
@@ -12,6 +13,7 @@ import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import {
   linkDependencies,
   installPolicyFiles,
+  policyTargets,
   restorePolicyFiles,
   removeDependencyLinks,
   type DependencyLink,
@@ -21,11 +23,15 @@ import { validatedContainedFile } from './eslint/paths.mts';
 import { detectPackageManager } from './dependency-graph/dependency-install/detect.mts';
 import { installedDependencies } from './dependency-graph/installed-dependencies.mts';
 import { missingDependenciesMessage } from './dependency-graph/dependency-install/install.mts';
-import { runLintEngine } from './lint-engine/lint-engine.mts';
+import { type LintEngineRun, runLintEngine, startedLintPlan } from './lint-engine/lint-engine.mts';
 import { engineTrace } from '../../../shared/engine/engine-rows.mts';
 import { normalizeEslintResults } from './eslint/normalize.mts';
-import { withoutTypedFalsePositives } from './eslint/false-positives/typed/typed-reports.mts';
+import {
+  withTypedAnswers,
+  withoutTypedFalsePositives,
+} from './eslint/false-positives/typed/typed-reports.mts';
 import { carriedPassNotes, withCarriedTools } from './eslint/carried/carried-reports.mts';
+import { withCarriedTypecheck } from './eslint/carried/carried-typecheck.mts';
 import { productionLayout } from '../preset/eslint-config/typed/policy-views.mts';
 import { ruleCrashNotes } from './lint-engine/crashes/rule-crashes.mts';
 import type { EslintFinding } from './eslint/typed/engine.mts';
@@ -38,6 +44,10 @@ type EslintState = {
   linkedDependencies: DependencyLink[];
   installedPolicyFiles: LinkedPolicyFile[];
   preparedDependencies: unknown;
+};
+
+type PreparedLint = Pick<LintEngineRun, 'policyConfigPath' | 'projectConfigPath' | 'plan'> & {
+  readonly testEnvironments: ReturnType<typeof testEnvironmentsFor>;
 };
 
 function checkoutConfigPath(policyRoot: string, relativePath: string): string {
@@ -62,6 +72,10 @@ if (isInvokedModule(import.meta.url)) {
   process.exitCode = await hostedRun(process.argv.slice(2), process, process.env);
 }
 
+/**
+ * Lints once the dependencies are in place. The plan of the lint starts first, because everything else waits for it:
+ * its process only starts once this one lets go, which is why the policy files wait a turn.
+ */
 export async function runEslint(options: EslintOptions): Promise<EslintFinding[]> {
   const state: EslintState = {
     linkedDependencies: [],
@@ -69,43 +83,64 @@ export async function runEslint(options: EslintOptions): Promise<EslintFinding[]
     preparedDependencies: undefined,
   };
   try {
-    const installedPolicyFiles = prepareEslint(options, state);
-    const policyConfig = validatedContainedFile(
-      options.policyRoot,
-      checkoutConfigPath(options.policyRoot, options.configRelativePath),
-      '--config',
-    );
-    const testEnvironments = testEnvironmentsFor(options);
-    const { results, crashes } = await runLintEngine({
-      options,
-      projectConfigPath: installedPolicyFiles.at(0)?.targetPath,
-      policyConfigPath: policyConfig.canonicalPath,
-      testEnvironments,
-      trace: engineTrace({ ...process.env, ...options.environment }, (line) =>
-        process.stderr.write(line),
-      ),
+    prepareDependencies(options, state);
+    const prepared = preparedLint(options);
+    return await withCarriedTypecheck({ options, inherited: process.env }, async (carrying) => {
+      await setImmediate();
+      state.installedPolicyFiles = installPolicyFiles(options);
+      return lintFindings(carrying, prepared);
     });
-    const findings = normalizeEslintResults({
-      value: withoutTypedFalsePositives(results, {
-        projectRoot: options.projectRoot,
-        environment: { ...process.env, ...options.environment },
-      }),
-      projectRoot: options.projectRoot,
-      analyzerName: options.analyzerName,
-    });
-    const crashNotes = ruleCrashNotes(crashes, options.analyzerName);
-    return [
-      ...withCarriedTools(findings, options.environment),
-      ...testEnvironmentNotices({ testEnvironments, analyzerName: options.analyzerName }),
-      ...crashNotes,
-      ...carriedPassNotes([...findings, ...crashNotes], options.environment, productionLayout),
-    ];
   } finally {
     cleanUpEslint(state);
   }
 }
 
-function prepareEslint(options: EslintOptions, state: EslintState): LinkedPolicyFile[] {
+function preparedLint(options: EslintOptions): PreparedLint {
+  const { policyRoot, configRelativePath } = options;
+  const lint = {
+    policyConfigPath: validatedContainedFile(
+      policyRoot,
+      checkoutConfigPath(policyRoot, configRelativePath),
+      '--config',
+    ).canonicalPath,
+    projectConfigPath: policyTargets(options).at(0),
+    testEnvironments: testEnvironmentsFor(options),
+  };
+  return { ...lint, plan: startedLintPlan({ options, ...lint }) };
+}
+
+async function lintFindings(
+  options: EslintOptions,
+  prepared: PreparedLint,
+): Promise<EslintFinding[]> {
+  const { testEnvironments } = prepared;
+  const project = {
+    projectRoot: options.projectRoot,
+    environment: { ...process.env, ...options.environment },
+  };
+  const { linted, known } = await withTypedAnswers(project, (onFirstReports) =>
+    runLintEngine({
+      ...prepared,
+      options,
+      trace: engineTrace(project.environment, (line) => process.stderr.write(line)),
+      onFirstReports,
+    }),
+  );
+  const findings = normalizeEslintResults({
+    value: withoutTypedFalsePositives(linted.results, { ...project, known }),
+    projectRoot: options.projectRoot,
+    analyzerName: options.analyzerName,
+  });
+  const crashNotes = ruleCrashNotes(linted.crashes, options.analyzerName);
+  return [
+    ...withCarriedTools(findings, options.environment),
+    ...testEnvironmentNotices({ testEnvironments, analyzerName: options.analyzerName }),
+    ...crashNotes,
+    ...carriedPassNotes([...findings, ...crashNotes], options.environment, productionLayout),
+  ];
+}
+
+function prepareDependencies(options: EslintOptions, state: EslintState): void {
   const installed = installedDependencies(options.liveProjectRoot);
   if (typeof installed !== 'string') {
     const packageManager = detectPackageManager(options.liveProjectRoot);
@@ -121,9 +156,6 @@ function prepareEslint(options: EslintOptions, state: EslintState): LinkedPolicy
   if (options.policyRoot !== PACKAGE_ROOT) {
     state.linkedDependencies = linkDependencies({ dependencyRoot, roots: [options.policyRoot] });
   }
-  const installedPolicyFiles = installPolicyFiles(options);
-  state.installedPolicyFiles = installedPolicyFiles;
-  return installedPolicyFiles;
 }
 
 function cleanUpEslint(state: EslintState): void {

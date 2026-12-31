@@ -160,8 +160,8 @@ impl<'r, 'a, 's> Variables<'r, 'a, 's> {
                 let block = self.view.at(function);
                 let named = self
                     .view
-                    .nodes()
-                    .filter(|node| node.is("Identifier") && node.name().as_deref() == Some("arguments"));
+                    .of_kind("Identifier")
+                    .filter(|node| node.name().as_deref() == Some("arguments"));
                 let references = named
                     .filter(|identifier| {
                         self.scopes.referenced(*identifier).is_none()
@@ -237,8 +237,7 @@ impl<'r, 'a, 's> Variables<'r, 'a, 's> {
         self.qualified.get_or_init(|| {
             let lefts = self
                 .view
-                .nodes()
-                .filter(|node| node.is("TSQualifiedName"))
+                .of_kind("TSQualifiedName")
                 .filter_map(|node| node.node("left"));
             let unresolved = lefts.filter(|left| left.is("Identifier") && self.scopes.referenced(*left).is_none());
             unresolved.filter_map(|left| Some((left, self.lookup(left)?))).collect()

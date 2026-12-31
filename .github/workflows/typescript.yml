@@ -611,7 +611,7 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci
       # The packed tarball carries the engine under engine/bin/<platform>-<arch>/, where a release
-      # puts its prebuilt binaries; without one the consumer gets engine notices instead of lint.
+      # puts its prebuilt binaries; without one no check runs.
       - uses: actions/download-artifact@v8.0.2
         with:
           name: typescript-engine

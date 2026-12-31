@@ -1,9 +1,13 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
+import { readJsonFile } from '../../../../../shared/filesystem.mts';
+import { HEAD_POLICY_ENV } from '../../../../../shared/head-policy.mts';
+import { fieldsOf } from '../../../../../shared/values/readers.mts';
 import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
+import { projectDescription } from './project-description.mts';
 import { engineSettings } from './engine-requests.mts';
 
 const root = process.cwd();
@@ -30,18 +34,15 @@ function condition(rule: string, kind: string): (value: string, filename: string
   return found;
 }
 
-function testSourcesSetting(name: string): unknown {
-  const setting: unknown = expect.stringMatching(
-    new RegExp(`^${name}\\.test-sources=.+test-sources\\.tsv$`, 'u'),
-  );
-  return setting;
-}
+const ASKING = [...ENGINE_PLUGIN_RULES]
+  .filter(([, { asks }]) => asks === true)
+  .map(([name]) => name);
 
 describe('facts the engine rules get from the project', () => {
   it('gives the defaults when a rule has no options', () => {
     const rules = Object.fromEntries(
       [...ENGINE_PLUGIN_RULES]
-        .filter(([, rule]) => rule.facts !== undefined)
+        .filter(([, { asks, facts, settings }]) => (asks ?? facts ?? settings) !== undefined)
         .map(([name]) => [`${PLUGIN_RULE_PREFIX}${name}`, 'error']),
     );
 
@@ -51,8 +52,12 @@ describe('facts the engine rules get from the project', () => {
     writeFileSync(filename, '');
     writeFileSync(path.join(directory, 'package.json'), '{}');
 
-    expect(settingsOf(rules, filename, directory)).toEqual([
-      'contract-infrastructure-type.feature=',
+    const [project = '', ...settings] = settingsOf(rules, filename, directory);
+    const asked = settings.filter((setting) => setting.startsWith('facts:'));
+
+    expect(project).toMatch(/^project=.+project\.json$/u);
+    expect(asked).toEqual(ASKING.map((name) => `facts:${name}=[]`));
+    expect(settings.filter((setting) => !asked.includes(setting))).toEqual([
       'no-assertion-in-loop.assertion-function-names=[]',
       'no-check-then-write.orms=[]',
       'no-check-then-write.opens-transactions=[]',
@@ -60,40 +65,20 @@ describe('facts the engine rules get from the project', () => {
       'no-copy-pasted-tests.each-case=give each case its own test with it.each',
       'no-git-repository-per-test.shared-setup-hook=beforeAll',
       'no-interval-polling-in-tests.poll-instead=vi.waitFor / expect.poll',
-      'no-interval-polling-in-tests.fixture=false',
-      ...['no-io-in-loop', 'no-lookup-per-element'].map(testSourcesSetting),
-      'no-multiple-collection-joins.load-strategy=version-default',
-      ...[
-        'no-query-per-parent',
-        'no-remote-call-in-transaction',
-        'no-remote-call-under-lock',
-        'no-retry-without-idempotency',
-        'no-dual-write',
-        'no-stale-retry-after-conflict',
-        'no-unisolated-job-loop',
-      ].map(testSourcesSetting),
-      'no-production-console.streams-allowed=false',
-      'no-branch-in-composition-root.composition-root=false',
-      'no-process-access-outside-composition-root.composition-root=false',
-      'no-process-access-outside-composition-root.test-setup=false',
       'no-process-access-outside-composition-root.allow-import-meta-env=',
       'no-process-access-outside-composition-root.allow-bundler-env=',
-      'no-managed-resource-construction-outside-composition-roots.composition-root=false',
-      'no-service-locator.root-file=false',
+      'no-service-locator.entry-points=[]',
       'no-server-or-worker-per-test.shared-setup-hook=beforeAll',
-      'no-test-helpers-in-source.path=src/a.ts',
       'no-test-helpers-in-source.colocated=false',
       'no-test-helpers-in-source.test-root=test',
       'no-unhandled-void-promise.runners=[]',
       'no-unfiltered-soft-delete-read.orms=[]',
       'no-unfiltered-soft-delete-read.filters=[]',
       'no-unknown-in-domain.jsdoc=false',
-      expect.stringMatching(/^no-unknown-in-domain\.phrase=./u),
       'no-unatomic-writes.orms=[]',
       'no-unatomic-writes.opens-transactions=[]',
       'no-unsafe-deserialization.yaml-major=',
       'no-uncoerced-request-input.casts-only=',
-      'no-untrimmed-request-text.global-trimmer=false',
       'no-route-without-auth.entries=[]',
       'no-sql-string-building.sql-library=',
       'preserve-error-cause.options={}',
@@ -102,12 +87,7 @@ describe('facts the engine rules get from the project', () => {
       'require-http-timeout.project-defaults=',
       'report-module-load-effects.common-js-exports=false',
       'strict-boolean-expressions.options={}',
-      expect.stringMatching(/^structured-catch-logging\.logger-shapes=/u),
-      expect.stringMatching(/^test-must-use-production-runtime\.exempt=(?:true|false)$/u),
       expect.stringMatching(/^test-must-use-production-runtime\.helper-file=./u),
-      'bounded-container-teardown.fixture=false',
-      'container-pause-requires-finally-unpause.fixture=false',
-      'integration-test-uses-approved-harness.integration=false',
       'integration-test-uses-approved-harness.approved-functions=null',
       'integration-test-uses-approved-harness.approved-subprocesses=null',
       'fake-timers-require-restore.globals=false',
@@ -115,7 +95,6 @@ describe('facts the engine rules get from the project', () => {
       'no-first-test-charged-setup.shared-setup-hook=beforeAll',
       'no-fixed-sleep-synchronization.wait-on-condition=vi.waitFor or expect.poll',
       'no-fixed-sleep-synchronization.advance-fake-time=vi.advanceTimersByTime',
-      'no-fixed-sleep-synchronization.fixture=false',
       'no-partial-output-assertion.whole-output=`toEqual` or `toBe`',
       expect.stringMatching(/^no-partial-output-assertion\.fragment-forms=`toContain`/u),
       'no-partial-output-assertion.whole-value=`toEqual`',
@@ -126,55 +105,36 @@ describe('facts the engine rules get from the project', () => {
       'no-real-time-random-or-network.network=false',
       'no-uncleared-shared-mock.restores-all=false',
       'no-uncollected-tests.collect-it=Rename it `*.test.ts` (or `*.spec.ts`).',
-      'no-uncollected-tests.collected=false',
-      'no-unused-dom-environment.runnable=false',
+      `no-uncollected-tests.runner=${JSON.stringify(['vitest', directory])}`,
+      'no-unused-dom-environment.runner=vitest',
+      'no-unused-dom-environment.environment=',
+      'no-unused-dom-environment.aliases=[]',
+      'no-unused-dom-environment.setup=',
       'no-worker-state-in-concurrent-tests.concurrent=false',
-      'no-raised-test-timeout.test-ceiling=10000',
-      'no-raised-test-timeout.hook-ceiling=10000',
-      'require-test-process-timeout.timeout=10000',
       'no-boolean-flag-parameter.jsdoc=false',
       `untested-round-trip.root=${directory}`,
       'no-comments.jsdoc-types=false',
       'no-comments.suppressions-only=false',
       'no-comments.validation=zod',
-      'file-name-casing.casing=kebab-case',
-      'file-name-casing.folder=false',
-      'file-name-casing.generated=false',
       'no-tri-state-boolean.jsdoc=false',
       'no-compatibility-shim.jsdoc=false',
       'no-handwritten-boundary-guard.jsdoc=false',
-      'no-handwritten-boundary-guard.phrase=a zod schema',
-      'no-handwritten-boundary-guard.example=schema.parse or schema.safeParse',
-      'no-handwritten-boundary-guard.call=schema.safeParse',
-      expect.stringMatching(/^no-handwritten-boundary-guard\.libraries=\[\{"anyReceiver":/u),
-      'no-module-level-mutable-state.composition-root=false',
-      'no-undefined-only-env-check.composition-root=false',
       'no-unknown-main-folder.source-roots=null',
       'no-unknown-main-folder.react=false',
-      expect.stringMatching(/^no-dropped-log-arguments\.loggers=\[/u),
-      expect.stringMatching(/^no-interpolated-log-message\.loggers=\[/u),
       'no-promise-chain.bans=[]',
       'no-default-export.bans=[]',
       'no-null.bans=[]',
-      'no-placeholder-implementation.production=true',
-      expect.stringMatching(/^no-ui-framework-in-domain\.frameworks=\^\(\?:react\|/u),
-      'no-ui-framework-in-domain.through-shared={}',
       'no-sequential-independent-reads.orms=[]',
-      'release-listeners-on-close.composition-root=false',
       'timeout-abandons-operation.fetch=',
       'timeout-abandons-operation.node-fetch-timeout=',
-      testSourcesSetting('unbounded-fan-out'),
       'react-single-styling-approach.approach=',
-      'effect-no-manual-error-tag.effect=false',
-      'effect-no-manual-tag-comparison.effect=false',
-      'effect-no-manual-tagged-construction.effect=false',
-      'effect-no-service-constructor-imports.effect=false',
-      'effect-prefer-match.effect=false',
       'cognitive-complexity.max=15',
       'no-magic-numbers.options={}',
       'naming-convention.options=[]',
       'require-atomic-updates.allowProperties=false',
       'require-atomic-updates.globals=',
+      expect.stringMatching(/^no-ui-framework-in-domain\.frameworks=\^\(\?:react\|/u),
+      'no-ui-framework-in-domain.through-shared={}',
     ]);
   });
 
@@ -196,12 +156,11 @@ describe('facts the engine rules get from the project', () => {
       ],
     };
 
-    expect(settingsOf(rules)).toEqual([
+    const settings = settingsOf(rules).slice(1);
+    expect(settings.filter((setting) => !setting.startsWith('facts:'))).toEqual([
       'cognitive-complexity.max=25',
-      'no-test-helpers-in-source.path=src/a.ts',
       'no-test-helpers-in-source.colocated=true',
       'no-test-helpers-in-source.test-root=spec',
-      'no-production-console.streams-allowed=true',
       'no-assertion-in-loop.assertion-function-names=["check"]',
       'preserve-error-cause.options={"wrap":true}',
       'no-unhandled-void-promise.runners=["vitest"]',
@@ -215,87 +174,72 @@ describe('facts the engine rules get from the project', () => {
     ]);
   });
 
-  it('tells the composition-root rules which files are roots and what the process rule allows', () => {
+  it('hands the options over with the question', () => {
     const rules = {
-      'nitpicker/no-branch-in-composition-root': [
-        'error',
-        { compositionRootPattern: '^.*/src/a\\.ts$' },
-      ],
-      'nitpicker/no-process-access-outside-composition-root': [
-        'error',
-        { allowImportMetaEnv: true, allowBundlerEnv: false },
-      ],
+      'nitpicker/no-branch-in-composition-root': ['error', { compositionRootPattern: 'wiring' }],
+      'nitpicker/no-process-access-outside-composition-root': ['error', { allowBundlerEnv: true }],
       'nitpicker/no-service-locator': ['error', { entryPoints: ['src/a.ts'] }],
     };
 
-    expect(settingsOf(rules)).toEqual([
-      'no-branch-in-composition-root.composition-root=true',
-      'no-process-access-outside-composition-root.composition-root=false',
-      'no-process-access-outside-composition-root.test-setup=false',
-      'no-process-access-outside-composition-root.allow-import-meta-env=true',
-      'no-process-access-outside-composition-root.allow-bundler-env=false',
-      'no-service-locator.root-file=true',
-    ]);
-    expect(settingsOf(rules, `${root}/src/domain/app.ts`)).toEqual([
-      'no-branch-in-composition-root.composition-root=false',
-      'no-process-access-outside-composition-root.composition-root=false',
-      'no-process-access-outside-composition-root.test-setup=false',
-      'no-process-access-outside-composition-root.allow-import-meta-env=true',
-      'no-process-access-outside-composition-root.allow-bundler-env=false',
-      'no-service-locator.root-file=false',
-    ]);
-    expect(settingsOf(rules, `${root}/src/main.ts`)).toEqual([
-      'no-branch-in-composition-root.composition-root=true',
-      'no-process-access-outside-composition-root.composition-root=true',
-      'no-process-access-outside-composition-root.test-setup=false',
-      'no-process-access-outside-composition-root.allow-import-meta-env=true',
-      'no-process-access-outside-composition-root.allow-bundler-env=false',
-      'no-service-locator.root-file=true',
+    expect(settingsOf(rules).slice(1)).toEqual([
+      'facts:no-branch-in-composition-root=[{"compositionRootPattern":"wiring"}]',
+      'no-process-access-outside-composition-root.allow-import-meta-env=',
+      'no-process-access-outside-composition-root.allow-bundler-env=true',
+      'facts:no-process-access-outside-composition-root=[{"allowBundlerEnv":true}]',
+      'no-service-locator.entry-points=["src/a.ts"]',
+      'facts:no-service-locator=[{"entryPoints":["src/a.ts"]}]',
     ]);
   });
 
-  it.each(['src/setupTests.ts', 'src/init.ts', 'src/unit.test.ts'])(
-    'allows environment writes in %s',
-    (file) => {
-      const directory = temporaryRoot('nitpicker-process-setup-');
-      writeFileSync(
-        path.join(directory, 'vitest.config.ts'),
-        "export default { test: { setupFiles: ['./src/init.ts'] } };",
-      );
-      const rules = { 'nitpicker/no-process-access-outside-composition-root': 'error' };
-      expect(settingsOf(rules, path.join(directory, file), directory)).toEqual([
-        'no-process-access-outside-composition-root.composition-root=false',
-        'no-process-access-outside-composition-root.test-setup=true',
-        'no-process-access-outside-composition-root.allow-import-meta-env=',
-        'no-process-access-outside-composition-root.allow-bundler-env=',
-      ]);
-    },
-  );
+  it('describes the project once, with what only nitpicker reads or resolves', () => {
+    const directory = temporaryRoot('nitpicker-described-project-');
+    const config = "export default { test: { setupFiles: ['./src/init.ts'] } };";
+    writeFileSync(path.join(directory, 'vitest.config.ts'), config);
+    writeFileSync(path.join(directory, 'notes.md'), '');
+    const slow = { language: 'typescript', include: ['test/slow/**'], testDeclarationCeilingMs: 7 };
+    const tests = { timeouts: { projects: { slow } } };
+    const policy = path.join(directory, 'policy.json');
+    writeFileSync(policy, JSON.stringify({ tools: { tests } }));
+    const project = { root: directory, environment: { [HEAD_POLICY_ENV]: policy } };
+    const file = projectDescription(project);
+    const { listing, libraries, ...described } = fieldsOf(readJsonFile(file));
 
-  it('tells the service-locator rule that a file matching its root pattern is a root', () => {
-    const rules = {
-      'nitpicker/no-service-locator': ['error', { compositionRootPattern: '/jobs/run\\.ts$' }],
-    };
-
-    expect(settingsOf(rules, `${root}/src/jobs/run.ts`)).toEqual([
-      'no-service-locator.root-file=true',
-    ]);
+    expect(projectDescription({ ...project })).toBe(file);
+    expect(projectDescription({ ...project, base: '/elsewhere' })).not.toBe(file);
+    const notes = `${directory}/notes.md`;
+    const listed = readFileSync(String(listing), 'utf8').split('\n');
+    expect(listed.filter((name) => name === notes)).toEqual([notes]);
+    expect(Object.keys(fieldsOf(libraries))).toEqual(['validation', 'logger']);
+    expect(described).toEqual({
+      root: directory,
+      policy,
+      setupFiles: ['src/init.ts'],
+      timeouts: {
+        tiers: {
+          unit: { test: 10_000, hook: 10_000 },
+          integration: { test: 180_000, hook: 300_000 },
+        },
+        parts: [
+          {
+            name: 'slow',
+            include: ['test/slow/**'],
+            tiers: { unit: { test: 7, hook: 10_000 }, integration: { test: 7, hook: 300_000 } },
+          },
+        ],
+      },
+    });
   });
 
-  it('tells the request-text rule that the project trims request text in one place', () => {
-    const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-trimmer-')));
-    mkdirSync(path.join(directory, 'src'));
-    writeFileSync(path.join(directory, 'package.json'), '{}');
-    const registration = ['app.useGlobalPipes', '(new TrimPipe());'].join('');
-    writeFileSync(path.join(directory, 'src/main.ts'), registration);
-    const rules = { 'nitpicker/no-untrimmed-request-text': 'error' };
-    try {
-      expect(settingsOf(rules, path.join(directory, 'src/a.ts'))).toEqual([
-        'no-untrimmed-request-text.global-trimmer=true',
-      ]);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
+  it('describes the project anew when a reused process rewrites the policy', () => {
+    const directory = temporaryRoot('nitpicker-described-again-');
+    const policy = path.join(directory, 'policy.json');
+    const project = { root: directory, environment: { [HEAD_POLICY_ENV]: policy } };
+    const files = ['{}', '{"generatedFiles":["src/a.ts"]}'].map((text) => {
+      writeFileSync(policy, text);
+      return projectDescription(project);
+    });
+
+    expect(new Set(files).size).toBe(2);
   });
 });
 
@@ -343,6 +287,41 @@ describe('conditions the engine asks about', () => {
 
     expect(paths.map((file) => production(file, file))).toEqual([true, false, false, false, false]);
     expect(paths.map((file) => other(file, file))).toEqual([false, true, true, true, true]);
+  });
+
+  it('answers whether the project trims request text in one place', () => {
+    const untrimmed = condition('no-untrimmed-request-text', 'no-global-trimmer');
+    const registration = ['app.useGlobalPipes', '(new TrimPipe());'].join('');
+    const answerFor = (main: string): boolean =>
+      answerIn({ 'package.json': '{}', 'src/main.ts': main }, untrimmed);
+
+    expect([answerFor('export {};'), answerFor(registration)]).toEqual([true, false]);
+  });
+
+  it('answers whether an option names the file as an entry point', () => {
+    const other = condition('no-service-locator', 'not-entry-point');
+
+    expect([other('["src/a.ts"]', '/p/src/a.ts'), other('["src/a.ts"]', '/p/src/b.ts')]).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it('answers whether anything runs the tests of a file that the runner leaves out', () => {
+    const uncollected = condition('no-uncollected-tests', 'not-collected');
+    const directory = temporaryRoot('nitpicker-engine-collected-');
+    mkdirSync(path.join(directory, 'test'));
+    const suite = "it('runs', () => {});\n";
+    writeFileSync(path.join(directory, 'test/a.test.ts'), "import './shared.ts';\n");
+    writeFileSync(path.join(directory, 'test/shared.ts'), suite);
+    writeFileSync(path.join(directory, 'test/lost.ts'), suite);
+    const asked = JSON.stringify(['vitest', directory]);
+
+    expect(
+      ['shared.ts', 'lost.ts'].map((name) =>
+        uncollected(asked, path.join(directory, 'test', name)),
+      ),
+    ).toEqual([false, true]);
   });
 
   it('answers module and stylesheet questions', () => {

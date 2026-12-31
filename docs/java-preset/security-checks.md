@@ -14,9 +14,8 @@ config exception.
 
 On a module nitpicker's engine covers, the patterns rebuilt on the engine are reported and no SpotBugs JVM starts
 (#4499). The detectors not rebuilt yet (`languages/java/builds/spotbugs/detectors/spotbugs-left.json`, among them
-`CRLF_INJECTION_LOGS`, `IMPROPER_UNICODE`, SSRF, XPath, template and script injection, permissive CORS, entity
-leaks and unsafe Jackson deserialization) then report nothing; set `NITPICKER_SPOTBUGS_JVM=1` to run SpotBugs for
-them as before.
+template injection and entity leaks) then report nothing; set `NITPICKER_SPOTBUGS_JVM=1` to run SpotBugs for them as
+before.
 
 Every message is rewritten to the allowed form, for example: "Pass values as bind parameters (...)
 and never build query text from input."; the gate appends the shared exception sentence for
@@ -71,6 +70,20 @@ More shapes that no one can act on are left out, each a known difference from th
   (`csv`, `json`, a MIME type, a file extension, `http` and the like) or an enum name, and neither the method nor
   its class names anything an allow or deny decision is made on (a role, user, password, key, token, path, host and
   the like).
+- `INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE`: a stack trace printed to `System.out`, `System.err` or, through a
+  writer made in the same method, into a `StringWriter` or `ByteArrayOutputStream` is dropped, because it reaches no
+  client by itself. One written to memory stays when the method uses a servlet response. A text that another method
+  sends to a client later is missed.
+- `POTENTIAL_XML_INJECTION`: dropped when the appended value was escaped in the same method: by a method named for it
+  (`escape(x)`, `htmlEncode(x)`, not `unescape(x)`) or by `x.replace("<", "&lt;")`, directly or through a local.
+- `PERMISSIVE_CORS`: dropped when the origin sent back was looked up first, in an `if` around the call such as
+  `if (ALLOWED.contains(origin))`. A test of a part of the origin (`origin.contains("example.org")`) keeps it.
+- `AA_ASSERTION_OF_ARGUMENTS`: `assert track(this)` is dropped, since `this` is no argument of the method.
+- `ASE_ASSERTION_WITH_SIDE_EFFECT`: `assert on = true`, as the whole condition, the usual way to ask whether assertions
+  run, is dropped, and `ASE_ASSERTION_WITH_SIDE_EFFECT_METHOD` needs the verb as a word of its own (`add`, `addAll`, not
+  `address`).
+- `UI_INHERITANCE_UNSAFE_GETRESOURCE`: a lookup of a constant name that starts with `/`, the same file for every
+  subclass, is passed over, and the first other lookup of the class is judged.
 - `LI_LAZY_INIT_STATIC`: dropped for an `if (field == null)` block that only fills a `String`, boxed or enum field
   from a literal, a `System` property, a boxed `valueOf`/`parse*` of one, or a `get`, `getString`, `getInt`,
   `getLong`, `getBoolean` or `getProperty` with literal keys on a `Properties`, `PropertyResolver` or a type named

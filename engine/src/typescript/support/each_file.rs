@@ -1,14 +1,13 @@
-//! Runs a check over the source files of a project, where a file may be judged by what it imports.
+//! A check that reads one source file of a project at a time, where a file may be judged by what it imports.
 use crate::cli::typescript::ListedProject;
 use crate::engine::report::{self, Reason};
-use crate::engine::source::read_text;
-use crate::stated::facts::{is_generated, is_test};
-use crate::typescript::resolve::{take_unread, with_side_parsed};
-use crate::typescript::{EXTENSIONS, ParsedFile};
-use rayon::prelude::*;
+use crate::pass::{Kept, Opened, Step};
+use crate::stated::facts::is_test;
+use crate::typescript::resolve::take_unread;
+use crate::typescript::{EXTENSIONS, SharedFile};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// What a finding says, and what else is known about it.
 pub struct Told {
@@ -26,12 +25,13 @@ impl From<String> for Told {
 }
 
 pub struct Check<M> {
+    pub command: &'static str,
     /// The check looks at files with this path.
     pub considered: fn(&str) -> bool,
     /// The text holds something to look at, so the file is worth parsing.
     pub concerned: fn(&str) -> bool,
     /// The messages, by where they start, unless there are too many components to read.
-    pub found: fn(&ParsedFile) -> Option<BTreeMap<u32, M>>,
+    pub found: fn(&SharedFile) -> Option<BTreeMap<u32, M>>,
 }
 
 const SUPPORT: &[&str] = &[
@@ -61,62 +61,73 @@ pub fn has_extension(relative: &str, known: &[&str]) -> bool {
     extension.is_some_and(|extension| known.contains(&extension))
 }
 
-fn findings<M: Into<Told>>(command: &str, relative: &str, parsed: &ParsedFile, check: &Check<M>) -> Option<Vec<Value>> {
-    let rows = (check.found)(parsed)?.into_iter().map(|(start, message)| {
-        let column = parsed.lines.column_utf16(parsed.text, start) as usize + 1;
-        let at = (parsed.lines.line(start) as usize, column);
-        let Told { message, data } = message.into();
-        report::finding(relative, command, at, None, &message, data)
-    });
-    Some(rows.collect())
-}
+/// The findings in one file, or the line that hands the file back.
+type Read = Result<Vec<Value>, Value>;
 
-fn read<M: Into<Told>>(
-    command: &'static str,
-    project: &Path,
-    relative: &str,
-    check: &Check<M>,
-) -> Result<Vec<Value>, Value> {
-    let lost = |detail: &str| report::fact_hand_back(relative, Reason::Unparsed, Some(detail));
-    if !crate::context::command::inside(relative) {
-        return Err(lost("outside the project"));
+impl<M: Into<Told>> Check<M> {
+    fn findings(&self, relative: &str, parsed: &SharedFile) -> Result<Vec<Value>, String> {
+        let found = (self.found)(parsed).ok_or("too many components to read")?;
+        let rows = found.into_iter().map(|(start, message)| {
+            let Told { message, data } = message.into();
+            report::finding(relative, self.command, parsed.place_at(start), None, &message, data)
+        });
+        Ok(rows.collect())
     }
-    let path = project.join(relative).to_string_lossy().into_owned();
-    let Some(text) = read_text(Path::new(&path)) else {
-        return Err(lost("cannot read"));
-    };
-    if is_generated(&text) || !(check.concerned)(&text) {
-        return Ok(Vec::new());
-    }
-    take_unread();
-    let found = crate::engine::guard::file(command, relative, || {
-        with_side_parsed(&path, &text, |parsed| findings(command, relative, parsed, check))
-    });
-    let found = found.and_then(|found| found.ok_or_else(|| "cannot parse".to_string()));
-    let found = found
-        .and_then(|found| found.ok_or_else(|| "too many components to read".to_string()))
-        .map_err(|why| lost(&why));
-    match take_unread() {
-        Some(missing) if found.as_ref().is_ok_and(Vec::is_empty) => Err(lost(&format!("cannot read {missing}"))),
-        _ => found,
-    }
-}
 
-/// Answers `<command>` for a check that reads one file at a time.
-pub fn each_file<M: Into<Told>>(command: &'static str, args: &[String], check: Check<M>) {
-    let ListedProject { out, project, names } =
-        ListedProject::read(command, args, |name| (check.considered)(name) && !is_test(name));
-    let read: Vec<_> = names
-        .par_iter()
-        .map(|name| read(command, &project, name, &check))
-        .collect();
-    let (mut findings, mut hand_backs) = (Vec::new(), Vec::new());
-    for result in read {
-        match result {
-            Ok(found) => findings.extend(found),
-            Err(hand_back) => hand_backs.push(hand_back),
+    fn read(&self, relative: &str, file: &Opened) -> Read {
+        let lost = |detail: &str| report::fact_hand_back(relative, Reason::Unparsed, Some(detail));
+        if !crate::context::command::inside(relative) {
+            return Err(lost("outside the project"));
+        }
+        let text = file.text().ok_or_else(|| lost("cannot read"))?;
+        if file.is_generated() || !(self.concerned)(text) {
+            return Ok(Vec::new());
+        }
+        take_unread();
+        let found = crate::engine::guard::file(self.command, relative, || {
+            self.findings(relative, file.side().ok_or("cannot parse")?)
+        });
+        let found = found.and_then(|found| found).map_err(|why| lost(&why));
+        match take_unread() {
+            Some(missing) if found.as_ref().is_ok_and(Vec::is_empty) => Err(lost(&format!("cannot read {missing}"))),
+            _ => found,
         }
     }
-    let output = report::facts(command, hand_backs, json!({ "findings": findings }));
-    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
+}
+
+struct Listed<M> {
+    check: Check<M>,
+    project: ListedProject,
+    read: Kept<Read>,
+}
+
+impl<M: Into<Told>> Step for Listed<M> {
+    fn files(&self) -> Vec<PathBuf> {
+        self.project.paths()
+    }
+
+    fn read(&self, at: usize, file: &Opened) {
+        self.read.keep(at, self.check.read(&self.project.names[at], file));
+    }
+
+    fn finish(self: Box<Self>) {
+        let (mut findings, mut hand_backs) = (Vec::new(), Vec::new());
+        for read in self.read.into_files() {
+            match read {
+                Ok(found) => findings.extend(found),
+                Err(hand_back) => hand_backs.push(hand_back),
+            }
+        }
+        let output = report::facts(self.check.command, hand_backs, json!({ "findings": findings }));
+        let line = serde_json::to_string(&output).expect("json");
+        crate::cli::args::write(&self.project.out, &format!("{line}\n"));
+    }
+}
+
+/// `<command> --out <file> --project <folder> --files <list>` for such a check.
+pub fn step<M: Into<Told> + 'static>(args: &[String], check: Check<M>) -> Box<dyn Step> {
+    let considered = |name: &str| (check.considered)(name) && !is_test(name);
+    let project = ListedProject::read(check.command, args, considered);
+    let read = Kept::of(project.names.len());
+    Box::new(Listed { check, project, read })
 }

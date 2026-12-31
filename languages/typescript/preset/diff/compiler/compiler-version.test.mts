@@ -114,14 +114,14 @@ describe('the compiler part of analyzer versions', () => {
     ]);
   });
 
-  it('reserves more for tsgo than for tsrs, and still counts what the typed server holds', () => {
+  it('reserves more for tsgo than for tsrs, and nothing for a program the typed server holds', () => {
     const served = { NITPICKER_TYPED_SERVER: '/tmp/nitpicker-ts-x/s' };
     function programOf(policy: unknown, environment: Readonly<Record<string, string>>): number {
       const sized = withSizeScales(analyzer('structure'), environment);
       const [configured] = applyCompilerVersion([sized], policy, environment);
-      return Number(fieldOf(configured?.memoryScale, 'programMegabytes'));
+      return Number(fieldOf(configured?.memoryScale, 'programMegabytes') ?? 0);
     }
     expect(programOf(tsgo, {})).toBeGreaterThan(programOf(tsrs, {}));
-    expect(programOf(tsgo, served)).toBeLessThan(programOf(tsgo, {}));
+    expect(programOf(tsgo, served)).toBe(0);
   });
 });

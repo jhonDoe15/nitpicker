@@ -13,11 +13,24 @@ import { readNullableReturnFindings } from '../../adapters/review-rules/nullable
 import { readSelfRecursionFindings } from '../../adapters/review-rules/self-recursion/self-recursion.mts';
 import { readFixedDelayFindings } from '../../adapters/review-rules/fixed-delays/fixed-delays.mts';
 import { readMutatingMethodFindings } from '../../adapters/review-rules/mutating-methods/mutating-methods.mts';
-import { delegateSkipsDefaultIn } from '../../adapters/review-rules/delegate-defaults/delegate-skips-default.mts';
-import { hiddenInheritedFieldsIn } from '../../adapters/review-rules/hidden-fields/hidden-inherited-field.mts';
-import { mainSourceTypes } from '../../adapters/review-rules/type-declarations/declarations.mts';
+import { readDelegateDefaultFindings } from '../../adapters/review-rules/delegate-defaults/delegate-skips-default.mts';
+import { readHiddenFieldFindings } from '../../adapters/review-rules/hidden-fields/hidden-inherited-field.mts';
+import {
+  ENGINE_REVIEW_RULES,
+  type ReviewRow,
+  reviewRows,
+} from '../../adapters/review-rules/engine-rows/review-rows.mts';
+import {
+  engineEnvironment,
+  withEngineEnvironment,
+} from '../../../../shared/engine/engine-environment.config.mts';
+import { withEngineSetting } from '../../../../shared/engine/setting/engine-setting.mts';
 
-type SourceRules = (projectRoot: string, options: WideSources) => readonly JavaFinding[];
+type SourceRules = (
+  projectRoot: string,
+  options: WideSources,
+  rows: readonly ReviewRow[],
+) => readonly JavaFinding[];
 export type WideSources = Pick<WideRun, 'projects' | 'kotlin' | 'policy'>;
 
 const SOURCE_RULES: readonly SourceRules[] = [
@@ -34,13 +47,14 @@ const SOURCE_RULES: readonly SourceRules[] = [
   readSelfRecursionFindings,
   readFixedDelayFindings,
   readMutatingMethodFindings,
+  readDelegateDefaultFindings,
+  readHiddenFieldFindings,
 ];
 
 export function reviewRuleFindings(projectRoot: string, options: WideSources): JavaFinding[] {
-  const parsed = mainSourceTypes(projectRoot, options);
-  return [
-    ...SOURCE_RULES.flatMap((read) => read(projectRoot, options)),
-    ...delegateSkipsDefaultIn(parsed),
-    ...hiddenInheritedFieldsIn(parsed),
-  ];
+  const environment = withEngineSetting(engineEnvironment(), options.policy.engineSetting);
+  const rows = withEngineEnvironment(environment, () =>
+    reviewRows(projectRoot, options, ENGINE_REVIEW_RULES),
+  );
+  return SOURCE_RULES.flatMap((read) => read(projectRoot, options, rows));
 }

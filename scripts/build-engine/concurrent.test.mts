@@ -73,7 +73,7 @@ function request(root: string) {
 describe('concurrent worktree engine builds', () => {
   it('lets one process compile while another waits for the same cached binary', async () => {
     const root = project({
-      '.github/actions/engine/action.yml':
+      '.github/actions/engine/key/action.yml':
         "runs:\n  steps:\n    - env:\n        SOURCES: hashFiles('engine/src/**')\n",
       'engine/src/main.rs': 'source',
     });

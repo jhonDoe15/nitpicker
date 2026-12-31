@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as regexp from '../../eslint-config/regexp/regexp-engine.mts';
 import * as accessibility from '../../eslint-config/react/rules/accessibility/accessibility-engine.mts';
-import { domainTypeAwareFunctionalRules } from '../../eslint-config/strict/strict-domain.mts';
+import { typedDomainPolicy } from '../../eslint-config/test-support/typed-domain-rules.mts';
 import * as i18n from '../../eslint-config/i18n/i18n-engine.mts';
 import * as jest from '../../eslint-config/test-runner-engine/jest-engine.mts';
 import * as vitest from '../../eslint-config/vitest/vitest-engine.mts';
 import * as browserTests from '../../eslint-config/test-honesty/browser-tests/browser-test-engine.mts';
+import { nitpickerRules } from '../index.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import {
   browserTestSettings,
   ENGINE_CORE_RULES,
@@ -39,6 +41,8 @@ import {
   vitestRulesOnEngine,
   vitestSettings,
 } from './engine-requests.mts';
+
+const typedDomainRules = await typedDomainPolicy();
 
 describe('requests for plugin rules on the engine', () => {
   it('hands the oxlint run the Cypress and Playwright engine gate by name', () => {
@@ -135,6 +139,10 @@ describe('requests for plugin rules on the engine', () => {
     expect(isTypedOnEngine('nitpicker/strict-boolean-expressions')).toBe(true);
     expect(isTypedOnEngine('nitpicker/no-silent-catch')).toBe(false);
     expect(isTypedOnEngine('eqeqeq')).toBe(false);
+    const rules = Object.entries(nitpickerRules.rules);
+    const typed = rules.filter(([, { meta }]) => fieldOf(meta?.docs, 'requiresTypeChecking'));
+    const asking = rules.filter(([name]) => isTypedOnEngine(`nitpicker/${name}`));
+    expect(typed.map(([name]) => name)).toEqual(asking.map(([name]) => name));
   });
 
   it('runs a rule on the engine unless it has options the engine has no facts for', () => {
@@ -152,7 +160,8 @@ describe('requests for plugin rules on the engine', () => {
     };
 
     expect(engineSettings({ ...request, chosen: new Set(Object.keys(request.rules)) })).toEqual([
-      'no-production-console.streams-allowed=false',
+      expect.stringMatching(/^project=/u),
+      'facts:no-production-console=[]',
     ]);
     expect(engineSettings({ ...request, chosen: new Set() })).toEqual([]);
   });
@@ -166,8 +175,9 @@ describe('requests for plugin rules on the engine', () => {
     });
 
     expect(settings).toEqual([
-      'no-production-console.streams-allowed=false',
-      expect.stringMatching(/^no-io-in-loop\.test-sources=.+test-sources\.tsv$/u),
+      expect.stringMatching(/^project=/u),
+      'facts:no-production-console=[]',
+      'facts:no-io-in-loop=[]',
     ]);
   });
 
@@ -262,7 +272,7 @@ describe('requests for plugin rules on the engine', () => {
     expect(
       isFunctionalRuleOnEngine([
         'functional/prefer-immutable-types',
-        domainTypeAwareFunctionalRules['functional/prefer-immutable-types'],
+        typedDomainRules['functional/prefer-immutable-types'],
       ]),
     ).toBe(true);
     expect(isFunctionalRuleOnEngine(['functional/prefer-immutable-types', 'error'])).toBe(false);

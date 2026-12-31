@@ -5,14 +5,15 @@ import type {
   NativeRules,
   OxlintPlan,
   Override,
-  Partition,
   PlanGroup,
   PluginRequest,
   RuleMessages,
   Translation,
 } from './plan/oxlint-shapes.mts';
+import { settingsPartitions } from './plan/rule-sets/settings-partitions.mts';
 
 const ERROR = 'error';
+const BRIDGED_ALIAS = 'js-';
 
 type TranslatedRule = {
   readonly name: string;
@@ -54,15 +55,13 @@ const JEST_RULES_NATIVE_WITH_SAME_MESSAGE: ReadonlySet<string> = new Set([
 ]);
 export const PARITY_BRIDGED_RULES: ReadonlySet<string> = new Set([
   '@typescript-eslint/no-unused-private-class-members',
+  'preserve-caught-error',
   'vitest/expect-expect',
   'vitest/no-conditional-expect',
   'vitest/no-conditional-in-test',
   'vitest/no-focused-tests',
   'vitest/no-identical-title',
   'vitest/valid-expect',
-]);
-export const OXLINT_REJECTED_DEFAULT_RULES: ReadonlySet<string> = new Set([
-  'preserve-caught-error',
 ]);
 const NEVER_MATCHING_PATTERN = '[^\\s\\S]';
 const ESLINT_DEFAULTS_FOR_NATIVE_RULES = new Map<string, Readonly<Record<string, string>>>([
@@ -99,7 +98,7 @@ function splitRuleId(ruleId: string): { readonly namespace: string; readonly rul
 
 function pluginAlias(namespace: string): string {
   const sanitized = namespace.replace(/^@/, '').replaceAll(/[^a-z0-9-]/g, '-');
-  return `js-${sanitized.length === 0 ? 'eslint-core' : sanitized}`;
+  return `${BRIDGED_ALIAS}${sanitized.length === 0 ? 'eslint-core' : sanitized}`;
 }
 
 function nativeCandidates(ruleId: string, namespace: string, rule: string): string[] {
@@ -129,7 +128,7 @@ export function reportedRuleKey(code: string | undefined): string | undefined {
   return groups === undefined ? undefined : `${String(groups['scope'])}/${String(groups['rule'])}`;
 }
 
-function oxlintSetting(name: string, setting: unknown): unknown {
+export function oxlintSetting(name: string, setting: unknown): unknown {
   const [severity, ...configured] = Array.isArray(setting) ? listOf(setting) : [setting];
   const level = SEVERITIES.get(severity);
   if (level === undefined) {
@@ -203,7 +202,7 @@ export function translatePlan(
   };
   const translated = plan.groups.map((group) => ({ group, ...translateGroup(group, context) }));
   return {
-    partitions: settingsPartitions(translated),
+    partitions: settingsPartitions(translated, (name) => name.startsWith(BRIDGED_ALIAS)),
     residual: translated
       .filter(({ residualRules }) => residualRules.length > 0)
       .map(({ group, residualRules }) => ({ files: group.files, rules: residualRules })),
@@ -223,17 +222,6 @@ export function translatePlan(
       ),
     ),
   };
-}
-
-function settingsPartitions(
-  translated: readonly (TranslatedGroup & { readonly group: PlanGroup })[],
-): Partition[] {
-  const bySettings = Map.groupBy(translated, ({ group }) => JSON.stringify(group.settings ?? {}));
-  return [...bySettings.values()].map((members) => ({
-    settings: members[0]?.group.settings ?? {},
-    files: members.flatMap(({ group }) => group.files),
-    overrides: members.map(({ override }) => override),
-  }));
 }
 
 export function escapeGlob(relativePath: string): string {

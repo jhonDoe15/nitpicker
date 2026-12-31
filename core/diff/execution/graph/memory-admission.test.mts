@@ -5,7 +5,7 @@ import { executeAnalyzerTask } from '../process.mts';
 import { reportFromAnalyzerOutput } from '../report/analyzer-report.mts';
 import type { AnalyzerTask } from '../tasks.mts';
 import { task } from '../test-support/analyzer-task.mts';
-import { runTaskGraph } from './task-graph.mts';
+import { localLedger, runTaskGraph } from './task-graph.mts';
 import {
   admittedHeapMegabytes,
   usableMemoryMegabytes,
@@ -34,7 +34,28 @@ function sized(name: string, memoryMegabytes: number): AnalyzerTask {
 }
 
 describe('memory-aware scheduling', () => {
-  it('starts an analyzer only when its memory estimate fits beside the running ones', async () => {
+  it('starts the largest analyzer first, so that smaller ones cannot keep it waiting', async () => {
+    const started: string[] = [];
+    const tasks = [
+      sized('small', 10),
+      sized('medium', 2000),
+      sized('large', 6000),
+      { ...sized('urgent', 10), executionPriority: 1 },
+    ];
+
+    await runTaskGraph(tasks, {
+      memory: localLedger(9000),
+      maxParallel: 1,
+      execute: ({ name }: AnalyzerTask) => {
+        started.push(name);
+        return { findings: [] };
+      },
+    });
+
+    expect(started).toEqual(['urgent', 'large', 'medium', 'small']);
+  });
+
+  it('starts an analyzer once its memory estimate fits, past one that has to wait', async () => {
     const started: string[] = [];
     const releases = new Map<string, () => void>();
     const execution = runTaskGraph([sized('big', 6000), sized('large', 5000), sized('small', 10)], {
@@ -50,11 +71,11 @@ describe('memory-aware scheduling', () => {
     });
 
     await flushScheduling();
-    expect(started).toEqual(['big']);
+    expect(started).toEqual(['big', 'small']);
     releases.get('big')?.();
     await flushScheduling();
     await flushScheduling();
-    expect(started).toEqual(['big', 'large', 'small']);
+    expect(started).toEqual(['big', 'small', 'large']);
     releases.get('large')?.();
     releases.get('small')?.();
     expect((await execution).errors).toEqual([]);
@@ -85,14 +106,14 @@ describe('memory-aware scheduling', () => {
   });
 });
 
-describe('a 15,300-file project on a 4-core, 10 GB budget', () => {
-  it('runs the light analyzers together and the lint pass alone', async () => {
+describe('a 15,300-file project on a 4-core, 6.2 GB budget', () => {
+  it('runs the light analyzers beside the lint pass and the one that does not fit after it', async () => {
     const running = new Set<string>();
     const together: string[][] = [];
     const names = ['eslint-lint', 'coupling', 'test-runtime', 'coding-standards'];
     const execution = runTaskGraph(names.map(estimated), {
       maxParallel: 4,
-      memoryMegabytes: 10_000,
+      memoryMegabytes: 6200,
       execute: async ({ name }: AnalyzerTask) => {
         running.add(name);
         together.push([...running].toSorted());
@@ -105,8 +126,8 @@ describe('a 15,300-file project on a 4-core, 10 GB budget', () => {
     expect((await execution).errors).toEqual([]);
     expect(together).toEqual([
       ['eslint-lint'],
-      ['coupling'],
-      ['coupling', 'test-runtime'],
+      ['eslint-lint', 'test-runtime'],
+      ['coupling', 'eslint-lint', 'test-runtime'],
       ['coding-standards', 'coupling', 'test-runtime'],
     ]);
   });

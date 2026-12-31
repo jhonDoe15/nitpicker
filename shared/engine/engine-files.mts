@@ -1,8 +1,10 @@
-import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { writeLines } from '../filesystem.mts';
 import { runTemporaryFolder } from '../processes/run-folder/run-folder.mts';
-import { writePieces } from '../values/json/pieces/json-pieces.mts';
+import { writePiecesFile } from '../values/json/pieces/pieces-file.mts';
 import { findEngine } from './engine-binary.mts';
+import { engineSettingOf } from './setting/engine-setting.mts';
 import { runEngineSync } from './engine-run.mts';
 import { requiredSwitchCheck, type Environment } from '../processes/environment.mts';
 import { NO_ENGINE_REASON, type NoticeStep } from './notices/engine-notices.mts';
@@ -15,6 +17,11 @@ type Run = {
   readonly files: readonly ListedFile[];
   readonly environment: Environment;
   readonly flags?: readonly string[] | undefined;
+};
+type Launch = {
+  readonly environment: Environment;
+  readonly binary: string;
+  readonly argumentsIn: (folder: string) => readonly string[];
 };
 type Ran<Result> = { readonly result: Result } | { readonly failure: string };
 
@@ -49,28 +56,37 @@ function readOutput<Result>(
   }
 }
 
-type Located = { readonly binary: string } | { readonly missing: string };
+type NoEngine = { readonly missing: string; readonly isLost: boolean };
+type Located = { readonly binary: string } | NoEngine;
 
-function located(environment: Environment): Located {
+/** The engine that reads the structure of files, or why there is none. */
+export function structureEngine(environment: Environment): Located {
   if (environment[SWITCH] === 'off') {
-    return { missing: `the structure engine is off (${SWITCH}=off)` };
+    return { missing: `the structure engine is off (${SWITCH}=off)`, isLost: false };
   }
   const binary = findEngine(environment);
   if (binary === undefined) {
     checkNotRequired(environment, 'there is no engine binary');
-    return { missing: NO_ENGINE_REASON };
+    return engineSettingOf(environment) === 'off'
+      ? { missing: NO_ENGINE_REASON, isLost: false }
+      : { missing: 'the engine was not found, though it is not turned off', isLost: true };
   }
   return { binary };
 }
 
+/** Notes why a step has no engine: a run note when it is turned off, a tool error when it got lost on the way. */
+export function noteNoEngine(step: NoticeStep, { missing, isLost }: NoEngine): void {
+  (isLost ? noteEngineFailure : noteMissingEngine)(step, missing);
+}
+
 function ranEngine<Result>(
   command: string,
-  run: Run & { readonly binary: string },
+  launch: Launch,
   read: (out: string) => Result,
 ): Ran<Result> {
   const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-structure-'));
   try {
-    return outputIn(folder, { command, ...run }, read);
+    return outputIn(folder, { command, ...launch }, read);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -84,12 +100,44 @@ export function engineOutput<Result>(
   if (files.length === 0) {
     return undefined;
   }
-  const engine = located(environment);
+  const engine = structureEngine(environment);
   if ('missing' in engine) {
     return undefined;
   }
-  const ran = ranEngine(command, { files, environment, flags, binary: engine.binary }, read);
+  const ran = ranEngine(
+    command,
+    { environment, binary: engine.binary, argumentsIn: fileListArguments(files, flags) },
+    read,
+  );
   return 'result' in ran ? ran.result : undefined;
+}
+
+type Step = {
+  readonly environment: Environment;
+  readonly step: NoticeStep;
+  readonly isEmpty: boolean;
+  readonly argumentsIn: Launch['argumentsIn'];
+};
+
+function stepOutput<Result>(
+  command: string,
+  { environment, step, isEmpty, argumentsIn }: Step,
+  read: (out: string) => Result,
+): Result | typeof UNANSWERED | undefined {
+  const engine = structureEngine(environment);
+  if ('missing' in engine) {
+    noteNoEngine(step, engine);
+    return UNANSWERED;
+  }
+  if (isEmpty) {
+    return undefined;
+  }
+  const ran = ranEngine(command, { environment, binary: engine.binary, argumentsIn }, read);
+  if ('result' in ran) {
+    return ran.result;
+  }
+  noteEngineFailure(step, `the engine failed: ${ran.failure}`);
+  return UNANSWERED;
 }
 
 export function engineStepOutput<Result>(
@@ -97,20 +145,31 @@ export function engineStepOutput<Result>(
   { files, environment, flags, step }: Run & { readonly step: NoticeStep },
   read: (out: string) => Result,
 ): Result | typeof UNANSWERED | undefined {
-  const engine = located(environment);
-  if ('missing' in engine) {
-    noteMissingEngine(step, engine.missing);
-    return UNANSWERED;
+  const argumentsIn = fileListArguments(files, flags);
+  return stepOutput(command, { environment, step, isEmpty: files.length === 0, argumentsIn }, read);
+}
+
+export function engineStepLines<Line, Result>(
+  command: string,
+  {
+    lines,
+    lineOf = JSON.stringify,
+    environment,
+    step,
+  }: {
+    readonly lines: readonly Line[];
+    readonly lineOf?: (line: Line) => string;
+    readonly environment: Environment;
+    readonly step: NoticeStep;
+  },
+  read: (out: string) => Result,
+): Result | typeof UNANSWERED | undefined {
+  function argumentsIn(folder: string): string[] {
+    const input = path.join(folder, 'in.jsonl');
+    writeLines(input, lines, (line) => lineOf(line));
+    return ['--in', input];
   }
-  if (files.length === 0) {
-    return undefined;
-  }
-  const ran = ranEngine(command, { files, environment, flags, binary: engine.binary }, read);
-  if ('result' in ran) {
-    return ran.result;
-  }
-  noteEngineFailure(step, `the engine failed: ${ran.failure}`);
-  return UNANSWERED;
+  return stepOutput(command, { environment, step, isEmpty: lines.length === 0, argumentsIn }, read);
 }
 
 function* fileListLines(files: Run['files']): Generator<string> {
@@ -119,32 +178,24 @@ function* fileListLines(files: Run['files']): Generator<string> {
   }
 }
 
-function writeFileList(list: string, files: Run['files']): void {
-  const handle = openSync(list, 'w');
-  try {
-    writePieces(fileListLines(files), (text) => {
-      writeFileSync(handle, text);
-    });
-  } finally {
-    closeSync(handle);
-  }
+export function fileListArguments(
+  files: Run['files'],
+  flags: readonly string[] = [],
+): Launch['argumentsIn'] {
+  return (folder) => {
+    const list = path.join(folder, 'files.tsv');
+    writePiecesFile(list, fileListLines(files));
+    return [...flags, '--files', list];
+  };
 }
 
 function outputIn<Result>(
   folder: string,
-  {
-    command,
-    files,
-    environment,
-    flags = [],
-    binary,
-  }: Run & { readonly command: string; readonly binary: string },
+  { command, environment, binary, argumentsIn }: Launch & { readonly command: string },
   read: (out: string) => Result,
 ): Ran<Result> {
-  const list = path.join(folder, 'files.tsv');
   const out = path.join(folder, 'out');
-  writeFileList(list, files);
-  const { status, stderr } = runEngineSync([command, ...flags, '--files', list, '--out', out], {
+  const { status, stderr } = runEngineSync([command, ...argumentsIn(folder), '--out', out], {
     binary,
     timeoutMs: TIME_LIMIT_MS,
   });

@@ -172,7 +172,7 @@ pub fn check(context: &mut Context) {
         text_of: &|collection| env.text(skipped(collection)).to_string(),
         fixes_of: &|context, group| concurrency_limit_fix(context, &check.rxjs, (group.node, &group.data.1)),
     };
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some((message, operator, sites)) = check.group(node) else {
             continue;
         };

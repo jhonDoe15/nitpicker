@@ -55,11 +55,11 @@ function ordered(manifests: readonly ManifestLibraries[], kind: keyof LibraryIds
   ];
 }
 
-export function mergeLibraries(manifests: readonly ManifestLibraries[]): LibraryIds {
+function mergeLibraries(manifests: readonly ManifestLibraries[]): LibraryIds {
   return { validation: ordered(manifests, 'validation'), logger: ordered(manifests, 'logger') };
 }
 
-export const ROOT_PACKAGE = '.';
+const ROOT_PACKAGE = '.';
 const SKIPPED_FOLDERS = new Set(['node_modules', '.git']);
 
 function hasLibraries({ production, development }: ManifestLibraries): boolean {
@@ -123,14 +123,4 @@ export function validationBehavior(
     example: primary.example,
     accepted,
   };
-}
-
-export function loggerShapes(libraries: Pick<ProjectLibraries, 'logger'> | undefined): string[] {
-  const shapes = (libraries?.logger ?? [])
-    .map((id) => LOGGER_LIBRARIES.find((library) => library.id === id)?.shape)
-    .filter((shape) => shape !== undefined);
-  if (shapes.length > 0) {
-    return [...new Set(shapes)];
-  }
-  return libraries === undefined ? ['err-field'] : ['err-field', 'caught-value'];
 }

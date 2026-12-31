@@ -3,15 +3,17 @@ use super::reads::{Reads, is_compared, props_read};
 use super::resolve::target_of;
 use super::syntax::{
     Candidate, Key, binding_members, candidates_of, is_component_candidate, is_options_parameter, is_wrapper_call,
-    text, unwrap_expression,
+    text, unwrap_expression, written,
 };
 use super::{Analysis, Member, Target, declared};
 use crate::typescript::types::nodes::{NodeTable, ROOT, parse_handle};
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::kind as K;
 use crate::typescript::types::tables::type_flags;
+use rustc_hash::FxHashSet;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 /// A property of a parameter's type, and whether several members of a union declare it.
 struct Owned {
@@ -31,18 +33,16 @@ fn is_javascript_file(path: &str) -> bool {
         .any(|extension| path.ends_with(extension))
 }
 
-/// The declarations a file exports, aliases followed.
-fn exported_declarations(analysis: &mut Analysis, path: &str, table: &NodeTable) -> Result<HashSet<String>, String> {
-    let Some(module) = analysis.session.symbol_at(&table.handle(ROOT, path))? else {
-        return Ok(HashSet::new());
+/// What a file exports, aliases followed.
+fn exported_symbols(analysis: &mut Analysis, path: &str) -> Result<Vec<Rc<Symbol>>, String> {
+    let Some(module) = analysis.session.symbol_of(path, ROOT)? else {
+        return Ok(Vec::new());
     };
-    let mut declarations = HashSet::new();
+    let mut exported = Vec::new();
     for symbol in analysis.session.exports_of(&module)?.iter() {
-        if let Some(resolved) = analysis.session.resolved(Some(symbol.clone()))? {
-            declarations.extend(resolved.declarations.iter().cloned());
-        }
+        exported.extend(analysis.session.resolved(Some(symbol.clone()))?);
     }
-    Ok(declarations)
+    Ok(exported)
 }
 
 /// Properties of the parameter's type that are declared in a checked file, by name. A property found in
@@ -160,14 +160,15 @@ fn member_of(
 
 fn file_targets(analysis: &mut Analysis, path: &str) -> Result<Vec<Entry>, String> {
     let table = analysis.table(path)?;
-    let exported = exported_declarations(analysis, path, &table)?;
+    let exported = exported_symbols(analysis, path)?;
+    let is_exported = |node: &String| exported.iter().any(|symbol| symbol.declarations.contains(node));
     let mut entries = Vec::new();
     for Candidate { name, function, key } in candidates_of(&table, ROOT) {
         let key_nodes = match key {
             Key::Nodes(nodes) => nodes.into_iter().map(|node| table.handle(node, path)).collect(),
             Key::DeclarationsOf { name, statement } => {
                 let symbol = match name {
-                    Some(name) => analysis.session.symbol_at(&table.handle(name, path))?,
+                    Some(name) => analysis.session.symbol_of(path, name)?,
                     None => None,
                 };
                 symbol.map_or_else(
@@ -184,7 +185,7 @@ fn file_targets(analysis: &mut Analysis, path: &str) -> Result<Vec<Entry>, Strin
             let options = parameters
                 .iter()
                 .position(|parameter| is_options_parameter(&table, *parameter));
-            options.filter(|_| key_nodes.iter().any(|node| exported.contains(node)))
+            options.filter(|_| key_nodes.iter().any(is_exported))
         };
         let Some(index) = index else { continue };
         let found = parameter_members(analysis, path, &table, parameters[index])?;
@@ -240,7 +241,7 @@ fn referenced_type_name(table: &NodeTable, node: u32) -> Option<u32> {
 
 /// Owner types that more than one place in the project names: their members are someone else's too.
 fn shared_types(analysis: &mut Analysis, owners: &HashSet<String>) -> Result<HashSet<String>, String> {
-    let mut names = HashSet::new();
+    let mut names = FxHashSet::default();
     for owner in owners {
         let (table, index) = declared(analysis, owner)?;
         names.extend(table.child(index, "name").map(|name| text(&table, name)));
@@ -248,14 +249,13 @@ fn shared_types(analysis: &mut Analysis, owners: &HashSet<String>) -> Result<Has
     let mut uses: HashMap<String, usize> = HashMap::new();
     for path in analysis.files.clone() {
         let table = analysis.table(&path)?;
-        let named: Vec<String> = (ROOT..table.count())
+        let named: Vec<u32> = (ROOT..table.count())
             .filter_map(|node| referenced_type_name(&table, node))
-            .filter(|name| names.contains(&text(&table, *name)) && !in_documentation(&table, *name))
-            .map(|name| table.handle(name, &path))
+            .filter(|name| names.contains(&*written(&table, *name)) && !in_documentation(&table, *name))
             .collect();
-        analysis.session.symbols_ahead(&named)?;
-        for handle in named {
-            let symbol = analysis.session.symbol_at(&handle)?;
+        analysis.session.symbols_of_ahead(&path, &named)?;
+        for name in named {
+            let symbol = analysis.session.symbol_of(&path, name)?;
             let Some(resolved) = analysis.session.resolved(symbol)? else {
                 continue;
             };

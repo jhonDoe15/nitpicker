@@ -17,7 +17,7 @@ function lineAndColumn(source: string, offset: number): { line: number; column: 
   return { line: before.length, column: (before.at(-1) ?? '').length + 1 };
 }
 
-type ReportedMessage = {
+export type ReportedMessage = {
   readonly ruleId: string;
   readonly message: string;
   readonly line: number;

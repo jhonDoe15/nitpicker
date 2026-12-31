@@ -1,16 +1,18 @@
-import { readdirSync, rmSync } from 'node:fs';
+import { globSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
-import { analyzeCoupling } from '../../preset/coupling/analyze.mts';
-import { EXCLUDED_PATH_PATTERN, defaultResolvedLayout } from '../../preset/layout.mts';
-import { analyzeEntryPoints } from '../../preset/entry-points/analyze.mts';
-import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import { EXCLUDED_PATH_PATTERN } from '../../preset/layout.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { writeFileTree } from '../test-support/file-tree.mts';
 import { realDirectoryMaker } from '../test-support/temporary-roots.mts';
-import { type CruiseReport, loadDependencyGraph } from './project-dependency-graph.mts';
+import {
+  type CruiseReport,
+  loadDependencyGraph,
+  loadGraphReport,
+} from './project-dependency-graph.mts';
 
 const ALL_SOURCES = ['src/a.ts', 'src/b.ts', 'src/leaky.ts', 'test/a.test.ts', 'test/fixture.ts'];
 const temporaryDirectory = realDirectoryMaker(afterEach);
@@ -101,6 +103,16 @@ function cruiseTogether(requests: readonly ReturnType<typeof requestFor>[]): Pro
   );
 }
 
+function graphFolders(shared: string): string[] {
+  return globSync('*/graph.json', { cwd: shared });
+}
+
+function placesOf(report: string | undefined, rule: string): string[] {
+  const found = listOf(fieldOf(parseJson(report ?? ''), 'findings'));
+  const ofRule = found.filter((finding) => fieldOf(finding, 'rule') === rule);
+  return [...new Set(ofRule.map((finding) => textOf(fieldOf(finding, 'path'))))];
+}
+
 function sources(graph: CruiseReport): string[] {
   return listOf(graph.modules)
     .map((module) => textOf(fieldOf(module, 'source')))
@@ -162,7 +174,7 @@ describe('loadDependencyGraph', () => {
 
     expect(second).toEqual(first);
     expect(sources(second)).toEqual(ALL_SOURCES);
-    expect(readdirSync(shared)).toHaveLength(1);
+    expect(graphFolders(shared)).toHaveLength(1);
   });
 
   it('keeps graphs of different roots, filters and snapshots apart', async () => {
@@ -182,7 +194,7 @@ describe('loadDependencyGraph', () => {
       'test/fixture.ts',
     ]);
     expect(sources(filtered)).toEqual(['src/a.ts', 'src/b.ts', 'src/leaky.ts']);
-    expect(readdirSync(shared)).toHaveLength(3);
+    expect(graphFolders(shared)).toHaveLength(3);
   });
 
   it('cruises directly when no shared directory is configured', async () => {
@@ -216,18 +228,17 @@ describe('loadDependencyGraph', () => {
 
   it('gives coupling and entry points the same result on a source-only and a source-and-test graph', async () => {
     const root = componentProject();
-    const layout = { ...defaultResolvedLayout };
-    const sourceOnly = await loadDependencyGraph(requestFor(root, { patterns: ['src'] }));
-    const withTests = await loadDependencyGraph(requestFor(root, { patterns: ['src', 'test'] }));
+    const sourceOnly = requestFor(root, { patterns: ['src'] });
+    const withTests = requestFor(root, { patterns: ['src', 'test'] });
 
-    expect(sources(sourceOnly)).toEqual([
+    expect(sources(await loadDependencyGraph(sourceOnly))).toEqual([
       'src/alpha/index.ts',
       'src/alpha/inner.ts',
       'src/beta/beta.ts',
       'src/beta/index.ts',
       'test/fixture.ts',
     ]);
-    expect(sources(withTests)).toEqual([
+    expect(sources(await loadDependencyGraph(withTests))).toEqual([
       'src/alpha/index.ts',
       'src/alpha/inner.ts',
       'src/beta/beta.ts',
@@ -235,15 +246,17 @@ describe('loadDependencyGraph', () => {
       'test/beta.test.ts',
       'test/fixture.ts',
     ]);
-    expect(analyzeCoupling(withTests, 'src', { layout })).toEqual(
-      analyzeCoupling(sourceOnly, 'src', { layout }),
+    const [coupling, entryPoints] = await Promise.all(
+      ['coupling', 'entry-points'].map((analyzer) => loadGraphReport(withTests, analyzer)),
     );
-    expect(analyzeEntryPoints(withTests, 'src', { layout })).toEqual(
-      analyzeEntryPoints(sourceOnly, 'src', { layout }),
-    );
-    expect(analyzeCoupling(withTests, 'src', { layout }).summary.dependencies).toBeGreaterThan(0);
-    expect(
-      analyzeEntryPoints(withTests, 'src', { layout }).summary['publicAlternativeBypasses'],
-    ).toBeGreaterThan(0);
+    expect(coupling).toBe(await loadGraphReport(sourceOnly, 'coupling'));
+    expect(entryPoints).toBe(await loadGraphReport(sourceOnly, 'entry-points'));
+    expect(placesOf(coupling, 'module-coupling')).toEqual([
+      'src/alpha/index.ts',
+      'src/alpha/inner.ts',
+      'src/beta/beta.ts',
+      'src/beta/index.ts',
+    ]);
+    expect(placesOf(entryPoints, 'public-alternative-bypass')).toEqual(['src/beta/beta.ts']);
   });
 });

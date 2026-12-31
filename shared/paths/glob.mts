@@ -245,7 +245,11 @@ function compileGlob(glob: string): (value: string) => boolean {
   const start = compileSequences(states, parseGlob(glob));
   const automaton: Automaton = { states, known: new Map() };
   const initial = automatonState(automaton, closure(states, [start]));
+  const prefix = literalPrefix(glob);
   return (value: string) => {
+    if (!value.startsWith(prefix)) {
+      return false;
+    }
     let current = initial;
     for (const character of value.split('')) {
       current = move(automaton, current, character);

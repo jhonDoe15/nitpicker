@@ -9,6 +9,9 @@ mod tests;
 mod values;
 
 use crate::typescript::rules::support::view::Node;
+use rustc_hash::FxHashMap;
+use std::cell::RefCell;
+use std::rc::Rc;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Op {
@@ -99,16 +102,6 @@ impl Selector {
             complex: complex.then_some(parsed),
         })
     }
-
-    /// Whether oxlint calls the visitor for this node, which `ancestors` (parent first) lead to.
-    pub fn matches(&self, node: Node, ancestors: &[Node]) -> Result<bool, Unanswered> {
-        if self.types.as_ref().is_some_and(|types| !types.contains(&node.kind())) {
-            return Ok(false);
-        }
-        self.complex
-            .as_ref()
-            .map_or(Ok(true), |sel| matcher::matches(sel, node, ancestors))
-    }
 }
 
 fn analyze(sel: &Sel, complex: &mut bool) -> Option<Option<Vec<&'static str>>> {
@@ -186,26 +179,68 @@ fn class_kinds(name: &str, complex: &mut bool) -> Option<Option<Vec<&'static str
     Some(Some(kinds.to_vec()))
 }
 
-/// Every node oxlint's walk visits, parents before children, with its ancestors, parent first.
-pub fn walk<'v>(program: Node<'v>, visit: &mut dyn FnMut(Node<'v>, &[Node<'v>])) {
-    let mut ancestors = Vec::new();
-    walk_node(program, &mut ancestors, visit);
+/// What the walk does at one kind of node: the visitor keys it goes on by, and the selectors that can match it.
+struct Plan {
+    keys: &'static [&'static str],
+    selectors: Vec<usize>,
 }
 
-fn walk_node<'v>(node: Node<'v>, ancestors: &mut Vec<Node<'v>>, visit: &mut dyn FnMut(Node<'v>, &[Node<'v>])) {
-    let parents: Vec<Node> = ancestors.iter().rev().copied().collect();
-    visit(node, &parents);
-    ancestors.push(node);
-    for child in children(node) {
-        walk_node(child, ancestors, visit);
+/// The selectors of one visitor.
+pub struct Selectors {
+    list: Vec<Selector>,
+    /// By the address of the kind's name: a view keeps each kind once per thread.
+    plans: RefCell<FxHashMap<*const u8, Rc<Plan>>>,
+}
+
+impl Selectors {
+    pub fn new(list: Vec<Selector>) -> Selectors {
+        Selectors {
+            list,
+            plans: RefCell::default(),
+        }
     }
-    ancestors.pop();
+
+    fn plan(&self, kind: &str) -> Rc<Plan> {
+        let may_match = |selector: &Selector| selector.types.as_ref().is_none_or(|types| types.contains(&kind));
+        let made = || {
+            Rc::new(Plan {
+                keys: keys::keys(kind).unwrap_or_default(),
+                selectors: (0..self.list.len()).filter(|at| may_match(&self.list[*at])).collect(),
+            })
+        };
+        Rc::clone(self.plans.borrow_mut().entry(kind.as_ptr()).or_insert_with(made))
+    }
+
+    /// Calls `found` with each node oxlint calls a visitor for and the place of its selector, in the order of oxlint's
+    /// walk: parents before children, by the visitor keys.
+    pub fn each_match<'v>(&self, program: Node<'v>, found: &mut dyn FnMut(Node<'v>, usize)) -> Result<(), Unanswered> {
+        let mut ancestors: Vec<Node> = Vec::new();
+        let mut pending = vec![(program, 0)];
+        let mut under = Vec::new();
+        while let Some((node, depth)) = pending.pop() {
+            ancestors.truncate(depth);
+            let plan = self.plan(node.kind());
+            for at in &plan.selectors {
+                let complex = self.list[*at].complex.as_ref();
+                if complex.map_or(Ok(true), |sel| matcher::matches(sel, node, &ancestors))? {
+                    found(node, *at);
+                }
+            }
+            ancestors.push(node);
+            for key in plan.keys {
+                values::push_nodes(node, key, &mut under);
+            }
+            pending.extend(under.drain(..).rev().map(|child| (child, depth + 1)));
+        }
+        Ok(())
+    }
 }
 
 /// The nodes under `node` by oxlint's visitor keys, in key order.
 fn children(node: Node) -> Vec<Node> {
-    let Some(names) = keys::keys(node.kind()) else {
-        return Vec::new();
-    };
-    names.iter().flat_map(|name| values::nodes_at(node, name)).collect()
+    let mut found = Vec::new();
+    for key in keys::keys(node.kind()).unwrap_or_default() {
+        values::push_nodes(node, key, &mut found);
+    }
+    found
 }

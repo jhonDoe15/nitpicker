@@ -1,50 +1,17 @@
 import { mkdirSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { hash } from '../../../../../shared/rules/finding-parts.mts';
 import { createAnalyzerRunnerProject, inProject } from './test-support/analyzer-runner-project.mts';
-import { runTestRuntime } from './repository.mts';
-
-const CRUISER = 'languages/typescript/preset/defaults/dependency-cruiser.config.mjs';
-const TYPESCRIPT = 'languages/typescript/preset/defaults/tsconfig.quality.json';
-const TEST_RUNTIME = 'languages/typescript/preset/test-runtime/analyze.mjs';
-
-describe('the test runtime of a change', () => {
-  it.each([
-    ["new Map([['a.test.ts', 'x']])", 'x'],
-    ["new Map([['b.test.ts', 'x'], ['a.test.ts', 'y']])", 'y'],
-    ['new Map()', ''],
-    ["({ 'a.test.ts': 'z' })", ''],
-  ])('hashes the source text of a finding from %s', async (sources, hashed) => {
-    const project = createAnalyzerRunnerProject({
-      name: 'runtime',
-      analyzer: TEST_RUNTIME,
-      analyzerFunction: 'analyzeTestRuntime',
-      extraFiles: {
-        'project/a.test.ts': '',
-        [`policy/${CRUISER}`]: 'export default {};\n',
-        [`policy/${TYPESCRIPT}`]: '{}',
-        [`policy/${TEST_RUNTIME}`]: [
-          `export function loadModuleSources() { return ${sources}; }`,
-          "export function analyzeTestRuntime() { return { findings: [{ category: 'c', test: 'a.test.ts' }] }; }",
-        ].join('\n'),
-      },
-    });
-
-    const findings = await inProject(project, runTestRuntime);
-
-    expect(findings.map(({ path: file, identity }) => [file, identity])).toEqual([
-      ['a.test.ts', `test:a.test.ts:source:${hash(hashed)}`],
-    ]);
-  });
-});
+import { findingsOf } from '../typed/tooling.mts';
+import { testRuntimeReport } from './repository.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 
 describe('a test of a sibling workspace package', () => {
   it('runs production code, by relative path or by package name', async () => {
     const project = createAnalyzerRunnerProject({
       name: 'runtime-sibling',
-      analyzer: TEST_RUNTIME,
-      analyzerFunction: 'analyzeTestRuntime',
+      analyzer: 'unused.mjs',
+      analyzerFunction: 'unused',
       extraFiles: {
         'app/package.json': '{"name":"app","main":"src/a.ts"}',
         'app/src/a.ts': 'export function a() {}\n',
@@ -67,10 +34,13 @@ describe('a test of a sibling workspace package', () => {
       symlinkSync(`../../${name}`, path.join(project.directory, 'project/node_modules', name));
     }
 
-    const findings = await inProject(
-      { ...project, options: { ...project.options, policyRoot: process.cwd() } },
-      runTestRuntime,
-    );
+    const options = {
+      ...project.options,
+      analyzerName: 'test-runtime',
+      policyRoot: process.cwd(),
+    };
+    const report: unknown = JSON.parse(await inProject({ ...project, options }, testRuntimeReport));
+    const findings = findingsOf(fieldOf(report, 'findings'));
 
     const reported = findings.filter(({ classification }) => classification === 'enforceable');
     expect(reported.map(({ path: file }) => file)).toEqual([

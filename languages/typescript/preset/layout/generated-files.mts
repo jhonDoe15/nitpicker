@@ -5,13 +5,14 @@ import {
   fileHasGeneratorHeader,
   hasGeneratorMarker,
 } from '../../../../shared/conventions/generated/generator-marker.mts';
+import type { MayHold } from '../../../../shared/engine/words/files-with-words.mts';
 import { codeExtensionNames, mayBeGenerated } from '../layout.mts';
 
 const CODE_FILE = new RegExp(`\\.(?:${codeExtensionNames.join('|')})$`, 'u');
 
 function isMarkedGenerated(projectRoot: string, file: string): boolean {
-  const absolute = pathInside(projectRoot, file);
-  if (!CODE_FILE.test(file) || absolute === undefined || !existsSync(absolute)) {
+  const absolute = CODE_FILE.test(file) ? pathInside(projectRoot, file) : undefined;
+  if (absolute === undefined || !existsSync(absolute)) {
     return false;
   }
   return mayBeGenerated(file)
@@ -19,6 +20,11 @@ function isMarkedGenerated(projectRoot: string, file: string): boolean {
     : fileHasGeneratorHeader(absolute);
 }
 
-export function markedGeneratedFiles(projectRoot: string): string[] {
-  return projectFilePaths(projectRoot).filter((file) => isMarkedGenerated(projectRoot, file));
+export function markedGeneratedFiles(
+  projectRoot: string,
+  mayHoldMarker: MayHold = () => true,
+): string[] {
+  return projectFilePaths(projectRoot).filter(
+    (file) => mayHoldMarker(file) && isMarkedGenerated(projectRoot, file),
+  );
 }

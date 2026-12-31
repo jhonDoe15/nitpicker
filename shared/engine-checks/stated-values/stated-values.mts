@@ -7,8 +7,10 @@ import type { Finding } from '../../values/findings.mts';
 import { fieldOf, textOf } from '../../values/readers.mts';
 import type { EngineHooks } from '../../engine/engine-run.mts';
 import {
-  engineRuleFindings,
+  projectCheckFindings,
   rowFindings,
+  rulesCheck,
+  type ProjectCheck,
   type ProjectCheckRequest,
   type ProjectCheckRun,
 } from '../project-checks/engine-rule-findings.mts';
@@ -87,13 +89,17 @@ export function repeatFindings(
   return rowFindings(request, { ids, failing: FAILING_STATED_RULES, subjectOf, anchorOf }, rows);
 }
 
+/** The check for what the files state more than once. */
+export function statedValueCheck(request: StatedValuesRequest): ProjectCheck {
+  const stated = { step: STEP, command: ['stated-values'], files: request.files };
+  const runs = [stated, ...copyRuns(request.files), ...repeatRuns(request.files)];
+  const ids = Object.values(STATED_RULE_IDS);
+  return rulesCheck(request, { ids, failing: FAILING_STATED_RULES, subjectOf, anchorOf, runs });
+}
+
 export function statedValueFindings(
   request: StatedValuesRequest,
   hooks: EngineHooks = {},
 ): Finding[] {
-  const stated = { step: STEP, command: ['stated-values'], files: request.files };
-  const runs = [stated, ...copyRuns(request.files), ...repeatRuns(request.files)];
-  const ids = Object.values(STATED_RULE_IDS);
-  const check = { ids, failing: FAILING_STATED_RULES, subjectOf, anchorOf, runs };
-  return engineRuleFindings(request, check, hooks);
+  return projectCheckFindings(request.environment, [statedValueCheck(request)], hooks).flat();
 }

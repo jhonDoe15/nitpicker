@@ -14,6 +14,7 @@ mod facts;
 pub(crate) mod fields;
 mod flow;
 pub mod forbidden_apis;
+pub mod formatter;
 mod git_environment;
 pub(crate) mod grammar;
 pub(crate) mod helpers;
@@ -22,6 +23,7 @@ pub mod jar_annotations;
 pub mod javac;
 mod live_jobs;
 mod magic_number;
+mod members;
 pub mod module;
 mod naming;
 pub(crate) mod pmd;
@@ -29,6 +31,7 @@ mod pmd_sample;
 mod private_reflection;
 pub mod repeats;
 pub mod reuse;
+pub mod review;
 pub mod security_matchers;
 pub(crate) mod selection;
 mod serial_fixtures;
@@ -37,10 +40,12 @@ pub(crate) mod spotbugs;
 pub mod spring_arch;
 mod statements;
 pub mod structure;
+pub mod suppressions;
 #[cfg(test)]
 mod test_run;
 mod thread_local_setters;
 mod thread_locals;
+mod tokens;
 mod typed_rules;
 pub(crate) mod types;
 pub mod validation;
@@ -63,6 +68,8 @@ impl Java {
             Box::new(visibility::VisibilityModifier),
         ];
         rules.push(Box::new(checkstyle::Checkstyle));
+        rules.push(Box::new(checkstyle::CheckstyleAdded));
+        rules.extend(checkstyle::layout::rules());
         rules.extend(naming::rules());
         rules.extend(statements::rules());
         rules.extend(pmd_sample::rules());
@@ -112,6 +119,7 @@ impl Language for Java {
         file.tree.root_node().has_error()
             || grammar::literals::has_invalid_literal(file)
             || grammar::escapes::cut_line_comment(&file.text)
+            || grammar::modules::unknown_import(file)
     }
     fn rules(&self, options: &Options) -> Vec<Box<dyn FileRule>> {
         let mut rules = Java::built_in();

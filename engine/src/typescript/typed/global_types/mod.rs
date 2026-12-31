@@ -88,7 +88,7 @@ fn holds_using(file: &str, bytes: &[u8]) -> bool {
 
 /// A global diagnostic names a global type or value that the libraries lack. With libraries from ES2018 on, the only
 /// ones left are the disposable types, which only a `using` declaration asks for.
-pub(super) fn needed(options: &Value, files: &[String]) -> bool {
+pub(crate) fn needed(options: &Value, files: &[String]) -> bool {
     let target = options["target"].as_u64();
     let replaced = options["noLib"] == true || options["libReplacement"] == true;
     let modern = lib_matches(options, &MODERN_LIB).unwrap_or_else(|| target.is_none_or(|target| target >= ES2018));

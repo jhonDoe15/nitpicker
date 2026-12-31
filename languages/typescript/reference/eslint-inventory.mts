@@ -202,26 +202,28 @@ export function variantEnvironment(root: string): Environment {
   };
 }
 
-async function liveInventoryOf(variant: string): Promise<VariantInventory> {
-  const root = variantProject(variant);
-  try {
-    await run(process.execPath, [fileURLToPath(import.meta.url), variant, root], {
-      cwd: root,
-      env: variantEnvironment(root),
-      timeout: TOOL_TIMEOUT_MS,
-    });
-    const inventory = jsonFile(path.join(root, INVENTORY_OUTPUT));
-    return variantInventoryOf(inventory);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-}
-
 export async function liveEslintInventory(): Promise<EslintInventory> {
-  const names = Object.keys(ESLINT_VARIANTS);
-  return Object.fromEntries(
-    await Promise.all(names.map(async (name) => [name, await liveInventoryOf(name)] as const)),
+  const projects = Object.keys(ESLINT_VARIANTS).map(
+    (variant) => [variant, variantProject(variant)] as const,
   );
+  try {
+    await run(
+      process.execPath,
+      [fileURLToPath(import.meta.url), ...projects.map(([, root]) => root)],
+      {
+        env: { NITPICKER_ENGINE: process.env['NITPICKER_ENGINE'] },
+        timeout: TOOL_TIMEOUT_MS,
+      },
+    );
+    return Object.fromEntries(
+      projects.map(([variant, root]) => [
+        variant,
+        variantInventoryOf(jsonFile(path.join(root, INVENTORY_OUTPUT))),
+      ]),
+    );
+  } finally {
+    await Promise.all(projects.map(([, root]) => rm(root, { recursive: true, force: true })));
+  }
 }
 
 export function readEslintInventory(): EslintInventory {
@@ -235,12 +237,13 @@ export function writeEslintInventory(text: string): void {
   renameSync(temporary, INVENTORY_FILE);
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [variant = '', root = ''] = process.argv.slice(2);
+async function writeVariantInventory(variant: string, root: string): Promise<void> {
+  process.chdir(root);
+  Object.assign(process.env, variantEnvironment(root));
   const configs = await Promise.all(
     ESLINT_CONFIGS.map(async ([tool, url]): Promise<ConfigEntry> => [
       tool,
-      configOfModule(await import(checkoutModuleUrl(url).href)),
+      configOfModule(await import(`${checkoutModuleUrl(url).href}?variant=${variant}`)),
     ]),
   );
   const inventory = await inventoryOfConfigs({
@@ -249,4 +252,11 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
     files: variantOf(variant).files,
   });
   writeFileSync(path.join(root, INVENTORY_OUTPUT), JSON.stringify(inventory));
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const roots = process.argv.slice(2);
+  for (const [index, variant] of Object.keys(ESLINT_VARIANTS).entries()) {
+    await writeVariantInventory(variant, roots[index] ?? '');
+  }
 }

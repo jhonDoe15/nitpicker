@@ -8,8 +8,8 @@ import { bundlerEntries, conventionalEntries } from './entries/bundler-entries.m
 import { siblingImportEntries } from './entries/sibling-entries.mts';
 import { compareText } from '../../../../../shared/paths/path-order.mts';
 import { hasProjectFile } from '../../../preset/test-runner/detection/project-files.mts';
-import { parsedTsconfig } from '../../../preset/modules/tsconfig-files.mts';
-import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
+import { parsedTsconfig, readJsonc } from '../../../preset/modules/tsconfig-files.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 
 type Mapping = { readonly output: string; readonly source: string };
@@ -64,7 +64,19 @@ function relativeFolder(projectRoot: string, folder: string): string | undefined
   return relative.startsWith('..') ? undefined : relative;
 }
 
+function mayNameOutput(config: unknown): boolean {
+  const options = fieldOf(config, 'compilerOptions');
+  return [
+    fieldOf(config, 'extends'),
+    fieldOf(options, 'outDir'),
+    fieldOf(options, 'declarationDir'),
+  ].some((value) => value !== undefined);
+}
+
 function mappingsOf(projectRoot: string, file: string): Mapping[] {
+  if (!mayNameOutput(readJsonc(file))) {
+    return [];
+  }
   const { options } = parsedTsconfig(file);
   const source =
     options.rootDir === undefined ? undefined : relativeFolder(projectRoot, options.rootDir);
@@ -147,18 +159,19 @@ export function nestedPackageFolders(
   configured: readonly string[] = [],
 ): string[] {
   const root = path.resolve(projectRoot);
-  const folders = projectFilesUnder(root, {
+  const folders = projectFilePaths(root, {
     includeIgnored: false,
     skipDirectory: (_absolute, entry) => SKIPPED_FOLDERS.has(entry.name),
   })
-    .filter((file) => path.basename(file) === 'package.json')
-    .map((file) => path.relative(root, path.dirname(file)).split(path.sep).join('/'))
+    .filter((file) => file.endsWith('/package.json'))
+    .map((file) => path.posix.dirname(file))
     .filter(
       (folder) =>
-        folder !== '' &&
-        !overlapsRoot(folder, roots) &&
-        !configured.includes(folder) &&
-        !holdsRoot(root, folder, roots),
+        !(
+          overlapsRoot(folder, roots) ||
+          configured.includes(folder) ||
+          holdsRoot(root, folder, roots)
+        ),
     );
   return [...new Set(folders)].toSorted(compareText);
 }

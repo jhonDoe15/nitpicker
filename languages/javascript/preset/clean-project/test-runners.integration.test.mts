@@ -163,10 +163,10 @@ describe.each(RUNNERS)('a $runner project', (runner) => {
   const createProject = temporaryProjects(runner.fixture, 'runner');
 
   it(
-    'passes `nitpicker --all` with no enforceable findings',
+    'passes `nitpicker --all --metrics` with no enforceable findings',
     async () => {
       const root = createProject();
-      const { exitCode, stderrText, toolErrors, findings } = await runSnapshot(root);
+      const { exitCode, stderrText, toolErrors, findings } = await runSnapshot(root, ['--metrics']);
 
       expect(stderrText).toBe('');
       expect(findings.filter(({ classification }) => classification === 'enforceable')).toEqual([]);

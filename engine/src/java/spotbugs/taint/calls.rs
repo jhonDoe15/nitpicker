@@ -1,11 +1,13 @@
 //! What a call gives back and does to what it is handed: a row of the measured table for JDK and servlet
 //! methods, the body of a method of the run, or nothing known.
 use super::flow::{Flow, Mode, Shared, State};
-use super::{CRLF, Value, jdk};
+use super::kinds::{self, is_safe, unwrap_casts};
+use super::{CARRIAGE_RETURN, LINE_FEED, Value, injection, jdk, markup};
 use crate::engine::source::{ancestor, children};
 use crate::java::helpers::arguments;
 use crate::java::spotbugs::Context;
 use crate::java::types::expr::Call;
+use crate::java::types::model::Type;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -59,27 +61,64 @@ pub fn key(call: &Call) -> Key {
     (call.declaring.clone(), call.method.name.clone(), parameters.join(","))
 }
 
-/// The values handed over, a variable number of trailing arguments merged into the array they become.
-fn handed(flow: &Flow, call: &Call, given: &[Node], copy: usize) -> Vec<Value> {
-    let mut values: Vec<Value> = given.iter().map(|argument| flow.get(*argument, copy)).collect();
+/// Whether an argument is a number or a boolean that the call boxes.
+fn boxed_number(flow: &Flow, argument: Node, call: &Call, position: usize) -> bool {
+    let parameters = &call.method.parameters;
+    let taken = parameters.get(position.min(parameters.len().saturating_sub(1)));
+    !matches!(taken, None | Some(Type::Primitive(_))) && kinds::is_number(flow.context().resolver, argument)
+}
+
+/// The value of an argument as the call takes it.
+fn passed(flow: &Flow, argument: Node, call: &Call, position: usize, value: Value) -> Value {
+    if boxed_number(flow, argument, call, position) {
+        Value::SAFE
+    } else {
+        value
+    }
+}
+
+/// The arguments a call takes as they are, before those javac puts in the array of a variable number of them.
+fn unpacked<'n, 't>(flow: &Flow, call: &Call, given: &'n [Node<'t>]) -> &'n [Node<'t>] {
     let count = call.method.parameters.len();
     let packed = call.method.varargs
         && count > 0
-        && (values.len() != count || {
+        && (given.len() != count || {
             let last = given.last().and_then(|last| flow.context().resolver.type_of(*last));
             !last.is_some_and(|kind| kind.fills_varargs())
         });
     if packed {
-        let rest = values.split_off((count - 1).min(values.len()));
+        &given[..(count - 1).min(given.len())]
+    } else {
+        given
+    }
+}
+
+/// The values handed over, a variable number of trailing arguments merged into the array they become.
+pub(super) fn handed(flow: &Flow, call: &Call, given: &[Node], read: impl Fn(Node) -> Value) -> Vec<Value> {
+    let mut values: Vec<Value> = given
+        .iter()
+        .enumerate()
+        .map(|(position, argument)| passed(flow, *argument, call, position, read(*argument)))
+        .collect();
+    let alone = unpacked(flow, call, given).len();
+    if alone < given.len() || (call.method.varargs && given.len() < call.method.parameters.len()) {
+        let rest = values.split_off(alone);
         values.push(rest.into_iter().fold(Value::SAFE, Value::merge));
     }
     values
 }
 
+/// Whether a call adds a primitive value to a builder, which FindSecBugs still takes as the object `new` made.
+fn adds_number(name: &str, parameters: &str) -> bool {
+    matches!(name, "append" | "insert")
+        && !parameters.ends_with("[]")
+        && !parameters.rsplit(',').next().is_some_and(|last| last.contains('.'))
+}
+
 fn start(flow: &Flow, call: &Call, object: Option<Node>) -> String {
     let typed = object.and_then(|object| flow.context().resolver.type_of(object));
     match typed.map(|kind| kind.erased()) {
-        Some(crate::java::types::model::Type::Class(name, _)) => name,
+        Some(Type::Class(name, _)) => name,
         _ => call.declaring.clone(),
     }
 }
@@ -91,17 +130,18 @@ pub fn mutates(flow: &Flow, node: Node) -> bool {
     };
     let (_, name, parameters) = key(&call);
     let owner = start(flow, &call, node.child_by_field_name("object"));
-    jdk::row(flow.context().resolver.index, &owner, &name, &parameters).is_some_and(|row| row.mutates)
+    let body = bodied(flow.context(), &call).then_some(call.declaring.as_str());
+    jdk::row(flow.context().resolver.index, &owner, &name, &parameters, body).is_some_and(|row| row.mutates)
 }
 
-/// Whether a `String` call takes out carriage returns or line feeds, as FindSecBugs sees it: `replace` of exactly
+/// The tags of the line breaks a `String` call takes out, as FindSecBugs sees it: `replace` of exactly
 /// `"\r"`, `"\n"`, `'\r'` or `'\n'`, or `replaceAll` of a constant pattern that holds a raw carriage return or line
 /// feed (an escaped `\\r` in the pattern does not count), whatever the replacement is.
-fn takes_out_line_breaks(flow: &Flow, call: &Call, given: &[Node]) -> bool {
+fn line_breaks_taken_out(flow: &Flow, call: &Call, given: &[Node]) -> u8 {
     if call.declaring != "java.lang.String" || !matches!(call.method.name.as_str(), "replace" | "replaceAll") {
-        return false;
+        return 0;
     }
-    let Some(target) = given.first() else { return false };
+    let Some(target) = given.first() else { return 0 };
     let context = flow.context();
     let text = match crate::java::spotbugs::crypto::values::held(context, *target) {
         crate::java::spotbugs::crypto::values::Held::Text(text) => text,
@@ -109,27 +149,51 @@ fn takes_out_line_breaks(flow: &Flow, call: &Call, given: &[Node]) -> bool {
             Some(crate::java::types::constant::Constant::Char(code)) => {
                 char::from_u32(u32::from(code)).map_or_default(String::from)
             }
-            _ => return false,
+            _ => return 0,
         },
     };
-    if call.method.name == "replace" {
-        text == "\r" || text == "\n"
-    } else {
-        text.contains(['\r', '\n'])
-    }
+    let whole = call.method.name == "replace";
+    let taken = |line_break: &str| {
+        if whole {
+            text == line_break
+        } else {
+            text.contains(line_break)
+        }
+    };
+    (if taken("\r") { CARRIAGE_RETURN } else { 0 }) | (if taken("\n") { LINE_FEED } else { 0 })
 }
 
 fn in_run(context: &Context, declaring: &str) -> bool {
     context.classes.contains_key(declaring) || context.project.sources.contains_key(declaring)
 }
 
+/// Whether the method has a body in the run, which then counts instead of the table row of a method it overrides. A row
+/// of its own class still comes first.
+fn bodied(context: &Context, call: &Call) -> bool {
+    let info = context.resolver.index.get(&call.declaring);
+    let interface = info.is_some_and(|info| info.is_interface) && !call.method.is_static;
+    in_run(context, &call.declaring) && !interface && !call.method.is_abstract
+}
+
+/// The value of a method call; what a type alone makes safe (`kinds::is_safe`) comes first.
 pub fn invoke<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, state: &mut State) -> Value {
+    let result = invoked(flow, node, copy, state);
+    let call = flow.context().resolver.resolve_call(node);
+    if call.is_some_and(|call| is_safe(&call.method.returns)) {
+        Value::SAFE
+    } else {
+        result
+    }
+}
+
+fn invoked<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, state: &mut State) -> Value {
     let context = flow.context();
     let given = arguments(node);
     let Some(call) = context.resolver.resolve_call(node) else {
         flow.spoil(&given, state);
         return Value::UNKNOWN;
     };
+    let alone = unpacked(flow, &call, &given);
     let object = node.child_by_field_name("object");
     let this = match object {
         Some(object) if !call.method.is_static => flow.get(object, copy),
@@ -137,46 +201,72 @@ pub fn invoke<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, stat
         _ => Value::SAFE,
     };
     let (_, name, parameters) = key(&call);
-    if let Some(row) = jdk::row(context.resolver.index, &start(flow, &call, object), &name, &parameters) {
-        let mut values = handed(flow, &call, &given, copy);
+    let bodied = bodied(context, &call);
+    let owner = start(flow, &call, object);
+    let body = bodied.then_some(call.declaring.as_str());
+    if let Some(row) = jdk::row(context.resolver.index, &owner, &name, &parameters, body) {
+        let mut values = handed(flow, &call, &given, |argument| flow.get(argument, copy));
         if row.spoils {
-            flow.spoil(&given, state);
-            for (position, argument) in given.iter().enumerate() {
-                if let Some(value) = values.get_mut(position).filter(|_| flow.spoilable(*argument)) {
+            flow.spoil(alone, state);
+        }
+        if row.spoils || row.spoils_new {
+            for (position, argument) in alone.iter().enumerate() {
+                let taken = flow.spoilable(*argument) && (row.spoils || flow.get(unwrap_casts(*argument), copy).made);
+                if let Some(value) = values.get_mut(position).filter(|_| taken) {
                     *value = Value::UNKNOWN;
+                    flow.spoil(&[*argument], state);
                 }
             }
         }
-        let result = row.result.at(this, &values);
-        let result = if takes_out_line_breaks(flow, &call, &given) {
-            result.tagged(CRLF)
+        if let Some((target, source)) = row.filled
+            && let Some(name) = given.get(target).and_then(|argument| flow.target(*argument))
+            && let Some(value) = values.get(source)
+        {
+            let held = state.get(&name).copied().unwrap_or(Value::UNKNOWN);
+            state.insert(name, held.merge(*value));
+        }
+        let result = row
+            .result
+            .at(this, &values)
+            .tagged(line_breaks_taken_out(flow, &call, &given));
+        let builds = markup::builds(&owner);
+        let taken = if adds_number(&name, &parameters) {
+            &[][..]
         } else {
-            result
+            &values[..]
+        };
+        let result = Value {
+            markup: builds && markup::after(this, taken),
+            ..result
         };
         if row.mutates
             && let Some(target) = object.and_then(|object| flow.target(object))
         {
             let held = state.get(&target).copied().unwrap_or(Value::UNKNOWN);
-            state.insert(target, held.merge(result));
+            let made = held.made && adds_number(&name, &parameters);
+            state.insert(
+                target,
+                Value {
+                    made,
+                    markup: builds && markup::after(held, taken),
+                    ..held.merge(result)
+                },
+            );
         }
         return result;
     }
-    let interface = context
-        .resolver
-        .index
-        .get(&call.declaring)
-        .is_some_and(|info| info.is_interface)
-        && !call.method.is_static;
-    if in_run(context, &call.declaring)
-        && !interface
-        && !call.method.is_abstract
-        && let Some(summary) = summary(flow.shared, &call)
-    {
-        let values = handed(flow, &call, &given, copy);
+    if bodied && let Some(summary) = summary(flow.shared, &call) {
+        let values = handed(flow, &call, &given, |argument| flow.get(argument, copy));
         for (position, after) in &summary.mutated {
             if let Some(target) = given.get(*position).and_then(|argument| flow.target(*argument)) {
                 let held = state.get(&target).copied().unwrap_or(Value::UNKNOWN);
-                state.insert(target, held.merge(after.at(this, &values)));
+                state.insert(
+                    target,
+                    Value {
+                        markup: held.markup,
+                        ..held.merge(after.at(this, &values))
+                    },
+                );
             }
         }
         if flow.mode == Mode::Report {
@@ -187,11 +277,29 @@ pub fn invoke<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, stat
         }
         return summary.result.at(this, &values);
     }
-    flow.spoil(&given, state);
+    if !injection::only_logs(
+        context,
+        &owner,
+        &name,
+        &parameters,
+        &call.method.returns.erased().name(),
+    ) {
+        flow.spoil(alone, state);
+    }
     Value::UNKNOWN
 }
 
+/// What `new` makes: an object of a known class.
 pub fn create<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, state: &mut State) -> Value {
+    let made = built(flow, node, copy, state);
+    Value {
+        made: true,
+        markup: false,
+        ..made
+    }
+}
+
+fn built<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, state: &mut State) -> Value {
     let context = flow.context();
     let given = arguments(node);
     if children(node).iter().any(|part| part.kind() == "class_body") {
@@ -208,25 +316,35 @@ pub fn create<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, stat
         flow.spoil(&given, state);
         return Value::UNKNOWN;
     };
+    let alone = unpacked(flow, &call, &given);
     let (_, _, parameters) = key(&call);
-    if let Some(row) = jdk::row(context.resolver.index, &call.declaring, "<init>", &parameters) {
+    if let Some(row) = jdk::row(
+        context.resolver.index,
+        &call.declaring,
+        "<init>",
+        &parameters,
+        Some(&call.declaring),
+    ) {
         if row.spoils {
-            flow.spoil(&given, state);
+            flow.spoil(alone, state);
         }
-        return row.result.at(Value::SAFE, &handed(flow, &call, &given, copy));
+        return row.result.at(
+            Value::SAFE,
+            &handed(flow, &call, &given, |argument| flow.get(argument, copy)),
+        );
     }
     if in_run(context, &call.declaring) {
         constructed(flow, &call, &given, copy);
         return Value::SAFE;
     }
-    flow.spoil(&given, state);
+    flow.spoil(alone, state);
     Value::UNKNOWN
 }
 
 /// Keeps a call of a constructor of the run, so that its parameters know what the calls of the run hand them.
 fn constructed(flow: &mut Flow, call: &Call, given: &[Node], copy: usize) {
     if flow.mode == Mode::Report {
-        let arguments = handed(flow, call, given, copy);
+        let arguments = handed(flow, call, given, |argument| flow.get(argument, copy));
         flow.sites.push(Site {
             callee: constructor(call),
             arguments,

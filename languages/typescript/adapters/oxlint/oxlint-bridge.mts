@@ -6,9 +6,8 @@ import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import { shareLintRunState } from '../lint-run-state/lint-run-state.mts';
 import { guardedEntries } from '../../preset/eslint-config/fix-guards/guarded-plugins.mts';
 import { ENGINE_CORE_RULES } from '../../preset/eslint-plugin/engine/engine-requests.mts';
-import { nitpickerRules } from '../../preset/eslint-plugin/index.mts';
 import { replayedByEngine } from '../../preset/eslint-plugin/replay/engine-replay.mts';
-import { policyPlugin } from '../../preset/eslint-config/registry/policy-plugins.mts';
+import { namespacePlugin } from '../../preset/eslint-config/namespaces/policy-namespaces.mts';
 import { preloadLazy } from '../../preset/eslint-config/registry/lazy-rules.mts';
 
 type BridgeRequest = {
@@ -18,8 +17,6 @@ type BridgeRequest = {
 };
 
 type BridgedPlugin = { readonly meta: { readonly name: string }; readonly rules: unknown };
-
-type PolicyRules = () => Promise<unknown>;
 
 export const CORE_RULES_NAMESPACE = '';
 const RULES_FIELD = 'rules';
@@ -39,24 +36,7 @@ const SHIPPED_POLICIES: ReadonlySet<string> = new Set([
     (name) => `languages/typescript/preset/eslint-config/policies/${name}.config`,
   ),
 ]);
-const POLICY_PLUGINS: ReadonlyMap<string, PolicyRules> = new Map<string, PolicyRules>([
-  ['nitpicker', () => Promise.resolve(nitpickerRules.rules)],
-  [
-    'regexp',
-    async () =>
-      (await import('../../preset/eslint-config/regexp/regexp-plugin.mts')).regexpPlugin.rules,
-  ],
-  ['cypress', async () => (await browserTestPlugins()).cypress.rules],
-  ['playwright', async () => (await browserTestPlugins()).playwright.rules],
-  ['vitest', () => Promise.resolve(policyPlugin('@vitest/eslint-plugin').rules)],
-]);
 const runState = { shared: false };
-
-async function browserTestPlugins() {
-  return (
-    await import('../../preset/eslint-config/test-honesty/browser-tests/browser-test-rules.mts')
-  ).browserTestPlugins;
-}
 
 export async function bridgedPlugin({
   namespace,
@@ -67,11 +47,13 @@ export async function bridgedPlugin({
     shareRunState();
     return { meta: { name: alias }, rules: coreRules(ruleNames) };
   }
-  const policyRules = POLICY_PLUGINS.get(namespace);
+  const shipped = readsShippedPolicy(process.env)
+    ? await namespacePlugin(namespace, ruleNames)
+    : undefined;
   const rules =
-    policyRules !== undefined && readsShippedPolicy(process.env)
-      ? await shippedPluginRules(namespace, await policyRules())
-      : await pluginRules(namespace);
+    shipped === undefined
+      ? await pluginRules(namespace)
+      : shippedPluginRules(namespace, shipped.rules);
   await Promise.all(ruleNames.map((name) => preloadLazy(fieldOf(rules, name))));
   return { meta: { name: alias }, rules };
 }

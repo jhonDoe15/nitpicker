@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 
 fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    crate::typescript::knip::forget();
     let dir = std::env::temp_dir().join(format!("knip-resolve-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (file, text) in files {

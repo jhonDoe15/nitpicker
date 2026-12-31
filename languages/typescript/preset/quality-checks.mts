@@ -14,16 +14,19 @@ import {
   DEPENDENCY_GRAPH_FILES,
 } from './checks/policy-files.mts';
 import { ARCHITECTURE_CONFIG, POLICY_TYPESCRIPT_CONFIG } from './dependency-graph/cruise.mts';
-import { eslintVersion, vitestVersion } from './checks/constants.mts';
-import { COUPLING_CHECK_FILES } from './coupling/check-files.mts';
+import {
+  ESLINT_LINT,
+  eslintVersion,
+  TSCONFIG_QUALITY_FILE,
+  TYPESCRIPT_TYPECHECK,
+  vitestVersion,
+} from './checks/constants.mts';
 import { STRUCTURE_CHECK_FILES } from './structure/check-files.mts';
 import { SIZE_SCALED_DEADLINE, repositoryChecksFor } from './checks/areas/repository-checks.mts';
 import { PROJECT_TOOL_FILES } from './project-tools/project-config-files.mts';
 
 const LAYOUT_FILE = 'languages/typescript/preset/layout.mjs';
 const HEAD_POLICY_FILE = 'languages/typescript/preset/head-policy.mjs';
-const TSCONFIG_QUALITY_FILE = 'languages/typescript/preset/defaults/tsconfig.quality.json';
-const ESLINT_LINT = 'eslint-lint';
 
 const dependencyCruiserVersion = 'unresolved';
 const prettierVersion = 'unresolved';
@@ -75,6 +78,7 @@ function eslintChecksFor(layout: ResolvedLayout, exclusions: CheckExclusions): E
         'languages/typescript/preset/eslint-config/production/carried-policies.mjs',
         'languages/typescript/preset/eslint-config/production/carried-variable.mjs',
         'languages/typescript/adapters/eslint/carried/carried-reports.mjs',
+        'languages/typescript/adapters/eslint/carried/carried-typecheck.mjs',
         TSCONFIG_QUALITY_FILE,
         ...POLICY_FILES,
       ],
@@ -122,7 +126,6 @@ function entryPointsCheckFor(
     logicalFiles: [
       LAYOUT_FILE,
       HEAD_POLICY_FILE,
-      'languages/typescript/preset/entry-points/analyze.mjs',
       'languages/typescript/preset/dependency-graph/cruise.mjs',
       ARCHITECTURE_CONFIG,
       POLICY_TYPESCRIPT_CONFIG,
@@ -161,7 +164,7 @@ function prettierCheckFor(layout: ResolvedLayout, exclusions: CheckExclusions): 
 function typeAndArchitectureChecksFor(layout: ResolvedLayout): QualityCheck[] {
   return [
     {
-      name: 'typescript-typecheck',
+      name: TYPESCRIPT_TYPECHECK,
       kind: 'typecheck',
       ...SIZE_SCALED_DEADLINE,
       version: typeScriptVersion,
@@ -248,7 +251,10 @@ function graphChecksFor(exclusions: CheckExclusions): QualityCheck[] {
       exclusions: exclusions.production,
       ...SIZE_SCALED_DEADLINE,
       shardWeight: 7,
-      configurationFiles: [...DEPENDENCY_GRAPH_FILES, ...COUPLING_CHECK_FILES],
+      configurationFiles: [
+        ...DEPENDENCY_GRAPH_FILES,
+        'shared/history/co-change/dependencies/module-imports.mjs',
+      ],
     },
     {
       name: 'test-runtime',
@@ -257,12 +263,7 @@ function graphChecksFor(exclusions: CheckExclusions): QualityCheck[] {
       exclusions: exclusions.general,
       ...SIZE_SCALED_DEADLINE,
       shardWeight: 9,
-      configurationFiles: [
-        ...DEPENDENCY_GRAPH_FILES,
-        'languages/typescript/preset/test-runtime/analyze.mjs',
-        'languages/typescript/adapters/quality-areas/hashing/whole-file-hash.mjs',
-        'shared/paths/script-stem.mjs',
-      ],
+      configurationFiles: DEPENDENCY_GRAPH_FILES,
     },
     {
       name: 'structure',

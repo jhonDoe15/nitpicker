@@ -18,7 +18,11 @@ function policyProject(files: Readonly<Record<string, string>>): string {
   });
 }
 
-function listInParallel(projectRoot: string, exclusions: readonly string[]): string[] | undefined {
+function listInParallel(
+  projectRoot: string,
+  exclusions: readonly string[],
+  inOneProcess = false,
+): string[] | undefined {
   return listUnformattedInParallel({
     toolPath,
     projectRoot,
@@ -26,6 +30,7 @@ function listInParallel(projectRoot: string, exclusions: readonly string[]): str
     ignorePath: path.join(projectRoot, '.nitpicker-diff-prettierignore'),
     patterns,
     exclusions,
+    inOneProcess,
   });
 }
 
@@ -83,6 +88,9 @@ describe('Prettier parallel CLI listing', () => {
     (exclusions, excluded) => {
       const projectRoot = policyProject(projectFiles);
 
+      expect(listInParallel(projectRoot, exclusions, true)).toEqual(
+        listInParallel(projectRoot, exclusions),
+      );
       expect(listInParallel(projectRoot, exclusions)?.toSorted()).toEqual(
         ALL_UNFORMATTED.filter((file) => !excluded.includes(file)),
       );

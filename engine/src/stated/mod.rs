@@ -13,10 +13,11 @@ mod typescript;
 
 use crate::engine::finding::Finding;
 use crate::engine::report::{self, Reason};
+use crate::engine::source::SourceFile;
+use crate::pass::{Kept, Opened, Step};
 use facts::{Family, Stated};
-use rayon::prelude::*;
 use serde_json::{Map, Value, json};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const COMMAND: &str = "stated-values";
 const RULES: &[&str] = &[
@@ -45,7 +46,7 @@ fn finding(file: &str, (line, column): (usize, usize), rule: &str, subject: Stri
     }
 }
 
-fn read(project: &Path, relative: &str, listing: bool) -> Result<Option<Stated>, Value> {
+fn read(project: &Path, relative: &str, listing: bool, file: &Opened) -> Result<Option<Stated>, Value> {
     let Some(family) = facts::family(relative).filter(|_| !facts::is_test(relative)) else {
         return Ok(None);
     };
@@ -53,18 +54,18 @@ fn read(project: &Path, relative: &str, listing: bool) -> Result<Option<Stated>,
     if !crate::context::command::inside(relative) {
         return Err(lost("outside the project"));
     }
-    let path = project.join(relative);
-    let Some(text) = crate::engine::source::read_text(&path) else {
+    let Some(text) = file.text() else {
         return Err(lost("cannot read"));
     };
-    if facts::is_generated(&text) {
+    if file.is_generated() {
         return Ok(None);
     }
     let mut stated = Stated::new(relative, family, facts::package_of(project, relative));
+    let path = || project.join(relative);
     let parsed = crate::engine::guard::file(COMMAND, relative, || match family {
-        Family::Script => typescript::read(relative, &text, listing, &mut stated),
-        Family::Java => read_tree(&path, &crate::java::Java, false, listing, &mut stated),
-        Family::Rust => read_tree(&path, &crate::rust::Rust, true, false, &mut stated),
+        Family::Script => file.script(text, |parsed| typescript::read(relative, parsed, listing, &mut stated)),
+        Family::Java => read_tree(&path(), &crate::java::Java, false, listing, &mut stated),
+        Family::Rust => read_tree(&path(), &crate::rust::Rust, true, false, &mut stated),
     });
     match parsed.and_then(|read| read) {
         Ok(()) => {
@@ -84,17 +85,25 @@ fn read_tree(
     listing: bool,
     stated: &mut Stated,
 ) -> Result<(), String> {
+    if rust {
+        let read = |file: &SourceFile| checked(file, rust, listing, stated);
+        return crate::rust::crates::listed::parsed(&crate::rust::crates::normal(path), read).ok_or("cannot parse")?;
+    }
     let file = crate::engine::runner::parse(&path.to_path_buf(), language).ok_or("cannot parse")?;
+    checked(&file, rust, listing, stated)
+}
+
+fn checked(file: &SourceFile, rust: bool, listing: bool, stated: &mut Stated) -> Result<(), String> {
     if file.tree.root_node().has_error() || !crate::engine::guard::within_limit(&file.tree) {
         return Err("syntax error or too deep".to_string());
     }
-    trees::read(&file, rust, stated);
+    trees::read(file, rust, stated);
     if !rust {
-        defaults::java::read(&file, stated);
-        provided::java::read(&file, stated);
+        defaults::java::read(file, stated);
+        provided::java::read(file, stated);
     }
     if listing {
-        stated.written = blocks::java(&file);
+        stated.written = blocks::java(file);
     }
     Ok(())
 }
@@ -174,32 +183,48 @@ impl Asked {
     }
 }
 
-pub fn run(args: &[String]) {
-    let asked = Asked::read(args);
-    let listing = asked.asks(blocks::RULE);
-    let read: Vec<_> = asked
-        .files
-        .par_iter()
-        .map(|name| read(Path::new(&asked.project), name, listing))
-        .collect();
-    let (mut stated, mut hand_backs) = (Vec::new(), Vec::new());
-    for result in read {
-        match result {
-            Ok(file) => stated.extend(file),
-            Err(hand_back) => hand_backs.push(hand_back),
-        }
+struct Values {
+    asked: Asked,
+    read: Kept<Result<Option<Stated>, Value>>,
+}
+
+impl Step for Values {
+    fn files(&self) -> Vec<PathBuf> {
+        let project = Path::new(&self.asked.project);
+        self.asked.files.iter().map(|name| project.join(name)).collect()
     }
-    let findings: Vec<Value> = asked
-        .findings(&stated)
-        .iter()
-        .map(|it| {
-            let data = Map::from_iter([("subject".to_string(), json!(it.symbol))]);
-            report::finding(&it.file, &it.rule, (it.line, it.column), None, &it.message, data)
-        })
-        .collect();
-    let output = report::facts(COMMAND, hand_backs, json!({ "findings": findings }));
-    crate::cli::args::write(
-        &asked.out,
-        &format!("{}\n", serde_json::to_string(&output).expect("json")),
-    );
+
+    fn read(&self, at: usize, file: &Opened) {
+        let Asked { project, files, .. } = &self.asked;
+        let listing = self.asked.asks(blocks::RULE);
+        self.read.keep(at, read(Path::new(project), &files[at], listing, file));
+    }
+
+    fn finish(self: Box<Self>) {
+        let (mut stated, mut hand_backs) = (Vec::new(), Vec::new());
+        for result in self.read.into_files() {
+            match result {
+                Ok(file) => stated.extend(file),
+                Err(hand_back) => hand_backs.push(hand_back),
+            }
+        }
+        let findings: Vec<Value> = self
+            .asked
+            .findings(&stated)
+            .iter()
+            .map(|it| {
+                let data = Map::from_iter([("subject".to_string(), json!(it.symbol))]);
+                report::finding(&it.file, &it.rule, (it.line, it.column), None, &it.message, data)
+            })
+            .collect();
+        let output = report::facts(COMMAND, hand_backs, json!({ "findings": findings }));
+        let line = serde_json::to_string(&output).expect("json");
+        crate::cli::args::write(&self.asked.out, &format!("{line}\n"));
+    }
+}
+
+pub fn step(args: &[String]) -> Box<dyn Step> {
+    let asked = Asked::read(args);
+    let read = Kept::of(asked.files.len());
+    Box::new(Values { asked, read })
 }

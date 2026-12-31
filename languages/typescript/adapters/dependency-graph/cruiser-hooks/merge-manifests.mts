@@ -1,8 +1,8 @@
-export type Manifest = Record<string, unknown>;
+type Manifest = Record<string, unknown>;
 
 const BUNDLE_KEYS = ['bundleDependencies', 'bundledDependencies'];
 
-export function isManifest(value: unknown): value is Manifest {
+function isManifest(value: unknown): value is Manifest {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 

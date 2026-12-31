@@ -5,6 +5,7 @@ pub mod catches;
 mod code;
 pub(crate) mod escapes;
 pub mod literals;
+pub mod modules;
 pub mod names;
 mod numbers;
 mod whens;

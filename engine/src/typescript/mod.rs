@@ -4,25 +4,35 @@ pub mod client_env;
 pub mod context;
 mod depth;
 pub mod failures;
+pub mod functions;
 pub mod ignored_falsy;
+pub mod import_graph;
 pub mod import_scan;
 pub mod imported_state;
 pub mod imports;
 pub mod js_regex;
 pub mod knip;
 pub mod lines;
+pub mod lint_config;
+pub mod lint_facts;
+pub mod lint_policy;
 pub mod lossy_json;
+pub mod minimatch;
 pub mod missing_routes;
 pub mod nest;
 pub mod outlived_timeout;
 pub mod overwritten;
 pub mod payment_amounts;
+pub mod renamed;
 pub mod request_rules;
 pub mod rescanned_stream;
 pub mod resolve;
 pub mod row_fetches;
 pub mod rules;
+pub mod runner;
 pub mod server_actions;
+pub mod settled;
+pub mod shared;
 pub mod sibling_files;
 pub mod skipped_month;
 pub mod stale_copy;
@@ -43,6 +53,7 @@ use oxc_ast::ast::Program;
 use oxc_parser::config::TokensParserConfig;
 use oxc_parser::{ParseOptions, Parser, Token};
 use oxc_span::{SourceType, Span};
+pub use shared::SharedFile;
 
 pub const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 
@@ -50,6 +61,8 @@ pub const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs",
 pub struct ParsedFile<'a> {
     pub path: &'a str,
     pub text: &'a str,
+    /// The text as the caller gave it, also where the file is too deep to have a tree and `text` is empty.
+    pub written: &'a str,
     pub source_type: SourceType,
     pub program: &'a Program<'a>,
     pub lines: lines::LineTable,
@@ -60,20 +73,29 @@ pub struct ParsedFile<'a> {
     /// The parser gave up, reported an error that leaves no usable tree, or reads the file another way than the
     /// compiler does. The Node analyzer has to read such a file.
     pub panicked: bool,
+    /// There is a tree of the file, if only one the parser recovered past an error: a check that reads what each file
+    /// defines uses it.
+    pub has_tree: bool,
     pub errors: Vec<String>,
 }
 
 impl<'a> ParsedFile<'a> {
     pub fn place(&self, span: Span) -> (usize, usize) {
+        self.place_at(span.start)
+    }
+
+    /// The line and the column of this offset, from one.
+    pub fn place_at(&self, start: u32) -> (usize, usize) {
         (
-            self.lines.line(span.start) as usize,
-            self.lines.column_utf16(self.text, span.start) as usize + 1,
+            self.lines.line(start) as usize,
+            self.lines.column_utf16(self.text, start) as usize + 1,
         )
     }
 
     pub fn slice(&self, start: u32, end: u32) -> &'a str {
         &self.text[start as usize..end as usize]
     }
+
     /// Scopes, symbols and references, built only for the checks that ask.
     pub fn semantic(&self) -> oxc_semantic::Semantic<'a> {
         oxc_semantic::SemanticBuilder::new().build(self.program).semantic
@@ -121,6 +143,11 @@ pub fn with_parsed_tsx<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) 
 /// Like `with_parsed`, and keeps the tokens the parser lexed.
 pub fn with_tokens<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R) -> R {
     parsed(path, text, true, run)
+}
+
+/// The file as `with_tokens` parses it, its tree kept in `allocator`.
+pub fn tokens_in<'a>(allocator: &'a Allocator, path: &'a str, text: &'a str) -> ParsedFile<'a> {
+    annotated_in(allocator, (path, text), true, source_type_of(path))
 }
 
 fn parsed<R>(path: &str, text: &str, tokens: bool, run: impl FnOnce(&ParsedFile) -> R) -> R {
@@ -186,6 +213,7 @@ fn parsed_in<'a>(
     };
     let read = marked_hashbang(text).map_or(text, |marked| allocator.alloc_str(&marked));
     let deep = depth::text_too_deep(read, source_type, options);
+    let written = text;
     let (text, read) = if deep { ("", "") } else { (text, read) };
     let parsed = if tokens {
         Parser::new(allocator, read, source_type)
@@ -200,7 +228,8 @@ fn parsed_in<'a>(
         written.starts_with("<!--") || written.starts_with("-->")
     });
     let deep = deep || depth::tree_too_deep(&parsed.program);
-    let panicked = parsed.fatal_error || html_comment || deep;
+    let has_tree = !parsed.fatal_error && !deep;
+    let panicked = !has_tree || html_comment;
     let mut errors: Vec<String> = parsed.diagnostics.iter().map(ToString::to_string).collect();
     if deep {
         errors.insert(0, crate::engine::guard::TOO_DEEP.to_string());
@@ -213,12 +242,14 @@ fn parsed_in<'a>(
     ParsedFile {
         path,
         text,
+        written,
         source_type,
         program,
         lines: lines::LineTable::of(text),
         tokens,
         halves: strings::Halves::of(text),
         panicked,
+        has_tree,
         errors,
     }
 }

@@ -44,14 +44,12 @@ const TOGGLE_KEYWORD = /(?:eslint|oxlint)-(?:disable|enable)(?:-line|-next-line)
 const LINE_DIRECTIVE = directivePattern(TOGGLE_KEYWORD);
 const INVISIBLE_TO_OXLINT = '\uFEFF';
 const RULE_TOKEN = /[\w@/-]+/gu;
-const BLOCK_DIRECTIVE = directivePattern(
-  new RegExp(`${TOGGLE_KEYWORD.source}|eslint|eslint-env|globals?|exported`, 'u'),
-);
-
-const DIRECTIVE_KEYWORD = /eslint|oxlint|global|exported/u;
+const KEYWORDS = `${TOGGLE_KEYWORD.source}|eslint|eslint-env|globals?|exported`;
+const BLOCK_DIRECTIVE = directivePattern(new RegExp(KEYWORDS, 'u'));
+const DIRECTIVE_TEXT = new RegExp(String.raw`/[/*]\s*(?:${KEYWORDS})(?:\s|\*/|$)`, 'u');
 
 export function directiveComments(text: string, fileName: string): Directive[] {
-  if (!DIRECTIVE_KEYWORD.test(text)) {
+  if (!DIRECTIVE_TEXT.test(text)) {
     return [];
   }
   const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);

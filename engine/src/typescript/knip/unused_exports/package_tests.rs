@@ -5,7 +5,7 @@ use std::path::Path;
 
 /// knip's `imports.external` and `imports.unresolved` of every project file, in knip's order.
 fn packages(dir: &Path, config: &Value) -> Value {
-    let known = match analysed(dir, config) {
+    let known = match analysed(dir, config, &json!({})) {
         Ok(known) => known,
         Err(reasons) => return json!({ "handBack": reasons }),
     };
@@ -24,6 +24,7 @@ fn import_of(item: &Package) -> Value {
 }
 
 fn workspace(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
+    crate::typescript::knip::forget();
     let dir = std::env::temp_dir().join(format!("knip-packages-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (file, text) in files {

@@ -28,11 +28,12 @@ const PATH_CHARACTERS = /[\w:@./*$-]/u;
 const OPENING = new Set(['(', '[', '{']);
 const CLOSING = new Set([')', ']', '}']);
 const OPERATOR_BEFORE_PATH = new Set(['(', '[', ',', '=', '!', '<', '>', '|', '+', '-', '?']);
+const MAX_KEYWORD_LOOKBACK = 32;
 
 function previousWord(xpath: string, end: number): string {
-  const before = xpath.slice(0, end);
-  const match = /([\w-]+)\s*$/u.exec(before);
-  return match === null || before[match.index - 1] === '$' ? '' : textOf(match[1]);
+  const before = xpath.slice(Math.max(0, end - MAX_KEYWORD_LOOKBACK), end);
+  const match = /[\w-]+$/u.exec(before);
+  return match === null || before[match.index - 1] === '$' ? '' : match[0];
 }
 
 function startsAbsolutePath(xpath: string, index: number): boolean {

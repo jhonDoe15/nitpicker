@@ -7,7 +7,7 @@ import type { ToolFinding } from '../typed/reuse-views.mts';
 
 const require = createRequire(import.meta.url);
 
-type ReuseFindings = (
+type StructureFindings = (
   settings: { readonly projectRoot: string; readonly analyzerName: string },
   environment: unknown,
 ) => readonly ToolFinding[];
@@ -21,17 +21,17 @@ export function findingLine({
 }
 
 export function reuseFindingsFor(context: FixContext, rule: string): ToolFinding[] {
-  const { reuseFindings } = moduleExporting<{ readonly reuseFindings: ReuseFindings }>(
+  const { structureFindings } = moduleExporting<{ readonly structureFindings: StructureFindings }>(
     require(
       checkoutModulePath(
-        path.join(import.meta.dirname, '../../../preset/structure/reuse/reuse-findings.mjs'),
+        path.join(import.meta.dirname, '../../../preset/structure/structure-findings.mjs'),
       ),
     ),
-    'reuseFindings',
-    'The reuse findings module does not export reuseFindings',
+    'structureFindings',
+    'The structure findings module does not export structureFindings',
   );
   const environment = fieldOf(context.inputs, 'policyEnvironment') ?? {};
-  return reuseFindings(
+  return structureFindings(
     { projectRoot: context.projectRoot, analyzerName: 'structure' },
     environment,
   ).filter((finding) => finding.rule === rule);

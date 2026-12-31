@@ -36,7 +36,7 @@ pub fn check(context: &mut Context) {
     let bindings = subprocess_bindings(view.program());
     let mut reported: Vec<Node> = Vec::new();
     let mut found: Vec<(Node, Fixes)> = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let candidate = match describe_subprocess(scopes, call, &bindings) {
             Some(direct) => Some((direct.command, direct.options_node, call)),
             None => describe_wrapper_call(scopes, call, &bindings)

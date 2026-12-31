@@ -148,7 +148,10 @@ impl<'a, 't> Flow<'a, 't> {
 
     fn assume(&mut self, store: &mut Store, node: Node, value: Value, lost_at: &'static str) {
         let node = unwrap(node);
-        if !matches!(node.kind(), "identifier" | "field_access") {
+        let qualifier = crate::engine::source::parent(node)
+            .and_then(|around| around.child_by_field_name("field"))
+            .is_some_and(|field| field.kind() == "this");
+        if qualifier || !matches!(node.kind(), "identifier" | "field_access") {
             return;
         }
         match paths::trackable(self.context, node) {

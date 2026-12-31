@@ -3,7 +3,13 @@ import { mkdtempSync, existsSync, copyFileSync, rmSync, statSync, utimesSync } f
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 
+/** The list of folders a run does not gate, which it writes before it captures the tree. */
+export const UNDECLARED_PROJECTS_FILE = 'undeclared-projects.txt';
+
 const REV_PARSE = 'rev-parse';
+const OWN_LIST = `:(top,exclude,glob)**/reports/quality/*/${UNDECLARED_PROJECTS_FILE}`;
+const FIX_COPIES = ':(top,exclude,glob)**/.*.nitpicker-fix';
+const REPORT_FOLDER = /(reports\/quality\/(?:diff|snapshot))\/.*$/u;
 const NANOSECONDS_PER_SECOND = 1_000_000_000n;
 
 export type Comparison = {
@@ -40,22 +46,68 @@ export function resolveComparison(repositoryRoot: string, requestedBaseRef: stri
 }
 
 export function captureWorkingTree(repositoryRoot: string, headSha: string): string {
+  const indexPath = path.resolve(repositoryRoot, gitIndex(repositoryRoot));
+  const treeSha = withIndexCopy(indexPath, (environment) => {
+    addAllButNewReports(repositoryRoot, environment);
+    return writeTree(repositoryRoot, environment);
+  });
+  return commitTreeOverHead(repositoryRoot, treeSha, headSha);
+}
+
+/**
+ * The report folders git does not track that an earlier run wrote into: they hold a `report.sarif`, which every
+ * comparison and full run writes. A source folder that only shares the name is no report folder.
+ */
+export function newReportFolders(repositoryRoot: string, environment?: IndexEnvironment): string[] {
+  const reports = ['diff', 'snapshot'].map(
+    (kind) => `:(top,glob)**/reports/quality/${kind}/**/report.sarif`,
+  );
+  const listed = runGit(
+    repositoryRoot,
+    ['ls-files', '--others', '--exclude-standard', '-z', '--', ...reports],
+    environment === undefined ? {} : { environment },
+  );
+  const files = listed.split('\0').filter(Boolean);
+  return [...new Set(files.map((file) => file.replace(REPORT_FOLDER, '$1')))];
+}
+
+/** What an earlier run left in a report folder is not a change to check; what git tracks there still is. */
+function addAllButNewReports(repositoryRoot: string, environment: IndexEnvironment): void {
+  runGit(repositoryRoot, ['add', '--update', '--', ':/'], { environment });
+  const reports = newReportFolders(repositoryRoot, environment);
+  const others = reports.map((folder) => `:(top,exclude,literal)${folder}`);
+  runGit(repositoryRoot, ['add', '--all', '--', ':/', OWN_LIST, FIX_COPIES, ...others], {
+    environment,
+  });
+}
+
+/** The tree of an index. Git may lock an index to write its tree, so the projects of a run each use a copy. */
+export function indexTree(repositoryRoot: string, indexFile = gitIndex(repositoryRoot)): string {
+  return withIndexCopy(path.resolve(repositoryRoot, indexFile), (environment) =>
+    writeTree(repositoryRoot, environment),
+  );
+}
+
+type IndexEnvironment = { readonly GIT_INDEX_FILE: string };
+
+function gitIndex(repositoryRoot: string): string {
+  return runGit(repositoryRoot, [REV_PARSE, '--git-path', 'index']).trim();
+}
+
+function writeTree(repositoryRoot: string, environment: IndexEnvironment): string {
+  return runGit(repositoryRoot, ['write-tree'], { environment }).trim();
+}
+
+function withIndexCopy(indexPath: string, read: (environment: IndexEnvironment) => string): string {
   const temporaryRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-index-'));
   try {
-    const indexPath = path.resolve(
-      repositoryRoot,
-      runGit(repositoryRoot, [REV_PARSE, '--git-path', 'index']).trim(),
-    );
-    const temporaryIndexPath = path.join(temporaryRoot, 'index');
+    const copy = path.join(temporaryRoot, 'index');
     if (existsSync(indexPath)) {
       const { atimeNs, mtimeNs } = statSync(indexPath, { bigint: true });
-      copyFileSync(indexPath, temporaryIndexPath);
-      utimesSync(temporaryIndexPath, wholeSeconds(atimeNs), wholeSeconds(mtimeNs));
+      copyFileSync(indexPath, copy);
+      utimesSync(copy, wholeSeconds(atimeNs), wholeSeconds(mtimeNs));
     }
-    const environment = { GIT_INDEX_FILE: temporaryIndexPath };
-    runGit(repositoryRoot, ['add', '--all', '--', ':/'], { environment });
-    const treeSha = runGit(repositoryRoot, ['write-tree'], { environment }).trim();
-    return commitTreeOverHead(repositoryRoot, treeSha, headSha);
+    return read({ GIT_INDEX_FILE: copy });
   } finally {
     rmSync(temporaryRoot, { recursive: true, force: true });
   }

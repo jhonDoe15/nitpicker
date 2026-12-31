@@ -2,8 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { repositoryDirectories, readTextIfExists } from '../../../../shared/filesystem.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
-import type { ResolvedLayout } from '../typed/layout-types.mts';
 import { codeExtensions } from '../layout.mts';
+import type { MayHold } from '../../../../shared/engine/words/files-with-words.mts';
 import { projectConfigFile } from '../test-environment/files/config-files.mts';
 import { nestEntryPoints } from './nest/nest-project.mts';
 import { startedFiles } from './started-files/started-files.mts';
@@ -43,7 +43,7 @@ const scopePackages: Readonly<Record<Scope, readonly string[]>> = {
   ],
 };
 
-export const storySuffixes = ['stories', 'story'];
+const storySuffixes = ['stories', 'story'];
 export const storyGlobs = [`**/*.{${storySuffixes.join(',')}}.${codeExtensions}`];
 
 const storybookPackage = /^(?:storybook|@storybook\/.+)$/u;
@@ -84,7 +84,7 @@ const moduleType = /\btype\s*=\s*["']module["']/iu;
 const scriptSource = /\bsrc\s*=\s*["']([^"']+)["']/iu;
 const conventionalViteEntries = ['tsx', 'ts', 'jsx', 'js'].map((extension) => `main.${extension}`);
 
-export function isStorybookPackage(name: string): boolean {
+function isStorybookPackage(name: string): boolean {
   return storybookPackage.test(name);
 }
 
@@ -152,14 +152,17 @@ function detectedFrameworks(
   };
 }
 
-export function frameworkConventions(projectRoot: string): FrameworkConventions {
+export function frameworkConventions(
+  projectRoot: string,
+  mayStart?: MayHold,
+): FrameworkConventions {
   const names = readDependencyNames(projectRoot);
   const { next, storybook, vite, reactRouter } = detectedFrameworks(
     projectRoot,
     names,
     directoryEntries(projectRoot),
   );
-  const started = startedFiles(projectRoot);
+  const started = startedFiles(projectRoot, mayStart);
   return {
     defaultExports: [
       ...started.defaultExports,
@@ -176,6 +179,11 @@ export function frameworkConventions(projectRoot: string): FrameworkConventions 
       ]),
     ],
   };
+}
+
+/** The project a lint config is evaluated for. */
+export function analyzedProjectRoot(environment: NodeJS.ProcessEnv): string {
+  return environment['NITPICKER_DIFF_ESLINT_PROJECT_ROOT'] ?? process.cwd();
 }
 
 export function readManifest(projectRoot: string): Manifest {
@@ -222,10 +230,6 @@ export function isReactNativePackage(name: string): boolean {
   return name === 'react-native' || name === 'expo';
 }
 
-export function isScopePackage(scope: Scope, name: string): boolean {
-  return scopePackages[scope].includes(name);
-}
-
 function supportedPackageNames(projectRoot: string): string[] {
   const manifest = readManifest(projectRoot);
   return [
@@ -260,13 +264,4 @@ export function isReactProject({
 }): boolean {
   const enabled = react['enabled'];
   return typeof enabled === 'boolean' ? enabled : hasScopePackage(projectRoot, REACT_PACKAGE);
-}
-
-export function productionScope(
-  layout: Pick<ResolvedLayout, 'sourceGlobs' | 'testGlobs' | 'sourceTestDirectoryGlobs'>,
-): { files: string[]; ignores: string[] } {
-  return {
-    files: layout.sourceGlobs,
-    ignores: [...layout.testGlobs, ...layout.sourceTestDirectoryGlobs],
-  };
 }

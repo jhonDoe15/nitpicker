@@ -16,18 +16,14 @@ export function engineMigrationFindings(
   { projectRoot, files, baselineRoot, baseFiles }: RepositoryContext,
   binary: string | undefined = findEngine(engineEnvironment()),
 ): Finding[] {
-  if (
-    binary === undefined ||
-    baselineRoot === undefined ||
-    baseFiles === undefined ||
-    !baseFiles.some(isMigrationFile)
-  ) {
+  if (baselineRoot === undefined || baseFiles === undefined || !baseFiles.some(isMigrationFile)) {
     return [];
   }
   return engineHygieneFindings({
     tool,
     binary,
     rules: FORWARDED,
+    unchecked: 'The comparison of the migrations with their earlier version',
     commandArguments: (list) => [
       'migrations',
       '--root',

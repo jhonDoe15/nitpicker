@@ -4,20 +4,21 @@ use super::{AttrOp, AttrValue, Op, Sel, Unanswered, children, keys};
 use crate::typescript::js_regex::JsRegex;
 use crate::typescript::rules::support::static_value::Js;
 use crate::typescript::rules::support::view::Node;
-use std::collections::HashMap;
-use std::rc::Rc;
+use rustc_hash::FxHashMap;
 
 type Answer = Result<bool, Unanswered>;
 
+/// Whether the selector matches the node, which `ancestry` (parent last) leads to.
 pub fn matches(sel: &Sel, node: Node, ancestry: &[Node]) -> Answer {
     Ok(match sel {
         Sel::Wildcard => true,
-        Sel::Identifier(name) => name.to_lowercase() == node.kind().to_lowercase(),
+        Sel::Identifier(name) => name.eq_ignore_ascii_case(node.kind()),
         Sel::ExactNode => ancestry.is_empty(),
         Sel::Field(name) => {
             let path: Vec<&str> = name.split('.').collect();
             ancestry
-                .get(path.len() - 1)
+                .iter()
+                .nth_back(path.len() - 1)
                 .is_some_and(|ancestor| in_path(node, &Got::Node(*ancestor), &path))
         }
         Sel::Matches(list) => any(list, node, ancestry)?,
@@ -34,7 +35,7 @@ pub fn matches(sel: &Sel, node: Node, ancestry: &[Node]) -> Answer {
         Sel::Binary { op, left, right } => binary(*op, left, right, node, ancestry)?,
         Sel::Attribute { name, op, value } => attribute(name, *op, value.as_ref(), node)?,
         Sel::Nth { index, last } => nth_child(node, ancestry, if *last { -index } else { *index }),
-        Sel::Class(name) => class(&name.to_lowercase(), node),
+        Sel::Class(name) => class(name, node),
     })
 }
 
@@ -66,14 +67,15 @@ fn in_path(node: Node, current: &Got, path: &[&str]) -> bool {
 
 /// `:has(...)`: estraverse from the node itself down by the visitor keys, each node with the ancestors below `node`.
 fn has(list: &[Sel], root: Node) -> Answer {
-    let mut pending: Vec<(Node, Vec<Node>)> = vec![(root, Vec::new())];
-    while let Some((node, ancestry)) = pending.pop() {
+    let mut ancestry: Vec<Node> = Vec::new();
+    let mut pending = vec![(root, 0)];
+    while let Some((node, depth)) = pending.pop() {
+        ancestry.truncate(depth);
         if any(list, node, &ancestry)? {
             return Ok(true);
         }
-        let mut inner = vec![node];
-        inner.extend(ancestry.iter().copied());
-        pending.extend(children(node).into_iter().rev().map(|child| (child, inner.clone())));
+        ancestry.push(node);
+        pending.extend(children(node).into_iter().rev().map(|child| (child, depth + 1)));
     }
     Ok(false)
 }
@@ -81,16 +83,21 @@ fn has(list: &[Sel], root: Node) -> Answer {
 fn binary(op: Op, left: &(Sel, bool), right: &(Sel, bool), node: Node, ancestry: &[Node]) -> Answer {
     Ok(match op {
         Op::Child => {
-            !ancestry.is_empty() && matches(&right.0, node, ancestry)? && matches(&left.0, ancestry[0], &ancestry[1..])?
+            let Some((parent, above)) = ancestry.split_last() else {
+                return Ok(false);
+            };
+            matches(&right.0, node, ancestry)? && matches(&left.0, *parent, above)?
         }
         Op::Descendant => {
             if !matches(&right.0, node, ancestry)? {
                 return Ok(false);
             }
-            for at in 0..ancestry.len() {
-                if matches(&left.0, ancestry[at], &ancestry[at + 1..])? {
+            let mut rest = ancestry;
+            while let Some((ancestor, above)) = rest.split_last() {
+                if matches(&left.0, *ancestor, above)? {
                     return Ok(true);
                 }
+                rest = above;
             }
             false
         }
@@ -124,7 +131,7 @@ fn places<'v>(node: Node<'v>, parent: Node<'v>) -> Vec<(Vec<Option<Node<'v>>>, u
 }
 
 fn sibling(node: Node, sel: &Sel, ancestry: &[Node], before: bool) -> Answer {
-    let Some(parent) = ancestry.first() else {
+    let Some(parent) = ancestry.last() else {
         return Ok(false);
     };
     for (list, at) in places(node, *parent) {
@@ -139,7 +146,7 @@ fn sibling(node: Node, sel: &Sel, ancestry: &[Node], before: bool) -> Answer {
 }
 
 fn adjacent(node: Node, sel: &Sel, ancestry: &[Node], before: bool) -> Answer {
-    let Some(parent) = ancestry.first() else {
+    let Some(parent) = ancestry.last() else {
         return Ok(false);
     };
     for (list, at) in places(node, *parent) {
@@ -157,7 +164,7 @@ fn nth_child(node: Node, ancestry: &[Node], nth: i64) -> bool {
     if nth == 0 {
         return false;
     }
-    let Some(parent) = ancestry.first() else { return false };
+    let Some(parent) = ancestry.last() else { return false };
     let Some(names) = keys::keys(parent.kind()) else {
         return false;
     };
@@ -209,26 +216,51 @@ fn literal_text(value: &AttrValue) -> String {
     }
 }
 
+/// The most answers a pattern keeps, and the longest text it keeps one for: the names of a project repeat.
+const KEPT_ANSWERS: usize = 1 << 16;
+const KEPT_TEXT: usize = 64;
+
+struct Compiled {
+    flags: String,
+    regex: Option<JsRegex>,
+    known: FxHashMap<String, Option<bool>>,
+}
+
+impl Compiled {
+    fn test(&mut self, text: &str) -> Option<bool> {
+        if let Some(known) = self.known.get(text) {
+            return *known;
+        }
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let answer = self.regex.as_ref()?.test(&units);
+        if text.len() <= KEPT_TEXT && self.known.len() < KEPT_ANSWERS {
+            self.known.insert(text.to_string(), answer);
+        }
+        answer
+    }
+}
+
 thread_local! {
-    static COMPILED: std::cell::RefCell<HashMap<(String, String), Rc<Option<JsRegex>>>> = Default::default();
+    static COMPILED: std::cell::RefCell<FxHashMap<String, Vec<Compiled>>> = std::cell::RefCell::default();
 }
 
 fn test(pattern: &str, flags: &str, text: &str) -> Answer {
-    let regex = COMPILED.with(|compiled| {
-        let key = (pattern.to_string(), flags.to_string());
-        compiled
-            .borrow_mut()
-            .entry(key)
-            .or_insert_with(|| Rc::new(JsRegex::new(pattern, flags)))
-            .clone()
-    });
-    let units: Vec<u16> = text.encode_utf16().collect();
-    regex
-        .as_ref()
-        .as_ref()
-        .ok_or(Unanswered)?
-        .test(&units)
-        .ok_or(Unanswered)
+    COMPILED.with_borrow_mut(|compiled| {
+        if !compiled.contains_key(pattern) {
+            compiled.insert(pattern.to_string(), Vec::new());
+        }
+        let same_pattern = compiled.get_mut(pattern).ok_or(Unanswered)?;
+        let at = same_pattern.iter().position(|made| made.flags == flags);
+        let at = at.unwrap_or_else(|| {
+            same_pattern.push(Compiled {
+                flags: flags.to_string(),
+                regex: JsRegex::new(pattern, flags),
+                known: FxHashMap::default(),
+            });
+            same_pattern.len() - 1
+        });
+        same_pattern[at].test(text).ok_or(Unanswered)
+    })
 }
 
 fn class(name: &str, node: Node) -> bool {
@@ -239,7 +271,7 @@ fn class(name: &str, node: Node) -> bool {
             || (kind == "Identifier" && seen_parent(node).is_none_or(|parent| !parent.is("MetaProperty")))
             || kind == "MetaProperty"
     };
-    match name {
+    match name.to_lowercase().as_str() {
         "statement" => kind.ends_with("Statement") || kind.ends_with("Declaration"),
         "declaration" => kind.ends_with("Declaration"),
         "pattern" => kind.ends_with("Pattern") || expression(),

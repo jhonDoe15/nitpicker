@@ -6,10 +6,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
-import { type GraphRequest, cliSettings, fields, property } from './cli-steps.mts';
-import { cruiseGraph } from './cruise-steps.mts';
-import { call, cruiserAt } from './cruiser-source.mts';
-import { withGraphRequestFile } from '../shared-graph/cruiser-process.mts';
+import { type GraphRequest, cliSettings, fields, property } from '../cruiser/cli-steps.mts';
+import { cruiseGraph, cruiserCruise } from './cruise-steps.mts';
+import { call, cruiserAt } from '../cruiser/cruiser-source.mts';
+import { withGraphRequestFile } from '../cruiser/cruiser-process.mts';
 import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const CRUISER_ROOT = path.join(PACKAGE_ROOT, 'node_modules', 'dependency-cruiser');
@@ -51,6 +51,8 @@ writeFileTree(root, {
   ),
   'webpack-plain.mjs': config(`webpackConfig: { fileName: '${WEBPACK_FILE}' }`),
   'collapsed.mjs': config("collapse: '^src/[^/]+'"),
+  'filtered.mjs': config("exclude: 'b[.]ts$', includeOnly: '^(?:src|test)/'"),
+  'focused.mjs': config("focus: '^src/a', exclude: 'none'"),
   'cached.mjs': config(
     `cache: { folder: ${JSON.stringify(path.join(root, 'cache'))}, strategy: 'content' }`,
   ),
@@ -72,11 +74,11 @@ function request(file: string, patterns: readonly string[], extra: Partial<Graph
   return { cruiser: CRUISER_ROOT, patterns, config: path.join(root, file), ...extra };
 }
 
-async function graphOf(file: string, ownSteps: boolean): Promise<unknown> {
+async function graphOf(file: string, cruise: typeof cruiserCruise): Promise<unknown> {
   const patterns = ['src', 'test'];
   rmSync(path.join(root, 'cache'), { recursive: true, force: true });
   const settings = await cliSettings(request(file, patterns), cruiser);
-  const text = await cruiseGraph({ patterns, settings, ownSteps }, cruiser);
+  const text = await cruise({ patterns, settings }, cruiser);
   const report: unknown = JSON.parse(text);
   return { modules: fieldOf(report, 'modules'), summary: fieldOf(report, 'summary') };
 }
@@ -145,11 +147,11 @@ describe('graph entry steps', () => {
     );
   });
 
-  it.each(['base.mjs', 'collapsed.mjs', 'cached.mjs'])(
-    'builds the same graph with its own steps as with the cruise of dependency-cruiser for %s',
+  it.each(['base.mjs', 'collapsed.mjs', 'filtered.mjs', 'focused.mjs', 'cached.mjs'])(
+    'makes the same graph as the cruise of dependency-cruiser for %s',
     async (file) => {
-      const own = await graphOf(file, true);
-      const cruised = await graphOf(file, false);
+      const own = await graphOf(file, cruiseGraph);
+      const cruised = await graphOf(file, cruiserCruise);
 
       expect(own).toEqual(cruised);
     },
@@ -164,9 +166,7 @@ describe('graph entry steps', () => {
       resolveOptions: {},
       transpileOptions: { tsConfig: {}, babelConfig: {} },
     };
-    const own: unknown = JSON.parse(
-      await cruiseGraph({ patterns, settings, ownSteps: true }, cruiser),
-    );
+    const own: unknown = JSON.parse(await cruiseGraph({ patterns, settings }, cruiser));
 
     expect(listOf(fieldOf(own, 'modules')).map((item) => fieldOf(item, 'source'))).toEqual(sources);
   });

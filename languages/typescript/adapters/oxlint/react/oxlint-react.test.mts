@@ -28,14 +28,14 @@ function presetModule(file: string): string {
 
 const policy = [
   `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};`,
-  `import { reactScopeConfigFor } from ${presetModule('eslint-config/react/react-scope.mjs')};`,
-  `import { strictSyntaxConfigFor } from ${presetModule('eslint-config/strict.mjs')};`,
-  `import { resolveLayout } from ${presetModule('layout.mjs')};`,
+  `import { reactPolicy } from ${presetModule('eslint-config/react/test-support/react-policy.mjs')};`,
+  "import manifest from './package.json' with { type: 'json' };",
+  `import { policyPart } from ${presetModule('test-support/policy-part.mjs')};`,
   'const parserOptions = { project: true, tsconfigRootDir: import.meta.dirname };',
   'export default [',
   "  { files: ['**/*.{ts,tsx}'], languageOptions: { parser: tseslint.parser, parserOptions } },",
-  '  ...strictSyntaxConfigFor(resolveLayout(), { react: true }),',
-  '  ...(await reactScopeConfigFor(resolveLayout())),',
+  "  ...(await policyPart(['syntax'], { manifest })),",
+  '  ...(await reactPolicy({ manifest })),',
   '];',
 ];
 

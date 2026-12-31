@@ -1,10 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { normalizeStructure } from '../../../../../adapters/quality-areas/reporting/repository.mts';
-import { withJavascriptOracle } from '../../../../../../../shared/engine/notices/javascript-oracle.mts';
-import { analyzeProductionFiles } from '../../../analyze.mts';
+import { findingsOfRules } from '../../../test-support/rule-findings.mts';
 
-export type Reader = 'engine' | 'node';
 type Marked = Readonly<Record<string, readonly string[]>>;
 
 const MARK = /\/\/ reported (?<figure>\d+)$/u;
@@ -37,22 +34,11 @@ export function markedLines(cases: ReadonlyMap<string, string>): Marked {
   );
 }
 
-function analysisOf(root: string, reader: Reader): unknown {
-  function read(environment: NodeJS.ProcessEnv): unknown {
-    return analyzeProductionFiles(path.join(root, 'src'), 'src', { environment });
-  }
-  return reader === 'engine'
-    ? read({ ...process.env, NITPICKER_STRUCTURE_ENGINE: 'required' })
-    : withJavascriptOracle(() => read(process.env));
-}
-
 export function reportedLines(
   root: string,
-  { rule, reader, files }: { rule: string; reader: Reader; files: Iterable<string> },
+  { rule, files }: { rule: string; files: Iterable<string> },
 ): Marked {
-  const findings = normalizeStructure(analysisOf(root, reader), 'structure').filter(
-    (finding) => finding.rule === rule,
-  );
+  const findings = findingsOfRules([rule], { projectRoot: root });
   const byPath = Map.groupBy(findings, (finding) => finding.path);
   return Object.fromEntries(
     [...files].map((file) => [

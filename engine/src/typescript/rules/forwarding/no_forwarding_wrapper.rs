@@ -237,8 +237,8 @@ mod tests {
             let view = View::of(file.program, file.halves);
             let scopes = Scopes::of(&built.semantic, &view);
             let callee = view
-                .nodes()
-                .filter(|node| node.is("Identifier") && node.name().as_deref() == Some("load"))
+                .of_kind("Identifier")
+                .filter(|node| node.name().as_deref() == Some("load"))
                 .last()
                 .expect("callee");
             is_importable(&scopes, callee)

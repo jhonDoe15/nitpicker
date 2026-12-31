@@ -3,11 +3,13 @@
 //! script to read or a file that becomes an entry.
 use super::declarators::required_by;
 use super::{Collector, DEFAULT, How, element_expression, string_value};
+use crate::typescript::knip::resolve::Found;
 use crate::typescript::knip::unused_exports::imports::{Phase, Site};
+use crate::typescript::knip::unused_files::calls_of_files::{file_of_call, file_of_url};
 use oxc_ast::ast::{
     Argument, ArrowFunctionExpression, BindingPattern, CallExpression, Expression, ImportDeclaration,
-    ImportDeclarationSpecifier, ModuleExportName, ObjectPropertyKind, PropertyKey, TaggedTemplateExpression,
-    TemplateLiteral, VariableDeclarator,
+    ImportDeclarationSpecifier, ModuleExportName, NewExpression, ObjectPropertyKind, PropertyKey,
+    TaggedTemplateExpression, TemplateLiteral, VariableDeclarator,
 };
 use oxc_span::GetSpan;
 use std::collections::{HashMap, HashSet};
@@ -23,11 +25,19 @@ pub(super) struct Callers {
     methods: HashMap<String, String>,
     joins: bool,
     resolves: bool,
+    modules: bool,
+    threads: bool,
     knex: HashSet<String>,
     knex_named: HashSet<String>,
 }
 
 impl Callers {
+    /// The `module` and `worker_threads` parts of the loop over `staticImports`.
+    pub(super) fn module(&mut self, specifier: &str) {
+        self.modules |= matches!(specifier, "node:module" | "module");
+        self.threads |= matches!(specifier, "node:worker_threads" | "worker_threads");
+    }
+
     /// The `child_process` and `path` parts of the loop over `staticImports`.
     pub(super) fn import(&mut self, specifier: &str, entry: &ImportDeclarationSpecifier) {
         let is_process = matches!(specifier, "node:child_process" | "child_process");
@@ -107,6 +117,9 @@ impl Collector<'_> {
         if let Some((specifier, at)) = required_by(call) {
             let site = Site::new(at, false, Phase::Walk);
             return self.add_import(&specifier, Some(DEFAULT), None, None, How::Plain, site);
+        }
+        if let Some(named) = file_of_call(call, self.callers.modules) {
+            return self.add_entry(&named.specifier, Site::new(named.at, false, Phase::Walk));
         }
         if self.process_call(call) {
             return;
@@ -200,7 +213,7 @@ impl Collector<'_> {
             return false;
         }
         if let Some(specifier) = self.callers.inline_path(first) {
-            self.add_entry(&specifier, first.span().start);
+            self.add_entry(&specifier, Site::new(first.span().start, false, Phase::Walk));
             return true;
         }
         let script = if method == "fork" {
@@ -214,16 +227,33 @@ impl Collector<'_> {
     }
 
     /// An import with `IMPORT_FLAGS.ENTRY`.
-    fn add_entry(&mut self, specifier: &str, at: u32) {
+    pub(super) fn add_entry(&mut self, specifier: &str, site: Site) {
         self.facts.entries.extend(self.target(specifier));
-        self.add_import(
-            specifier,
-            None,
-            None,
-            None,
-            How::Plain,
-            Site::new(at, false, Phase::Walk),
-        );
+        self.add_import(specifier, None, None, None, How::Plain, site);
+    }
+
+    /// An import with `IMPORT_FLAGS.OPTIONAL`: a name that stands for nothing is no missing import.
+    pub(super) fn add_optional_import(&mut self, specifier: &str, site: Site) {
+        if !matches!(self.modules.resolve(specifier, self.file), Found::Nothing) {
+            self.add_import(specifier, None, None, None, How::Plain, site);
+        }
+    }
+
+    /// `handleNewExpression`.
+    pub(super) fn new_call(&mut self, new: &NewExpression) {
+        if let Some(named) = file_of_url(new) {
+            let site = Site::new(named.at, false, Phase::Walk);
+            self.facts.entries.extend(self.target(&named.specifier));
+            return self.add_optional_import(&named.specifier, site);
+        }
+        let is_worker = matches!(&new.callee, Expression::Identifier(callee) if callee.name == "Worker");
+        if let Some(first) = new.arguments.first()
+            && self.callers.threads
+            && is_worker
+            && let Some(specifier) = self.callers.inline_path(first)
+        {
+            self.add_entry(&specifier, Site::new(first.span().start, false, Phase::Walk));
+        }
     }
 
     /// `createBunShellVisitor`.

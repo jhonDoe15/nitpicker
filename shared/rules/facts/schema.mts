@@ -10,7 +10,9 @@ import {
   isStrings,
   oneOf,
   optional,
+  shapeOf,
   type Check,
+  type Shape,
 } from './shape/checks.mts';
 import {
   DESIGN_SHAPES,
@@ -54,8 +56,8 @@ function isNames(value: unknown): boolean {
 const OPTIONAL_PATH = optional(isRootOrPath);
 const PATH_CHECKS = new Set<Check>([isProjectPath, isRootOrPath, OPTIONAL_PATH]);
 
-const SHAPES: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
-  modules: {
+const SHAPES: Readonly<Record<string, Shape>> = {
+  modules: shapeOf({
     file: isProjectPath,
     role: oneOf(ROLES),
     entry: optional(isBoolean),
@@ -65,9 +67,9 @@ const SHAPES: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
     persistence: optional(oneOf(PERSISTENCE_KINDS)),
     generated: optional(isBoolean),
     initializer: optional(isBoolean),
-  },
-  packages: { root: isRootOrPath, published: isBoolean },
-  definitions: {
+  }),
+  packages: shapeOf({ root: isRootOrPath, published: isBoolean }),
+  definitions: shapeOf({
     file: isProjectPath,
     name: isNonEmpty,
     kind: oneOf(KINDS),
@@ -86,8 +88,8 @@ const SHAPES: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
     entry: optional(isBoolean),
     overloads: optional(isBoolean),
     package: OPTIONAL_PATH,
-  },
-  imports: {
+  }),
+  imports: shapeOf({
     from: isProjectPath,
     to: isProjectPath,
     names: isNames,
@@ -96,8 +98,8 @@ const SHAPES: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
     conditional: optional(isBoolean),
     reference: optional(isBoolean),
     local: optional(isBoolean),
-  },
-  docComments: {
+  }),
+  docComments: shapeOf({
     file: isProjectPath,
     line: isLine,
     name: isNonEmpty,
@@ -105,17 +107,17 @@ const SHAPES: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
     lines: isStrings,
     detailed: optional(isBoolean),
     kind: optional(oneOf(DOC_COMMENT_KINDS)),
-  },
-  console: { file: isRootOrPath, test: isString, messages: isStrings },
-  nearDuplicateUnits: {
+  }),
+  console: shapeOf({ file: isRootOrPath, test: isString, messages: isStrings }),
+  nearDuplicateUnits: shapeOf({
     file: isProjectPath,
     name: isNonEmpty,
     start: isLine,
     end: isLine,
     tokens: isCount,
     tree: isTree,
-  },
-  depth: {
+  }),
+  depth: shapeOf({
     package: isString,
     file: isProjectPath,
     line: isLine,
@@ -127,7 +129,7 @@ const SHAPES: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
     passThroughs: isCount,
     depth: isDepth,
     shallow: isBoolean,
-  },
+  }),
 };
 
 function isDesignList(list: string): list is DesignList {
@@ -174,7 +176,7 @@ function itemProblem(list: string, item: unknown, index: number): string | undef
   if (!isRecord(item)) {
     return `facts.${list}[${String(index)}] must be an object`;
   }
-  const found = Object.entries(present(SHAPES[list])).find(([key, test]) => !test(item[key]));
+  const found = present(SHAPES[list]).find(([key, test]) => !test(item[key]));
   if (found === undefined) {
     return undefined;
   }
@@ -193,9 +195,13 @@ function listProblem(facts: Readonly<Record<string, unknown>>, list: string): st
   if (!Array.isArray(items)) {
     return `facts.${list} must be an array`;
   }
-  return items
-    .map((item, index) => itemProblem(list, item, index))
-    .find((problem) => problem !== undefined);
+  for (const [index, item] of items.entries()) {
+    const problem = itemProblem(list, item, index);
+    if (problem !== undefined) {
+      return problem;
+    }
+  }
+  return undefined;
 }
 
 function danglingReference({

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { outputRootFor } from '../../diff/reporting/reporters.mts';
 import { inspectRepository } from '../plan/inspect.mts';
 import { isGitWorkTree, memberProjectOf } from '../plan/member-root.mts';
+import { reportFolder } from '../plan/project-entry.mts';
 import {
   clearStaleProjectReports,
   writeCombinedMachineReports,
@@ -33,7 +34,6 @@ import { runRowsWithSharedBase } from './execution/shared-base.mts';
 import type { ExitCode } from '../../cli-context.mts';
 import { runProjectsEnvironment } from '../../../shared/processes/run-projects/run-projects.mts';
 import { withRunLanguages } from '../../languages/language-table.mts';
-import { withRunWorkingTree } from '../../diff/reporting/run-stamp/run-digest.mts';
 import type {
   Inspection,
   MonorepoCli,
@@ -90,6 +90,9 @@ function prepare(plan: MonorepoPlan, cli: MonorepoCli): Prepared {
   const analyzers = analyzersByProject(plan, cli, selectedPaths(selection.rows));
   clearStaleProjectReports({ outputRoot, plan, clearReports });
   clearReports(outputRoot);
+  for (const project of plan.projects) {
+    clearReports(path.join(outputRoot, reportFolder(project.path)));
+  }
   const rows = withRequestedAnalyzers(selection.rows, analyzers);
   return { outputRoot, analyzers, ...selection, rows };
 }
@@ -143,11 +146,7 @@ function executeLoaded(planned: Planned, cli: MonorepoCli, runProject: RunProjec
     comparison,
     analyzers,
   };
-  const results = withRunWorkingTree(
-    { root: plan.root, outputRoot },
-    plan.projects.map(({ absolute }) => absolute),
-    () => runRowsWithSharedBase(rows, context, plan.repositoryRoot),
-  );
+  const results = runRowsWithSharedBase(rows, context, plan.repositoryRoot);
   if (results instanceof Promise) {
     return finishedLater(results, finish, cli);
   }

@@ -6,7 +6,7 @@ pub mod origins;
 mod paths;
 
 use crate::typescript::rules::effects::views::At;
-use crate::typescript::rules::program_index::nodes::{descendants, key_name, member_name};
+use crate::typescript::rules::program_index::nodes::{descendants_of, key_name, member_name};
 use crate::typescript::rules::record_scope::ownership::enclosing_function;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::kind as k;
@@ -128,11 +128,10 @@ fn writes_to(types: &mut Types, target: &At, name: &At) -> Filter {
         return UNKNOWN;
     };
     let mut parts = Vec::new();
-    for node in descendants(&owner) {
-        let assigns = node.is(k::BINARY_EXPRESSION)
-            && node
-                .child("operatorToken")
-                .is_some_and(|token| token.is(k::EQUALS_TOKEN));
+    for node in descendants_of(&owner, &[k::BINARY_EXPRESSION]) {
+        let assigns = node
+            .child("operatorToken")
+            .is_some_and(|token| token.is(k::EQUALS_TOKEN));
         if !assigns || node.table.end(node.index) > name.table.start(name.index) {
             continue;
         }

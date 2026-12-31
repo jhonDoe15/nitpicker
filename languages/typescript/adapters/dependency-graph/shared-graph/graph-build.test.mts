@@ -18,6 +18,7 @@ import { realDirectoryMaker } from '../../test-support/temporary-roots.mts';
 import { type CruiseReport, loadDependencyGraph } from '../project-dependency-graph.mts';
 import { builtGraphText } from './graph-build.mts';
 import { hostedRun } from '../graph-entry/graph-entry.mts';
+import { loadTree } from '../../../../../shared/project-files/repository-listing.mts';
 import { seededTree } from '../../../../../shared/project-files/seeded/seeded-trees.mts';
 
 const temporaryDirectory = realDirectoryMaker(afterAll);
@@ -97,6 +98,20 @@ const GRAPH_REQUEST = {
   patterns: ['lib', 'spec'],
   config: path.join(PACKAGE_ROOT, 'missing.config.mjs'),
 };
+
+describe('building a graph of a project without code that the policy config includes', () => {
+  it('fails as the compiler does', async () => {
+    const root = temporaryDirectory('nitpicker-graph-build-');
+    writeFileTree(root, {
+      'package.json': '{"name":"p"}\n',
+      'lib/a.css': 'a {}\n',
+      'spec/a.css': 'a {}\n',
+    });
+    vi.stubEnv('NITPICKER_POLICY', LIB_POLICY);
+
+    await expect(graphOf(root)).rejects.toThrow('error TS18003: No inputs were found');
+  });
+});
 
 describe('building a graph on the run hosts', () => {
   describe('with each policy of a package', () => {
@@ -195,7 +210,7 @@ describe('building a graph on the run hosts', () => {
     const sink = { write: (text: string) => written.push(text) };
 
     expect(await hostedRun([requestFile], { stdout: sink, stderr: sink })).toBe(1);
-    expect(seededTree(folder)).toBeUndefined();
+    expect(seededTree(folder, loadTree)).toBeUndefined();
   });
 
   it('passes on the failure of a graph child that cannot start', async () => {

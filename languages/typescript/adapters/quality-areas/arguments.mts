@@ -1,4 +1,4 @@
-import { QUALITY_AREA_RUNNERS } from './registry.mts';
+import { QUALITY_AREA_REPORTS, QUALITY_AREA_RUNNERS } from './registry.mts';
 import type { QualityAreaOptions } from './typed/area-types.mts';
 import { realpathSync, lstatSync } from 'node:fs';
 import path from 'node:path';
@@ -126,7 +126,7 @@ function optionalValue<Value, Fallback>(
 
 function supportedKind(values: ReadonlyMap<string, string>): string {
   const kind = requiredValue(values, '--kind');
-  if (!QUALITY_AREA_RUNNERS.has(kind)) {
+  if (!(QUALITY_AREA_RUNNERS.has(kind) || QUALITY_AREA_REPORTS.has(kind))) {
     throw new Error(`Unsupported quality area: ${kind}`);
   }
   return kind;

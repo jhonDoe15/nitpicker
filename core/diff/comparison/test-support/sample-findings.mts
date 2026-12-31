@@ -1,19 +1,29 @@
-import { normalizeArchitectureViolations } from '../../../../languages/typescript/adapters/static-checks-runner.mts';
 import {
-  normalizeCoupling,
-  normalizeStructure,
-  normalizeTestRuntime,
-} from '../../../../languages/typescript/adapters/quality-areas/reporting/repository.mts';
+  architectureFindings,
+  graphCheckFindings,
+} from '../../../../languages/typescript/adapters/test-support/graph-check-findings.mts';
+import { normalizeTestRuntime } from '../../../../languages/typescript/adapters/quality-areas/reporting/repository.mts';
 import { normalizeDeadCode } from '../../../../languages/typescript/adapters/quality-areas/reporting/dead-code.mts';
 import {
   normalizeCrap,
   normalizeMutation,
 } from '../../../../languages/typescript/adapters/quality-areas/reporting/tests.mts';
 import { normalizeDuplicates } from '../../../../languages/typescript/preset/duplicates/normalize.mts';
-import { toEntryPointDiffFindings } from '../../../../languages/typescript/adapters/entry-points.mts';
+import { evaluateStructure } from '../../../../shared/rules/structure.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 
 const MODULE_A = 'src/main/a.ts';
+const INTERNAL = { resolved: 'src/main/beta/internal.ts', dependencyTypes: ['local'] };
+const BYPASSED_INDEX = {
+  modules: [
+    { source: 'src/main/alpha/consumer.ts', dependencies: [INTERNAL] },
+    {
+      source: 'src/main/beta/index.ts',
+      dependencies: [{ ...INTERNAL, dependencyTypes: ['local', 'export'] }],
+    },
+    { source: INTERNAL.resolved, dependencies: [] },
+  ],
+};
 
 function crapEntry(crap?: number) {
   return {
@@ -31,14 +41,7 @@ function crapEntry(crap?: number) {
 
 export function sampleFindings(): Finding[] {
   return [
-    ...normalizeCoupling(
-      {
-        summary: { modules: 2 },
-        modules: [{ source: MODULE_A, fanIn: 1, fanOut: 2 }],
-        stabilityDirection: [{ source: 'stable', target: 'volatile', delta: 0.5 }],
-      },
-      'coupling',
-    ),
+    ...graphCheckFindings(BYPASSED_INDEX, 'coupling'),
     ...normalizeTestRuntime(
       {
         summary: { discoveredTests: 1, categories: { 'no-production-runtime': 1 } },
@@ -46,12 +49,12 @@ export function sampleFindings(): Finding[] {
       },
       'test-runtime',
     ),
-    ...normalizeStructure(
+    ...evaluateStructure(
       {
         functions: [
           {
-            source: 'src/main/value.ts',
-            function: 'value',
+            file: 'src/main/value.ts',
+            name: 'value',
             sourceHash: 'f',
             start: 1,
             end: 51,
@@ -103,36 +106,24 @@ export function sampleFindings(): Finding[] {
       },
       'mutation',
     ),
-    ...normalizeArchitectureViolations(
-      {
-        summary: {
-          violations: [
-            {
-              type: 'cycle',
-              from: MODULE_A,
-              to: 'src/main/b.ts',
-              rule: { name: 'no-production-cycles', severity: 'error' },
-              cycle: [{ name: MODULE_A }, { name: 'src/main/b.ts' }],
-            },
-            {
-              from: MODULE_A,
-              to: 'src/main/c.ts',
-              rule: { name: 'no-orphans', severity: 'warn' },
-            },
-          ],
-        },
+    ...architectureFindings({
+      summary: {
+        violations: [
+          {
+            type: 'cycle',
+            from: MODULE_A,
+            to: 'src/main/b.ts',
+            rule: { name: 'no-production-cycles', severity: 'error' },
+            cycle: [{ name: MODULE_A }, { name: 'src/main/b.ts' }],
+          },
+          {
+            from: MODULE_A,
+            to: 'src/main/c.ts',
+            rule: { name: 'no-orphans', severity: 'warn' },
+          },
+        ],
       },
-      'dependency-architecture',
-    ),
-    ...toEntryPointDiffFindings({
-      publicAlternativeBypasses: [
-        {
-          source: 'src/main/alpha/consumer.ts',
-          target: 'src/main/beta/internal.ts',
-          publicEntryPoint: 'src/main/beta/index.ts',
-          dependencyKind: 'runtime',
-        },
-      ],
     }),
+    ...graphCheckFindings(BYPASSED_INDEX, 'entry-points'),
   ];
 }

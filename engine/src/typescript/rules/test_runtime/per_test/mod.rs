@@ -42,7 +42,7 @@ pub fn per_test_reports<'v>(
     mut check: impl FnMut(Node<'v>) -> bool,
 ) -> Vec<Node<'v>> {
     let mut reported: Vec<Node> = Vec::new();
-    for registration in view.nodes().filter(|node| node.is("CallExpression")) {
+    for registration in view.of_kind("CallExpression") {
         let Some(callback) = per_test_callback(registration) else {
             continue;
         };

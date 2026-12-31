@@ -18,7 +18,6 @@ export type QualityCheck = {
   readonly dependencies?: readonly string[];
   readonly concurrencyWeight?: number;
   readonly concurrencyGroup?: string;
-  readonly executionPriority?: number;
   readonly reportedTools?: readonly string[];
   readonly adapterArguments?: readonly string[];
   readonly publishesModuleImports?: true;

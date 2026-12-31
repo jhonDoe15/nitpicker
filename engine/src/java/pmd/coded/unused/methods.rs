@@ -65,14 +65,14 @@ fn used_by_annotations(ctx: &Ctx) -> HashSet<String> {
     names
 }
 
-struct Candidate {
+pub struct Candidate {
     method: u32,
     owner: String,
     name: String,
     parameters: Vec<Option<Type>>,
 }
 
-fn candidate(ctx: &Ctx, method: u32) -> Candidate {
+pub fn candidate(ctx: &Ctx, method: u32) -> Candidate {
     let owner = ctx
         .enclosing_type(method)
         .and_then(|owner| ctx.class_name(owner))
@@ -96,16 +96,29 @@ fn candidate(ctx: &Ctx, method: u32) -> Candidate {
     }
 }
 
-fn names(candidate: &Candidate, declaring: &str, method: &Method) -> bool {
-    let owner_fits = candidate.owner == declaring || candidate.owner.replace('$', ".") == declaring.replace('$', ".");
-    owner_fits
-        && candidate.name == method.name
-        && candidate.parameters.len() == method.parameters.len()
-        && candidate
-            .parameters
-            .iter()
-            .zip(&method.parameters)
-            .all(|(own, called)| own.as_ref().is_none_or(|own| own == called))
+impl Candidate {
+    /// Whether this is the method that a call resolves to.
+    pub fn is(&self, declaring: &str, method: &Method) -> bool {
+        let owner_fits = self.owner == declaring || self.owner.replace('$', ".") == declaring.replace('$', ".");
+        owner_fits
+            && self.name == method.name
+            && self.parameters.len() == method.parameters.len()
+            && self
+                .parameters
+                .iter()
+                .zip(&method.parameters)
+                .all(|(own, called)| own.as_ref().is_none_or(|own| own == called))
+    }
+}
+
+/// The class and method a `MethodCall` calls, also where only PMD's looser resolution finds one.
+pub fn called(ctx: &Ctx, call: u32) -> Option<(String, Method)> {
+    if let Some((call, _)) = ctx.resolved(call) {
+        return Some((call.declaring, call.method));
+    }
+    let source = ctx.tree.nodes[call as usize].source?;
+    let call = ctx.machine.resolver.resolve_call_as_pmd(source)?;
+    Some((call.declaring, call.method))
 }
 
 fn reference_target(ctx: &Ctx, reference: u32) -> Option<(String, Method)> {
@@ -172,15 +185,7 @@ pub fn unused_private_method(ctx: &Ctx, out: &mut Vec<Hit>) {
     usages.sort_unstable();
     for usage in usages {
         let target = if ctx.is(usage, "MethodCall") {
-            ctx.resolved(usage)
-                .map(|(call, _)| (call.declaring, call.method))
-                .or_else(|| {
-                    let source = ctx.tree.nodes[usage as usize].source?;
-                    ctx.machine
-                        .resolver
-                        .resolve_call_as_pmd(source)
-                        .map(|call| (call.declaring, call.method))
-                })
+            called(ctx, usage)
         } else {
             reference_target(ctx, usage)
         };
@@ -196,7 +201,7 @@ pub fn unused_private_method(ctx: &Ctx, out: &mut Vec<Hit>) {
             continue;
         };
         let inside = ctx.ancestors(usage).find(|at| ctx.is(*at, "MethodDeclaration"));
-        candidates.retain(|candidate| !names(candidate, &declaring, &method) || inside == Some(candidate.method));
+        candidates.retain(|candidate| !candidate.is(&declaring, &method) || inside == Some(candidate.method));
     }
     for candidate in candidates {
         out.push(hit_with(candidate.method, &[&signature(ctx, candidate.method)]));

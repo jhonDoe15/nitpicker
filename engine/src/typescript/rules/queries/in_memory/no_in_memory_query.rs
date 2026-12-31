@@ -35,7 +35,7 @@ pub fn check(context: &mut Context) {
     let module = ModuleScope::of(view, scopes, context.file.text);
     let scope = QueryScope::of(&module);
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("AwaitExpression")) {
+    for node in view.of_kind("AwaitExpression") {
         let Some(query) = node
             .node("argument")
             .map(unwrapped)

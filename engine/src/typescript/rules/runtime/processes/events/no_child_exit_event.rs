@@ -20,7 +20,7 @@ pub fn check(context: &mut Context) {
     let program = view.program();
     let bindings = subprocess_bindings(program);
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(heard) = listener(call).filter(|heard| heard.event == "exit") else {
             continue;
         };

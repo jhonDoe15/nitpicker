@@ -1,6 +1,6 @@
 import { numberOr } from '../../values/readers.mts';
 import { isRacy, stampedDigest, timeOf } from '../folders/entry-digests.mts';
-import type { TreeListing } from '../project-files-types.mts';
+import type { ReadFolders, TreeListing } from '../project-files-types.mts';
 import { absoluteIn, type StampedListing, stampedPlaces } from '../stored/stored-listings.mts';
 import type { KeptStamps } from './observed-times.mts';
 
@@ -10,6 +10,7 @@ type Listed = {
   readonly folders: readonly string[];
   readonly rootFolders: string[];
   readonly kept?: KeptStamps;
+  readonly read?: Pick<ReadFolders, 'get'>;
 };
 
 function valuesByKey<Value>(
@@ -23,7 +24,7 @@ const NOTHING_KEPT: KeptStamps = { folders: [], digests: [], paths: [], times: [
 
 /** Stamps a listing, taking over the times and digests of `kept` for the paths it still has. */
 export function stamped(top: string, listed: Listed): StampedListing {
-  const { tree, startedAt, rootFolders, kept = NOTHING_KEPT } = listed;
+  const { tree, startedAt, rootFolders, kept = NOTHING_KEPT, read } = listed;
   const folders = [...new Set(listed.folders)];
   const { paths, places } = stampedPlaces(top, tree, folders);
   const knownTimes = valuesByKey(kept.paths, kept.times);
@@ -32,7 +33,12 @@ export function stamped(top: string, listed: Listed): StampedListing {
   function newDigest(folder: string, index: number): string {
     const time = numberOr(times[index], -1);
     const isSettled = !isRacy(time, startedAt);
-    return stampedDigest({ folder: absoluteIn(top, folder), time, isSettled });
+    return stampedDigest({
+      folder: absoluteIn(top, folder),
+      time,
+      isSettled,
+      entries: read?.get(folder),
+    });
   }
   const digests = folders.map(
     (folder, index) => knownDigests.get(folder) ?? newDigest(folder, index),

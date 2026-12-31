@@ -1,10 +1,10 @@
-import { chmodSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { chmodSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../shared/engine/engine-binary.mts';
 import { engineEnvironment } from '../../../shared/engine/engine-environment.config.mts';
 import { temporaryRepositories } from '../../test-support/temporary-repositories.mts';
-import { main, recordEngine, recordingCalls } from './engine-recording.mts';
+import { main, recordEngine, recordOwnCheck, recordingCalls } from './engine-recording.mts';
 
 const repository = temporaryRepositories('nitpicker-engine-recording-');
 const realEngine = findEngine(engineEnvironment());
@@ -15,12 +15,23 @@ const { appendFileSync } = require('node:fs');
 appendFileSync('calls.txt', process.argv[2] + ' ' + process.env.LLVM_PROFILE_FILE + '\\n');
 `;
 
+function ownCheck(toolErrors: string, status = 0): string {
+  return `import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+const { NITPICKER_ENGINE: engine, LLVM_PROFILE_FILE: place } = process.env;
+appendFileSync('check.json', JSON.stringify({ args: process.argv.slice(2), engine, place }));
+const report = process.argv.at(-1) ?? '';
+mkdirSync(report, { recursive: true });
+writeFileSync(report + '/tool-errors.json', ${JSON.stringify(toolErrors)});
+process.exitCode = ${String(status)};
+`;
+}
+
 const sources = {
   'engine/tests/fixtures/a/A.java': 'class A {}\n',
   'engine/tests/fixtures/web/in-a-fixture.ts': 'export {};\n',
   'engine/tests/rules/all.json': '[]\n',
   'engine/src/main.rs': 'fn main() {}\n',
-  'core/cli.mts': 'export {};\n',
+  'core/cli.mts': ownCheck('[]\n'),
 };
 
 function listing(files: readonly string[] = Object.keys(sources)) {
@@ -62,8 +73,8 @@ describe('recordingCalls', () => {
       `${java} --rules _XPath --xpath-rules engine/tests/rules/all.json`,
       `${java} --rules _SpotBugs`,
       `${java} --rules _JavacLint`,
-      `${java} --rules Checkstyle`,
-      'java-reuse --files java-from-root.txt',
+      `${java} --rules Checkstyle,CheckstyleLayout4`,
+      'java-reuse-rules --in java-reuse-request.txt --out java-reuse-answer.jsonl',
       'context --language java --project engine/tests/fixtures --files java-from-folder.txt',
       'call-sites --language java --project engine/tests/fixtures --files java-from-folder.txt',
       'typescript-lint --files typescript-from-root.txt',
@@ -88,6 +99,10 @@ describe('recordingCalls', () => {
     expect(Object.fromEntries(written)).toEqual({
       'java-from-folder.txt': ['a/A.java'],
       'java-from-root.txt': ['engine/tests/fixtures/a/A.java'],
+      'java-reuse-request.txt': [
+        '{"exceptions":[],"packages":[{"root":""}]}',
+        '{"path":"engine/tests/fixtures/a/A.java","display":"engine/tests/fixtures/a/A.java","module":""}',
+      ],
       'rust-from-folder.txt': ['main.rs'],
       'rust-from-root.txt': ['engine/src/main.rs'],
       'typescript-from-folder.txt': ['core/cli.mts'],
@@ -140,6 +155,54 @@ describe('recordEngine', () => {
   });
 });
 
+describe('recordOwnCheck', () => {
+  function check(cli: string) {
+    const recording = { ...recordingWith('/engine'), root: repository({ 'core/cli.mts': cli }) };
+    return {
+      recording,
+      run: () => {
+        recordOwnCheck(recording);
+      },
+    };
+  }
+
+  it.each([0, 1])('runs the whole check on the engine and accepts exit %i', (status) => {
+    const { recording, run } = check(ownCheck('[]\n', status));
+
+    run();
+
+    expect(JSON.parse(readFileSync(path.join(recording.root, 'check.json'), 'utf8'))).toEqual({
+      args: [
+        ...['--all', '--quick', '--no-cache'],
+        ...['--output', path.join(recording.recordings, 'own-check')],
+      ],
+      engine: '/engine',
+      place: path.join(recording.recordings, '%m.profraw'),
+    });
+  });
+
+  it.each([
+    [
+      'a tool error next to findings',
+      ownCheck('[{"message":"boom"}]\n', 1),
+      '1: [{"message":"boom"}]',
+    ],
+    ['a tool error', ownCheck('[{"message":"boom"}]\n', 2), '2: [{"message":"boom"}]'],
+    ['another exit status', ownCheck('[]\n', 3), '3: []'],
+    ['no report', 'process.exitCode = 1;\n', '1: no report'],
+  ])('stops at %s', (_problem, cli, said) => {
+    expect(check(cli).run).toThrow(`the own check exited with ${said}`);
+  });
+
+  it('does not take an older report for its own', () => {
+    const { recording, run } = check(ownCheck('[]\n'));
+    run();
+    writeFileSync(path.join(recording.root, 'core/cli.mts'), 'process.exitCode = 1;\n');
+
+    expect(run).toThrow('the own check exited with 1: no report');
+  });
+});
+
 describe('main', () => {
   function run(...args: readonly string[]) {
     const root = repository(sources);
@@ -157,7 +220,7 @@ describe('main', () => {
   it('records into the folder it is given', () => {
     expect(run(engineWith(), 'recordings')).toEqual({
       code: 0,
-      out: ['Recorded 20 calls of the engine\n'],
+      out: ['Recorded 20 calls of the engine and the check of this repository\n'],
       err: [],
       made: true,
     });

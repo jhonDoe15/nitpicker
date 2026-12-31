@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineRun } from '../../engine/engine-run.mts';
 import { withEngineNotices } from '../../engine/notices/notice-scope.mts';
-import { engineRuleFindings } from './engine-rule-findings.mts';
+import { projectCheckFindings, rulesCheck } from './engine-rule-findings.mts';
 
 const STEP = { step: 'helpers', tool: 'structure', label: 'the check', unchecked: 'nothing' };
 
@@ -31,14 +31,14 @@ async function notices(ended: EngineRun): Promise<unknown> {
     analyzerName: 'structure',
     exceptions: [],
   };
-  const check = {
+  const check = rulesCheck(request, {
     ids: [],
     failing: [],
     subjectOf: () => '',
     runs: [{ step: STEP, command: ['helpers'], files: ['a.ts'] }],
-  };
+  });
   const { failures, runNotes } = await withEngineNotices(async () =>
-    engineRuleFindings(request, check, { run: () => ended }),
+    projectCheckFindings(request.environment, [check], { run: () => ended }),
   );
   return { failures, runNotes };
 }

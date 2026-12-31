@@ -11,8 +11,8 @@ use super::uses::entry_of_node_or_type;
 use super::{At, Cx, Found};
 use crate::typescript::types::tables::kind as K;
 use crate::typescript::types::tables::symbol_flags;
+use rustc_hash::FxHashSet as HashSet;
 use serde_json::{Value, json};
-use std::collections::HashSet;
 
 struct Arm {
     subject: u32,
@@ -140,7 +140,7 @@ fn subject_key(t: T, subject: u32) -> String {
 }
 
 fn unique(constants: impl Iterator<Item = String>) -> Vec<String> {
-    let mut seen = HashSet::new();
+    let mut seen = HashSet::default();
     constants.filter(|constant| seen.insert(constant.clone())).collect()
 }
 
@@ -397,7 +397,7 @@ fn switch_decision(cx: &mut Cx, scope: &Scope, node: u32) -> Found<Option<Value>
 
 pub fn decision_facts(cx: &mut Cx, scope: &Scope) -> Found<Vec<Value>> {
     let table = cx.table(scope.file);
-    let mut consumed = HashSet::new();
+    let mut consumed = HashSet::default();
     let mut decisions = Vec::new();
     for node in &scope.nodes {
         let kind = table.kind(*node);

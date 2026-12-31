@@ -65,6 +65,16 @@ export function removeDependencyLinks(linkedDependencies: readonly DependencyLin
   }
 }
 
+/** Where each policy file of a lint is put, in the order of the files. */
+export function policyTargets({
+  policyFiles,
+  projectRoot,
+}: Pick<PolicyInstall, 'policyFiles' | 'projectRoot'>): string[] {
+  return policyFiles.map((relativePath, index) =>
+    path.join(projectRoot, `.nitpicker-diff-policy-${String(index)}${path.extname(relativePath)}`),
+  );
+}
+
 export function installPolicyFiles({
   policyFiles,
   policyRoot,
@@ -72,6 +82,7 @@ export function installPolicyFiles({
 }: PolicyInstall): LinkedPolicyFile[] {
   const installedFiles: LinkedPolicyFile[] = [];
   const layout = readLayout();
+  const targets = policyTargets({ policyFiles, projectRoot });
   try {
     for (const [index, relativePath] of policyFiles.entries()) {
       const sourcePath = validatedContainedFile(
@@ -79,12 +90,11 @@ export function installPolicyFiles({
         relativePath,
         '--policy-file',
       ).canonicalPath;
-      const extension = path.extname(relativePath);
       const transform = layoutTransformFor(relativePath, layout);
       installedFiles.push(
         linkPolicyFile(
           sourcePath,
-          path.join(projectRoot, `.nitpicker-diff-policy-${String(index)}${extension}`),
+          String(targets[index]),
           transform === undefined ? undefined : forOlderCompilers(transform),
         ),
       );

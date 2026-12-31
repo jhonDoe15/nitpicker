@@ -7,6 +7,7 @@ use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Expression, TemplateLiteral};
 use std::path::Path;
 
+const REQUIRE: &str = "require";
 const FIND_MANIFEST: &str = "findPackageJSON";
 const INSTALLED: &str = "node_modules";
 const LOADING_CALLBACKS: [&str; 3] = ["map", "forEach", "flatMap"];
@@ -16,13 +17,24 @@ pub fn may_load(text: &str) -> bool {
         "import(",
         "import (",
         "import.meta.resolve",
-        "require",
         CREATE_REQUIRE,
         FIND_MANIFEST,
         INSTALLED,
     ]
     .iter()
     .any(|word| text.contains(word))
+        || names_require(text)
+}
+
+/// Whether the text has `require` as a whole name, not as a part of `required`.
+fn names_require(text: &str) -> bool {
+    let is_part = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$');
+    let bytes = text.as_bytes();
+    text.match_indices(REQUIRE).any(|(at, _)| {
+        let before = at.checked_sub(1).map(|before| bytes[before]);
+        let after = bytes.get(at + REQUIRE.len()).copied();
+        !before.is_some_and(is_part) && !after.is_some_and(is_part)
+    })
 }
 
 fn first<'b>(call: &'b CallExpression<'b>) -> Option<&'b Expression<'b>> {

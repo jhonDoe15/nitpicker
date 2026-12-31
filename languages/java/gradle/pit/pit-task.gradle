@@ -12,10 +12,10 @@ project.ext.nitpickerPitConfigurations = { pinned ->
         nitpickerPitJunit5("org.pitest:pitest-junit5-plugin:${pinned.pitestJunit5}") {
             // The JUnit Platform comes from the project (see nitpickerPit): a copy pinned
             // here would clash with the project's Jupiter version.
-            exclude group: 'org.junit.platform'
-            exclude group: 'org.junit.jupiter'
-            exclude group: 'org.opentest4j'
-            exclude group: 'org.apiguardian'
+            exclude(group: 'org.junit.platform')
+            exclude(group: 'org.junit.jupiter')
+            exclude(group: 'org.opentest4j')
+            exclude(group: 'org.apiguardian')
         }
         // PIT refuses a TestNG project without its TestNG plugin; TestNG itself comes from the project.
         nitpickerPitTestng "org.pitest:pitest-testng-plugin:${pinned.pitestTestng}"
@@ -42,9 +42,7 @@ project.ext.nitpickerPitThreads = { List<String> jvmArgs ->
     Math.max(2, threads)
 }
 
-project.ext.nitpickerSkippedByBuild = { Task task ->
-    !task.enabled || (task.state.skipped && task.state.skipMessage == 'SKIPPED')
-}
+project.ext.nitpickerSkippedByBuild = context.skippedByBuild
 
 project.ext.nitpickerPitTestClasses = { Test source, Object excluded ->
     source.testClassesDirs.files.findAll { it.exists() }.collectMany { dir ->

@@ -8,7 +8,7 @@ import { engineBuildEnvironment, engineKey } from './inputs.mts';
 const project = useTempProjects('engine-inputs-');
 const COMPILER = 'rustc test';
 const files = {
-  '.github/actions/engine/action.yml':
+  '.github/actions/engine/key/action.yml':
     "runs:\n  steps:\n    - env:\n        SOURCES: hashFiles('engine/src/**', 'shared/library-behaviours/**/*.json')\n",
   'engine/src/main.rs': 'engine',
   'shared/library-behaviours/example.json': '{}',
@@ -95,10 +95,10 @@ describe('local engine cache inputs', () => {
   });
 
   it('refuses missing or empty CI input definitions', () => {
-    const root = project({ '.github/actions/engine/action.yml': 'runs: {}' });
+    const root = project({ '.github/actions/engine/key/action.yml': 'runs: {}' });
     expect(() => engineInputPatterns(root)).toThrow('must be text');
     writeFileSync(
-      path.join(root, '.github/actions/engine/action.yml'),
+      path.join(root, '.github/actions/engine/key/action.yml'),
       'runs:\n  steps:\n    - env:\n        SOURCES: hashFiles()\n',
     );
     expect(() => engineInputPatterns(root)).toThrow('empty');

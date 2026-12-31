@@ -1,0 +1,23 @@
+ 
+ 
+ 
+  
+
+
+
+@_ () export class _ <_ > extends _  implements _ ._  {
+   
+  
+  _  = () => this._ (0 );
+  accessor _  = _ ();
+  constructor(private _ : number) { super(_ ); }
+  get _ (): number { return this._ !._ ; }
+  [_ : string]: unknown;
+}
+declare _  {  }
+_ : for (const { _ , _ : _  = 0 , ..._  } of 0 ) { if (/_/ ._ (`${_ }${_ }` )) continue _ ; }
+function _ (_ : _ , _ : typeof _ ._ , _ : import("" )._ ): asserts _  is _  { new._ ; import._ ._ ; }
+0  = 0 ; ({ _ : _ , _  } = _ ); [, _ ] = _ ;
+const _  = <const _ ,>(_ : `${_ }` , _ : ""  | -0 ) => ({ _ , _ : _  } as _ ) satisfies object;
+const _  = [0 , ..._ ]; const _  = _ "" ;
+ export = _ ;

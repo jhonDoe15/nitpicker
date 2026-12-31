@@ -1,5 +1,6 @@
 import { detectConventions } from '../../../shared/conventions/detect.mts';
 import { isJavascriptPolicy, prettierPatterns, resolveLayout } from './convention-views.mts';
+import { memoized } from '../../../shared/values/caching/memoized.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { objectOf, textsOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
@@ -20,16 +21,19 @@ export function layoutFilter(config: NitpickerConfig, headPolicy: HeadPolicy): A
   });
   const formatted = prettierPatterns(layout).map(globMatcher);
   const scopes: Readonly<Record<string, (file: string) => boolean>> = {
-    layout: (file: string) => layout.isSourceFile(file) || layout.isTestFile(file),
-    source: (file: string) => layout.isSourceFile(file),
-    'test-code': (file: string) => layout.isTestFile(file) || TEST_SUPPORT_PATH.test(file),
-    'formatted-data': (file: string) =>
-      formatted.some((pattern) => pattern.test(file)) &&
-      !layout.isGeneratedPath(file) &&
-      !layout.isFixturePath(file),
+    layout: memoized((file) => layout.isSourceFile(file) || layout.isTestFile(file)),
+    source: memoized((file) => layout.isSourceFile(file)),
+    'test-code': memoized((file) => layout.isTestFile(file) || TEST_SUPPORT_PATH.test(file)),
+    'formatted-data': memoized(
+      (file) =>
+        formatted.some((pattern) => pattern.test(file)) &&
+        !layout.isGeneratedPath(file) &&
+        !layout.isFixturePath(file),
+    ),
   };
+  const isExcluded = memoized((file: string) => layout.isExcluded(file));
   return function accepts({ scope }: ConventionDefinition, file: string): boolean {
-    return scope === undefined || (scopes[scope]?.(file) === true && !layout.isExcluded(file));
+    return scope === undefined || (scopes[scope]?.(file) === true && !isExcluded(file));
   };
 }
 

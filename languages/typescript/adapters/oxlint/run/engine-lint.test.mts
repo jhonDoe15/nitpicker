@@ -14,7 +14,7 @@ import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { createProject } from '../test-support/oxlint-project.mts';
 import { removedAfterAll, writeStubEngine } from '../test-support/engine-stub.mts';
 import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../../shared/processes/run-folder/run-folder.mts';
-import { withEngineLint } from './engine-pass.mts';
+import { type EngineLint, withEngineLint } from './engine-pass.mts';
 import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { type TypedCoverage, withTypedCoverage } from '../plan/typed-groups.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
@@ -65,9 +65,16 @@ function enginePass(projectConfigPath: string | undefined) {
   };
 }
 
+function answeredLint<Result>(
+  pass: Parameters<typeof withEngineLint>[0],
+  read: (engine: EngineLint) => Promise<Result>,
+): Promise<Result> {
+  return withEngineLint(pass, async ({ answer }) => read(await answer));
+}
+
 describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
   it('runs typed plugin rules on the engine with the project types and replays the findings', async () => {
-    const { coverage, replay, replayFile } = await withEngineLint(
+    const { coverage, replay, replayFile } = await answeredLint(
       enginePass(path.join(root, 'tsconfig.json')),
       ({ environment, coverage }) => {
         const replayFile = String(environment[ENGINE_FINDINGS_FILE]);
@@ -79,14 +86,16 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
       'typescript-lint',
       '--files',
       path.join(path.dirname(replayFile), 'files.tsv'),
+      '--settings',
+      path.join(path.dirname(replayFile), 'settings.txt'),
       '--rules',
       `no-silent-catch,${TYPED_RULE}`,
+      '--out',
+      path.join(path.dirname(replayFile), 'findings.json'),
       '--compiler',
       nativeCompilerPath({ compiler: 'tsrs' }),
       '--project',
       path.join(root, 'tsconfig.json'),
-      '--out',
-      path.join(path.dirname(replayFile), 'findings.json'),
     ]);
     expect(coverage).toEqual({
       rules: new Set([TYPED_RULE]),
@@ -118,14 +127,14 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     ['off', []],
   ])('names the run shared typed server %s to the typed rules', async (address, expected) => {
     const pass = enginePass(path.join(root, 'tsconfig.json'));
-    await withEngineLint(
+    await answeredLint(
       { ...pass, environment: { ...pass.environment, NITPICKER_TYPED_SERVER: address } },
       () => Promise.resolve(undefined),
     );
 
     const engineArguments = readFileSync(argumentsFile, 'utf8').trim().split(' ');
     const project = engineArguments.indexOf('--project');
-    expect(engineArguments.slice(project + 2, -2)).toEqual(expected);
+    expect(engineArguments.slice(project + 2)).toEqual(expected);
   });
 
   it('keeps its files in the folder the run removes', async () => {
@@ -133,7 +142,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     vi.stubEnv(SHARED_BUILD_DIRECTORY_ENVIRONMENT, run);
     try {
       const pass = enginePass(path.join(root, 'tsconfig.json'));
-      const replayFile = await withEngineLint(pass, ({ environment }) =>
+      const replayFile = await answeredLint(pass, ({ environment }) =>
         Promise.resolve(String(environment[ENGINE_FINDINGS_FILE])),
       );
       expect(path.dirname(path.dirname(replayFile))).toBe(run);
@@ -144,7 +153,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
 
   it('gives the typed rules queued behind the run shared typed server more time than the pass allows', async () => {
     const pass = enginePass(path.join(root, 'tsconfig.json'));
-    const { coverage } = await withEngineLint(
+    const { coverage } = await answeredLint(
       {
         ...pass,
         timeoutMs: 1,
@@ -171,7 +180,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
       listFile: path.join(legacy, 'stub-files.tsv'),
     });
     const config = path.join(legacy, 'tsconfig.json');
-    const { coverage } = await withEngineLint(
+    const { coverage } = await answeredLint(
       {
         ...enginePass(config),
         projectRoot: legacy,
@@ -197,7 +206,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     const pass = { ...enginePass(path.join(root, 'tsconfig.json')), environment };
 
     const { value: replay, failures } = await withEngineNotices(() =>
-      withEngineLint(pass, ({ environment: replayed, coverage }) =>
+      answeredLint(pass, ({ environment: replayed, coverage }) =>
         Promise.resolve({
           coverage,
           replay: readFileSync(String(replayed[ENGINE_FINDINGS_FILE]), 'utf8'),
@@ -230,7 +239,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
       runNotes,
       failures,
     } = await withEngineNotices(() =>
-      withEngineLint({ ...pass, environment }, (engine) => Promise.resolve(engine.coverage)),
+      answeredLint({ ...pass, environment }, (engine) => Promise.resolve(engine.coverage)),
     );
 
     expect([coverage.rules, failures]).toEqual([new Set([TYPED_RULE]), []]);
@@ -244,7 +253,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     };
 
     const { value: coverage, runNotes } = await withEngineNotices(() =>
-      withEngineLint(pass, (engine) => Promise.resolve(engine.coverage)),
+      answeredLint(pass, (engine) => Promise.resolve(engine.coverage)),
     );
 
     const engineArguments = readFileSync(argumentsFile, 'utf8').trim().split(' ');
@@ -254,9 +263,8 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
   });
 
   it('keeps typed plugin rules off the engine when the project has no types to give', async () => {
-    const { coverage } = await withEngineLint(
-      enginePass(path.join(root, 'missing.json')),
-      (engine) => Promise.resolve(engine),
+    const { coverage } = await answeredLint(enginePass(path.join(root, 'missing.json')), (engine) =>
+      Promise.resolve(engine),
     );
     const engineArguments = readFileSync(argumentsFile, 'utf8').trim().split(' ');
 
@@ -271,7 +279,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     const policy = path.join(root, 'compiler-policy.json');
     writeFileSync(policy, JSON.stringify({ tools: { typescript: { compiler: 'tsrs' } } }));
     const { failures } = await withEngineNotices(() =>
-      withEngineLint(
+      answeredLint(
         {
           ...pass,
           plan: { ...typedPlan, groups, typedPluginRules: [OWN_TYPED_RULE] },
@@ -295,7 +303,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
   it('asks the engine for our own typed rules also without types, and never hands them to ESLint', async () => {
     const groups = [{ files: ['src/a.ts'], rules: { [OWN_TYPED_RULE]: 'error' } }];
     const plan: OxlintPlan = { ...typedPlan, groups, typedPluginRules: [OWN_TYPED_RULE] };
-    const { coverage } = await withEngineLint(
+    const { coverage } = await answeredLint(
       { ...enginePass(path.join(root, 'missing.json')), plan },
       (engine) => Promise.resolve(engine),
     );
@@ -315,6 +323,8 @@ describe.skipIf(process.platform === 'win32')('testing-library rules on the engi
     'typescript-lint',
     '--files',
     'files.tsv',
+    '--settings',
+    'settings.txt',
     '--rules',
     RULE,
     '--testing-library-scope',
@@ -324,7 +334,7 @@ describe.skipIf(process.platform === 'win32')('testing-library rules on the engi
   const run = async (group: Partial<PlanGroup>) => {
     rmSync(argumentsFile, { force: true });
     rmSync(listFile, { force: true });
-    await withEngineLint(
+    await answeredLint(
       {
         ...enginePass(undefined),
         plan: {

@@ -1,6 +1,5 @@
-import path from 'node:path';
 import { GitCommandError, runGit } from '../diff/git/repository/command.mts';
-import { commitTreeOverHead } from '../diff/git/repository/git.mts';
+import { commitTreeOverHead, indexTree } from '../diff/git/repository/git.mts';
 import type { CaptureHead } from '../diff/comparison/snapshots/run-types.mts';
 import { stagedConfigDrift, stagedConfigNotice } from './config-drift.mts';
 
@@ -43,20 +42,13 @@ export function stagedCapture(
 
 function indexCapture(indexFile: string | undefined): CaptureHead {
   return function captureIndex(repositoryRoot, headSha): unknown {
-    const environment =
-      indexFile === undefined
-        ? undefined
-        : { GIT_INDEX_FILE: path.resolve(repositoryRoot, indexFile) };
-    return commitTreeOverHead(repositoryRoot, writeIndexTree(repositoryRoot, environment), headSha);
+    return commitTreeOverHead(repositoryRoot, stagedTree(repositoryRoot, indexFile), headSha);
   };
 }
 
-function writeIndexTree(
-  repositoryRoot: string,
-  environment: Readonly<Record<string, string>> | undefined,
-): string {
+function stagedTree(repositoryRoot: string, indexFile: string | undefined): string {
   try {
-    return runGit(repositoryRoot, ['write-tree'], { environment }).trim();
+    return indexTree(repositoryRoot, indexFile);
   } catch (error) {
     if (error instanceof GitCommandError) {
       throw new Error(

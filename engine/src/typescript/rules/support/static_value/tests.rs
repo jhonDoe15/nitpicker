@@ -99,6 +99,41 @@ fn allowed_calls_give_what_javascript_gives() {
 }
 
 #[test]
+fn expressions_and_sets_are_built_as_javascript_builds_them() {
+    assert_eq!(
+        value_of("const value = `^${new RegExp('a/[/]', 'mg').source}$`;"),
+        text(r"^a\/[/]$")
+    );
+    assert_eq!(
+        value_of("const value = String(RegExp('a', 'yg')) + new RegExp('');"),
+        text("/a/gy/(?:)/")
+    );
+    assert_eq!(
+        value_of("const value = String(new RegExp(/a/g)) + new RegExp(/a/g, 'i');"),
+        text("/a/g/a/i")
+    );
+    assert_eq!(value_of("const value = new RegExp('a', 'gg');"), None);
+    assert_eq!(
+        value_of("const A = /a/g; A.lastIndex = 1; const value = A.source;"),
+        None
+    );
+    assert_eq!(
+        value_of("const S = new Set(['b', 'a', 'b']); const value = [...S].join('|') + S.size;"),
+        text("b|a2")
+    );
+    let map = "const M = new Map([['a', 1], ['b', 2], ['a', 3]]);";
+    assert_eq!(
+        value_of(&format!("{map} const value = [...M.keys()].join('|') + M.size;")),
+        text("a|b2")
+    );
+    assert_eq!(
+        value_of(&format!("{map} const value = [...M].join('|') + [...M.values()];")),
+        text("a,3|b,23,2")
+    );
+    assert_eq!(value_of("const value = new Map(['a']);"), None);
+}
+
+#[test]
 fn values_eslint_utils_finds_and_the_engine_does_not_are_marked() {
     let unsure = |text: &str| {
         super::calls::take_unsure();
@@ -108,7 +143,13 @@ fn values_eslint_utils_finds_and_the_engine_does_not_are_marked() {
     assert_eq!(unsure("const value = Math.max(1, 2);"), (None, true));
     assert_eq!(unsure("const value = Math.random();"), (None, false));
     assert_eq!(unsure("const value = 'a'.normalize();"), (None, true));
-    assert_eq!(unsure("const value = new RegExp('a');"), (None, true));
+    assert_eq!(unsure("const value = new Date(0);"), (None, true));
+    assert_eq!(unsure("const value = new Set([{}]);"), (None, true));
+    assert_eq!(unsure("const value = new RegExp('(?i:a)');"), (None, true));
+    assert_eq!(
+        unsure("const p = f(); const value = new RegExp(p).source;"),
+        (None, false)
+    );
     assert_eq!(unsure("const value = 'ab'.repeat(2);"), (None, false));
 }
 

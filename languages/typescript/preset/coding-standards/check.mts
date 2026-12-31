@@ -24,12 +24,10 @@ export { compareSignals };
 
 export async function collectSignals(
   root = projectRoot,
-  policyRoot = root,
   layout: ProjectLayout = readLayout(),
 ): Promise<Signal[]> {
   const results = await lintPolicy({
     root,
-    policyRoot,
     files: layout.projectCodeFiles(root),
     environment: process.env,
     trace: engineTrace(process.env, (line) => process.stderr.write(line)),
@@ -42,6 +40,9 @@ export function resultSignals(root: string, result: LintResult): Signal[] {
   const fatal = result.messages.find((message) => message.fatal === true);
   if (fatal !== undefined) {
     return [unparsedSignal(file, fatal.message)];
+  }
+  if (result.messages.length === 0) {
+    return [];
   }
   const lines = readFileSync(result.filePath, 'utf8').split(/\r\n|\r|\n/u);
   return result.messages.map((message) => messageSignal(file, lines, message));

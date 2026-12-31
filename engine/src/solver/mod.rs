@@ -1,9 +1,9 @@
 //! The engine's own solver for `shared/logic`: do the conditions before a test already decide it?
 //!
-//! It answers what the JavaScript checks ask their solver through `decide` and
-//! `counterexample`: numbers that are real or whole, sums,
+//! It answers what the checks ask through `decide`, `counterexample` and `proves`: numbers that are real or whole, sums,
 //! products, comparisons, equalities, choices and yes/no unknowns. Every answer is exact: "true" and "false" are
 //! proofs, and "open" means a counterexample exists or the step budget ran out.
+pub mod asked;
 mod bits;
 pub mod cli;
 pub mod facts;
@@ -329,6 +329,14 @@ fn decided(conditions: &[Term], query: &Term, options: Options) -> Result<Verdic
 /// What the conditions say about the query.
 pub fn decide(conditions: &[Term], query: &Term, options: Options) -> Verdict {
     decided(conditions, query, options).unwrap_or(Verdict::Open)
+}
+
+/// Whether the query holds wherever the conditions do. It works out no values for a query that does not.
+pub fn proves(conditions: &[Term], query: &Term, options: Options) -> bool {
+    let work = Work::new(WORK_LIMIT);
+    let outcome = question(conditions, query, options, &work)
+        .and_then(|(encoding, facts, asked)| satisfiable(&encoding, &facts, &asked, false, &work));
+    matches!(outcome, Ok((Outcome::Unsatisfiable, _)))
 }
 
 fn explained(conditions: &[Term], query: &Term, options: Options) -> Result<Counterexample, Refusal> {

@@ -1,5 +1,4 @@
-import { readLayout } from '../../../head-policy.mts';
-import { projectRelative, runnerOf } from '../../rules/runner-apis/runner-option.mts';
+import { runnerOf } from '../../rules/runner-apis/runner-option.mts';
 import { closureUsesDom } from '../../rules/test-runtime/environment/module-closure.mts';
 import {
   bundlerAliases,
@@ -34,17 +33,12 @@ function setupFact(config: EnvironmentOptions, root: string): string {
   return pending ? JSON.stringify({ ...config, cwd: root }) : '';
 }
 
-export function domEnvironmentFacts(
-  filename: string,
+export function domEnvironmentSettings(
   options: readonly unknown[],
   project: FactProject,
 ): Record<string, string> {
   const config = optionsOf(options);
-  if (!readLayout().isRunnableTestFile(projectRelative(filename, project.root))) {
-    return { runnable: 'false' };
-  }
   return {
-    runnable: 'true',
     runner: runnerOf({ options }),
     environment: config.environment ?? '',
     ...(config.globalDom === undefined ? {} : { 'global-dom': config.globalDom }),

@@ -1,5 +1,6 @@
 //! The string operations of Node the sibling scan relies on, done on the same terms: UTF-16 order, `path.resolve`,
 //! `String.prototype.replace` with a string pattern, and `path.posix.matchesGlob` for the globs it can match.
+use crate::project::glob::Globs;
 use std::cmp::Ordering;
 
 /// JavaScript's default sort order: UTF-16 code units. An ASCII text sorts the same by its bytes.
@@ -81,22 +82,46 @@ pub fn replace_first_star(target: &[u16], middle: &[u16]) -> Vec<u16> {
     out
 }
 
-/// A glob this matcher reads as Node does: literal text, `*` in a segment, and `**` as a whole segment.
-/// Not ported: `.` segments and `..` after another segment, which Node folds first, and on systems where Node
+/// Whether `glob_matches` reads the glob as Node does: literal text, `*` and `?` in a segment, and `**` as a whole
+/// segment. Not so for `.` segments and `..` after another segment, which Node folds first, and on systems where Node
 /// matches wildcards without case, a wildcard segment with letters.
-pub fn glob_is_supported(pattern: &str) -> bool {
+fn glob_is_supported(pattern: &str) -> bool {
     let folds_case = cfg!(any(target_os = "macos", target_os = "windows"));
     let segments: Vec<&str> = pattern.split('/').collect();
     let leading_ups = segments.iter().take_while(|segment| **segment == "..").count();
     !pattern.is_empty()
-        && !pattern.contains(['{', '}', '[', ']', '(', ')', '!', '+', '@', '\\', '#', '?'])
+        && !pattern.contains(['{', '}', '[', ']', '(', ')', '!', '+', '@', '\\', '#'])
         && segments.iter().enumerate().all(|(index, segment)| {
             !segment.is_empty()
                 && *segment != "."
                 && (*segment != ".." || index < leading_ups)
                 && (*segment == "**" || !segment.contains("**"))
-                && !(folds_case && segment.contains('*') && segment.chars().any(char::is_alphabetic))
+                && !(folds_case && segment.contains(['*', '?']) && segment.chars().any(char::is_alphabetic))
         })
+}
+
+/// A glob of the project's `exclude`, matched as `path.posix.matchesGlob` does. One written with more than that
+/// function's basic form means what nitpicker's own dialect says, in which the option is written.
+pub enum Pattern {
+    Plain(String),
+    Own(Globs),
+}
+
+impl Pattern {
+    pub fn new(glob: &str) -> Result<Pattern, String> {
+        if glob_is_supported(glob) {
+            Ok(Pattern::Plain(glob.to_string()))
+        } else {
+            Globs::new(&[glob]).map(Pattern::Own)
+        }
+    }
+
+    pub fn is_match(&self, path: &str) -> bool {
+        match self {
+            Pattern::Plain(glob) => glob_matches(glob, path),
+            Pattern::Own(globs) => globs.is_match(path),
+        }
+    }
 }
 
 /// `path.posix.matchesGlob(path, pattern)` for a supported pattern. Wildcards skip segments that start with a

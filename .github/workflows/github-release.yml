@@ -108,7 +108,7 @@ jobs:
           done
           chmod +x engine/bin/*/nitpicker-engine
           ls -l engine/bin/*
-          test "$(ls engine/bin | wc -l)" -eq 5
+          test "$(ls engine/bin | wc -l)" -eq 6
       - name: Check the changelog entry
         env:
           TAG: ${{ steps.version.outputs.tag }}

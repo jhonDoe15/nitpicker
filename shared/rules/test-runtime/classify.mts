@@ -1,4 +1,3 @@
-import { appendAll } from '../../lists/lists.mts';
 import { RULE_IDS } from '../../policy.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
 import { fieldOf, textOf } from '../../values/readers.mts';
@@ -8,13 +7,6 @@ type Scope = {
   readonly edges: Edges;
   readonly isProduction: (node: string) => boolean;
 };
-type Evidence<Bridge> = {
-  readonly directProductionEdges: readonly object[];
-  readonly runtimeProductionModules: string[];
-  readonly bridges: Bridge[];
-  readonly typeOnlyProductionModules: string[];
-};
-type Visit = { readonly target: string; readonly usedTypeOnlyEdge: boolean };
 export type TestRuntimeResult<Bridge = string> = {
   readonly test: string;
   readonly category: string;
@@ -41,74 +33,51 @@ const FINDING_CATEGORIES = new Set([
   RULE_IDS.typeOnlyProductionDependency,
 ]);
 
-function runtimeEdges(edges: Edges, node: string): readonly object[] {
-  return (edges.get(node) ?? []).filter((edge) => kindOf(edge) === RUNTIME);
+function isRuntime(edge: object): boolean {
+  return kindOf(edge) === RUNTIME;
 }
 
-function runtimeReachability(
-  test: string,
+function isTypeOnly(edge: object): boolean {
+  return kindOf(edge) === TYPE_ONLY;
+}
+
+function targetsFrom(edges: Edges, node: string, follows: (edge: object) => boolean): string[] {
+  return (edges.get(node) ?? []).filter(follows).map(targetOf);
+}
+
+function* reachedThrough(
   edges: Edges,
-): { direct: readonly object[]; visited: Set<string> } {
-  const direct = runtimeEdges(edges, test);
-  const visited = new Set<string>();
-  const pending = direct.map(targetOf);
-  for (const current of pending) {
-    if (visited.has(current)) {
-      continue;
+  starts: Iterable<string>,
+  follows: (edge: object) => boolean,
+): Generator<string, void> {
+  const reached = new Set(starts);
+  for (const node of reached) {
+    yield node;
+    for (const target of targetsFrom(edges, node, follows)) {
+      reached.add(target);
     }
-    visited.add(current);
-    appendAll(
-      pending,
-      runtimeEdges(edges, current)
-        .map(targetOf)
-        .filter((target) => !visited.has(target)),
-    );
   }
-  return { direct, visited };
 }
 
-function visitsFrom(edges: Edges, from: Visit): Visit[] {
-  return (edges.get(from.target) ?? []).map((edge) => ({
-    target: targetOf(edge),
-    usedTypeOnlyEdge: from.usedTypeOnlyEdge || kindOf(edge) === TYPE_ONLY,
-  }));
+function reachedByTypes(test: string, edges: Edges): Generator<string, void> {
+  const plain = reachedThrough(edges, [test], (edge) => !isTypeOnly(edge));
+  const crossed = [...plain].flatMap((node) => targetsFrom(edges, node, isTypeOnly));
+  return reachedThrough(edges, crossed, () => true);
 }
 
-function typeOnlyProductionReachability(test: string, { edges, isProduction }: Scope): string[] {
-  const visited = new Set<string>();
-  const production = new Set<string>();
-  const pending = visitsFrom(edges, { target: test, usedTypeOnlyEdge: false });
-  for (const current of pending) {
-    const key = `${current.target}\0${String(current.usedTypeOnlyEdge)}`;
-    if (visited.has(key)) {
-      continue;
+function reaches(nodes: Iterable<string>, isWanted: (node: string) => boolean): boolean {
+  for (const node of nodes) {
+    if (isWanted(node)) {
+      return true;
     }
-    visited.add(key);
-    if (current.usedTypeOnlyEdge && isProduction(current.target)) {
-      production.add(current.target);
-    }
-    appendAll(pending, visitsFrom(edges, current));
   }
-  return [...production].sort();
+  return false;
 }
 
-function categoryOf<Bridge>(evidence: Evidence<Bridge>, bridgeCategory: string): string {
-  const { directProductionEdges, runtimeProductionModules, bridges, typeOnlyProductionModules } =
-    evidence;
-  if (directProductionEdges.length > 0) {
-    return directProductionEdges.every((edge) => fieldOf(edge, 'dynamic') === true)
-      ? 'dynamic-production-runtime'
-      : 'direct-production-runtime';
-  }
-  if (runtimeProductionModules.length > 0) {
-    return 'transitive-production-runtime';
-  }
-  if (bridges.length > 0) {
-    return bridgeCategory;
-  }
-  return typeOnlyProductionModules.length > 0
-    ? RULE_IDS.typeOnlyProductionDependency
-    : RULE_IDS.noProductionRuntime;
+function directCategory(edges: readonly object[]): string {
+  return edges.every((edge) => fieldOf(edge, 'dynamic') === true)
+    ? 'dynamic-production-runtime'
+    : 'direct-production-runtime';
 }
 
 export function classifyTestRuntime<Bridge = string>(
@@ -123,21 +92,41 @@ export function classifyTestRuntime<Bridge = string>(
     readonly bridgeCategory?: string | undefined;
   },
 ): TestRuntimeResult<Bridge> {
-  const { direct, visited } = runtimeReachability(test, edges);
-  const directProductionEdges = direct.filter((edge) => isProduction(targetOf(edge)));
-  const evidence: Evidence<Bridge> = {
-    directProductionEdges,
-    runtimeProductionModules: [...visited].filter(isProduction).sort(),
-    bridges: bridgesOf(test, visited),
-    typeOnlyProductionModules: typeOnlyProductionReachability(test, { edges, isProduction }),
-  };
+  const direct = (edges.get(test) ?? []).filter(isRuntime);
+  const directProduction = direct.filter((edge) => isProduction(targetOf(edge)));
+  function reachedAtRuntime(): Generator<string, void> {
+    return reachedThrough(edges, direct.map(targetOf), isRuntime);
+  }
+  function bridges(): Bridge[] {
+    return bridgesOf(test, new Set(reachedAtRuntime()));
+  }
+  function categoryOf(): string {
+    if (directProduction.length > 0) {
+      return directCategory(directProduction);
+    }
+    if (reaches(reachedAtRuntime(), isProduction)) {
+      return 'transitive-production-runtime';
+    }
+    if (bridges().length > 0) {
+      return bridgeCategory;
+    }
+    return reaches(reachedByTypes(test, edges), isProduction)
+      ? RULE_IDS.typeOnlyProductionDependency
+      : RULE_IDS.noProductionRuntime;
+  }
   return {
     test,
-    category: categoryOf(evidence, bridgeCategory),
-    directProductionModules: directProductionEdges.map(targetOf).sort(),
-    runtimeProductionModules: evidence.runtimeProductionModules,
-    typeOnlyProductionModules: evidence.typeOnlyProductionModules,
-    subprocessBridges: evidence.bridges,
+    category: categoryOf(),
+    directProductionModules: directProduction.map(targetOf).sort(),
+    get runtimeProductionModules() {
+      return [...reachedAtRuntime()].filter(isProduction).sort();
+    },
+    get typeOnlyProductionModules() {
+      return [...reachedByTypes(test, edges)].filter(isProduction).sort();
+    },
+    get subprocessBridges() {
+      return bridges();
+    },
   };
 }
 

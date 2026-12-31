@@ -1,7 +1,8 @@
 //! `getStaticValue` of `@eslint-community/eslint-utils`: the value an expression has whatever runs, found from
 //! literals, operators, templates, the calls eslint-utils allows and the constants they name. The values are the
-//! primitives, arrays and plain objects built from them, regular expressions and the `String`, `Number` and `Boolean`
-//! functions; an expression whose value is anything else, such as another global object, has no static value here.
+//! primitives, arrays, sets, maps and plain objects built from them, regular expressions and the `String`, `Number`,
+//! `Boolean`, `RegExp`, `Set` and `Map` functions; an expression whose value is anything else, such as another global
+//! object, has no static value here.
 pub mod calls;
 pub mod coerce;
 mod size;
@@ -28,6 +29,12 @@ pub enum Js {
     Function(&'static str),
     /// A regular expression object, by the text `String` gives it.
     Regex(String),
+    /// A `Set` of primitives, in order.
+    Set(Vec<Js>),
+    /// A `Map` with primitive keys, in order.
+    Map(Vec<(Js, Js)>),
+    /// What `keys`, `values` or `entries` of a `Set` or `Map` gives.
+    Iterator(Vec<Js>),
 }
 
 impl Js {
@@ -176,7 +183,8 @@ fn elements(scopes: &Scopes, items: &[Option<Node>], depth: usize) -> Option<Vec
             None => found.push(Js::Undefined),
             Some(spread) if spread.is("SpreadElement") => {
                 match evaluate(scopes, spread.node("argument")?, depth + 1)?.0 {
-                    Js::Array(inner) => found.extend(inner),
+                    Js::Array(inner) | Js::Set(inner) | Js::Iterator(inner) => found.extend(inner),
+                    Js::Map(entries) => found.extend(calls::pairs(entries)),
                     Js::Str(text) => found.extend(text.chars().map(|character| Js::Str(character.to_string()))),
                     _ => return None,
                 }
@@ -372,6 +380,8 @@ fn call(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
         Js::Function("String") => Js::Str(first.map_or(Some(String::new()), |value| string_of(&primitive(value)?))?),
         Js::Function("Number") => Js::Num(first.map_or(Some(0.0), number_of)?),
         Js::Function("Boolean") => Js::Bool(first.is_some_and(truthy)),
+        Js::Function("RegExp") => calls::regexp(&arguments)?,
+        Js::Function("Set" | "Map") => return None,
         _ => return calls::unsure(),
     };
     Some((found, false))
@@ -390,6 +400,9 @@ fn identifier(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
             "String" => Some(Js::Function("String")),
             "Number" => Some(Js::Function("Number")),
             "Boolean" => Some(Js::Function("Boolean")),
+            "RegExp" => Some(Js::Function("RegExp")),
+            "Set" => Some(Js::Function("Set")),
+            "Map" => Some(Js::Function("Map")),
             other => calls::builtin(node, other),
         };
     };
@@ -409,7 +422,11 @@ fn identifier(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
     let init = definition.node.node("init")?;
     scopes.evaluated.value(symbol, (symbol, depth), || {
         let found = evaluate(scopes, init, depth + 1)?.0;
-        (!matches!(found, Js::Array(_) | Js::Object(_)) || !mutated_in_property(scopes, symbol, depth)).then_some(found)
+        (!matches!(
+            found,
+            Js::Array(_) | Js::Object(_) | Js::Regex(_) | Js::Set(_) | Js::Map(_) | Js::Iterator(_)
+        ) || !mutated_in_property(scopes, symbol, depth))
+        .then_some(found)
     })
 }
 

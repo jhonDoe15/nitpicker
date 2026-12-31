@@ -12,6 +12,12 @@ import { CODE_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 import { decodedText } from '../../../../../shared/source-text/encoding/marked-text.mts';
 
 const MAX_LISTING_BYTES = 256 * 1024 * 1024;
+const GLOBALS_HINT = /\/\/\/|\bdeclare\b|\bmodule\s*["']|\bglobal\s*\{|\bas\s+namespace\b/u;
+const LEADING_TRIVIA = String.raw`(?:\s|//.*\n|/\*(?:[^*]|\*(?!/))*\*/)*`;
+const MODULE_START = new RegExp(
+  String.raw`^${LEADING_TRIVIA}(?:export\b|import\s*(?:type\s*)?["'{*])`,
+  'u',
+);
 
 export type ProgramListing = {
   readonly files: readonly string[];
@@ -70,7 +76,11 @@ export function globalDeclarationFiles({ files, libraryDirectory }: ProgramListi
 }
 
 function declaresGlobals(ts: typeof TypeScript, file: string): boolean {
-  const source = ts.createSourceFile(file, decodedText(readFileSync(file)), ts.ScriptTarget.Latest);
+  const text = decodedText(readFileSync(file));
+  if (!GLOBALS_HINT.test(text) && MODULE_START.test(text)) {
+    return false;
+  }
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
   if (!ts.isExternalModule(source)) {
     return true;
   }

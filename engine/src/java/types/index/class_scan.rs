@@ -1,5 +1,6 @@
 //! The one read of the class path's class files that an Error Prone call makes: the marks, the guards and the class
 //! files' `? super` names come from the same bytes, read on the first ask of any of them.
+use super::super::classfile::ParameterNames;
 use super::super::guards::GUARDED_BY;
 use super::super::model::ClassInfo;
 use super::super::super_wildcards;
@@ -58,8 +59,8 @@ fn add_guarded(class: &ClassInfo, found: &mut HashSet<String>) {
 }
 
 /// The class of a class file, read again where it is not parsed yet.
-fn parsed(stored: &Stored) -> Option<&ClassInfo> {
-    stored.parse(|| read_bytes(&stored.origin))
+fn parsed(stored: &Stored, names: ParameterNames) -> Option<&ClassInfo> {
+    stored.parse(names, || read_bytes(&stored.origin))
 }
 
 impl TypeIndex {
@@ -105,12 +106,16 @@ impl TypeIndex {
                 name.is_none_or(|name| self.classes.wins(name, stored))
                     .then_some((name, stored))
             };
-            for class in mentions.marks.iter().filter_map(|at| parsed(stands(*at)?.1)) {
+            for class in mentions
+                .marks
+                .iter()
+                .filter_map(|at| parsed(stands(*at)?.1, self.parameter_names))
+            {
                 scan.marked.add(class);
             }
             let guarded = mentions.guards.iter().filter(|_| guards).filter_map(|at| stands(*at));
             let guarded = guarded.filter(|(name, _)| name.is_some_and(|name| !jdk_class(name)));
-            for class in guarded.filter_map(|(_, stored)| parsed(stored)) {
+            for class in guarded.filter_map(|(_, stored)| parsed(stored, self.parameter_names)) {
                 add_guarded(class, &mut scan.guarded);
             }
             let sites = sites.iter().filter(|(at, _)| stands(*at).is_some());

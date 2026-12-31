@@ -13,6 +13,7 @@ use shapes::{Decl, Shape, Shapes, Type};
 use std::cell::LazyCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
 
 pub type Lazy<'n> = LazyCell<Fields, Box<dyn FnOnce() -> Fields + 'n>>;
 
@@ -64,7 +65,7 @@ fn default_model(shapes: &Shapes, program: &Program) -> Option<Shape> {
     })
 }
 
-fn imports<'b>(program: &'b Program<'b>) -> Vec<(String, &'b str)> {
+fn imports(program: &Program) -> Vec<(String, String)> {
     let mut found = Vec::new();
     for statement in &program.body {
         match statement {
@@ -73,7 +74,7 @@ fn imports<'b>(program: &'b Program<'b>) -> Vec<(String, &'b str)> {
                     continue;
                 };
                 for specifier in import.specifiers.iter().flatten() {
-                    found.push((specifier.local().name.to_string(), source));
+                    found.push((specifier.local().name.to_string(), source.to_string()));
                 }
             }
             Statement::VariableDeclaration(variables) => {
@@ -87,7 +88,7 @@ fn imports<'b>(program: &'b Program<'b>) -> Vec<(String, &'b str)> {
                     if let (true, Some(name), Some(Expression::StringLiteral(source))) = (required, name, source)
                         && let Some(source) = source.value.as_str()
                     {
-                        found.push((name.name.to_string(), source));
+                        found.push((name.name.to_string(), source.to_string()));
                     }
                 }
             }
@@ -109,42 +110,73 @@ fn models_of(nodes: &Nodes, shapes: &Shapes, models: &mut HashMap<String, Shape>
     }
 }
 
+struct Imported {
+    default: Option<Shape>,
+    models: HashMap<String, Shape>,
+    shapes: Shapes,
+    imports: Vec<(String, String)>,
+}
+
+fn imported(file: &Path) -> Option<Arc<Imported>> {
+    type Known = Mutex<HashMap<PathBuf, Option<Arc<Imported>>>>;
+    static KNOWN: OnceLock<Known> = OnceLock::new();
+    let known = KNOWN.get_or_init(Known::default);
+    if let Some(found) = known.lock().expect("lock").get(file) {
+        return found.clone();
+    }
+    let found = crate::engine::encoding::read_typescript(file).ok().and_then(|text| {
+        with_side_parsed(&file.to_string_lossy(), &text, |side| {
+            let mut shapes = Shapes::default();
+            let nodes = Nodes::of(side.program);
+            shapes.read(&nodes);
+            let mut models = HashMap::new();
+            models_of(&nodes, &shapes, &mut models);
+            Arc::new(Imported {
+                default: default_model(&shapes, side.program),
+                models,
+                imports: if shapes.is_built() {
+                    imports(side.program)
+                } else {
+                    Vec::new()
+                },
+                shapes,
+            })
+        })
+    });
+    known.lock().expect("lock").insert(file.to_path_buf(), found.clone());
+    found
+}
+
 impl Fields {
     pub fn of(nodes: &Nodes, parsed: &ParsedFile) -> Fields {
         let mut fields = Fields::default();
-        fields.follow(parsed.program, parsed.path, 0);
+        fields.follow(&imports(parsed.program), Path::new(parsed.path), 0);
         fields.shapes.read(nodes);
         models_of(nodes, &fields.shapes, &mut fields.models);
         fields
     }
 
-    fn follow(&mut self, program: &Program, from: &str, depth: usize) {
-        for (local, source) in imports(program) {
-            let Some(file) = Modules::shared().followed(source, Path::new(from)) else {
+    fn follow(&mut self, imports: &[(String, String)], from: &Path, depth: usize) {
+        for (local, source) in imports {
+            let Some(file) = Modules::shared().followed(source, from) else {
                 continue;
             };
             if depth > 0 && !self.followed.insert(file.clone()) {
                 continue;
             }
-            let Ok(text) = crate::engine::encoding::read_typescript(&file) else {
+            let Some(side) = imported(&file) else {
                 continue;
             };
-            let path = file.to_string_lossy().into_owned();
-            with_side_parsed(&path, &text, |side| {
-                let mut read = Shapes::default();
-                let side_nodes = Nodes::of(side.program);
-                read.read(&side_nodes);
-                if let Some(shape) = default_model(&read, side.program) {
-                    self.models.insert(local.clone(), shape);
-                }
-                models_of(&side_nodes, &read, &mut self.models);
-                if read.is_built() && depth < 2 {
-                    self.follow(side.program, &path, depth + 1);
-                }
-                self.shapes.named.extend(read.named);
-                self.shapes.aliases.extend(read.aliases);
-                self.shapes.bases.extend(read.bases);
-            });
+            if let Some(shape) = &side.default {
+                self.models.insert(local.clone(), shape.clone());
+            }
+            self.models.extend(side.models.clone());
+            if depth < 2 {
+                self.follow(&side.imports, &file, depth + 1);
+            }
+            self.shapes.named.extend(side.shapes.named.clone());
+            self.shapes.aliases.extend(side.shapes.aliases.clone());
+            self.shapes.bases.extend(side.shapes.bases.clone());
         }
     }
 

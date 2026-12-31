@@ -10,6 +10,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use regex::Regex;
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::sync::LazyLock;
 
@@ -35,22 +36,9 @@ struct Keys<'c, 'a, 's> {
 }
 
 impl<'s> Keys<'_, '_, 's> {
-    fn is_keyed_call(&self, call: Node<'s>) -> bool {
-        let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
-            return false;
-        };
-        let Some(method) = callee
-            .node("property")
-            .filter(|property| property.is("Identifier"))
-            .and_then(|property| property.name())
-        else {
-            return false;
-        };
-        let Some(object) = callee.node("object") else {
-            return false;
-        };
-        let name = receiver_type_name(&mut self.types.borrow_mut(), object);
-        let method = method.as_ref();
+    fn is_keyed_call(&self, call: Node<'s>, method: &str) -> bool {
+        let object = call.node("callee").and_then(|callee| callee.node("object"));
+        let name = object.and_then(|object| receiver_type_name(&mut self.types.borrow_mut(), object));
         (name.as_deref().is_some_and(|name| MAP_TYPES.contains(&name)) && MAP_METHODS.contains(&method))
             || (name.as_deref() == Some("Set") && SET_METHODS.contains(&method))
     }
@@ -66,14 +54,16 @@ impl<'s> Keys<'_, '_, 's> {
                 .is_some_and(|object| filled_without_joined_keys(self.scopes, object))
     }
 
-    fn is_ambiguous(&self, key: Node<'s>) -> bool {
-        let Some(source) = resolve_constant(self.scopes, Some(key)) else {
-            return false;
-        };
+    /// The runtime parts of a key that joins them with a delimiter, unless they are generated.
+    fn joined_parts(&self, key: Node<'s>) -> Option<Vec<Node<'s>>> {
+        let source = resolve_constant(self.scopes, Some(key))?;
         if GENERATED.is_match(&self.text[source.start() as usize..source.end() as usize]) {
-            return false;
+            return None;
         }
-        let parts = composite_parts(self.scopes, key).unwrap_or_default();
+        composite_parts(self.scopes, key)
+    }
+
+    fn is_ambiguous(&self, parts: Vec<Node<'s>>) -> bool {
         let kinds: Vec<Option<PartKind>> = parts
             .into_iter()
             .map(|part| part_kind(&mut self.types.borrow_mut(), part))
@@ -82,29 +72,51 @@ impl<'s> Keys<'_, '_, 's> {
         kinds.contains(&Some(PartKind::Object)) || strings >= MIN_STRING_PARTS
     }
 
-    fn key_of(&self, node: Node<'s>) -> Option<Node<'s>> {
-        if node.is("CallExpression") {
-            let key = node
-                .list("arguments")
-                .first()
-                .copied()
-                .flatten()
-                .filter(|key| !key.is("SpreadElement"))?;
+    /// Whether the call or the assignment looks something up by the key.
+    fn is_lookup(&self, node: Node<'s>, key: Node<'s>) -> bool {
+        if let Some(method) = lookup_method(node) {
             let stored_path = || {
                 node.node("callee")
                     .and_then(|callee| callee.node("object"))
                     .is_some_and(|object| is_path_key(self.scopes, object, key))
             };
-            return (self.is_keyed_call(node) && !self.is_foreign_lookup(node) && !stored_path()).then_some(key);
+            return self.is_keyed_call(node, &method) && !self.is_foreign_lookup(node) && !stored_path();
         }
-        let left = node
-            .node("left")
-            .filter(|left| node.is("AssignmentExpression") && left.is("MemberExpression") && left.flag("computed"))?;
-        let indexed = left
-            .node("object")
-            .is_some_and(|object| has_string_index(&mut self.types.borrow_mut(), object));
-        if indexed { left.node("property") } else { None }
+        node.node("left")
+            .and_then(|left| left.node("object"))
+            .is_some_and(|object| has_string_index(&mut self.types.borrow_mut(), object))
     }
+
+    /// The key of a lookup that can stand for two entries. Few keys join parts, so the compiler is asked about those
+    /// alone.
+    fn ambiguous_key(&self, node: Node<'s>) -> Option<Node<'s>> {
+        let key = key_of(node)?;
+        let parts = self.joined_parts(key)?;
+        (self.is_lookup(node, key) && self.is_ambiguous(parts)).then_some(key)
+    }
+}
+
+/// The name of the method a call may look something up with.
+fn lookup_method(call: Node<'_>) -> Option<Cow<'_, str>> {
+    let callee = call
+        .node("callee")
+        .filter(|callee| call.is("CallExpression") && callee.is("MemberExpression"))?;
+    let property = callee.node("property").filter(|property| property.is("Identifier"))?;
+    property
+        .name()
+        .filter(|name| MAP_METHODS.contains(&name.as_ref()) || SET_METHODS.contains(&name.as_ref()))
+}
+
+/// The first argument of a call that may be a lookup, or what is written between the brackets of an assigned member.
+fn key_of(node: Node<'_>) -> Option<Node<'_>> {
+    if node.is("CallExpression") {
+        lookup_method(node)?;
+        let first = node.list("arguments").first().copied().flatten();
+        return first.filter(|key| !key.is("SpreadElement"));
+    }
+    node.node("left")
+        .filter(|left| node.is("AssignmentExpression") && left.is("MemberExpression") && left.flag("computed"))?
+        .node("property")
 }
 
 pub fn check(context: &mut Context) {
@@ -118,7 +130,7 @@ pub fn check(context: &mut Context) {
     };
     let mut found = Vec::new();
     for node in view.nodes() {
-        if let Some(key) = keys.key_of(node).filter(|key| keys.is_ambiguous(*key)) {
+        if let Some(key) = keys.ambiguous_key(node) {
             found.push(key);
         }
         if types.borrow().refused.is_some() {

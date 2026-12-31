@@ -1,10 +1,10 @@
 //! How many iterations over each flagged type the project's sources guard, which of them read deleted items on
 //! purpose, and the helpers that return the narrowed type.
 use super::flags::flag_of;
-use super::including::{CallSites, NodeKey, key_of, names_of_owners, receives_including_deleted, record_call};
+use super::including::{CallSites, names_of_owners, receives_including_deleted, record_call};
 use super::iterations::{Iteration, iterations_in};
 use crate::typescript::rules::effects::views::At;
-use crate::typescript::rules::program_index::nodes::{callee_name, descendants};
+use crate::typescript::rules::program_index::nodes::{callee_name, descendants_of};
 use crate::typescript::rules::program_index::{each_file, percent, project_sources};
 use crate::typescript::rules::queries::js_patterns::js_pattern;
 use crate::typescript::rules::typed::types::Types;
@@ -12,7 +12,7 @@ use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::kind as k;
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 const MIN_ITERATIONS: usize = 5;
 const MIN_SHARE: f64 = 0.8;
@@ -38,16 +38,21 @@ pub struct Followed {
     pub share: u32,
 }
 
-#[derive(Default)]
+/// The iterations of each project source file, for the session that found them: the linted file's are not asked about
+/// again.
+pub type ByFile = HashMap<String, Vec<Iteration>>;
+
+/// What the iterations of the whole project come to. It names nodes by file and place and holds no type, so one
+/// session makes it for all of them.
 pub struct Index {
     files: Vec<String>,
-    /// The iterations of each project source file, so the linted file's are not asked about again.
-    pub by_file: HashMap<String, Vec<Iteration>>,
     entries: Vec<(String, Entry)>,
-    intended: HashSet<NodeKey>,
-    /// Helper names by flag key with their call counts, in the order first seen; built when first needed.
-    helpers: Option<Vec<(String, Vec<(String, usize)>)>>,
+    /// The places in each file of the iterations that read deleted items on purpose.
+    intended: HashMap<String, HashSet<u32>>,
 }
+
+/// Helper names by flag key with their call counts, in the order first seen.
+struct Helpers(Vec<(String, Vec<(String, usize)>)>);
 
 fn call_sites(types: &mut Types, files: &[String], iterations: &[&Iteration]) -> CallSites {
     let slots: Vec<_> = iterations.iter().filter_map(|each| each.slot.clone()).collect();
@@ -57,7 +62,7 @@ fn call_sites(types: &mut Types, files: &[String], iterations: &[&Iteration]) ->
         return sites;
     }
     each_file(types, files, |types, root| {
-        for node in descendants(&root).iter().filter(|node| node.is(k::CALL_EXPRESSION)) {
+        for node in &descendants_of(&root, &[k::CALL_EXPRESSION]) {
             record_call(types, &names, &mut sites, node);
         }
     });
@@ -65,16 +70,15 @@ fn call_sites(types: &mut Types, files: &[String], iterations: &[&Iteration]) ->
 }
 
 /// `buildIndex`.
-pub fn build(types: &mut Types) -> Index {
+pub fn build(types: &mut Types, by_file: &mut ByFile) -> Index {
     let files = project_sources(types, &TEST_PATH);
-    let mut by_file = HashMap::new();
     each_file(types, &files, |types, root| {
         let found = iterations_in(types, &root);
         by_file.insert(root.path.to_string(), found);
     });
     let all: Vec<&Iteration> = files.iter().filter_map(|file| by_file.get(file)).flatten().collect();
     let sites = call_sites(types, &files, &all);
-    let mut intended = HashSet::new();
+    let mut intended: HashMap<String, HashSet<u32>> = HashMap::new();
     let mut entries: Vec<(String, Entry)> = Vec::new();
     for each in &all {
         let passed = each
@@ -82,7 +86,8 @@ pub fn build(types: &mut Types) -> Index {
             .as_ref()
             .is_some_and(|slot| receives_including_deleted(slot, &sites));
         if each.includes_deleted || passed {
-            intended.insert(key_of(&each.node));
+            let places = intended.entry(each.node.path.to_string()).or_default();
+            places.insert(each.node.index);
             continue;
         }
         let at = entries
@@ -109,10 +114,8 @@ pub fn build(types: &mut Types) -> Index {
     }
     Index {
         files,
-        by_file,
         entries,
         intended,
-        helpers: None,
     }
 }
 
@@ -130,15 +133,17 @@ fn narrowed_helper(types: &mut Types, call: &At) -> Option<(String, String)> {
 
 impl Index {
     pub fn is_intended(&self, node: &At) -> bool {
-        self.intended.contains(&key_of(node))
+        self.intended
+            .get(&*node.path)
+            .is_some_and(|places| places.contains(&node.index))
     }
 
-    fn helpers(&mut self, types: &mut Types) -> &[(String, Vec<(String, usize)>)] {
-        if self.helpers.is_none() {
+    fn helpers(&self, types: &mut Types) -> Arc<Helpers> {
+        types.common(0, |types| {
             let mut counts: Vec<(String, Vec<(String, usize)>)> = Vec::new();
             let keys: HashSet<String> = self.entries.iter().map(|(key, _)| key.clone()).collect();
             each_file(types, &self.files, |types, root| {
-                for node in descendants(&root).iter().filter(|node| node.is(k::CALL_EXPRESSION)) {
+                for node in &descendants_of(&root, &[k::CALL_EXPRESSION]) {
                     let Some((key, name)) = narrowed_helper(types, node).filter(|(key, _)| keys.contains(key)) else {
                         continue;
                     };
@@ -152,14 +157,13 @@ impl Index {
                     }
                 }
             });
-            self.helpers = Some(counts);
-        }
-        self.helpers.as_deref().unwrap_or_default()
+            Helpers(counts)
+        })
     }
 
     /// `followedFlag`: the flag at least four in five of the project's iterations over the type skip, with the
     /// helper most often used to get the narrowed type.
-    pub fn followed(&mut self, types: &mut Types, key: &str) -> Option<Followed> {
+    pub fn followed(&self, types: &mut Types, key: &str) -> Option<Followed> {
         let (_, entry) = self.entries.iter().find(|(known, _)| known == key)?;
         if entry.total < MIN_ITERATIONS || (entry.guarded as f64 / entry.total as f64) < MIN_SHARE {
             return None;
@@ -168,6 +172,7 @@ impl Index {
         let helpers = self.helpers(types);
         let mut best: Option<&(String, usize)> = None;
         for each in helpers
+            .0
             .iter()
             .find(|(known, _)| known == key)
             .map_or_default(|(_, named)| named.as_slice())

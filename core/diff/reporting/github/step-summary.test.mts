@@ -258,8 +258,7 @@ describe('renderDiffSummary', () => {
     expect(listed.slice(listed.indexOf('### Notices (not failing)'))).toEqual([
       '### Notices (not failing)',
       '',
-      '- Not checked: the copy-paste search, because the engine is off \\(NITPICKER\\_ENGINE=off\\) ' +
-        'or has no binary for this platform.',
+      '- Not checked: the copy-paste search, because the engine is off \\(NITPICKER\\_ENGINE=off\\).',
       '',
     ]);
   });

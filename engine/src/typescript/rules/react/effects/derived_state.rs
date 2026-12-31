@@ -198,8 +198,8 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
     for node in view
-        .nodes()
-        .filter(|node| node.is("CallExpression") && is_state_setter_call(scopes, *node))
+        .of_kind("CallExpression")
+        .filter(|node| is_state_setter_call(scopes, *node))
     {
         let effect = enclosing_function(node).and_then(|function| owning_effect(scopes, function));
         let Some(effect_call) = effect

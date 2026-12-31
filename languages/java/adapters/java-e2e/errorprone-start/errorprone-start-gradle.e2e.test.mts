@@ -23,7 +23,7 @@ const GRADLE_ENGINE_NOTICES = [
   engineOffNotice('The SpotBugs patterns that run on the engine', 'SpotBugs'),
   engineOffNotice('The Spring architecture rules', 'ArchUnit'),
   engineOffNotice(
-    'The parts of decided-condition, shorter-condition, integer-slip and near-duplicate that need a solver',
+    'The rules about conditions, branches and calculations (decided-condition, duplicate-branch, integer-slip, result-slip, shorter-condition)',
     'another solver',
   ),
   engineOffNotice(

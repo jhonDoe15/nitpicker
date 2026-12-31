@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fieldOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, numberOr } from '../../../../shared/values/readers.mts';
 import { importClosure } from '../../../../shared/import-closure.mts';
 import { configuredAnalyzers, javascriptAnalyzers } from './configured-analyzers.mts';
 import { applyCustomRules } from './custom-rules.mts';
@@ -65,9 +65,6 @@ describe('analyzer cache keys', () => {
         'languages/typescript/preset/architecture/strict-boundary-rules.mts',
         'languages/typescript/preset/architecture/strict-layout.mts',
         'languages/typescript/preset/eslint-plugin/rules/security/security-values.mts',
-        ...['package-manifest.mts', 'support-files.mts'].map(
-          (file) => `languages/typescript/preset/eslint-plugin/rules/dependencies/${file}`,
-        ),
       ]),
     ).toEqual([]);
     expect(missing('dependency-architecture', ['shared/paths/glob.mts'])).toEqual([]);
@@ -100,7 +97,29 @@ describe('the type check on a large project', () => {
       fieldOf(memory, 'perThousandFilesMegabytes'),
       fieldOf(memory, 'extensions'),
       typeof fieldOf(memory, 'roots'),
-    ]).toEqual([200, extensions, 'function']);
+    ]).toEqual([70, extensions, 'function']);
+  });
+
+  it('starts the longest checks first', () => {
+    const priorities = configuredAnalyzers({}).map((analyzer) => ({
+      name: analyzer.name,
+      priority: numberOr(fieldOf(analyzer, 'executionPriority'), 0),
+    }));
+
+    expect(
+      priorities
+        .filter(({ priority }) => priority > 0)
+        .toSorted((left, right) => right.priority - left.priority)
+        .map(({ name }) => name),
+    ).toEqual([
+      'coverage',
+      'mutation',
+      'eslint-lint',
+      'structure',
+      'dead-code',
+      'duplicates',
+      'typescript-typecheck',
+    ]);
   });
 });
 

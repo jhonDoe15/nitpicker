@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { runDeadCode } from '../../../adapters/quality-areas/runners/repository.mts';
+import { runDeadCode } from '../../../adapters/quality-areas/runners/dead-code.mts';
 import type { QualityAreaOptions } from '../../../adapters/quality-areas/typed/area-types.mts';
 import { createProject } from '../test-support/project.mts';
 

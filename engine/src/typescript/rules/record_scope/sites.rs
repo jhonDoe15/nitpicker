@@ -1,7 +1,7 @@
 //! ORM reads and writes filtered by an object literal, and the owner fields the project's queries on each model
 //! carry.
 use crate::typescript::rules::effects::views::At;
-use crate::typescript::rules::program_index::nodes::{descendants, key_name, member_name};
+use crate::typescript::rules::program_index::nodes::{descendants_of, key_name, member_name};
 use crate::typescript::rules::program_index::{each_file, percent, project_sources};
 use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};
 use crate::typescript::rules::typed::types::Types;
@@ -133,7 +133,7 @@ fn model_of(receiver: &At) -> Option<String> {
 fn site_of(node: &At) -> Option<Site> {
     let callee = node
         .child("expression")
-        .filter(|callee| node.is(k::CALL_EXPRESSION) && callee.is(k::PROPERTY_ACCESS_EXPRESSION))?;
+        .filter(|callee| callee.is(k::PROPERTY_ACCESS_EXPRESSION))?;
     let model = callee.child("expression").as_ref().and_then(model_of);
     let entries = node
         .listed("arguments")
@@ -153,7 +153,10 @@ fn site_of(node: &At) -> Option<Site> {
 
 /// `sitesIn`.
 pub fn sites_in(root: &At) -> Vec<Site> {
-    descendants(root).iter().filter_map(site_of).collect()
+    descendants_of(root, &[k::CALL_EXPRESSION])
+        .iter()
+        .filter_map(site_of)
+        .collect()
 }
 
 /// The owner fields seen on each model's queries: the spelling first seen and how many queries carry it.

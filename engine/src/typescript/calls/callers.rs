@@ -1,5 +1,7 @@
 use super::scan::{self, Scanned};
 use super::{PASS, parsed, text_of};
+use crate::typescript::context::module;
+use crate::typescript::support::nodes::Nodes;
 use std::path::Path;
 
 /// Endings of pages and page templates.
@@ -65,7 +67,13 @@ pub fn read(project: &Path, file: &str) -> Outside {
     let mut outside = Outside::default();
     for script in scripts {
         let scanned = crate::engine::guard::file(PASS, file, || {
-            let scan = |found: &crate::typescript::ParsedFile| parsed(found).map(|()| scan::file(found, file, false));
+            let scan = |found: &crate::typescript::ParsedFile| {
+                let scanned = || {
+                    let nodes = Nodes::of(found.program);
+                    scan::file(found, &nodes.semantic, file, false, module::of(found, file).exports)
+                };
+                parsed(found).map(|()| scanned())
+            };
             if page || ending.is_empty() {
                 crate::typescript::with_parsed_module(&format!("{file}.mjs"), script, scan)
             } else {

@@ -5,10 +5,10 @@ use super::super::packages::{IoKind, library_kind};
 use super::super::tags::{Effects, direct_effects, named_kind};
 use super::super::views::{At, CallView, call_view, callee};
 use super::declarations::{callee_declaration, container_name, declaration_package, function_like, imported_package};
-use super::implementations::{Index, implementations_of};
+use super::implementations::{Implementations, implementations_of};
+use super::test_sources::TestSources;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::kind as k;
-use std::rc::Rc;
 
 /// The built-in values whose own methods never reach a library, whatever package names their type.
 const PLAIN_VALUES: [&str; 4] = ["String", "Number", "Array", "ReadonlyArray"];
@@ -124,7 +124,8 @@ fn library_call_effects(types: &mut Types, call: &At, view: &CallView<At>, decla
 
 fn project_call(
     types: &mut Types,
-    index: &mut dyn FnMut(&mut Types) -> Rc<Index>,
+    implementations: &mut Implementations,
+    tests: &TestSources,
     call: &At,
     view: CallView<At>,
     declaration: &At,
@@ -132,8 +133,7 @@ fn project_call(
     let found = if let Some(function) = function_like(declaration) {
         vec![function]
     } else {
-        let index = index(types);
-        implementations_of(types, &index, declaration)
+        implementations_of(types, implementations, tests, declaration)
     };
     if found.is_empty() {
         named_effects(types, call, view)
@@ -147,8 +147,13 @@ fn type_declaration(types: &mut Types, node: Option<&At>) -> Option<At> {
     At::of(types, &declaration)
 }
 
-/// `resolveCall`. `index` gives the run's implementation index, built on first use.
-pub fn resolve_call(types: &mut Types, index: &mut dyn FnMut(&mut Types) -> Rc<Index>, call: &At) -> Option<Resolved> {
+/// `resolveCall`.
+pub fn resolve_call(
+    types: &mut Types,
+    implementations: &mut Implementations,
+    tests: &TestSources,
+    call: &At,
+) -> Option<Resolved> {
     let view = call_view(types, call)?;
     let Some((callee, name, receiver)) = callee_parts(call) else {
         return Some(named_effects(types, call, view));
@@ -173,7 +178,7 @@ pub fn resolve_call(types: &mut Types, index: &mut dyn FnMut(&mut Types) -> Rc<I
     }
     match library_effects(types, call, &view, &[callee_type, receiver_type]) {
         Some(found) => Some(effects(view, found, false)),
-        None => Some(project_call(types, index, call, view, &declaration)),
+        None => Some(project_call(types, implementations, tests, call, view, &declaration)),
     }
 }
 

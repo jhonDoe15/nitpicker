@@ -1,13 +1,25 @@
-//! The `resolveConfig` functions of the knip plugins whose config files are plain data, ported. Each answers the
+//! The `resolveConfig` functions of the knip plugins whose config files are plain data or loaded for them, ported. Each answers the
 //! inputs knip adds for one loaded config, or `None` where knip would read it otherwise (or throw).
 use crate::typescript::knip::configs::truthy;
 use crate::typescript::knip::scripts::{ScriptsOrigin, inputs_from_scripts};
+use regex::Regex;
 use serde_json::{Value, json};
+use std::sync::LazyLock;
 
 mod data;
 mod github;
+mod vitest;
 
-const PORTED: [&str; 6] = ["biome", "changesets", "lint-staged", "nest", "prettier", "typescript"];
+const PORTED: [&str; 8] = [
+    "biome",
+    "changesets",
+    "lint-staged",
+    "nest",
+    "prettier",
+    "tsx",
+    "typescript",
+    "vitest",
+];
 
 pub fn is_ported(plugin: &str) -> bool {
     PORTED.contains(&plugin) || data::PORTED.contains(&plugin) || github::PORTED.contains(&plugin)
@@ -18,6 +30,8 @@ pub struct Options<'a> {
     pub is_manifest: bool,
     pub origin: ScriptsOrigin<'a>,
     pub entry: &'a [String],
+    /// The entry patterns that the knip config gives the plugin.
+    pub own_entry: Option<&'a [String]>,
     pub config_file: &'a str,
     pub production: bool,
 }
@@ -33,6 +47,8 @@ pub fn resolve_config(plugin: &str, config: &Value, options: &Options) -> Option
         "biome" => biome(config),
         "lint-staged" => lint_staged(config, options),
         "prettier" => prettier(config, options),
+        "tsx" => Some(tsx(config)),
+        "vitest" => vitest::resolve_config(config, options),
         "github-action" | "github-actions" => github::resolve_config(plugin, config, options),
         _ => data::resolve_config(plugin, config, options),
     }
@@ -106,6 +122,24 @@ fn typescript(config: &Value, options: &Options) -> Option<Vec<Value>> {
         inputs.push(json!({ "type": "dependency", "specifier": text(source)?, "production": true }));
     }
     Some(inputs)
+}
+
+/// The test files of a manifest with a script that runs `tsx --test`.
+fn tsx(manifest: &Value) -> Vec<Value> {
+    static RUNS_TESTS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|\s)tsx\s(.*)--test").expect("tsx --test"));
+    let scripts = manifest.get("scripts").and_then(Value::as_object);
+    let mut scripts = scripts.into_iter().flat_map(|scripts| scripts.values());
+    if !scripts.any(|script| script.as_str().is_some_and(|script| RUNS_TESTS.is_match(script))) {
+        return Vec::new();
+    }
+    let patterns = [
+        "**/*{.,-,_}test.?(c|m)(j|t)s",
+        "**/test-*.?(c|m)(j|t)s",
+        "**/test.?(c|m)(j|t)s",
+        "**/test/**/*.?(c|m)(j|t)s",
+    ];
+    let entry = |pattern: &&str| json!({ "type": "entry", "specifier": pattern });
+    patterns.iter().map(entry).collect()
 }
 
 fn changesets(config: &Value) -> Option<Vec<Value>> {

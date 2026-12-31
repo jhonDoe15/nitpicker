@@ -116,7 +116,8 @@ that runs before the checkout step, and a checkout owned by another user, which 
 <root>`.
 
 **Cause.** The project is the nearest directory, from where you ran nitpicker up to the repository
-root, that holds a `package.json` or a `nitpicker.config.json`. Neither exists on that path. A Java,
+root, that holds a `package.json`, a `nitpicker.config.json` or a uv workspace, or else a Cargo workspace or a Gradle
+composite build. None exists on that path. A Java,
 Kotlin, Python or Go project often has no `package.json`.
 
 **Fix.** Run nitpicker from inside the project, or create the config with its preset at the project
@@ -232,7 +233,7 @@ test suite that waits on the network, or a project larger than the budget allows
 **Fix.**
 
 - Run it again on an idle machine first, to rule out contention. `NITPICKER_MAX_PARALLEL` caps how
-  many analyzers run at once, which helps on a small runner.
+  many analyzers run at once and how many type checkers the lint opens, which helps on a small runner.
 - Split the work: `--shard-count`/`--shard-index` over parallel jobs, followed by `nitpicker aggregate`,
   as described in [sharding](usage.md#sharding-in-ci).
 - For Gradle, `NITPICKER_GRADLE_TIMEOUT_MINUTES` raises the budget (see
@@ -699,14 +700,18 @@ ESLint major in the message, then reinstall.
 `error TS5083: Cannot read file '.../tsconfig.json'` or `error TS5057`, or `oxlint rejected the
 tsconfig nitpicker derives from the project tsconfig, so it ran no type-aware lint rule: ...`.
 
-**Cause.** The `tsconfig.json` (or the file `tools.typescript.project` names, or one of the files it
-`extends`) is missing, is not valid JSON with comments, or names an option TypeScript rejects. The
+**Cause.** The `tsconfig.json` (or the file `tools.typescript.project` names) is missing, is not valid JSON with comments, or names an option TypeScript rejects. The
 type-aware lint rules run on TypeScript 7, which rejects some options older TypeScript versions
 accept; nitpicker adjusts the ones it knows (`rootDir`, `isolatedDeclarations`, removed options,
 `types` that are not installed), and any other error stops the lint analyzer rather than letting it
 report without its type-aware rules. Options only TypeScript 7 knows, such as `checkers`, are left
 out of the config for the tools that still use TypeScript 6, and `es2026` in `target` or `lib`
 becomes `esnext` there.
+
+A tsconfig in the `extends` chain that does not exist yet, such as the one SvelteKit or Nuxt
+generates, does not stop the oxlint lint (ESLint, `"engine": "eslint"`, still stops): the rules that need no types run, and the run is reported as
+incomplete with the missing file. The analyzers that resolve imports or check types still
+fail on it, and say the same. Generate it (`svelte-kit sync`, `nuxt prepare`) and run again.
 
 **Fix.** Fix the config the diagnostic names. `npx tsc --noEmit -p <config>` shows the same error.
 If you set `tools.typescript.project`, the path is relative to the project root and must be a JSON
@@ -923,6 +928,9 @@ and keep the cache between CI runs. A project that pins the formatter with a `to
 
 ### The Gradle build fails
 
+A build that loses its daemon, or a tool JVM to exit 137, runs once more with one worker and no
+engine sessions. An error that says it was the second run means the machine needs more memory.
+
 **Symptom.** A `gradle-failure` tool error of the `java` (or `kotlin`) analyzer on `base` or `head`
 that says the preset failed "on the base" or "on your change", followed by the cause Gradle gave (at
 most 12 lines) and `Full Gradle log: reports/quality/diff/logs/<preset>-<base|head>-gradle.log` with
@@ -961,7 +969,7 @@ SIGKILL`, with the same remedy.
 `The kotlin preset needs a Gradle build, and this project builds with Maven`. Compile errors on `head`
 are `build/compile-error` findings instead, as for Gradle.
 
-**Cause.** The same as for Gradle: the Maven build failed on that snapshot, one module at a time. A
+**Cause.** The same as for Gradle: the Maven build failed on that snapshot. A
 surefire or Failsafe configuration with `<testFailureIgnore>false</testFailureIgnore>`, or a
 `jacoco:check` with `<haltOnFailure>true</haltOnFailure>`, makes a violated rule stop the build. A
 multi-module build that depends on a `test-jar` of another module cannot resolve it in the `test` phase.
@@ -1087,35 +1095,37 @@ no mutation findings are reported, and the run says on stderr that the config tu
 Everything else (tests, coverage, CRAP and the other tools) still runs. `--quick` also skips mutation,
 but drops tests and coverage too.
 
-### A step did not run because the engine is off, missing or failed
+### A step did not run because the engine is off or failed
 
 **Symptom.** A run note or a tool error such as `The copy-paste search did not run: the engine is off
-(NITPICKER_ENGINE=off) or has no binary for this platform. nitpicker does not start PMD CPD in their
-place; install or fix the engine to check them.` The same note can name nitpicker's PMD rules, the
-Checkstyle checks, the structure metrics, the Spring architecture rules or the engine's SpotBugs
-patterns, the shallow-module rule, conditions and conversions written again, or restated formats, lists and
+(NITPICKER_ENGINE=off). nitpicker does not start PMD CPD in their place; install or fix the engine to check them.` The same note can name nitpicker's PMD rules, the
+Checkstyle checks, its Java and Kotlin source rules, the structure metrics, the Spring architecture rules or the engine's SpotBugs
+patterns, the check for annotations that silence PMD, SpotBugs or Error Prone, the Java design rules, the shallow-module rule, conditions and conversions written again, or restated formats, lists and
 settings, and on TypeScript the lint rules that run on the engine, the coding-standards rules, the typed fact checks
-(unused API, design signals, public contract use), the structure metrics and the reuse checks, or the near-duplicate
-check. When the note names `The parts of decided-condition, shorter-condition, integer-slip and near-duplicate that need
-a solver`, those rules still report what a truth table settles, such as `a && !a`, but not what follows from comparing
-numbers, such as `n > 5` after `n > 10`.
+(unused API, design signals, public contract use), the structure metrics and the reuse checks, the near-duplicate
+check, `duplicate-branch`, `result-slip` or, outside TypeScript, `decided-condition`, `integer-slip` and `shorter-condition`. For Java and Kotlin one note names the rules
+about reused code (`duplicate-definition`, `exported-name-collision`, `sibling-copy-edit`, `shared-used-by-one-feature` and
+`public-alternative-bypass`) together with those about what functions do (`near-duplicate`, `decided-condition`,
+`duplicate-branch`, `result-slip`, `integer-slip` and `shorter-condition`). When the reason is `the engine could not read`
+followed by files, the rules it names ran on every other file, except for `shared-used-by-one-feature` and
+`public-alternative-bypass`: they need every file, so they report nothing in that run. When the note names
+`The proofs of near-duplicate that need a solver`, that rule still reports copies whose code lines up, but not copies that only a
+proof shows to be the same.
 
-When there is no engine at all, the console and the GitHub step summary name all of these checks in one line that starts
+When the engine is off, the console and the GitHub step summary name all of these checks in one line that starts
 with `Not checked:`. The report files hold the full notes.
 
 **Cause.** These checks run on nitpicker's Rust engine, and nitpicker no longer starts the
 original tool when the engine cannot answer. `NITPICKER_ENGINE=off` is set (or, on TypeScript, a step's own switch:
-`NITPICKER_TYPED_ENGINE`, `NITPICKER_STRUCTURE_ENGINE` or `NITPICKER_NEAR_DUPLICATE_ENGINE` is `off`), the package has no engine
-binary for this operating system and CPU, the JDK has neither `jmods` nor `lib/modules` (the note says
-so), or the engine failed. A failure is a tool error and the run exits with code 2; an engine that is
-off or missing is a run note only. Either way the step's findings are missing from the run.
+`NITPICKER_TYPED_ENGINE`, `NITPICKER_STRUCTURE_ENGINE` or `NITPICKER_NEAR_DUPLICATE_ENGINE` is `off`), the JDK has
+neither `jmods` nor `lib/modules` (the note says so), or the engine failed. A failure is a tool error and the run exits
+with code 2; an engine that is off is a run note only. Either way the step's findings are missing from the run. An
+engine that is not there at all stops the run before any check: see [The engine is missing](#the-engine-is-missing).
 
 The unused code check is the exception: knip answers it whenever the engine cannot, so none of its findings are
 missing. A note that `The dead code checks ran in knip instead` means that the engine failed.
 
-**Fix.** Unset `NITPICKER_ENGINE=off` and the step switches set to `off`, or point `NITPICKER_ENGINE` at a working binary. Install
-nitpicker on the machine and platform that runs it, so `engine/bin/<platform>-<arch>/` holds the
-binary. For the JDK note, run the build with a full JDK. If the engine failed, the note carries its
+**Fix.** Unset `NITPICKER_ENGINE=off` and the step switches set to `off`, or point `NITPICKER_ENGINE` at a working binary. For the JDK note, run the build with a full JDK. If the engine failed, the note carries its
 message; report it with the project shape that triggers it.
 
 ### Error Prone cannot find a JDK
@@ -1134,20 +1144,6 @@ Maven runs on is older, and no suitable one is installed in the places nitpicker
 the system package. Or run Maven itself on JDK 21. On Gradle, the toolchain service finds or downloads
 the JDK.
 
-### Design facts cannot find a JDK 21
-
-**Symptom.** `design-facts-failure` reports `DesignFacts needs a JDK 21 or newer with a javac to compile and run,
-and <java> is JDK 17. nitpicker found no such JDK in JAVA_HOME, the JAVA_HOME_<N>_X64 variables,
-~/.m2/toolchains.xml, SDKMAN, ~/.gradle/jdks, /usr/lib/jvm or /Library/Java/JavaVirtualMachines.`
-
-**Cause.** The design rules run a small program written with pattern `switch`, so it compiles and runs only
-on a JDK 21 or newer, whatever release the project targets. Every JDK nitpicker finds is older, or has no
-`javac` (a JRE), so the design rules of the project are skipped; the other checks still run.
-
-**Fix.** Install a JDK 21 or newer in a place from the message: set `JAVA_HOME_21_X64` (hosted CI images set
-it), add a `jdkHome` entry in `~/.m2/toolchains.xml`, or install it with SDKMAN or the system package. Or point
-`JAVA_HOME` at it.
-
 ### Tool hosting misbehaves
 
 **Symptom.** A Maven or Gradle run with several modules prints `nitpicker: Java tools run in separate JVMs per module (tool hosting is off: ...)`, or a Java tool reports something a run on one module does not, or `java` processes named `nitpicker.host.ToolHost` stay after a crashed run.
@@ -1157,6 +1153,33 @@ it), add a `jdkHome` entry in `~/.m2/toolchains.xml`, or install it with SDKMAN 
 **Fix.** Set `NITPICKER_NO_TOOL_HOSTS=1` to turn hosting off; the results are those of a separate JVM per tool and module. Set `NITPICKER_TOOL_HOSTS_TRACE=<file>` to see which jobs ran hosted. Report a difference with the trace and the tool's name. A host exits by itself when the run that started it is gone; if one remains, kill it by its process id.
 
 ## Platforms
+
+### No engine for this platform
+
+**Symptom.** `nitpicker failed: nitpicker has no engine for freebsd-x64, so a check cannot run here.`
+Exit code 2, and nothing was analyzed.
+
+**Cause.** Most checks run on nitpicker's Rust engine, a native binary. The package holds one for Linux,
+macOS and Windows, each on x64 and arm64, and none for another system or CPU, such as BSD or 32-bit
+ARM.
+
+**Fix.** Run nitpicker on one of those platforms, for example in CI. An engine you build yourself also
+runs when `NITPICKER_ENGINE` names its file, but such a platform is not tested.
+
+### The engine is missing
+
+**Symptom.** `nitpicker failed: The nitpicker engine for linux-x64 is missing, so a check cannot run: there is no
+.../engine/bin/linux-x64/nitpicker-engine.` Exit code 2, and nothing was analyzed.
+
+**Cause.** nitpicker has an engine for this system and CPU, but this copy of nitpicker does not hold it. Usually the
+install is incomplete: a step copied or pruned `node_modules` and left out binary files, or `node_modules` comes from
+an older or changed package. An install straight from the git repository, or a tarball packed from a checkout, never
+holds the engine; only a release does.
+
+**Fix.** Install nitpicker again from a release on the machine that runs it, and copy the whole package folder where an
+image or a cache copies it. In a checkout of nitpicker, build the engine:
+`npm run build:engine`. `NITPICKER_ENGINE` can also name the file of an
+engine elsewhere.
 
 ### Windows and WSL
 

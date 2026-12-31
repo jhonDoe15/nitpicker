@@ -1,20 +1,15 @@
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { resolveLayout } from '../../../../layout.mts';
 import { fieldOf, textOf } from '../../../../../../../shared/values/readers.mts';
 import { accessibilityRuleNames } from '../../react-rules.mts';
 import { lintFixture } from '../../../../failure-messages/test-support/harness.mts';
-import { reactSyntaxConfigFor } from '../../react-scope.mts';
+import { reactSyntaxPolicy } from '../../test-support/react-policy.mts';
 import { accessibilityHints, extraAccessibilityRuleNames } from './accessibility-rules.mts';
 
-const config = [
-  { languageOptions: { parser: tseslint.parser } },
-  ...(await reactSyntaxConfigFor(resolveLayout())),
-];
+const reactSyntaxConfig = await reactSyntaxPolicy();
 
 function ruleIdsFor(markup: string) {
   return lintFixture({
-    config,
+    config: reactSyntaxConfig,
     filename: 'src/main/ui/form.tsx',
     code: `export const Form = () => <form>${markup}</form>;`,
   }).map(({ ruleId }) => ruleId);
@@ -77,10 +72,10 @@ describe('accessibility rules beyond the plugin recommendation', () => {
   });
 
   it('requires focus and blur handlers next to hover-only enter and leave handlers', () => {
-    const [, entry] = config;
+    const [, entry] = reactSyntaxConfig;
     const flagged = (attributes: string) =>
       lintFixture({
-        config,
+        config: reactSyntaxConfig,
         filename: 'src/main/ui/card.tsx',
         code: `export const Card = () => <div ${attributes} />;`,
       })
@@ -110,7 +105,7 @@ describe('accessibility rules beyond the plugin recommendation', () => {
 describe('accessibility messages', () => {
   function messagesFor(markup: string) {
     return lintFixture({
-      config,
+      config: reactSyntaxConfig,
       filename: 'src/main/ui/form.tsx',
       code: `export const Form = () => <form>${markup}</form>;`,
     }).map(({ message }) => message);

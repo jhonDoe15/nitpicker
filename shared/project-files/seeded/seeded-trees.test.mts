@@ -6,7 +6,8 @@ import {
   ageTree,
   useProjectFixtures,
 } from '../../../core/diff/git/test-support/projects/project-fixtures.mts';
-import { projectFilePaths, seedRepositoryTree } from '../project-files.mts';
+import { fieldOf, parseJson, textOf } from '../../values/readers.mts';
+import { projectFilePaths, seedRepositoryTree, seedUnlistedTree } from '../project-files.mts';
 import { loadTree } from '../repository-listing.mts';
 import { SEEDED_TREE_VARIABLE, seedTreesFrom, seededTree } from './seeded-trees.mts';
 
@@ -33,8 +34,8 @@ describe('seeded repository trees', () => {
       [SEEDED_TREE_VARIABLE]: file,
     });
     seedTreesFrom(file);
-    expect(seededTree(root)).toEqual(loadTree(root));
-    expect(seededTree(path.join(root, 'src'))).toBeUndefined();
+    expect(seededTree(root, loadTree)).toEqual(loadTree(root));
+    expect(seededTree(path.join(root, 'src'), loadTree)).toBeUndefined();
   });
 
   it('seeds many stages of one run from a single git listing', () => {
@@ -52,13 +53,24 @@ describe('seeded repository trees', () => {
     expect(afterFirst).toBeGreaterThan(0);
     expect(gitCalls(logFile)).toHaveLength(afterFirst);
     seedTreesFrom(second);
-    expect(seededTree(root)?.files).toEqual(['README.md', 'src/a.ts', 'src/deep/b.ts']);
+    expect(seededTree(root, loadTree)?.files).toEqual(['README.md', 'src/a.ts', 'src/deep/b.ts']);
   });
 
   it('seeds nothing outside a repository', () => {
     const root = outsideGit(SOURCES);
 
     expect(seedRepositoryTree(root, path.join(temporaryRoot(), 'tree.json'))).toEqual({});
+  });
+
+  it('finds the files of a folder whose repository git cannot list', () => {
+    const root = outsideGit(SOURCES);
+    const files = projectFilePaths(root);
+    const file = path.join(temporaryRoot(), 'tree.json');
+    seedUnlistedTree(root, file);
+    seedTreesFrom(file);
+
+    expect(files).toHaveLength(Object.keys(SOURCES).length);
+    expect(projectFilePaths(root)).toEqual(files);
   });
 
   it('lists the files of a seeded repository without running git, even after folders change', () => {
@@ -78,13 +90,45 @@ describe('seeded repository trees', () => {
     expect(gitCalls(logFile)).toEqual([]);
   });
 
+  it('lists an unlisted seed when its repository is asked for, once for all processes', () => {
+    const root = gitProject(SOURCES);
+    const file = path.join(temporaryRoot(), 'tree.json');
+    const logFile = path.join(temporaryRoot(), 'git.log');
+    writeFileSync(logFile, '');
+    tracedGit(logFile);
+    seedUnlistedTree(path.join(root, 'src'), file);
+    seedTreesFrom(file);
+
+    expect(seededTree(path.join(root, 'src'), loadTree)).toBeUndefined();
+    expect(gitCalls(logFile)).toEqual([]);
+
+    const first = seededTree(root, loadTree);
+    const listings = gitCalls(logFile).length;
+    seedTreesFrom(file);
+
+    expect(first?.files).toEqual(['README.md', 'src/a.ts', 'src/deep/b.ts']);
+    expect(listings).toBeGreaterThan(0);
+    expect(seededTree(root, loadTree)).toEqual(first);
+    expect(gitCalls(logFile)).toHaveLength(listings);
+  });
+
+  it('leaves an unlisted seed that git cannot list to the caller', () => {
+    const file = path.join(temporaryRoot(), 'tree.json');
+    seedUnlistedTree(gitProject(SOURCES), file);
+    const seed = readFileSync(file, 'utf8');
+    seedTreesFrom(file);
+
+    expect(seededTree(textOf(fieldOf(parseJson(seed), 'value')), () => undefined)).toBeUndefined();
+    expect(readFileSync(file, 'utf8')).toBe(seed);
+  });
+
   it('reads a seed without a top folder as the listing of no repository', () => {
     const file = path.join(temporaryRoot(), 'tree.json');
     writeFileSync(file, '{"kind":"file","value":"a.ts"}\n');
     seedTreesFrom(file);
 
-    expect(seededTree('/repository')).toBeUndefined();
-    expect(seededTree('')).toEqual({
+    expect(seededTree('/repository', loadTree)).toBeUndefined();
+    expect(seededTree('', loadTree)).toEqual({
       files: ['a.ts'],
       links: new Set(),
       submodules: new Set(),

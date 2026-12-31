@@ -4,12 +4,13 @@
 use super::collect::SIDE_EFFECTS;
 
 /// Which loop of `getImportsAndExports` adds an import; knip runs `staticImports`, then `staticExports`, then walks
-/// the syntax tree.
+/// the syntax tree and reads the comments.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub(in crate::typescript::knip) enum Phase {
     Import,
     Export,
     Walk,
+    Comment,
 }
 
 /// Where an import is written: the byte offset knip reports (`specifierPos ?? pos`), whether `isType` is set and the
@@ -50,13 +51,6 @@ pub(in crate::typescript::knip) struct Named {
     pub col: usize,
     pub type_only: bool,
     pub(super) phase: Phase,
-}
-
-/// The modules a file names, in knip's order, and the constructs that name more than is listed here.
-#[derive(Default, Debug, PartialEq)]
-pub(in crate::typescript::knip) struct Names {
-    pub named: Vec<Named>,
-    pub gaps: Vec<&'static str>,
 }
 
 pub(super) fn identifier_of(identifier: Option<&str>) -> String {

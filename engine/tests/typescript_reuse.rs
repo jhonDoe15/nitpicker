@@ -1,5 +1,5 @@
 //! Runs the engine on TypeScript fixtures and compares the definitions, imports, exports and near-duplicate units it reads with what
-//! the Node analyzer read from the same files. Half surrogate pairs are compared as written: JSON readers reject them. The expected file comes from `parity/typescript-reuse-expected.mts`.
+//! the Node analyzer read from the same files. Half surrogate pairs are compared as written: JSON readers reject them. The expected file is what that analyzer read last: a new case is a unit test.
 use std::path::Path;
 use std::process::Command;
 
@@ -72,7 +72,7 @@ fn reuse_facts_match_the_node_analyzer() {
 }
 
 #[test]
-fn files_the_engine_cannot_read_like_the_compiler_are_marked() {
+fn a_file_without_a_tree_is_marked_and_an_html_comment_is_a_comment() {
     let folder = std::env::temp_dir().join(format!("nitpicker-engine-unparsed-{}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("folder");
     let sources = [
@@ -100,11 +100,9 @@ fn files_the_engine_cannot_read_like_the_compiler_are_marked() {
         .map(|line| serde_json::from_str(line).expect("json"))
         .collect();
     let handed_back: Vec<Option<&str>> = facts.iter().map(|line| line["handBack"]["file"].as_str()).collect();
-    assert_eq!(handed_back, [Some("broken.ts"), Some("html.js"), None]);
-    assert!(
-        facts[..2]
-            .iter()
-            .all(|line| line["handBack"]["reason"] == "unparsed" && line["handBack"]["detail"].is_string())
-    );
+    assert_eq!(handed_back, [Some("broken.ts"), None, None]);
+    assert_eq!(facts[0]["handBack"]["reason"], "unparsed");
+    assert!(facts[0]["handBack"]["detail"].is_string());
+    assert_eq!(facts[1]["definitions"].as_array().map(Vec::len), Some(1));
     assert_eq!(facts[2]["definitions"].as_array().map(Vec::len), Some(1));
 }

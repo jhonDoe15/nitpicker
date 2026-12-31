@@ -150,11 +150,7 @@ fn collect(session: &mut Session, sources: &Sources, own_root: &str, plans: &[Fi
                         else {
                             continue;
                         };
-                        if !session
-                            .server
-                            .signatures_of(&session.project, member_type.id, false)?
-                            .is_empty()
-                        {
+                        if !session.signatures_of(&member_type, false)?.is_empty() {
                             own.push(found.methods.len());
                             found.methods.push(Method {
                                 name: member.name,

@@ -195,7 +195,7 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let (filename, text) = (context.file.path, context.file.text);
     let mut render: HashMap<u32, bool> = HashMap::new();
-    for statement in view.nodes().filter(|node| node.is("ExpressionStatement")) {
+    for statement in view.of_kind("ExpressionStatement") {
         let Some(function) = enclosing_function(statement) else {
             continue;
         };

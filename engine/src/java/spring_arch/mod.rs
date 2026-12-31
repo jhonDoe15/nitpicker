@@ -25,6 +25,7 @@ mod tests;
 mod web;
 mod world;
 
+use super::types::classfile::ParameterNames;
 use super::types::compiled::{self, CompiledClass};
 use super::types::index::TypeIndex;
 use std::cell::RefCell;
@@ -238,7 +239,7 @@ impl Settings {
         index.load_jdk(&super::types::project::jdk_modules());
         index.settle();
         Classes {
-            main: compiled::read(&self.main),
+            main: compiled::read(&self.main, ParameterNames::Written),
             index,
             main_dirs: self.main.clone(),
             library: RefCell::default(),
@@ -252,8 +253,8 @@ impl Settings {
         state::check(report);
         tests::check(
             report.classes,
-            &compiled::read(&self.unit),
-            &compiled::read(&self.other),
+            &compiled::read(&self.unit, ParameterNames::Written),
+            &compiled::read(&self.other, ParameterNames::Written),
             &mut report.found,
         );
     }

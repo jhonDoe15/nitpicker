@@ -96,16 +96,12 @@ impl Suppressions {
         self.comments.is_empty() && !self.annotated
     }
 
-    /// Whether a finding of `rule` on node `id` is silenced where it is reported; the suppressor that silences it is
+    /// Whether a finding of `rule` on node `id`, reported on `line`, is silenced; the suppressor that silences it is
     /// marked as used.
-    pub fn hides(&self, machine: &Machine, id: u32, rule: &str) -> bool {
+    pub fn hides(&self, machine: &Machine, (id, line): (u32, usize), rule: &str) -> bool {
         if self.annotated && self.is_annotated_away(machine, id, rule) {
             return true;
         }
-        let line = match machine.tree.attribute(machine.file, id, "BeginLine") {
-            Some(Value::Whole(line)) => line as usize,
-            _ => 0,
-        };
         let is_marked = self.comments.contains_key(&line);
         if is_marked {
             self.used_lines.borrow_mut().insert(line);

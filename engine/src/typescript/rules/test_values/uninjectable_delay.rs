@@ -159,7 +159,7 @@ pub fn check(context: &mut Context) {
     let bindings = module_bindings(view.program(), &TIMER_MODULES);
     let exported = exported_local_names(view.program());
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some((timer, index)) = timer_of(scopes, &bindings, call) else {
             continue;
         };

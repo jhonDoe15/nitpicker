@@ -15,6 +15,7 @@ export const GRADLE_PLAN_FILE = 'gradle-plan.json';
 export const STAMPS_FILE = 'stamps.json';
 export const HEARTBEAT_MS = 1000;
 export const SILENCE_LIMIT_MS = 30 * HEARTBEAT_MS;
+export const WAIT_LIMIT_MS = 600 * HEARTBEAT_MS;
 
 export function pollsWhile(isWaiting: () => boolean, milliseconds: number): Iterable<number> {
   return {

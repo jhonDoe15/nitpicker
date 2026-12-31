@@ -144,7 +144,7 @@ export function runSample({
     }
     const all = runNitpicker({
       ...shared,
-      args: ['--all', '--output', allReports],
+      args: ['--all', '--metrics', '--output', allReports],
       coverageEvidence: evidence('all'),
     });
     repository.change();

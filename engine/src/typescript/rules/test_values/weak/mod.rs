@@ -39,7 +39,7 @@ pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let mut found: Vec<(u32, u32, String)> = Vec::new();
     let mut asserts = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         if let Some((family, expectation)) = expect_form(call) {
             if let Some(property) = expectation.property {
                 found.push((

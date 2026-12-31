@@ -127,8 +127,12 @@ export function evaluateFileLimits(files: readonly LimitFile[], options: LimitOp
 }
 
 function lineCount(text: string): number {
-  const lines = text.split(/\r?\n/u);
-  return lines.at(-1) === '' ? lines.length - 1 : lines.length;
+  const isEnded = text === '' || text.endsWith('\n');
+  return text.split('\n').length - (isEnded ? 1 : 0);
+}
+
+function mayHoldLongLine(text: string, limit: number): boolean {
+  return text.split('\n').some((line) => line.length > limit);
 }
 
 function fileLineFindings(file: LimitFile, context: Context): Finding[] {
@@ -152,7 +156,11 @@ function fileLineFindings(file: LimitFile, context: Context): Finding[] {
 
 function lineFindings(file: LimitFile, context: Context): Finding[] {
   const limit = context.limits.lineLength;
-  if (context.isExcepted(RULE_IDS.lineLength, file.path) || isGeneratedText(file.text)) {
+  if (
+    !mayHoldLongLine(file.text, limit) ||
+    context.isExcepted(RULE_IDS.lineLength, file.path) ||
+    isGeneratedText(file.text)
+  ) {
     return [];
   }
   const exception = exceptionEntryText({ rule: RULE_IDS.lineLength, path: file.path });
@@ -160,7 +168,7 @@ function lineFindings(file: LimitFile, context: Context): Finding[] {
   const lines = file.text.split(/\r?\n/u);
   const header = leadingCommentLines(lines);
   return lines.flatMap((text, index) => {
-    const value = Array.from(text).length;
+    const value = text.length <= limit ? text.length : Array.from(text).length;
     if (value <= limit || index < header || isUnbreakable(text, limit)) {
       return [];
     }

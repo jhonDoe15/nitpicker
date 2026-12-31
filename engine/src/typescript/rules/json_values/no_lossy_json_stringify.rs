@@ -132,7 +132,7 @@ pub fn check(context: &mut Context) {
         return;
     };
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let arguments = call.nodes("arguments");
         let Some(value) = arguments.first().copied() else {
             continue;

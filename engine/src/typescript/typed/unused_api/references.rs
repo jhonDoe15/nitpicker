@@ -4,7 +4,8 @@ use super::outside::{note_element_reads, note_typed_targets};
 use super::paths;
 use super::resolve::{name_of_declaration, referenced_symbol, target_of, target_of_symbol};
 use super::syntax::{
-    Passes, callee_name, is_string_literal_like, is_wrapper_call, jsx_passes, object_passes, text, unwrap_expression,
+    Passes, called_name, is_string_literal_like, is_wrapper_call, jsx_passes, object_passes, text, unwrap_expression,
+    written,
 };
 use super::targets::wrapped_reference;
 use super::uses::Uses;
@@ -12,18 +13,36 @@ use super::{Analysis, Reference, declared};
 use crate::typescript::types::nodes::{NodeTable, ROOT};
 use crate::typescript::types::server::Symbol;
 use crate::typescript::types::tables::kind as K;
-use crate::typescript::types::tables::{node_flags, symbol_flags};
-use std::collections::HashSet;
+use crate::typescript::types::tables::symbol_flags;
+use rustc_hash::FxHashSet;
 
 struct State<'f> {
     path: &'f str,
     table: &'f NodeTable,
     role: String,
     package_dir: Option<String>,
-    names: HashSet<String>,
-    namespaces: HashSet<String>,
-    consumed: HashSet<u32>,
+    /// The names of all targets.
+    targets: &'f FxHashSet<String>,
+    /// What this file calls the targets it imports.
+    names: FxHashSet<String>,
+    namespaces: FxHashSet<String>,
+    consumed: FxHashSet<u32>,
     uses: Uses<'f>,
+}
+
+impl State<'_> {
+    fn names_target(&self, name: &str) -> bool {
+        self.names.contains(name) || self.targets.contains(name)
+    }
+
+    /// Whether a member access starts at an imported namespace.
+    fn is_in_namespace(&self, access: u32) -> bool {
+        if self.namespaces.is_empty() {
+            return false;
+        }
+        let root = leftmost(self.table, access);
+        self.table.kind(root) == K::IDENTIFIER && self.namespaces.contains(&*written(self.table, root))
+    }
 }
 
 fn is_type_node(kind: u32) -> bool {
@@ -80,13 +99,12 @@ fn leftmost(table: &NodeTable, mut node: u32) -> u32 {
 fn may_be_target(state: &State, node: u32) -> bool {
     let table = state.table;
     match table.kind(node) {
-        K::IDENTIFIER => state.names.contains(&text(table, node)),
+        K::IDENTIFIER => state.names_target(&written(table, node)),
         K::PROPERTY_ACCESS_EXPRESSION => {
-            let root = leftmost(table, node);
             table
                 .child(node, "name")
-                .is_some_and(|name| state.names.contains(&text(table, name)))
-                || (table.kind(root) == K::IDENTIFIER && state.namespaces.contains(&text(table, root)))
+                .is_some_and(|name| state.names_target(&written(table, name)))
+                || state.is_in_namespace(node)
         }
         _ => false,
     }
@@ -94,13 +112,12 @@ fn may_be_target(state: &State, node: u32) -> bool {
 
 /// The same for the name of a type query, `Part` or `parts.Part`.
 fn may_be_typed_target(state: &State, name: u32) -> bool {
-    let named =
-        |node: Option<u32>, names: &HashSet<String>| node.is_some_and(|node| names.contains(&text(state.table, node)));
+    let text_of = |node: Option<u32>| node.map(|node| text(state.table, node));
     if state.table.kind(name) == K::QUALIFIED_NAME {
-        return named(state.table.child(name, "right"), &state.names)
-            || named(state.table.child(name, "left"), &state.namespaces);
+        return text_of(state.table.child(name, "right")).is_some_and(|name| state.names_target(&name))
+            || text_of(state.table.child(name, "left")).is_some_and(|name| state.namespaces.contains(&name));
     }
-    named(Some(name), &state.names)
+    state.names_target(&text(state.table, name))
 }
 
 fn referenced_component(analysis: &mut Analysis, state: &State, node: Option<u32>) -> Result<Option<usize>, String> {
@@ -136,9 +153,7 @@ fn escape_module(analysis: &mut Analysis, state: &State, module: Option<&Symbol>
 
 fn escape_files(analysis: &mut Analysis, state: &State, matches: impl Fn(&str) -> bool) -> Result<(), String> {
     for file in analysis.files.clone().into_iter().filter(|file| matches(file)) {
-        let module = analysis
-            .session
-            .symbol_at(&format!("{ROOT}.{}.{file}", K::SOURCE_FILE))?;
+        let module = analysis.session.symbol_of(&file, ROOT)?;
         escape_module(analysis, state, module.as_deref())?;
     }
     Ok(())
@@ -151,12 +166,12 @@ fn is_import_meta_glob(table: &NodeTable, callee: u32) -> bool {
             .is_some_and(|expression| table.kind(expression) == K::META_PROPERTY)
         && table
             .child(callee, "name")
-            .is_some_and(|name| matches!(text(table, name).as_str(), "glob" | "globEager"))
+            .is_some_and(|name| matches!(&*written(table, name), "glob" | "globEager"))
 }
 
 fn is_module_load(table: &NodeTable, callee: u32) -> bool {
     table.kind(callee) == K::IMPORT_KEYWORD
-        || (table.kind(callee) == K::IDENTIFIER && text(table, callee) == "require")
+        || (table.kind(callee) == K::IDENTIFIER && written(table, callee) == "require")
         || is_import_meta_glob(table, callee)
 }
 
@@ -178,7 +193,8 @@ fn handle_module_load(analysis: &mut Analysis, state: &State, call: u32, callee:
         let patterns: Vec<String> = texts
             .iter()
             .filter(|pattern| pattern.starts_with('.'))
-            .map(|pattern| paths::join(directory, pattern))
+            .flat_map(|pattern| paths::alternatives(pattern))
+            .map(|pattern| paths::join(directory, &pattern))
             .collect();
         if let Some(unsupported) = patterns.iter().find(|pattern| !paths::glob_is_supported(pattern)) {
             return Err(format!("the glob {unsupported} uses syntax the engine does not match"));
@@ -196,7 +212,7 @@ fn handle_module_load(analysis: &mut Analysis, state: &State, call: u32, callee:
             }
         }
         Some(literal) if is_string_literal_like(table, literal) => {
-            let module = analysis.session.symbol_at(&table.handle(literal, state.path))?;
+            let module = analysis.session.symbol_of(state.path, literal)?;
             escape_module(analysis, state, module.as_deref())?;
         }
         _ => {}
@@ -269,15 +285,12 @@ fn handle_call(analysis: &mut Analysis, state: &mut State, call: u32) -> Result<
         return Ok(());
     };
     let callee = unwrap_expression(table, expression);
-    let name = callee_name(table, callee);
+    let name = called_name(table, callee);
     if is_module_load(table, callee) {
         handle_module_load(analysis, state, call, callee)?;
-    } else if let Some(name) = name.filter(|name| {
-        matches!(
-            name.as_str(),
-            "createElement" | "jsx" | "jsxs" | "jsxDEV" | "cloneElement"
-        )
-    }) {
+    } else if let Some(name) =
+        name.filter(|name| matches!(&**name, "createElement" | "jsx" | "jsxs" | "jsxDEV" | "cloneElement"))
+    {
         handle_element_call(analysis, state, call, &name)?;
     } else if may_be_target(state, callee)
         && let Some(target) = target_of(analysis, state.path, table, callee)?
@@ -315,7 +328,7 @@ fn handle_default_props(analysis: &mut Analysis, state: &State, assignment: u32)
         && table.kind(left) == K::PROPERTY_ACCESS_EXPRESSION
         && table
             .child(left, "name")
-            .is_some_and(|name| text(table, name) == "defaultProps");
+            .is_some_and(|name| written(table, name) == "defaultProps");
     if !is_defaults {
         return Ok(());
     }
@@ -332,7 +345,7 @@ fn is_benign_access(table: &NodeTable, identifier: u32) -> bool {
             && table.child(parent, "expression") == Some(identifier)
             && !table
                 .child(parent, "name")
-                .is_some_and(|name| matches!(text(table, name).as_str(), "call" | "apply" | "bind"))
+                .is_some_and(|name| matches!(&*written(table, name), "call" | "apply" | "bind"))
     })
 }
 
@@ -359,8 +372,8 @@ fn handle_identifier(analysis: &mut Analysis, state: &State, identifier: u32) ->
     if state.consumed.contains(&identifier) || parent.is_some_and(|parent| table.kind(parent) == K::EXPORT_ASSIGNMENT) {
         return Ok(());
     }
-    let name = text(table, identifier);
-    if state.namespaces.contains(&name)
+    let name = written(table, identifier);
+    if state.namespaces.contains(&*name)
         && !is_benign_access(table, identifier)
         && parent.is_none_or(|parent| table.kind(parent) != K::NAMESPACE_IMPORT)
     {
@@ -372,11 +385,8 @@ fn handle_identifier(analysis: &mut Analysis, state: &State, identifier: u32) ->
     let member_of = parent.filter(|parent| {
         table.kind(*parent) == K::PROPERTY_ACCESS_EXPRESSION && table.child(*parent, "name") == Some(identifier)
     });
-    let via_namespace = member_of.is_some_and(|parent| {
-        let root = leftmost(table, parent);
-        table.kind(root) == K::IDENTIFIER && state.namespaces.contains(&text(table, root))
-    });
-    if !(state.names.contains(&name) || via_namespace) {
+    let via_namespace = member_of.is_some_and(|parent| state.is_in_namespace(parent));
+    if !(state.names_target(&name) || via_namespace) {
         return Ok(());
     }
     let symbol = referenced_symbol(analysis, state.path, table, identifier)?;
@@ -422,23 +432,21 @@ fn visit(analysis: &mut Analysis, state: &mut State, node: u32) -> Result<(), St
     }
 }
 
+/// Whether an identifier may stand for a target or a namespace. The names of all others are not looked at again.
 fn may_name_target(state: &State, identifier: u32) -> bool {
     let table = state.table;
-    let parent = table.parent(identifier);
-    if parent.is_some_and(|parent| {
+    let name = written(table, identifier);
+    state.names_target(&name)
+        || state.namespaces.contains(&*name)
+        || table
+            .parent(identifier)
+            .is_some_and(|parent| table.kind(parent) == K::PROPERTY_ACCESS_EXPRESSION && state.is_in_namespace(parent))
+}
+
+fn is_shorthand(table: &NodeTable, identifier: u32) -> bool {
+    table.parent(identifier).is_some_and(|parent| {
         table.kind(parent) == K::SHORTHAND_PROPERTY_ASSIGNMENT && table.child(parent, "name") == Some(identifier)
-    }) {
-        return false;
-    }
-    let name = text(table, identifier);
-    state.names.contains(&name)
-        || state.namespaces.contains(&name)
-        || parent.is_some_and(|parent| {
-            table.kind(parent) == K::PROPERTY_ACCESS_EXPRESSION && {
-                let root = leftmost(table, parent);
-                table.kind(root) == K::IDENTIFIER && state.namespaces.contains(&text(table, root))
-            }
-        })
+    })
 }
 
 pub fn walked(table: &NodeTable) -> Vec<u32> {
@@ -447,35 +455,38 @@ pub fn walked(table: &NodeTable) -> Vec<u32> {
     while let Some(node) = pending.pop() {
         nodes.push(node);
         if !is_skipped_subtree(table.kind(node)) {
-            let children: Vec<u32> = table
-                .children(node)
-                .filter(|child| table.flags(*child) & node_flags::REPARSED == 0)
-                .collect();
-            pending.extend(children.into_iter().rev());
+            let first = pending.len();
+            pending.extend(table.children(node));
+            pending[first..].reverse();
         }
     }
     nodes
 }
 
-fn ask_ahead(analysis: &mut Analysis, state: &State, nodes: &[u32]) {
-    let identifiers: Vec<u32> = nodes
+/// The identifiers that may name a target, in the order of `nodes`, with their symbols asked for in one go.
+fn named_ahead(analysis: &mut Analysis, state: &State, nodes: &[u32]) -> Vec<u32> {
+    let table = state.table;
+    let identifiers = nodes.iter().copied().filter(|node| table.kind(*node) == K::IDENTIFIER);
+    let named: Vec<u32> = identifiers.filter(|node| may_name_target(state, *node)).collect();
+    let asked: Vec<u32> = named
         .iter()
         .copied()
-        .filter(|node| state.table.kind(*node) == K::IDENTIFIER && may_name_target(state, *node))
+        .filter(|node| !is_shorthand(table, *node))
         .collect();
-    symbols_ahead(analysis, state.path, state.table, &identifiers);
+    symbols_ahead(analysis, state.path, &asked);
+    named
 }
 
 pub fn collect(analysis: &mut Analysis) -> Result<(), String> {
+    let targets = std::mem::take(&mut analysis.registry.names);
     for path in analysis.files.clone() {
         let info = &analysis.input.files[&path];
         let (role, package_dir) = (info.role.clone(), info.package_dir.clone());
         let table = analysis.table(&path)?;
         let ImportedNames {
-            targets: mut names,
+            targets: names,
             namespaces,
         } = imported_names(analysis, &path, &table)?;
-        names.extend(analysis.registry.names.iter().cloned());
         let nodes = walked(&table);
         let uses = Uses::new(&table, &nodes);
         let mut state = State {
@@ -483,14 +494,17 @@ pub fn collect(analysis: &mut Analysis) -> Result<(), String> {
             table: &table,
             role,
             package_dir,
+            targets: &targets,
             names,
             namespaces,
-            consumed: HashSet::new(),
+            consumed: FxHashSet::default(),
             uses,
         };
-        ask_ahead(analysis, &state, &nodes);
+        let mut named = named_ahead(analysis, &state, &nodes).into_iter().peekable();
         for node in nodes.iter().copied() {
-            visit(analysis, &mut state, node)?;
+            if table.kind(node) != K::IDENTIFIER || named.next_if_eq(&node).is_some() {
+                visit(analysis, &mut state, node)?;
+            }
         }
         if state.role == "production" {
             note_element_reads(analysis, &path, &table, &nodes);

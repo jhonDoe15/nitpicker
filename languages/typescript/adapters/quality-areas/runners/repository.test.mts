@@ -1,11 +1,8 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { writeFileTree } from '../../test-support/file-tree.mts';
 import { createAnalyzerRunnerProject, inProject } from './test-support/analyzer-runner-project.mts';
-import { runCodingStandards, runStructure } from './repository.mts';
+import { runCodingStandards } from './repository.mts';
 
 const STANDARDS = 'languages/typescript/preset/coding-standards/check.mjs';
-const STRUCTURE = 'languages/typescript/preset/structure/analyze.mjs';
 
 describe('the coding standard sites of a change', () => {
   it('compares them with the recorded inventory and words a site without a message', async () => {
@@ -40,34 +37,5 @@ describe('the coding standard sites of a change', () => {
       'New coding-standard site: t',
       'told',
     ]);
-  });
-});
-
-describe('the structure of several source roots', () => {
-  it.each([
-    [['src'], ['summary:files']],
-    [
-      ['src', 'lib'],
-      ['src|summary:files', 'lib|summary:files'],
-    ],
-  ])('keys the totals of %j by root', async (sourceRoots, identities) => {
-    const project = createAnalyzerRunnerProject({
-      name: 'structure',
-      analyzer: STRUCTURE,
-      analyzerFunction: 'analyzeProductionFiles',
-      extraFiles: { 'project/a.ts': '' },
-      body: "return { summary: { files: 1 }, functions: [{ source: 'a.ts', function: 'f', start: 1, end: 1, lines: 1 }] };",
-    });
-    writeFileTree(project.directory, {
-      'policy.json': JSON.stringify({ exclude: [], layout: { sourceRoots }, exceptions: [] }),
-      [path.join('project', 'src', 'a.ts')]: '',
-      [path.join('project', 'lib', 'b.ts')]: '',
-    });
-
-    const findings = await inProject(project, runStructure);
-
-    expect(
-      findings.filter(({ rule }) => rule === 'structure').map(({ identity }) => identity),
-    ).toEqual(identities);
   });
 });

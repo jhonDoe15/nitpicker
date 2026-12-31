@@ -5,14 +5,10 @@
 mod annotations;
 mod calls;
 mod collaborators;
+mod commonjs;
 mod decisions;
-mod documented;
-mod documented_functions;
-mod documented_names;
 mod names;
 mod refusal;
-mod script_fields;
-mod scripts;
 mod sites;
 pub mod syntax;
 mod targets;
@@ -24,13 +20,13 @@ mod wiring;
 use crate::typescript::types::nodes::{NodeTable, ROOT, parse_handle};
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::session::Session;
-use crate::typescript::types::tables::symbol_flags;
-use serde::Deserialize;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct FileInput {
     /// The path findings name the file by.
     pub path: String,
@@ -39,7 +35,7 @@ pub struct FileInput {
     pub framework_default: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct Input {
     /// The files whose declarations are judged, by absolute name, in the order facts are reported in.
     pub files: Vec<(String, FileInput)>,
@@ -51,9 +47,6 @@ pub struct Input {
     pub path_prefixes: Vec<String>,
     /// Whether the project publishes anything, so export names are worth collecting.
     pub published: bool,
-    /// Whether the project lets a value be `any` without saying so (`noImplicitAny` is off).
-    #[serde(rename = "implicitAny")]
-    pub implicit_any: bool,
 }
 
 /// A node of some file of the program.
@@ -122,9 +115,16 @@ pub struct Cx<'a> {
     pub input: &'a Input,
     paths: Vec<String>,
     ids: HashMap<String, u32>,
-    tables: Vec<Rc<NodeTable>>,
+    tables: Vec<Arc<NodeTable>>,
     types_at: HashMap<At, Option<Rc<Type>>>,
+    symbols_at: HashMap<At, Option<Rc<Symbol>>>,
     asked_ahead: HashSet<u32>,
+    /// The places of `input.files` by file.
+    inputs: HashMap<u32, usize>,
+    declared: HashMap<u64, Rc<[At]>>,
+    valued: HashMap<u64, Option<At>>,
+    entries_by_type: HashMap<u64, Option<usize>>,
+    texts_by_type: HashMap<u64, String>,
     pub registry: Registry,
 }
 
@@ -142,8 +142,8 @@ impl Cx<'_> {
         self.tables.push(table);
         Ok(id)
     }
-    pub fn table(&self, file: u32) -> Rc<NodeTable> {
-        Rc::clone(&self.tables[file as usize])
+    pub fn table(&self, file: u32) -> Arc<NodeTable> {
+        Arc::clone(&self.tables[file as usize])
     }
     pub fn path(&self, file: u32) -> &str {
         &self.paths[file as usize]
@@ -158,38 +158,60 @@ impl Cx<'_> {
             node,
         })
     }
+    /// What nitpicker knows about a file whose declarations are judged.
+    pub fn info(&self, file: u32) -> Option<&FileInput> {
+        let place = self.inputs.get(&file)?;
+        Some(&self.input.files[*place].1)
+    }
     pub fn kind(&self, at: At) -> u32 {
         self.tables[at.file as usize].kind(at.node)
     }
     pub fn symbol(&mut self, at: At) -> Found<Option<Rc<Symbol>>> {
-        let handle = self.handle(at);
-        self.session.symbol_at(&handle)
-    }
-    /// The symbol, or what it stands for when it is an alias.
-    pub fn follow(&mut self, symbol: Option<Rc<Symbol>>) -> Found<Option<Rc<Symbol>>> {
-        match symbol {
-            Some(symbol) if symbol.flags & symbol_flags::ALIAS != 0 => self.session.aliased(&symbol),
-            other => Ok(other),
+        if let Some(known) = self.symbols_at.get(&at) {
+            return Ok(known.clone());
         }
+        let found = self.session.symbol_of(&self.paths[at.file as usize], at.node)?;
+        self.symbols_at.insert(at, found.clone());
+        Ok(found)
+    }
+    /// The symbol, or what it stands for when it is an alias or a name in `module.exports = { add, total }`.
+    pub fn follow(&mut self, symbol: Option<Rc<Symbol>>) -> Found<Option<Rc<Symbol>>> {
+        let symbol = self.session.resolved(symbol)?;
+        let Some(exported) = commonjs::exported_shorthand(self, symbol.as_deref())? else {
+            return Ok(symbol);
+        };
+        let value: Option<Symbol> = self.session.ask(
+            "getShorthandAssignmentValueSymbol",
+            json!({ "location": self.handle(exported) }),
+        )?;
+        self.session.resolved(value.map(Rc::new))
     }
     pub fn declarations(&mut self, symbol: Option<&Symbol>) -> Found<Vec<At>> {
         let Some(symbol) = symbol else { return Ok(Vec::new()) };
-        symbol.declarations.iter().map(|handle| self.at(handle)).collect()
+        if let Some(known) = self.declared.get(&symbol.id) {
+            return Ok(known.to_vec());
+        }
+        let places = symbol.declarations.iter().map(|handle| self.at(handle));
+        let places: Vec<At> = places.collect::<Found<_>>()?;
+        self.declared.insert(symbol.id, places.as_slice().into());
+        Ok(places)
     }
     pub fn value_declaration(&mut self, symbol: Option<&Symbol>) -> Found<Option<At>> {
-        match symbol.and_then(|symbol| symbol.value_declaration.as_deref()) {
-            Some(handle) => self.at(handle).map(Some),
-            None => Ok(None),
+        let Some(symbol) = symbol else { return Ok(None) };
+        if let Some(known) = self.valued.get(&symbol.id) {
+            return Ok(*known);
         }
+        let handle = symbol.value_declaration.as_deref();
+        let place = handle.map(|handle| self.at(handle)).transpose()?;
+        self.valued.insert(symbol.id, place);
+        Ok(place)
     }
     pub fn type_at(&mut self, at: At) -> Found<Option<Rc<Type>>> {
         if let Some(known) = self.types_at.get(&at) {
             return Ok(known.clone());
         }
-        let found: Option<Type> = self
-            .session
-            .ask("getTypeAtLocation", json!({ "location": self.handle(at) }))?;
-        let found = found.map(Rc::new);
+        let found = self.session.types_of(&self.paths[at.file as usize], &[at.node])?;
+        let found = found.into_iter().next().flatten().map(Rc::new);
         self.types_at.insert(at, found.clone());
         Ok(found)
     }
@@ -219,7 +241,7 @@ fn exported_nodes(cx: &mut Cx, file: u32) -> Found<(HashSet<At>, Vec<(At, String
         Some(module) => cx.session.exports_of(module)?,
         None => Rc::new(Vec::new()),
     };
-    let mut nodes = HashSet::new();
+    let mut nodes = HashSet::default();
     let mut names = Vec::new();
     for symbol in exports.iter() {
         let target = cx.follow(Some(Rc::clone(symbol)))?;
@@ -234,17 +256,6 @@ fn exported_nodes(cx: &mut Cx, file: u32) -> Found<(HashSet<At>, Vec<(At, String
     Ok((nodes, names))
 }
 
-/// `export = x` in a file that exports something else as well: an error in both compilers.
-fn mixes_export_forms(table: &NodeTable) -> bool {
-    use crate::typescript::types::tables::kind as K;
-    let statements = table.listed(ROOT, "statements");
-    let assigns = |statement: &u32| table.kind(*statement) == K::EXPORT_ASSIGNMENT && table.data_bit(*statement, 24);
-    let exports = |statement: &u32| {
-        table.kind(*statement) == K::EXPORT_DECLARATION || table.has_modifier(*statement, K::EXPORT_KEYWORD)
-    };
-    statements.iter().any(assigns) && statements.iter().any(exports)
-}
-
 fn export_names(names: &HashMap<u32, Vec<(At, String)>>, declaration: At) -> Vec<&String> {
     names
         .get(&declaration.file)
@@ -255,9 +266,14 @@ fn export_names(names: &HashMap<u32, Vec<(At, String)>>, declaration: At) -> Vec
         .collect()
 }
 
-/// The answer when the Node check has to give the facts: the other checks of the run keep their answers.
-fn handed_back(reason: &str) -> Value {
-    json!({ "handedBack": reason })
+/// Whether a text has the character that stands for one the compiler's tree cannot carry.
+fn has_unknown_character(value: &Value) -> bool {
+    match value {
+        Value::String(text) => text.contains('\u{fffd}'),
+        Value::Array(items) => items.iter().any(has_unknown_character),
+        Value::Object(fields) => fields.values().any(has_unknown_character),
+        _ => false,
+    }
 }
 
 pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
@@ -265,29 +281,28 @@ pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
         session,
         input,
         paths: Vec::new(),
-        ids: HashMap::new(),
+        ids: HashMap::default(),
         tables: Vec::new(),
-        types_at: HashMap::new(),
-        asked_ahead: HashSet::new(),
+        types_at: HashMap::default(),
+        symbols_at: HashMap::default(),
+        asked_ahead: HashSet::default(),
+        inputs: HashMap::default(),
+        declared: HashMap::default(),
+        valued: HashMap::default(),
+        entries_by_type: HashMap::default(),
+        texts_by_type: HashMap::default(),
         registry: Registry::default(),
     };
     let mut files = Vec::new();
-    let mut names = HashMap::new();
-    for (name, _) in &input.files {
+    let mut names = HashMap::default();
+    for (place, (name, _)) in input.files.iter().enumerate() {
         let file = cx.file(name)?;
-        if mixes_export_forms(&cx.table(file)) {
-            return Ok(handed_back(&format!(
-                "{name} has `export =` beside other exports, which the two compilers resolve differently"
-            )));
-        }
+        cx.inputs.entry(file).or_insert(place);
         let (exported, exported_names) = exported_nodes(&mut cx, file)?;
         cx.registry.owned.insert(file);
         cx.registry.exported_by_file.insert(file, Rc::new(exported));
         names.insert(file, exported_names);
         files.push(file);
-    }
-    if let Some(reason) = scripts::difference(&mut cx, &files, input.implicit_any)? {
-        return Ok(handed_back(&reason));
     }
     for file in &files {
         let table = cx.table(*file);
@@ -345,8 +360,20 @@ pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
         callables.push(fact);
     }
     let facts = json!({ "types": type_facts, "callables": callables });
-    if facts.to_string().contains('\u{fffd}') {
+    if has_unknown_character(&facts) {
         return Err("a name or text has a character the compiler's tree cannot carry".to_string());
     }
     Ok(facts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unknown_character_is_found_in_every_text_of_the_facts() {
+        let facts = |name: &str| json!({ "types": [], "callables": [{ "line": 3, "params": [{ "name": name }] }] });
+        assert!(has_unknown_character(&facts("to\u{fffd}tal")));
+        assert!(!has_unknown_character(&facts("total")));
+    }
 }

@@ -416,7 +416,7 @@ for them`, with the files and checks it handed back (see below).
   stay those of a whole run.
 - **whole**: Error Prone compiles every file with every check, and the engine reports nothing for the source set.
   The reasons, as the step writes them:
-  - `no engine`: no engine binary for the platform, or `NITPICKER_ENGINE=off`.
+  - `no engine`: `NITPICKER_ENGINE=off`.
   - `no jmods or lib/modules`: the JDK Error Prone runs on has neither, so the engine cannot read the JDK's classes.
   - `the project sets the Error Prone option <flag>`: a `-XepOpt` key no check is known to read, an
     `-XepExcludedPaths` pattern that is not a plain regular expression, or another flag the engine does not follow.
@@ -437,8 +437,9 @@ recompile decides a suggestion) no longer starts a narrowed Error Prone compile 
 `none`, and the engine's rows of each handed-back check in each handed-back file are dropped, since the engine cannot
 answer them exactly: those findings are lost, not moved, so a file with a `_LombokRewrite` row gets no Error Prone
 findings at all. The record lists the files and checks under `handedBack`, and the run note names them (the first 10,
-then a count): `Error Prone did not start for main of module core. The engine cannot check 2 of its files exactly for
-the checks named, so those checks were not run there: core/src/main/java/A.java (MissingFail), ...`. A check that Error
+then a count): `Not checked: some Error Prone checks in 2 files of main of module core, because the engine cannot
+check them exactly and Error Prone did not start: core/src/main/java/A.java (MissingFail), ...`. Starting with
+`Not checked: ` puts the note in the run's summary as well as in the report's notes. A check that Error
 Prone crashes on keeps the engine's rows in every other file, as Error Prone's own rerun without the crashing file does.
 When a remaining check starts Error Prone for the source set anyway, the handed-back files and checks go to that compile
 as before. `NITPICKER_ERRORPRONE_HAND_BACKS=compile` brings back the narrowed compile for handed-back files; it is meant
@@ -471,8 +472,8 @@ built from the same commit):
 | jsoup           | main 8 of 102 files, test 20 of 111 files narrowed                       | 98 s                         | 74 s + 8 s                      | 150 s / 129 s       |
 | commons-lang    | main 73 of 267 files narrowed; test whole (`-proc:none` with processors) | 164 s                        | 41 s + 74 s                     | 243 s / 201 s       |
 
-On these two projects the findings are not yet the same either way (#3312). With `NITPICKER_ENGINE=off`, or with no
-engine binary, every source set compiles whole on Error Prone, as described above.
+On these two projects the findings are not yet the same either way (#3312). With `NITPICKER_ENGINE=off`
+every source set compiles whole on Error Prone, as described above.
 
 ## Checks that are off
 

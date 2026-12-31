@@ -6,6 +6,7 @@ export {
   importPolicyModule,
   parseReportJson,
   policyFile,
+  projectModulesRequest,
   relativeProjectPath,
   runDependencyCruiser,
   runNodeTool,

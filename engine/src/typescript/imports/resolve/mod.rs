@@ -6,7 +6,7 @@
 mod files;
 mod modules;
 
-use serde_json::Value;
+use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
@@ -15,31 +15,15 @@ use std::sync::Mutex;
 /// tell what enhanced-resolve does (a description file that does not parse, a name the mapping treats specially).
 type Step = Result<Option<PathBuf>, ()>;
 
-/// One tsconfig `paths` entry, with its targets already absolute, in the order tsconfig-paths tries them.
-pub(super) struct Mapping {
+/// One tsconfig `paths` entry as `getAbsoluteMappingEntries` of tsconfig-paths returns it: the targets are absolute,
+/// in the order they are tried.
+#[derive(Clone, Deserialize)]
+pub struct Mapping {
     pattern: String,
     paths: Vec<String>,
 }
 
-/// `[{"pattern": "...", "paths": ["/abs/..."]}]`, as `getAbsoluteMappingEntries` of tsconfig-paths returns it.
-pub(super) fn mappings(text: &str) -> Vec<Mapping> {
-    let parsed: Value = serde_json::from_str(text).expect("tsconfig path mapping JSON");
-    let entries = parsed.as_array().expect("tsconfig path mapping list");
-    entries
-        .iter()
-        .map(|entry| Mapping {
-            pattern: entry["pattern"].as_str().expect("mapping pattern").to_string(),
-            paths: entry["paths"]
-                .as_array()
-                .expect("mapping paths")
-                .iter()
-                .map(|path| path.as_str().expect("mapping path").to_string())
-                .collect(),
-        })
-        .collect()
-}
-
-pub(super) struct Resolver {
+pub struct Resolver {
     extensions: Vec<String>,
     /// `None`: bare names are left to the caller. `Some(empty)`: no tsconfig path plugin, node_modules lookup only.
     mapping: Option<Vec<Mapping>>,
@@ -49,14 +33,14 @@ pub(super) struct Resolver {
 
 /// What enhanced-resolve does with one name: finds this file, finds nothing, or something the engine cannot tell.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum Answer {
+pub enum Answer {
     Found(String),
     Missing,
     Unknown,
 }
 
 impl Resolver {
-    pub(super) fn new(extensions: Vec<String>, mapping: Option<Vec<Mapping>>) -> Self {
+    pub fn new(extensions: Vec<String>, mapping: Option<Vec<Mapping>>) -> Self {
         Resolver {
             extensions,
             mapping,
@@ -66,7 +50,7 @@ impl Resolver {
     }
 
     /// What enhanced-resolve finds for `specifier` from `dir`.
-    pub(super) fn answer(&self, dir: &Path, specifier: &str) -> Answer {
+    pub fn answer(&self, dir: &Path, specifier: &str) -> Answer {
         let key = (dir.to_path_buf(), specifier.to_string());
         if let Some(answer) = self.answers.lock().expect("answers").get(&key) {
             return answer.clone();

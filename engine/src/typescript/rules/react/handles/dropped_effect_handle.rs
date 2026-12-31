@@ -18,7 +18,7 @@ pub fn check(context: &mut Context) {
     };
     let text = context.file.text;
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let Some(effect) = call.list("arguments").first().copied().flatten() else {
             continue;
         };

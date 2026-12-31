@@ -224,3 +224,23 @@ fn memo_makes_each_fact_once_per_view() {
     assert_eq!(*view.memo(|_| "other"), "other");
     assert_eq!(made.get(), 1);
 }
+
+#[test]
+fn of_kind_gives_the_nodes_of_a_type_as_a_scan_of_all_nodes_does() {
+    let source = "f((a), g(b)); class A { m = [f(1), (x) => (f)(x)]; } const e = <p>{f(`${a}`)}</p>;";
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, source, SourceType::tsx()).parse();
+    assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
+    let view = View::of(&parsed.program, Halves::of(source));
+    for wanted in view.nodes() {
+        let listed: Vec<u32> = view.of_kind(wanted.kind()).map(|node| node.index).collect();
+        let scanned: Vec<u32> = view
+            .nodes()
+            .filter(|node| node.kind() == wanted.kind())
+            .map(|node| node.index)
+            .collect();
+        assert_eq!(listed, scanned, "{}", wanted.kind());
+    }
+    assert_eq!(view.of_kind("CallExpression").count(), 5);
+    assert_eq!(view.of_kind("ThisExpression").count(), 0);
+}

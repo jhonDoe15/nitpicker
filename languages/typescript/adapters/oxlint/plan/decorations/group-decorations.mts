@@ -6,7 +6,7 @@ import {
 } from '../../run/replay/decorations/replayed-rules.mts';
 
 type Definition = (ruleId: string) => unknown;
-type Settings = { readonly rules: Readonly<Record<string, unknown>>; readonly settings: unknown };
+type Settings = { readonly rules: Readonly<Record<string, unknown>>; readonly settings?: unknown };
 
 /** The replay decoration of each enabled wrapped rule of a config: what its module does to the engine's rows for
  * these options and settings. Rules Node replays as they are, and rules with no decoration, are left out. */

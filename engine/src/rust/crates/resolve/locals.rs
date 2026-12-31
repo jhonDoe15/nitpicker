@@ -1,30 +1,32 @@
 //! The variables a function binds, and where a name reads one of them instead of a path.
 use crate::engine::source::{SourceFile, ancestor, parent, walk};
+use std::collections::HashMap;
 use std::ops::Range;
 use tree_sitter::Node;
 
 /// Kinds that hold a condition or a guard, whose names are visible to the end of the node's last part.
 const CONDITIONS: &[&str] = &["let_chain", "match_pattern"];
 
+/// The names each function asked about binds, by the byte the function starts at, with where each is visible.
+pub(super) type Held = HashMap<usize, HashMap<String, Vec<Range<usize>>>>;
+
 /// Whether a variable of the function around the node (a parameter, `let`, `for`, `match` arm or closure parameter)
 /// is bound to `name` where the node stands: such a name is a value, not a path, and stays unresolved.
-pub(super) fn bound_locally(file: &SourceFile, node: Node, name: &str) -> bool {
+pub(super) fn bound_locally(file: &SourceFile, held: &mut Held, node: Node, name: &str) -> bool {
     let Some(function) = ancestor(node, &["function_item"]) else {
         return false;
     };
-    let at = node.start_byte();
-    let mut bound = false;
-    walk(function, |holder| {
-        if bound || !visible_in(holder).is_some_and(|scope| scope.contains(&at)) {
-            return;
+    let names = held.entry(function.start_byte()).or_insert_with(|| {
+        let mut names: HashMap<_, Vec<_>> = HashMap::new();
+        for (scope, bound) in bindings(file, function) {
+            names.entry(bound.to_string()).or_default().push(scope);
         }
-        if let Some(pattern) = pattern_of(holder) {
-            walk(pattern, |leaf| {
-                bound |= name != "None" && file.text_of(leaf) == name && binds(leaf, pattern);
-            });
-        }
+        names
     });
-    bound
+    let at = node.start_byte();
+    names
+        .get(name)
+        .is_some_and(|scopes| scopes.iter().any(|scope| scope.contains(&at)))
 }
 
 pub(in crate::rust) fn bindings<'f>(file: &'f SourceFile, function: Node) -> Vec<(Range<usize>, &'f str)> {

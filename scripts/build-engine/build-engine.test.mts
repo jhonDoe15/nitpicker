@@ -23,7 +23,7 @@ function git(root: string, ...args: string[]): string {
 
 function worktrees() {
   const root = project({
-    '.github/actions/engine/action.yml':
+    '.github/actions/engine/key/action.yml':
       "runs:\n  steps:\n    - env:\n        SOURCES: hashFiles('engine/src/**', 'engine/Cargo.toml')\n",
     'engine/src/main.rs': 'original engine',
     'engine/Cargo.toml': 'manifest',

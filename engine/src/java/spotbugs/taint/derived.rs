@@ -11,7 +11,8 @@ use crate::engine::finding::Finding;
 use crate::engine::source::Up;
 use crate::java::spotbugs::nulls::Elsewhere;
 use crate::java::types::project::JavaProject;
-use std::collections::{HashMap, HashSet};
+use rayon::prelude::*;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 use tree_sitter::Node;
 
@@ -49,49 +50,69 @@ pub struct Derived {
 /// nothing is known about (`None`), then safe, unknown and tainted values.
 type Handed = Option<Level>;
 
-/// What each parameter is handed by the calls of the run, worked out until nothing changes. A value with a tag in
-/// `guard` counts as safe, though it still comes from the parameters it comes from. With `answering`, only the calls
-/// made in classes that hold a servlet response count.
-fn parameters(sites: &[(Option<Key>, Site, bool)], guard: u8, answering: bool) -> HashMap<(Key, usize), Handed> {
-    let mut levels: HashMap<(Key, usize), Handed> = HashMap::new();
-    loop {
-        let mut next: HashMap<(Key, usize), Handed> = HashMap::new();
-        for (caller, site, answers) in sites {
-            if answering && !answers {
-                continue;
-            }
-            for (position, argument) in site.arguments.iter().enumerate() {
-                let argument = if argument.tags & guard != 0 {
-                    Value {
-                        level: Level::Safe,
-                        ..*argument
+/// The calls of the run with a number for each method, so that the rounds below compare no names.
+struct Calls<'s> {
+    methods: HashMap<&'s Key, usize>,
+    /// The calling method, the called one, what it is handed and whether the caller's class holds a servlet response.
+    made: Vec<(Option<usize>, usize, &'s [Value], bool)>,
+}
+
+impl<'s> Calls<'s> {
+    fn of(sites: &'s [(Option<Key>, Site, bool)]) -> Self {
+        let mut methods = HashMap::new();
+        let mut number = |key: &'s Key| {
+            let next = methods.len();
+            *methods.entry(key).or_insert(next)
+        };
+        let made = sites
+            .iter()
+            .map(|(caller, site, answers)| {
+                let caller = caller.as_ref().map(&mut number);
+                (caller, number(&site.callee), &site.arguments[..], *answers)
+            })
+            .collect();
+        Calls { methods, made }
+    }
+
+    /// What each parameter of each method is handed, worked out until nothing changes. A value that `pattern` takes as
+    /// cleaned counts as safe, though it still comes from the parameters it comes from. With `answering`, only the
+    /// calls made in classes that hold a servlet response count.
+    fn parameters(&self, pattern: &str, answering: bool) -> Vec<Vec<Handed>> {
+        let mut levels: Vec<Vec<Handed>> = vec![Vec::new(); self.methods.len()];
+        loop {
+            let mut changed = false;
+            for (caller, callee, arguments, _) in self.made.iter().filter(|made| made.3 || !answering) {
+                for (position, argument) in arguments.iter().enumerate() {
+                    let level = match injection::cleaned(pattern, argument.tags) {
+                        true => Level::Safe,
+                        false => argument.level,
+                    };
+                    let params = argument.params & !THIS;
+                    let mut handed = (params == 0 || level > Level::Safe).then_some(level);
+                    if argument.params & THIS != 0 {
+                        handed = handed.max(Some(Level::Unknown));
                     }
-                } else {
-                    *argument
-                };
-                let params = argument.params & !THIS;
-                let mut handed = if params == 0 || argument.level > Level::Safe {
-                    Some(argument.level)
-                } else {
-                    None
-                };
-                if argument.params & THIS != 0 {
-                    handed = handed.max(Some(Level::Unknown));
+                    for bit in (0..63).filter(|bit| params & (1 << bit) != 0) {
+                        let from = match caller {
+                            Some(caller) => levels[*caller].get(bit).copied().flatten(),
+                            None => Some(Level::Unknown),
+                        };
+                        handed = handed.max(from);
+                    }
+                    let known = &mut levels[*callee];
+                    if known.len() <= position {
+                        known.resize(position + 1, None);
+                    }
+                    if handed > known[position] {
+                        known[position] = handed;
+                        changed = true;
+                    }
                 }
-                for bit in (0..63).filter(|bit| params & (1 << bit) != 0) {
-                    let from = caller
-                        .as_ref()
-                        .and_then(|caller| levels.get(&(caller.clone(), bit)).copied().flatten());
-                    handed = handed.max(from.or(if caller.is_none() { Some(Level::Unknown) } else { None }));
-                }
-                let known = next.entry((site.callee.clone(), position)).or_default();
-                *known = (*known).max(handed);
+            }
+            if !changed {
+                return levels;
             }
         }
-        if next == levels {
-            return levels;
-        }
-        levels = next;
     }
 }
 
@@ -104,54 +125,61 @@ fn find(root: Node<'_>, (start, end, kind): (usize, usize, u16)) -> Option<Node<
 }
 
 impl Derived {
-    /// Works out a body noted earlier and keeps the calls it makes.
-    fn work(&self, project: &JavaProject, elsewhere: &Elsewhere, body: &Body, answering: &mut HashMap<String, bool>) {
-        let known = answering.get(&body.own).copied();
-        let found = elsewhere.within(project, &body.file, |other| {
+    /// Works out bodies of one file noted earlier: the calls each makes and whether its class holds a servlet response.
+    fn work(project: &JavaProject, elsewhere: &Elsewhere, bodies: &[&Body]) -> Vec<(Option<Key>, Site, bool)> {
+        let Some(first) = bodies.first() else { return Vec::new() };
+        let made = elsewhere.within(project, &first.file, |other| {
             let root = other.file.tree.root_node();
-            let node = find(root, body.at)?;
-            let parameters = body.parameters.and_then(|at| find(root, at));
             let shared = Shared::new(other);
-            let flow = Flow::new(&shared, &body.own, node, parameters, Mode::Report).run();
-            let answers = known.unwrap_or_else(|| {
-                other
-                    .classes
-                    .get(&body.own)
-                    .is_some_and(|class| servlet::answers(other, *class))
-            });
-            Some((flow.sites, answers))
+            let mut gates: HashMap<&str, bool> = HashMap::new();
+            let mut made = Vec::new();
+            for body in bodies {
+                let Some(node) = find(root, body.at) else { continue };
+                let parameters = body.parameters.and_then(|at| find(root, at));
+                let flow = Flow::new(&shared, &body.own, node, parameters, Mode::Report).run();
+                let answers = *gates.entry(&body.own).or_insert_with(|| {
+                    let class = other.classes.get(&body.own);
+                    class.is_some_and(|class| servlet::answers(other, *class))
+                });
+                let sites = flow.sites.into_iter();
+                made.extend(sites.map(|site| (body.method.clone(), site, answers)));
+            }
+            made
         });
-        if let (Some(Some((sites, answers))), Ok(mut known)) = (found, self.sites.lock()) {
-            answering.insert(body.own.clone(), answers);
-            known.extend(sites.into_iter().map(|site| (body.method.clone(), site, answers)));
-        }
+        made.unwrap_or_default()
     }
 
     /// Works out the bodies that call the methods with waiting findings, then those that hand these calls their
-    /// own parameters, until no new method needs its callers.
+    /// own parameters, in rounds until no new method needs its callers. The files of a round are read side by side.
     fn reach(&self, project: &JavaProject, elsewhere: &Elsewhere, waiting: &[Waiting]) {
-        let (Ok(bodies), Ok(callers)) = (self.bodies.lock(), self.callers.lock()) else {
+        let (Ok(bodies), Ok(callers), Ok(mut sites)) = (self.bodies.lock(), self.callers.lock(), self.sites.lock())
+        else {
             return;
         };
-        let mut pending: Vec<Key> = waiting.iter().map(|waiting| waiting.method.clone()).collect();
         let mut asked: HashSet<Key> = HashSet::new();
         let mut worked: HashSet<usize> = HashSet::new();
-        let mut answering: HashMap<String, bool> = HashMap::new();
-        while let Some(method) = pending.pop() {
-            if !asked.insert(method.clone()) {
-                continue;
-            }
-            for body in callers.get(&method).into_iter().flatten().copied() {
-                if worked.insert(body) {
-                    self.work(project, elsewhere, &bodies[body], &mut answering);
+        let mut pending: HashSet<Key> = waiting.iter().map(|waiting| waiting.method.clone()).collect();
+        while !pending.is_empty() {
+            let mut files: BTreeMap<&str, Vec<&Body>> = BTreeMap::new();
+            for body in pending.iter().filter_map(|method| callers.get(method)).flatten() {
+                if worked.insert(*body) {
+                    let body = &bodies[*body];
+                    files.entry(&body.file).or_default().push(body);
                 }
             }
-            let Ok(sites) = self.sites.lock() else { return };
-            for (caller, site, _) in sites.iter() {
-                let passes =
-                    site.callee == method && site.arguments.iter().any(|argument| argument.params & !THIS != 0);
-                pending.extend(caller.iter().filter(|_| passes).cloned());
-            }
+            let files: Vec<Vec<&Body>> = files.into_values().collect();
+            let made: Vec<_> = files
+                .par_iter()
+                .flat_map_iter(|bodies| Self::work(project, elsewhere, bodies))
+                .collect();
+            sites.extend(made);
+            let passes = |site: &Site| {
+                pending.contains(&site.callee) && site.arguments.iter().any(|argument| argument.params & !THIS != 0)
+            };
+            let handing = sites.iter().filter(|(_, site, _)| passes(site));
+            let next: HashSet<Key> = handing.filter_map(|(caller, _, _)| caller.clone()).collect();
+            asked.extend(pending);
+            pending = next.into_iter().filter(|method| !asked.contains(method)).collect();
         }
     }
 
@@ -162,7 +190,15 @@ impl Derived {
         }
         self.reach(project, elsewhere, &waiting);
         let Ok(sites) = self.sites.lock() else { return };
-        let mut levels: HashMap<(u8, bool), HashMap<(Key, usize), Handed>> = HashMap::new();
+        let calls = Calls::of(&sites);
+        let groups: BTreeMap<&str, &str> = waiting
+            .iter()
+            .map(|waiting| (injection::group(waiting.pattern), waiting.pattern))
+            .collect();
+        let levels: HashMap<&str, Vec<Vec<Handed>>> = groups
+            .into_par_iter()
+            .map(|(group, pattern)| (group, calls.parameters(pattern, injection::answering(pattern))))
+            .collect();
         for Waiting {
             method,
             pattern,
@@ -171,18 +207,16 @@ impl Derived {
             mut finding,
         } in waiting.drain(..)
         {
-            let (guard, answering) = (injection::guard(pattern), injection::answering(pattern));
-            let known = levels
-                .entry((guard, answering))
-                .or_insert_with(|| parameters(&sites, guard, answering));
-            let handed = (0..63).filter(|bit| params & (1 << bit) != 0).map(|bit| {
-                known
-                    .get(&(method.clone(), bit))
-                    .copied()
-                    .flatten()
+            let handed = calls
+                .methods
+                .get(&method)
+                .map(|method| &levels[injection::group(pattern)][*method]);
+            let levels = (0..63).filter(|bit| params & (1 << bit) != 0).map(|bit| {
+                handed
+                    .and_then(|handed| handed.get(bit).copied().flatten())
                     .unwrap_or(Level::Unknown)
             });
-            if let Some(priority) = injection::priority(pattern, handed.fold(level, Level::max)) {
+            if let Some(priority) = injection::priority(pattern, levels.fold(level, Level::max)) {
                 finding.priority = Some(priority);
                 out.push(finding);
             }

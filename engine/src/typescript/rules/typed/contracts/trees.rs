@@ -4,7 +4,7 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::{NodeTable, parse_handle};
 use crate::typescript::types::tables::kind as k;
 use std::borrow::Cow;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// The class a member is declared in: its handle and name, and the text of the member's name.
 pub struct Member {
@@ -21,7 +21,7 @@ pub struct Access {
 }
 
 impl Types {
-    pub(super) fn tree_of_handle(&mut self, handle: &str) -> Option<(Rc<NodeTable>, u32, String)> {
+    pub(super) fn tree_of_handle(&mut self, handle: &str) -> Option<(Arc<NodeTable>, u32, String)> {
         let (index, _, path) = parse_handle(handle)?;
         let table = self.table_of(path)?;
         Some((table, index, path.to_string()))

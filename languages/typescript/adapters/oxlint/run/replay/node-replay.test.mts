@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { translatePlan } from '../../oxlint-translation.mts';
-import type { OxlintPlan } from '../../plan/oxlint-shapes.mts';
+import type { OxlintPlan, Translation } from '../../plan/oxlint-shapes.mts';
 import { type NodeReplay, withNodeReplay, writtenReplay } from './node-replay.mts';
 import { replayHook } from './replay-pass.mts';
 import type { ReplayHolds } from '../../../../preset/eslint-plugin/replay/decorations/replay-decoration.mts';
@@ -50,6 +50,10 @@ function planOf(
   };
 }
 
+function stagedRules({ partitions }: Pick<Translation, 'partitions'>): unknown[][] {
+  return partitions.map(({ overrides }) => overrides.map(({ rules }) => rules));
+}
+
 describe('rules Node replays', () => {
   it('are the own engine rules, on the files the engine answered for them', () => {
     const { groups } = withNodeReplay(planOf({ [PLAIN]: 'error', [OTHER]: 'error' }), replayOf());
@@ -69,7 +73,8 @@ describe('rules Node replays', () => {
 
     expect(groups.map(({ files, replayRules }) => [files, replayRules])).toEqual([
       [['a.ts'], [PLAIN, TYPED]],
-      [['b.ts', 'c.ts'], undefined],
+      [['b.ts'], [PLAIN]],
+      [['c.ts'], undefined],
     ]);
   });
 
@@ -80,6 +85,20 @@ describe('rules Node replays', () => {
     expect(groups.map(({ files, replayRules }) => [files, replayRules])).toEqual([
       [['a.ts'], [PLAIN]],
       [['b.ts', 'c.ts'], undefined],
+    ]);
+  });
+
+  it('are still replayed on a file where the engine handed back another rule', () => {
+    const replay = replayOf({
+      plainRules: new Set([PLAIN, REGEXP]),
+      handedBack: new Set([JSON.stringify(['b.ts', REGEXP])]),
+    });
+    const { groups } = withNodeReplay(planOf({ [PLAIN]: 'error', [REGEXP]: 'error' }), replay);
+
+    expect(groups.map(({ files, replayRules }) => [files, replayRules])).toEqual([
+      [['a.ts'], [PLAIN, REGEXP]],
+      [['b.ts'], [PLAIN]],
+      [['c.ts'], undefined],
     ]);
   });
 
@@ -227,10 +246,7 @@ describe('rules Node replays', () => {
     const plan = withNodeReplay(planOf({ [PLAIN]: 'error' }), replayOf());
     const translation = translatePlan(plan, { nativeRules: new Map(), bridgedRules: new Set() });
 
-    expect(translation.partitions[0]?.overrides.map(({ rules }) => rules)).toEqual([
-      {},
-      { 'js-nitpicker/no-silent-catch': 'error' },
-    ]);
+    expect(stagedRules(translation)).toEqual([[{}], [{ 'js-nitpicker/no-silent-catch': 'error' }]]);
     expect(translation.ruleNames.get('js-nitpicker/no-silent-catch')).toBe(PLAIN);
     expect([...translation.replayed]).toEqual([
       ['a.ts', [PLAIN]],
@@ -251,15 +267,16 @@ describe('rules Node replays', () => {
       ],
       [['c.ts'], undefined],
     ]);
-    expect(translation.partitions[0]?.overrides.map(({ rules: staged }) => staged)).toEqual([
-      {},
-      { 'js-cypress/no-pause': 'error', 'js-playwright/no-page-pause': 'error' },
+    expect(stagedRules(translation)).toEqual([
+      [{}],
+      [{ 'js-cypress/no-pause': 'error', 'js-playwright/no-page-pause': 'error' }],
     ]);
   });
 });
 
 describe('the replay hook', () => {
   const naming = { messageIdOf: () => undefined };
+  const directiveFiles: { file: string }[] = [];
   const row = { file: 'a.ts', rule: PLAIN, line: 1, column: 1, message: 'found' };
 
   it('is absent without a replay or without replayed files', () => {
@@ -269,10 +286,12 @@ describe('the replay hook', () => {
     };
     const none = { replayed: new Map<string, string[]>(), ruleNames: new Map<string, string>() };
 
-    expect(replayHook({ stage: '.', translation, naming, replay: undefined })).toBe(undefined);
-    expect(replayHook({ stage: '.', translation: none, naming, replay: replayOf() })).toBe(
+    expect(replayHook({ stage: '.', translation, naming, replay: undefined, directiveFiles })).toBe(
       undefined,
     );
+    expect(
+      replayHook({ stage: '.', translation: none, naming, replay: replayOf(), directiveFiles }),
+    ).toBe(undefined);
   });
 
   it('words and keeps rows as the wrapped module would report them', () => {
@@ -306,9 +325,9 @@ describe('the replay hook', () => {
         conditions === undefined;
       const replay = replayOf({ rows: new Map([['a.ts', rows]]), conditionsHold });
       const messages = (given: Parameters<typeof replayHook>[0]['translation']) =>
-        replayHook({ stage, translation: given, naming, replay })?.([], ['a.ts'])[0]?.messages.map(
-          ({ message }) => message,
-        );
+        replayHook({ stage, translation: given, naming, replay, directiveFiles })?.([
+          { typeAware: false, files: ['a.ts'], results: [] },
+        ])[0]?.results[0]?.messages.map(({ message }) => message);
 
       expect(messages(translation)).toEqual(['Found it. Fix it. Later.']);
       expect(messages(before19)).toEqual(['Found it']);
@@ -329,10 +348,18 @@ describe('the replay hook', () => {
       ]);
       const translation = { replayed, ruleNames: new Map<string, string>() };
       const replay = replayOf({ rows: new Map([['a.ts', [row]]]) });
-      const hook = replayHook({ stage, translation, naming, replay });
+      const hook = replayHook({ stage, translation, naming, replay, directiveFiles });
       const other = { filePath: 'c.ts', messages: [] };
 
-      const results = hook?.([other], ['a.ts', '../outside.ts', 'b.ts', 'c.ts']) ?? [];
+      const results = (
+        hook?.([
+          {
+            typeAware: false,
+            files: ['a.ts', '../outside.ts', 'b.ts', 'c.ts'],
+            results: [other],
+          },
+        ]) ?? []
+      ).flatMap((pass) => pass.results);
 
       expect(results.map(({ filePath }) => filePath)).toEqual(['c.ts', 'a.ts']);
       expect(results[1]?.messages.map(({ ruleId, message }) => [ruleId, message])).toEqual([

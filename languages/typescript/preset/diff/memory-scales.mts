@@ -2,6 +2,7 @@ import { fieldOf } from '../../../../shared/values/readers.mts';
 import { codeExtensionNames } from '../layout.mts';
 import { typecheckProgramRoots } from '../modules/program-reach/program-roots.mts';
 import { holdsProgram, programReachRoots } from '../modules/program-reach/workspace-reach.mts';
+import { withoutTypecheckCarrier } from './compiler/typecheck-carrier.mts';
 import { type Compilers, type Sizing, sizingOf } from './compiler/program-sizes.mts';
 import { compiledInRunner, typecheckServed } from '../modules/program-reach/served-typecheck.mts';
 import { sharedTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
@@ -11,13 +12,13 @@ const TYPECHECK = 'typescript-typecheck';
 const OTHER_COMPILER: Compilers = 'other';
 const PROGRAM_ROOTS = new Map<string, ProgramRoots>([[TYPECHECK, typecheckProgramRoots]]);
 
-const HANDED_BACK_DESIGN_MEGABYTES = 1000;
 const COMPILED_IN_RUNNER = new Set(['structure', TYPECHECK]);
 
 type MemoryScale = {
   perThousandFilesMegabytes: number;
   baseMegabytes?: number;
   extensions: readonly string[];
+  isExcluded?: (relative: string) => boolean;
   roots?: ProgramRoots;
   programMegabytes?: number;
   programInChildren?: true;
@@ -32,9 +33,9 @@ function withProgramRoots<Scale>(analyzerName: string, scale: Scale): Scale {
 
 export function withSizeScales<
   Analyzer extends { readonly name: string; timeoutScale?: unknown; memoryScale?: MemoryScale },
->(analyzer: Analyzer, environment: Environment): Analyzer {
+>(analyzer: Analyzer, environment: Environment, isExcluded?: MemoryScale['isExcluded']): Analyzer {
   const timeoutScale = withProgramRoots(analyzer.name, analyzer.timeoutScale);
-  const memoryScale = memoryScaleOf(analyzer.name, environment);
+  const memoryScale = withoutExcluded(memoryScaleOf(analyzer.name, environment), isExcluded);
   return {
     ...analyzer,
     ...(timeoutScale === undefined ? {} : { timeoutScale }),
@@ -42,19 +43,33 @@ export function withSizeScales<
   };
 }
 
+function withoutExcluded(
+  scale: MemoryScale | undefined,
+  isExcluded: MemoryScale['isExcluded'],
+): MemoryScale | undefined {
+  if (scale === undefined || isExcluded === undefined) {
+    return scale;
+  }
+  const { inProject } = scale;
+  return {
+    ...scale,
+    isExcluded,
+    ...(inProject === undefined
+      ? {}
+      : { inProject: (projectRoot) => withoutExcluded(inProject(projectRoot), isExcluded) }),
+  };
+}
+
 type Environment = Readonly<Record<string, string | undefined>>;
 
 function programScale(analyzerName: string, sizing: Sizing, shared: boolean): Partial<MemoryScale> {
-  if (sizing.program === undefined) {
+  if (sizing.program === undefined || (shared && analyzerName === 'structure')) {
     return {};
   }
-  const handedBack = shared && analyzerName === 'structure';
   return {
     roots: programReachRoots,
     holdsProgram,
-    programMegabytes: handedBack
-      ? Math.min(HANDED_BACK_DESIGN_MEGABYTES, sizing.program)
-      : sizing.program,
+    programMegabytes: sizing.program,
     ...(sizing.programInChildren === undefined ? {} : { programInChildren: true }),
   };
 }
@@ -97,7 +112,7 @@ export function withOwnTypecheckProgram<
   Analyzer extends { readonly name: string; memoryScale?: MemoryScale },
 >(analyzer: Analyzer, settings: unknown): Analyzer {
   return analyzer.name === TYPECHECK && typechecksOwnProgram(settings)
-    ? withOtherCompilerSizes(analyzer, {})
+    ? withoutTypecheckCarrier(withOtherCompilerSizes(analyzer, {}))
     : analyzer;
 }
 
@@ -105,6 +120,9 @@ export function withOwnTypecheckProgram<
 export function withOtherCompilerSizes<
   Analyzer extends { readonly name: string; memoryScale?: MemoryScale },
 >(analyzer: Analyzer, environment: Environment): Analyzer {
-  const memoryScale = memoryScaleOf(analyzer.name, environment, OTHER_COMPILER);
+  const memoryScale = withoutExcluded(
+    memoryScaleOf(analyzer.name, environment, OTHER_COMPILER),
+    analyzer.memoryScale?.isExcluded,
+  );
   return memoryScale === undefined ? analyzer : { ...analyzer, memoryScale };
 }

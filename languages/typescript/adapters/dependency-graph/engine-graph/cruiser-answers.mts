@@ -1,0 +1,73 @@
+import path from 'node:path';
+import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
+import { failureReason } from '../cruiser-hooks/extract-dependencies.mts';
+import type { SkippedFile } from '../cruiser/cruiser-process.mts';
+import type { CliSettings, Options } from '../cruiser/cli-steps.mts';
+import { freshResolving } from '../cruiser/fresh-resolving.mts';
+import { type Cruiser, call } from '../cruiser/cruiser-source.mts';
+
+type Reader = {
+  readonly dependencies: (file: string) => unknown;
+  readonly resolution: (file: string, dependency: unknown) => unknown;
+};
+
+export type CruiserAnswers = {
+  readonly answer: (questions: readonly unknown[]) => Promise<readonly unknown[]>;
+  /** The files dependency-cruiser could not read, whose imports the graph leaves out. */
+  readonly skipped: ReadonlyMap<string, SkippedFile>;
+};
+
+const NO_DEPENDENCIES = { dependencies: [] };
+
+async function readerOf(
+  settings: CliSettings,
+  options: Options,
+  cruiser: Cruiser,
+): Promise<Reader> {
+  const { transpileOptions } = settings;
+  const [extract, resolve, resolving] = await Promise.all([
+    cruiser.exported('extract/extract-dependencies.mjs'),
+    cruiser.exported('extract/resolve/index.mjs'),
+    freshResolving(settings, options, cruiser),
+  ]);
+  const base = textOf(options['baseDir']);
+  return {
+    dependencies: (file) => call(extract, [file, options, resolving, transpileOptions]),
+    resolution: (file, dependency) => {
+      const folder = path.join(base, path.dirname(file));
+      return call(resolve, [dependency, base, folder, resolving, transpileOptions]);
+    },
+  };
+}
+
+/** Answers what the engine asks about single files and names with dependency-cruiser, loaded at the first question. */
+export function cruiserAnswers(
+  settings: CliSettings,
+  options: Options,
+  cruiser: Cruiser,
+): CruiserAnswers {
+  const skipped = new Map<string, SkippedFile>();
+  let loading: Promise<Reader> | undefined;
+  function unlessFailed(file: string, read: () => unknown, failed: object): unknown {
+    try {
+      return read();
+    } catch (error) {
+      skipped.set(file, { file, reason: failureReason(error) });
+      return failed;
+    }
+  }
+  return {
+    skipped,
+    async answer(questions) {
+      loading ??= readerOf(settings, options, cruiser);
+      const read = await loading;
+      return questions.map((question) => {
+        const file = textOf(fieldOf(question, 'file'));
+        const dependency = fieldOf(question, 'dependency');
+        return dependency === undefined
+          ? unlessFailed(file, () => ({ dependencies: read.dependencies(file) }), NO_DEPENDENCIES)
+          : unlessFailed(file, () => read.resolution(file, dependency), {});
+      });
+    },
+  };
+}

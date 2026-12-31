@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import { fixPlanner } from './fix-plan.mts';
 
@@ -22,12 +23,13 @@ function fixPlanProject(): string {
   });
 }
 
-describe('fixPlanner', () => {
+describe.skipIf(findEngine(process.env) === undefined)('fixPlanner', () => {
   it('keeps rules without fixes and the fixable rules the engine fixes, for every file it lints', async () => {
     const projectRoot = fixPlanProject();
     const plan = fixPlanner({
       projectRoot,
       configPath: path.join(projectRoot, 'eslint.config.mjs'),
+      environment: process.env,
       inJavaScript: (ruleId) => ruleId !== 'no-console',
     });
 
@@ -47,6 +49,7 @@ describe('fixPlanner', () => {
     const plan = fixPlanner({
       projectRoot,
       configPath: path.join(projectRoot, 'eslint.config.mjs'),
+      environment: process.env,
       inJavaScript: (_ruleId, offer) => offer === 'code',
     });
 

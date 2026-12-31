@@ -1,22 +1,15 @@
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { resolveLayout } from '../../layout.mts';
-import { strictTestConfigFor } from '../strict-tests.mts';
-import { linterConfigs } from '../typed/config-types.mts';
 import { failureMessagesFor } from '../../failure-messages/test-support/harness.mts';
-import { applyRuleExceptions } from '../exceptions.mts';
-import { testHonestyConfigFor } from './index.mts';
 import { setupFilesIn } from './setup-files.mts';
 import { stubRestoresIn } from './stub-restores.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 
-const layout = resolveLayout();
-const parser = { languageOptions: { parser: tseslint.parser } };
-const config = linterConfigs([
-  parser,
-  ...strictTestConfigFor(layout),
-  ...testHonestyConfigFor(layout, { setupFiles: ['test/setup.ts'] }),
-]);
+const files = {
+  'vitest.config.ts': "export default { test: { setupFiles: ['test/setup.ts'] } };",
+  'test/setup.ts': '',
+};
+const config = await policyPart(['tests', 'test-honesty'], { files });
 const { projectWith } = useTemporaryProjects('nitpicker-setup-files-');
 
 function messages(code: string, filename = 'test/a.test.ts', used: readonly object[] = config) {
@@ -96,9 +89,10 @@ describe('test honesty rules', () => {
     expect(messages(code, 'test/support/make-labels.ts')).toEqual([]);
   });
 
-  it('allow test-support/ next to the code in a colocated layout, and name it', () => {
+  it('allow test-support/ next to the code in a colocated layout, and name it', async () => {
     const code = 'export const labels = [1, -1, 0];';
-    const colocated = [parser, ...testHonestyConfigFor(resolveLayout({ colocatedTests: true }))];
+    const policy = { layout: { colocatedTests: true } };
+    const colocated = await policyPart(['test-honesty'], { policy });
 
     expect(
       messages(code, 'src/main/features/labels/test-support/make-labels.ts', colocated),
@@ -137,26 +131,21 @@ describe('test honesty rules', () => {
     expect(messages(code, 'test/helpers/build.ts')).toEqual([]);
   });
 
-  it('are switched off per path by an exception in nitpicker.config.json', () => {
-    const excepted = applyRuleExceptions(config, [
-      {
-        rule: 'nitpicker/no-shared-test-state',
-        paths: ['test/legacy.test.ts'],
-        reason: 'legacy',
-      },
-    ]);
+  it('are switched off per path by an exception in nitpicker.config.json', async () => {
+    const rule = 'nitpicker/no-shared-test-state';
+    const exceptions = [{ rule, paths: ['test/legacy.test.ts'], reason: 'legacy' }];
+    const excepted = await policyPart(['tests', 'test-honesty', 'rule-exception'], {
+      policy: { exceptions },
+    });
     const code = "let calls = 0;\nit('x', () => { calls += 1; });";
 
     expect(messages(code, 'test/legacy.test.ts', excepted)).toEqual([]);
     expect(messages(code, 'test/other.test.ts', excepted)).toHaveLength(1);
   });
 
-  it('follow the layout test roots', () => {
-    const custom = [
-      parser,
-      ...strictTestConfigFor(resolveLayout({ testRoots: ['spec'] })),
-      ...testHonestyConfigFor(resolveLayout({ testRoots: ['spec'] })),
-    ];
+  it('follow the layout test roots', async () => {
+    const policy = { layout: { testRoots: ['spec'] } };
+    const custom = await policyPart(['tests', 'test-honesty'], { policy });
     const code = "it('x', () => { expect(true).toBe(true); });";
 
     expect(messages(code, 'spec/a.test.ts', custom)).toHaveLength(1);
@@ -400,13 +389,15 @@ describe('stub restores the project vitest config switches on', () => {
     expect(stubRestoresIn(projectWith(files))).toEqual(expected);
   });
 
-  it('turn the stub check off where the project config restores stubs itself', () => {
-    const scoped = [
-      parser,
-      ...testHonestyConfigFor(layout, {
-        stubRestores: [restores('.', true, false), restores('test/web', true, true)],
-      }),
-    ];
+  it('turn the stub check off where the project config restores stubs itself', async () => {
+    const scoped = await policyPart(['test-honesty'], {
+      files: {
+        'vitest.config.ts':
+          "export default { test: { unstubGlobals: true, projects: ['test/web'] } };",
+        'test/web/vitest.config.ts':
+          'export default { test: { unstubGlobals: true, unstubEnvs: true } };',
+      },
+    });
     const code = "it('x', () => { vi.stubGlobal('fetch', run); vi.stubEnv('MODE', 'x'); });";
 
     expect(messages(code, 'test/a.test.ts', scoped)).toEqual([

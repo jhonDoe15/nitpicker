@@ -181,7 +181,7 @@ pub fn check(context: &mut Context) {
         source: context.file.text,
     };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("NewExpression")) {
+    for node in view.of_kind("NewExpression") {
         let Some(declarator) = handle_declarator(node) else {
             continue;
         };

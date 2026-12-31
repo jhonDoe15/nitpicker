@@ -52,6 +52,7 @@ pub struct TypeIndex {
     /// Per method name and number of parameters: the source classes that declare such an instance method.
     declaring: OnceLock<HashMap<(String, usize), Vec<String>>>,
     value_classes: OnceLock<Vec<String>>,
+    guava: OnceLock<bool>,
     /// The one read of the class files for the marks, the guards and the wildcard names; see `class_scan`.
     scan: OnceLock<class_scan::ClassScan>,
     /// The request's narrowing of `_ErrorProne` (`None`: every check): the scan reads wildcard names only for
@@ -66,6 +67,8 @@ pub struct TypeIndex {
     /// The names through which the sources' unsafe `? super` arguments reach other files; `None` when one cannot be
     /// placed. See `wildcard_names`. Set by `project::build`.
     pub source_wildcard_names: Option<WildcardNames>,
+    /// How the parameters of class files are named. Set by `project::build`.
+    pub parameter_names: classfile::ParameterNames,
     settled: bool,
     pub source_classes: usize,
     /// Packages whose methods must have their result used, each with its subpackages: the outermost source packages.
@@ -436,7 +439,7 @@ impl TypeIndex {
                 module_declaration(entry, self.source_level)
             };
             if declaration
-                .and_then(|bytes| classfile::parse(&bytes))
+                .and_then(|bytes| classfile::parse(&bytes, self.parameter_names))
                 .is_some_and(|module| module.flags & flag::NULL_MARKED != 0)
             {
                 self.null_marked_packages.extend(entry_packages(entry));
@@ -468,9 +471,7 @@ impl TypeIndex {
     #[cfg(test)]
     pub(super) fn hide(&mut self, name: &str) {
         let class = self.classes.own.remove(name).expect("a class put before");
-        let stored = Stored::new(Origin::File(PathBuf::new()));
-        stored.parsed.set(Some(class)).expect("not parsed yet");
-        let entry = Archived::of(vec![(name.into(), stored)]);
+        let entry = Archived::of(vec![(name.into(), Stored::known(&class))]);
         self.classes.entries().hidden.push(Arc::new(entry));
     }
 
@@ -511,6 +512,28 @@ impl TypeIndex {
             .any(|info| info.superclass.as_deref() == Some(class))
     }
 
+    /// The classes of the run's sources below `class`, at any depth, in no particular order.
+    pub fn subclasses_in_sources(&self, class: &str) -> Vec<String> {
+        let mut below: HashMap<&str, Vec<&str>> = HashMap::new();
+        for info in self.classes.own.values() {
+            if let Some(above) = info.superclass.as_deref() {
+                below.entry(above).or_default().push(&info.name);
+            }
+        }
+        let mut found = HashSet::new();
+        let mut pending = vec![class];
+        while let Some(above) = pending.pop() {
+            pending.extend(
+                below
+                    .get(above)
+                    .into_iter()
+                    .flatten()
+                    .filter(|name| found.insert(**name)),
+            );
+        }
+        found.into_iter().map(String::from).collect()
+    }
+
     /// The names of the member classes declared directly in a class, in no particular order.
     pub fn nested(&self, outer: &str) -> Vec<String> {
         self.classes.inside(outer).into_iter().map(String::from).collect()
@@ -527,7 +550,7 @@ impl TypeIndex {
     pub fn get(&self, name: &str) -> Option<&ClassInfo> {
         match self.classes.get(name)? {
             Known::Ready(class) => Some(class),
-            Known::Later(stored) => stored.parse(|| read_bytes(&stored.origin)),
+            Known::Later(stored) => stored.parse(self.parameter_names, || read_bytes(&stored.origin)),
         }
     }
 
@@ -1183,6 +1206,18 @@ impl TypeIndex {
     /// See `Marked::immutable_uses`.
     pub fn immutable_uses(&self) -> &HashSet<String> {
         &self.marked().immutable_uses
+    }
+
+    /// Whether the run holds any class of Guava.
+    pub fn holds_guava(&self) -> bool {
+        *self.guava.get_or_init(|| {
+            let guava = |name: &str| name.starts_with("com.google.common.");
+            self.classes.own.keys().any(|name| guava(name))
+                || self
+                    .classes
+                    .parts()
+                    .any(|(part, _)| part.classes.iter().any(|(name, _)| guava(name)))
+        })
     }
 
     /// See `Marked::immutable_interface`.

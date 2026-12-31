@@ -264,6 +264,97 @@
         }
       ]
     },
+    "java-review": {
+      "description": "One line of `java-review`: the header, or a finding of a source rule of Java or Kotlin.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["schemaVersion", "engine", "command"],
+          "properties": {
+            "schemaVersion": {
+              "const": 1,
+              "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+            },
+            "engine": {
+              "$ref": "#/definitions/engine"
+            },
+            "command": {
+              "const": "java-review"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["rule", "file", "line", "data"],
+          "properties": {
+            "rule": {
+              "type": "string"
+            },
+            "file": {
+              "type": "string",
+              "description": "The `display` of the file in the request."
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "data": {
+              "type": "object",
+              "description": "What the message of the rule names."
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "java-suppressions": {
+      "description": "One line of `java-suppressions`: the header, or an annotation that silences PMD, SpotBugs or Error Prone.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["schemaVersion", "engine", "command"],
+          "properties": {
+            "schemaVersion": {
+              "const": 1,
+              "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+            },
+            "engine": {
+              "$ref": "#/definitions/engine"
+            },
+            "command": {
+              "const": "java-suppressions"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["file", "tool", "line", "found", "key"],
+          "properties": {
+            "file": {
+              "type": "string",
+              "description": "The `display` of the file in the request."
+            },
+            "tool": {
+              "enum": ["pmd", "spotbugs", "errorprone"]
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "found": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string",
+              "description": "What the identity of the finding hashes."
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
     "java-reuse": {
       "description": "One line of `java-reuse`: the header, a hand-back, or the near-duplicate units, definitions and imports of one file.",
       "oneOf": [
@@ -410,65 +501,6 @@
         }
       ]
     },
-    "typescript-import-extract": {
-      "description": "One line of `typescript-import-extract`: the header, a hand-back, or dependency-cruiser's extraction of one file.",
-      "oneOf": [
-        {
-          "type": "object",
-          "required": ["schemaVersion", "engine", "command"],
-          "properties": {
-            "schemaVersion": {
-              "const": 1,
-              "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
-            },
-            "engine": {
-              "$ref": "#/definitions/engine"
-            },
-            "command": {
-              "const": "typescript-import-extract"
-            }
-          },
-          "additionalProperties": false
-        },
-        {
-          "$ref": "#/definitions/handBackLine"
-        },
-        {
-          "type": "object",
-          "required": ["file", "dependencies", "kept"],
-          "properties": {
-            "file": {
-              "type": "string"
-            },
-            "dependencies": {
-              "type": "array",
-              "items": {
-                "type": "array"
-              }
-            },
-            "kept": {
-              "type": "array",
-              "items": {
-                "type": "array"
-              }
-            },
-            "resolved": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              }
-            },
-            "missing": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "additionalProperties": false
-        }
-      ]
-    },
     "typescript-typed": {
       "type": "object",
       "required": [
@@ -589,7 +621,15 @@
     },
     "java-design-facts": {
       "type": "object",
-      "required": ["schemaVersion", "engine", "command", "handBacks", "modules", "types"],
+      "required": [
+        "schemaVersion",
+        "engine",
+        "command",
+        "handBacks",
+        "modules",
+        "types",
+        "callables"
+      ],
       "properties": {
         "schemaVersion": {
           "const": 1,
@@ -675,7 +715,253 @@
                   "type": "string"
                 }
               },
+              "adorned": {
+                "const": true
+              },
               "cases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "callables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "file",
+              "name",
+              "line",
+              "kind",
+              "owner",
+              "exported",
+              "params",
+              "calls",
+              "paramUses",
+              "decisions",
+              "reads"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "kind": {
+                "enum": ["constructor", "accessor", "method"]
+              },
+              "owner": {
+                "type": "string"
+              },
+              "exported": {
+                "type": "boolean"
+              },
+              "packaged": {
+                "const": true
+              },
+              "entry": {
+                "const": true
+              },
+              "refuses": {
+                "const": true
+              },
+              "params": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name"],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "variadic": {
+                      "const": true
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "returns": {
+                "type": "string"
+              },
+              "generics": {
+                "type": "string"
+              },
+              "forward": {
+                "type": "object",
+                "required": ["target", "arguments", "returned"],
+                "properties": {
+                  "target": {
+                    "type": "string"
+                  },
+                  "arguments": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "returned": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "calls": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["target", "line"],
+                  "properties": {
+                    "target": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "integer"
+                    },
+                    "receiver": {
+                      "type": "string"
+                    },
+                    "cleanup": {
+                      "const": true
+                    },
+                    "branch": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "mutation": {
+                      "type": "string"
+                    },
+                    "statement": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "paramUses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["param", "fields", "forwards"],
+                  "properties": {
+                    "param": {
+                      "type": "integer"
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "forwards": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["target", "position"],
+                        "properties": {
+                          "target": {
+                            "type": "string"
+                          },
+                          "position": {
+                            "type": "integer"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "opaque": {
+                      "const": true
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "ownFields": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "returnsField": {
+                "type": "string"
+              },
+              "decisions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["subject", "groups", "line"],
+                  "properties": {
+                    "subject": {
+                      "type": "string"
+                    },
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "line": {
+                      "type": "integer"
+                    },
+                    "otherwise": {
+                      "const": true
+                    },
+                    "selects": {
+                      "const": true
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "reads": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["type", "fields", "line"],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "decided": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "line": {
+                      "type": "integer"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "references": {
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -687,13 +973,11 @@
         }
       },
       "additionalProperties": false,
-      "description": "`java-design-facts`: the modules (one per listed file, `entry` when a type in it declares `main`) and the types (kind, visibility, fields, supertypes and enum constants) of the Java design rules' facts."
+      "description": "`java-design-facts`: the modules (one per file that was read, `entry` when a type in it declares `main`), the types (kind, visibility, fields, supertypes and enum constants) and the callables (signature, calls, parameter uses, field reads and decisions) of the Java design rules' facts."
     },
     "stateValue": {
       "type": "object",
-      "required": [
-        "class"
-      ],
+      "required": ["class"],
       "properties": {
         "class": {
           "enum": [
@@ -728,16 +1012,10 @@
         },
         "from": {
           "type": "object",
-          "required": [
-            "origin",
-            "name"
-          ],
+          "required": ["origin", "name"],
           "properties": {
             "origin": {
-              "enum": [
-                "field",
-                "name"
-              ]
+              "enum": ["field", "name"]
             },
             "name": {
               "type": "string"
@@ -747,19 +1025,10 @@
         },
         "how": {
           "type": "object",
-          "required": [
-            "as"
-          ],
+          "required": ["as"],
           "properties": {
             "as": {
-              "enum": [
-                "same",
-                "copy",
-                "member",
-                "length",
-                "empty",
-                "compare"
-              ]
+              "enum": ["same", "copy", "member", "length", "empty", "compare"]
             },
             "of": {
               "type": "string"
@@ -772,11 +1041,7 @@
     },
     "stateCheck": {
       "type": "object",
-      "required": [
-        "subject",
-        "operator",
-        "other"
-      ],
+      "required": ["subject", "operator", "other"],
       "properties": {
         "subject": {
           "$ref": "#/definitions/stateValue"
@@ -799,14 +1064,7 @@
     },
     "state": {
       "type": "object",
-      "required": [
-        "schemaVersion",
-        "engine",
-        "command",
-        "handBacks",
-        "language",
-        "files"
-      ],
+      "required": ["schemaVersion", "engine", "command", "handBacks", "language", "files"],
       "properties": {
         "schemaVersion": {
           "const": 1
@@ -824,20 +1082,13 @@
           }
         },
         "language": {
-          "enum": [
-            "java",
-            "rust",
-            "typescript"
-          ]
+          "enum": ["java", "rust", "typescript"]
         },
         "files": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": [
-              "file",
-              "owners"
-            ],
+            "required": ["file", "owners"],
             "properties": {
               "file": {
                 "type": "string"
@@ -846,27 +1097,13 @@
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": [
-                    "name",
-                    "kind",
-                    "line",
-                    "extends",
-                    "fields",
-                    "methods",
-                    "writes"
-                  ],
+                  "required": ["name", "kind", "line", "extends", "fields", "methods", "writes"],
                   "properties": {
                     "name": {
                       "type": "string"
                     },
                     "kind": {
-                      "enum": [
-                        "class",
-                        "enum",
-                        "record",
-                        "struct",
-                        "component"
-                      ]
+                      "enum": ["class", "enum", "record", "struct", "component"]
                     },
                     "line": {
                       "type": "integer",
@@ -886,14 +1123,7 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": [
-                          "name",
-                          "line",
-                          "type",
-                          "initial",
-                          "open",
-                          "shared"
-                        ],
+                        "required": ["name", "line", "type", "initial", "open", "shared"],
                         "properties": {
                           "name": {
                             "type": "string"
@@ -984,10 +1214,7 @@
                             "type": "array",
                             "items": {
                               "type": "object",
-                              "required": [
-                                "field",
-                                "before_write"
-                              ],
+                              "required": ["field", "before_write"],
                               "properties": {
                                 "field": {
                                   "type": "string"
@@ -1009,18 +1236,10 @@
                             "type": "array",
                             "items": {
                               "type": "object",
-                              "required": [
-                                "leave",
-                                "writes"
-                              ],
+                              "required": ["leave", "writes"],
                               "properties": {
                                 "leave": {
-                                  "enum": [
-                                    "return",
-                                    "throw",
-                                    "suspend",
-                                    "call"
-                                  ]
+                                  "enum": ["return", "throw", "suspend", "call"]
                                 },
                                 "writes": {
                                   "type": "array",
@@ -2321,7 +2540,10 @@
             "required": ["id", "unknown", "problems", "types", "members", "references", "bytes"],
             "properties": {
               "id": { "type": "string" },
-              "unknown": { "type": ["string", "null"], "description": "Why its symbols cannot be answered." },
+              "unknown": {
+                "type": ["string", "null"],
+                "description": "Why its symbols cannot be answered."
+              },
               "problems": { "type": "array", "items": { "type": "string" } },
               "types": { "type": "integer" },
               "members": { "type": "integer" },

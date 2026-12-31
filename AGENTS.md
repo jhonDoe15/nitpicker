@@ -110,7 +110,7 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   [Batching issues into pull requests](CONTRIBUTING.md#batching-issues-into-pull-requests).
 - Pull requests never edit `CHANGELOG.md`. Its entry is written when a release is cut.
 - CI always runs on pushes to `main`, and once per push to `integration` (a newer push cancels the
-  older run). The `keep-clean` and `keep-covered` workflows are the exception: they finish a started
+  older run). The `keep-clean`, `keep-covered` and `optimized-engine` workflows are the exception: they finish a started
   run. For now, the only pull request that runs CI is the one from `integration` into `main`.
   A pull request into `integration` merges without a CI run of its own: run the focused local checks
   and, for a code, rule or workflow change, `npm run check:coverage` before it merges, and fix forward what the
@@ -168,6 +168,8 @@ its own. In other harnesses, read the matching `SKILL.md` when its description f
 
 - [`release`](.claude/skills/release/SKILL.md): getting `integration` green, merging it into
   `main`, cutting the release, and the benchmark and optimisation round after it.
+- [`engine-builds`](.claude/skills/engine-builds/SKILL.md): saving build time with the unoptimized engine on
+  tickets that don't depend on speed or resources, and when the optimized one is needed.
 
 The `skills/` folder at the root is different: it ships in the npm package and teaches agents in
 other projects how to work with nitpicker.

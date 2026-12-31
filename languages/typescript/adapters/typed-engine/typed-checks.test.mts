@@ -1,14 +1,12 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { nativeCompilerPath } from './compiler-binary.mts';
 import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
 import { withJavascriptOracle } from '../../../../shared/engine/notices/javascript-oracle.mts';
-import { UNANSWERED, withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
-import { noteIfUnanswered, runTypedCheckParts, runTypedChecks } from './typed-checks.mts';
+import { withEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
+import { noteIfUnanswered, runTypedChecks } from './typed-checks.mts';
 
 const REQUEST = { project: '/nowhere/tsconfig.json', checks: ['public-contracts'] };
 
@@ -30,18 +28,6 @@ it('hands every check back to the JavaScript compiler for the JavaScript oracle'
   expect(
     withJavascriptOracle(() => runTypedChecks({ ...REQUEST, environment: process.env })),
   ).toEqual({ unavailable: 'the JavaScript oracle answers' });
-});
-
-it('answers parts with a notice when there is no engine binary', async () => {
-  const part = { check: 'public-contracts', input: {}, project: {} };
-  const { value, runNotes } = await withEngineNotices(() =>
-    Promise.resolve(runTypedCheckParts([part, part], { NITPICKER_ENGINE: 'off' })),
-  );
-
-  expect([value, runNotes.map(({ message }) => message.split(':')[0])]).toEqual([
-    [UNANSWERED, UNANSWERED],
-    ['The typed fact checks (unused API, design signals, public contract use) did not run'],
-  ]);
 });
 
 it('notes a failed engine run as a failure', async () => {
@@ -113,53 +99,6 @@ it.runIf(hasEngine)(
     });
 
     expect(outcome).toEqual({ unavailable: `types unavailable: ${project} does not exist` });
-  },
-);
-
-const stubFolder = mkdtempSync(path.join(tmpdir(), 'nitpicker-typed-stub-'));
-afterAll(() => {
-  rmSync(stubFolder, { recursive: true, force: true });
-});
-
-function stubEngine(): string {
-  const stub = path.join(stubFolder, 'engine.mjs');
-  writeFileSync(
-    stub,
-    [
-      `#!${process.execPath}`,
-      "import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';",
-      'const args = process.argv.slice(2);',
-      'const value = (flag) => args[args.indexOf(flag) + 1];',
-      "const checks = value('--checks').split(',');",
-      `const calls = ${JSON.stringify(path.join(stubFolder, 'calls.txt'))};`,
-      "appendFileSync(calls, JSON.stringify(readFileSync(value('--project'), 'utf8')) + ' ' + checks + '\\n');",
-      "const answers = Object.fromEntries(checks.map((check) => [check, 'answered ' + check]));",
-      "writeFileSync(value('--out'), JSON.stringify({ checks: answers }));",
-    ].join('\n'),
-  );
-  chmodSync(stub, 0o755);
-  return stub;
-}
-
-it.runIf(process.platform !== 'win32' && nativeCompilerPath() !== undefined)(
-  'runs the parts of one project in one engine call, its tsconfig one entry per line',
-  () => {
-    const parts = [
-      { check: 'public-contracts', input: {}, project: { files: ['a.ts'] } },
-      { check: 'unused-api', input: { react: false }, project: { files: ['b.ts'] } },
-      { check: 'unused-api', input: { react: true }, project: { files: ['a.ts'] } },
-    ];
-    const answers = runTypedCheckParts(parts, { NITPICKER_ENGINE: stubEngine() });
-
-    expect(answers).toEqual([
-      'answered public-contracts',
-      'answered unused-api',
-      'answered unused-api',
-    ]);
-    expect(readFileSync(path.join(stubFolder, 'calls.txt'), 'utf8').trim().split('\n')).toEqual([
-      `${JSON.stringify('{\n  "files": [\n    "a.ts"\n  ]\n}\n')} public-contracts,unused-api`,
-      `${JSON.stringify('{\n  "files": [\n    "b.ts"\n  ]\n}\n')} unused-api`,
-    ]);
   },
 );
 

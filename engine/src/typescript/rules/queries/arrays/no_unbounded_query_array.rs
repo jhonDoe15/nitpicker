@@ -111,7 +111,7 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let scope = QueryScope::of(ModuleScope::of(view, scopes, context.file.text));
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         for (kind, array) in array_sinks(&scope, node) {
             if !(Sink {
                 scope: &scope,

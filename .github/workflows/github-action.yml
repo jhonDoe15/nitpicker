@@ -8,6 +8,8 @@ on:
       - 'core/**'
       - 'shared/**'
       - 'languages/**'
+      - 'engine/**'
+      - '.github/actions/engine/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/sample-project/**'
@@ -65,7 +67,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -79,6 +81,13 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
+      # The tarball carries the engine, since nitpicker does not run without one.
+      - uses: ./.github/actions/engine
+      - name: Put the engine where a release packs it
+        run: |
+          folder="engine/bin/$(node -p 'process.platform + "-" + process.arch')"
+          mkdir -p "$folder"
+          cp "engine/target/release/nitpicker-engine${{ runner.os == 'Windows' && '.exe' || '' }}" "$folder/"
       - name: Pack this checkout
         id: pack
         run: |
@@ -124,7 +133,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -133,6 +142,13 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
+      # The tarball carries the engine, since nitpicker does not run without one.
+      - uses: ./.github/actions/engine
+      - name: Put the engine where a release packs it
+        run: |
+          folder="engine/bin/$(node -p 'process.platform + "-" + process.arch')"
+          mkdir -p "$folder"
+          cp "engine/target/release/nitpicker-engine${{ runner.os == 'Windows' && '.exe' || '' }}" "$folder/"
       - name: Pack this checkout
         id: pack
         run: |

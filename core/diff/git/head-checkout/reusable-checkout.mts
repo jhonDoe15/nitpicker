@@ -1,24 +1,25 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { firstErrorLine } from '../../../../shared/messages/error-chain.mts';
 import { containedPath } from '../../../../shared/paths/contained-path.mts';
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
-import { unlockTree } from '../../../tooling/cache-folder/aged-folders.mts';
 import { headCheckoutsRoot } from '../../../tooling/cache-folder/snapshot-worktree.mts';
 import { pause } from '../../../tooling/file-lock.mts';
 import { trackCleanup } from '../../../tooling/temporary-files.mts';
 import { runGit } from '../repository/command.mts';
-import { addTemporaryWorktree, isSparseWorktree, type Worktree } from '../repository/worktree.mts';
+import { addTemporaryWorktree, type Worktree } from '../repository/worktree.mts';
 import { leaseCheckoutSlot, type SlotLease, useCheckoutFolder } from './checkout-folders.mts';
+import {
+  canonicalPath,
+  HEAD_DIRECTORY,
+  prepareLeasedWorktree,
+  removeSiblings,
+} from './prepared-checkout.mts';
 
 const HASH_LENGTH = 16;
-const OWNER_ONLY = 0o700;
 const CLEAN_ATTEMPTS = 5;
 const CLEAN_RETRY_DELAY_MS = 100;
-const REMOVAL_RETRIES = 10;
-const REMOVAL_RETRY_DELAY_MS = 100;
-const HEAD_DIRECTORY = 'head';
 
 export type ReusableHeadRequest = {
   readonly commitSha: string;
@@ -30,104 +31,6 @@ export type ReusableHeadRequest = {
 type WarnedReusableHeadRequest = ReusableHeadRequest & {
   readonly warn: ((message: string) => void) | undefined;
 };
-
-function canonicalPath(folder: string): string {
-  return realpathSync.native(folder);
-}
-
-function commonGitDir(directory: string): string {
-  return canonicalPath(
-    runGit(directory, ['rev-parse', '--path-format=absolute', '--git-common-dir']).trim(),
-  );
-}
-
-function isValidWorktree(realRepo: string, worktreeRoot: string): boolean {
-  const checked = attempt(() => {
-    if (!existsSync(path.join(worktreeRoot, '.git')) || isSparseWorktree(worktreeRoot)) {
-      return false;
-    }
-    const top = canonicalPath(runGit(worktreeRoot, ['rev-parse', '--show-toplevel']).trim());
-    return (
-      top === canonicalPath(worktreeRoot) && commonGitDir(worktreeRoot) === commonGitDir(realRepo)
-    );
-  });
-  return checked.ok && checked.value;
-}
-
-function removeEntry(target: string): void {
-  const removed = attempt(() => {
-    rmSync(target, {
-      recursive: true,
-      force: true,
-      maxRetries: REMOVAL_RETRIES,
-      retryDelay: REMOVAL_RETRY_DELAY_MS,
-    });
-  });
-  if (!removed.ok) {
-    unlockTree(target);
-    rmSync(target, {
-      recursive: true,
-      force: true,
-      maxRetries: REMOVAL_RETRIES,
-      retryDelay: REMOVAL_RETRY_DELAY_MS,
-    });
-  }
-}
-
-function removeSiblings(temporaryRoot: string): void {
-  for (const entry of readdirSync(temporaryRoot)) {
-    if (entry !== HEAD_DIRECTORY) {
-      removeEntry(path.join(temporaryRoot, entry));
-    }
-  }
-}
-
-function isAttachedBranch(worktreeRoot: string): boolean {
-  return attempt(() => runGit(worktreeRoot, ['symbolic-ref', '-q', 'HEAD'])).ok;
-}
-
-function updateInPlace(lease: SlotLease, commitSha: string): void {
-  removeSiblings(lease.temporaryRoot);
-  const currentHead = runGit(lease.worktreeRoot, ['rev-parse', 'HEAD']).trim();
-  attempt(() => runGit(lease.worktreeRoot, ['update-index', '-q', '--refresh']));
-  runGit(lease.worktreeRoot, ['reset', '--hard', '--quiet']);
-  runGit(lease.worktreeRoot, ['clean', '-ffdx', '--quiet']);
-  if (currentHead !== commitSha || isAttachedBranch(lease.worktreeRoot)) {
-    runGit(lease.worktreeRoot, ['checkout', '--force', '--detach', '--quiet', commitSha]);
-  }
-}
-
-function discardSlot(realRepo: string, lease: SlotLease): void {
-  if (existsSync(lease.temporaryRoot)) {
-    unlockTree(lease.temporaryRoot);
-  }
-  attempt(() => runGit(realRepo, ['worktree', 'remove', '--force', '--force', lease.worktreeRoot]));
-  rmSync(lease.temporaryRoot, {
-    recursive: true,
-    force: true,
-    maxRetries: REMOVAL_RETRIES,
-    retryDelay: REMOVAL_RETRY_DELAY_MS,
-  });
-  attempt(() => runGit(realRepo, ['worktree', 'prune']));
-}
-
-function recreateWorktree(realRepo: string, lease: SlotLease, commitSha: string): void {
-  discardSlot(realRepo, lease);
-  mkdirSync(lease.temporaryRoot, { recursive: true, mode: OWNER_ONLY });
-  runGit(realRepo, ['worktree', 'add', '--detach', lease.worktreeRoot, commitSha]);
-}
-
-function prepareLeasedWorktree(realRepo: string, lease: SlotLease, commitSha: string): string {
-  const reused =
-    isValidWorktree(realRepo, lease.worktreeRoot) &&
-    attempt(() => {
-      updateInPlace(lease, commitSha);
-    }).ok;
-  if (!reused) {
-    recreateWorktree(realRepo, lease, commitSha);
-  }
-  return canonicalPath(lease.worktreeRoot);
-}
 
 function cleanWithRetries(lease: SlotLease): unknown {
   let lastError: unknown;
@@ -157,15 +60,6 @@ function cleanupWarning(worktreeRoot: string, error: unknown): string {
   );
 }
 
-function resolvedCommit(realRepo: string, commitSha: string): string {
-  return runGit(realRepo, [
-    'rev-parse',
-    '--verify',
-    '--end-of-options',
-    `${commitSha}^{commit}`,
-  ]).trim();
-}
-
 function acquireReusableSlot(
   repositoryRoot: string,
   environment: NodeJS.ProcessEnv | undefined,
@@ -187,17 +81,6 @@ function acquireReusableSlot(
     return lease === undefined ? undefined : { realRepo, lease };
   });
   return acquired.ok ? acquired.value : undefined;
-}
-
-function leasedWorktree(realRepo: string, lease: SlotLease, commitSha: string): string {
-  const prepared = attempt(() =>
-    prepareLeasedWorktree(realRepo, lease, resolvedCommit(realRepo, commitSha)),
-  );
-  if (!prepared.ok) {
-    lease.release();
-    throw prepared.error;
-  }
-  return prepared.value;
 }
 
 function worktreeHandle(
@@ -229,6 +112,44 @@ function worktreeHandle(
   };
 }
 
+export type HeldCheckout = {
+  readonly realRepo: string;
+  readonly lease: SlotLease;
+  readonly whenStopped: (cleanup: () => void) => void;
+  readonly release: () => void;
+  readonly worktreeAt: (worktreeRoot: string) => Worktree;
+};
+
+export function holdHeadCheckout(
+  repositoryRoot: string,
+  environment: NodeJS.ProcessEnv | undefined,
+): HeldCheckout | undefined {
+  let onExit: () => void = () => undefined;
+  const forget = trackCleanup(() => {
+    onExit();
+  });
+  const acquired = acquireReusableSlot(repositoryRoot, environment);
+  if (acquired === undefined) {
+    forget();
+    return undefined;
+  }
+  return {
+    ...acquired,
+    whenStopped: (cleanup) => {
+      onExit = cleanup;
+    },
+    release: () => {
+      forget();
+      acquired.lease.release();
+    },
+    worktreeAt: (worktreeRoot) => {
+      const handle = worktreeHandle(acquired.lease, worktreeRoot, forget);
+      onExit = handle.release;
+      return handle.worktree;
+    },
+  };
+}
+
 export function addReusableHeadWorktree(
   repositoryRoot: string,
   request: ReusableHeadRequest,
@@ -236,33 +157,34 @@ export function addReusableHeadWorktree(
   if (request.directoryName !== HEAD_DIRECTORY || (request.cone?.length ?? 0) > 0) {
     return addTemporaryWorktree(repositoryRoot, request);
   }
-  let onExit: () => void = () => undefined;
-  const forget = trackCleanup(() => {
-    onExit();
-  });
-  const acquired = acquireReusableSlot(repositoryRoot, request.environment);
-  if (acquired === undefined) {
-    forget();
+  const held = holdHeadCheckout(repositoryRoot, request.environment);
+  if (held === undefined) {
     return addTemporaryWorktree(repositoryRoot, request);
   }
   const prepared = attempt(() =>
-    leasedWorktree(acquired.realRepo, acquired.lease, request.commitSha),
+    prepareLeasedWorktree(held.realRepo, held.lease, request.commitSha),
   );
   if (!prepared.ok) {
-    forget();
+    held.release();
     throw prepared.error;
   }
-  const handle = worktreeHandle(acquired.lease, prepared.value, forget);
-  onExit = handle.release;
-  return handle.worktree;
+  return held.worktreeAt(prepared.value);
 }
 
-export async function withReusableHeadWorktreeAsync<T>(
+export function withReusableHeadWorktreeAsync<T>(
   repositoryRoot: string,
   { warn, ...request }: WarnedReusableHeadRequest,
   operation: (worktreeRoot: string) => Promise<T>,
 ): Promise<T> {
-  const worktree = addReusableHeadWorktree(repositoryRoot, request);
+  return withHeadWorktree(() => addReusableHeadWorktree(repositoryRoot, request), warn, operation);
+}
+
+export async function withHeadWorktree<T>(
+  added: () => Worktree,
+  warn: WarnedReusableHeadRequest['warn'],
+  operation: (worktreeRoot: string) => Promise<T>,
+): Promise<T> {
+  const worktree = added();
   try {
     const result = await operation(worktree.worktreeRoot);
     const warning = worktree.remove();

@@ -1,14 +1,13 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { noteEngineNotice } from '../../../../../../shared/engine/notices/notice-scope.mts';
-import { readHeadPolicyFile } from '../../../../../../shared/head-policy.mts';
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
 import { messageOf } from '../../../../../../shared/values/readers.mts';
 import { isTsconfigRejection } from '../../oxlint-diagnostics.mts';
 import { tsgolintBinary } from '../../oxlint-process.mts';
 import { STAGE_DIRECTORY } from '../../stage/oxlint-stage.mts';
 import { collectorSettings } from '../collector-settings.mts';
-import { typedLinterOf } from './typed-linter-choice.mts';
+import { passLinterOf } from './typed-linter-choice.mts';
 
 const LINTER_VARIABLE = 'OXLINT_TSGOLINT_PATH';
 const TSGOLINT = 'tsgolint';
@@ -53,16 +52,15 @@ function noteTsgolintRan(reason: string): void {
 /**
  * Runs the type-aware pass with the linter of the run. A pass that fails in the linter inside tsrs is an error,
  * not a reason to run tsgolint: the two differ in a few findings, so a stand-in's result would be compared with
- * those of tsrs later on. Without the engine's filter for the deprecated keys of other union members, only a
- * config that names the linter inside tsrs gets it.
+ * those of tsrs later on.
  */
 export async function withTypedLinter<Report>(
   { stage, environment, unfilteredKeys }: StagedPass,
   lint: Lint<Report>,
 ): Promise<Report> {
-  const linter = typedLinterOf(readHeadPolicyFile(environment), environment);
-  if (linter.name === TSGOLINT || (linter.byDefault && unfilteredKeys)) {
-    if (linter.name === TSGOLINT && linter.insteadOfTsrs !== undefined) {
+  const linter = passLinterOf({ environment, unfilteredKeys });
+  if (linter.name === TSGOLINT) {
+    if (linter.insteadOfTsrs !== undefined) {
       noteTsgolintRan(linter.insteadOfTsrs);
     }
     return lint({ [LINTER_VARIABLE]: tsgolintBinary(), ...collectorSettings(environment) });

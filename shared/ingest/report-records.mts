@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolveInside } from '../conventions/read-inside.mts';
+import { recordsMetrics } from '../head-policy.mts';
 import type { Finding } from '../values/findings.mts';
 import type {
   LineIdentityInput,
@@ -69,7 +70,7 @@ function percent(covered: number, total: number): number {
   return Math.round((covered / total) * PERCENT_SCALE) / 100;
 }
 
-export function coverageMetricFinding({
+export function coverageMetricFindings({
   tool,
   path,
   name,
@@ -81,16 +82,21 @@ export function coverageMetricFinding({
   readonly name: string;
   readonly covered: number;
   readonly total: number;
-}): Finding {
-  return {
-    tool,
-    rule: name,
-    path,
-    identity: name,
-    message: `${name} ${String(percent(covered, total))}% (${String(covered)}/${String(total)})`,
-    classification: 'descriptive',
-    metric: { name, value: percent(covered, total) },
-  };
+}): Finding[] {
+  if (!recordsMetrics()) {
+    return [];
+  }
+  return [
+    {
+      tool,
+      rule: name,
+      path,
+      identity: name,
+      message: `${name} ${String(percent(covered, total))}% (${String(covered)}/${String(total)})`,
+      classification: 'descriptive',
+      metric: { name, value: percent(covered, total) },
+    },
+  ];
 }
 
 export function uncoveredFinding({

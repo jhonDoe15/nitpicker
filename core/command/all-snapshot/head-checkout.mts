@@ -2,8 +2,12 @@ import path from 'node:path';
 import {
   isSparseWorktree,
   withNamedTemporaryWorktreeAsync,
+  type Worktree,
 } from '../../diff/git/repository/worktree.mts';
-import { withReusableHeadWorktreeAsync } from '../../diff/git/head-checkout/reusable-checkout.mts';
+import {
+  withHeadWorktree,
+  withReusableHeadWorktreeAsync,
+} from '../../diff/git/head-checkout/reusable-checkout.mts';
 import type { SharedWorktree } from '../../diff/comparison/snapshots/run-types.mts';
 import type { QualitySnapshot } from '../../snapshot/run-snapshot.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
@@ -20,6 +24,7 @@ type HeadCheckout = {
     readonly warn: (message: string) => void;
   };
   readonly sharedHead: SharedWorktree | undefined;
+  readonly prepared?: Worktree | undefined;
   readonly build: HeadBuild;
   readonly environment?: NodeJS.ProcessEnv | undefined;
 };
@@ -55,18 +60,23 @@ async function checkedOutReport(root: string, inSnapshot: InSnapshot): Promise<C
   };
 }
 
-async function firstRun(
-  { repositoryRoot, relativeProjectPath, snapshot, sharedHead, build, environment }: HeadCheckout,
-  inSnapshot: InSnapshot,
-): Promise<CheckedOutReport> {
+async function firstRun(checkout: HeadCheckout, inSnapshot: InSnapshot): Promise<CheckedOutReport> {
+  const { repositoryRoot, relativeProjectPath, snapshot, sharedHead, prepared } = checkout;
   if (sharedHead !== undefined) {
     return {
       report: await inSnapshot(sharedHead.root, sharedHead),
       sparse: isSparseWorktree(sharedHead.root),
     };
   }
+  if (prepared !== undefined) {
+    return await withHeadWorktree(
+      () => prepared,
+      snapshot.warn,
+      (root) => checkedOutReport(root, inSnapshot),
+    );
+  }
   const head = { repositoryRoot, commitSha: snapshot.commitSha };
-  const { cone, note } = gradleHeadCone(head, posixFolder(relativeProjectPath), build);
+  const { cone, note } = gradleHeadCone(head, posixFolder(relativeProjectPath), checkout.build);
   if (note !== undefined) {
     snapshot.warn(note);
   }
@@ -77,8 +87,10 @@ async function firstRun(
       (root) => checkedOutReport(root, inSnapshot),
     );
   }
-  return await withReusableHeadWorktreeAsync(repositoryRoot, { ...snapshot, environment }, (root) =>
-    checkedOutReport(root, inSnapshot),
+  return await withReusableHeadWorktreeAsync(
+    repositoryRoot,
+    { ...snapshot, environment: checkout.environment },
+    (root) => checkedOutReport(root, inSnapshot),
   );
 }
 

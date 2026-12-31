@@ -171,7 +171,10 @@ impl<'t> Flow<'_, 't> {
         } else {
             Nullness::Nullable
         };
-        let unsure = calls::generic_result(call) && !inference::empty(context, node);
+        let agreed = binary && calls::declared(call) == Some(assumed);
+        let unsure = calls::generic_result(call)
+            && !inference::empty(context, node)
+            && !(agreed && inference::empty_without_result_marks(context, node));
         Value {
             nullness: assumed,
             unsure,
@@ -440,7 +443,8 @@ pub fn analyse(context: &Context, unit: Node) -> Option<Values> {
     flow.run(begin);
     let mut closing = false;
     crate::engine::source::walk(body, |node| {
-        closing |= node.kind() == "try_with_resources_statement" && (handled(node) || caught_outside(node, body));
+        closing |= node.kind() == "try_with_resources_statement"
+            && (caught_outside(node, body) || handled(node) && !straight(node));
     });
     if closing || undecided(context, body) {
         flow.lose("run:3");
@@ -521,6 +525,34 @@ fn undecided(context: &Context, body: Node) -> bool {
             found = !defaulted && enhanced(context, node).is_none();
         }
     });
+    found
+}
+
+/// Whether the `try` body runs straight through without a write: every step in it then throws with a store that says
+/// no more than the one the implicit `close` calls would bring a handler.
+fn straight(try_statement: Node) -> bool {
+    let mut found = try_statement.child_by_field_name("body").is_some();
+    if let Some(body) = try_statement.child_by_field_name("body") {
+        crate::engine::source::walk(body, |inner| {
+            found &= !matches!(
+                inner.kind(),
+                "assignment_expression"
+                    | "update_expression"
+                    | "ternary_expression"
+                    | "switch_expression"
+                    | "if_statement"
+                    | "for_statement"
+                    | "enhanced_for_statement"
+                    | "while_statement"
+                    | "do_statement"
+                    | "try_statement"
+                    | "try_with_resources_statement"
+                    | "assert_statement"
+            ) && !inner
+                .child_by_field_name("operator")
+                .is_some_and(|operator| matches!(operator.kind(), "&&" | "||"));
+        });
+    }
     found
 }
 

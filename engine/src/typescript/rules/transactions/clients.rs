@@ -25,7 +25,7 @@ const OPENERS: [&str; 7] = [
 ];
 const MAX_DEPTH: usize = 4;
 
-/// `rootNode` of `support/orm/chains.mts`: the node a call and member chain starts from.
+/// The node a call and member chain starts from.
 pub fn root_node(node: Node) -> Node {
     let mut current = unwrapped(node);
     loop {

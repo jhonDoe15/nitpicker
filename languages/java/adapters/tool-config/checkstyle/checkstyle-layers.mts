@@ -172,13 +172,22 @@ export function checkstyleConfigText(root: XmlElement): string {
   return `${DECLARATION}${renderXml(root)}\n`;
 }
 
-export function layerCheckstyle({ nitpickerText, projectText, projectWins }: LayerInput): string {
-  const nitpicker = parseXml(nitpickerText);
-  const project = withoutInlineFilters(parseXml(projectText));
+function projectCheckstyle(text: string): XmlElement {
+  const project = withoutInlineFilters(parseXml(text));
   if (simpleName(project) !== 'Checker') {
     throw new Error(
       `The Checkstyle config must have a Checker module at its root, not ${project.attrs['name'] ?? ''}`,
     );
   }
+  return project;
+}
+
+export function assertMergeableCheckstyle(text: string): void {
+  projectCheckstyle(text);
+}
+
+export function layerCheckstyle({ nitpickerText, projectText, projectWins }: LayerInput): string {
+  const nitpicker = parseXml(nitpickerText);
+  const project = projectCheckstyle(projectText);
   return checkstyleConfigText(mergeModule(nitpicker, project, projectWins));
 }

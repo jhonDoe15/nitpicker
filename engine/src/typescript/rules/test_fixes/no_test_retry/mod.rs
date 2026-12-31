@@ -20,7 +20,7 @@ pub fn check(context: &mut Context) {
     let bindings = module_bindings(view.program(), &TEST_MODULES);
     let mut reported: Vec<Node> = Vec::new();
     let mut found: Vec<(Node, Fixes)> = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         for retry in retry_nodes(scopes, call, &bindings) {
             if reported.contains(&retry) || is_off_everywhere(scopes, retry) {
                 continue;

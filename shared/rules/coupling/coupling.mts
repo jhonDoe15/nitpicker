@@ -3,21 +3,13 @@ import { metricFindings, summaryMetrics } from '../finding-parts.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../values/readers.mts';
 import type { CouplingReport, ReportedPackage } from '../typed/coupling-report-types.mts';
+import { type Edge, type EdgeSide, type Fans, fansOf, SOURCE, TARGET } from './fans.mts';
 import { reportedDirection } from './reported-direction.mts';
 import { connectedComponentSizes } from './components.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
 import { rounded, stabilityDirections } from '../stability/stability-direction.mts';
 
 type StabilityInput = Parameters<typeof stabilityDirections>[0];
-type Edge = {
-  readonly source: string;
-  readonly target: string;
-  readonly kind?: string | undefined;
-};
-type EdgeSide = 'source' | 'target';
-
-const SOURCE: EdgeSide = 'source';
-const TARGET: EdgeSide = 'target';
 type CouplingInput = StabilityInput & { readonly runtime?: true };
 
 type ModuleMetric = {
@@ -162,11 +154,15 @@ type MetricContext = {
   readonly edges: readonly Edge[];
   readonly packageOf: (name: string) => string;
 };
-type ModuleContext = MetricContext & { readonly runtime: true | undefined };
 
-function moduleMetric(name: string, { edges, packageOf, runtime }: ModuleContext): ModuleMetric {
-  const fanIn = distinct(edges, (edge) => edge.target === name, SOURCE);
-  const fanOut = distinct(edges, (edge) => edge.source === name, TARGET);
+type ModuleContext = Pick<MetricContext, 'packageOf'> & {
+  readonly all: Fans;
+  readonly runtime: Fans | undefined;
+};
+
+function moduleMetric(name: string, { packageOf, all, runtime }: ModuleContext): ModuleMetric {
+  const fanIn = all.fanIn(name);
+  const fanOut = all.fanOut(name);
   const metrics: ModuleMetric = {
     module: name,
     package: packageOf(name),
@@ -175,12 +171,11 @@ function moduleMetric(name: string, { edges, packageOf, runtime }: ModuleContext
     totalCoupling: fanIn + fanOut,
     instability: instabilityOf(fanIn, fanOut),
   };
-  if (!runtime) {
+  if (runtime === undefined) {
     return metrics;
   }
-  const runtimeEdges = edges.filter((edge) => edge.kind === 'runtime');
-  const runtimeFanIn = distinct(runtimeEdges, (edge) => edge.target === name, SOURCE);
-  const runtimeFanOut = distinct(runtimeEdges, (edge) => edge.source === name, TARGET);
+  const runtimeFanIn = runtime.fanIn(name);
+  const runtimeFanOut = runtime.fanOut(name);
   return {
     ...metrics,
     runtimeFanIn,
@@ -189,24 +184,20 @@ function moduleMetric(name: string, { edges, packageOf, runtime }: ModuleContext
   };
 }
 
+type PackageEdges = {
+  readonly members: readonly string[];
+  readonly outgoing: readonly Edge[];
+  readonly incoming: readonly Edge[];
+};
+
 function packageMetric(
   name: string,
-  members: readonly string[],
-  { edges, packageOf }: MetricContext,
+  { members, outgoing, incoming }: PackageEdges,
+  packageOf: MetricContext['packageOf'],
 ): PackageMetric {
-  const internal = edges.filter(
-    (edge) => packageOf(edge.source) === name && packageOf(edge.target) === name,
-  );
-  const fanIn = distinct(
-    edges,
-    (edge) => packageOf(edge.source) !== name && packageOf(edge.target) === name,
-    SOURCE,
-  );
-  const fanOut = distinct(
-    edges,
-    (edge) => packageOf(edge.source) === name && packageOf(edge.target) !== name,
-    TARGET,
-  );
+  const internal = outgoing.filter((edge) => packageOf(edge.target) === name);
+  const fanIn = distinct(incoming, (edge) => packageOf(edge.source) !== name, SOURCE);
+  const fanOut = distinct(outgoing, (edge) => packageOf(edge.target) !== name, TARGET);
   const componentSizes = connectedComponentSizes(members, internal);
   const possibleInternalEdges = members.length * Math.max(members.length - 1, 0);
   return {
@@ -225,6 +216,24 @@ function packageMetric(
   };
 }
 
+function packageMetrics(
+  modules: readonly string[],
+  { edges, packageOf }: MetricContext,
+): PackageMetric[] {
+  const members = Map.groupBy(modules, packageOf);
+  const outgoing = Map.groupBy(edges, (edge) => packageOf(edge.source));
+  const incoming = Map.groupBy(edges, (edge) => packageOf(edge.target));
+  return [...members]
+    .map(([name, own]) =>
+      packageMetric(
+        name,
+        { members: own, outgoing: outgoing.get(name) ?? [], incoming: incoming.get(name) ?? [] },
+        packageOf,
+      ),
+    )
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
 export function computeCoupling({
   modules,
   edges,
@@ -232,16 +241,13 @@ export function computeCoupling({
   runtime,
   ...stability
 }: CouplingInput): CouplingMetrics {
-  const moduleMetrics = modules.map((name) => moduleMetric(name, { edges, packageOf, runtime }));
-  const packages: PackageMetric[] = [...new Set(modules.map(packageOf))]
-    .map((name) =>
-      packageMetric(
-        name,
-        modules.filter((module) => packageOf(module) === name),
-        { edges, packageOf },
-      ),
-    )
-    .sort((left, right) => left.name.localeCompare(right.name));
+  const fans = {
+    packageOf,
+    all: fansOf(edges),
+    runtime: runtime && fansOf(edges.filter((edge) => edge.kind === 'runtime')),
+  };
+  const moduleMetrics = modules.map((name) => moduleMetric(name, fans));
+  const packages = packageMetrics(modules, { edges, packageOf });
   const stabilityDirection = stabilityDirections({ modules, edges, packageOf, ...stability });
   return { modules: moduleMetrics, packages, stabilityDirection };
 }

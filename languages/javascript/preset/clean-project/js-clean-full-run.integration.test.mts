@@ -15,10 +15,11 @@ describe('a full run of the js-clean fixture project', () => {
   const projects = useCleanProjects(process.env);
 
   it(
-    'passes `nitpicker --all` with no enforceable findings',
+    'passes `nitpicker --all --metrics` with no enforceable findings',
     async () => {
       const { exitCode, stderrText, summary, toolErrors, ...result } = await runSnapshot(
         projects.createProject({ fixtureRoot, name: 'js-clean' }),
+        ['--metrics'],
       );
       const findings = listOf(result.findings).map(fieldsOf);
 

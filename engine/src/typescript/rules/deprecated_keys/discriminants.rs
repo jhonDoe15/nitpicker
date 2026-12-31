@@ -82,7 +82,7 @@ fn takes(types: &mut Types, member: &Type, name: &str, value: &Type) -> bool {
     let Some(property) = types.property(member, name) else {
         return true;
     };
-    let declared: Option<Type> = types.about("getTypeOfSymbol", property.id, json!({ "symbol": property.id }));
+    let declared: Option<Type> = types.about("getTypeOfSymbol", property.id, || json!({ "symbol": property.id }));
     declared.is_none_or(|declared| fits(types, value, &declared))
 }
 

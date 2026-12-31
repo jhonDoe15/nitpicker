@@ -3,6 +3,7 @@ import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { globMatcher } from '../../../../shared/paths/glob.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
+import { isRunFile } from '../../../../shared/project-files/folders/entry-digests.mts';
 
 const GLOB_CHARACTER = /[*?{[\]()!+@|]/u;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git']);
@@ -69,7 +70,7 @@ async function filesForPattern(projectRoot: string, plan: PatternPlan): Promise<
     appendAll(
       files,
       entries
-        .filter((entry) => entry.isFile())
+        .filter((entry) => entry.isFile() && !isRunFile(entry.name))
         .map((entry) => path.posix.join(frame.relative, entry.name))
         .filter((file) => plan.matcher.test(file)),
     );

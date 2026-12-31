@@ -4,7 +4,6 @@ import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { productionRuntimeRule } from './test-support/runtime-rule.mts';
 import { END_TO_END_ROOT, resolveLayout } from '../layout.mts';
-import { analyzeTestRuntime } from '../test-runtime/analyze.mts';
 
 const projectFile = (file: string) => path.join(process.cwd(), file);
 const playwrightSpec = "import { test } from '@playwright/test'; test('login', async () => {});";
@@ -64,25 +63,6 @@ describe('the e2e root in the layout', () => {
     expect(resolveLayout({ testRoots: ['test', END_TO_END_ROOT] }).executedTestRoots).toEqual([
       'test',
       END_TO_END_ROOT,
-    ]);
-  });
-});
-
-describe('the test-runtime analysis of the e2e root', () => {
-  it('excludes a root e2e spec and still reports a unit test that runs no production code', () => {
-    const report = analyzeTestRuntime({
-      modules: [
-        { source: 'e2e/login.spec.ts', dependencies: [] },
-        { source: 'e2e/support/page.ts', dependencies: [] },
-        { source: 'test/none.test.ts', dependencies: [] },
-        { source: 'src/crypto/e2e/encrypt.test.ts', dependencies: [] },
-      ],
-    });
-
-    expect(report.exclusions).toEqual(['e2e/login.spec.ts']);
-    expect(report.findings.map((finding) => finding.test)).toEqual([
-      'src/crypto/e2e/encrypt.test.ts',
-      'test/none.test.ts',
     ]);
   });
 });

@@ -1,19 +1,25 @@
 //! `walkAndAnalyze` of knip's `ProjectPrincipal` with `analyzeSourceFile` of `graph/build.ts`: breadth first over
 //! what each script file names, as the compiler resolves it. A project file is read whole, so the files that its
 //! `child_process` calls and shell scripts name become entry files on the way; any other file is only read for the
-//! modules it names.
+//! modules it names. knip reads a file once, when the walk comes to it: one that a call makes an entry later on has
+//! its exports read already. A file's entries join the walk before what it imports. An entry file outside the
+//! workspace, such as one that `require.resolve` finds in a linked package, is reached but not read:
+//! `findWorkspaceByFilePath` knows no workspace for it. One that is only imported is still read for the modules it names.
 use super::super::files::paths;
 use super::super::follow::handle::{Handled, handle};
 use super::super::resolve::{Found, Resolver};
 use super::super::scripts::{ScriptsOrigin, inputs_from_scripts};
 use super::super::unused_exports::{Facts, Reading, facts};
 use super::specifiers::specifiers;
-use super::{EXTENSIONS, Hand, Tree, accepted, hand, reads_more, resolved_entry};
+use super::{EXTENSIONS, Hand, Tree, accepted, hand, resolved_entry};
 use crate::typescript::resolve::take_unread;
+use rustc_hash::FxHashMap;
 use serde_json::{Value, json};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 /// What knip knows before the walk starts.
 pub(super) struct Start<'s> {
@@ -22,16 +28,27 @@ pub(super) struct Start<'s> {
     pub skip_exports: &'s BTreeSet<String>,
     pub resolver: &'s Resolver,
     pub knex: bool,
-    pub entry_exports: bool,
+    pub globs: bool,
 }
 
-/// The files the entry files reach, entry files included, the entry files `added` on the way, and what the project
-/// files hold.
+/// The files the entry files reach, entry files included, the entry files `added` on the way, what the project files
+/// hold and the inputs of the scripts that their calls run.
 pub(super) struct Walked {
     pub reached: HashSet<PathBuf>,
     pub added: BTreeSet<String>,
-    pub facts: BTreeMap<PathBuf, Facts>,
-    pub unsettled: Vec<String>,
+    pub facts: BTreeMap<PathBuf, Rc<Facts>>,
+    pub script_inputs: Vec<Value>,
+}
+
+thread_local! {
+    /// What each file read so far holds: the reports of one call differ in their entries, not in the files.
+    static KNOWN: RefCell<FxHashMap<(PathBuf, Reading), Rc<Facts>>> = RefCell::default();
+}
+
+/// Forgets the files, for a test that writes others in their place.
+#[cfg(test)]
+pub(super) fn forget() {
+    KNOWN.take();
 }
 
 struct Walk<'w> {
@@ -39,12 +56,11 @@ struct Walk<'w> {
     manifest: &'w Value,
     start: &'w Start<'w>,
     queue: Vec<PathBuf>,
-    named: HashSet<PathBuf>,
     walked: Walked,
 }
 
-/// A file the engine could not read, or one that names files by glob (`import.meta.glob`, `require.context`), goes
-/// back to knip.
+/// A file the engine could not read goes back to knip, as does one that holds what this port does not follow: every
+/// such reason is told at once.
 pub(super) fn walk(tree: &Tree, manifest: &Value, start: &Start) -> Result<Walked, Hand> {
     take_unread();
     let queue: Vec<PathBuf> = start.entries.iter().map(PathBuf::from).collect();
@@ -53,27 +69,36 @@ pub(super) fn walk(tree: &Tree, manifest: &Value, start: &Start) -> Result<Walke
         reached,
         added: BTreeSet::new(),
         facts: BTreeMap::new(),
-        unsettled: Vec::new(),
+        script_inputs: Vec::new(),
     };
     let mut walk = Walk {
         tree,
         manifest,
         start,
         queue,
-        named: HashSet::new(),
         walked,
     };
     let mut index = 0;
+    let mut reasons = Hand::new();
     while index < walk.queue.len() {
         let file = walk.queue[index].clone();
         index += 1;
         if accepted(&file.to_string_lossy()) {
-            walk.read(&file)?;
+            if let Err(found) = walk.read(&file) {
+                reasons.extend(
+                    found
+                        .into_iter()
+                        .filter(|reason| !reasons.contains(reason))
+                        .collect::<Hand>(),
+                );
+            }
         } else if file.file_name().and_then(OsStr::to_str).is_some_and(is_only_ending) {
             return hand(format!("a file without a name: {}", file.display()));
         }
     }
-    walk.settle()?;
+    if !reasons.is_empty() {
+        return Err(reasons);
+    }
     match take_unread() {
         Some(file) => hand(format!("unread {file}")),
         None => Ok(walk.walked),
@@ -87,37 +112,37 @@ fn is_only_ending(name: &str) -> bool {
 
 impl Walk<'_> {
     fn read(&mut self, file: &Path) -> Result<(), Hand> {
-        if let Some(reason) = reads_more(file) {
-            return hand(format!("{reason} in {}", file.display()));
-        }
         let path = file.to_string_lossy();
         let is_added = self.walked.added.contains(path.as_ref());
         if !is_added && !self.start.project.contains(path.as_ref()) {
             return self.follow_names(file);
         }
+        if !file.starts_with(&self.tree.cwd) {
+            return Ok(());
+        }
         let skip_exports = is_added || self.start.skip_exports.contains(path.as_ref());
         let found = self.facts_of(file, skip_exports)?;
         self.add_entries(file, &found)?;
-        for target in found.internal.keys() {
-            if !found.entries.contains(target) {
-                self.named.insert(target.clone());
-            }
+        for (_, target) in &found.order {
             self.reach(target.clone());
         }
         self.walked.facts.insert(file.to_path_buf(), found);
         Ok(())
     }
 
-    fn facts_of(&self, file: &Path, skip_exports: bool) -> Result<Facts, Hand> {
-        facts(
-            file,
-            Reading {
-                skip_exports,
-                knex: self.start.knex,
-            },
-            self.start.resolver,
-        )
-        .map_err(|reason| vec![reason])
+    fn facts_of(&self, file: &Path, skip_exports: bool) -> Result<Rc<Facts>, Hand> {
+        let reading = Reading {
+            skip_exports,
+            knex: self.start.knex,
+            globs: self.start.globs,
+        };
+        let key = (file.to_path_buf(), reading);
+        if let Some(known) = KNOWN.with_borrow(|known| known.get(&key).cloned()) {
+            return Ok(known);
+        }
+        let found = Rc::new(facts(file, reading, self.start.resolver).map_err(|reason| vec![reason])?);
+        KNOWN.with_borrow_mut(|known| known.insert(key, found.clone()));
+        Ok(found)
     }
 
     fn reach(&mut self, file: PathBuf) {
@@ -135,10 +160,7 @@ impl Walk<'_> {
         };
         for name in names {
             match self.start.resolver.resolve(&name, file) {
-                Found::File(target) => {
-                    self.named.insert(target.clone());
-                    self.reach(target);
-                }
+                Found::File(target) => self.reach(target),
                 Found::Unsure => return hand(format!("import {name} through the package's own map")),
                 Found::Builtin | Found::Package(_) | Found::Nothing => {}
             }
@@ -169,7 +191,7 @@ impl Walk<'_> {
     /// The part of `analyzeSourceFile` that reads `file.scripts`: the scripts run in the folder of the file, and what
     /// they name is resolved from there. A script knows a pnpm workspace only from its own folder, so one that changes
     /// folder there goes back.
-    fn script_entries(&self, file: &Path, scripts: &[String]) -> Result<Vec<String>, Hand> {
+    fn script_entries(&mut self, file: &Path, scripts: &[String]) -> Result<Vec<String>, Hand> {
         let unread = || vec![format!("a script in {}", file.display())];
         let dir = file.parent().ok_or_else(unread)?;
         let is_monorepo = Path::new(&self.tree.cwd).join("pnpm-workspace.yaml").exists();
@@ -190,49 +212,15 @@ impl Walk<'_> {
             }
             match input["type"].as_str() {
                 Some("catalog" | "binary") => {}
-                Some("config") => match handle(&input, &self.tree.cwd, self.manifest) {
+                Some("config") => match handle(&input, &self.tree.cwd, self.manifest, &self.tree.globber) {
                     Handled::File(found) => entries.push(found),
                     Handled::Nothing => {}
                     Handled::Pending(_) => return Err(unread()),
                 },
                 _ => entries.extend(resolved_entry(self.tree, self.manifest, &input)?),
             }
+            self.walked.script_inputs.push(input);
         }
         Ok(entries)
-    }
-
-    /// knip reads a file once, when the walk comes to it. A file that something else names too may be read before a
-    /// call makes it an entry, and then its exports count; the workspace is only answered when that changes nothing.
-    fn settle(&mut self) -> Result<(), Hand> {
-        for entry in &self.walked.added {
-            let path = PathBuf::from(entry);
-            if !self.named.contains(&path) && !self.start.entries.contains(entry) {
-                continue;
-            }
-            if !self.start.project.contains(entry) {
-                return hand(format!("{entry} is an entry of a call and imported"));
-            }
-            if self.start.skip_exports.contains(entry) {
-                continue;
-            }
-            let (plain, skipped) = (self.facts_of(&path, false)?, self.facts_of(&path, true)?);
-            if plain.names != skipped.names
-                || plain.packages != skipped.packages
-                || plain.unclassified != skipped.unclassified
-            {
-                return hand(format!("packages of {entry}, an entry of a call"));
-            }
-            let has_exports = !plain.exports.is_empty() && self.start.entry_exports;
-            let is_same = plain.internal == skipped.internal
-                && plain.duplicates.is_empty()
-                && plain.export("default").is_none()
-                && !has_exports;
-            if !is_same {
-                self.walked
-                    .unsettled
-                    .push(format!("exports of {entry}, an entry of a call"));
-            }
-        }
-        Ok(())
     }
 }

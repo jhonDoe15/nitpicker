@@ -3,8 +3,12 @@ import path from 'node:path';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import {
   QUEUED_CALL_LIMIT_MS,
+  SERVE,
+  TYPED_CALL_LIMIT_MS,
   sharedTypedServer,
 } from '../../../../../shared/engine/typed-server/typed-server.mts';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
 import { fieldOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import {
@@ -18,6 +22,7 @@ import {
   withoutConfigLocation,
   withoutRootConfigLocation,
 } from '../native-api.mts';
+import type { BesideAnswerer } from './beside-answerer.mts';
 import { type AmbientRequest, withAmbientRequest } from './ambient-request.mts';
 
 export const TYPECHECK_COMMAND = 'typescript-typecheck';
@@ -28,6 +33,7 @@ export type ServedRequest = {
   readonly compiler: TypeScriptCompiler;
   readonly environment: Environment;
   readonly reportedRoot?: string | undefined;
+  readonly beside?: BesideAnswerer | undefined;
   readonly limitMs?: number;
 };
 
@@ -112,6 +118,31 @@ function firstAnswerLine(
   });
 }
 
+type Answerer = (line: string) => Promise<string | undefined>;
+
+function answererOf({ environment, limitMs }: ServedRequest): Answerer | undefined {
+  const address = sharedTypedServer(environment);
+  if (address !== undefined) {
+    return async (line) => {
+      const limit = limitMs ?? QUEUED_CALL_LIMIT_MS;
+      const [exchange] = await Promise.allSettled([firstAnswerLine(address, line, limit)]);
+      return exchange.status === 'fulfilled' ? exchange.value : undefined;
+    };
+  }
+  const binary = findEngine(environment);
+  return binary === undefined
+    ? undefined
+    : (line) => {
+        const timeoutMs = limitMs ?? TYPED_CALL_LIMIT_MS;
+        const { status, stdout } = runEngineSync([SERVE], {
+          binary,
+          timeoutMs,
+          input: `${line}\n`,
+        });
+        return Promise.resolve(status === 0 ? stdout : undefined);
+      };
+}
+
 function jobLine(
   compiler: string,
   request: ServedRequest,
@@ -133,23 +164,20 @@ function jobLine(
 }
 
 /**
- * The type check's diagnostics from the run's shared compiler server, as a compiler of the check's own would
- * collect them. Undefined when the run has no shared server, the connection fails or it gives no answer: the check
- * then opens its own.
+ * The type check's diagnostics from the engine, as a compiler of the check's own would collect them: from the run's
+ * shared compiler server, or from an engine of the check's own when the run has none. Undefined when neither gives an
+ * answer: the check then opens a compiler of its own.
  */
 export async function servedCollected(request: ServedRequest): Promise<Collected | undefined> {
-  const { environment } = request;
-  const address = sharedTypedServer(environment);
+  const { environment, beside } = request;
   const compiler = nativeCompilerPath({ compiler: request.compiler, environment });
-  if (address === undefined || compiler === undefined) {
+  const ask = compiler === undefined ? undefined : answererOf(request);
+  if (ask === undefined || compiler === undefined) {
     return undefined;
   }
   const answer = await withAmbientRequest(request, async (ambient) => {
     const line = jobLine(compiler, request, ambient);
-    const [exchange] = await Promise.allSettled([
-      firstAnswerLine(address, line, request.limitMs ?? QUEUED_CALL_LIMIT_MS),
-    ]);
-    return exchange.status === 'fulfilled' ? exchange.value : undefined;
+    return (await beside?.(line)) ?? ask(line);
   });
   return answer === undefined
     ? undefined

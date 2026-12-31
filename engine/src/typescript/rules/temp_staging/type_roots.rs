@@ -142,8 +142,8 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
     for call in view
-        .nodes()
-        .filter(|node| node.is("CallExpression") && WRITERS.contains(&name_of_call(*node).as_str()))
+        .of_kind("CallExpression")
+        .filter(|node| WRITERS.contains(&name_of_call(*node).as_str()))
     {
         let arguments = call.list("arguments");
         let Some(target) = arguments.first().copied().flatten() else {

@@ -462,7 +462,7 @@ describe('sibling-copy-edit scope', () => {
 describe('sibling-copy-edit in the structure check', () => {
   const base = pair(formatPrice(), formatPrice());
   const head = pair(formatPrice(EDITED), formatPrice());
-  const siblingRows = (snapshot: string) =>
+  const siblingRows = (snapshot: 'base' | 'head') =>
     rows(projectChangeFindings(base, head, snapshot).filter(({ rule }) => rule === RULE));
 
   it('reports an edit of one copy in the head snapshot', () => {

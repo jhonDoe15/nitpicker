@@ -96,7 +96,7 @@ pub fn check(context: &mut Context) {
     let text = context.file.text;
     let of = |node: Node| &text[node.start() as usize..node.end() as usize];
     let mut found = Vec::new();
-    for spread in view.nodes().filter(|node| node.is("SpreadElement")) {
+    for spread in view.of_kind("SpreadElement") {
         let Some(array) = spread
             .parent()
             .filter(|array| array.is("ArrayExpression") && array.list("elements").first() == Some(&Some(spread)))

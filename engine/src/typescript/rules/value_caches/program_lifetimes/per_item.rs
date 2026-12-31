@@ -189,7 +189,7 @@ pub fn no_per_item_cache_growth(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut fields: Fields = HashMap::new();
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         if grows(context, scopes, call, &mut fields) {
             found.push(call);
         }

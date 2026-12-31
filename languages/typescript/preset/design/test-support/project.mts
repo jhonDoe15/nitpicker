@@ -1,31 +1,60 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
+import { MODELLED_DESIGN_RULES } from '../../../../../shared/project-rules/design/design-rules.mts';
 import { withoutPlace } from '../../../../../shared/rules/design/test-support/places.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
-import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
-import { headPolicyEnvironment, withHeadPolicyFile } from '../../head-policy.mts';
-import { resolveLayoutFor } from '../../layout.mts';
-import { layoutTransformFor } from '../../tool-configs.mts';
-import { runTypedCheckParts } from '../../../adapters/typed-engine/typed-checks.mts';
-import { designFactsPlan, designPlan, modelInputs } from '../analyze.mts';
-import { runTypedPlan } from '../../unused-api/engine/typed-plans.mts';
-import type { DesignFacts } from '../design-types.mts';
-import { analyzeTypedStructure } from '../typed-structure.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { withTypedFacts } from '../../../adapters/quality-areas/runners/program/typed-facts.mts';
+import { runTypedChecks } from '../../../adapters/typed-engine/typed-checks.mts';
+import { typedFindings } from '../../structure/test-support/typed-findings.mts';
 
 type Files = Readonly<Record<string, unknown>>;
 type Policy = Readonly<Record<string, unknown>>;
-type ProjectOptions = {
-  projectRoot: string;
-  configPath: string;
-  environment: NodeJS.ProcessEnv;
+
+type Fact = {
+  readonly id: string;
+  readonly file: string;
+  readonly name: string;
+  readonly line: number;
+  readonly kind: string;
+  readonly exported: boolean;
 };
 
-const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
+type TypeFact = Fact & {
+  readonly fields?: readonly { readonly name: string }[];
+  readonly cases?: readonly string[];
+  readonly adorned?: true;
+  readonly references?: readonly string[];
+};
+
+type CallableFact = Fact & {
+  readonly owner?: string;
+  readonly entry?: true;
+  readonly refuses?: true;
+  readonly params?: readonly unknown[];
+  readonly returns?: string;
+  readonly forward?: unknown;
+  readonly calls?: readonly { target: string; cleanup?: true; statement?: string }[];
+  readonly references?: unknown;
+  readonly paramUses?: unknown;
+  readonly ownFields?: unknown;
+  readonly returnsField?: unknown;
+  readonly decisions?: unknown;
+  readonly reads?: unknown;
+};
+
+/** What the engine's design check says about the source files of a project. */
+export type ProjectFacts = {
+  readonly modules: readonly { readonly file: string; readonly role: string }[];
+  readonly types: readonly TypeFact[];
+  readonly callables: readonly CallableFact[];
+};
+
+const policyRoot = path.resolve(import.meta.dirname, '../../../../..');
 const fixtureRoot = path.resolve(import.meta.dirname, '../../fixtures');
-const TYPESCRIPT_CONFIG = 'languages/typescript/preset/defaults/tsconfig.quality.json';
 const PRIVATE_PACKAGE = { name: 'fixture', private: true };
+const SOURCE = /(?<!\.d)\.[cm]?[jt]sx?$/u;
 
 function insideRoot(root: string, name: string): string {
   const full = path.resolve(root, name);
@@ -60,91 +89,65 @@ export function createProject({
   return root;
 }
 
-export type ProjectFacts = DesignFacts;
-
 export function removeProject(root: string): void {
   rmSync(root, { recursive: true, force: true });
 }
 
-function withProject<T>(root: string, policy: Policy, run: (options: ProjectOptions) => T): T {
-  const fullPolicy = { exclude: [], layout: {}, exceptions: [], thresholds: {}, ...policy };
-  return withHeadPolicyFile(fullPolicy, (policyFile) => {
-    const configPath = path.join(root, '.nitpicker-test-tsconfig.json');
-    const transform = layoutTransformFor(TYPESCRIPT_CONFIG, resolveLayoutFor(fullPolicy));
-    const source = readFileSync(path.join(packageRoot, TYPESCRIPT_CONFIG), 'utf8');
-    writeFileSync(configPath, transform?.(source, configPath) ?? source);
-    const environment = { ...process.env, ...headPolicyEnvironment(policyFile) };
-    return run({ projectRoot: root, configPath, environment });
-  });
+function sourceFiles(root: string): string[] {
+  return readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .map((file) => file.replaceAll(path.sep, '/'))
+    .filter((file) => SOURCE.test(file) && !file.startsWith('node_modules/'))
+    .toSorted((left, right) => left.localeCompare(right));
 }
 
-export function factsViaEngine(root: string, policy: Policy = {}): ProjectFacts {
-  return withProject(root, policy, (options) =>
-    runTypedPlan(designFactsPlan(modelInputs(options)), options.environment),
+function isProjectFacts(value: unknown): value is Pick<ProjectFacts, 'types' | 'callables'> {
+  return Array.isArray(fieldOf(value, 'types')) && Array.isArray(fieldOf(value, 'callables'));
+}
+
+export function factsOf(root: string): ProjectFacts {
+  const files = sourceFiles(root);
+  const input = {
+    files: files.map((file) => [path.join(root, file), { path: file, frameworkDefault: false }]),
+    anySpecifier: false,
+    pathPrefixes: [],
+    published: false,
+  };
+  const { env: environment } = process;
+  const outcome = withTypedFacts({ projectRoot: root, policyRoot, environment }, (typed) =>
+    runTypedChecks({
+      project: String(typed?.['config']),
+      checks: ['design'],
+      inputs: { design: input },
+      environment,
+    }),
   );
-}
-
-export function factsOf(root: string, policy: Policy = {}): ProjectFacts {
-  return withJavascriptOracle(() => factsViaEngine(root, policy));
-}
-
-const STRUCTURE = 'structure';
-
-function addCompilerOptions(configPath: string, compilerOptions: object): void {
-  const config: unknown = JSON.parse(readFileSync(configPath, 'utf8'));
-  const merged = { ...fieldsOf(fieldOf(config, 'compilerOptions')), ...compilerOptions };
-  writeFileSync(configPath, JSON.stringify({ ...fieldsOf(config), compilerOptions: merged }));
-}
-
-export function engineDesignAnswerOf(root: string, compilerOptions: object = {}): unknown {
-  return withProject(root, {}, (options) => {
-    addCompilerOptions(options.configPath, compilerOptions);
-    const { part } = designPlan({ ...options, analyzerName: STRUCTURE });
-    return part === undefined ? undefined : runTypedCheckParts([part], options.environment)[0];
-  });
+  const facts = outcome.checks?.['design'];
+  if (!isProjectFacts(facts)) {
+    throw new Error(`The engine gave no design facts: ${String(outcome.unavailable)}`);
+  }
+  return { modules: files.map((file) => ({ file, role: 'production' })), ...facts };
 }
 
 export function findingsOf(root: string, policy: Policy = {}): Finding[] {
-  return withJavascriptOracle(() =>
-    withProject(root, policy, (options) =>
-      runTypedPlan(designPlan({ ...options, analyzerName: STRUCTURE }), options.environment),
-    ),
-  );
-}
-
-export function typedStructureOf(
-  root: string,
-  environment: NodeJS.ProcessEnv,
-  policy: Policy = {},
-): ReturnType<typeof analyzeTypedStructure> {
-  return withProject(root, policy, (options) =>
-    analyzeTypedStructure({
-      ...options,
-      environment: { ...options.environment, ...environment },
-      analyzerName: STRUCTURE,
-    }),
-  );
+  return typedFindings(root, MODELLED_DESIGN_RULES, policy);
 }
 
 export function factsOfFixture(
   fixture: string,
-  options: { files?: Files; manifest?: unknown; policy?: Policy } = {},
+  options: { files?: Files; manifest?: unknown } = {},
 ): ProjectFacts {
   const root = createProject({ fixture, ...options });
   try {
-    return factsOf(root, options.policy);
+    return factsOf(root);
   } finally {
     removeProject(root);
   }
 }
 
-export function factsOfFiles(
-  files: Files,
-  options: { manifest?: unknown; policy?: Policy } = {},
-): ProjectFacts {
+export function factsOfFiles(files: Files, options: { manifest?: unknown } = {}): ProjectFacts {
   const root = createProject({ files, manifest: options.manifest });
   try {
-    return factsOf(root, options.policy);
+    return factsOf(root);
   } finally {
     removeProject(root);
   }
@@ -174,9 +177,6 @@ export function callsOf(
   return byId(facts.callables, id).calls?.map((call) => withoutPlace(call));
 }
 
-export function idsOf(
-  files: Record<string, string>,
-  policy?: Parameters<typeof factsOfFiles>[1],
-): string[] {
-  return factsOfFiles(files, policy).callables.map(({ id }) => id);
+export function idsOf(files: Record<string, string>): string[] {
+  return factsOfFiles(files).callables.map(({ id }) => id);
 }

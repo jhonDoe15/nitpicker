@@ -6,6 +6,7 @@ import { cachedValue } from '../../../../shared/values/caching/cached-value.mts'
 import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
 import { chainOf, parentDirectory } from '../../../../shared/traversal.mts';
 import { aliasedSpecifier } from './specifiers/aliased-specifier.mts';
+import { isInstalledPackage } from './specifiers/installed-package.mts';
 import { packageName as packageNameOf } from './specifiers/package-name.mts';
 import { parsedTsconfig, readJsonc, referencedTsconfigs } from './tsconfig-files.mts';
 import type {
@@ -20,6 +21,7 @@ import type {
 const CONFIG_NAMES = ['tsconfig.json', 'jsconfig.json'];
 const BASE_URL = 'baseUrl';
 const PATH_KEYS = ['paths', 'pathsBasePath', BASE_URL];
+const CATCH_ALL = '*';
 const MAPPING_KEYS = ['paths', BASE_URL];
 const PACKAGE_SPECIFIER = /^(?:@[\w.-]+\/)?[\w.-]+(?:\/|$)/u;
 const BUILTINS = new Set(builtinModules);
@@ -81,11 +83,13 @@ function createResolver(configFile: string | undefined, directory: string): Modu
     ...fixedOptions(ts),
   };
   const root = configFile === undefined ? directory : path.dirname(configFile);
+  const hasBaseUrl = Reflect.get(options, BASE_URL) !== undefined;
   return {
     options,
     cache: ts.createModuleResolutionCache(root, (name) => name, options),
     pathPatterns: Object.keys(options.paths ?? {}).map(pathPatternMatcher),
-    hasBaseUrl: Reflect.get(options, BASE_URL) !== undefined,
+    hasBaseUrl,
+    mapsAnyName: hasBaseUrl || Object.hasOwn(options.paths ?? {}, CATCH_ALL),
   };
 }
 
@@ -105,7 +109,7 @@ function pathPatternMatcher(pattern: string): (specifier: string) => boolean {
   if (star === -1) {
     return (specifier) => specifier === pattern;
   }
-  if (pattern === '*') {
+  if (pattern === CATCH_ALL) {
     return () => false;
   }
   const prefix = pattern.slice(0, star);
@@ -166,6 +170,9 @@ function packageResult(
   containingFile: string,
 ): ModuleResolution {
   const name = packageNameOf(specifier);
+  if (!resolver.mapsAnyName && isInstalledPackage(name, path.dirname(containingFile))) {
+    return { kind: 'package', name };
+  }
   const source = workspaceSource(resolver, specifier, containingFile);
   return source === undefined ? { kind: 'package', name } : { kind: 'package', name, path: source };
 }

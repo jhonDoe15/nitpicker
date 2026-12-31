@@ -22,7 +22,7 @@ function isWrapper(node: TypeScript.Node): node is Wrapper {
   );
 }
 
-export function isFunctionLike(node: TypeScript.Node): node is FunctionLike {
+function isFunctionLike(node: TypeScript.Node): node is FunctionLike {
   return (
     ts.isFunctionDeclaration(node) ||
     ts.isFunctionExpression(node) ||
@@ -70,18 +70,7 @@ function unwrap(node: TypeScript.Node): TypeScript.Node {
   return chain.reduce((_inner, current) => current, node);
 }
 
-export function curriedChain(node: FunctionLike): FunctionLike[] {
-  const chain = [node];
-  for (const current of chain) {
-    const next = curriedBody(current);
-    if (next !== undefined) {
-      chain.push(next);
-    }
-  }
-  return chain;
-}
-
-export function isCurriedInner(node: TypeScript.Node): boolean {
+function isCurriedInner(node: TypeScript.Node): boolean {
   const outer = parentOf(unwrap(node));
   return outer !== undefined && isFunctionLike(outer) && curriedBody(outer) === node;
 }

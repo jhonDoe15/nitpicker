@@ -4,13 +4,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
 import type { Finding } from '../static-checks/shared.mts';
-import type { CruiseReport } from '../typed/checks/static-checks.mts';
-import { normalizeArchitectureViolations } from '../static-checks-runner.mts';
+import { architectureFindings } from '../test-support/graph-check-findings.mts';
 import { applyAreaExceptions } from './area-exceptions.mts';
 
-function architectureFindings(report: CruiseReport, analyzerName: string): Finding[] {
-  return applyAreaExceptions(normalizeArchitectureViolations(report, analyzerName));
-}
 const roots: string[] = [];
 const originalPolicy = process.env[HEAD_POLICY_ENV];
 
@@ -129,20 +125,17 @@ describe('architectureFindings', () => {
   };
 
   it('names the entry of a violated dependency rule and drops the violation once it is configured', () => {
-    withExceptions([]);
-    const [violation] = architectureFindings(report, 'dependency-architecture');
+    const [violation] = architectureFindings(report);
 
     expect(violation?.message).toBe(
       `src/main/a.ts must not depend on src/main/adapters/b.ts. ${route('{"rule":"domain-does-not-import-adapters","paths":["src/main/a.ts"],"reason":"..."}')}`,
     );
 
-    withExceptions([
-      {
-        rule: 'domain-does-not-import-adapters',
-        paths: ['src/main/a.ts'],
-        reason: 'A reviewed reason.',
-      },
-    ]);
-    expect(architectureFindings(report, 'dependency-architecture')).toEqual([]);
+    const exception = {
+      rule: 'domain-does-not-import-adapters',
+      paths: ['src/main/a.ts'],
+      reason: 'A reviewed reason.',
+    };
+    expect(architectureFindings(report, { exceptions: [exception] })).toEqual([]);
   });
 });

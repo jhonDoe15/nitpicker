@@ -1,6 +1,6 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { bindingMembers, candidatesOf, declaresCheckable } from './candidates.mts';
+import { bindingMembers, candidatesOf } from './candidates.mts';
 
 function namesIn(text: string): string[] {
   const sourceFile = ts.createSourceFile('a.ts', text, ts.ScriptTarget.Latest);
@@ -19,41 +19,7 @@ function memberNames(parameter: string): string[] {
   return first === undefined ? [] : [...bindingMembers(first).keys()];
 }
 
-function checkable(fileName: string, text: string, react = true): boolean {
-  return declaresCheckable(ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest), react);
-}
-
 describe('the syntax pre-pass', () => {
-  it('finds a component with props only in a .tsx file of a React project', () => {
-    const card =
-      'export const Card = memo(function Card(props: { a?: number }) { return null; });\n';
-
-    expect([
-      checkable('card.tsx', card),
-      checkable('card.tsx', card, false),
-      checkable('card.ts', card),
-      checkable('card.tsx', 'export function Card() { return null; }\n'),
-    ]).toEqual([true, false, false, false]);
-  });
-
-  it('finds a function with an options parameter', () => {
-    expect([
-      checkable(
-        'run.ts',
-        'export function run(task: string, options: { a?: number }) { return task; }\n',
-      ),
-      checkable(
-        'run.ts',
-        'export default function ({ left }: { left?: number }) { return left; }\n',
-      ),
-      checkable('run.ts', 'export const run = (config: RunConfig) => config;\n'),
-      checkable('run.ts', 'export const sum = (a: number, b: number) => a + b;\n'),
-      checkable('run.ts', 'export const run = (input: api.RunOptions) => input;\n'),
-      checkable('run.ts', 'export const run = (input: RunOptions) => input;\n'),
-      checkable('run.ts', 'export const run = (input: number) => input;\n'),
-    ]).toEqual([true, true, true, false, true, true, false]);
-  });
-
   it('lists the function a default export names, and not an export equals', () => {
     expect([
       namesIn('export default (config: Config) => config;'),

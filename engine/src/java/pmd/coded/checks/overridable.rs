@@ -1,5 +1,6 @@
 //! Calls from a constructor that reach a method a subclass can override.
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
+use crate::java::pmd::coded::hit;
 use crate::java::pmd::coded::message::{TypePrinter, receiver, shown_parameters};
 use crate::java::pmd::coded::written::{Declared, class_bounds, declared_text, on_type, written_parameters};
 use crate::java::types::expr::Call;
@@ -281,9 +282,9 @@ pub fn constructor_calls_overridable_method(ctx: &Ctx, out: &mut Vec<Hit>) {
             };
             let shown: Vec<String> = stack.iter().map(|step| overload(ctx, step)).collect();
             out.push(Hit {
-                node: call,
                 args: vec![overload(ctx, last), shown.join(", ")],
                 message: Some(pattern.to_string()),
+                ..hit(call)
             });
         }
     }

@@ -3,8 +3,7 @@ import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from '../../../test-support/rule-tester.mts';
 import type { Linter } from 'eslint';
 import { applyJavascriptDialect } from '../../../../../../javascript/preset/eslint-dialect.mts';
-import { strictPresetConfig } from '../../../../eslint-config/strict.mts';
-import { defaultResolvedLayout } from '../../../../layout.mts';
+import { strictPresetConfig } from '../../../../eslint-config/test-support/strict-scopes.mts';
 
 const typescript = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
@@ -143,13 +142,13 @@ describe('the presets that run no-unvalidated-schema-field', () => {
   const productionFiles = (entries: Linter.Config[]) =>
     entries.filter((entry) => entry.rules?.[ruleId] === 'error').flatMap((entry) => entry.files);
 
-  it('runs on TypeScript production code in the default TypeScript preset', () => {
-    const files = productionFiles(strictPresetConfig(defaultResolvedLayout, {}));
+  it('runs on TypeScript production code in the default TypeScript preset', async () => {
+    const files = productionFiles(await strictPresetConfig());
     expect(files.some((glob) => String(glob).includes('ts,'))).toBe(true);
   });
 
-  it('runs on JavaScript production code in the JavaScript preset', () => {
-    const entries = applyJavascriptDialect(strictPresetConfig(defaultResolvedLayout, {}), {
+  it('runs on JavaScript production code in the JavaScript preset', async () => {
+    const entries = applyJavascriptDialect(await strictPresetConfig(), {
       preset: 'javascript',
     });
     expect(productionFiles(entries).some((glob) => String(glob).includes('mjs,cjs'))).toBe(true);

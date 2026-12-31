@@ -7,7 +7,6 @@ type Evidence = {
   readonly isPublic: boolean;
 };
 
-const HINT = /@Controller|APP_GUARD|useGlobalGuards|forRoutes|express|fastify|koa|hono|restify/u;
 const MAX_HANDLERS_PER_FILE = 400;
 
 function handlerEvidence(framework: string, handlers: readonly Evidence[]): string[] {
@@ -26,8 +25,8 @@ function handlerEvidence(framework: string, handlers: readonly Evidence[]): stri
 }
 
 export function authEvidence(text: string, file: string): string[] {
-  const program = HINT.test(text) ? parseProgram(text, file) : undefined;
-  if (program === undefined || program.ast === undefined) {
+  const program = parseProgram(text, file);
+  if (program.ast === undefined) {
     return [];
   }
   const nest = nestFacts(program.ast, program.visitorKeys);

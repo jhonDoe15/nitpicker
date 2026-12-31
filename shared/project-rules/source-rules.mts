@@ -1,5 +1,7 @@
+import LIMITS from '../limits/limits.json' with { type: 'json' };
 import type { Allowed, LanguageColumns, RuleEntry, RuleKeys } from './typed/rule-types.mts';
 
+const { componentStory, script } = LIMITS.files;
 const FIX_TEXT = '{fix}';
 const STRUCTURE_TOOL = 'structure';
 
@@ -9,8 +11,8 @@ const UNBOUNDED_INTEGERS =
   'integers have no fixed width and never overflow: there is no wrapping difference and no smallest value whose `abs` stays negative, which are the shapes the rule proves';
 
 export const SOURCE_RULE_IDS = {
-  componentStoryMissing: 'component-story-missing',
-  javascriptInTypescriptProject: 'javascript-in-typescript-project',
+  componentStoryMissing: componentStory.rule,
+  javascriptInTypescriptProject: script.rule,
   decidedCondition: 'decided-condition',
   duplicateBranch: 'duplicate-branch',
   resultSlip: 'result-slip',
@@ -23,14 +25,14 @@ export function sourceRuleMessages(
   allowed: Allowed,
 ): Record<keyof typeof SOURCE_RULE_IDS | 'componentStoryMissingUnenforced', string> {
   return {
-    componentStoryMissing: `Most components in this project have a story. ${allowed('Add {story} for {name}.')} ${exceptionHint}`,
-    componentStoryMissingUnenforced: `{name} has no story. ${allowed('Add {story}.')} Not enforced until more than half of the components have one. ${exceptionHint}`,
+    componentStoryMissing: `${componentStory.found} ${exceptionHint}`,
+    componentStoryMissingUnenforced: `${componentStory.unenforced} ${exceptionHint}`,
     decidedCondition: `\`{condition}\` is always {verdict} here: {reason}{consequence}. ${allowed(FIX_TEXT)} ${exceptionHint}`,
     duplicateBranch: `{subject}. ${allowed(FIX_TEXT)} ${exceptionHint}`,
     resultSlip: `{subject}. ${allowed(FIX_TEXT)} ${exceptionHint}`,
     integerSlip: `{subject}. ${allowed(FIX_TEXT)} ${exceptionHint}`,
     shorterCondition: `\`{condition}\` can be written as \`{form}\`: {reason}. ${allowed('Write {form}.')} ${exceptionHint}`,
-    javascriptInTypescriptProject: `{path} is JavaScript in a TypeScript project, so its values are not type-checked. ${allowed('Write it as a .ts or .tsx file: {typescript}.')} ${exceptionHint}`,
+    javascriptInTypescriptProject: `${script.found} ${exceptionHint}`,
   };
 }
 

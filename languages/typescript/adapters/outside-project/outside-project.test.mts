@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { typescriptApi } from '../typed/typescript-program.mts';
 import { isReportedDiagnostic } from '../static-checks/typescript.mts';
 import { projectFile } from '../static-checks/shared.mts';
-import { normalizeArchitectureViolations } from '../static-checks-runner.mts';
+import { architectureFindings } from '../test-support/graph-check-findings.mts';
 import { isIgnoredByLayers, layeredPrettierOptions } from '../typed/checks/prettier-layers.mts';
 
 const ts = typescriptApi();
@@ -87,7 +87,7 @@ describe('a dependency-cruiser violation of a module outside the project', () =>
       },
     };
 
-    const findings = normalizeArchitectureViolations(report, 'dependency-architecture');
+    const findings = architectureFindings(report);
 
     expect(findings.map((finding) => finding.path)).toEqual(['src/align.ts']);
   });
@@ -105,7 +105,7 @@ describe('a dependency-cruiser violation of a module outside the project', () =>
       },
     };
 
-    expect(normalizeArchitectureViolations(report, 'dependency-architecture')).toEqual([]);
+    expect(architectureFindings(report)).toEqual([]);
   });
 
   it('keeps a cycle that passes through the project, reported at its project module', () => {
@@ -121,7 +121,7 @@ describe('a dependency-cruiser violation of a module outside the project', () =>
       },
     };
 
-    const findings = normalizeArchitectureViolations(report, 'dependency-architecture');
+    const findings = architectureFindings(report);
 
     expect(findings.map((finding) => finding.path)).toEqual(['src/align.ts']);
   });

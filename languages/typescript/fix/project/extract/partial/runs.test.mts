@@ -73,6 +73,7 @@ describe('partialStrategy.inputOf', () => {
     const facts = { ...match, tokens: 1, final: true, tree: { kind: 'Root', children: [] } };
     const input = partialStrategy.inputOf(candidate, {
       matches: [],
+      notes: [],
       units: [facts],
       nodes: [unit],
     });

@@ -31,6 +31,7 @@ fn a_finding_comes_back_with_every_field() {
             fix: Some(edit("f")),
             suggest: vec![("id".into(), "{}".into(), edit("s"))],
         },
+        silenced_over: Some([(3, 4), (7, 9)]),
         halves: Some(Halves::of("")),
     };
     let text = serde_json::to_string(&sent(reported.clone())).unwrap();
@@ -126,7 +127,7 @@ fn sends_each_distinct_settings_list_once() {
     let listed = |path: &str, settings: &[&str]| Listed {
         path: path.into(),
         display: path.into(),
-        settings: settings.iter().map(ToString::to_string).collect(),
+        settings: settings.iter().map(|setting| (*setting).into()).collect(),
     };
     let files = [
         listed("a.ts", &["r.k=1"]),

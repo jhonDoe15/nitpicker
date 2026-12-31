@@ -59,13 +59,20 @@ function grant(pool: Pool, weight: number, lasting = false): Release {
 }
 
 function drain(pool: Pool): void {
-  for (const waiter of [...pool.waiting]) {
-    if (waiter.weight > pool.available) {
-      revokeFor(pool, waiter.weight);
-      return;
+  const passed: Waiter[] = [];
+  for (const waiter of pool.waiting.splice(0)) {
+    if (waiter.weight > pool.available || (waiter.lasting && passed.length > 0)) {
+      passed.push(waiter);
+    } else {
+      waiter.resolve(grant(pool, waiter.weight, waiter.lasting));
     }
-    pool.waiting.shift();
-    waiter.resolve(grant(pool, waiter.weight, waiter.lasting));
+  }
+  for (const waiter of passed) {
+    pool.waiting.push(waiter);
+  }
+  const [first] = passed;
+  if (first !== undefined) {
+    revokeFor(pool, first.weight);
   }
 }
 

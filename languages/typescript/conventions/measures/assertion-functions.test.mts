@@ -5,10 +5,11 @@ import {
 } from '../../../../shared/conventions/settings.mts';
 import { conventionChoices } from '../../../../shared/conventions/detect.mts';
 import { detectedFor } from './test-support/convention-lookup.mts';
+import { evidenceIn } from './test-support/evidence-in.mts';
 import { ASSERTION_HELPERS_CONVENTION, assertionFunctionNames } from './assertion-functions.mts';
 
 function evidence(text: string): unknown {
-  return ASSERTION_HELPERS_CONVENTION.measure(text, 'src/a.test.ts');
+  return evidenceIn('assertion-helpers', text, 'src/a.test.ts');
 }
 
 function inTest(...statements: readonly string[]): string {
@@ -18,7 +19,7 @@ function inTest(...statements: readonly string[]): string {
 describe('assertion helper evidence', () => {
   it.each([
     [inTest('run();', 'checkIn(guest);'), ['use:checkIn']],
-    [inTest('await verifyCalled(spy).times(2);'), ['use:verifyCalled']],
+    ["it('a', async () => {\n  await verifyCalled(spy).times(2);\n});\n", ['use:verifyCalled']],
     [inTest('return ensureClosed(door);'), ['use:ensureClosed']],
     ["test.each(rows)('a', (row) => checkRow(row));\n", ['use:checkRow']],
     ["it.each(rows)('a', (row) => {\n  checkRow(row);\n});\n", ['use:checkRow']],
@@ -47,15 +48,6 @@ describe('assertion helper evidence', () => {
     ['const text = "checkRow(a)";\n', []],
   ])('%j gives %j', (text, expected) => {
     expect(evidence(text)).toEqual(expected);
-  });
-
-  it('follows chains ten thousand links long without overflowing the stack', () => {
-    const chain = `checkRow${'.and'.repeat(10_000)}();`;
-
-    expect(evidence(inTest(chain))).toEqual(['use:checkRow']);
-    expect(evidence(`it${'.only'.repeat(10_000)}('a', () => {\n  checkRow();\n});\n`)).toEqual([
-      'use:checkRow',
-    ]);
   });
 
   it.each([
@@ -197,12 +189,15 @@ describe('assertion helper detection', () => {
 describe('assertion helpers in code that has no plain names', () => {
   it('skips calls on values that are not names', () => {
     const text = [
-      'const = () => expect(1);',
       'function check() { this.done(); (() => 1)(); }',
       "it('a', () => { this.assertAll(); });",
       "it.each(rows)('b', () => verify.all(1));",
     ].join('\n');
 
-    expect(ASSERTION_HELPERS_CONVENTION.measure(text, 'a.test.ts')).toEqual(['use:verify']);
+    expect(evidence(text)).toEqual(['use:verify']);
+  });
+
+  it('finds nothing in a file that does not parse', () => {
+    expect(evidence(`const = 1;\n${inTest('checkRow(a);')}`)).toEqual([]);
   });
 });

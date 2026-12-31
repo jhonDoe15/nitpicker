@@ -1,7 +1,7 @@
 //! What one file's walk shares: the tree, its scopes, the compiler's answers, the effects found so far, and
 //! the facts each function captures where it is created.
 use super::effects::Effects;
-use super::facts::Fact;
+use super::facts::{Condition, Fact};
 use crate::typescript::ParsedFile;
 use crate::typescript::rules::logic_terms::ValueModel;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in_value};
@@ -12,9 +12,10 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::{symbol_flags, type_flags};
 use oxc_semantic::Semantic;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::borrow::Cow;
+use std::cell::OnceCell;
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 pub struct Scan<'s, 'a> {
@@ -24,15 +25,18 @@ pub struct Scan<'s, 'a> {
     /// The compiler's answers; none for a file outside the TypeScript project, whose every type is unknown.
     pub types: Option<&'s RefCell<Types>>,
     /// Names written after their declaration and imported names; unresolved names are asked about lazily.
-    pub reassigned: HashSet<String>,
-    pub unresolved: HashSet<String>,
-    pub library: RefCell<HashMap<String, bool>>,
-    pub effects: RefCell<HashMap<u32, Rc<Effects>>>,
-    pub captured: RefCell<HashMap<u32, Vec<Fact>>>,
-    plain: RefCell<HashMap<u32, bool>>,
+    pub reassigned: FxHashSet<String>,
+    pub unresolved: FxHashSet<String>,
+    pub library: RefCell<FxHashMap<String, bool>>,
+    pub effects: RefCell<FxHashMap<u32, Rc<Effects>>>,
+    pub captured: RefCell<FxHashMap<u32, Vec<Fact>>>,
+    pub no_effects: Rc<Effects>,
+    /// What each condition reads as, by node.
+    pub conditions: RefCell<FxHashMap<u32, Rc<Condition>>>,
+    plain: OnceCell<FxHashSet<u32>>,
     pub found: RefCell<Vec<(u32, u32, String)>>,
     /// The conditions already reported, which an outer chain or an inner one of its own may reach again.
-    pub reported: RefCell<HashSet<u32>>,
+    pub reported: RefCell<FxHashSet<u32>>,
 }
 
 /// `inside`: the node and the syntax below it, not entering the functions nested in it.
@@ -63,7 +67,7 @@ impl<'s, 'a> Scan<'s, 'a> {
         types: Option<&'s RefCell<Types>>,
     ) -> Scan<'s, 'a> {
         let scoping = semantic.scoping();
-        let mut reassigned = HashSet::new();
+        let mut reassigned = FxHashSet::default();
         for symbol in scoping.symbol_ids() {
             let written = scoping
                 .get_resolved_references(symbol)
@@ -77,22 +81,22 @@ impl<'s, 'a> Scan<'s, 'a> {
             .keys()
             .map(ToString::to_string)
             .collect();
-        let scan = Scan {
+        Scan {
             view,
             scopes,
             file,
             types,
             reassigned,
             unresolved,
-            library: RefCell::new(HashMap::new()),
-            effects: RefCell::new(HashMap::new()),
-            captured: RefCell::new(HashMap::new()),
-            plain: RefCell::new(HashMap::new()),
+            library: RefCell::new(FxHashMap::default()),
+            effects: RefCell::new(FxHashMap::default()),
+            captured: RefCell::new(FxHashMap::default()),
+            no_effects: Rc::default(),
+            conditions: RefCell::default(),
+            plain: OnceCell::new(),
             found: RefCell::new(Vec::new()),
-            reported: RefCell::new(HashSet::new()),
-        };
-        scan.ask_plain_properties();
-        scan
+            reported: RefCell::new(FxHashSet::default()),
+        }
     }
 
     pub fn text(&self, node: Node) -> &'s str {
@@ -179,12 +183,13 @@ impl<'s, 'a> Scan<'s, 'a> {
         self.types.is_some() && self.type_parts(node).iter().all(|part| part.flags & flags != 0)
     }
 
-    /// Asks once for the symbol of every property read in the file: a read of a property that is not plain data
+    /// The property reads of plain data. Asks once for the symbol of every property read in the file: a read of a property that is not plain data
     /// by the type checker may run code or change. A read through an index signature is not plain: TypeScript 7
     /// answers it with the signature's `__index` symbol where TypeScript 6 answers none.
-    fn ask_plain_properties(&self) {
+    fn plain_reads(&self) -> FxHashSet<u32> {
+        let mut plain = FxHashSet::default();
         let Some(mut types) = self.types.map(RefCell::borrow_mut) else {
-            return;
+            return plain;
         };
         let reads: Vec<Node> = self
             .view
@@ -204,36 +209,25 @@ impl<'s, 'a> Scan<'s, 'a> {
             }
         }
         if handles.is_empty() {
-            return;
+            return plain;
         }
         let found = types.session.symbols_at(&handles);
         let symbols = types.answered(found);
-        let mut plain = self.plain.borrow_mut();
         for (index, symbol) in asked.into_iter().zip(symbols) {
             let named = symbol.filter(|symbol| symbol.name != "__index");
             let flags = named.map_or(0, |symbol| symbol.flags);
-            plain.insert(
-                index,
-                flags & symbol_flags::PROPERTY != 0 && flags & symbol_flags::ACCESSOR == 0,
-            );
+            if flags & symbol_flags::PROPERTY != 0 && flags & symbol_flags::ACCESSOR == 0 {
+                plain.insert(index);
+            }
         }
+        plain
     }
 
-    /// `unsteadyReads(root).length > 0`.
-    pub fn has_unsteady_read(&self, root: Node) -> bool {
-        !self.unsteady_reads(root).is_empty()
-    }
-
-    /// `unsteadyReads`; without types no read is known to be unsteady.
-    pub fn unsteady_reads(&self, root: Node<'s>) -> Vec<Node<'s>> {
-        if self.types.is_none() {
-            return Vec::new();
-        }
-        let plain = self.plain.borrow();
-        inside(root)
-            .into_iter()
-            .filter(|node| super::is_read_of_property(*node) && !plain.get(&node.index).copied().unwrap_or(false))
-            .collect()
+    /// Whether the node is a property read that may run code or change; without types none is known to.
+    pub fn is_unsteady_read(&self, node: Node) -> bool {
+        self.types.is_some()
+            && super::is_read_of_property(node)
+            && !self.plain.get_or_init(|| self.plain_reads()).contains(&node.index)
     }
 }
 

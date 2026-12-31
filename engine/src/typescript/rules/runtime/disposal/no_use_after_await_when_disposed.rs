@@ -71,7 +71,7 @@ fn check_class(class_body: Node, found: &mut Vec<(u32, u32, String)>) {
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("ClassBody")) {
+    for node in view.of_kind("ClassBody") {
         check_class(node, &mut found);
     }
     for (start, end, message) in found {

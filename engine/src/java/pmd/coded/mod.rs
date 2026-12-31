@@ -2,6 +2,7 @@
 //! port by the PMD class of the rule; the findings go through the same suppressions as the XPath rules.
 mod bestpractices;
 mod checks;
+mod comments;
 mod constants;
 pub mod ctx;
 mod design;
@@ -14,8 +15,10 @@ mod lambdas;
 mod logging;
 mod loops;
 pub(crate) mod message;
+mod metrics;
 pub(crate) mod naming;
 mod performance;
+mod properties;
 pub(crate) mod redundant;
 mod resources;
 mod shape;
@@ -34,7 +37,7 @@ const PACKAGE: &str = "net.sourceforge.pmd.lang.java.rule.";
 /// Why a ported rule cannot run on the engine with the properties a ruleset gives it, if it cannot.
 pub fn property_problem(class: &str, properties: &mut dyn Iterator<Item = (&str, &str)>) -> Option<String> {
     let (_, name) = class.strip_prefix(PACKAGE)?.split_once('.')?;
-    naming::property_problem(name, properties)
+    properties::problem(name, properties)
 }
 
 pub fn port(class: &str) -> Option<Port> {
@@ -56,6 +59,8 @@ pub fn port(class: &str) -> Option<Port> {
         .or_else(|| redundant::port(name))
         .or_else(|| lambdas::port(name))
         .or_else(|| imports::port(name))
+        .or_else(|| metrics::port(name))
+        .or_else(|| comments::port(name))
     {
         return Some(found);
     }
@@ -73,22 +78,21 @@ pub fn hit(node: u32) -> ctx::Hit {
         node,
         args: Vec::new(),
         message: None,
+        place: None,
     }
 }
 
 pub fn hit_with(node: u32, args: &[&str]) -> ctx::Hit {
     ctx::Hit {
-        node,
         args: args.iter().map(ToString::to_string).collect(),
-        message: None,
+        ..hit(node)
     }
 }
 
 pub fn hit_saying(node: u32, message: String) -> ctx::Hit {
     ctx::Hit {
-        node,
-        args: Vec::new(),
         message: Some(message),
+        ..hit(node)
     }
 }
 

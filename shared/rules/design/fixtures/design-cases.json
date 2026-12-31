@@ -1,0 +1,5478 @@
+{
+  "cases": [
+    {
+      "name": "reports the head of two forwarding hops into other modules",
+      "rule": "forwarding-chain",
+      "types": [
+        { "id": "src/api/orders.ts", "name": "orders", "kind": "module" },
+        { "id": "src/orders/service.ts", "name": "service", "kind": "module" },
+        { "id": "src/orders/store.ts", "name": "store", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/api/orders.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/api/orders.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": {
+            "target": "src/orders/service.ts#find",
+            "arguments": [0, 1],
+            "returned": true
+          }
+        },
+        {
+          "id": "src/orders/service.ts#find",
+          "name": "find",
+          "kind": "function",
+          "owner": "src/orders/service.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/orders/store.ts#load", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/orders/store.ts#load",
+          "name": "load",
+          "kind": "function",
+          "owner": "src/orders/store.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order"
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "forwarding-chain",
+          "path": "src/api/orders.ts",
+          "identity": "src/api/orders.ts#get>src/orders/service.ts#find>src/orders/store.ts#load",
+          "message": "get (src/api/orders.ts) -> find (src/orders/service.ts) -> load (src/orders/store.ts) pass the same parameters in order and return the result unchanged, across 3 modules. Call load directly where get is used, or let a hop own something (a type change, a policy, a dependency) so it hides more than it forwards. If this is intended, add {\"rule\":\"forwarding-chain\",\"paths\":[\"src/api/orders.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "get",
+          "location": { "line": 2 }
+        }
+      ]
+    },
+    {
+      "name": "passes a single hop when the other is an entry hop",
+      "rule": "forwarding-chain",
+      "like": "reports the head of two forwarding hops into other modules",
+      "callables": [{ "id": "src/api/orders.ts#get", "entry": true }],
+      "findings": []
+    },
+    {
+      "name": "passes a single hop when the other is reordered arguments",
+      "rule": "forwarding-chain",
+      "like": "reports the head of two forwarding hops into other modules",
+      "callables": [
+        {
+          "id": "src/orders/service.ts#find",
+          "forward": { "target": "src/orders/store.ts#load", "arguments": [1, 0], "returned": true }
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a single hop when the other is a changed return type",
+      "rule": "forwarding-chain",
+      "like": "reports the head of two forwarding hops into other modules",
+      "callables": [{ "id": "src/orders/service.ts#find", "returns": "OrderView" }],
+      "findings": []
+    },
+    {
+      "name": "passes a single hop when the other is an untyped parameter",
+      "rule": "forwarding-chain",
+      "like": "reports the head of two forwarding hops into other modules",
+      "callables": [
+        {
+          "id": "src/api/orders.ts#get",
+          "params": [{ "name": "id" }, { "name": "limit", "type": "number" }]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a single hop when the other is an any parameter",
+      "rule": "forwarding-chain",
+      "like": "reports the head of two forwarding hops into other modules",
+      "callables": [
+        {
+          "id": "src/api/orders.ts#get",
+          "params": [
+            { "name": "id", "type": "any" },
+            { "name": "limit", "type": "number" }
+          ]
+        },
+        {
+          "id": "src/orders/service.ts#find",
+          "params": [
+            { "name": "id", "type": "any" },
+            { "name": "limit", "type": "number" }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a published head",
+      "rule": "forwarding-chain",
+      "like": "reports the head of two forwarding hops into other modules",
+      "callables": [{ "id": "src/api/orders.ts#get", "published": true }],
+      "findings": []
+    },
+    {
+      "name": "passes a head whose module is on the public surface of a published package",
+      "rule": "forwarding-chain",
+      "like": "reports the head of two forwarding hops into other modules",
+      "types": [{ "id": "src/api/orders.ts", "published": true }],
+      "findings": []
+    },
+    {
+      "name": "passes a hop into a member that other modules cannot call",
+      "rule": "forwarding-chain",
+      "like": "reports the head of two forwarding hops into other modules",
+      "callables": [{ "id": "src/orders/store.ts#load", "exported": false }],
+      "findings": []
+    },
+    {
+      "name": "reports a class that forwards everything while a caller goes around it",
+      "rule": "pass-through-module",
+      "types": [
+        { "id": "src/price/calculator.ts#Calculator", "name": "Calculator", "kind": "class" },
+        {
+          "id": "src/price/facade.ts#PriceFacade",
+          "name": "PriceFacade",
+          "kind": "class",
+          "fields": [{ "name": "calculator", "private": true }]
+        },
+        { "id": "src/orders/total.ts", "name": "total", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/price/calculator.ts#Calculator.net",
+          "name": "net",
+          "kind": "method",
+          "owner": "src/price/calculator.ts#Calculator",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number"
+        },
+        {
+          "id": "src/price/calculator.ts#Calculator.gross",
+          "name": "gross",
+          "kind": "method",
+          "owner": "src/price/calculator.ts#Calculator",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number"
+        },
+        {
+          "id": "src/price/calculator.ts#Calculator.tax",
+          "name": "tax",
+          "kind": "method",
+          "owner": "src/price/calculator.ts#Calculator",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number"
+        },
+        {
+          "id": "src/price/calculator.ts#Calculator.audit",
+          "name": "audit",
+          "kind": "method",
+          "owner": "src/price/calculator.ts#Calculator",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number"
+        },
+        {
+          "id": "src/price/facade.ts#PriceFacade.net",
+          "name": "net",
+          "kind": "method",
+          "owner": "src/price/facade.ts#PriceFacade",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number",
+          "forward": {
+            "target": "src/price/calculator.ts#Calculator.net",
+            "arguments": [0, 1],
+            "returned": true
+          },
+          "calls": [
+            {
+              "target": "src/price/calculator.ts#Calculator.net",
+              "line": 3,
+              "receiver": "this.calculator"
+            }
+          ]
+        },
+        {
+          "id": "src/price/facade.ts#PriceFacade.gross",
+          "name": "gross",
+          "kind": "method",
+          "owner": "src/price/facade.ts#PriceFacade",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number",
+          "forward": {
+            "target": "src/price/calculator.ts#Calculator.gross",
+            "arguments": [0, 1],
+            "returned": true
+          },
+          "calls": [
+            {
+              "target": "src/price/calculator.ts#Calculator.gross",
+              "line": 3,
+              "receiver": "this.calculator"
+            }
+          ]
+        },
+        {
+          "id": "src/price/facade.ts#PriceFacade.tax",
+          "name": "tax",
+          "kind": "method",
+          "owner": "src/price/facade.ts#PriceFacade",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number",
+          "forward": {
+            "target": "src/price/calculator.ts#Calculator.tax",
+            "arguments": [0, 1],
+            "returned": true
+          },
+          "calls": [
+            {
+              "target": "src/price/calculator.ts#Calculator.tax",
+              "line": 3,
+              "receiver": "this.calculator"
+            }
+          ]
+        },
+        {
+          "id": "src/orders/total.ts#total",
+          "name": "total",
+          "kind": "function",
+          "owner": "src/orders/total.ts",
+          "calls": [{ "target": "src/price/calculator.ts#Calculator.net", "line": 4 }]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "pass-through-module",
+          "path": "src/price/facade.ts",
+          "identity": "src/price/facade.ts#PriceFacade",
+          "message": "PriceFacade only forwards: each of its 3 public functions passes its parameters unchanged to Calculator (src/price/calculator.ts) and returns the result, and other code already calls Calculator directly. Use Calculator where PriceFacade is used, or give PriceFacade something to own (a policy, a type change, a narrower surface). If this is intended, add {\"rule\":\"pass-through-module\",\"paths\":[\"src/price/facade.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "PriceFacade",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "counts a forward to a method that answers nothing",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "callables": [
+        { "id": "src/price/calculator.ts#Calculator.net", "returns": "void" },
+        { "id": "src/price/calculator.ts#Calculator.gross", "returns": "void" },
+        { "id": "src/price/calculator.ts#Calculator.tax", "returns": "void" },
+        { "id": "src/price/calculator.ts#Calculator.audit", "returns": "void" },
+        {
+          "id": "src/price/facade.ts#PriceFacade.net",
+          "returns": "void",
+          "forward": {
+            "target": "src/price/calculator.ts#Calculator.net",
+            "arguments": [0, 1],
+            "returned": false
+          }
+        },
+        {
+          "id": "src/price/facade.ts#PriceFacade.gross",
+          "returns": "void",
+          "forward": {
+            "target": "src/price/calculator.ts#Calculator.gross",
+            "arguments": [0, 1],
+            "returned": false
+          }
+        },
+        {
+          "id": "src/price/facade.ts#PriceFacade.tax",
+          "returns": "void",
+          "forward": {
+            "target": "src/price/calculator.ts#Calculator.tax",
+            "arguments": [0, 1],
+            "returned": false
+          }
+        },
+        { "id": "src/orders/total.ts#total", "returns": "void" }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "pass-through-module",
+          "path": "src/price/facade.ts",
+          "identity": "src/price/facade.ts#PriceFacade",
+          "message": "PriceFacade only forwards: each of its 3 public functions passes its parameters unchanged to Calculator (src/price/calculator.ts) and returns the result, and other code already calls Calculator directly. Use Calculator where PriceFacade is used, or give PriceFacade something to own (a policy, a type change, a narrower surface). If this is intended, add {\"rule\":\"pass-through-module\",\"paths\":[\"src/price/facade.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "PriceFacade",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "passes a surface that no other code goes around",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "callables": [{ "id": "src/orders/total.ts#total", "absent": true }],
+      "findings": []
+    },
+    {
+      "name": "passes when the only other caller uses what the wrapper leaves out (2)",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "callables": [
+        {
+          "id": "src/orders/total.ts#audit",
+          "name": "audit",
+          "kind": "function",
+          "owner": "src/orders/total.ts",
+          "calls": [{ "target": "src/price/calculator.ts#Calculator.audit", "line": 4 }]
+        },
+        { "id": "src/orders/total.ts#total", "absent": true }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes when only a test goes around it",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "tests": ["src/orders/total.ts"],
+      "findings": []
+    },
+    {
+      "name": "passes a type that another type extends",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "types": [
+        {
+          "id": "src/price/cached.ts#Cached",
+          "name": "Cached",
+          "kind": "class",
+          "supertypes": ["src/price/facade.ts#PriceFacade"]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes when it has wiring of its own",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "types": [{ "id": "src/price/facade.ts#PriceFacade", "adorned": true }],
+      "findings": []
+    },
+    {
+      "name": "passes when it has a supertype",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "types": [
+        {
+          "id": "src/price/facade.ts#PriceFacade",
+          "supertypes": ["src/price/calculator.ts#Calculator"]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes when it is published",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "types": [{ "id": "src/price/facade.ts#PriceFacade", "published": true }],
+      "findings": []
+    },
+    {
+      "name": "passes when it has a public field",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "types": [{ "id": "src/price/facade.ts#PriceFacade", "fields": [{ "name": "rate" }] }],
+      "findings": []
+    },
+    {
+      "name": "passes when a member is a framework entry",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "callables": [
+        { "id": "src/price/facade.ts#PriceFacade.net", "entry": true },
+        { "id": "src/price/facade.ts#PriceFacade.gross", "entry": true },
+        { "id": "src/price/facade.ts#PriceFacade.tax", "entry": true }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes when a member changes the type",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "callables": [
+        { "id": "src/price/facade.ts#PriceFacade.net", "returns": "Money" },
+        { "id": "src/price/facade.ts#PriceFacade.gross", "returns": "Money" },
+        { "id": "src/price/facade.ts#PriceFacade.tax", "returns": "Money" }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes when a member narrows what a generic holds",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "callables": [
+        { "id": "src/price/facade.ts#PriceFacade.net", "generics": "Array<Net>" },
+        { "id": "src/price/facade.ts#PriceFacade.gross", "generics": "Array<Net>" },
+        { "id": "src/price/facade.ts#PriceFacade.tax", "generics": "Array<Net>" }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes when the collaborator is not held",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "callables": [
+        {
+          "id": "src/price/facade.ts#PriceFacade.net",
+          "calls": [
+            { "target": "src/price/calculator.ts#Calculator.net", "line": 3, "receiver": "local" }
+          ]
+        },
+        {
+          "id": "src/price/facade.ts#PriceFacade.gross",
+          "calls": [
+            { "target": "src/price/calculator.ts#Calculator.gross", "line": 3, "receiver": "local" }
+          ]
+        },
+        {
+          "id": "src/price/facade.ts#PriceFacade.tax",
+          "calls": [
+            { "target": "src/price/calculator.ts#Calculator.tax", "line": 3, "receiver": "local" }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes when it has another public member",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "callables": [
+        {
+          "id": "src/price/facade.ts#PriceFacade.round",
+          "name": "round",
+          "kind": "method",
+          "owner": "src/price/facade.ts#PriceFacade",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes when it has a private member",
+      "rule": "pass-through-module",
+      "like": "reports a class that forwards everything while a caller goes around it",
+      "callables": [
+        {
+          "id": "src/price/facade.ts#PriceFacade.evict",
+          "name": "evict",
+          "kind": "method",
+          "owner": "src/price/facade.ts#PriceFacade",
+          "exported": false
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "reports a module that others use beside its source",
+      "rule": "pass-through-module",
+      "types": [
+        { "id": "src/price/source.ts", "name": "source", "kind": "module" },
+        { "id": "src/price/alias.ts", "name": "alias", "kind": "module" },
+        { "id": "src/use/0.ts", "name": "0", "kind": "module" },
+        { "id": "src/use/1.ts", "name": "1", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/price/source.ts#net",
+          "name": "net",
+          "kind": "function",
+          "owner": "src/price/source.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number"
+        },
+        {
+          "id": "src/price/source.ts#gross",
+          "name": "gross",
+          "kind": "function",
+          "owner": "src/price/source.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number"
+        },
+        {
+          "id": "src/price/source.ts#tax",
+          "name": "tax",
+          "kind": "function",
+          "owner": "src/price/source.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number"
+        },
+        {
+          "id": "src/price/alias.ts#net",
+          "name": "net",
+          "kind": "function",
+          "owner": "src/price/alias.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number",
+          "forward": { "target": "src/price/source.ts#net", "arguments": [0, 1], "returned": true },
+          "calls": [{ "target": "src/price/source.ts#net", "line": 3 }]
+        },
+        {
+          "id": "src/price/alias.ts#gross",
+          "name": "gross",
+          "kind": "function",
+          "owner": "src/price/alias.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number",
+          "forward": {
+            "target": "src/price/source.ts#gross",
+            "arguments": [0, 1],
+            "returned": true
+          },
+          "calls": [{ "target": "src/price/source.ts#gross", "line": 3 }]
+        },
+        {
+          "id": "src/price/alias.ts#tax",
+          "name": "tax",
+          "kind": "function",
+          "owner": "src/price/alias.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number",
+          "forward": { "target": "src/price/source.ts#tax", "arguments": [0, 1], "returned": true },
+          "calls": [{ "target": "src/price/source.ts#tax", "line": 3 }]
+        },
+        {
+          "id": "src/use/0.ts#run",
+          "name": "run",
+          "kind": "function",
+          "owner": "src/use/0.ts",
+          "calls": [{ "target": "src/price/alias.ts#net", "line": 4 }]
+        },
+        {
+          "id": "src/use/1.ts#run",
+          "name": "run",
+          "kind": "function",
+          "owner": "src/use/1.ts",
+          "calls": [{ "target": "src/price/source.ts#net", "line": 4 }]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "pass-through-module",
+          "path": "src/price/alias.ts",
+          "identity": "src/price/alias.ts",
+          "message": "alias only forwards: each of its 3 public functions passes its parameters unchanged to source (src/price/source.ts) and returns the result, and other code already calls source directly. Use source where alias is used, or give alias something to own (a policy, a type change, a narrower surface). If this is intended, add {\"rule\":\"pass-through-module\",\"paths\":[\"src/price/alias.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "alias",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "passes a module that nothing imports, which a framework may find by its path",
+      "rule": "pass-through-module",
+      "like": "reports a module that others use beside its source",
+      "types": [{ "id": "src/use/1.ts", "absent": true }],
+      "callables": [
+        { "id": "src/use/0.ts#run", "calls": [{ "target": "src/price/source.ts#net", "line": 4 }] },
+        { "id": "src/use/1.ts#run", "absent": true }
+      ],
+      "findings": []
+    },
+    {
+      "name": "keeps the layer between a web edge and a repository",
+      "rule": "pass-through-module",
+      "types": [
+        {
+          "id": "src/order/repository.ts#OrderRepository",
+          "name": "OrderRepository",
+          "kind": "class"
+        },
+        { "id": "src/order/service.ts#OrderService", "name": "OrderService", "kind": "class" },
+        {
+          "id": "src/order/controller.ts#OrderController",
+          "name": "OrderController",
+          "kind": "class"
+        },
+        { "id": "src/order/job.ts#Job", "name": "Job", "kind": "class" }
+      ],
+      "callables": [
+        {
+          "id": "src/order/repository.ts#OrderRepository.net",
+          "name": "net",
+          "kind": "method",
+          "owner": "src/order/repository.ts#OrderRepository",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number"
+        },
+        {
+          "id": "src/order/repository.ts#OrderRepository.gross",
+          "name": "gross",
+          "kind": "method",
+          "owner": "src/order/repository.ts#OrderRepository",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number"
+        },
+        {
+          "id": "src/order/repository.ts#OrderRepository.tax",
+          "name": "tax",
+          "kind": "method",
+          "owner": "src/order/repository.ts#OrderRepository",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number"
+        },
+        {
+          "id": "src/order/service.ts#OrderService.net",
+          "name": "net",
+          "kind": "method",
+          "owner": "src/order/service.ts#OrderService",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number",
+          "forward": {
+            "target": "src/order/repository.ts#OrderRepository.net",
+            "arguments": [0, 1],
+            "returned": true
+          },
+          "calls": [
+            {
+              "target": "src/order/repository.ts#OrderRepository.net",
+              "line": 3,
+              "receiver": "this.orders"
+            }
+          ]
+        },
+        {
+          "id": "src/order/service.ts#OrderService.gross",
+          "name": "gross",
+          "kind": "method",
+          "owner": "src/order/service.ts#OrderService",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number",
+          "forward": {
+            "target": "src/order/repository.ts#OrderRepository.gross",
+            "arguments": [0, 1],
+            "returned": true
+          },
+          "calls": [
+            {
+              "target": "src/order/repository.ts#OrderRepository.gross",
+              "line": 3,
+              "receiver": "this.orders"
+            }
+          ]
+        },
+        {
+          "id": "src/order/service.ts#OrderService.tax",
+          "name": "tax",
+          "kind": "method",
+          "owner": "src/order/service.ts#OrderService",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "number",
+          "forward": {
+            "target": "src/order/repository.ts#OrderRepository.tax",
+            "arguments": [0, 1],
+            "returned": true
+          },
+          "calls": [
+            {
+              "target": "src/order/repository.ts#OrderRepository.tax",
+              "line": 3,
+              "receiver": "this.orders"
+            }
+          ]
+        },
+        {
+          "id": "src/order/job.ts#Job.run",
+          "name": "run",
+          "kind": "method",
+          "owner": "src/order/job.ts#Job",
+          "calls": [{ "target": "src/order/repository.ts#OrderRepository.net", "line": 4 }]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "pass-through-module",
+          "path": "src/order/service.ts",
+          "identity": "src/order/service.ts#OrderService",
+          "message": "OrderService only forwards: each of its 3 public functions passes its parameters unchanged to OrderRepository (src/order/repository.ts) and returns the result, and other code already calls OrderRepository directly. Use OrderRepository where OrderService is used, or give OrderService something to own (a policy, a type change, a narrower surface). If this is intended, add {\"rule\":\"pass-through-module\",\"paths\":[\"src/order/service.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "OrderService",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "keeps the layer between a web edge and a repository (2)",
+      "rule": "pass-through-module",
+      "like": "keeps the layer between a web edge and a repository",
+      "callables": [
+        {
+          "id": "src/order/controller.ts#OrderController.show",
+          "name": "show",
+          "kind": "method",
+          "owner": "src/order/controller.ts#OrderController",
+          "calls": [{ "target": "src/order/service.ts#OrderService.net", "line": 4 }]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "keeps the layer between a web edge and a repository (3)",
+      "rule": "pass-through-module",
+      "like": "keeps the layer between a web edge and a repository",
+      "callables": [
+        {
+          "id": "src/order/order.controller.ts#list",
+          "name": "list",
+          "kind": "function",
+          "calls": [{ "target": "src/order/service.ts#OrderService.net", "line": 4 }]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "stops following it after ten hops",
+      "rule": "forwarding-chain",
+      "types": [
+        { "id": "src/hop0/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/hop1/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/hop2/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/hop3/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/hop4/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/hop5/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/hop6/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/hop7/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/hop8/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/hop9/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/hop10/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/hop11/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/hop12/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/hop13/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/orders/store.ts", "name": "store", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/hop0/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop0/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/hop1/a.ts#get", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/hop1/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop1/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/hop2/a.ts#get", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/hop2/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop2/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/hop3/a.ts#get", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/hop3/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop3/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/hop4/a.ts#get", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/hop4/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop4/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/hop5/a.ts#get", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/hop5/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop5/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/hop6/a.ts#get", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/hop6/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop6/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/hop7/a.ts#get", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/hop7/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop7/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/hop8/a.ts#get", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/hop8/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop8/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/hop9/a.ts#get", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/hop9/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop9/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/hop10/a.ts#get", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/hop10/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop10/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/hop11/a.ts#get", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/hop11/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop11/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/hop12/a.ts#get", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/hop12/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop12/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/hop13/a.ts#get", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/hop13/a.ts#get",
+          "name": "get",
+          "kind": "function",
+          "owner": "src/hop13/a.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order",
+          "forward": { "target": "src/orders/store.ts#load", "arguments": [0, 1], "returned": true }
+        },
+        {
+          "id": "src/orders/store.ts#load",
+          "name": "load",
+          "kind": "function",
+          "owner": "src/orders/store.ts",
+          "params": [
+            { "name": "id", "type": "string" },
+            { "name": "limit", "type": "number" }
+          ],
+          "returns": "Order"
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "forwarding-chain",
+          "path": "src/hop0/a.ts",
+          "identity": "src/hop0/a.ts#get>src/hop1/a.ts#get>src/hop2/a.ts#get>src/hop3/a.ts#get>src/hop4/a.ts#get>src/hop5/a.ts#get>src/hop6/a.ts#get>src/hop7/a.ts#get>src/hop8/a.ts#get>src/hop9/a.ts#get>src/hop10/a.ts#get",
+          "message": "get (src/hop0/a.ts) -> get (src/hop1/a.ts) -> get (src/hop2/a.ts) -> get (src/hop3/a.ts) -> get (src/hop4/a.ts) -> get (src/hop5/a.ts) -> get (src/hop6/a.ts) -> get (src/hop7/a.ts) -> get (src/hop8/a.ts) -> get (src/hop9/a.ts) -> get (src/hop10/a.ts) pass the same parameters in order and return the result unchanged, across 11 modules. Call get directly where get is used, or let a hop own something (a type change, a policy, a dependency) so it hides more than it forwards. If this is intended, add {\"rule\":\"forwarding-chain\",\"paths\":[\"src/hop0/a.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "get",
+          "location": { "line": 2 }
+        }
+      ]
+    },
+    {
+      "name": "reports a class none of whose members is public",
+      "rule": "pass-through-module",
+      "types": [
+        { "id": "src/shop/Catalog.java#Catalog", "name": "Catalog", "kind": "class" },
+        {
+          "id": "src/shop/CatalogService.java#CatalogService",
+          "name": "CatalogService",
+          "kind": "class",
+          "fields": [{ "name": "catalog", "private": true }]
+        },
+        { "id": "src/shop/Checkout.java", "name": "Checkout", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/shop/Catalog.java#Catalog.step0",
+          "name": "step0",
+          "kind": "method",
+          "owner": "src/shop/Catalog.java#Catalog",
+          "exported": false,
+          "params": [{ "name": "sku", "type": "String" }],
+          "returns": "String",
+          "packaged": true
+        },
+        {
+          "id": "src/shop/Catalog.java#Catalog.step1",
+          "name": "step1",
+          "kind": "method",
+          "owner": "src/shop/Catalog.java#Catalog",
+          "params": [{ "name": "sku", "type": "String" }],
+          "returns": "String"
+        },
+        {
+          "id": "src/shop/Catalog.java#Catalog.step2",
+          "name": "step2",
+          "kind": "method",
+          "owner": "src/shop/Catalog.java#Catalog",
+          "exported": false,
+          "params": [{ "name": "sku", "type": "String" }],
+          "returns": "String",
+          "packaged": true
+        },
+        {
+          "id": "src/shop/CatalogService.java#CatalogService.step0",
+          "name": "step0",
+          "kind": "method",
+          "owner": "src/shop/CatalogService.java#CatalogService",
+          "exported": false,
+          "params": [{ "name": "sku", "type": "String" }],
+          "returns": "String",
+          "packaged": true,
+          "forward": {
+            "target": "src/shop/Catalog.java#Catalog.step0",
+            "arguments": [0],
+            "returned": true
+          },
+          "calls": [
+            {
+              "target": "src/shop/Catalog.java#Catalog.step0",
+              "line": 3,
+              "receiver": "this.catalog"
+            }
+          ]
+        },
+        {
+          "id": "src/shop/CatalogService.java#CatalogService.step1",
+          "name": "step1",
+          "kind": "method",
+          "owner": "src/shop/CatalogService.java#CatalogService",
+          "exported": false,
+          "params": [{ "name": "sku", "type": "String" }],
+          "returns": "String",
+          "packaged": true,
+          "forward": {
+            "target": "src/shop/Catalog.java#Catalog.step1",
+            "arguments": [0],
+            "returned": true
+          },
+          "calls": [
+            {
+              "target": "src/shop/Catalog.java#Catalog.step1",
+              "line": 3,
+              "receiver": "this.catalog"
+            }
+          ]
+        },
+        {
+          "id": "src/shop/CatalogService.java#CatalogService.step2",
+          "name": "step2",
+          "kind": "method",
+          "owner": "src/shop/CatalogService.java#CatalogService",
+          "exported": false,
+          "params": [{ "name": "sku", "type": "String" }],
+          "returns": "String",
+          "packaged": true,
+          "forward": {
+            "target": "src/shop/Catalog.java#Catalog.step2",
+            "arguments": [0],
+            "returned": true
+          },
+          "calls": [
+            {
+              "target": "src/shop/Catalog.java#Catalog.step2",
+              "line": 3,
+              "receiver": "this.catalog"
+            }
+          ]
+        },
+        {
+          "id": "src/shop/Checkout.java#buy",
+          "name": "buy",
+          "kind": "function",
+          "owner": "src/shop/Checkout.java",
+          "calls": [{ "target": "src/shop/Catalog.java#Catalog.step0", "line": 4 }]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "pass-through-module",
+          "path": "src/shop/CatalogService.java",
+          "identity": "src/shop/CatalogService.java#CatalogService",
+          "message": "CatalogService only forwards: each of its 3 non-private methods passes its parameters unchanged to Catalog (src/shop/Catalog.java) and returns the result, and other code already calls Catalog directly. Use Catalog where CatalogService is used, or give CatalogService something to own (a policy, a type change, a narrower surface). If this is intended, add {\"rule\":\"pass-through-module\",\"paths\":[\"src/shop/CatalogService.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "CatalogService",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "counts public and package-private members together",
+      "rule": "pass-through-module",
+      "like": "reports a class none of whose members is public",
+      "callables": [
+        { "id": "src/shop/Catalog.java#Catalog.step0", "exported": null, "packaged": null },
+        { "id": "src/shop/Catalog.java#Catalog.step1", "exported": false, "packaged": true },
+        {
+          "id": "src/shop/CatalogService.java#CatalogService.step0",
+          "exported": null,
+          "packaged": null
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "pass-through-module",
+          "path": "src/shop/CatalogService.java",
+          "identity": "src/shop/CatalogService.java#CatalogService",
+          "message": "CatalogService only forwards: each of its 3 non-private methods passes its parameters unchanged to Catalog (src/shop/Catalog.java) and returns the result, and other code already calls Catalog directly. Use Catalog where CatalogService is used, or give CatalogService something to own (a policy, a type change, a narrower surface). If this is intended, add {\"rule\":\"pass-through-module\",\"paths\":[\"src/shop/CatalogService.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "CatalogService",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "passes when it opens a package-private method to other packages",
+      "rule": "pass-through-module",
+      "like": "reports a class none of whose members is public",
+      "callables": [
+        { "id": "src/shop/Catalog.java#Catalog.step1", "exported": false, "packaged": true },
+        {
+          "id": "src/shop/CatalogService.java#CatalogService.step0",
+          "exported": null,
+          "packaged": null
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes when a member is private",
+      "rule": "pass-through-module",
+      "like": "reports a class none of whose members is public",
+      "callables": [
+        { "id": "src/shop/Catalog.java#Catalog.step1", "exported": false, "packaged": true },
+        {
+          "id": "src/shop/Catalog.java#Catalog.step3",
+          "name": "step3",
+          "kind": "method",
+          "owner": "src/shop/Catalog.java#Catalog",
+          "exported": false,
+          "params": [{ "name": "sku", "type": "String" }],
+          "returns": "String",
+          "packaged": true
+        },
+        {
+          "id": "src/shop/CatalogService.java#CatalogService.step3",
+          "name": "step3",
+          "kind": "method",
+          "owner": "src/shop/CatalogService.java#CatalogService",
+          "exported": false,
+          "params": [{ "name": "sku", "type": "String" }],
+          "returns": "String",
+          "forward": {
+            "target": "src/shop/Catalog.java#Catalog.step3",
+            "arguments": [0],
+            "returned": true
+          },
+          "calls": [
+            {
+              "target": "src/shop/Catalog.java#Catalog.step3",
+              "line": 3,
+              "receiver": "this.catalog"
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes when it calls what only the other class can call",
+      "rule": "pass-through-module",
+      "like": "reports a class none of whose members is public",
+      "callables": [
+        { "id": "src/shop/Catalog.java#Catalog.step1", "exported": false, "packaged": true },
+        { "id": "src/shop/Catalog.java#Catalog.step2", "packaged": null }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes when it has two members",
+      "rule": "pass-through-module",
+      "like": "reports a class none of whose members is public",
+      "callables": [
+        { "id": "src/shop/Catalog.java#Catalog.step1", "exported": false, "packaged": true },
+        { "id": "src/shop/Catalog.java#Catalog.step2", "absent": true },
+        { "id": "src/shop/CatalogService.java#CatalogService.step2", "absent": true }
+      ],
+      "findings": []
+    },
+    {
+      "name": "reports steps that three callers in two modules repeat on one class",
+      "rule": "caller-protocol",
+      "types": [
+        { "id": "src/db/session.ts#Session", "name": "Session", "kind": "class" },
+        { "id": "src/a/save.ts", "name": "save", "kind": "module" },
+        { "id": "src/a/update.ts", "name": "update", "kind": "module" },
+        { "id": "src/b/import.ts", "name": "import", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/db/session.ts#Session.begin",
+          "name": "begin",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.write",
+          "name": "write",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.commit",
+          "name": "commit",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.rollback",
+          "name": "rollback",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.setName",
+          "name": "setName",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.set_owner",
+          "name": "set_owner",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.SetLimit",
+          "name": "SetLimit",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.set",
+          "name": "set",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/a/save.ts#save",
+          "name": "save",
+          "kind": "function",
+          "owner": "src/a/save.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        },
+        {
+          "id": "src/a/update.ts#update",
+          "name": "update",
+          "kind": "function",
+          "owner": "src/a/update.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            },
+            {
+              "receiver": "s",
+              "line": 6,
+              "statement": "0:3",
+              "target": "src/db/session.ts#Session.write"
+            }
+          ]
+        },
+        {
+          "id": "src/b/import.ts#load",
+          "name": "load",
+          "kind": "function",
+          "owner": "src/b/import.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 6,
+              "statement": "0:3",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "caller-protocol",
+          "path": "src/db/session.ts",
+          "identity": "src/db/session.ts#Session|begin>write>commit",
+          "message": "3 callers repeat the same steps on Session: begin -> write -> commit (save (src/a/save.ts:2), update (src/a/update.ts:2), load (src/b/import.ts:2)). Give Session one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"src/db/session.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "reports the longest repeated steps once and keeps a sequence in another order",
+      "rule": "caller-protocol",
+      "types": [
+        { "id": "src/db/session.ts#Session", "name": "Session", "kind": "class" },
+        { "id": "src/a/one.ts", "name": "one", "kind": "module" },
+        { "id": "src/a/two.ts", "name": "two", "kind": "module" },
+        { "id": "src/b/three.ts", "name": "three", "kind": "module" },
+        { "id": "src/c/four.ts", "name": "four", "kind": "module" },
+        { "id": "src/c/five.ts", "name": "five", "kind": "module" },
+        { "id": "src/d/six.ts", "name": "six", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/db/session.ts#Session.begin",
+          "name": "begin",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.write",
+          "name": "write",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.commit",
+          "name": "commit",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.rollback",
+          "name": "rollback",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.setName",
+          "name": "setName",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.set_owner",
+          "name": "set_owner",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.SetLimit",
+          "name": "SetLimit",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.set",
+          "name": "set",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/a/one.ts#one",
+          "name": "one",
+          "kind": "function",
+          "owner": "src/a/one.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.rollback"
+            },
+            {
+              "receiver": "s",
+              "line": 6,
+              "statement": "0:3",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        },
+        {
+          "id": "src/a/two.ts#two",
+          "name": "two",
+          "kind": "function",
+          "owner": "src/a/two.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.rollback"
+            },
+            {
+              "receiver": "s",
+              "line": 6,
+              "statement": "0:3",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        },
+        {
+          "id": "src/b/three.ts#three",
+          "name": "three",
+          "kind": "function",
+          "owner": "src/b/three.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.rollback"
+            },
+            {
+              "receiver": "s",
+              "line": 6,
+              "statement": "0:3",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        },
+        {
+          "id": "src/c/four.ts#four",
+          "name": "four",
+          "kind": "function",
+          "owner": "src/c/four.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.commit"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.begin"
+            }
+          ]
+        },
+        {
+          "id": "src/c/five.ts#five",
+          "name": "five",
+          "kind": "function",
+          "owner": "src/c/five.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.commit"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.begin"
+            }
+          ]
+        },
+        {
+          "id": "src/d/six.ts#six",
+          "name": "six",
+          "kind": "function",
+          "owner": "src/d/six.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.commit"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.begin"
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "caller-protocol",
+          "path": "src/db/session.ts",
+          "identity": "src/db/session.ts#Session|begin>write>rollback>commit",
+          "message": "3 callers repeat the same steps on Session: begin -> write -> rollback -> commit (one (src/a/one.ts:2), two (src/a/two.ts:2), three (src/b/three.ts:2)). Give Session one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"src/db/session.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        },
+        {
+          "tool": "structure",
+          "rule": "caller-protocol",
+          "path": "src/db/session.ts",
+          "identity": "src/db/session.ts#Session|commit>write>begin",
+          "message": "3 callers repeat the same steps on Session: commit -> write -> begin (five (src/c/five.ts:2), four (src/c/four.ts:2), six (src/d/six.ts:2)). Give Session one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"src/db/session.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "keeps shorter steps that more callers repeat than the longer ones",
+      "rule": "caller-protocol",
+      "types": [
+        { "id": "src/db/session.ts#Session", "name": "Session", "kind": "class" },
+        { "id": "src/a/one.ts", "name": "one", "kind": "module" },
+        { "id": "src/a/two.ts", "name": "two", "kind": "module" },
+        { "id": "src/b/three.ts", "name": "three", "kind": "module" },
+        { "id": "src/c/four.ts", "name": "four", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/db/session.ts#Session.begin",
+          "name": "begin",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.write",
+          "name": "write",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.commit",
+          "name": "commit",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.rollback",
+          "name": "rollback",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.setName",
+          "name": "setName",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.set_owner",
+          "name": "set_owner",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.SetLimit",
+          "name": "SetLimit",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.set",
+          "name": "set",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/a/one.ts#one",
+          "name": "one",
+          "kind": "function",
+          "owner": "src/a/one.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            },
+            {
+              "receiver": "s",
+              "line": 6,
+              "statement": "0:3",
+              "target": "src/db/session.ts#Session.rollback"
+            }
+          ]
+        },
+        {
+          "id": "src/a/two.ts#two",
+          "name": "two",
+          "kind": "function",
+          "owner": "src/a/two.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            },
+            {
+              "receiver": "s",
+              "line": 6,
+              "statement": "0:3",
+              "target": "src/db/session.ts#Session.rollback"
+            }
+          ]
+        },
+        {
+          "id": "src/b/three.ts#three",
+          "name": "three",
+          "kind": "function",
+          "owner": "src/b/three.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            },
+            {
+              "receiver": "s",
+              "line": 6,
+              "statement": "0:3",
+              "target": "src/db/session.ts#Session.rollback"
+            }
+          ]
+        },
+        {
+          "id": "src/c/four.ts#four",
+          "name": "four",
+          "kind": "function",
+          "owner": "src/c/four.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "caller-protocol",
+          "path": "src/db/session.ts",
+          "identity": "src/db/session.ts#Session|begin>write>commit",
+          "message": "4 callers repeat the same steps on Session: begin -> write -> commit (one (src/a/one.ts:2), two (src/a/two.ts:2), three (src/b/three.ts:2), four (src/c/four.ts:2)). Give Session one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"src/db/session.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        },
+        {
+          "tool": "structure",
+          "rule": "caller-protocol",
+          "path": "src/db/session.ts",
+          "identity": "src/db/session.ts#Session|begin>write>commit>rollback",
+          "message": "3 callers repeat the same steps on Session: begin -> write -> commit -> rollback (one (src/a/one.ts:2), two (src/a/two.ts:2), three (src/b/three.ts:2)). Give Session one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"src/db/session.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "passes steps whose results are used",
+      "rule": "caller-protocol",
+      "like": "reports steps that three callers in two modules repeat on one class",
+      "callables": [
+        {
+          "id": "src/a/save.ts#save",
+          "calls": [
+            { "receiver": "s", "line": 3, "target": "src/db/session.ts#Session.begin" },
+            { "receiver": "s", "line": 4, "target": "src/db/session.ts#Session.write" },
+            { "receiver": "s", "line": 5, "target": "src/db/session.ts#Session.commit" }
+          ]
+        },
+        {
+          "id": "src/a/update.ts#update",
+          "calls": [
+            { "receiver": "s", "line": 3, "target": "src/db/session.ts#Session.begin" },
+            { "receiver": "s", "line": 4, "target": "src/db/session.ts#Session.write" },
+            { "receiver": "s", "line": 5, "target": "src/db/session.ts#Session.commit" }
+          ]
+        },
+        {
+          "id": "src/b/import.ts#load",
+          "calls": [
+            { "receiver": "s", "line": 3, "target": "src/db/session.ts#Session.begin" },
+            { "receiver": "s", "line": 4, "target": "src/db/session.ts#Session.write" },
+            { "receiver": "s", "line": 5, "target": "src/db/session.ts#Session.commit" }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes steps with another statement in between",
+      "rule": "caller-protocol",
+      "like": "reports steps that three callers in two modules repeat on one class",
+      "callables": [
+        {
+          "id": "src/a/save.ts#save",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:4",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        },
+        {
+          "id": "src/a/update.ts#update",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:4",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        },
+        {
+          "id": "src/b/import.ts#load",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:4",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes steps in different blocks",
+      "rule": "caller-protocol",
+      "like": "reports steps that three callers in two modules repeat on one class",
+      "callables": [
+        {
+          "id": "src/a/save.ts#save",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "1:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "2:2",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        },
+        {
+          "id": "src/a/update.ts#update",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "1:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "2:2",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        },
+        {
+          "id": "src/b/import.ts#load",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "1:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "2:2",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes plain setters",
+      "rule": "caller-protocol",
+      "like": "reports steps that three callers in two modules repeat on one class",
+      "callables": [
+        {
+          "id": "src/a/save.ts#save",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.setName"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.set_owner"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.SetLimit"
+            }
+          ]
+        },
+        {
+          "id": "src/a/update.ts#update",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.setName"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.set_owner"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.SetLimit"
+            }
+          ]
+        },
+        {
+          "id": "src/b/import.ts#load",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.setName"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.set_owner"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.SetLimit"
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "reports steps around a setter",
+      "rule": "caller-protocol",
+      "like": "reports steps that three callers in two modules repeat on one class",
+      "callables": [
+        {
+          "id": "src/a/save.ts#save",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.setName"
+            },
+            {
+              "receiver": "s",
+              "line": 6,
+              "statement": "0:3",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        },
+        {
+          "id": "src/a/update.ts#update",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.setName"
+            },
+            {
+              "receiver": "s",
+              "line": 6,
+              "statement": "0:3",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        },
+        {
+          "id": "src/b/import.ts#load",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.setName"
+            },
+            {
+              "receiver": "s",
+              "line": 6,
+              "statement": "0:3",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "caller-protocol",
+          "path": "src/db/session.ts",
+          "identity": "src/db/session.ts#Session|begin>write>commit",
+          "message": "3 callers repeat the same steps on Session: begin -> write -> commit (save (src/a/save.ts:2), update (src/a/update.ts:2), load (src/b/import.ts:2)). Give Session one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"src/db/session.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "reports a keyed write named set",
+      "rule": "caller-protocol",
+      "like": "reports steps that three callers in two modules repeat on one class",
+      "callables": [
+        {
+          "id": "src/a/save.ts#save",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.set"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        },
+        {
+          "id": "src/a/update.ts#update",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.set"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        },
+        {
+          "id": "src/b/import.ts#load",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.set"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "caller-protocol",
+          "path": "src/db/session.ts",
+          "identity": "src/db/session.ts#Session|begin>set>commit",
+          "message": "3 callers repeat the same steps on Session: begin -> set -> commit (save (src/a/save.ts:2), update (src/a/update.ts:2), load (src/b/import.ts:2)). Give Session one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"src/db/session.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "reports the run an adapter names itself, setters included",
+      "rule": "caller-protocol",
+      "like": "reports steps that three callers in two modules repeat on one class",
+      "callables": [
+        {
+          "id": "src/a/save.ts#save",
+          "calls": [
+            { "receiver": "s", "line": 3, "target": "src/db/session.ts#Session.begin", "run": "4" },
+            {
+              "receiver": "s",
+              "line": 4,
+              "target": "src/db/session.ts#Session.setName",
+              "run": "4"
+            },
+            { "receiver": "s", "line": 5, "target": "src/db/session.ts#Session.commit", "run": "4" }
+          ]
+        },
+        {
+          "id": "src/a/update.ts#update",
+          "calls": [
+            { "receiver": "s", "line": 3, "target": "src/db/session.ts#Session.begin", "run": "4" },
+            {
+              "receiver": "s",
+              "line": 4,
+              "target": "src/db/session.ts#Session.setName",
+              "run": "4"
+            },
+            { "receiver": "s", "line": 5, "target": "src/db/session.ts#Session.commit", "run": "4" }
+          ]
+        },
+        {
+          "id": "src/b/import.ts#load",
+          "calls": [
+            { "receiver": "s", "line": 3, "target": "src/db/session.ts#Session.begin", "run": "4" },
+            {
+              "receiver": "s",
+              "line": 4,
+              "target": "src/db/session.ts#Session.setName",
+              "run": "4"
+            },
+            { "receiver": "s", "line": 5, "target": "src/db/session.ts#Session.commit", "run": "4" }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "caller-protocol",
+          "path": "src/db/session.ts",
+          "identity": "src/db/session.ts#Session|begin>setName>commit",
+          "message": "3 callers repeat the same steps on Session: begin -> setName -> commit (save (src/a/save.ts:2), update (src/a/update.ts:2), load (src/b/import.ts:2)). Give Session one operation that does these steps, so callers cannot get the order or the cleanup wrong. If this is intended, add {\"rule\":\"caller-protocol\",\"paths\":[\"src/db/session.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "passes steps on a class on the public surface of a published package",
+      "rule": "caller-protocol",
+      "like": "reports steps that three callers in two modules repeat on one class",
+      "types": [{ "id": "src/db/session.ts#Session", "published": true }],
+      "callables": [
+        {
+          "id": "src/a/update.ts#update",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        },
+        {
+          "id": "src/b/import.ts#load",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes steps two callers share, and a builder that returns itself",
+      "rule": "caller-protocol",
+      "types": [
+        { "id": "src/db/session.ts#Session", "name": "Session", "kind": "class" },
+        { "id": "src/db/query.ts#Query", "name": "Query", "kind": "class" },
+        { "id": "src/a/save.ts", "name": "save", "kind": "module" },
+        { "id": "src/b/x.ts", "name": "x", "kind": "module" },
+        { "id": "src/c/y.ts", "name": "y", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/db/session.ts#Session.begin",
+          "name": "begin",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.write",
+          "name": "write",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.commit",
+          "name": "commit",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.rollback",
+          "name": "rollback",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.setName",
+          "name": "setName",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.set_owner",
+          "name": "set_owner",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.SetLimit",
+          "name": "SetLimit",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.set",
+          "name": "set",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/query.ts#Query.select",
+          "name": "select",
+          "kind": "method",
+          "owner": "src/db/query.ts#Query",
+          "returns": "src/db/query.ts#Query"
+        },
+        {
+          "id": "src/db/query.ts#Query.where",
+          "name": "where",
+          "kind": "method",
+          "owner": "src/db/query.ts#Query",
+          "returns": "src/db/query.ts#Query"
+        },
+        {
+          "id": "src/db/query.ts#Query.limit",
+          "name": "limit",
+          "kind": "method",
+          "owner": "src/db/query.ts#Query",
+          "returns": "src/db/query.ts#Query"
+        },
+        {
+          "id": "src/a/save.ts#save",
+          "name": "save",
+          "kind": "function",
+          "owner": "src/a/save.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            },
+            {
+              "receiver": "s",
+              "line": 6,
+              "statement": "0:3",
+              "target": "src/db/query.ts#Query.select"
+            },
+            {
+              "receiver": "s",
+              "line": 7,
+              "statement": "0:4",
+              "target": "src/db/query.ts#Query.where"
+            },
+            {
+              "receiver": "s",
+              "line": 8,
+              "statement": "0:5",
+              "target": "src/db/query.ts#Query.limit"
+            }
+          ]
+        },
+        {
+          "id": "src/b/x.ts#x",
+          "name": "x",
+          "kind": "function",
+          "owner": "src/b/x.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            },
+            {
+              "receiver": "s",
+              "line": 6,
+              "statement": "0:3",
+              "target": "src/db/query.ts#Query.select"
+            },
+            {
+              "receiver": "s",
+              "line": 7,
+              "statement": "0:4",
+              "target": "src/db/query.ts#Query.where"
+            },
+            {
+              "receiver": "s",
+              "line": 8,
+              "statement": "0:5",
+              "target": "src/db/query.ts#Query.limit"
+            }
+          ]
+        },
+        {
+          "id": "src/c/y.ts#y",
+          "name": "y",
+          "kind": "function",
+          "owner": "src/c/y.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/query.ts#Query.select"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/query.ts#Query.where"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/query.ts#Query.limit"
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "checks the protocols contract: no close on every exit",
+      "rule": "protocol-contract",
+      "protocols": [
+        {
+          "type": "Session",
+          "open": ["begin"],
+          "close": ["commit", "rollback"],
+          "steps": ["write"]
+        }
+      ],
+      "types": [
+        { "id": "src/db/session.ts#Session", "name": "Session", "kind": "class" },
+        { "id": "src/a/save.ts", "name": "save", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/db/session.ts#Session.begin",
+          "name": "begin",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.write",
+          "name": "write",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.commit",
+          "name": "commit",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.rollback",
+          "name": "rollback",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.setName",
+          "name": "setName",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.set_owner",
+          "name": "set_owner",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.SetLimit",
+          "name": "SetLimit",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/db/session.ts#Session.set",
+          "name": "set",
+          "kind": "method",
+          "owner": "src/db/session.ts#Session"
+        },
+        {
+          "id": "src/a/save.ts#save",
+          "name": "save",
+          "kind": "function",
+          "owner": "src/a/save.ts",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit"
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "protocol-contract",
+          "path": "src/a/save.ts",
+          "identity": "src/a/save.ts#save|s|unclosed:begin",
+          "message": "save calls `s.begin` but closes Session with `commit` and `rollback` on no exit path that always runs. The `protocols` contract for Session needs the close in a finally block (or with, use, try-with-resources, using), or one operation that owns both steps. If this is intended, add {\"rule\":\"protocol-contract\",\"paths\":[\"src/a/save.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "enforceable",
+          "symbol": "save",
+          "location": { "line": 3 }
+        }
+      ]
+    },
+    {
+      "name": "checks the protocols contract: a step before open",
+      "rule": "protocol-contract",
+      "like": "checks the protocols contract: no close on every exit",
+      "protocols": [
+        {
+          "type": "Session",
+          "open": ["begin"],
+          "close": ["commit", "rollback"],
+          "steps": ["write"]
+        }
+      ],
+      "callables": [
+        {
+          "id": "src/a/save.ts#save",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit",
+              "cleanup": true
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "protocol-contract",
+          "path": "src/a/save.ts",
+          "identity": "src/a/save.ts#save|s|early:write",
+          "message": "save calls `s.write` before `begin`, which the `protocols` contract for Session requires first. Call `begin` before it. If this is intended, add {\"rule\":\"protocol-contract\",\"paths\":[\"src/a/save.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "enforceable",
+          "symbol": "save",
+          "location": { "line": 3 }
+        }
+      ]
+    },
+    {
+      "name": "checks the protocols contract: no open call",
+      "rule": "protocol-contract",
+      "like": "checks the protocols contract: no close on every exit",
+      "protocols": [
+        {
+          "type": "Session",
+          "open": ["begin"],
+          "close": ["commit", "rollback"],
+          "steps": ["write"]
+        }
+      ],
+      "callables": [
+        {
+          "id": "src/a/save.ts#save",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.commit",
+              "cleanup": true
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "checks the protocols contract: a step on the other arm of the same conditional",
+      "rule": "protocol-contract",
+      "like": "checks the protocols contract: no close on every exit",
+      "protocols": [
+        {
+          "type": "Session",
+          "open": ["begin"],
+          "close": ["commit", "rollback"],
+          "steps": ["write"]
+        }
+      ],
+      "callables": [
+        {
+          "id": "src/a/save.ts#save",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.write",
+              "branch": ["0:then"]
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.begin",
+              "branch": ["0:else"]
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit",
+              "cleanup": true
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "checks the protocols contract: a step on an arm of another conditional",
+      "rule": "protocol-contract",
+      "like": "checks the protocols contract: no close on every exit",
+      "protocols": [
+        {
+          "type": "Session",
+          "open": ["begin"],
+          "close": ["commit", "rollback"],
+          "steps": ["write"]
+        }
+      ],
+      "callables": [
+        {
+          "id": "src/a/save.ts#save",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.write",
+              "branch": ["0:then"]
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.begin",
+              "branch": ["1:else"]
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.commit",
+              "cleanup": true
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "protocol-contract",
+          "path": "src/a/save.ts",
+          "identity": "src/a/save.ts#save|s|early:write",
+          "message": "save calls `s.write` before `begin`, which the `protocols` contract for Session requires first. Call `begin` before it. If this is intended, add {\"rule\":\"protocol-contract\",\"paths\":[\"src/a/save.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "enforceable",
+          "symbol": "save",
+          "location": { "line": 3 }
+        }
+      ]
+    },
+    {
+      "name": "checks the protocols contract: a receiver kept in a field",
+      "rule": "protocol-contract",
+      "like": "checks the protocols contract: no close on every exit",
+      "protocols": [
+        {
+          "type": "Session",
+          "open": ["begin"],
+          "close": ["commit", "rollback"],
+          "steps": ["write"]
+        }
+      ],
+      "callables": [
+        {
+          "id": "src/a/save.ts#save",
+          "calls": [
+            {
+              "receiver": "this.session",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "checks the protocols contract: a close in finally",
+      "rule": "protocol-contract",
+      "like": "checks the protocols contract: no close on every exit",
+      "protocols": [
+        {
+          "type": "Session",
+          "open": ["begin"],
+          "close": ["commit", "rollback"],
+          "steps": ["write"]
+        }
+      ],
+      "callables": [
+        {
+          "id": "src/a/save.ts#save",
+          "calls": [
+            {
+              "receiver": "s",
+              "line": 3,
+              "statement": "0:0",
+              "target": "src/db/session.ts#Session.begin"
+            },
+            {
+              "receiver": "s",
+              "line": 4,
+              "statement": "0:1",
+              "target": "src/db/session.ts#Session.write"
+            },
+            {
+              "receiver": "s",
+              "line": 5,
+              "statement": "0:2",
+              "target": "src/db/session.ts#Session.rollback",
+              "cleanup": true
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a function that opens the resource and returns it",
+      "rule": "protocol-contract",
+      "like": "checks the protocols contract: no close on every exit",
+      "protocols": [
+        {
+          "type": "Session",
+          "open": ["begin"],
+          "close": ["commit", "rollback"],
+          "steps": ["write"]
+        }
+      ],
+      "types": [
+        { "id": "src/a/open.ts", "name": "open", "kind": "module" },
+        { "id": "src/a/save.ts", "absent": true }
+      ],
+      "callables": [
+        {
+          "id": "src/a/open.ts#opened",
+          "name": "opened",
+          "kind": "function",
+          "owner": "src/a/open.ts",
+          "returns": "src/db/session.ts#Session",
+          "calls": [{ "target": "src/db/session.ts#Session.begin", "receiver": "s", "line": 3 }]
+        },
+        { "id": "src/a/save.ts#save", "absent": true }
+      ],
+      "findings": []
+    },
+    {
+      "name": "matches the contract of a supertype: an override that closes in finally",
+      "rule": "protocol-contract",
+      "protocols": [
+        { "type": "Resource", "open": ["open"], "close": ["close"] },
+        { "type": "Conn", "open": ["open"], "close": ["close"] }
+      ],
+      "types": [
+        { "id": "src/io/resource.ts#Resource", "name": "Resource", "kind": "class" },
+        {
+          "id": "src/io/file.ts#FileRes",
+          "name": "FileRes",
+          "kind": "class",
+          "supertypes": ["src/io/resource.ts#Resource"]
+        },
+        { "id": "src/db/conn.ts#Conn", "name": "Conn", "kind": "interface" },
+        {
+          "id": "src/db/pg.ts#Pg",
+          "name": "Pg",
+          "kind": "class",
+          "supertypes": ["src/db/conn.ts#Conn"]
+        },
+        { "id": "src/a/use.ts", "name": "use", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/io/resource.ts#Resource.open",
+          "name": "open",
+          "kind": "method",
+          "owner": "src/io/resource.ts#Resource"
+        },
+        {
+          "id": "src/io/resource.ts#Resource.close",
+          "name": "close",
+          "kind": "method",
+          "owner": "src/io/resource.ts#Resource"
+        },
+        {
+          "id": "src/io/file.ts#FileRes.close",
+          "name": "close",
+          "kind": "method",
+          "owner": "src/io/file.ts#FileRes"
+        },
+        {
+          "id": "src/db/pg.ts#Pg.open",
+          "name": "open",
+          "kind": "method",
+          "owner": "src/db/pg.ts#Pg"
+        },
+        {
+          "id": "src/a/use.ts#use",
+          "name": "use",
+          "kind": "function",
+          "owner": "src/a/use.ts",
+          "calls": [
+            { "receiver": "f", "line": 3, "target": "src/io/resource.ts#Resource.open" },
+            {
+              "receiver": "f",
+              "line": 4,
+              "target": "src/io/file.ts#FileRes.close",
+              "cleanup": true
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "matches the contract of a supertype: an override that never closes",
+      "rule": "protocol-contract",
+      "like": "matches the contract of a supertype: an override that closes in finally",
+      "protocols": [
+        { "type": "Resource", "open": ["open"], "close": ["close"] },
+        { "type": "Conn", "open": ["open"], "close": ["close"] }
+      ],
+      "callables": [
+        {
+          "id": "src/a/use.ts#use",
+          "calls": [{ "receiver": "f", "line": 3, "target": "src/io/resource.ts#Resource.open" }]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "protocol-contract",
+          "path": "src/a/use.ts",
+          "identity": "src/a/use.ts#use|f|unclosed:open",
+          "message": "use calls `f.open` but closes Resource with `close` on no exit path that always runs. The `protocols` contract for Resource needs the close in a finally block (or with, use, try-with-resources, using), or one operation that owns both steps. If this is intended, add {\"rule\":\"protocol-contract\",\"paths\":[\"src/a/use.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "enforceable",
+          "symbol": "use",
+          "location": { "line": 3 }
+        }
+      ]
+    },
+    {
+      "name": "matches the contract of a supertype: a subclass of a contract interface",
+      "rule": "protocol-contract",
+      "like": "matches the contract of a supertype: an override that closes in finally",
+      "protocols": [
+        { "type": "Resource", "open": ["open"], "close": ["close"] },
+        { "type": "Conn", "open": ["open"], "close": ["close"] }
+      ],
+      "callables": [
+        {
+          "id": "src/a/use.ts#use",
+          "calls": [{ "receiver": "f", "line": 3, "target": "src/db/pg.ts#Pg.open" }]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "protocol-contract",
+          "path": "src/a/use.ts",
+          "identity": "src/a/use.ts#use|f|unclosed:open",
+          "message": "use calls `f.open` but closes Conn with `close` on no exit path that always runs. The `protocols` contract for Conn needs the close in a finally block (or with, use, try-with-resources, using), or one operation that owns both steps. If this is intended, add {\"rule\":\"protocol-contract\",\"paths\":[\"src/a/use.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "enforceable",
+          "symbol": "use",
+          "location": { "line": 3 }
+        }
+      ]
+    },
+    {
+      "name": "reports two modules that group the same constants into one case",
+      "rule": "repeated-policy-decision",
+      "types": [
+        {
+          "id": "src/pay/method.ts#PaymentMethod",
+          "name": "PaymentMethod",
+          "kind": "enum",
+          "cases": ["card", "paypal", "invoice"]
+        },
+        { "id": "src/checkout/fees.ts", "name": "fees", "kind": "module" },
+        { "id": "src/receipts/text.ts", "name": "text", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/checkout/fees.ts#decide",
+          "name": "decide",
+          "kind": "function",
+          "owner": "src/checkout/fees.ts",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["card", "paypal"], ["invoice"]],
+              "line": 7
+            }
+          ]
+        },
+        {
+          "id": "src/receipts/text.ts#decide",
+          "name": "decide",
+          "kind": "function",
+          "owner": "src/receipts/text.ts",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["paypal", "card"]],
+              "line": 7,
+              "otherwise": true
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "repeated-policy-decision",
+          "path": "src/pay/method.ts",
+          "identity": "src/pay/method.ts#PaymentMethod|card,paypal",
+          "message": "2 decisions over PaymentMethod treat `card` and `paypal` as one case: src/checkout/fees.ts:7, src/receipts/text.ts:7. That grouping is a rule of its own: give PaymentMethod one function that answers it, and call it from each place. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"src/pay/method.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "needs two places that ask a yes or no question",
+      "rule": "repeated-policy-decision",
+      "types": [
+        {
+          "id": "src/pay/method.ts#PaymentMethod",
+          "name": "PaymentMethod",
+          "kind": "enum",
+          "cases": ["card", "paypal", "invoice"]
+        },
+        { "id": "src/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/pay/method.ts", "name": "method", "kind": "module" },
+        { "id": "src/c.ts", "name": "c", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/a.ts#decide",
+          "name": "decide",
+          "kind": "function",
+          "owner": "src/a.ts",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["card", "paypal"]],
+              "line": 7
+            }
+          ]
+        },
+        {
+          "id": "src/pay/method.ts#decide",
+          "name": "decide",
+          "kind": "function",
+          "owner": "src/pay/method.ts",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["card", "paypal"]],
+              "line": 7,
+              "selects": true
+            }
+          ]
+        },
+        {
+          "id": "src/c.ts#decide",
+          "name": "decide",
+          "kind": "function",
+          "owner": "src/c.ts",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["card", "paypal"]],
+              "line": 7,
+              "selects": true
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "needs two places that ask a yes or no question (2)",
+      "rule": "repeated-policy-decision",
+      "like": "needs two places that ask a yes or no question",
+      "types": [{ "id": "src/b.ts", "name": "b", "kind": "module" }],
+      "callables": [
+        {
+          "id": "src/b.ts#decide",
+          "name": "decide",
+          "kind": "function",
+          "owner": "src/b.ts",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["card", "paypal"]],
+              "line": 7
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "repeated-policy-decision",
+          "path": "src/pay/method.ts",
+          "identity": "src/pay/method.ts#PaymentMethod|card,paypal",
+          "message": "4 decisions over PaymentMethod treat `card` and `paypal` as one case: src/a.ts:7, src/b.ts:7, src/c.ts:7, src/pay/method.ts:7. That grouping is a rule of its own: give PaymentMethod one function that answers it, and call it from each place. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"src/pay/method.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "passes one case per arm",
+      "rule": "repeated-policy-decision",
+      "types": [
+        {
+          "id": "src/pay/method.ts#PaymentMethod",
+          "name": "PaymentMethod",
+          "kind": "enum",
+          "cases": ["card", "paypal", "invoice"]
+        },
+        { "id": "src/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/b.ts", "name": "b", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/a.ts#decide",
+          "name": "decide",
+          "kind": "function",
+          "owner": "src/a.ts",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["card"], ["paypal"], ["invoice"]],
+              "line": 7
+            }
+          ]
+        },
+        {
+          "id": "src/b.ts#decide",
+          "name": "decide",
+          "kind": "function",
+          "owner": "src/b.ts",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["card"], ["paypal"]],
+              "line": 7
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes different groupings",
+      "rule": "repeated-policy-decision",
+      "like": "passes one case per arm",
+      "callables": [
+        {
+          "id": "src/a.ts#decide",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["card", "paypal"]],
+              "line": 7
+            }
+          ]
+        },
+        {
+          "id": "src/b.ts#decide",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["card", "invoice"]],
+              "line": 7
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes groups of every case",
+      "rule": "repeated-policy-decision",
+      "like": "passes one case per arm",
+      "callables": [
+        {
+          "id": "src/a.ts#decide",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["card", "paypal", "invoice"]],
+              "line": 7
+            }
+          ]
+        },
+        {
+          "id": "src/b.ts#decide",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["invoice", "paypal", "card"]],
+              "line": 7
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "asks for one function and only suggests the decision next to the type",
+      "rule": "repeated-policy-decision",
+      "types": [
+        {
+          "id": "src/pay/method.ts#PaymentMethod",
+          "name": "PaymentMethod",
+          "kind": "enum",
+          "cases": ["card", "paypal", "invoice"]
+        },
+        { "id": "src/pay/method.ts", "name": "method", "kind": "module" },
+        { "id": "src/receipts/text.ts", "name": "text", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/pay/method.ts#decide",
+          "name": "decide",
+          "kind": "function",
+          "owner": "src/pay/method.ts",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["card", "paypal"]],
+              "line": 7
+            }
+          ]
+        },
+        {
+          "id": "src/receipts/text.ts#decide",
+          "name": "decide",
+          "kind": "function",
+          "owner": "src/receipts/text.ts",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["paypal", "card"]],
+              "line": 7
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "repeated-policy-decision",
+          "path": "src/pay/method.ts",
+          "identity": "src/pay/method.ts#PaymentMethod|card,paypal",
+          "message": "2 decisions over PaymentMethod treat `card` and `paypal` as one case: src/pay/method.ts:7, src/receipts/text.ts:7. That grouping is a rule of its own: give PaymentMethod one function that answers it, and call it from each place, or call decide if answering it is all that does. If this is intended, add {\"rule\":\"repeated-policy-decision\",\"paths\":[\"src/pay/method.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "passes the same grouping twice in one module",
+      "rule": "repeated-policy-decision",
+      "types": [
+        {
+          "id": "src/pay/method.ts#PaymentMethod",
+          "name": "PaymentMethod",
+          "kind": "enum",
+          "cases": ["card", "paypal", "invoice"]
+        },
+        { "id": "src/a.ts", "name": "a", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/a.ts#decide",
+          "name": "decide",
+          "kind": "function",
+          "owner": "src/a.ts",
+          "decisions": [
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["card", "paypal"]],
+              "line": 7
+            },
+            {
+              "subject": "src/pay/method.ts#PaymentMethod",
+              "groups": [["card", "paypal"]],
+              "line": 7
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "reports two functions outside a class that branch on the same fields of it",
+      "rule": "foreign-state-decision",
+      "types": [
+        {
+          "id": "src/orders/order.ts#Order",
+          "name": "Order",
+          "kind": "class",
+          "fields": [{ "name": "status" }, { "name": "paidAt" }, { "name": "total" }]
+        },
+        { "id": "src/ship/ship.ts", "name": "ship", "kind": "module" },
+        { "id": "src/refund/refund.ts", "name": "refund", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/ship/ship.ts#check",
+          "name": "check",
+          "kind": "function",
+          "owner": "src/ship/ship.ts",
+          "reads": [
+            {
+              "type": "src/orders/order.ts#Order",
+              "fields": ["status", "paidAt", "total"],
+              "decided": ["paidAt", "status"],
+              "line": 5
+            }
+          ]
+        },
+        {
+          "id": "src/refund/refund.ts#check",
+          "name": "check",
+          "kind": "function",
+          "owner": "src/refund/refund.ts",
+          "reads": [
+            {
+              "type": "src/orders/order.ts#Order",
+              "fields": ["status", "paidAt", "total"],
+              "decided": ["status", "paidAt", "total"],
+              "line": 5
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "foreign-state-decision",
+          "path": "src/orders/order.ts",
+          "identity": "src/orders/order.ts#Order|paidAt,status",
+          "message": "2 functions outside Order decide on its `paidAt` and `status`: check (src/refund/refund.ts:2), check (src/ship/ship.ts:2). Order already has behaviour; give it a method that answers this question and call that, so the rule lives with the state it reads. If this is intended, add {\"rule\":\"foreign-state-decision\",\"paths\":[\"src/orders/order.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "joins the fields one function decides on across its reads",
+      "rule": "foreign-state-decision",
+      "like": "reports two functions outside a class that branch on the same fields of it",
+      "callables": [
+        {
+          "id": "src/ship/ship.ts#check",
+          "reads": [
+            {
+              "type": "src/orders/order.ts#Order",
+              "fields": ["status"],
+              "decided": ["status", "total"],
+              "line": 5
+            },
+            {
+              "type": "src/orders/order.ts#Order",
+              "fields": ["paidAt"],
+              "decided": ["paidAt", "status"],
+              "line": 9
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "foreign-state-decision",
+          "path": "src/orders/order.ts",
+          "identity": "src/orders/order.ts#Order|paidAt,status,total",
+          "message": "2 functions outside Order decide on its `paidAt`, `status` and `total`: check (src/refund/refund.ts:2), check (src/ship/ship.ts:2). Order already has behaviour; give it a method that answers this question and call that, so the rule lives with the state it reads. If this is intended, add {\"rule\":\"foreign-state-decision\",\"paths\":[\"src/orders/order.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "passes a data type",
+      "rule": "foreign-state-decision",
+      "types": [
+        {
+          "id": "src/orders/order.ts#Order",
+          "name": "Order",
+          "kind": "data",
+          "fields": [{ "name": "status" }, { "name": "paidAt" }, { "name": "total" }]
+        },
+        { "id": "src/a.ts", "name": "a", "kind": "module" },
+        { "id": "src/b.ts", "name": "b", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/a.ts#check",
+          "name": "check",
+          "kind": "function",
+          "owner": "src/a.ts",
+          "reads": [
+            {
+              "type": "src/orders/order.ts#Order",
+              "fields": ["status", "paidAt", "total"],
+              "decided": ["paidAt", "status"],
+              "line": 5
+            }
+          ]
+        },
+        {
+          "id": "src/b.ts#check",
+          "name": "check",
+          "kind": "function",
+          "owner": "src/b.ts",
+          "reads": [
+            {
+              "type": "src/orders/order.ts#Order",
+              "fields": ["status", "paidAt", "total"],
+              "decided": ["paidAt", "status"],
+              "line": 5
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes one field each",
+      "rule": "foreign-state-decision",
+      "like": "passes a data type",
+      "types": [{ "id": "src/orders/order.ts#Order", "kind": "class" }],
+      "callables": [
+        {
+          "id": "src/a.ts#check",
+          "reads": [
+            {
+              "type": "src/orders/order.ts#Order",
+              "fields": ["status", "paidAt", "total"],
+              "decided": ["status"],
+              "line": 5
+            }
+          ]
+        },
+        {
+          "id": "src/b.ts#check",
+          "reads": [
+            {
+              "type": "src/orders/order.ts#Order",
+              "fields": ["status", "paidAt", "total"],
+              "decided": ["status"],
+              "line": 5
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a single function",
+      "rule": "foreign-state-decision",
+      "like": "passes a data type",
+      "types": [
+        { "id": "src/orders/order.ts#Order", "kind": "class" },
+        { "id": "src/b.ts", "absent": true }
+      ],
+      "callables": [{ "id": "src/b.ts#check", "absent": true }],
+      "findings": []
+    },
+    {
+      "name": "passes entries",
+      "rule": "foreign-state-decision",
+      "like": "passes a data type",
+      "types": [{ "id": "src/orders/order.ts#Order", "kind": "class" }],
+      "callables": [{ "id": "src/a.ts#check", "entry": true }],
+      "findings": []
+    },
+    {
+      "name": "names the fallback every caller adds",
+      "rule": "repeated-caller-step",
+      "steps": [
+        {
+          "file": "src/store.ts",
+          "line": 4,
+          "name": "parse",
+          "calls": 3,
+          "files": 2,
+          "step": { "kind": "default", "operator": "??", "value": "'/'" },
+          "exported": true
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "repeated-caller-step",
+          "path": "src/store.ts",
+          "identity": "repeated-caller-step:src/store.ts:parse",
+          "message": "All 3 callers of `parse` add the same fallback, `?? '/'`. Return that value from `parse`, so that no caller has to know it. If this is intended, add {\"rule\":\"repeated-caller-step\",\"paths\":[\"src/store.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "parse",
+          "location": { "line": 4 }
+        }
+      ]
+    },
+    {
+      "name": "names the function every caller passes the result to",
+      "rule": "repeated-caller-step",
+      "steps": [
+        {
+          "file": "src/store.ts",
+          "line": 4,
+          "name": "parse",
+          "calls": 3,
+          "files": 2,
+          "step": { "kind": "passed", "into": "remembered", "file": "src/kept.ts" },
+          "exported": true
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "repeated-caller-step",
+          "path": "src/store.ts",
+          "identity": "repeated-caller-step:src/store.ts:parse",
+          "message": "All 3 callers of `parse` only pass its result to `remembered` (src/kept.ts). Do that step inside `parse` and return the finished result, so that no caller can forget it. If this is intended, add {\"rule\":\"repeated-caller-step\",\"paths\":[\"src/store.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "parse",
+          "location": { "line": 4 }
+        }
+      ]
+    },
+    {
+      "name": "names the field no caller reads",
+      "rule": "unread-result-field",
+      "unread": [
+        {
+          "file": "src/store.ts",
+          "line": 4,
+          "name": "useOrders",
+          "fields": ["reset"],
+          "calls": 2,
+          "exported": true
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "unread-result-field",
+          "path": "src/store.ts",
+          "identity": "unread-result-field:src/store.ts:useOrders.reset",
+          "message": "`useOrders` returns `reset`, but none of its 2 callers reads it. Remove what no caller reads, with the code that only fills it. If this is intended, add {\"rule\":\"unread-result-field\",\"paths\":[\"src/store.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "enforceable",
+          "symbol": "useOrders.reset",
+          "anchor": {
+            "key": "member:reset:",
+            "otherKeys": ["function:useOrders:"],
+            "moveKey": "useOrders.reset:"
+          },
+          "location": { "line": 4 }
+        }
+      ]
+    },
+    {
+      "name": "asks to handle a failure its only caller does not read",
+      "rule": "unread-result-field",
+      "unread": [
+        {
+          "file": "src/store.ts",
+          "line": 4,
+          "name": "useOrders",
+          "fields": ["error"],
+          "calls": 1,
+          "exported": true
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "unread-result-field",
+          "path": "src/store.ts",
+          "identity": "unread-result-field:src/store.ts:useOrders.error",
+          "message": "`useOrders` returns `error`, but its only caller does not read it. Show or handle `error` where the result is used, or remove what no caller reads. If this is intended, add {\"rule\":\"unread-result-field\",\"paths\":[\"src/store.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "enforceable",
+          "symbol": "useOrders.error",
+          "anchor": {
+            "key": "member:error:",
+            "otherKeys": ["function:useOrders:"],
+            "moveKey": "useOrders.error:"
+          },
+          "location": { "line": 4 }
+        }
+      ]
+    },
+    {
+      "name": "names the constant every call passes",
+      "rule": "needless-parameter",
+      "needless": [
+        {
+          "file": "src/store.ts",
+          "line": 4,
+          "name": "save",
+          "parameter": "mode",
+          "value": "true",
+          "calls": 3,
+          "exported": true
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "needless-parameter",
+          "path": "src/store.ts",
+          "identity": "needless-parameter:src/store.ts:save.mode",
+          "message": "`save` takes `mode`, but all 3 calls pass `true`. Remove the parameter and fold the value into the body, which drops the branches no caller reaches. If this is intended, add {\"rule\":\"needless-parameter\",\"paths\":[\"src/store.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "enforceable",
+          "symbol": "save.mode",
+          "anchor": {
+            "key": "member:mode:true",
+            "otherKeys": ["function:save:true"],
+            "moveKey": "save.mode:true"
+          },
+          "location": { "line": 4 }
+        }
+      ]
+    },
+    {
+      "name": "says that no call passes the parameter",
+      "rule": "needless-parameter",
+      "needless": [
+        {
+          "file": "src/store.ts",
+          "line": 4,
+          "name": "save",
+          "parameter": "mode",
+          "calls": 2,
+          "exported": true
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "needless-parameter",
+          "path": "src/store.ts",
+          "identity": "needless-parameter:src/store.ts:save.mode",
+          "message": "`save` takes `mode`, but none of its 2 calls pass it. Remove the parameter and keep what the body does without it. If this is intended, add {\"rule\":\"needless-parameter\",\"paths\":[\"src/store.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "enforceable",
+          "symbol": "save.mode",
+          "anchor": {
+            "key": "member:mode:",
+            "otherKeys": ["function:save:"],
+            "moveKey": "save.mode:"
+          },
+          "location": { "line": 4 }
+        }
+      ]
+    },
+    {
+      "name": "reports a value that every call drops, report-only",
+      "rule": "unused-result",
+      "unused": [
+        { "file": "src/store.ts", "line": 4, "name": "save", "calls": 3, "exported": true }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "unused-result",
+          "path": "src/store.ts",
+          "identity": "unused-result:src/store.ts:save",
+          "message": "`save` returns a value and all 3 calls drop it. Stop building the value, or make a caller use it. If this is intended, add {\"rule\":\"unused-result\",\"paths\":[\"src/store.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "save",
+          "location": { "line": 4 }
+        }
+      ]
+    },
+    {
+      "name": "names the failure that is dropped",
+      "rule": "unused-result",
+      "unused": [
+        {
+          "file": "src/store.ts",
+          "line": 4,
+          "name": "save",
+          "calls": 1,
+          "failure": "error",
+          "exported": true
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "unused-result",
+          "path": "src/store.ts",
+          "identity": "unused-result:src/store.ts:save",
+          "message": "`save` returns a value and its only call drops it. The value has an `error` member, so a failure may be dropped unseen: handle it at the call, or stop returning it. If this is intended, add {\"rule\":\"unused-result\",\"paths\":[\"src/store.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "save",
+          "location": { "line": 4 }
+        }
+      ]
+    },
+    {
+      "name": "fails a caller in another module that changes the private list a member returned",
+      "rule": "mutable-state-escape",
+      "types": [
+        {
+          "id": "src/orders/cart.ts#Cart",
+          "name": "Cart",
+          "kind": "class",
+          "fields": [
+            { "name": "items", "mutable": true, "private": true },
+            { "name": "tags", "mutable": true },
+            { "name": "total", "private": true }
+          ]
+        },
+        { "id": "src/checkout/pay.ts", "name": "pay", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/orders/cart.ts#Cart.lines",
+          "name": "lines",
+          "kind": "method",
+          "owner": "src/orders/cart.ts#Cart",
+          "params": [],
+          "returnsField": "items"
+        },
+        {
+          "id": "src/checkout/pay.ts#pay",
+          "name": "pay",
+          "line": 4,
+          "kind": "function",
+          "owner": "src/checkout/pay.ts",
+          "calls": [
+            {
+              "target": "src/orders/cart.ts#Cart.lines",
+              "line": 5,
+              "receiver": "cart",
+              "mutation": "push"
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "mutable-state-escape",
+          "path": "src/checkout/pay.ts",
+          "identity": "src/checkout/pay.ts#pay>src/orders/cart.ts#Cart.lines:push",
+          "message": "pay changes the private `items` of Cart through the value `Cart.lines` returns (`push`), so Cart no longer controls its own state. Return a copy or a read-only view from `Cart.lines`, or add an operation to Cart that makes this change. If this is intended, add {\"rule\":\"mutable-state-escape\",\"paths\":[\"src/checkout/pay.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "enforceable",
+          "symbol": "pay",
+          "location": { "line": 5 }
+        }
+      ]
+    },
+    {
+      "name": "passes a field other modules can reach",
+      "rule": "mutable-state-escape",
+      "types": [
+        {
+          "id": "src/orders/cart.ts#Cart",
+          "name": "Cart",
+          "kind": "class",
+          "fields": [
+            { "name": "items", "mutable": true, "private": true },
+            { "name": "tags", "mutable": true },
+            { "name": "total", "private": true }
+          ]
+        },
+        { "id": "src/checkout/pay.ts", "name": "pay", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/orders/cart.ts#Cart.tags",
+          "name": "tags",
+          "kind": "method",
+          "owner": "src/orders/cart.ts#Cart",
+          "params": [],
+          "returnsField": "tags"
+        },
+        {
+          "id": "src/checkout/pay.ts#pay",
+          "name": "pay",
+          "line": 4,
+          "kind": "function",
+          "owner": "src/checkout/pay.ts",
+          "calls": [
+            {
+              "line": 5,
+              "receiver": "cart",
+              "target": "src/orders/cart.ts#Cart.tags",
+              "mutation": "push"
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a member other modules cannot call",
+      "rule": "mutable-state-escape",
+      "like": "passes a field other modules can reach",
+      "callables": [
+        {
+          "id": "src/orders/cart.ts#Cart.snapshot",
+          "name": "snapshot",
+          "kind": "method",
+          "owner": "src/orders/cart.ts#Cart",
+          "exported": false,
+          "params": [],
+          "returnsField": "items"
+        },
+        {
+          "id": "src/checkout/pay.ts#pay",
+          "calls": [
+            {
+              "line": 5,
+              "receiver": "cart",
+              "target": "src/orders/cart.ts#Cart.snapshot",
+              "mutation": "push"
+            }
+          ]
+        },
+        { "id": "src/orders/cart.ts#Cart.tags", "absent": true }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a call that does not change the value",
+      "rule": "mutable-state-escape",
+      "like": "fails a caller in another module that changes the private list a member returned",
+      "callables": [
+        {
+          "id": "src/checkout/pay.ts#pay",
+          "calls": [{ "line": 5, "receiver": "cart", "target": "src/orders/cart.ts#Cart.lines" }]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes the owner changing its own state, and an excepted caller",
+      "rule": "mutable-state-escape",
+      "like": "fails a caller in another module that changes the private list a member returned",
+      "exceptions": [{ "rule": "mutable-state-escape", "paths": ["src/checkout/**"] }],
+      "callables": [
+        {
+          "id": "src/orders/cart.ts#Cart.add",
+          "name": "add",
+          "kind": "method",
+          "owner": "src/orders/cart.ts#Cart",
+          "calls": [{ "target": "src/orders/cart.ts#Cart.lines", "line": 3, "mutation": "assign" }]
+        },
+        {
+          "id": "src/checkout/pay.ts#pay",
+          "calls": [{ "target": "src/orders/cart.ts#Cart.lines", "line": 5, "mutation": "assign" }]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "reports the head of a chain that passes a broad context and reads one of its fields",
+      "rule": "context-threading",
+      "types": [
+        {
+          "id": "src/app/context.ts#AppContext",
+          "name": "AppContext",
+          "kind": "data",
+          "fields": [
+            { "name": "clock" },
+            { "name": "rates" },
+            { "name": "db" },
+            { "name": "mailer" },
+            { "name": "logger" },
+            { "name": "config" }
+          ]
+        },
+        { "id": "src/billing/charge.ts", "name": "charge", "kind": "module" },
+        { "id": "src/billing/tax.ts", "name": "tax", "kind": "module" },
+        { "id": "src/orders/place.ts", "name": "place", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/orders/place.ts#place",
+          "name": "place",
+          "kind": "function",
+          "owner": "src/orders/place.ts",
+          "params": [{ "name": "ctx", "type": "src/app/context.ts#AppContext" }],
+          "paramUses": [
+            {
+              "param": 0,
+              "fields": [],
+              "forwards": [{ "target": "src/billing/charge.ts#charge", "position": 0 }]
+            }
+          ]
+        },
+        {
+          "id": "src/billing/charge.ts#charge",
+          "name": "charge",
+          "kind": "function",
+          "owner": "src/billing/charge.ts",
+          "params": [{ "name": "ctx", "type": "src/app/context.ts#AppContext" }],
+          "paramUses": [
+            {
+              "param": 0,
+              "fields": ["clock"],
+              "forwards": [{ "target": "src/billing/tax.ts#taxOf", "position": 0 }]
+            }
+          ]
+        },
+        {
+          "id": "src/billing/tax.ts#taxOf",
+          "name": "taxOf",
+          "kind": "function",
+          "owner": "src/billing/tax.ts",
+          "params": [{ "name": "ctx", "type": "src/app/context.ts#AppContext" }],
+          "paramUses": [{ "param": 0, "fields": ["clock"], "forwards": [] }]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "context-threading",
+          "path": "src/orders/place.ts",
+          "identity": "src/orders/place.ts#place#ctx",
+          "message": "place takes the whole AppContext (6 fields) as `ctx` and passes it on through charge, taxOf, which together read only `clock`. Pass only that, or a narrower type that has it, so callers need not build a whole AppContext. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"src/orders/place.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "place",
+          "location": { "line": 2 }
+        }
+      ]
+    },
+    {
+      "name": "passes an opaque use",
+      "rule": "context-threading",
+      "like": "reports the head of a chain that passes a broad context and reads one of its fields",
+      "callables": [
+        {
+          "id": "src/billing/tax.ts#taxOf",
+          "paramUses": [{ "param": 0, "fields": [], "forwards": [], "opaque": true }]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a chain that reads two fields",
+      "rule": "context-threading",
+      "like": "reports the head of a chain that passes a broad context and reads one of its fields",
+      "callables": [
+        {
+          "id": "src/billing/charge.ts#charge",
+          "paramUses": [
+            {
+              "param": 0,
+              "fields": ["clock", "db"],
+              "forwards": [{ "target": "src/billing/tax.ts#taxOf", "position": 0 }]
+            }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a head on the public surface of a published package",
+      "rule": "context-threading",
+      "like": "reports the head of a chain that passes a broad context and reads one of its fields",
+      "types": [{ "id": "src/orders/place.ts", "published": true }],
+      "findings": []
+    },
+    {
+      "name": "passes a context with fewer than five fields",
+      "rule": "context-threading",
+      "like": "reports the head of a chain that passes a broad context and reads one of its fields",
+      "types": [
+        {
+          "id": "src/app/context.ts#AppContext",
+          "fields": [
+            { "name": "clock" },
+            { "name": "rates" },
+            { "name": "db" },
+            { "name": "mailer" }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "counts a function that says nothing about its parameter as reading none of it",
+      "rule": "context-threading",
+      "like": "reports the head of a chain that passes a broad context and reads one of its fields",
+      "callables": [
+        {
+          "id": "src/billing/charge.ts#charge",
+          "paramUses": [
+            {
+              "param": 0,
+              "fields": [],
+              "forwards": [
+                { "target": "src/billing/tax.ts#taxOf", "position": 0 },
+                { "target": "src/billing/tax.ts#sink", "position": 0 }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "src/billing/tax.ts#sink",
+          "name": "sink",
+          "kind": "function",
+          "owner": "src/billing/tax.ts",
+          "params": [{ "name": "ctx", "type": "src/app/context.ts#AppContext" }]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "context-threading",
+          "path": "src/orders/place.ts",
+          "identity": "src/orders/place.ts#place#ctx",
+          "message": "place takes the whole AppContext (6 fields) as `ctx` and passes it on through charge, taxOf, sink, which together read only `clock`. Pass only that, or a narrower type that has it, so callers need not build a whole AppContext. If this is intended, add {\"rule\":\"context-threading\",\"paths\":[\"src/orders/place.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "place",
+          "location": { "line": 2 }
+        }
+      ]
+    },
+    {
+      "name": "gives up on the whole chain after one opaque use",
+      "rule": "context-threading",
+      "like": "reports the head of a chain that passes a broad context and reads one of its fields",
+      "callables": [
+        {
+          "id": "src/billing/charge.ts#charge",
+          "paramUses": [
+            {
+              "param": 0,
+              "fields": [],
+              "forwards": [
+                { "target": "src/billing/tax.ts#keep", "position": 0 },
+                { "target": "src/billing/tax.ts#taxOf", "position": 0 }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "src/billing/tax.ts#keep",
+          "name": "keep",
+          "kind": "function",
+          "owner": "src/billing/tax.ts",
+          "params": [{ "name": "ctx", "type": "src/app/context.ts#AppContext" }],
+          "paramUses": [{ "param": 0, "fields": [], "forwards": [], "opaque": true }]
+        },
+        { "id": "src/billing/tax.ts#taxOf", "paramUses": null }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a member without an owner",
+      "rule": "mutable-state-escape",
+      "like": "fails a caller in another module that changes the private list a member returned",
+      "callables": [
+        { "id": "src/orders/cart.ts#Cart.lines", "owner": null },
+        {
+          "id": "src/checkout/pay.ts#pay",
+          "calls": [{ "target": "src/orders/cart.ts#Cart.lines", "line": 5, "mutation": "push" }]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes an owner without fields",
+      "rule": "mutable-state-escape",
+      "like": "fails a caller in another module that changes the private list a member returned",
+      "types": [{ "id": "src/orders/cart.ts#Cart", "fields": null }],
+      "callables": [
+        {
+          "id": "src/checkout/pay.ts#pay",
+          "calls": [{ "target": "src/orders/cart.ts#Cart.lines", "line": 5, "mutation": "push" }]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "reports the packages the engine marks shallow, report-only, on their widest file",
+      "rule": "shallow-module",
+      "depth": [
+        {
+          "package": "shop.service",
+          "file": "src/main/java/shop/service/OrderService.java",
+          "line": 6,
+          "files": 2,
+          "interfaceMembers": 6,
+          "interface": 14,
+          "implementation": 7,
+          "bodies": 6,
+          "thinBodies": 6,
+          "passThroughs": 5,
+          "depth": 0.5,
+          "shallow": true
+        },
+        {
+          "package": "shop.store",
+          "file": "src/main/java/shop/store/OrderStore.java",
+          "line": 6,
+          "files": 2,
+          "interfaceMembers": 6,
+          "interface": 14,
+          "implementation": 7,
+          "bodies": 6,
+          "thinBodies": 6,
+          "passThroughs": 5,
+          "depth": 0.5,
+          "shallow": false
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "shallow-module",
+          "path": "src/main/java/shop/service/OrderService.java",
+          "identity": "shallow-module:shop.service",
+          "message": "Package `shop.service` is a shallow module: its exported interface has 6 members (a cost of 14, one per member plus one per parameter) and only 7 statements stand behind it (0.5 per unit of cost). 6 of its 6 method bodies are one statement or less, and 5 hand their parameters on unchanged, so callers learn an interface as large as the code it hides. Merge the layer into the one it forwards to, or move the work its callers do around these calls behind it. If this is intended, add {\"rule\":\"shallow-module\",\"paths\":[\"src/main/java/shop/service/OrderService.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "shop.service",
+          "location": { "line": 6 }
+        }
+      ]
+    },
+    {
+      "name": "names the default package and leaves its symbol out",
+      "rule": "shallow-module",
+      "depth": [
+        {
+          "package": "",
+          "file": "src/main/java/shop/service/OrderService.java",
+          "line": 6,
+          "files": 2,
+          "interfaceMembers": 6,
+          "interface": 14,
+          "implementation": 7,
+          "bodies": 6,
+          "thinBodies": 6,
+          "passThroughs": 5,
+          "depth": 0.5,
+          "shallow": true
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "shallow-module",
+          "path": "src/main/java/shop/service/OrderService.java",
+          "identity": "shallow-module:",
+          "message": "The default package is a shallow module: its exported interface has 6 members (a cost of 14, one per member plus one per parameter) and only 7 statements stand behind it (0.5 per unit of cost). 6 of its 6 method bodies are one statement or less, and 5 hand their parameters on unchanged, so callers learn an interface as large as the code it hides. Merge the layer into the one it forwards to, or move the work its callers do around these calls behind it. If this is intended, add {\"rule\":\"shallow-module\",\"paths\":[\"src/main/java/shop/service/OrderService.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 6 }
+        }
+      ]
+    },
+    {
+      "name": "names a folder and counts function bodies for a TypeScript surface",
+      "rule": "shallow-module",
+      "depth": [
+        {
+          "package": "src/api/",
+          "file": "src/index.ts",
+          "line": 6,
+          "files": 2,
+          "interfaceMembers": 6,
+          "interface": 14,
+          "implementation": 7,
+          "bodies": 6,
+          "thinBodies": 6,
+          "passThroughs": 5,
+          "depth": 0.5,
+          "shallow": true
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "shallow-module",
+          "path": "src/index.ts",
+          "identity": "shallow-module:src/api/",
+          "message": "Folder `src/api` is a shallow module: its exported interface has 6 members (a cost of 14, one per member plus one per parameter) and only 7 statements stand behind it (0.5 per unit of cost). 6 of its 6 function bodies are one statement or less, and 5 hand their parameters on unchanged, so callers learn an interface as large as the code it hides. Merge the layer into the one it forwards to, or move the work its callers do around these calls behind it. If this is intended, add {\"rule\":\"shallow-module\",\"paths\":[\"src/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "src/api/",
+          "location": { "line": 6 }
+        }
+      ]
+    },
+    {
+      "name": "names a Rust module and counts method bodies",
+      "rule": "shallow-module",
+      "depth": [
+        {
+          "package": "crate::api",
+          "file": "src/lib.rs",
+          "line": 6,
+          "files": 2,
+          "interfaceMembers": 6,
+          "interface": 14,
+          "implementation": 7,
+          "bodies": 6,
+          "thinBodies": 6,
+          "passThroughs": 5,
+          "depth": 0.5,
+          "shallow": true
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "shallow-module",
+          "path": "src/lib.rs",
+          "identity": "shallow-module:crate::api",
+          "message": "Module `crate::api` is a shallow module: its exported interface has 6 members (a cost of 14, one per member plus one per parameter) and only 7 statements stand behind it (0.5 per unit of cost). 6 of its 6 method bodies are one statement or less, and 5 hand their parameters on unchanged, so callers learn an interface as large as the code it hides. Merge the layer into the one it forwards to, or move the work its callers do around these calls behind it. If this is intended, add {\"rule\":\"shallow-module\",\"paths\":[\"src/lib.rs\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "crate::api",
+          "location": { "line": 6 }
+        }
+      ]
+    },
+    {
+      "name": "leaves out a package the project lists as an exception",
+      "rule": "shallow-module",
+      "exceptions": [
+        {
+          "rule": "shallow-module",
+          "paths": ["src/main/java/shop/service/OrderService.java"],
+          "reason": "facade"
+        }
+      ],
+      "depth": [
+        {
+          "package": "shop.service",
+          "file": "src/main/java/shop/service/OrderService.java",
+          "line": 6,
+          "files": 2,
+          "interfaceMembers": 6,
+          "interface": 14,
+          "implementation": 7,
+          "bodies": 6,
+          "thinBodies": 6,
+          "passThroughs": 5,
+          "depth": 0.5,
+          "shallow": true
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "reports typed parameters that travel together through three exported functions",
+      "rule": "data-clump",
+      "types": [
+        { "id": "src/a/ship.ts", "name": "ship", "kind": "module" },
+        { "id": "src/a/bill.ts", "name": "bill", "kind": "module" },
+        { "id": "src/b/label.ts", "name": "label", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/a/ship.ts#f0",
+          "name": "f0",
+          "kind": "function",
+          "owner": "src/a/ship.ts",
+          "params": [
+            { "name": "street", "type": "string" },
+            { "name": "city", "type": "string" },
+            { "name": "zip", "type": "string" },
+            { "name": "weight", "type": "number" }
+          ]
+        },
+        {
+          "id": "src/a/bill.ts#f1",
+          "name": "f1",
+          "kind": "function",
+          "owner": "src/a/bill.ts",
+          "params": [
+            { "name": "street", "type": "string" },
+            { "name": "city", "type": "string" },
+            { "name": "zip", "type": "string" },
+            { "name": "weight", "type": "number" }
+          ]
+        },
+        {
+          "id": "src/b/label.ts#f2",
+          "name": "f2",
+          "kind": "function",
+          "owner": "src/b/label.ts",
+          "params": [
+            { "name": "street", "type": "string" },
+            { "name": "city", "type": "string" },
+            { "name": "zip", "type": "string" },
+            { "name": "weight", "type": "number" }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "data-clump",
+          "path": "src/a/bill.ts",
+          "identity": "city: string, street: string, weight: number, zip: string",
+          "message": "The parameters `city: string`, `street: string`, `weight: number` and `zip: string` travel together through 3 functions: f1 (src/a/bill.ts:2), f0 (src/a/ship.ts:2), f2 (src/b/label.ts:2). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"src/a/bill.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 2 }
+        }
+      ]
+    },
+    {
+      "name": "names an existing type that has the fields",
+      "rule": "data-clump",
+      "like": "reports typed parameters that travel together through three exported functions",
+      "types": [
+        {
+          "id": "src/a/parcel.ts#Parcel",
+          "name": "Parcel",
+          "kind": "data",
+          "fields": [
+            { "name": "street" },
+            { "name": "city" },
+            { "name": "zip" },
+            { "name": "weight" }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "data-clump",
+          "path": "src/a/bill.ts",
+          "identity": "city: string, street: string, weight: number, zip: string",
+          "message": "The parameters `city: string`, `street: string`, `weight: number` and `zip: string` travel together through 3 functions: f1 (src/a/bill.ts:2), f0 (src/a/ship.ts:2), f2 (src/b/label.ts:2). Use Parcel, which already has these fields, and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"src/a/bill.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 2 }
+        }
+      ]
+    },
+    {
+      "name": "does not name a type that has further fields",
+      "rule": "data-clump",
+      "like": "reports typed parameters that travel together through three exported functions",
+      "types": [
+        {
+          "id": "src/a/parcel.ts#Parcel",
+          "name": "Parcel",
+          "kind": "data",
+          "fields": [
+            { "name": "street" },
+            { "name": "city" },
+            { "name": "zip" },
+            { "name": "weight" },
+            { "name": "sender" }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "data-clump",
+          "path": "src/a/bill.ts",
+          "identity": "city: string, street: string, weight: number, zip: string",
+          "message": "The parameters `city: string`, `street: string`, `weight: number` and `zip: string` travel together through 3 functions: f1 (src/a/bill.ts:2), f0 (src/a/ship.ts:2), f2 (src/b/label.ts:2). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"src/a/bill.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 2 }
+        }
+      ]
+    },
+    {
+      "name": "passes untyped parameters",
+      "rule": "data-clump",
+      "like": "reports typed parameters that travel together through three exported functions",
+      "callables": [
+        {
+          "id": "src/a/ship.ts#f0",
+          "params": [{ "name": "street" }, { "name": "city" }, { "name": "zip" }]
+        },
+        {
+          "id": "src/a/bill.ts#f1",
+          "params": [{ "name": "street" }, { "name": "city" }, { "name": "zip" }]
+        },
+        {
+          "id": "src/b/label.ts#f2",
+          "params": [{ "name": "street" }, { "name": "city" }, { "name": "zip" }]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes entries",
+      "rule": "data-clump",
+      "like": "reports typed parameters that travel together through three exported functions",
+      "callables": [
+        { "id": "src/a/ship.ts#f0", "entry": true },
+        { "id": "src/a/bill.ts#f1", "entry": true },
+        { "id": "src/b/label.ts#f2", "entry": true }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes functions other modules cannot call",
+      "rule": "data-clump",
+      "like": "reports typed parameters that travel together through three exported functions",
+      "callables": [
+        { "id": "src/a/ship.ts#f0", "exported": false },
+        { "id": "src/a/bill.ts#f1", "exported": false },
+        { "id": "src/b/label.ts#f2", "exported": false }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes number coordinates",
+      "rule": "data-clump",
+      "like": "reports typed parameters that travel together through three exported functions",
+      "callables": [
+        {
+          "id": "src/a/ship.ts#f0",
+          "params": [
+            { "name": "x", "type": "number" },
+            { "name": "y", "type": "number" },
+            { "name": "z", "type": "number" }
+          ]
+        },
+        {
+          "id": "src/a/bill.ts#f1",
+          "params": [
+            { "name": "x", "type": "number" },
+            { "name": "y", "type": "number" },
+            { "name": "z", "type": "number" }
+          ]
+        },
+        {
+          "id": "src/b/label.ts#f2",
+          "params": [
+            { "name": "x", "type": "number" },
+            { "name": "y", "type": "number" },
+            { "name": "z", "type": "number" }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes the arguments of a text scan: text: string, open: number, pair: string",
+      "rule": "data-clump",
+      "types": [
+        { "id": "src/a/ship.ts", "name": "ship", "kind": "module" },
+        { "id": "src/a/bill.ts", "name": "bill", "kind": "module" },
+        { "id": "src/b/label.ts", "name": "label", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/a/ship.ts#f0",
+          "name": "f0",
+          "kind": "function",
+          "owner": "src/a/ship.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "open", "type": "number" },
+            { "name": "pair", "type": "string" }
+          ]
+        },
+        {
+          "id": "src/a/bill.ts#f1",
+          "name": "f1",
+          "kind": "function",
+          "owner": "src/a/bill.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "open", "type": "number" },
+            { "name": "pair", "type": "string" }
+          ]
+        },
+        {
+          "id": "src/b/label.ts#f2",
+          "name": "f2",
+          "kind": "function",
+          "owner": "src/b/label.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "open", "type": "number" },
+            { "name": "pair", "type": "string" }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes the arguments of a text scan: code: String, start: int, end: int",
+      "rule": "data-clump",
+      "like": "reports typed parameters that travel together through three exported functions",
+      "callables": [
+        {
+          "id": "src/a/ship.ts#f0",
+          "params": [
+            { "name": "code", "type": "String" },
+            { "name": "start", "type": "int" },
+            { "name": "end", "type": "int" }
+          ]
+        },
+        {
+          "id": "src/a/bill.ts#f1",
+          "params": [
+            { "name": "code", "type": "String" },
+            { "name": "start", "type": "int" },
+            { "name": "end", "type": "int" }
+          ]
+        },
+        {
+          "id": "src/b/label.ts#f2",
+          "params": [
+            { "name": "code", "type": "String" },
+            { "name": "start", "type": "int" },
+            { "name": "end", "type": "int" }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes the arguments of a text scan: source: str, start_offset: int, quote: str",
+      "rule": "data-clump",
+      "types": [
+        { "id": "src/a/ship.ts", "name": "ship", "kind": "module" },
+        { "id": "src/a/bill.ts", "name": "bill", "kind": "module" },
+        { "id": "src/b/label.ts", "name": "label", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/a/ship.ts#f0",
+          "name": "f0",
+          "kind": "function",
+          "owner": "src/a/ship.ts",
+          "params": [
+            { "name": "source", "type": "str" },
+            { "name": "start_offset", "type": "int" },
+            { "name": "quote", "type": "str" }
+          ]
+        },
+        {
+          "id": "src/a/bill.ts#f1",
+          "name": "f1",
+          "kind": "function",
+          "owner": "src/a/bill.ts",
+          "params": [
+            { "name": "source", "type": "str" },
+            { "name": "start_offset", "type": "int" },
+            { "name": "quote", "type": "str" }
+          ]
+        },
+        {
+          "id": "src/b/label.ts#f2",
+          "name": "f2",
+          "kind": "function",
+          "owner": "src/b/label.ts",
+          "params": [
+            { "name": "source", "type": "str" },
+            { "name": "start_offset", "type": "int" },
+            { "name": "quote", "type": "str" }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes blank parameters",
+      "rule": "data-clump",
+      "like": "reports typed parameters that travel together through three exported functions",
+      "callables": [
+        {
+          "id": "src/a/ship.ts#f0",
+          "params": [
+            { "name": "_", "type": "string" },
+            { "name": "_", "type": "string" },
+            { "name": "_", "type": "string" }
+          ]
+        },
+        {
+          "id": "src/a/bill.ts#f1",
+          "params": [
+            { "name": "_", "type": "string" },
+            { "name": "_", "type": "string" },
+            { "name": "_", "type": "string" }
+          ]
+        },
+        {
+          "id": "src/b/label.ts#f2",
+          "params": [
+            { "name": "_", "type": "string" },
+            { "name": "_", "type": "string" },
+            { "name": "_", "type": "string" }
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes functions on the public surface of a published package",
+      "rule": "data-clump",
+      "like": "reports typed parameters that travel together through three exported functions",
+      "callables": [
+        { "id": "src/a/ship.ts#f0", "published": true },
+        { "id": "src/a/bill.ts#f1", "published": true },
+        { "id": "src/b/label.ts#f2", "published": true }
+      ],
+      "findings": []
+    },
+    {
+      "name": "still reports text: string,label: string,start: number",
+      "rule": "data-clump",
+      "types": [
+        { "id": "src/a/ship.ts", "name": "ship", "kind": "module" },
+        { "id": "src/a/bill.ts", "name": "bill", "kind": "module" },
+        { "id": "src/b/label.ts", "name": "label", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/a/ship.ts#f0",
+          "name": "f0",
+          "kind": "function",
+          "owner": "src/a/ship.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "label", "type": "string" },
+            { "name": "start", "type": "number" }
+          ]
+        },
+        {
+          "id": "src/a/bill.ts#f1",
+          "name": "f1",
+          "kind": "function",
+          "owner": "src/a/bill.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "label", "type": "string" },
+            { "name": "start", "type": "number" }
+          ]
+        },
+        {
+          "id": "src/b/label.ts#f2",
+          "name": "f2",
+          "kind": "function",
+          "owner": "src/b/label.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "label", "type": "string" },
+            { "name": "start", "type": "number" }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "data-clump",
+          "path": "src/a/bill.ts",
+          "identity": "label: string, start: number, text: string",
+          "message": "The parameters `label: string`, `start: number` and `text: string` travel together through 3 functions: f1 (src/a/bill.ts:2), f0 (src/a/ship.ts:2), f2 (src/b/label.ts:2). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"src/a/bill.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 2 }
+        }
+      ]
+    },
+    {
+      "name": "still reports text: string,line: number,column: number",
+      "rule": "data-clump",
+      "types": [
+        { "id": "src/a/ship.ts", "name": "ship", "kind": "module" },
+        { "id": "src/a/bill.ts", "name": "bill", "kind": "module" },
+        { "id": "src/b/label.ts", "name": "label", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/a/ship.ts#f0",
+          "name": "f0",
+          "kind": "function",
+          "owner": "src/a/ship.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "line", "type": "number" },
+            { "name": "column", "type": "number" }
+          ]
+        },
+        {
+          "id": "src/a/bill.ts#f1",
+          "name": "f1",
+          "kind": "function",
+          "owner": "src/a/bill.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "line", "type": "number" },
+            { "name": "column", "type": "number" }
+          ]
+        },
+        {
+          "id": "src/b/label.ts#f2",
+          "name": "f2",
+          "kind": "function",
+          "owner": "src/b/label.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "line", "type": "number" },
+            { "name": "column", "type": "number" }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "data-clump",
+          "path": "src/a/bill.ts",
+          "identity": "column: number, line: number, text: string",
+          "message": "The parameters `column: number`, `line: number` and `text: string` travel together through 3 functions: f1 (src/a/bill.ts:2), f0 (src/a/ship.ts:2), f2 (src/b/label.ts:2). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"src/a/bill.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 2 }
+        }
+      ]
+    },
+    {
+      "name": "still reports name: string,start: number,end: number",
+      "rule": "data-clump",
+      "types": [
+        { "id": "src/a/ship.ts", "name": "ship", "kind": "module" },
+        { "id": "src/a/bill.ts", "name": "bill", "kind": "module" },
+        { "id": "src/b/label.ts", "name": "label", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/a/ship.ts#f0",
+          "name": "f0",
+          "kind": "function",
+          "owner": "src/a/ship.ts",
+          "params": [
+            { "name": "name", "type": "string" },
+            { "name": "start", "type": "number" },
+            { "name": "end", "type": "number" }
+          ]
+        },
+        {
+          "id": "src/a/bill.ts#f1",
+          "name": "f1",
+          "kind": "function",
+          "owner": "src/a/bill.ts",
+          "params": [
+            { "name": "name", "type": "string" },
+            { "name": "start", "type": "number" },
+            { "name": "end", "type": "number" }
+          ]
+        },
+        {
+          "id": "src/b/label.ts#f2",
+          "name": "f2",
+          "kind": "function",
+          "owner": "src/b/label.ts",
+          "params": [
+            { "name": "name", "type": "string" },
+            { "name": "start", "type": "number" },
+            { "name": "end", "type": "number" }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "data-clump",
+          "path": "src/a/bill.ts",
+          "identity": "end: number, name: string, start: number",
+          "message": "The parameters `end: number`, `name: string` and `start: number` travel together through 3 functions: f1 (src/a/bill.ts:2), f0 (src/a/ship.ts:2), f2 (src/b/label.ts:2). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"src/a/bill.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 2 }
+        }
+      ]
+    },
+    {
+      "name": "still reports text: string,pair: string,quote: string",
+      "rule": "data-clump",
+      "types": [
+        { "id": "src/a/ship.ts", "name": "ship", "kind": "module" },
+        { "id": "src/a/bill.ts", "name": "bill", "kind": "module" },
+        { "id": "src/b/label.ts", "name": "label", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/a/ship.ts#f0",
+          "name": "f0",
+          "kind": "function",
+          "owner": "src/a/ship.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "pair", "type": "string" },
+            { "name": "quote", "type": "string" }
+          ]
+        },
+        {
+          "id": "src/a/bill.ts#f1",
+          "name": "f1",
+          "kind": "function",
+          "owner": "src/a/bill.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "pair", "type": "string" },
+            { "name": "quote", "type": "string" }
+          ]
+        },
+        {
+          "id": "src/b/label.ts#f2",
+          "name": "f2",
+          "kind": "function",
+          "owner": "src/b/label.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "pair", "type": "string" },
+            { "name": "quote", "type": "string" }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "data-clump",
+          "path": "src/a/bill.ts",
+          "identity": "pair: string, quote: string, text: string",
+          "message": "The parameters `pair: string`, `quote: string` and `text: string` travel together through 3 functions: f1 (src/a/bill.ts:2), f0 (src/a/ship.ts:2), f2 (src/b/label.ts:2). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"src/a/bill.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 2 }
+        }
+      ]
+    },
+    {
+      "name": "still reports text: string,start: number,end: number,owner: Owner",
+      "rule": "data-clump",
+      "types": [
+        { "id": "src/a/ship.ts", "name": "ship", "kind": "module" },
+        { "id": "src/a/bill.ts", "name": "bill", "kind": "module" },
+        { "id": "src/b/label.ts", "name": "label", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/a/ship.ts#f0",
+          "name": "f0",
+          "kind": "function",
+          "owner": "src/a/ship.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "start", "type": "number" },
+            { "name": "end", "type": "number" },
+            { "name": "owner", "type": "Owner" }
+          ]
+        },
+        {
+          "id": "src/a/bill.ts#f1",
+          "name": "f1",
+          "kind": "function",
+          "owner": "src/a/bill.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "start", "type": "number" },
+            { "name": "end", "type": "number" },
+            { "name": "owner", "type": "Owner" }
+          ]
+        },
+        {
+          "id": "src/b/label.ts#f2",
+          "name": "f2",
+          "kind": "function",
+          "owner": "src/b/label.ts",
+          "params": [
+            { "name": "text", "type": "string" },
+            { "name": "start", "type": "number" },
+            { "name": "end", "type": "number" },
+            { "name": "owner", "type": "Owner" }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "data-clump",
+          "path": "src/a/bill.ts",
+          "identity": "end: number, owner: Owner, start: number, text: string",
+          "message": "The parameters `end: number`, `owner: Owner`, `start: number` and `text: string` travel together through 3 functions: f1 (src/a/bill.ts:2), f0 (src/a/ship.ts:2), f2 (src/b/label.ts:2). Give them one value type that owns their rules and pass that instead. If this is intended, add {\"rule\":\"data-clump\",\"paths\":[\"src/a/bill.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 2 }
+        }
+      ]
+    },
+    {
+      "name": "reports a class whose callers split into groups that share nothing inside it",
+      "rule": "disjoint-consumer-groups",
+      "types": [
+        { "id": "src/orders/orders.ts#Orders", "name": "Orders", "kind": "class" },
+        { "id": "src/time/clock.ts", "name": "clock", "kind": "module" },
+        { "id": "src/checkout/buy.ts", "name": "buy", "kind": "module" },
+        { "id": "src/admin/undo.ts", "name": "undo", "kind": "module" },
+        { "id": "src/reports/export.ts", "name": "export", "kind": "module" }
+      ],
+      "callables": [
+        {
+          "id": "src/time/clock.ts#now",
+          "name": "now",
+          "kind": "function",
+          "owner": "src/time/clock.ts"
+        },
+        {
+          "id": "src/orders/orders.ts#Orders.create",
+          "name": "create",
+          "kind": "method",
+          "owner": "src/orders/orders.ts#Orders",
+          "ownFields": ["drafts"],
+          "calls": [{ "target": "src/time/clock.ts#now", "line": 2 }]
+        },
+        {
+          "id": "src/orders/orders.ts#Orders.cancel",
+          "name": "cancel",
+          "kind": "method",
+          "owner": "src/orders/orders.ts#Orders",
+          "ownFields": ["drafts"],
+          "calls": [{ "target": "src/time/clock.ts#now", "line": 2 }]
+        },
+        {
+          "id": "src/orders/orders.ts#Orders.exportCsv",
+          "name": "exportCsv",
+          "kind": "method",
+          "owner": "src/orders/orders.ts#Orders",
+          "ownFields": ["format"],
+          "calls": [{ "target": "src/time/clock.ts#now", "line": 2 }]
+        },
+        {
+          "id": "src/orders/orders.ts#Orders.exportPdf",
+          "name": "exportPdf",
+          "kind": "method",
+          "owner": "src/orders/orders.ts#Orders",
+          "ownFields": ["format"],
+          "calls": [{ "target": "src/time/clock.ts#now", "line": 2 }]
+        },
+        {
+          "id": "src/checkout/buy.ts#use",
+          "name": "use",
+          "kind": "function",
+          "owner": "src/checkout/buy.ts",
+          "calls": [
+            { "target": "src/orders/orders.ts#Orders.create", "line": 3 },
+            { "target": "src/orders/orders.ts#Orders.cancel", "line": 3 }
+          ]
+        },
+        {
+          "id": "src/admin/undo.ts#use",
+          "name": "use",
+          "kind": "function",
+          "owner": "src/admin/undo.ts",
+          "calls": [{ "target": "src/orders/orders.ts#Orders.cancel", "line": 3 }]
+        },
+        {
+          "id": "src/reports/export.ts#use",
+          "name": "use",
+          "kind": "function",
+          "owner": "src/reports/export.ts",
+          "calls": [
+            { "target": "src/orders/orders.ts#Orders.exportCsv", "line": 3 },
+            { "target": "src/orders/orders.ts#Orders.exportPdf", "line": 3 }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "disjoint-consumer-groups",
+          "path": "src/orders/orders.ts",
+          "identity": "src/orders/orders.ts#Orders",
+          "message": "Orders serves 2 separate groups of callers that each use fields of their own: `cancel` and `create` (used by src/admin/undo.ts, src/checkout/buy.ts); `exportCsv` and `exportPdf` (used by src/reports/export.ts). Each caller still depends on all of Orders; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"src/orders/orders.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "Orders",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "passes groups linked by a shared field",
+      "rule": "disjoint-consumer-groups",
+      "like": "reports a class whose callers split into groups that share nothing inside it",
+      "callables": [
+        { "id": "src/orders/orders.ts#Orders.create", "ownFields": ["cache"] },
+        { "id": "src/orders/orders.ts#Orders.exportCsv", "ownFields": ["cache"] }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes groups linked by a shared helper",
+      "rule": "disjoint-consumer-groups",
+      "like": "reports a class whose callers split into groups that share nothing inside it",
+      "callables": [
+        {
+          "id": "src/orders/orders.ts#Orders.create",
+          "calls": [{ "target": "src/orders/orders.ts#Orders.exportPdf", "line": 4 }]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes groups linked by a helper used as a value",
+      "rule": "disjoint-consumer-groups",
+      "like": "reports a class whose callers split into groups that share nothing inside it",
+      "callables": [
+        {
+          "id": "src/orders/orders.ts#Orders.create",
+          "references": ["src/orders/orders.ts#Orders.exportPdf"]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "keeps the groups that use fields when another group uses none",
+      "rule": "disjoint-consumer-groups",
+      "like": "reports a class whose callers split into groups that share nothing inside it",
+      "types": [{ "id": "src/text/use.ts", "name": "use", "kind": "module" }],
+      "callables": [
+        {
+          "id": "src/orders/orders.ts#Orders.trim",
+          "name": "trim",
+          "kind": "method",
+          "owner": "src/orders/orders.ts#Orders",
+          "calls": [{ "target": "src/time/clock.ts#now", "line": 2 }]
+        },
+        {
+          "id": "src/orders/orders.ts#Orders.pad",
+          "name": "pad",
+          "kind": "method",
+          "owner": "src/orders/orders.ts#Orders",
+          "calls": [{ "target": "src/time/clock.ts#now", "line": 2 }]
+        },
+        {
+          "id": "src/text/use.ts#use",
+          "name": "use",
+          "kind": "function",
+          "owner": "src/text/use.ts",
+          "calls": [
+            { "target": "src/orders/orders.ts#Orders.trim", "line": 3 },
+            { "target": "src/orders/orders.ts#Orders.pad", "line": 3 }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "disjoint-consumer-groups",
+          "path": "src/orders/orders.ts",
+          "identity": "src/orders/orders.ts#Orders",
+          "message": "Orders serves 2 separate groups of callers that each use fields of their own: `cancel` and `create` (used by src/admin/undo.ts, src/checkout/buy.ts); `exportCsv` and `exportPdf` (used by src/reports/export.ts). Each caller still depends on all of Orders; give each group its own smaller module or interface. If this is intended, add {\"rule\":\"disjoint-consumer-groups\",\"paths\":[\"src/orders/orders.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "symbol": "Orders",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "passes a class where only one group does work, such as settings read in two places",
+      "rule": "disjoint-consumer-groups",
+      "like": "reports a class whose callers split into groups that share nothing inside it",
+      "callables": [
+        { "id": "src/orders/orders.ts#Orders.exportCsv", "calls": [] },
+        { "id": "src/orders/orders.ts#Orders.exportPdf", "calls": [] }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a group of two when one member lists no call",
+      "rule": "disjoint-consumer-groups",
+      "like": "reports a class whose callers split into groups that share nothing inside it",
+      "callables": [{ "id": "src/orders/orders.ts#Orders.exportPdf", "calls": [] }],
+      "findings": []
+    },
+    {
+      "name": "passes a group of two when one member has no list of calls",
+      "rule": "disjoint-consumer-groups",
+      "like": "reports a class whose callers split into groups that share nothing inside it",
+      "callables": [{ "id": "src/orders/orders.ts#Orders.exportPdf", "calls": null }],
+      "findings": []
+    },
+    {
+      "name": "passes groups of functions that hold no state",
+      "rule": "disjoint-consumer-groups",
+      "like": "reports a class whose callers split into groups that share nothing inside it",
+      "callables": [
+        { "id": "src/orders/orders.ts#Orders.create", "ownFields": [] },
+        { "id": "src/orders/orders.ts#Orders.cancel", "ownFields": [] }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a module of functions, whatever state its groups hold",
+      "rule": "disjoint-consumer-groups",
+      "like": "reports a class whose callers split into groups that share nothing inside it",
+      "types": [{ "id": "src/orders/orders.ts#Orders", "kind": "module" }],
+      "findings": []
+    },
+    {
+      "name": "passes groups that a callable that passes them as values uses together",
+      "rule": "disjoint-consumer-groups",
+      "like": "reports a class whose callers split into groups that share nothing inside it",
+      "types": [{ "id": "src/tables/shapes.ts", "name": "shapes", "kind": "module" }],
+      "callables": [
+        {
+          "id": "src/tables/shapes.ts#run",
+          "name": "run",
+          "kind": "function",
+          "owner": "src/tables/shapes.ts",
+          "references": [
+            "src/orders/orders.ts#Orders.create",
+            "src/orders/orders.ts#Orders.exportCsv"
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes groups that module-level code of another module uses together",
+      "rule": "disjoint-consumer-groups",
+      "like": "reports a class whose callers split into groups that share nothing inside it",
+      "types": [
+        {
+          "id": "src/tables/shapes.ts",
+          "name": "shapes",
+          "kind": "module",
+          "references": [
+            "src/orders/orders.ts#Orders.create",
+            "src/orders/orders.ts#Orders.exportCsv"
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes an owner on the public surface of a published package",
+      "rule": "disjoint-consumer-groups",
+      "like": "reports a class whose callers split into groups that share nothing inside it",
+      "types": [{ "id": "src/orders/orders.ts#Orders", "published": true }],
+      "findings": []
+    },
+    {
+      "name": "reports a member that two implementations only refuse, on the interface",
+      "rule": "refused-member",
+      "types": [
+        { "id": "src/store/storage.ts#Storage", "name": "Storage", "kind": "interface" },
+        {
+          "id": "src/store/Archive.ts#Archive",
+          "name": "Archive",
+          "kind": "class",
+          "supertypes": ["src/store/storage.ts#Storage"]
+        },
+        {
+          "id": "src/store/Snapshot.ts#Snapshot",
+          "name": "Snapshot",
+          "kind": "class",
+          "supertypes": ["src/store/storage.ts#Storage"]
+        }
+      ],
+      "callables": [
+        {
+          "id": "src/store/storage.ts#Storage.write",
+          "name": "write",
+          "kind": "method",
+          "owner": "src/store/storage.ts#Storage"
+        },
+        {
+          "id": "src/store/Archive.ts#Archive.write",
+          "name": "write",
+          "kind": "method",
+          "owner": "src/store/Archive.ts#Archive",
+          "refuses": true
+        },
+        {
+          "id": "src/store/Snapshot.ts#Snapshot.write",
+          "name": "write",
+          "kind": "method",
+          "owner": "src/store/Snapshot.ts#Snapshot",
+          "refuses": true
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "refused-member",
+          "path": "src/store/storage.ts",
+          "identity": "src/store/storage.ts#Storage.write()",
+          "message": "2 implementations of Storage only refuse `write`: Archive.write (src/store/Archive.ts:2), Snapshot.write (src/store/Snapshot.ts:2). Storage is wider than what they can do; move `write` to an interface that only the implementations able to answer it declare. If this is intended, add {\"rule\":\"refused-member\",\"paths\":[\"src/store/storage.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "classification": "descriptive",
+          "location": { "line": 1 }
+        }
+      ]
+    },
+    {
+      "name": "passes a refusal that takes more than the interface declares",
+      "rule": "refused-member",
+      "like": "reports a member that two implementations only refuse, on the interface",
+      "callables": [
+        {
+          "id": "src/store/Archive.ts#Archive.write",
+          "params": [{ "name": "key", "type": "string" }]
+        },
+        {
+          "id": "src/store/Snapshot.ts#Snapshot.write",
+          "params": [{ "name": "key", "type": "string" }]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a member that one implementation refuses",
+      "rule": "refused-member",
+      "like": "reports a member that two implementations only refuse, on the interface",
+      "types": [
+        {
+          "id": "src/store/Memory.ts#Memory",
+          "name": "Memory",
+          "kind": "class",
+          "supertypes": ["src/store/storage.ts#Storage"]
+        },
+        { "id": "src/store/Snapshot.ts#Snapshot", "absent": true }
+      ],
+      "callables": [
+        {
+          "id": "src/store/Memory.ts#Memory.write",
+          "name": "write",
+          "kind": "method",
+          "owner": "src/store/Memory.ts#Memory"
+        },
+        { "id": "src/store/Snapshot.ts#Snapshot.write", "absent": true }
+      ],
+      "findings": []
+    },
+    {
+      "name": "does not count a test double",
+      "rule": "refused-member",
+      "like": "reports a member that two implementations only refuse, on the interface",
+      "types": [
+        {
+          "id": "src/store/Fake.ts#Fake",
+          "name": "Fake",
+          "kind": "class",
+          "supertypes": ["src/store/storage.ts#Storage"]
+        },
+        { "id": "src/store/Snapshot.ts#Snapshot", "absent": true }
+      ],
+      "callables": [
+        {
+          "id": "src/store/Fake.ts#Fake.write",
+          "name": "write",
+          "kind": "method",
+          "owner": "src/store/Fake.ts#Fake",
+          "refuses": true
+        },
+        { "id": "src/store/Snapshot.ts#Snapshot.write", "absent": true }
+      ],
+      "tests": ["src/store/Fake.ts"],
+      "findings": []
+    },
+    {
+      "name": "counts classes, not the overloads one class refuses",
+      "rule": "refused-member",
+      "like": "reports a member that two implementations only refuse, on the interface",
+      "types": [{ "id": "src/store/Snapshot.ts#Snapshot", "absent": true }],
+      "callables": [
+        {
+          "id": "src/store/Archive.ts#Archive.write(number)",
+          "name": "write",
+          "kind": "method",
+          "owner": "src/store/Archive.ts#Archive",
+          "refuses": true
+        },
+        { "id": "src/store/Snapshot.ts#Snapshot.write", "absent": true }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a refusal that a subclass overrides",
+      "rule": "refused-member",
+      "like": "reports a member that two implementations only refuse, on the interface",
+      "types": [
+        {
+          "id": "src/store/Child.ts#Child",
+          "name": "Child",
+          "kind": "class",
+          "supertypes": ["src/store/Archive.ts#Archive"]
+        }
+      ],
+      "callables": [
+        {
+          "id": "src/store/Child.ts#Child.write",
+          "name": "write",
+          "kind": "method",
+          "owner": "src/store/Child.ts#Child"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "passes a member of a base class, which is not an interface",
+      "rule": "refused-member",
+      "like": "reports a member that two implementations only refuse, on the interface",
+      "types": [{ "id": "src/store/storage.ts#Storage", "kind": "class" }],
+      "findings": []
+    }
+  ]
+}

@@ -3,15 +3,14 @@ import { readFile } from 'node:fs/promises';
 import type * as Prettier from 'prettier';
 import type { StaticCheckOptions } from './arguments.mts';
 import { type Finding, runNodeTool, projectFile, policyFile } from './shared.mts';
+import type { Environment } from '../../../../shared/processes/environment.mts';
 import { describeProcessEnd } from '../../../../shared/processes/process-failure.mts';
 import { toolBinaryPath } from '../typed/tooling.mts';
-import { prettierPrecedence, usesLayeredPrettier, readLayout } from '../../preset/head-policy.mts';
+import { usesLayeredPrettier, readLayout } from '../../preset/head-policy.mts';
 import { resolveTool } from '../../../../core/tooling/tool-resolution.mts';
 import { trackTemporaryPath } from '../../../../core/tooling/temporary-files.mts';
 import {
   importPrettier as importPrettierApi,
-  isIgnoredByLayers,
-  layeredPrettierOptions,
   prettierOptionsOf,
 } from '../typed/checks/prettier-layers.mts';
 import path from 'node:path';
@@ -19,10 +18,15 @@ import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { pathToFileURL } from 'node:url';
 import { listUnformattedInParallel } from '../prettier/parallel-cli.mts';
 import { matchingFiles } from '../prettier/matching-files.mts';
+import { unsettledFiles } from '../prettier/prefilter/unsettled-files.mts';
 import { formattedOrUnparsed, unparsedFilesOf } from '../prettier/unparsed/unparsed-files.mts';
-import { checkedFindings, configNotLoaded } from '../prettier/formatting-findings.mts';
+import { layeredFormattingFindings } from './layered/layered-findings.mts';
+import { checkedFindings } from '../prettier/formatting-findings.mts';
 
 const PRETTIER_ERROR_STATUS = 2;
+const FEW_FILES = 200;
+
+type PrettierRequest = StaticCheckOptions & { readonly environment: Environment };
 
 type InstalledPolicy = {
   readonly configPath: string;
@@ -38,7 +42,7 @@ type PolicyLinks = {
 };
 
 export async function runPrettier(
-  options: StaticCheckOptions,
+  options: PrettierRequest,
   runTool: typeof runNodeTool = runNodeTool,
 ): Promise<Finding[]> {
   if (options.patterns.length === 0) {
@@ -54,19 +58,58 @@ export async function runPrettier(
   const installedPolicy = installPrettierPolicy(options, options.ignoreRelativePath);
   try {
     if (usesLayeredPrettier()) {
-      return await layeredFormattingFindings(options, installedPolicy, files);
+      return await layeredFormattingFindings(files, {
+        options,
+        prettier: await importPrettier(),
+        policyOptions: readPrettierPolicy(installedPolicy.configPath),
+        policyIgnorePath: installedPolicy.ignorePath,
+      });
     }
-    const unformattedFiles = listUnformattedFiles(options, installedPolicy, runTool);
+    const unformattedFiles = unformattedFilesIn(files, { options, installedPolicy, runTool });
     return await formattingFindingsOf(options, unformattedFiles, installedPolicy.configPath);
   } finally {
     installedPolicy.remove();
   }
 }
 
+function unformattedFilesIn(
+  files: readonly string[],
+  {
+    options,
+    installedPolicy,
+    runTool,
+  }: {
+    readonly options: PrettierRequest;
+    readonly installedPolicy: InstalledPolicy;
+    readonly runTool: typeof runNodeTool;
+  },
+): string[] {
+  const patterns = unsettledPatterns(options, installedPolicy, files);
+  return patterns.length === 0
+    ? []
+    : listUnformattedFiles({ ...options, patterns }, installedPolicy, {
+        runTool,
+        inOneProcess: patterns !== options.patterns && patterns.length <= FEW_FILES,
+      });
+}
+
+function unsettledPatterns(
+  options: PrettierRequest,
+  { configPath }: InstalledPolicy,
+  files: readonly string[],
+): StaticCheckOptions['patterns'] {
+  const { isExcluded } = readLayout();
+  const kept = files.filter((file) => !isExcluded(file));
+  return unsettledFiles({ ...options, configPath, files: kept }) ?? options.patterns;
+}
+
 function listUnformattedFiles(
   options: StaticCheckOptions,
   installedPolicy: InstalledPolicy,
-  runTool: typeof runNodeTool,
+  {
+    runTool,
+    inOneProcess,
+  }: { readonly runTool: typeof runNodeTool; readonly inOneProcess: boolean },
 ): string[] {
   const exclusions = readLayout().exclude;
   return (
@@ -80,6 +123,7 @@ function listUnformattedFiles(
       ignorePath: installedPolicy.ignorePath,
       patterns: options.patterns,
       exclusions,
+      inOneProcess,
     }) ?? listUnformattedFilesSerially({ options, installedPolicy, exclusions, runTool })
   );
 }
@@ -124,47 +168,6 @@ function listUnformattedFilesSerially({
     throw new Error(`Prettier reported formatting differences without file paths`);
   }
   return [...unformattedFiles, ...unparsedFiles];
-}
-
-async function layeredFormattingFindings(
-  options: StaticCheckOptions,
-  installedPolicy: InstalledPolicy,
-  files: readonly string[],
-): Promise<Finding[]> {
-  const prettier = await importPrettier();
-  const policyOptions = readPrettierPolicy(installedPolicy.configPath);
-  const layout = readLayout();
-  const candidates = files.filter((relativePath) => !layout.isExcluded(relativePath));
-  const layers = {
-    precedence: prettierPrecedence(),
-    policyIgnorePath: installedPolicy.ignorePath,
-    projectRoot: options.projectRoot,
-    liveProjectRoot: options.liveProjectRoot,
-  };
-  const configErrors: unknown[] = [];
-  function onConfigError(error: unknown): void {
-    configErrors.push(error);
-  }
-  const perFile = await Promise.all(
-    candidates.map(async (relativePath) => {
-      if (await isIgnoredByLayers(prettier, { ...layers, relativePath, onConfigError })) {
-        return [];
-      }
-      const filepath = insideFolder(options.projectRoot, relativePath, 'Prettier source');
-      const source = await readFile(filepath, 'utf8');
-      const layered = await layeredPrettierOptions(prettier, {
-        ...layers,
-        policyOptions,
-        relativePath,
-        onConfigError,
-      });
-      const result = await formattedOrUnparsed(() =>
-        prettier.format(source, { ...layered, filepath }),
-      );
-      return checkedFindings({ tool: options.analyzerName, relativePath, source }, result);
-    }),
-  );
-  return [...configNotLoaded(options.analyzerName, configErrors), ...perFile.flat()];
 }
 
 async function importPrettier(): Promise<typeof Prettier> {

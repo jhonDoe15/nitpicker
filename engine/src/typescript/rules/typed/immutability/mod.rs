@@ -4,13 +4,15 @@
 pub mod readonly;
 
 use crate::typescript::rules::typed::types::Types;
-use crate::typescript::types::server::{Signature, Type};
+use crate::typescript::types::direct::Answer;
+use crate::typescript::types::server::Type;
 use serde::Deserialize;
 use serde_json::json;
+use std::any::TypeId;
+use std::collections::HashMap;
 use std::rc::Rc;
 
-#[derive(Default)]
-struct NamedAnswers(std::collections::HashMap<(&'static str, u64, String), serde_json::Value>);
+struct NamedAnswers<T>(HashMap<(&'static str, u64, String), T>);
 
 /// `AddUndefined | NoTruncation | OmitParameterModifiers | UseFullyQualifiedType | WriteArrayAsGenericType |
 /// WriteArrowStyleSignature | WriteTypeArgumentsOfSignature`.
@@ -56,7 +58,7 @@ pub struct Target {
     pub readonly: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 struct ConditionalRoot {
     #[serde(rename = "checkType")]
     check: Type,
@@ -67,7 +69,8 @@ struct ConditionalRoot {
 impl Types {
     /// `getPropertiesOfType`, the names as stored.
     pub fn members(&mut self, kind: &Type) -> Rc<Vec<Member>> {
-        let found: Option<Vec<Member>> = self.about("getPropertiesOfType:members", kind.id, json!({ "type": kind.id }));
+        let found: Option<Vec<Member>> =
+            self.about("getPropertiesOfType:members", kind.id, || json!({ "type": kind.id }));
         Rc::new(found.unwrap_or_default())
     }
 
@@ -91,13 +94,13 @@ impl Types {
         } else {
             "getIndexInfoOfType:string"
         };
-        self.about(method, kind.id, json!({ "type": kind.id, "kind": u8::from(number) }))
+        self.about(method, kind.id, || json!({ "type": kind.id, "kind": u8::from(number) }))
     }
 
     /// The generic target of a reference, when the type is one.
     pub fn target_shape(&mut self, kind: &Type) -> Option<Target> {
         kind.target?;
-        self.about("getTargetOfType:shape", kind.id, json!({ "objectId": kind.id }))
+        self.about("getTargetOfType:shape", kind.id, || json!({ "objectId": kind.id }))
     }
 
     /// `checker.getTypeOfPropertyOfType(type, name)`.
@@ -106,33 +109,33 @@ impl Types {
     }
 
     /// A question about one property of a type by name, asked once per run: type ids stay valid for the session.
-    fn named<T: serde::de::DeserializeOwned + Default>(&mut self, method: &'static str, kind: u64, name: &str) -> T {
+    fn named<T: Answer + Default>(&mut self, method: &'static str, kind: u64, name: &str) -> T {
         let key = (method, kind, name.to_string());
         let known = self
             .stores
-            .get(&std::any::TypeId::of::<NamedAnswers>())
-            .and_then(|stored| stored.downcast_ref::<NamedAnswers>());
+            .get(&TypeId::of::<NamedAnswers<T>>())
+            .and_then(|stored| stored.downcast_ref::<NamedAnswers<T>>());
         if let Some(found) = known.and_then(|answers| answers.0.get(&key)) {
-            return serde_json::from_value(found.clone()).unwrap_or_default();
+            return found.clone();
         }
-        let found: Result<serde_json::Value, String> = self.session.ask(method, json!({ "type": kind, "name": name }));
+        let found: Result<T, String> = self.session.ask(method, json!({ "type": kind, "name": name }));
         let found = self.answered(found);
         if self.refused.is_none() {
             let stored = self
                 .stores
-                .entry(std::any::TypeId::of::<NamedAnswers>())
-                .or_insert_with(|| Box::new(NamedAnswers::default()));
-            if let Some(answers) = stored.downcast_mut::<NamedAnswers>() {
+                .entry(TypeId::of::<NamedAnswers<T>>())
+                .or_insert_with(|| Box::new(NamedAnswers::<T>(HashMap::new())));
+            if let Some(answers) = stored.downcast_mut::<NamedAnswers<T>>() {
                 answers.0.insert(key, found.clone());
             }
         }
-        serde_json::from_value(found).unwrap_or_default()
+        found
     }
 
     /// The check and extends types of the root of a conditional type.
     pub fn conditional_root(&mut self, kind: &Type) -> Option<(Type, Type)> {
         let found: Option<ConditionalRoot> =
-            self.about("getRootOfConditionalType", kind.id, json!({ "objectId": kind.id }));
+            self.about("getRootOfConditionalType", kind.id, || json!({ "objectId": kind.id }));
         found.map(|root| (root.check, root.extends))
     }
 
@@ -141,7 +144,7 @@ impl Types {
         self.about(
             "typeToString:overrides",
             kind.id,
-            json!({ "type": kind.id, "flags": OVERRIDE_TEXT_FLAGS }),
+            || json!({ "type": kind.id, "flags": OVERRIDE_TEXT_FLAGS }),
         )
     }
 
@@ -154,11 +157,9 @@ impl Types {
 
     /// The return types of the call signatures of a type.
     pub fn call_return_types(&mut self, kind: &Type) -> Vec<Type> {
-        let signatures: Option<Vec<Signature>> =
-            self.about("getSignaturesOfType", kind.id, json!({ "type": kind.id, "kind": 0 }));
         let mut found = Vec::new();
-        for signature in signatures.unwrap_or_default() {
-            match self.return_type(&signature) {
+        for signature in self.signatures_of(kind, false).iter() {
+            match self.return_type(signature) {
                 Some(returned) => found.push(returned),
                 None => self.refuse("a call signature has no return type"),
             }
@@ -168,7 +169,7 @@ impl Types {
 
     /// `getTypeOfSymbol`.
     pub fn symbol_type(&mut self, symbol: u64) -> Option<Type> {
-        self.about("getTypeOfSymbol", symbol, json!({ "symbol": symbol }))
+        self.about("getTypeOfSymbol", symbol, || json!({ "symbol": symbol }))
     }
 
     /// The parameters of the signature `getResolvedSignature` picks for a call, by its handle.

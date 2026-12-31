@@ -3,9 +3,10 @@
 //! read, and what it exports is unknown to the rule. Its own row says that it was not checked. A JavaScript file is
 //! read as TSX when only that parses, as the compiler parses TypeScript syntax in JavaScript files.
 use crate::typescript::rules::support::early_errors;
-use crate::typescript::{ParsedFile, parsed_in, source_type_of, with_parsed_as};
+use crate::typescript::{ParsedFile, SharedFile, parsed_in, source_type_of, with_parsed_as};
 use oxc_allocator::Allocator;
-use oxc_span::SourceType;
+use oxc_parser::Parser;
+use oxc_span::{SourceType, Span};
 use std::cell::RefCell;
 
 thread_local! {
@@ -42,6 +43,37 @@ pub fn with_side_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile)
     }
 }
 
+/// How `with_side_parsed` reads a file that is parsed already.
+pub enum Side<'a> {
+    /// As it is parsed.
+    Same,
+    /// Another way than it is parsed.
+    Own(Box<SharedFile<'a>>),
+    /// Not at all: it does not parse cleanly.
+    Unread,
+}
+
+impl<'a> Side<'a> {
+    /// The reading of a file that `typescript::tokens_in` parsed from this path and text.
+    pub fn of(allocator: &'a Allocator, (path, text): (&'a str, &'a str), parsed: &ParsedFile<'a>) -> Side<'a> {
+        let extension = std::path::Path::new(path)
+            .extension()
+            .and_then(|extension| extension.to_str());
+        let own = |text, source_type| parsed_in(allocator, (path, text), false, source_type);
+        if !extension.is_some_and(|extension| crate::typescript::EXTENSIONS.contains(&extension)) {
+            return Side::Own(Box::new(own("", source_type_of(path)).into()));
+        }
+        if parsed.source_type == source_type_of(path) && clean(parsed) {
+            return Side::Same;
+        }
+        if is_typescript(path) {
+            return Side::Unread;
+        }
+        let read = Some(own(text, SourceType::tsx())).filter(clean);
+        read.map_or(Side::Unread, |read| Side::Own(Box::new(read.into())))
+    }
+}
+
 /// `with_side_parsed` for a file whose tree is kept in `allocator`.
 pub fn side_parsed_in<'a>(allocator: &'a Allocator, path: &'a str, text: &'a str) -> Option<ParsedFile<'a>> {
     let read = |source_type| Some(parsed_in(allocator, (path, text), false, source_type)).filter(clean);
@@ -54,13 +86,64 @@ pub fn side_parsed_in<'a>(allocator: &'a Allocator, path: &'a str, text: &'a str
     })
 }
 
-/// `with_side_parsed` for a file that is only read as oxc takes its extension, as knip reads it: JSX or types in a
-/// `.js` file do not parse.
-pub fn with_named_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R) -> Option<R> {
+fn named_source_type(path: &str) -> SourceType {
     let has_jsx = [".jsx", ".tsx"]
         .iter()
         .any(|ending| path.to_ascii_lowercase().ends_with(ending));
-    read_as(path, text, source_type_of(path).with_standard(!has_jsx), &mut Some(run))
+    source_type_of(path).with_standard(!has_jsx).with_unambiguous(true)
+}
+
+/// What oxc's module record keeps of a file whose tree the parser gave up on: the text with everything but its import
+/// and export statements blanked, so each keeps its place, and what its `import()` calls hold between the brackets.
+pub struct Recorded {
+    pub statements: String,
+    pub dynamic: Vec<Span>,
+}
+
+/// `None` for a file that has a tree.
+pub fn recorded(parsed: &ParsedFile) -> Option<Recorded> {
+    if !parsed.panicked || !parsed.program.body.is_empty() || !parsed.program.directives.is_empty() {
+        return None;
+    }
+    let allocator = Allocator::default();
+    let record = Parser::new(&allocator, parsed.text, named_source_type(parsed.path))
+        .parse()
+        .module_record;
+    let mut kept: Vec<Span> = record
+        .requested_modules
+        .values()
+        .flatten()
+        .map(|request| request.statement_span)
+        .collect();
+    kept.extend(record.indirect_export_entries.iter().map(|entry| entry.statement_span));
+    kept.sort_unstable_by_key(|span| span.start);
+    kept.dedup();
+    let mut statements = String::with_capacity(parsed.text.len());
+    for span in kept {
+        let blank = (span.start as usize).saturating_sub(statements.len());
+        statements.extend(std::iter::repeat_n(' ', blank));
+        statements.push_str(parsed.slice(span.start, span.end));
+    }
+    Some(Recorded {
+        statements,
+        dynamic: record
+            .dynamic_imports
+            .iter()
+            .map(|import| import.module_request)
+            .collect(),
+    })
+}
+
+/// A file read as knip reads it: as oxc takes its extension, so JSX or types in a `.js` file do not parse, a module only
+/// when it is written as one, and with whatever tree is left of a file with errors. `None` for one too deep to read.
+pub fn with_named_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R) -> Option<R> {
+    with_parsed_as(path, text, named_source_type(path), |parsed| {
+        let is_deep = parsed
+            .errors
+            .first()
+            .is_some_and(|error| error == crate::engine::guard::TOO_DEEP);
+        (!is_deep).then(|| run(parsed))
+    })
 }
 
 fn read_as<R>(
@@ -74,26 +157,16 @@ fn read_as<R>(
     })
 }
 
-/// Whether an unread file is a TypeScript config.
-pub fn is_config(file: &str) -> bool {
-    file.ends_with(".json")
-}
-
-/// Notes that a rule needed a side file it could not read. A TypeScript config among them leaves the linted file
-/// unchecked, since every import of it is then unknown, so a config takes the place of a module noted before.
+/// Notes that a rule needed a side file it could not read.
 pub fn note_unread(file: &std::path::Path) {
     UNREAD.with(|unread| {
-        let mut unread = unread.borrow_mut();
-        let known = unread
-            .as_deref()
-            .is_some_and(|known| is_config(known) || !is_config(&file.to_string_lossy()));
-        if !known {
-            *unread = Some(file.to_string_lossy().into_owned());
-        }
+        unread
+            .borrow_mut()
+            .get_or_insert_with(|| file.to_string_lossy().into_owned());
     });
 }
 
-/// A side file a rule needed and could not read since the last call, if any: a TypeScript config, else the first.
+/// The first side file a rule needed and could not read since the last call, if any.
 pub fn take_unread() -> Option<String> {
     UNREAD.with(|unread| unread.borrow_mut().take())
 }

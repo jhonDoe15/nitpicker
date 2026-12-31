@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { resolveLayoutFor } from '../../layout.mts';
-import { codeFilesUnder } from '../program.mts';
+import { codeFilesUnder } from '../walked-files.mts';
 import { loadPackages } from './packages.mts';
 
 const listed = vi.hoisted((): string[] => []);

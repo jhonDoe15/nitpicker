@@ -178,7 +178,7 @@ fn covers_timeouts(method: Node) -> bool {
 }
 
 pub fn fakes_timers(view: &View) -> bool {
-    view.nodes().filter(|node| node.is("MemberExpression")).any(|node| {
+    view.of_kind("MemberExpression").any(|node| {
         let object = node.node("object");
         match property_name(Some(node)).as_deref() {
             Some("useFakeTimers") => covers_timeouts(node),

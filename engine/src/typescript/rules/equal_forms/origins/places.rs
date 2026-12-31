@@ -81,8 +81,8 @@ pub fn method_functions(callee: Node<'_>) -> Vec<Node<'_>> {
     };
     let methods = callee
         .view
-        .nodes()
-        .filter(|node| node.is("MethodDefinition") && is_named(node.node("key"), &name));
+        .of_kind("MethodDefinition")
+        .filter(|node| is_named(node.node("key"), &name));
     let methods = methods.filter_map(|method| method.node("value"));
     methods
         .chain(field_values(callee, &name))

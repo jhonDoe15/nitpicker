@@ -117,7 +117,7 @@ pub fn check(context: &mut Context) {
         source: context.file.text,
     };
     let mut cache = HashMap::new();
-    for construction in view.nodes().filter(|node| node.is("NewExpression")) {
+    for construction in view.of_kind("NewExpression") {
         let Some(found) = promise_executor(env, construction).filter(|found| found.rejects) else {
             continue;
         };

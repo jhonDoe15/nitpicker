@@ -174,7 +174,7 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut reported: Vec<Node> = Vec::new();
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some(pure) = pure_function_of(scopes, node) else {
             continue;
         };

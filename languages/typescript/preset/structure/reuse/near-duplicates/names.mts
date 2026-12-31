@@ -37,13 +37,10 @@ export function boundNames(root: TypeScript.Node): Set<string> {
   return new Set([...depthFirst(root, syntaxChildren)].flatMap((node) => declaredBy(node, root)));
 }
 
-export function importedNames(
-  sourceFile: TypeScript.SourceFile,
-  moduleOf: (specifier: string) => string,
-): Map<string, string> {
+export function importedNames(sourceFile: TypeScript.SourceFile): Map<string, string> {
   const imported = new Map<string, string>();
   for (const { specifier, local, imported: name } of importEntries(sourceFile)) {
-    imported.set(local, `${moduleOf(specifier)}#${name}`);
+    imported.set(local, `${specifier}#${name}`);
   }
   return imported;
 }

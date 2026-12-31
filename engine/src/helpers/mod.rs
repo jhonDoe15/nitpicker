@@ -11,13 +11,13 @@ mod tokens;
 use crate::near::units::Unit;
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 pub use findings::findings;
 pub use group::{Group, groups};
-pub use languages::sources;
 pub use lookup::{Match, matches};
 pub use reach::{Answer, Modules, Reach};
-pub use row::{Row, rows};
+pub use row::{Row, rows, rows_of_copies};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -71,6 +71,8 @@ pub struct Source {
     pub text: String,
     pub space: String,
     pub origins: HashMap<String, String>,
+    /// The specifier and the exported name of each name the file imports, where the units leave them out.
+    pub imported: HashMap<String, String>,
     pub language: &'static str,
     pub members: HashSet<String>,
     pub imports: BTreeSet<String>,
@@ -81,8 +83,8 @@ pub struct Source {
     pub exported: HashSet<String>,
     pub suffix: Option<String>,
     pub reexports: Vec<Reexport>,
-    pub units: Vec<(Unit, Declared)>,
-    pub others: Vec<Unit>,
+    pub units: Vec<(Arc<Unit>, Declared)>,
+    pub others: Vec<Arc<Unit>>,
 }
 
 #[derive(Debug, Clone)]

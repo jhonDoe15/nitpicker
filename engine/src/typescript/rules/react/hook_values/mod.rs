@@ -86,7 +86,7 @@ fn built_each_render(context: &Context, scopes: &Scopes, dependency: Node) -> Op
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         let hook = call.node("callee").and_then(|callee| hook_name(scopes, callee));
         if !hook.is_some_and(|hook| EFFECT_HOOKS.contains(&hook.as_str())) {
             continue;

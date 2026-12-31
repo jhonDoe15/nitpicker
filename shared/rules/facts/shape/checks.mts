@@ -2,8 +2,12 @@ export { isCount } from '../../../config.mts';
 
 export type Check = (value: unknown) => boolean;
 
+export type Shape = readonly (readonly [string, Check])[];
+
 export type ShapeProblem =
   { readonly field: undefined } | { readonly field: string; readonly check: Check };
+
+const ODD_SEGMENT = /(?:^|\/)\.{0,2}(?:\/|$)/u;
 
 export function isString(value: unknown): value is string {
   return typeof value === 'string';
@@ -31,7 +35,7 @@ export function isProjectPath(value: unknown): boolean {
     !value.includes('\\') &&
     !value.startsWith('/') &&
     !/^[A-Za-z]:/u.test(value) &&
-    value.split('/').every((part) => part !== '' && part !== '.' && part !== '..')
+    !ODD_SEGMENT.test(value)
   );
 }
 
@@ -51,13 +55,15 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function shapeProblem(
-  shape: Readonly<Record<string, Check>>,
-  item: unknown,
-): ShapeProblem | undefined {
+/** The checks of an item's fields, listed once for all items. */
+export function shapeOf(checks: Readonly<Record<string, Check>>): Shape {
+  return Object.entries(checks);
+}
+
+export function shapeProblem(shape: Shape, item: unknown): ShapeProblem | undefined {
   if (!isRecord(item)) {
     return { field: undefined };
   }
-  const found = Object.entries(shape).find(([key, test]) => !test(item[key]));
+  const found = shape.find(([key, test]) => !test(item[key]));
   return found === undefined ? undefined : { field: found[0], check: found[1] };
 }

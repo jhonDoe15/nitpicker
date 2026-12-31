@@ -1,14 +1,8 @@
 import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
-import { strictPresetConfig } from '../../typescript/preset/eslint-config/strict.mts';
-import { defaultResolvedLayout } from '../../typescript/preset/layout.mts';
-import {
-  JAVASCRIPT_ONLY_RULES,
-  JSDOC_RULE_OPTIONS,
-  applyJavascriptDialect,
-  scriptRuleEntries,
-} from './eslint-dialect.mts';
+import { strictPresetConfig } from '../../typescript/preset/eslint-config/test-support/strict-scopes.mts';
+import { JSDOC_RULE_OPTIONS, applyJavascriptDialect } from './eslint-dialect.mts';
 
 type ConfigEntry = Linter.Config;
 
@@ -40,9 +34,9 @@ function selectors(setting: unknown): unknown[] {
     .map((restriction) => fieldOf(restriction, 'selector') ?? restriction);
 }
 
-describe('applyJavascriptDialect', () => {
-  const strict = strictPresetConfig(defaultResolvedLayout, {});
+const strict = await strictPresetConfig();
 
+describe('applyJavascriptDialect', () => {
   it('returns the entries untouched for the TypeScript preset', () => {
     expect(applyJavascriptDialect(strict, {})).toBe(strict);
     expect(applyJavascriptDialect(strict, { preset: 'java' })).toBe(strict);
@@ -217,12 +211,15 @@ describe('applyJavascriptDialect', () => {
 });
 
 describe('the dialect applied to files', () => {
-  const restrictedSyntax = strictPresetConfig(defaultResolvedLayout, {}).flatMap((entry) => {
+  const [parser = {}] = strict;
+  const restrictedSyntax = strict.flatMap((entry) => {
     const setting = entry.rules?.['no-restricted-syntax'];
     return setting === undefined ? [] : [{ ...entry, rules: { 'no-restricted-syntax': setting } }];
   });
   const linter = new Linter({ configType: 'flat' });
-  const config = applyJavascriptDialect(restrictedSyntax, javascript).filter(isLinterConfig);
+  const config = applyJavascriptDialect([parser, ...restrictedSyntax], javascript).filter(
+    isLinterConfig,
+  );
 
   function messages(filename: string, code: string) {
     return linter
@@ -258,13 +255,5 @@ describe('the dialect applied to files', () => {
       "Do not declare an `enum`. Use a union of string literals: `type Mode = 'read' | 'write'`.",
     ]);
     expect(plainJavascript).toEqual([]);
-  });
-});
-
-describe('scriptRuleEntries', () => {
-  it('turns on the rules typescript-eslint enables for TypeScript files only', () => {
-    expect(scriptRuleEntries(['src/**/*.js'])).toEqual([
-      { files: ['src/**/*.js'], rules: JAVASCRIPT_ONLY_RULES },
-    ]);
   });
 });

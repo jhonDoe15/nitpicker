@@ -200,9 +200,10 @@ export function analyzeRuntimeBoundaries(
   }: { readonly layout?: Layout; readonly displayRoot?: string } = {},
 ): BoundaryAnalysis {
   validateConfiguration(configuration);
-  const sources = existsSync(root)
-    ? sourceFiles(root, configuration.exclude, { layout, displayRoot })
-    : [];
+  const sources =
+    configuration.roles.length > 0 && existsSync(root)
+      ? sourceFiles(root, configuration.exclude, { layout, displayRoot })
+      : [];
   const modules: { readonly source: string; readonly roles: string[] }[] = [];
   const findings: BoundaryFinding[] = [];
   for (const source of sources) {

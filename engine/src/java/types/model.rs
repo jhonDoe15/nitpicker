@@ -337,6 +337,9 @@ pub struct ClassInfo {
     pub type_parameters: Vec<(String, Type)>,
     /// The first bound of each type parameter with its type arguments, when a class file gives it.
     pub written_bounds: Vec<Type>,
+    /// For a source class: the class that bounds each type parameter, `Object` when nothing else does; `None` for a
+    /// bound with type arguments, several bounds or another variable.
+    pub source_bounds: Vec<Option<String>>,
     pub fields: Vec<Field>,
     pub methods: Vec<Method>,
     pub is_interface: bool,

@@ -1,0 +1,7 @@
+const _  = _ ("" );
+_ ._  = _ ;
+class _  {  static { this._ ; } _ (_ ) { return _  in _ ; } }
+for (const [_ , , _ ] of new _ ()) { `${_ }`  + 0 ; }
+({ get _ () { return 0 ; }, async *_ () { yield* _ ; }, [_ ]: 0 , "" : 0  });
+let { _  = 0 , ..._  } = await import("" );
+[_ ._ , _ [0 ]] = 0 ; 0  = _ ; (0  = _ );

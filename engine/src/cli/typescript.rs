@@ -4,6 +4,7 @@ mod lint;
 use super::args::{self, Args};
 use crate::engine::report::{self, Reason};
 use crate::typescript;
+use crate::typescript::structure::project::links::Links;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -76,6 +77,11 @@ impl ListedProject {
         names.dedup();
         ListedProject { out, project, names }
     }
+
+    /// Where the files are.
+    pub fn paths(&self) -> Vec<PathBuf> {
+        self.names.iter().map(|name| self.project.join(name)).collect()
+    }
 }
 
 /// How a file is reported: relative to the project, with forward slashes.
@@ -86,8 +92,8 @@ pub fn shown(file: &Path, project: &Path) -> String {
         .replace('\\', "/")
 }
 
-/// `typescript-reuse --files <list> [--out <file>]`: the header line, then one JSON line per file with its
-/// definitions, imports and exports, or with `handBack` when the engine cannot read it.
+/// `typescript-reuse --files <list> [--out <file>]`: the header line, then one JSON line per file with its definitions,
+/// imports, exports and near-duplicate units, or with `handBack` when the engine cannot read it.
 pub fn reuse(rest: &[String]) {
     let started = Instant::now();
     let (files, out) = listed_files("typescript-reuse", rest);
@@ -97,6 +103,42 @@ pub fn reuse(rest: &[String]) {
         .unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
     drop(sink);
     eprintln!("{} files; {:.0} ms", files.len(), started.elapsed().as_secs_f64() * 1e3);
+}
+
+/// The arguments of a command that reads production modules: `--project <folder> --in <file> --out <file>`. Each line of
+/// the input is a file, its path in the project as a JSON string.
+pub struct ProjectModules {
+    pub links: Links,
+    pub files: Vec<String>,
+    pub out: String,
+}
+
+impl ProjectModules {
+    pub fn read(command: &'static str, rest: &[String]) -> ProjectModules {
+        let mut arguments = Args::new(command, rest);
+        let (mut project, mut input, mut out) = (None, None, None);
+        while let Some(argument) = arguments.next() {
+            match argument.as_str() {
+                "--project" => project = Some(arguments.value("--project")),
+                "--in" => input = Some(arguments.value("--in")),
+                "--out" => out = Some(arguments.value("--out")),
+                other => arguments.unknown(other),
+            }
+        }
+        let project = arguments.required(project, "--project");
+        let root = std::path::absolute(&project).unwrap_or_else(|_| PathBuf::from(&project));
+        ProjectModules {
+            links: Links::of(&root)
+                .unwrap_or_else(|problem| args::fail(&format!("{command}: cannot read {project}: {problem}"))),
+            files: args::read(&arguments.required(input, "--in"))
+                .lines()
+                .map(|line| {
+                    serde_json::from_str(line).unwrap_or_else(|problem| args::fail(&format!("{command}: {problem}")))
+                })
+                .collect(),
+            out: arguments.required(out, "--out"),
+        }
+    }
 }
 
 /// `typescript-imports --files <list> [--out <file>]`: the header line, then one JSON line per file with every module

@@ -14,9 +14,13 @@ export type EngineHost = {
 const ENGINE_OVERRIDE = 'NITPICKER_ENGINE';
 const ENGINE_OFF = 'off';
 
+/** The command that builds the engine in a checkout, without the slow optimizations of a release. */
+export const ENGINE_BUILD = 'npm run build:engine';
+
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
-function currentHost(): EngineHost {
+/** This system and this copy of nitpicker, where the engine is looked up. */
+export function currentHost(): EngineHost {
   return { platform: process.platform, arch: process.arch, root: PACKAGE_ROOT, exists: existsSync };
 }
 

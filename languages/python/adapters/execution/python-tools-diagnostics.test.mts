@@ -1,7 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DUPLICATES_REPORT, jscpdVersion } from '../../../../core/tooling/jscpd/run-jscpd.mts';
+import { DUPLICATES_REPORT } from '../../../../core/tooling/jscpd/run-jscpd.mts';
+import { JSCPD_VERSION } from '../../../../core/tooling/jscpd/token-copies/token-copies.mts';
 import { execute, failure, probeVersion, probe } from './processes/python-process.mts';
 import type {
   ProcessContext,
@@ -227,7 +228,7 @@ describe('tool versions', () => {
   it('lists the versions of the tools in use', () => {
     const root = project({ 'conftest.py': '' });
 
-    const jscpd = `jscpd@${jscpdVersion()}`;
+    const jscpd = `jscpd@${JSCPD_VERSION}`;
 
     expect(toolVersions(contextFor(root).context)).toBe(
       `ruff@0.9.9;mypy@1.13.0;coverage@7.6.1;pytest@8.3.1;${jscpd}`,
@@ -246,7 +247,7 @@ describe('tool versions', () => {
     );
   });
   it('names the Django and nose2 versions, and whether pytest-django can run the mutants', () => {
-    const jscpd = `jscpd@${jscpdVersion()}`;
+    const jscpd = `jscpd@${JSCPD_VERSION}`;
     const django = (files: Readonly<Record<string, string>> = {}) =>
       contextFor(project({ 'manage.py': '', ...files }), { testRunner: 'django' }).context;
 
@@ -265,7 +266,7 @@ describe('tool versions', () => {
     const root = project({ '.importlinter': '[importlinter]\n', 'conftest.py': '' });
 
     expect(toolVersions(contextFor(root).context)).toBe(
-      `ruff@0.9.9;mypy@1.13.0;coverage@7.6.1;pytest@8.3.1;jscpd@${jscpdVersion()};import-linter@2.5`,
+      `ruff@0.9.9;mypy@1.13.0;coverage@7.6.1;pytest@8.3.1;jscpd@${JSCPD_VERSION};import-linter@2.5`,
     );
     expect(toolVersions(contextFor(root, { importLinter: false }).context)).not.toContain(
       'import-linter',
@@ -286,7 +287,7 @@ describe('tool versions', () => {
     const root = project({ 'no-pytest.txt': '', 'no-mutmut.txt': '' }, { tools: ['python'] });
     setEnvironment('PATH', temporaryRoot());
 
-    const jscpd = `jscpd@${jscpdVersion()}`;
+    const jscpd = `jscpd@${JSCPD_VERSION}`;
 
     expect(toolVersions(contextFor(root, { testRunner: 'pytest' }).context)).toBe(
       `ruff@missing;types@missing;coverage@missing;pytest@missing;${jscpd}`,

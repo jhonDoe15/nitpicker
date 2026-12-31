@@ -28,7 +28,8 @@ pub struct Halves {
 impl Halves {
     pub fn of(source: &str) -> Halves {
         let mut used = [false; WINDOWS as usize];
-        for code in source
+        let written = if source.is_ascii() { "" } else { source };
+        for code in written
             .chars()
             .map(u32::from)
             .filter(|code| *code >= PRIVATE_AREA)
@@ -150,7 +151,8 @@ fn window_of(code: u32) -> Option<u32> {
 /// The code points the escapes of the text name: `\uXXXX`, `\u{X}`, `&#xX;` and `&#N;`, wherever they appear.
 fn escaped_codes(text: &str) -> impl Iterator<Item = u32> + '_ {
     let bytes = text.as_bytes();
-    (0..bytes.len().saturating_sub(2)).filter_map(move |at| {
+    let last = bytes.len().saturating_sub(2);
+    memchr::memchr2_iter(b'\\', b'&', &bytes[..last]).filter_map(move |at| {
         let (digits, radix) = match (bytes[at], bytes[at + 1], bytes[at + 2]) {
             (b'\\', b'u', b'{') => (&bytes[at + 3..], 16),
             (b'\\', b'u', _) => (&bytes[at + 2..bytes.len().min(at + 6)], 16),

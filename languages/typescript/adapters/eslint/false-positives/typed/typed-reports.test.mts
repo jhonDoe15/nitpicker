@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
+import type { EngineFinding } from '../../../../../../shared/engine/engine-rows.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
-import { messageAt } from '../test-support/reports.mts';
-import { withoutTypedFalsePositives } from './typed-reports.mts';
+import { messageAt, type ReportedMessage } from '../test-support/reports.mts';
+import { withoutTypedFalsePositives, withTypedAnswers } from './typed-reports.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'typed-reports-'));
 writeFileSync(
@@ -26,6 +27,7 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+const TITLE = 'Title must be a string';
 const LOADERS = `type Loader = () => Promise<string>;
 declare function onEach(items: readonly number[], run: (item: number) => void): void;
 declare const mocked: { mockImplementation(run: () => Promise<{ id: number }>): void };
@@ -78,6 +80,18 @@ function results(
   ];
 }
 
+function engineRow(reported: ReportedMessage): EngineFinding {
+  const { ruleId, line, column, endLine, endColumn } = reported;
+  return {
+    file: 'loaders.ts',
+    rule: ruleId,
+    line,
+    column,
+    end: { line: endLine, column: endColumn },
+    message: reported.message,
+  };
+}
+
 function keptLines(value: unknown): number[] {
   const files: unknown[] = Array.isArray(value) ? value : [];
   const messages: unknown = fieldOf(files[0], 'messages');
@@ -113,14 +127,37 @@ describe.skipIf(engine === undefined)('type-aware report filters', () => {
 
   it('drops "Title must be a string" only for titles of a string type', () => {
     const needles = ['sku,', 'c.name', 'someObject,', '42'];
-    const value = results(
-      'titles.ts',
-      TITLES,
-      'jest/valid-title',
-      needles,
-      'Title must be a string',
-    );
+    const value = results('titles.ts', TITLES, 'jest/valid-title', needles, TITLE);
     const kept = withoutTypedFalsePositives(value, { projectRoot: root, environment: process.env });
     expect(keptLines(kept)).toStrictEqual([7, 8]);
+  });
+
+  it('takes the answers about the first reports instead of asking again', async () => {
+    const known = results('loaders.ts', LOADERS, '@typescript-eslint/require-await', [
+      "async () => 'fixed'",
+      'async (item)',
+    ]);
+    const named = results('titles.ts', TITLES, 'jest/valid-title', ['sku,', '42'], TITLE);
+    const project = { projectRoot: root, environment: process.env };
+    const { linted, known: answers } = await withTypedAnswers(project, (onFirstReports) => {
+      onFirstReports({
+        rows: new Map([['loaders.ts', known.flatMap(({ messages }) => messages.map(engineRow))]]),
+        results: named.map(({ messages }) => ({
+          filePath: 'titles.ts',
+          messages: messages.map((message) => ({ ...message, severity: 2 })),
+        })),
+      });
+      return Promise.resolve([...known, ...named]);
+    });
+    const kept = withoutTypedFalsePositives(linted, {
+      ...project,
+      known: answers,
+      check: () => {
+        throw new Error('asked again');
+      },
+    });
+
+    expect(keptLines(kept)).toStrictEqual([12]);
+    expect(keptLines(Array.isArray(kept) ? kept.slice(1) : [])).toStrictEqual([8]);
   });
 });

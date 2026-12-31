@@ -1,7 +1,7 @@
 import { type Dirent, readdirSync } from 'node:fs';
 import { textOf } from '../../values/readers.mts';
 import type { TreeListing, TreeSources } from '../project-files-types.mts';
-import { folderMarks, nameOfMark } from './entry-digests.mts';
+import { folderMarks, isRunFile, nameOfMark } from './entry-digests.mts';
 
 const ROOT_DIRECTORY = '.';
 const GIT_ENTRY = '.git';
@@ -33,10 +33,6 @@ function isSameKind(listed: RootKind, present: RootKind | undefined): boolean {
   return present === listed || (listed === 'link' && present === 'file');
 }
 
-function isIgnoredFolder(top: string, name: string, ignored: TreeSources['ignored']): boolean {
-  return ignored?.(top, [name])?.includes(name) === true;
-}
-
 type ListedRoot = {
   readonly tree: TreeListing;
   readonly folders: readonly string[];
@@ -52,11 +48,15 @@ function hasSameFolders(
   return folderMarks(top).every((mark) => before.has(mark) || !listed.has(nameOfMark(mark)));
 }
 
-export function rootAddsOnlyIgnored(
+/**
+ * The links a folder gained at its top since it was listed, when everything else it gained is ignored; `undefined`
+ * when anything else about the top changed.
+ */
+export function linksAddedAtRoot(
   top: string,
   { tree, folders, rootFolders }: ListedRoot,
-  ignored: TreeSources['ignored'],
-): boolean {
+  ignoredEntries: TreeSources['ignoredEntries'],
+): string[] | undefined {
   const entries = readdirSync(top, { withFileTypes: true });
   const present = new Map(entries.map((entry) => [entry.name, kindOf(entry)]));
   const listed = listedKinds(tree, folders);
@@ -65,8 +65,12 @@ export function rootAddsOnlyIgnored(
     [...listed].some(([name, kind]) => !isSameKind(kind, present.get(name))) ||
     !hasSameFolders(top, listed, rootFolders)
   ) {
-    return false;
+    return undefined;
   }
-  const added = [...present.keys()].filter((name) => name !== GIT_ENTRY && !listed.has(name));
-  return added.every((name) => isIgnoredFolder(top, name, ignored));
+  const added = [...present.keys()].filter(
+    (name) => name !== GIT_ENTRY && !listed.has(name) && !isRunFile(name),
+  );
+  const ignored = new Set(added.length === 0 ? [] : ignoredEntries?.(top, added));
+  const kept = added.filter((name) => !ignored.has(name));
+  return kept.every((name) => present.get(name) === 'link') ? kept : undefined;
 }

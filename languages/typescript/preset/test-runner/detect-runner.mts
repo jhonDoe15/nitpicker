@@ -42,6 +42,13 @@ export function runnerDetection(
   ]);
 }
 
+/** The runner the test script names, when it names only one: later evidence then never changes the detection. */
+export function scriptedRunner(projectRoot: string): string | undefined {
+  const scripts = manifestScripts(manifestFields(projectRoot));
+  const named = new Set(scriptEvidence(scripts, [TEST_SCRIPT]).map(({ runner }) => runner));
+  return named.size === 1 ? [...named][0] : undefined;
+}
+
 export function detectTestRunner(projectRoot: string, layout?: DetectionLayout): RunnerEvidence {
   const detection = runnerDetection(projectRoot, layout);
   if (detection.candidates !== undefined) {

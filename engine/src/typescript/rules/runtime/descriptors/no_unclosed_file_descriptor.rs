@@ -88,8 +88,7 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let bindings = descriptor_bindings(view.program());
     let found: Vec<(u32, u32, String)> = view
-        .nodes()
-        .filter(|node| node.is("CallExpression"))
+        .of_kind("CallExpression")
         .filter_map(|call| message_of(call, &bindings, scopes).map(|message| (call.start(), call.end(), message)))
         .collect();
     for (start, end, message) in found {

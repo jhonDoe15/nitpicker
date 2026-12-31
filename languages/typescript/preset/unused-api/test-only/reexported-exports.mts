@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { codeFilesUnder, walkRules } from '../program.mts';
+import { codeFilesUnder, walkRules } from '../walked-files.mts';
 import { publicEntryGlobs, publicEntryGlobsUnder } from '../workspace/entries.mts';
 import type { PackagesInfo, ProgramLayout } from '../workspace/workspace-types.mts';
 import { entriesOf, keyOf } from './knip-report.mts';
@@ -59,11 +59,15 @@ type Graph = ReturnType<typeof reexportGraph>;
 type Project = ReturnType<typeof projectOf>;
 
 function filesMatching(files: readonly string[], globs: readonly string[]): string[] {
-  const matchers = globs
-    .filter((glob) => !glob.startsWith('!'))
+  const kept = globs.filter((glob) => !glob.startsWith('!'));
+  const named = new Set(kept.filter((glob) => literalPrefix(glob) === glob));
+  const matchers = kept
+    .filter((glob) => !named.has(glob))
     .map((glob) => ({ prefix: literalPrefix(glob), matcher: globMatcher(glob) }));
-  return files.filter((file) =>
-    matchers.some(({ prefix, matcher }) => file.startsWith(prefix) && matcher.test(file)),
+  return files.filter(
+    (file) =>
+      named.has(file) ||
+      matchers.some(({ prefix, matcher }) => file.startsWith(prefix) && matcher.test(file)),
   );
 }
 

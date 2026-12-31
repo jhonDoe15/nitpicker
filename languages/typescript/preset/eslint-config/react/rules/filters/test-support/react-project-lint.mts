@@ -4,9 +4,9 @@ import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import parser from '@typescript-eslint/parser';
-import { resolveLayout } from '../../../../../layout.mts';
-import { reactScopeConfigFor } from '../../../react-scope.mts';
-import type { ReactScope } from '../../../../typed/config-types.mts';
+import { fieldOf } from '../../../../../../../../shared/values/readers.mts';
+import { jsonFile } from '../../../../../../../../shared/values/json/json-file.mts';
+import { reactPolicy } from '../../../test-support/react-policy.mts';
 import { lintTextOnEngine } from '../../../../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const nodeModules = path.resolve(import.meta.dirname, '../../../../../../../../node_modules');
@@ -43,15 +43,16 @@ export function removeReactProject(root: string): void {
 
 export async function reactProjectReports(
   root: string,
-  react: ReactScope = {},
+  react: object = {},
 ): Promise<(code: string) => Promise<ProjectReport[]>> {
   const parserOptions = { projectService: true, tsconfigRootDir: root };
+  const dependencies = fieldOf(jsonFile(path.join(root, 'package.json')), 'dependencies');
   const eslint = new ESLint({
     cwd: root,
     overrideConfigFile: true,
     overrideConfig: [
       { files: ['**/*.tsx'], languageOptions: { parser, parserOptions } },
-      ...(await reactScopeConfigFor(resolveLayout(), react, root)),
+      ...(await reactPolicy({ manifest: { dependencies }, policy: { react } })),
     ],
   });
   return async (code) => {
@@ -62,7 +63,7 @@ export async function reactProjectReports(
   };
 }
 
-export async function reactProjectLint(root: string, react: ReactScope = {}): Promise<ProjectLint> {
+export async function reactProjectLint(root: string, react: object = {}): Promise<ProjectLint> {
   const reports = await reactProjectReports(root, react);
   return async (code) => (await reports(code)).map(({ rule }) => rule);
 }

@@ -1,5 +1,4 @@
 import type TypeScript from 'typescript';
-import { analyzeEntryPoints } from '../../../preset/entry-points/analyze.mts';
 import { unusedApiFindings } from '../../../preset/unused-api/findings.mts';
 import { collectTargets } from '../../../preset/unused-api/syntax/declarations.mts';
 import type { ProjectFix } from './project-types.mts';
@@ -36,5 +35,5 @@ export type UnusedRegistry = ReturnType<typeof collectTargets>;
 
 type PlanResult = { readonly fixes: ProjectFix[]; readonly notes: string[] };
 
-export { analyzeEntryPoints, collectTargets, unusedApiFindings };
+export { collectTargets, unusedApiFindings };
 export type { PlanResult };

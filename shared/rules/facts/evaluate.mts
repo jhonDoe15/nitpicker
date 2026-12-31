@@ -30,12 +30,14 @@ import { exportedNameCollisionFindings } from '../reuse/name-collisions.mts';
 import { uniqueFindings } from '../reuse/reuse-finding.mts';
 import { siblingCopyEditFindings } from '../reuse/sibling-copy-edits.mts';
 import { nearDuplicateFindings } from '../near-duplicates/near-duplicates.mts';
+import type { ReportLine } from '../near-duplicates/report/engine-report.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
-import { decidedConditionFindings } from '../decided/decided-conditions.mts';
-import { resultSlipFindings } from '../slips/slip-findings.mts';
-import { integerSlipFindings } from '../decided/slips/integer-slips.mts';
-import { duplicateBranchFindings } from '../branches/duplicate-branches.mts';
-import { shorterConditionFindings } from '../shorter/shorter-conditions.mts';
+import {
+  CONDITION_RULES,
+  conditionAnswer,
+  type ConditionAnswer,
+} from '../conditions/condition-rows.mts';
+import { CONDITION_REPORTS } from '../conditions/findings/condition-reports.mts';
 import { testOnlyFactFindings } from '../test-only/test-only-uses.mts';
 import { baselineFromFacts, baselinePathsOf } from './baseline.mts';
 import {
@@ -47,10 +49,8 @@ import { wholeRule } from '../crashes/rule-crashes.mts';
 import { reuseModules, withImportRoles } from './graph/reuse-modules.mts';
 import { validateFacts } from './schema.mts';
 import { DESIGN_EVALUATORS } from '../design/design-findings.mts';
-import { FAMILY_EVALUATORS } from '../families/family-findings.mts';
-import { decidedAhead } from '../../logic/sync/ahead/decided-ahead.mts';
 import type { ReuseModule } from './typed/reuse-module-types.mts';
-import type { DecidedUnit, RuleContext } from '../decided/typed/decided-types.mts';
+import type { DecidedUnit } from '../conditions/typed/decided-types.mts';
 import type { BaselineSource, Facts, FactUnit } from './typed/fact-types.mts';
 import type {
   EvaluatorInput,
@@ -74,6 +74,10 @@ function fixForOf(value: unknown): ((importer: string) => string | undefined) | 
   return isFixFor(value) ? value : undefined;
 }
 
+function isReported(value: unknown): value is readonly ReportLine[] {
+  return Array.isArray(value);
+}
+
 function unitsOf({ nearDuplicateUnits }: Facts): readonly FactUnit[] {
   return [nearDuplicateUnits].flat().filter((unit) => unit !== undefined);
 }
@@ -85,14 +89,12 @@ function namedUnits(facts: Facts): DecidedUnit[] {
   }));
 }
 
-function solverFindings(
-  findings: (units: readonly DecidedUnit[], context: RuleContext) => Finding[],
-  { facts, context }: EvaluatorInput,
-): Finding[] {
-  const units = namedUnits(facts);
-  return decidedAhead(() => findings(units, context));
-}
-
+const CONDITION_EVALUATORS: Readonly<Record<string, FactEvaluator>> = Object.fromEntries(
+  Object.entries(CONDITION_REPORTS).map(([rule, report]) => [
+    rule,
+    ({ conditions, context }) => report(conditions(), context.analyzerName),
+  ]),
+);
 const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
   'duplicate-definition': ({ modules, context, options }) =>
     duplicateDefinitionFindings(
@@ -112,14 +114,12 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
     }),
   'near-duplicate': ({ facts, context, options }) =>
     nearDuplicateFindings(unitsOf(facts), context, {
-      withoutEngine: options.withoutEngine === 'notice' ? 'notice' : 'javascript',
       exactCopies: options.exactCopies === 'reported' ? 'reported' : 'left-to-duplicate-clone',
+      reported: isReported(options.reportedNearDuplicates)
+        ? options.reportedNearDuplicates
+        : undefined,
     }),
-  'decided-condition': (input) => solverFindings(decidedConditionFindings, input),
-  'duplicate-branch': ({ facts, context }) => duplicateBranchFindings(unitsOf(facts), context),
-  'result-slip': ({ facts, context }) => resultSlipFindings(namedUnits(facts), context),
-  'integer-slip': (input) => solverFindings(integerSlipFindings, input),
-  'shorter-condition': (input) => solverFindings(shorterConditionFindings, input),
+  ...CONDITION_EVALUATORS,
   'public-alternative-bypass': ({ facts, context }) =>
     publicAlternativeFindings(publicAlternativeBypasses(moduleGraph(facts)), context),
   'test-only-export': ({ facts, context }) => testOnlyFactFindings(facts, context),
@@ -136,7 +136,6 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
     ),
   ...FEATURE_EVALUATORS,
   ...DESIGN_EVALUATORS,
-  ...FAMILY_EVALUATORS,
 };
 
 function missingList(facts: Facts, rules: readonly string[], language: string): string | undefined {
@@ -236,11 +235,24 @@ function preparedFacts(facts: unknown, givenOptions: unknown): PreparedFacts {
   };
 }
 
-function evaluated({ rules, facts, context, options }: PreparedFacts): Finding[] {
+function conditionsOnce({ rules, facts, context }: PreparedFacts): () => ConditionAnswer {
+  let answer: ConditionAnswer | undefined;
+  return () => {
+    answer ??= conditionAnswer(namedUnits(facts), {
+      rules: CONDITION_RULES.filter((rule) => rules.includes(rule)),
+      isExcepted: context.isExcepted,
+    });
+    return answer;
+  };
+}
+
+function evaluated(prepared: PreparedFacts): Finding[] {
+  const { rules, facts, context, options } = prepared;
   const modules = reuseModules(facts);
+  const conditions = conditionsOnce(prepared);
   return rules.flatMap((rule) => {
     const evaluator = required(EVALUATORS[rule], `evaluator of the fact rule ${rule}`);
-    const input: EvaluatorInput = { facts, modules, context, options };
+    const input: EvaluatorInput = { facts, modules, conditions, context, options };
     if (!present(FACT_RULE_LISTS[rule]).includes(NEAR_DUPLICATE_UNITS)) {
       return evaluator(input);
     }

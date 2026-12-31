@@ -1,66 +1,67 @@
 //! The directory walk of `gather-initial-sources`, one directory at a time.
-use crate::typescript::js_regex::JsRegex;
+use crate::typescript::import_graph::config::patterns::Pattern;
 use std::collections::HashSet;
+use std::fs::DirEntry;
 use std::io::ErrorKind;
 use std::path::Path;
 
 pub struct Filters<'a> {
-    pub skip: Vec<JsRegex>,
-    pub include_only: Option<JsRegex>,
+    /// The patterns of entries not to walk into or keep.
+    pub skip: Vec<&'a Pattern>,
+    /// The pattern that the files to keep match.
+    pub include_only: Option<&'a Pattern>,
     pub extensions: HashSet<&'a str>,
 }
 
 const COMPOUND_EXTENSIONS: [&str; 4] = [".d.ts", ".d.cts", ".d.mts", ".coffee.md"];
 
-/// Walks `directory`, whose entries' paths are `prefix` followed by their names, and appends the files it keeps.
-pub fn directory(directory: &Path, prefix: &str, filters: &Filters, files: &mut Vec<String>) -> Result<(), String> {
-    let entries = std::fs::read_dir(directory).map_err(|error| format!("{}: {error}", directory.display()))?;
-    for entry in entries {
-        let entry = entry.map_err(|error| format!("{}: {error}", directory.display()))?;
-        let name = entry.file_name();
-        let name = name
-            .to_str()
-            .ok_or_else(|| format!("{}: a name that is not UTF-8", directory.display()))?;
-        let label = format!("{prefix}{name}");
-        let units: Vec<u16> = label.encode_utf16().collect();
-        if any_match(&filters.skip, &units)? {
-            continue;
-        }
-        let path = directory.join(name);
-        let metadata = match std::fs::metadata(&path) {
-            Ok(metadata) => metadata,
-            Err(error) if error.kind() == ErrorKind::NotFound => continue,
-            Err(error) => return Err(format!("{}: {error}", path.display())),
-        };
-        if metadata.is_dir() {
-            self::directory(&path, &format!("{label}/"), filters, files)?;
-        } else if filters.extensions.contains(extension(&label)) && included(filters, &units)? {
-            files.push(label);
-        }
-    }
-    Ok(())
-}
-
-fn tested(regex: &JsRegex, units: &[u16]) -> Result<bool, String> {
-    regex
-        .test(units)
-        .ok_or_else(|| format!("matching {} ran too long", String::from_utf16_lossy(units)))
-}
-
-fn any_match(patterns: &[JsRegex], units: &[u16]) -> Result<bool, String> {
-    for regex in patterns {
-        if tested(regex, units)? {
+fn is_skipped(filters: &Filters, label: &str) -> Result<bool, String> {
+    for pattern in &filters.skip {
+        if pattern.test(label)? {
             return Ok(true);
         }
     }
     Ok(false)
 }
 
-fn included(filters: &Filters, units: &[u16]) -> Result<bool, String> {
-    filters
-        .include_only
-        .as_ref()
-        .map_or(Ok(true), |regex| tested(regex, units))
+/// Whether the entry is a folder, a link followed; `None` for a link that leads nowhere.
+fn is_folder(entry: &DirEntry) -> Result<Option<bool>, String> {
+    let problem = |error: std::io::Error| format!("{}: {error}", entry.path().display());
+    let kind = entry.file_type().map_err(problem)?;
+    if !kind.is_symlink() {
+        return Ok(Some(kind.is_dir()));
+    }
+    match std::fs::metadata(entry.path()) {
+        Ok(target) => Ok(Some(target.is_dir())),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(problem(error)),
+    }
+}
+
+/// Walks `directory`, whose entries' paths are `prefix` followed by their names, and appends the files it keeps.
+pub fn directory(directory: &Path, prefix: &str, filters: &Filters, files: &mut Vec<String>) -> Result<(), String> {
+    let problem = |error: std::io::Error| format!("{}: {error}", directory.display());
+    for entry in std::fs::read_dir(directory).map_err(problem)? {
+        let entry = entry.map_err(problem)?;
+        let name = entry.file_name();
+        let name = name
+            .to_str()
+            .ok_or_else(|| format!("{}: a name that is not UTF-8", directory.display()))?;
+        let label = format!("{prefix}{name}");
+        if is_skipped(filters, &label)? {
+            continue;
+        }
+        match is_folder(&entry)? {
+            Some(true) => self::directory(&entry.path(), &format!("{label}/"), filters, files)?,
+            Some(false) if filters.extensions.contains(extension(&label)) => {
+                if filters.include_only.map_or(Ok(true), |only| only.test(&label))? {
+                    files.push(label);
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// dependency-cruiser's `getExtension`: the declaration and literate CoffeeScript endings, else Node's `extname`.
@@ -72,7 +73,7 @@ pub fn extension(path: &str) -> &str {
 }
 
 /// `path.posix.extname`, step for step.
-fn node_extname(path: &str) -> &str {
+pub fn node_extname(path: &str) -> &str {
     let bytes = path.as_bytes();
     let (mut start_dot, mut start_part, mut end) = (None, 0, None);
     let mut matched_slash = true;

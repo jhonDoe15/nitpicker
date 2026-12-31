@@ -13,7 +13,7 @@ export function newMemberFindings(
   { projectRoot, files, baselineRoot, baseFiles }: RepositoryContext,
   binary: string | undefined = findEngine(engineEnvironment()),
 ): Finding[] {
-  if (binary === undefined || baselineRoot === undefined || baseFiles === undefined) {
+  if (baselineRoot === undefined || baseFiles === undefined) {
     return [];
   }
   const [head, base] = [files, baseFiles].map((each) => each.filter((file) => SOURCE.test(file)));
@@ -24,6 +24,7 @@ export function newMemberFindings(
     tool,
     binary,
     rules: FORWARDED,
+    unchecked: 'The search for new members that fall into a silent default',
     classification: 'descriptive',
     commandArguments: (list) => [
       'new-members',

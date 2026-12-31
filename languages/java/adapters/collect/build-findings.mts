@@ -28,6 +28,7 @@ import { javaEngineFailures, javaRunNotes } from '../../builds/paths/outside-roo
 import { engineSettingOf } from '../../../../shared/engine/setting/engine-setting.mts';
 import { withEngineNoticesSync } from '../../../../shared/engine/notices/notice-scope.mts';
 import { withFrozenProjectListing } from '../../../../shared/project-files/project-files.mts';
+import { withFrozenReads } from '../../../../shared/values/caching/frozen-reads.mts';
 import { testsFailuresOrStopped } from './gradle-run/gradle-preset.mts';
 import { reportsAfterGradleExited } from './gradle-run/gradle-report.mts';
 
@@ -54,8 +55,10 @@ function gradleFindings(
     failedTools: record.current(),
     testsFailures,
   };
-  return withFrozenProjectListing(projectRoot, () =>
-    reportsAfterGradleExited(projectRoot, options, finished),
+  return withFrozenReads(() =>
+    withFrozenProjectListing(projectRoot, () =>
+      reportsAfterGradleExited(projectRoot, options, finished),
+    ),
   );
 }
 
@@ -91,8 +94,10 @@ function mavenFindings(
     },
   });
   try {
-    return withFrozenProjectListing(projectRoot, () =>
-      reportsAfterMavenExited(projectRoot, options, { run, steps }),
+    return withFrozenReads(() =>
+      withFrozenProjectListing(projectRoot, () =>
+        reportsAfterMavenExited(projectRoot, options, { run, steps }),
+      ),
     );
   } finally {
     run.awaitBuildIndex();

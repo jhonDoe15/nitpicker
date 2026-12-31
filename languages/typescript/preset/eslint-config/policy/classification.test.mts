@@ -6,12 +6,11 @@ import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/
 import { compareFindings } from '../../../../../core/diff/comparison/compare.mts';
 import { normalizeEslintResults } from '../../../adapters/eslint/normalize.mts';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
-import { defaultResolvedLayout } from '../../layout.mts';
 import { isTypescriptStrictRule, mustMeetOnEditedLines } from '../../strict-rules.mts';
 import { UNUSED_PARAMETER_ADVICE } from './unused-parameters.mts';
-import { productionLayoutConfigFor, productionPolicyConfigFor } from './production-policy.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
 
-const layout = defaultResolvedLayout;
+const policy = await policyPart(['production-policy', 'layout']);
 
 const BRANCH_STRICT_RULES = [
   '@typescript-eslint/explicit-module-boundary-types',
@@ -80,8 +79,7 @@ function findingsFor(relativePath: string, code: string) {
   const absolutePath = path.join(root, relativePath);
   mkdirSync(path.dirname(absolutePath), { recursive: true });
   writeFileSync(absolutePath, code);
-  const config = [...productionPolicyConfigFor(layout), ...productionLayoutConfigFor(layout)];
-  const messages = lintFixture({ config, filename: relativePath, code });
+  const messages = lintFixture({ config: policy, filename: relativePath, code });
   return normalizeEslintResults({
     value: [{ filePath: absolutePath, messages }],
     projectRoot: root,
@@ -98,10 +96,9 @@ function touchedLineOne(relativePath: string) {
 }
 
 describe('production rule classification', () => {
-  it.each([false, true])('marks every production policy rule strict (react: %s)', (react) => {
-    const ruleIds = ruleIdsOf(
-      productionPolicyConfigFor(layout, { react: react ? true : undefined }),
-    );
+  it.each([false, true])('marks every production policy rule strict (react: %s)', async (react) => {
+    const manifest = { dependencies: react ? { react: '19.0.0' } : {} };
+    const ruleIds = ruleIdsOf(await policyPart(['production-policy'], { manifest }));
 
     expect(ruleIds.filter((rule) => rule === 'curly')).toEqual(['curly']);
     expect(ruleIds.filter((rule) => !isTypescriptStrictRule(rule, PARAMETER_FINDING))).toEqual([]);
@@ -111,8 +108,8 @@ describe('production rule classification', () => {
     expect(BRANCH_STRICT_RULES.filter((rule) => !isTypescriptStrictRule(rule))).toEqual([]);
   });
 
-  it('keeps the layout rules out of the strict set', () => {
-    const ruleIds = ruleIdsOf(productionLayoutConfigFor(layout));
+  it('keeps the layout rules out of the strict set', async () => {
+    const ruleIds = ruleIdsOf(await policyPart(['layout']));
 
     expect(ruleIds).toEqual(['nitpicker/no-generic-name', 'nitpicker/no-unknown-main-folder']);
     expect(ruleIds.filter((rule) => isTypescriptStrictRule(rule))).toEqual([]);

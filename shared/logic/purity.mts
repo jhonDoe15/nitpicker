@@ -1,4 +1,3 @@
-import { isStableModel } from './models/models.mts';
 import { foldTerm } from './terms.mts';
 import type { Term } from './typed/term-types.mts';
 
@@ -84,11 +83,7 @@ export function isSideEffectFree(root: Term): boolean {
     if (node.kind === 'member') {
       return children[0] === true;
     }
-    return (
-      node.kind === 'call' &&
-      children.every(Boolean) &&
-      (isStableModel(node) || isPureCallee(node.children[0]))
-    );
+    return node.kind === 'call' && children.every(Boolean) && isPureCallee(node.children[0]);
   });
 }
 

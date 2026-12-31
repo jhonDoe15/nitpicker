@@ -113,8 +113,8 @@ fn named<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Node<'s>> {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let found: Vec<Node> = view
-        .nodes()
-        .filter(|node| node.is("ObjectExpression") && is_headers_target(*node))
+        .of_kind("ObjectExpression")
+        .filter(|node| is_headers_target(*node))
         .filter_map(|node| named(scopes, node))
         .collect();
     for property in found {

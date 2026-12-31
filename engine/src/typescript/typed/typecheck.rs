@@ -14,27 +14,27 @@ use std::time::Instant;
 pub const COMMAND: &str = "typescript-typecheck";
 
 const GLOBAL: &str = "getGlobalDiagnostics";
+const SEMANTIC: &str = "getSemanticDiagnostics";
 const DECLARATIONS: &str = "getDeclarationDiagnostics";
 const CONFIG_ERRORS: &str = "getConfigFileParsingDiagnostics";
 
 /// The checker's questions after the program's own diagnostics, in the order a compiler of the caller's own asks,
 /// each with whether it asks about files, so that it can be narrowed to the files the caller reports.
-const CHECKED: [(&str, bool); 4] = [
+const CHECKED: [(&str, bool); 3] = [
     ("getSyntacticDiagnostics", true),
     (GLOBAL, false),
     ("getBindDiagnostics", true),
-    ("getSemanticDiagnostics", true),
 ];
 
-struct Call {
-    compiler: PathBuf,
-    project: String,
-    scoped: Option<String>,
-    reported: Option<PathBuf>,
-    ambient: Option<Ambient>,
+pub(crate) struct Call {
+    pub compiler: PathBuf,
+    pub project: String,
+    pub scoped: Option<String>,
+    pub reported: Option<PathBuf>,
+    pub ambient: Option<Ambient>,
 }
 
-fn parse(args: &[String]) -> Result<Call, String> {
+pub(crate) fn parse(args: &[String]) -> Result<Call, String> {
     let (mut compiler, mut project, mut scoped, mut reported, mut ambient) = (None, None, None, None, None);
     let mut values = args.iter();
     while let Some(name) = values.next() {
@@ -104,11 +104,12 @@ fn reported_files(complete: &[String], folder: &Path) -> Vec<String> {
     complete.iter().filter(kept).cloned().collect()
 }
 
-fn emits_declarations(project: &Project) -> bool {
+pub(crate) fn emits_declarations(project: &Project) -> bool {
     project.options["declaration"] == json!(true) || project.options["composite"] == json!(true)
 }
 
-/// The program's files and those of the scoped tsconfig, which is opened after the checked project is done.
+/// The program's files and those of the scoped tsconfig, which is opened after the checked project is done. The caller
+/// tells with them which diagnostics to keep, so a check that found none names no scoped tsconfig here.
 fn files(server: &mut Server, complete: &[String], scoped: Option<&str>) -> Result<Value, String> {
     let Some(scoped) = scoped else {
         return Ok(Value::Null);
@@ -118,16 +119,60 @@ fn files(server: &mut Server, complete: &[String], scoped: Option<&str>) -> Resu
     Ok(json!({ "complete": complete, "scoped": names }))
 }
 
+/// What the types of the reported files give away.
+#[derive(Default)]
+pub(crate) struct Found {
+    pub semantic: Vec<Value>,
+    /// What stops the compiler from writing the declarations of the files.
+    pub declarations: Vec<Value>,
+}
+
+/// Asks the project's own checker about the files.
+pub(crate) fn found(server: &mut Server, project: &Project, files: Option<&[String]>) -> Result<Found, String> {
+    let semantic = asked_of(server, project, SEMANTIC, files)?;
+    let declarations = if emits_declarations(project) {
+        asked_of(server, project, DECLARATIONS, files)?
+    } else {
+        Vec::new()
+    };
+    Ok(Found { semantic, declarations })
+}
+
 struct Checked {
     config_errors: Vec<Value>,
     program: Vec<Value>,
     diagnostics: Vec<Value>,
-    /// What stops the compiler from writing the declarations of the reported files.
     declarations: Vec<Value>,
 }
 
-fn diagnosed(server: &mut Server, call: &Call, opened: &Opened, config_errors: Vec<Value>) -> Result<Checked, String> {
-    let Opened { project, files } = opened;
+impl Call {
+    pub(crate) fn reported_of(&self, files: &[String]) -> Vec<String> {
+        self.reported
+            .as_deref()
+            .map_or_else(|| files.to_vec(), |folder| reported_files(files, folder))
+    }
+
+    /// The answer of a check whose semantic diagnostics other compilers found.
+    pub(crate) fn answered(
+        &self,
+        server: &mut Server,
+        project: Project,
+        files: &[String],
+        found: Found,
+    ) -> Result<Value, String> {
+        let errors = asked(server, &project, CONFIG_ERRORS)?;
+        let checked = diagnosed(server, self, (&project, files), errors, Some(found))?;
+        written(server, self, (project, files), checked)
+    }
+}
+
+fn diagnosed(
+    server: &mut Server,
+    call: &Call,
+    (project, files): (&Project, &[String]),
+    config_errors: Vec<Value>,
+    known: Option<Found>,
+) -> Result<Checked, String> {
     let program = asked(server, project, "getProgramDiagnostics")?;
     let reported = call.reported.as_deref().map(|folder| reported_files(files, folder));
     let globals = reported.is_none() || global_types::needed(&project.options, files);
@@ -136,12 +181,11 @@ fn diagnosed(server: &mut Server, call: &Call, opened: &Opened, config_errors: V
         let files = if per_file { reported.as_deref() } else { None };
         diagnostics.extend(asked_of(server, project, method, files)?);
     }
-    let asks = emits_declarations(project);
-    let declarations = if asks {
-        asked_of(server, project, DECLARATIONS, reported.as_deref())?
-    } else {
-        Vec::new()
+    let Found { semantic, declarations } = match known {
+        Some(known) => known,
+        None => found(server, project, reported.as_deref())?,
     };
+    diagnostics.extend(semantic);
     Ok(Checked {
         config_errors,
         program,
@@ -164,7 +208,7 @@ fn narrowed(server: &mut Server, call: &Call) -> Result<Option<(Opened, Checked)
     if !errors.is_empty() {
         return Ok(None);
     }
-    let checked = diagnosed(server, call, &opened, errors)?;
+    let checked = diagnosed(server, call, (&opened.project, &opened.files), errors, None)?;
     Ok(checked.declarations.is_empty().then_some((opened, checked)))
 }
 
@@ -173,21 +217,24 @@ fn whole(server: &mut Server, call: &Call) -> Result<(Opened, Checked), String> 
     let files = server.source_file_names(&project)?;
     let opened = Opened { project, files };
     let errors = asked(server, &opened.project, CONFIG_ERRORS)?;
-    let checked = diagnosed(server, call, &opened, errors)?;
+    let checked = diagnosed(server, call, (&opened.project, &opened.files), errors, None)?;
     Ok((opened, checked))
 }
 
 fn checked(server: &mut Server, call: &Call) -> Result<Value, String> {
-    let (
-        Opened {
-            project,
-            files: complete,
-        },
-        checked,
-    ) = match narrowed(server, call)? {
+    let (Opened { project, files }, checked) = match narrowed(server, call)? {
         Some(found) => found,
         None => whole(server, call)?,
     };
+    written(server, call, (project, &files), checked)
+}
+
+fn written(
+    server: &mut Server,
+    call: &Call,
+    (project, complete): (Project, &[String]),
+    checked: Checked,
+) -> Result<Value, String> {
     let Checked {
         config_errors,
         program,
@@ -195,13 +242,28 @@ fn checked(server: &mut Server, call: &Call) -> Result<Value, String> {
         declarations,
     } = checked;
     diagnostics.extend(declarations);
-    let files = files(server, &complete, call.scoped.as_deref())?;
+    let found = !(config_errors.is_empty() && program.is_empty() && diagnostics.is_empty());
+    let files = files(server, complete, call.scoped.as_deref().filter(|_| found))?;
     let root_files = project
         .root_files
         .ok_or_else(|| format!("{} came back without its root files", call.project))?;
     Ok(
         json!({ "rootFiles": root_files, "configErrors": config_errors, "program": program, "diagnostics": diagnostics, "files": files }),
     )
+}
+
+pub(crate) fn finished(result: Value, started: Instant) -> Answer {
+    let count = result["diagnostics"].as_array().map_or(0, Vec::len);
+    Answer {
+        status: 0,
+        stderr: format!(
+            "type check: {count} diagnostics; {:.0} ms",
+            started.elapsed().as_secs_f64() * 1e3
+        ),
+        report: None,
+        findings: Some(result),
+        id: None,
+    }
 }
 
 /// Type checks a forwarded tsconfig on the kept server, which is kept again afterwards when the check went through
@@ -223,20 +285,7 @@ pub fn answer(args: &[String], kept: &mut Option<Kept>) -> Answer {
         *kept = Some(Kept::new(&call.compiler, version, server));
     }
     match result {
-        Ok(result) => {
-            let count = result["diagnostics"].as_array().map_or(0, Vec::len);
-            let stderr = format!(
-                "type check: {count} diagnostics; {:.0} ms",
-                started.elapsed().as_secs_f64() * 1e3
-            );
-            Answer {
-                status: 0,
-                stderr,
-                report: None,
-                findings: Some(result),
-                id: None,
-            }
-        }
+        Ok(result) => finished(result, started),
         Err(error) => Answer::failed(serve::TYPES_UNAVAILABLE, format!("types unavailable: {error}")),
     }
 }

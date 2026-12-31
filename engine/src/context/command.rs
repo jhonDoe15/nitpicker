@@ -7,7 +7,7 @@ use crate::rust::test_modules::TestModules;
 use crate::typescript::context::Package;
 use rayon::prelude::*;
 use serde_json::{Value, json};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 const PASS: &str = "context";
 const LANGUAGES: &[&str] = &["java", "rust", "typescript"];
@@ -39,6 +39,9 @@ fn read_java(project: &std::path::Path, relative: &str) -> Read {
         return Err((unparsed("cannot read"), None));
     };
     let lost = |detail: &str| Err((unparsed(detail), Some(declared_package(&file.text))));
+    if crate::java::grammar::modules::unknown_import(&file) {
+        return lost(crate::java::grammar::modules::UNKNOWN);
+    }
     if Java.broken(&file) {
         return lost("syntax error");
     }
@@ -86,7 +89,10 @@ fn rust_model(project: &std::path::Path, names: &[String]) -> Model {
 
 pub fn model(project: &std::path::Path, language: &str, names: &[String], packages: &[Package]) -> Model {
     match language {
-        "typescript" => crate::typescript::context::model(project, names, packages),
+        "typescript" => {
+            let read = crate::typescript::context::read_all(project, names, &mut HashMap::new());
+            crate::typescript::context::model(project, read, packages)
+        }
         "rust" => rust_model(project, names),
         _ => java_model(project, names),
     }

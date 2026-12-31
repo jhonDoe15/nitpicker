@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { detectConventions, followedHelpers } from './detect.mts';
+import { detectConventions } from './detect.mts';
+import { followedHelpers } from './evidence/followed-calls.mts';
 import { ignoredChoiceNote, validateConventions } from './settings.mts';
 import type { Convention } from './convention-types.mts';
 

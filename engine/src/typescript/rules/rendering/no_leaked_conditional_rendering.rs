@@ -192,7 +192,7 @@ pub fn check(context: &mut Context) {
         strings_allowed,
     };
     let mut found = Vec::new();
-    for container in view.nodes().filter(|node| node.is("JSXExpressionContainer")) {
+    for container in view.of_kind("JSXExpressionContainer") {
         if let Some(left) = rule.visit(Some(container), &mut HashSet::new()) {
             found.push(left);
         }

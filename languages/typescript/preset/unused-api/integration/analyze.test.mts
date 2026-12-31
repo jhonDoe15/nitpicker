@@ -82,19 +82,23 @@ describe('unused API findings', () => {
 
 describe('the TypeScript program', () => {
   it('surfaces a config TypeScript cannot read as an error', () => {
-    expect(() => analyzeProject(root, {}, { configSource: BROKEN_CONFIG })).toThrow(
-      /^The TypeScript config could not be read: /u,
+    const broken = analyzeFiles({ ...FILES, 'tsconfig.json': BROKEN_CONFIG });
+
+    expect(broken.map(({ rule, classification }) => [rule, classification])).toEqual([
+      ['unused-api', 'tool-error'],
+      ['design-signals', 'tool-error'],
+    ]);
+    expect(broken[0]?.message).toMatch(
+      /^unused-api could not run: The TypeScript config could not be read: .*#the-typescript-config-cannot-be-read$/u,
     );
   });
 
-  it('is not built when no source file declares a component or an options parameter', () => {
-    const plain = createProject({
-      'src/sum.ts': 'export const sum = (a: number, b: number) => a + b;\n',
-    });
-    try {
-      expect(analyzeProject(plain, {}, { configSource: BROKEN_CONFIG })).toEqual([]);
-    } finally {
-      removeProject(plain);
-    }
+  it('is not asked for in a project without code of its own', () => {
+    const files = {
+      'tsconfig.json': { files: [] },
+      'src/sum.test.ts': 'export const sum = (a: number, b: number) => a + b;\n',
+    };
+
+    expect(analyzeFiles(files)).toEqual([]);
   });
 });

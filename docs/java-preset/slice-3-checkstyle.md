@@ -40,12 +40,16 @@ Part of the [Java preset guide](../java-preset.md).
   `nitpickerCheckstyle` configuration, so a project that declares its own Checkstyle version in
   `checkstyle` (Spring PetClinic declares 12.3.1) still gets the pinned version and its config.
   A project config chosen by policy (`tools.checkstyle.precedence` lists `"project"`) is merged
-  into this one module by module (`adapters/tool-config/checkstyle/checkstyle-layers.mjs`, run in
-  Node by `checkstyle-merge.mjs` between two Gradle runs (the first exports nitpicker's config, the second
-  gets the merged file as `-Pnitpicker.checkstyle.mergedConfig`) and by `writeCheckstyleSetup` for Maven): the project's property
+  into this one module by module (`adapters/tool-config/checkstyle/checkstyle-layers.mjs`, run by
+  the `nitpickerCheckstyleConfig` task for Gradle, which gets the project's file as
+  `-Pnitpicker.checkstyle.projectConfig`, and by `writeCheckstyleSetup` for Maven): the project's property
   values win for the modules both configs name, the modules only one names stay, so nitpicker's
   checks are never dropped, and the merged file still runs on the pinned Checkstyle. The engine
-  answers the modules the project leaves as nitpicker has them and applies the project's suppression
+  answers the modules the project leaves as nitpicker has them, the layout checks of
+  `java.formatter: none`, `UnusedImports` and eight more modules without properties that projects add
+  often (`CheckstyleAdded` in [the engine notes](../internals/engine/java.md)). When a Javadoc module or a class of
+  the project's own is left to Checkstyle, the Javadoc modules and `UnusedImports` stay with it, as each reports
+  Javadoc it cannot parse. It applies the project's suppression
   files, and Checkstyle runs only the modules that are left. It runs the whole merged file when the
   engine is off or fails, or cannot apply a filter or setting of the project. Decision to review: google_checks is noisy on
   code that was never written for it, but the gate is differential, so existing violations stay
@@ -171,3 +175,6 @@ differs from the original tool's:
   constructor, in Checkstyle and on the engine (#4256). A call inside a lambda or a class body of the initializer
   does not run there and does not count. Moving such a declaration next to its use would change the
   value.
+- **Layout checks on code split or joined in odd places.** With no formatter, a few `Indentation`, `UnusedImports`,
+  `WhitespaceAround` and `WhitespaceAfter` findings differ on code such as `import java.util/* c */.List;`. These are
+  not hardened on purpose; #7252 lists them.

@@ -7,25 +7,13 @@ use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::typed::types::is_declaration_file;
 use crate::typescript::types::nodes::parse_handle;
-use crate::typescript::types::server::Signature;
 use crate::typescript::types::tables::{kind, type_flags};
-use serde::Deserialize;
-use serde_json::json;
+use rustc_hash::FxHashSet;
 use std::borrow::Cow;
-use std::collections::HashSet;
 use std::rc::Rc;
 
 const ASSERT_MODULES: [&str; 4] = ["assert", "node:assert", "assert/strict", "node:assert/strict"];
 const ASSERTS_IDENTIFIER: u32 = 3;
-
-#[derive(Deserialize, Default)]
-struct Predicate {
-    kind: u32,
-    #[serde(default, rename = "parameterIndex")]
-    parameter_index: Option<i64>,
-    #[serde(default, rename = "type")]
-    asserted_type: Option<serde_json::Value>,
-}
 
 fn is_regex(node: Node) -> bool {
     node.get("regex") != Value::Null
@@ -93,7 +81,8 @@ impl<'s> Scan<'s, '_> {
                 Some("==="),
                 vec![to_built(target, self.file.text), to_built(value, self.file.text)],
             );
-            let mut names = HashSet::from([target_name.clone()]);
+            let mut names = FxHashSet::default();
+            names.insert(target_name.clone());
             names.extend(value.name().filter(|_| value.is("Identifier")).map(Cow::into_owned));
             let reason = format!("`{target_name}` is set to `{text}` on line {}", self.line(node));
             facts.push(Rc::new(Known {
@@ -163,12 +152,8 @@ impl<'s> Scan<'s, '_> {
         let index = {
             let mut types = self.types?.borrow_mut();
             let handle = types.handle_at(Some(kind::CALL_EXPRESSION), call.start(), call.end())?;
-            let signature: Result<Option<Signature>, String> =
-                types.session.ask("getResolvedSignature", json!({ "location": handle }));
-            let signature = types.answered(signature)?;
-            let found: Result<Option<Predicate>, String> = types
-                .session
-                .ask("getTypePredicateOfSignature", json!({ "signature": signature.id }));
+            let signature = types.resolved_signature(&handle)?;
+            let found = types.session.predicate(&signature);
             let predicate = types.answered(found)?;
             let file = signature
                 .declaration
@@ -176,8 +161,7 @@ impl<'s> Scan<'s, '_> {
                 .and_then(parse_handle)
                 .map(|(_, _, path)| path.to_string());
             let is_project = file.is_some_and(|file| !is_declaration_file(&file) && !file.contains("node_modules"));
-            let asserts = predicate.kind == ASSERTS_IDENTIFIER
-                && predicate.asserted_type.as_ref().is_none_or(serde_json::Value::is_null);
+            let asserts = predicate.kind == ASSERTS_IDENTIFIER && !predicate.has_type;
             if !(asserts && is_project) {
                 return None;
             }

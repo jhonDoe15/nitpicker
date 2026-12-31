@@ -1,16 +1,18 @@
 //! Sinks on the taint layer, and sinks that the parameters of their method reach: those wait for the whole run,
 //! since a call anywhere that hands such a parameter a tainted value raises the finding to priority 1.
-//! The sinks are those of FindSecBugs' path, SQL, command, LDAP, redirect, outgoing-request, XSS and response splitting
-//! patterns (`injection.rs`).
-use super::calls::{Key, constructor, declared, key};
+//! The sinks are those of `injection::PATTERNS`.
+use super::calls::{self, Key, constructor, declared, key};
 use super::derived::{Body, Derived, Waiting};
 use super::flow::{Flow, Mode, Shared};
 use super::injection::{self, Sink};
 use super::lines;
+use super::markup;
+use super::origins;
 use super::servlet;
 use super::{Level, THIS, Value};
 use crate::engine::finding::Finding;
-use crate::engine::source::{children, named_children};
+use crate::engine::source::children;
+use crate::java::helpers::arguments;
 use crate::java::spotbugs::{Context, place};
 use crate::java::types::expr::Call;
 use std::collections::HashSet;
@@ -110,28 +112,13 @@ fn sinks<'a>(context: &Context<'a>, own: &str, body: Node<'a>) -> Vec<(Node<'a>,
     found
 }
 
-/// The arguments of a call, a variable number of trailing ones merged into the array they become.
+/// The values a sink call takes.
 fn handed(flow: &Flow, node: Node, call: Option<Call>) -> Vec<Value> {
-    let given: Vec<Node> = node
-        .child_by_field_name("arguments")
-        .map_or_default(named_children)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .collect();
-    let mut values: Vec<Value> = given.iter().map(|argument| flow.value(*argument)).collect();
-    let Some(call) = call else { return values };
-    let count = call.method.parameters.len();
-    let packed = call.method.varargs
-        && count > 0
-        && (values.len() != count || {
-            let last = given.last().and_then(|last| flow.context().resolver.type_of(*last));
-            !last.is_some_and(|kind| kind.fills_varargs())
-        });
-    if packed {
-        let rest = values.split_off((count - 1).min(values.len()));
-        values.push(rest.into_iter().fold(Value::SAFE, Value::merge));
+    let given = arguments(node);
+    match call {
+        Some(call) => calls::handed(flow, &call, &given, |argument| flow.value(argument)),
+        None => given.into_iter().map(|argument| flow.value(argument)).collect(),
     }
-    values
 }
 
 fn resolved(context: &Context, node: Node) -> Option<Call> {
@@ -151,6 +138,8 @@ fn receiver(flow: &Flow, node: Node) -> Value {
             level: Level::Unknown,
             params: THIS,
             tags: 0,
+            made: false,
+            markup: false,
         },
     }
 }
@@ -235,7 +224,14 @@ fn check<'a>(
     let context = shared.context;
     let mut found = sinks(context, own, body);
     found.retain(|(_, sink)| sink.pattern != "XSS_SERVLET" || answers());
-    if found.is_empty() {
+    found.retain(|(node, sink)| !sink.markup || (shared.tagged() && !markup::harmless(context, *node, sink)));
+    found.retain(|(node, sink)| sink.pattern != injection::CORS || !origins::allowed(context, *node));
+    let writes_calls = context.resolver.index.source_level < 9 && context.wants(&[markup::PATTERN]) && shared.tagged();
+    let joined = match writes_calls {
+        true => markup::joined(context, body),
+        false => Vec::new(),
+    };
+    if found.is_empty() && joined.is_empty() {
         if !anonymous && context.text(body).contains('(') {
             note(context, file, own, body, parameters, method, derived);
         }
@@ -250,14 +246,23 @@ fn check<'a>(
                 .map(|site| (method.clone(), site, answers)),
         );
     }
+    let parts = joined
+        .into_iter()
+        .flat_map(|join| markup::appended(context, &flow, join));
+    found.extend(parts.filter(|(node, sink)| !markup::harmless(context, *node, sink)));
     let mut seen = HashSet::new();
     for (node, sink) in found {
-        if sink.header && !injection::header_named(context, node) {
+        if sink.header && !injection::header_named(context, node, sink.pattern) {
             continue;
         }
-        let values = handed(&flow, node, resolved(context, node));
-        let guard = injection::guard(sink.pattern);
-        let open = |value: &Value| *value != Value::SAFE && value.tags & guard == 0;
+        if sink.markup && !receiver(&flow, node).markup {
+            continue;
+        }
+        let values = match sink.appended {
+            true => vec![flow.value(node)],
+            false => handed(&flow, node, resolved(context, node)),
+        };
+        let open = |value: &Value| !value.plain() && !injection::cleaned(sink.pattern, value.tags);
         let mut deciding = sink
             .positions
             .iter()
@@ -270,8 +275,9 @@ fn check<'a>(
         }
         let Some(value) = deciding else { continue };
         // A tainted value handed straight to a header makes no finding; one that reaches the method through a parameter
-        // does.
-        if sink.header && value.level == Level::Tainted && value.params & !THIS == 0 {
+        // does. An open origin is reported either way.
+        if sink.header && sink.pattern != injection::CORS && value.level == Level::Tainted && value.params & !THIS == 0
+        {
             continue;
         }
         let params = value.params & !THIS;
@@ -283,12 +289,15 @@ fn check<'a>(
         if level == Level::Safe && (params == 0 || method.is_none()) {
             continue;
         }
-        let at = lines::line(context, node);
+        let at = match sink.appended {
+            true => lines::appended(context, node),
+            false => lines::line(context, node),
+        };
         if !seen.insert((sink.pattern, at, sink.named.clone(), level, params)) {
             continue;
         }
         for label in places(context, node) {
-            let message = injection::message(sink.pattern, &sink.named);
+            let message = injection::message(sink.pattern, &sink.named, &label);
             let Some(finding) = context.finding_listed(
                 sink.pattern,
                 node,

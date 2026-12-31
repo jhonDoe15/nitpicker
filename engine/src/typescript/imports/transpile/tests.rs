@@ -1,0 +1,33 @@
+use super::super::kept;
+use super::Transpile;
+
+/// The module names the CommonJS emit of the source keeps, or why the engine does not say.
+fn kept(source: &str) -> Result<Vec<String>, String> {
+    let transpile = Transpile::parse("cjs,verbatim").expect("a known setup");
+    crate::typescript::with_parsed("a.mts", source, |parsed| {
+        let kept = kept::transpiled(parsed, &transpile, "a.mts")?;
+        Ok(kept.into_iter().map(|(name, _)| name).collect())
+    })
+}
+
+#[test]
+fn a_local_require_or_define_keeps_its_calls() {
+    let required = "const require = createRequire(import.meta.url);\nrequire('./a');\n";
+    assert_eq!(kept(required), Ok(vec!["./a".to_string()]));
+    let listed = "const require = make();\nrequire('./a');\nexport { require };\n";
+    assert_eq!(kept(listed), Ok(vec!["./a".to_string()]));
+    let defined = "function define(names: string[]) {}\ndefine(['./b']);\n";
+    assert_eq!(kept(defined), Ok(vec!["./b".to_string()]));
+}
+
+#[test]
+fn an_imported_or_exported_require_or_define_is_left_to_the_compiler() {
+    let sources = [
+        "import { require } from './load';\nrequire('./a');\n",
+        "export const require = make();\nrequire('./a');\n",
+        "import define from './define';\ndefine(['./b']);\n",
+    ];
+    for source in sources {
+        assert!(kept(source).is_err(), "{source}");
+    }
+}

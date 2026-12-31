@@ -1,7 +1,7 @@
 import type { JavaFinding } from '../adapters/typed/java-values.mts';
 import { mutantFindings } from '../../../shared/rules/test-quality/mutation.mts';
 import { decodeEntities } from '../../../shared/ingest/report-records.mts';
-import { hash } from '../../../shared/rules/finding-parts.mts';
+import { hash, metricFindings } from '../../../shared/rules/finding-parts.mts';
 import { escapeRegExp } from '../../../shared/paths/glob.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 
@@ -175,31 +175,31 @@ function neutralMutants(groups: Groups, { functionAt, sourceText }: PitOptions):
 }
 
 function statusSummaries(statusCounts: ReadonlyMap<string, number>, tool: string): JavaFinding[] {
-  return [...statusCounts].map(([status, value]) => ({
-    tool,
-    rule: 'mutation-summary',
-    path: '.',
-    identity: `status:${status}`,
-    message: `${status} mutants`,
-    classification: 'descriptive',
-    metric: { name: status, value },
-  }));
+  return [...statusCounts].flatMap(([status, value]) =>
+    metricFindings({
+      analyzerName: tool,
+      rule: 'mutation-summary',
+      path: '.',
+      identity: `status:${status}`,
+      message: `${status} mutants`,
+      metricName: status,
+      value,
+    }),
+  );
 }
 
 function leftOutSummary(count: number, tool: string): JavaFinding[] {
   return count === 0
     ? []
-    : [
-        {
-          tool,
-          rule: 'mutation-summary',
-          path: '.',
-          identity: 'status:GeneratedCode',
-          message: 'Mutants in compiler-generated code, left out',
-          classification: 'descriptive',
-          metric: { name: 'GeneratedCode', value: count },
-        },
-      ];
+    : metricFindings({
+        analyzerName: tool,
+        rule: 'mutation-summary',
+        path: '.',
+        identity: 'status:GeneratedCode',
+        message: 'Mutants in compiler-generated code, left out',
+        metricName: 'GeneratedCode',
+        value: count,
+      });
 }
 
 function simpleClassName(className: string): string {

@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
-import { parseArguments } from '../../adapters/quality-areas/arguments.mts';
-import { runQualityAreaReport } from '../../adapters/quality-areas-runner.mts';
-import { fieldOf } from '../../../../shared/values/readers.mts';
+import { hostedRun } from '../../adapters/quality-areas-runner.mts';
+import { expandMetricFindings } from '../../../../shared/report-output/metric-groups.mts';
+import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
 import {
   assertSuccessful,
@@ -31,17 +31,27 @@ function projectWith(files: Readonly<Record<string, string>>): string {
   return root;
 }
 
-function coupling(projectRoot: string) {
-  return runQualityAreaReport(
-    parseArguments(
-      [
-        ...['--analyzer-name', 'coupling', '--kind', 'coupling'],
-        ...['--project-root', projectRoot, '--policy-root', PACKAGE_ROOT],
-        ...['--tool-root', PACKAGE_ROOT, '--snapshot', 'head'],
-      ],
-      process.env,
-    ),
+function withPolicy(projectRoot: string, policy: object): string {
+  const policyFile = path.join(path.dirname(projectRoot), 'policy.json');
+  writeFileSync(policyFile, JSON.stringify(policy));
+  vi.stubEnv(HEAD_POLICY_ENV, policyFile);
+  return policyFile;
+}
+
+async function coupling(projectRoot: string): Promise<unknown> {
+  const written: string[] = [];
+  const output = { write: (text: string) => written.push(text) };
+  const status = await hostedRun(
+    [
+      ...['--analyzer-name', 'coupling', '--kind', 'coupling'],
+      ...['--project-root', projectRoot, '--policy-root', PACKAGE_ROOT],
+      ...['--tool-root', PACKAGE_ROOT, '--snapshot', 'head'],
+    ],
+    { stdout: output, stderr: output },
+    process.env,
   );
+  expect(status, written.join('')).toBe(0);
+  return parseJson(written.join(''));
 }
 
 describe('project imports from the dependency graph', () => {
@@ -74,10 +84,7 @@ describe('project imports from the dependency graph', () => {
         "import { total } from '../invoicing/ledger.js';\nexport const invoice = (): number => total();\n",
       'src/invoicing/ledger.ts': 'export function total(): number {\n  return 1;\n}\n',
     });
-    const policyFile = path.join(path.dirname(projectRoot), 'policy.json');
-
-    writeFileSync(policyFile, JSON.stringify({ history: { coChange: true } }));
-    vi.stubEnv(HEAD_POLICY_ENV, policyFile);
+    const policyFile = withPolicy(projectRoot, { history: { coChange: true } });
     const enabled = await coupling(projectRoot);
     writeFileSync(policyFile, JSON.stringify({}));
     const disabled = await coupling(projectRoot);
@@ -86,7 +93,7 @@ describe('project imports from the dependency graph', () => {
       { from: 'src/billing/invoice.ts', to: 'src/invoicing' },
     ]);
     expect(disabled).not.toHaveProperty('moduleImports');
-    expect(disabled.findings).toEqual(enabled.findings);
+    expect(fieldOf(disabled, 'findings')).toEqual(fieldOf(enabled, 'findings'));
   });
 
   it('follows package-name imports of workspace packages to their source files', async () => {
@@ -114,14 +121,12 @@ describe('project imports from the dependency graph', () => {
     for (const name of ['invoicing', 'ledger', 'tax']) {
       symlinkSync(`../../packages/${name}`, path.join(projectRoot, `node_modules/@acme/${name}`));
     }
-    const policyFile = path.join(path.dirname(projectRoot), 'policy.json');
-    writeFileSync(
-      policyFile,
-      JSON.stringify({ history: { coChange: true }, layout: { sourceRoots: ['packages'] } }),
-    );
-    vi.stubEnv(HEAD_POLICY_ENV, policyFile);
+    withPolicy(projectRoot, {
+      history: { coChange: true },
+      layout: { sourceRoots: ['packages'] },
+    });
 
-    const { moduleImports } = await coupling(projectRoot);
+    const moduleImports = fieldOf(await coupling(projectRoot), 'moduleImports');
 
     expect(moduleImports).toEqual([
       { from: 'packages/billing/src/invoice.ts', package: 'packages/tax' },
@@ -129,6 +134,28 @@ describe('project imports from the dependency graph', () => {
       { from: 'packages/billing/src/invoice.ts', to: 'packages/invoicing/src' },
       { from: 'packages/billing/src/invoice.ts', to: 'packages/ledger/src' },
     ]);
+  });
+
+  it('follows the paths a package inherits from the folder of the tsconfig that states them', async () => {
+    const projectRoot = projectWith({
+      'config/tsconfig.base.json': JSON.stringify({
+        compilerOptions: {
+          types: [],
+          lib: ['ES2022'],
+          paths: { '@money/*': ['../src/money/*'] },
+        },
+      }),
+      'package.json': '{"name":"p","type":"module"}\n',
+      'tsconfig.json': '{"extends":"./config/tsconfig.base.json","include":["src"]}\n',
+      'src/billing/invoice.ts':
+        "import { total } from '@money/ledger';\nexport const invoice = (): number => total();\n",
+      'src/money/ledger.ts': 'export function total(): number {\n  return 1;\n}\n',
+    });
+    withPolicy(projectRoot, { history: { coChange: true } });
+
+    const moduleImports = fieldOf(await coupling(projectRoot), 'moduleImports');
+
+    expect(moduleImports).toEqual([{ from: 'src/billing/invoice.ts', to: 'src/money' }]);
   });
 
   it('counts an import naming the .ts file as runtime when tsconfig rewrites import extensions', async () => {
@@ -149,15 +176,14 @@ describe('project imports from the dependency graph', () => {
         "import { total } from '../invoicing/ledger.ts';\nexport const invoice = (): number => total();\n",
       'src/invoicing/ledger.ts': 'export function total(): number {\n  return 1;\n}\n',
     });
-    const policyFile = path.join(path.dirname(projectRoot), 'policy.json');
-    writeFileSync(policyFile, JSON.stringify({}));
-    vi.stubEnv(HEAD_POLICY_ENV, policyFile);
+    withPolicy(projectRoot, {});
 
-    const { findings } = await coupling(projectRoot);
+    const report = await coupling(projectRoot);
+    const findings = expandMetricFindings(listOf(fieldOf(report, 'findings')));
 
     const fanIn = findings.find(
       (finding) =>
-        finding.path === 'src/invoicing/ledger.ts' &&
+        fieldOf(finding, 'path') === 'src/invoicing/ledger.ts' &&
         fieldOf(fieldOf(finding, 'metric'), 'name') === 'runtimeFanIn',
     );
 

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { latestOnly } from '../../values/caching/latest-only.mts';
 import { memoized } from '../../values/caching/memoized.mts';
 
 const OPTIONAL_PARTS = /[()[\]|\\]/u;
@@ -25,10 +26,16 @@ function requiredLiterals(pattern: string): readonly string[] {
   return undecided ? [] : outside.split('/').flatMap(segmentLiterals);
 }
 
+function rootedPath(value: string): string {
+  return `/${value}`.toUpperCase();
+}
+
+const latestRooted = latestOnly(rootedPath, (left, right) => left === right);
+
 const requiredBy = memoized((pattern: string): Required => {
   const literals = requiredLiterals(pattern);
   return (value) => {
-    const rooted = `/${value}`.toUpperCase();
+    const rooted = latestRooted(value);
     return literals.every((literal) => rooted.includes(literal));
   };
 });

@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 
 fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    crate::typescript::knip::forget();
     let dir = std::env::temp_dir().join(format!("knip-plugins-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (file, text) in files {
@@ -16,7 +17,7 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
 
 fn answer(name: &str, files: &[(&str, &str)], config: &Value) -> Value {
     let dir = workspace(name, files);
-    let answer = workspace_plugins(&dir, config, false);
+    let answer = workspace_plugins(&dir, config, &json!({}), false);
     std::fs::remove_dir_all(&dir).expect("clean");
     answer
 }
@@ -58,7 +59,7 @@ fn every_regex_enabler_compiles() {
 }
 
 #[test]
-fn node_is_always_enabled_and_waits_for_test_scripts() {
+fn node_is_always_enabled_and_adds_its_tests_for_test_scripts() {
     let plain = answer(
         "node",
         &[("package.json", r#"{"scripts":{"start":"node server.js"}}"#)],
@@ -79,7 +80,12 @@ fn node_is_always_enabled_and_waits_for_test_scripts() {
         &[("package.json", r#"{"scripts":{"test":"node --test"}}"#)],
         &json!({}),
     );
-    assert_eq!(plugin(&tests, "node")["pending"], json!(["resolve"]));
+    assert_eq!(tests["pending"], json!([]));
+    let of = |answer: &Value| specifiers(plugin(answer, "node"));
+    assert!(of(&tests).contains(&"entry:**/test/**/*.{cjs,mjs,js,cts,mts,ts}".to_string()));
+    let timeout = r#"{"scripts":{"test":"node run.js --testTimeout 5"}}"#;
+    let other = answer("node-timeout", &[("package.json", timeout)], &json!({}));
+    assert!(!of(&other).iter().any(|input| input.contains("*")));
 }
 
 #[test]
@@ -96,7 +102,7 @@ fn a_config_file_replaces_the_plugin_patterns() {
     );
     let vitest = plugin(&configured, "vitest");
     assert_eq!(specifiers(vitest), ["entry:vitest.config.ts"]);
-    assert_eq!(vitest["pending"], json!(["config file vitest.config.ts"]));
+    assert_eq!(vitest["pending"], json!(["value of vitest.config.ts"]));
 }
 
 #[test]

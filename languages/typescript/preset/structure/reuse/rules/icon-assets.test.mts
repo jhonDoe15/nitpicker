@@ -64,6 +64,7 @@ describe('new-icon-asset', () => {
       'src/hero.svg': sized('0 0 512 512'),
       'src/sized.svg': '<svg width="16" height="16"></svg>',
       'src/large.svg': '<svg width="300px" height="200px"></svg>',
+      'src/unsized.svg': '<?xml version="1.0"?>\n',
       'src/sprite.svg': '<svg><symbol id="a" viewBox="0 0 24 24"></symbol></svg>',
     });
 

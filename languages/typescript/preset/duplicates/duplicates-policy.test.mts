@@ -1,142 +1,57 @@
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { tokenCopies } from '../../../../core/tooling/jscpd/token-copies/token-copies.mts';
+import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { resolveLayout, resolveLayoutFor } from '../layout.mts';
 import { layoutJscpdConfig } from '../project-configs/typescript/layout-rewrites.mts';
 import { defaultJscpd } from './test-support/default-jscpd.mts';
-import {
-  fieldOf,
-  listOf,
-  numberOr,
-  parseJson,
-  textOf,
-} from '../../../../shared/values/readers.mts';
 
-const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const jscpd = path.join(projectRoot, 'node_modules/.bin/jscpd');
-const fixtureRoot = path.join(projectRoot, 'languages/typescript/preset/duplicates/fixtures');
 const defaultConfig = defaultJscpd();
 const productionIgnore: string[] = [...layoutJscpdConfig(defaultConfig, resolveLayout()).ignore];
-const shippedFormats: string[] = [...defaultConfig.format];
-const temporaryDirectories: string[] = [];
 
-type FileName = { readonly name: string };
-
-type JscpdReport = {
-  readonly duplicates: { readonly firstFile: FileName; readonly secondFile: FileName }[];
-  readonly statistics: { readonly total: { readonly clones: number } };
-};
-
-function fileName(value: unknown): FileName {
-  return { name: textOf(fieldOf(value, 'name')) };
-}
-
-function readReport(reportPath: string): JscpdReport {
-  const raw = parseJson(readFileSync(reportPath, 'utf8'));
-  return {
-    duplicates: listOf(fieldOf(raw, 'duplicates')).map((duplicate) => ({
-      firstFile: fileName(fieldOf(duplicate, 'firstFile')),
-      secondFile: fileName(fieldOf(duplicate, 'secondFile')),
-    })),
-    statistics: {
-      total: {
-        clones: numberOr(fieldOf(fieldOf(fieldOf(raw, 'statistics'), 'total'), 'clones'), 0),
-      },
-    },
-  };
-}
-
-afterEach(() => {
-  for (const directory of temporaryDirectories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-function analyzeFixture(
-  name: string,
-  extraArguments: string[] = [],
-  formats: string[] = ['typescript'],
-) {
-  const output = mkdtempSync(path.join(tmpdir(), 'nitpicker-jscpd-'));
-  temporaryDirectories.push(output);
-  const result = spawnSync(
-    jscpd,
-    [
-      path.join(fixtureRoot, name),
-      '--format',
-      formats.join(','),
-      '--reporters',
-      'json',
-      '--output',
-      output,
-      ...extraArguments,
-    ],
-    { cwd: projectRoot, encoding: 'utf8', timeout: 120_000 },
+function copiesIn(fixture: string, settings: object = {}): string[][] {
+  const project = path.join(import.meta.dirname, 'fixtures', fixture);
+  const scan = { project, path: ['.'], format: ['typescript'], ...settings };
+  const [report] = tokenCopies([scan], process.env) ?? [];
+  return listOf(fieldOf(report, 'duplicates')).map((duplicate) =>
+    ['firstFile', 'secondFile'].map((side) => textOf(fieldOf(fieldOf(duplicate, side), 'name'))),
   );
-  const reportPath = path.join(output, 'jscpd-report.json');
-  const report = result.status === 0 ? readReport(reportPath) : undefined;
-  return { result, report };
 }
 
 describe('duplicate-code report', () => {
   it('reports a copied production-sized token block', () => {
-    const { result, report } = analyzeFixture('clones');
-
-    expect(result.status, result.stderr || result.stdout).toBe(0);
-    expect(report?.duplicates).toHaveLength(1);
-    expect(report?.statistics.total.clones).toBeGreaterThan(0);
+    expect(copiesIn('clones')).toEqual([['first.ts', 'second.ts']]);
   });
 
   it('reports a component copied between two tsx files in the shipped formats', () => {
-    const { result, report } = analyzeFixture('tsx-clones', [], shippedFormats);
-
-    expect(result.status, result.stderr || result.stdout).toBe(0);
-    expect(report?.duplicates.map(({ firstFile }) => path.basename(firstFile.name))).toEqual([
-      'first.tsx',
+    expect(copiesIn('tsx-clones', { format: defaultConfig.format })).toEqual([
+      ['first.tsx', 'second.tsx'],
     ]);
   });
 
   it('reports a helper copied between two test files', () => {
-    const { result, report } = analyzeFixture('test-clones', [
-      '--ignore',
-      productionIgnore.join(','),
-    ]);
-
-    expect(result.status).toBe(0);
-    expect(report?.duplicates.map(({ firstFile }) => path.basename(firstFile.name))).toEqual([
-      'first.test.ts',
+    expect(copiesIn('test-clones', { ignore: productionIgnore })).toEqual([
+      ['first.test.ts', 'second.test.ts'],
     ]);
   });
 
   it('does not invent a clone for distinct small modules', () => {
-    const { result, report } = analyzeFixture('low-signal');
-
-    expect(result.status, result.stderr || result.stdout).toBe(0);
-    expect(report?.duplicates).toEqual([]);
-    expect(report?.statistics.total.clones).toBe(0);
+    expect(copiesIn('low-signal')).toEqual([]);
   });
 
   it('excludes dist, build, and generated paths', () => {
-    const { result, report } = analyzeFixture('excluded', ['--ignore', productionIgnore.join(',')]);
-
-    expect(result.status, result.stderr || result.stdout).toBe(0);
-    expect(report?.duplicates).toEqual([]);
+    expect(copiesIn('excluded', { ignore: productionIgnore })).toEqual([]);
   });
 
   it('analyses the folders the project takes off the skipped list', () => {
-    const ignore = layoutJscpdConfig(
+    const { ignore } = layoutJscpdConfig(
       defaultConfig,
       resolveLayoutFor({ duplicates: { skippedFolders: ['dist'] } }),
-    ).ignore;
-    const { result, report } = analyzeFixture('excluded', ['--ignore', ignore.join(',')]);
+    );
 
-    expect(result.status, result.stderr || result.stdout).toBe(0);
     expect(
-      report?.duplicates.map(({ firstFile, secondFile }) =>
-        [firstFile, secondFile].map(({ name }) => path.basename(name)).sort(),
+      copiesIn('excluded', { ignore }).map((files) =>
+        files.map((file) => path.basename(file)).sort(),
       ),
     ).toEqual([['fifth.ts', 'fourth.ts']]);
   });
@@ -144,24 +59,11 @@ describe('duplicate-code report', () => {
   it.each(['first.ts', 'second.ts'])(
     'finds no clone when an exclude takes out %s of the pair',
     (excluded) => {
-      const { result, report } = analyzeFixture('clones', ['--ignore', `**/${excluded}`]);
-
-      expect(result.status, result.stderr || result.stdout).toBe(0);
-      expect(report?.duplicates).toEqual([]);
+      expect(copiesIn('clones', { ignore: [`**/${excluded}`] })).toEqual([]);
     },
   );
 
-  it('keeps analyzer configuration failures visible', () => {
-    const result = spawnSync(
-      jscpd,
-      ['--config', 'languages/typescript/preset/duplicates/fixtures/missing.json'],
-      {
-        cwd: projectRoot,
-        encoding: 'utf8',
-        timeout: 120_000,
-      },
-    );
-
-    expect(result.status).not.toBe(0);
+  it('reports the copies whatever share of the lines they are', () => {
+    expect(copiesIn('clones', { threshold: 1 })).toEqual(copiesIn('clones'));
   });
 });

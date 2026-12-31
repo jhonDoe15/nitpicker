@@ -5,14 +5,15 @@ import { nativeCompilerPath } from '../../../typed-engine/compiler-binary.mts';
 import { createProject, lintProject, presetModule } from '../../test-support/oxlint-project.mts';
 import { removedAfterAll } from '../../test-support/engine-stub.mts';
 import { isFunctionalRuleOnEngine } from '../../../../preset/eslint-plugin/type-identity/functional-engine.mts';
+import { typedDomainPolicy } from '../../../../preset/eslint-config/test-support/typed-domain-rules.mts';
 import { type EngineRequests, functionalRulesOnEngine } from './engine-requests.mts';
 
+const typedDomainRules = await typedDomainPolicy();
 const ENGINE_TESTS = new URL('../../../../../../engine/tests/', import.meta.url);
 const FIXTURE = 'src/basics/parameters.ts';
 
 const policy = [
   `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};`,
-  `import { domainTypeAwareFunctionalRules } from ${presetModule('eslint-config/strict/strict-domain.mjs')};`,
   `import { functionalPlugin } from ${presetModule('eslint-plugin/type-identity/functional-plugin.mjs')};`,
   'export default [',
   '  {',
@@ -24,7 +25,7 @@ const policy = [
   '    plugins: { functional: functionalPlugin },',
   '    rules: {',
   "      'functional/prefer-immutable-types':",
-  "        domainTypeAwareFunctionalRules['functional/prefer-immutable-types'],",
+  `        ${JSON.stringify(typedDomainRules['functional/prefer-immutable-types'])},`,
   '    },',
   '  },',
   '];',

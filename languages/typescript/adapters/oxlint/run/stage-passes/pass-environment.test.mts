@@ -10,9 +10,15 @@ const naming: Naming = {
   ruleMessages: {},
   neutralized: new Map(),
 };
+const stageFiles = {
+  nativeConfigPath: 'n.json',
+  files: ['a.ts'],
+  loadsPlugins: false,
+  ruleSets: new Map(),
+};
 const configs: StageConfig[] = [
-  { configPath: 'plain.json', nativeConfigPath: 'n.json', files: ['a.ts'], typeAware: false },
-  { configPath: 'typed.json', nativeConfigPath: 'n.json', files: ['a.ts'], typeAware: true },
+  { ...stageFiles, configPath: 'plain.json', typeAware: false },
+  { ...stageFiles, configPath: 'typed.json', typeAware: true },
 ];
 
 async function collectorsWith(environment: Environment) {

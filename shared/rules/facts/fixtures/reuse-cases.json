@@ -1,0 +1,2496 @@
+{
+  "cases": [
+    {
+      "name": "a constant and a small function defined twice, except in tests",
+      "rule": "duplicate-definition",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/pricing.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/pricing.py",
+            "role": "production"
+          },
+          {
+            "file": "tests/pricing.py",
+            "role": "test"
+          },
+          {
+            "file": "orders/views.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/invoice.py",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "orders/views.py",
+            "to": "orders/pricing.py",
+            "names": [
+              {
+                "name": "TAX_RATE"
+              },
+              {
+                "name": "round_total"
+              }
+            ]
+          },
+          {
+            "from": "billing/invoice.py",
+            "to": "billing/pricing.py",
+            "names": [
+              {
+                "name": "TAX_RATE"
+              },
+              {
+                "name": "round_total"
+              }
+            ]
+          }
+        ],
+        "definitions": [
+          {
+            "file": "orders/pricing.py",
+            "name": "TAX_RATE",
+            "kind": "const",
+            "line": 1,
+            "exported": true,
+            "code": "TAX_RATE = 0.2",
+            "literal": true
+          },
+          {
+            "file": "orders/pricing.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 6,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          },
+          {
+            "file": "billing/pricing.py",
+            "name": "TAX_RATE",
+            "kind": "const",
+            "line": 1,
+            "exported": true,
+            "code": "TAX_RATE = 0.2",
+            "literal": true
+          },
+          {
+            "file": "billing/pricing.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 6,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          },
+          {
+            "file": "tests/pricing.py",
+            "name": "TAX_RATE",
+            "kind": "const",
+            "line": 1,
+            "exported": true,
+            "code": "TAX_RATE = 0.2",
+            "literal": true
+          },
+          {
+            "file": "tests/pricing.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 6,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          }
+        ]
+      },
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "billing/pricing.py",
+          "identity": "duplicate:round_total",
+          "message": "round_total is also defined with the same code in orders/pricing.py. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"billing/pricing.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "round_total",
+          "location": {
+            "line": 6
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "billing/pricing.py",
+          "identity": "duplicate:TAX_RATE",
+          "message": "TAX_RATE is also defined with the same value in orders/pricing.py. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"billing/pricing.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "TAX_RATE",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "orders/pricing.py",
+          "identity": "duplicate:round_total",
+          "message": "round_total is also defined with the same code in billing/pricing.py. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"orders/pricing.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "round_total",
+          "location": {
+            "line": 6
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "orders/pricing.py",
+          "identity": "duplicate:TAX_RATE",
+          "message": "TAX_RATE is also defined with the same value in billing/pricing.py. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"orders/pricing.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "TAX_RATE",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "copies in different packages",
+      "rule": "duplicate-definition",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/pricing.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/pricing.py",
+            "role": "production"
+          },
+          {
+            "file": "tests/pricing.py",
+            "role": "test"
+          },
+          {
+            "file": "orders/views.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/invoice.py",
+            "role": "production"
+          }
+        ],
+        "packages": [
+          {
+            "root": "orders",
+            "published": false
+          },
+          {
+            "root": "billing",
+            "published": false
+          }
+        ],
+        "imports": [
+          {
+            "from": "orders/views.py",
+            "to": "orders/pricing.py",
+            "names": [
+              {
+                "name": "TAX_RATE"
+              },
+              {
+                "name": "round_total"
+              }
+            ]
+          },
+          {
+            "from": "billing/invoice.py",
+            "to": "billing/pricing.py",
+            "names": [
+              {
+                "name": "TAX_RATE"
+              },
+              {
+                "name": "round_total"
+              }
+            ]
+          }
+        ],
+        "definitions": [
+          {
+            "file": "orders/pricing.py",
+            "name": "TAX_RATE",
+            "kind": "const",
+            "line": 1,
+            "exported": true,
+            "code": "TAX_RATE = 0.2",
+            "literal": true
+          },
+          {
+            "file": "orders/pricing.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 6,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          },
+          {
+            "file": "billing/pricing.py",
+            "name": "TAX_RATE",
+            "kind": "const",
+            "line": 1,
+            "exported": true,
+            "code": "TAX_RATE = 0.2",
+            "literal": true
+          },
+          {
+            "file": "billing/pricing.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 6,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          },
+          {
+            "file": "tests/pricing.py",
+            "name": "TAX_RATE",
+            "kind": "const",
+            "line": 1,
+            "exported": true,
+            "code": "TAX_RATE = 0.2",
+            "literal": true
+          },
+          {
+            "file": "tests/pricing.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 6,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "name": "copies in different packages that are compared",
+      "rule": "duplicate-definition",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/pricing.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/pricing.py",
+            "role": "production"
+          },
+          {
+            "file": "tests/pricing.py",
+            "role": "test"
+          },
+          {
+            "file": "orders/views.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/invoice.py",
+            "role": "production"
+          }
+        ],
+        "packages": [
+          {
+            "root": "orders",
+            "published": false
+          },
+          {
+            "root": "billing",
+            "published": false
+          }
+        ],
+        "imports": [
+          {
+            "from": "orders/views.py",
+            "to": "orders/pricing.py",
+            "names": [
+              {
+                "name": "TAX_RATE"
+              },
+              {
+                "name": "round_total"
+              }
+            ]
+          },
+          {
+            "from": "billing/invoice.py",
+            "to": "billing/pricing.py",
+            "names": [
+              {
+                "name": "TAX_RATE"
+              },
+              {
+                "name": "round_total"
+              }
+            ]
+          }
+        ],
+        "definitions": [
+          {
+            "file": "orders/pricing.py",
+            "name": "TAX_RATE",
+            "kind": "const",
+            "line": 1,
+            "exported": true,
+            "code": "TAX_RATE = 0.2",
+            "literal": true
+          },
+          {
+            "file": "orders/pricing.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 6,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          },
+          {
+            "file": "billing/pricing.py",
+            "name": "TAX_RATE",
+            "kind": "const",
+            "line": 1,
+            "exported": true,
+            "code": "TAX_RATE = 0.2",
+            "literal": true
+          },
+          {
+            "file": "billing/pricing.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 6,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          },
+          {
+            "file": "tests/pricing.py",
+            "name": "TAX_RATE",
+            "kind": "const",
+            "line": 1,
+            "exported": true,
+            "code": "TAX_RATE = 0.2",
+            "literal": true
+          },
+          {
+            "file": "tests/pricing.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 6,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          }
+        ]
+      },
+      "duplicatesAcrossPackages": true,
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "billing/pricing.py",
+          "identity": "duplicate:round_total",
+          "message": "round_total is also defined with the same code in orders/pricing.py. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"billing/pricing.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "round_total",
+          "location": {
+            "line": 6
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "billing/pricing.py",
+          "identity": "duplicate:TAX_RATE",
+          "message": "TAX_RATE is also defined with the same value in orders/pricing.py. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"billing/pricing.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "TAX_RATE",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "orders/pricing.py",
+          "identity": "duplicate:round_total",
+          "message": "round_total is also defined with the same code in billing/pricing.py. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"orders/pricing.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "round_total",
+          "location": {
+            "line": 6
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "orders/pricing.py",
+          "identity": "duplicate:TAX_RATE",
+          "message": "TAX_RATE is also defined with the same value in billing/pricing.py. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"orders/pricing.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "TAX_RATE",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a definition that says its package",
+      "rule": "duplicate-definition",
+      "facts": {
+        "modules": [
+          {
+            "file": "a.py",
+            "role": "production"
+          },
+          {
+            "file": "b.py",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [],
+        "definitions": [
+          {
+            "file": "a.py",
+            "name": "of",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return 1",
+            "usedLocally": true,
+            "package": "a"
+          },
+          {
+            "file": "b.py",
+            "name": "of",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return 1",
+            "usedLocally": true,
+            "package": "b"
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "name": "an accepted copy",
+      "rule": "duplicate-definition",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/pricing.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/pricing.py",
+            "role": "production"
+          },
+          {
+            "file": "tests/pricing.py",
+            "role": "test"
+          },
+          {
+            "file": "orders/views.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/invoice.py",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "orders/views.py",
+            "to": "orders/pricing.py",
+            "names": [
+              {
+                "name": "TAX_RATE"
+              },
+              {
+                "name": "round_total"
+              }
+            ]
+          },
+          {
+            "from": "billing/invoice.py",
+            "to": "billing/pricing.py",
+            "names": [
+              {
+                "name": "TAX_RATE"
+              },
+              {
+                "name": "round_total"
+              }
+            ]
+          }
+        ],
+        "definitions": [
+          {
+            "file": "orders/pricing.py",
+            "name": "TAX_RATE",
+            "kind": "const",
+            "line": 1,
+            "exported": true,
+            "code": "TAX_RATE = 0.2",
+            "literal": true
+          },
+          {
+            "file": "orders/pricing.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 6,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          },
+          {
+            "file": "billing/pricing.py",
+            "name": "TAX_RATE",
+            "kind": "const",
+            "line": 1,
+            "exported": true,
+            "code": "TAX_RATE = 0.2",
+            "literal": true
+          },
+          {
+            "file": "billing/pricing.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 6,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          },
+          {
+            "file": "tests/pricing.py",
+            "name": "TAX_RATE",
+            "kind": "const",
+            "line": 1,
+            "exported": true,
+            "code": "TAX_RATE = 0.2",
+            "literal": true
+          },
+          {
+            "file": "tests/pricing.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 6,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          }
+        ]
+      },
+      "exceptions": [
+        {
+          "rule": "duplicate-definition",
+          "paths": ["billing/**"],
+          "reason": "Known."
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "a copy that only a test uses",
+      "rule": "duplicate-definition",
+      "facts": {
+        "modules": [
+          {
+            "file": "a.py",
+            "role": "production"
+          },
+          {
+            "file": "b.py",
+            "role": "production"
+          },
+          {
+            "file": "tests/a.py",
+            "role": "test"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "tests/a.py",
+            "to": "a.py",
+            "names": [
+              {
+                "name": "of"
+              }
+            ]
+          }
+        ],
+        "definitions": [
+          {
+            "file": "a.py",
+            "name": "of",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return 1"
+          },
+          {
+            "file": "b.py",
+            "name": "of",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return 1",
+            "usedLocally": true
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "name": "definitions without tokens",
+      "rule": "duplicate-definition",
+      "facts": {
+        "modules": [
+          {
+            "file": "a.py",
+            "role": "production"
+          },
+          {
+            "file": "b.py",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [],
+        "definitions": [
+          {
+            "file": "a.py",
+            "name": "of",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "",
+            "usedLocally": true
+          },
+          {
+            "file": "b.py",
+            "name": "of",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "",
+            "usedLocally": true
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "name": "a private copy of what several modules export",
+      "rule": "duplicate-definition",
+      "facts": {
+        "modules": [
+          {
+            "file": "c.ts",
+            "role": "production"
+          },
+          {
+            "file": "b.ts",
+            "role": "production"
+          },
+          {
+            "file": "d.ts",
+            "role": "production"
+          },
+          {
+            "file": "e.ts",
+            "role": "production"
+          },
+          {
+            "file": "f.ts",
+            "role": "production"
+          },
+          {
+            "file": "a.ts",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [],
+        "definitions": [
+          {
+            "file": "c.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "1",
+            "usedLocally": true
+          },
+          {
+            "file": "b.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "1",
+            "usedLocally": true
+          },
+          {
+            "file": "d.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "1",
+            "usedLocally": true
+          },
+          {
+            "file": "e.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "1",
+            "usedLocally": true
+          },
+          {
+            "file": "f.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "1",
+            "usedLocally": true
+          },
+          {
+            "file": "a.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": false,
+            "code": "1",
+            "usedLocally": true
+          }
+        ]
+      },
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "a.ts",
+          "identity": "duplicate:limit",
+          "message": "limit is also defined with the same code in b.ts, c.ts, d.ts and 2 more. Import it from b.ts instead. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"a.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Import it from b.ts instead.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "b.ts",
+          "identity": "duplicate:limit",
+          "message": "limit is also defined with the same code in a.ts, c.ts, d.ts and 2 more. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"b.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "c.ts",
+          "identity": "duplicate:limit",
+          "message": "limit is also defined with the same code in a.ts, b.ts, d.ts and 2 more. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"c.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "d.ts",
+          "identity": "duplicate:limit",
+          "message": "limit is also defined with the same code in a.ts, b.ts, c.ts and 2 more. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"d.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "e.ts",
+          "identity": "duplicate:limit",
+          "message": "limit is also defined with the same code in a.ts, b.ts, c.ts and 2 more. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"e.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "f.ts",
+          "identity": "duplicate:limit",
+          "message": "limit is also defined with the same code in a.ts, b.ts, c.ts and 2 more. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"f.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "private copies",
+      "rule": "duplicate-definition",
+      "facts": {
+        "modules": [
+          {
+            "file": "a.go",
+            "role": "production"
+          },
+          {
+            "file": "b.go",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [],
+        "definitions": [
+          {
+            "file": "a.go",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": false,
+            "code": "1",
+            "usedLocally": true
+          },
+          {
+            "file": "b.go",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": false,
+            "code": "1",
+            "usedLocally": true
+          }
+        ]
+      },
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "a.go",
+          "identity": "duplicate:limit",
+          "message": "limit is also defined with the same code in b.go. Move it to one module and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"a.go\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Move it to one module and import it.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "b.go",
+          "identity": "duplicate:limit",
+          "message": "limit is also defined with the same code in a.go. Move it to one module and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"b.go\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Move it to one module and import it.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "private copies with the advice of a language",
+      "rule": "duplicate-definition",
+      "facts": {
+        "modules": [
+          {
+            "file": "a.go",
+            "role": "production"
+          },
+          {
+            "file": "b.go",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [],
+        "definitions": [
+          {
+            "file": "a.go",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": false,
+            "code": "1",
+            "usedLocally": true
+          },
+          {
+            "file": "b.go",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": false,
+            "code": "1",
+            "usedLocally": true
+          }
+        ]
+      },
+      "privateCopyFix": "Export it.",
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "a.go",
+          "identity": "duplicate:limit",
+          "message": "limit is also defined with the same code in b.go. Export it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"a.go\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Export it.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "b.go",
+          "identity": "duplicate:limit",
+          "message": "limit is also defined with the same code in a.go. Export it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"b.go\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Export it.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "declarations of one name told apart by their qualifier",
+      "rule": "duplicate-definition",
+      "facts": {
+        "modules": [
+          {
+            "file": "Money.java",
+            "role": "production"
+          },
+          {
+            "file": "Price.java",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [],
+        "definitions": [
+          {
+            "file": "Money.java",
+            "name": "of",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return amount",
+            "usedLocally": true,
+            "qualifier": "Money.of(int)"
+          },
+          {
+            "file": "Money.java",
+            "name": "of",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return amount , currency",
+            "usedLocally": true,
+            "qualifier": "Money.of(int,String)"
+          },
+          {
+            "file": "Price.java",
+            "name": "of",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return amount",
+            "usedLocally": true,
+            "qualifier": "Price.of(int)"
+          },
+          {
+            "file": "Price.java",
+            "name": "of",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return amount , currency",
+            "usedLocally": true,
+            "qualifier": "Price.of(int,String)"
+          }
+        ]
+      },
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "Money.java",
+          "identity": "duplicate:Money.of(int,String)",
+          "message": "Money.of(int,String) is also defined with the same code in Price.java. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"Money.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "of",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "Money.java",
+          "identity": "duplicate:Money.of(int)",
+          "message": "Money.of(int) is also defined with the same code in Price.java. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"Money.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "of",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "Price.java",
+          "identity": "duplicate:Price.of(int,String)",
+          "message": "Price.of(int,String) is also defined with the same code in Money.java. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"Price.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "of",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "Price.java",
+          "identity": "duplicate:Price.of(int)",
+          "message": "Price.of(int) is also defined with the same code in Money.java. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"Price.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "of",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "an exported name of another form",
+      "rule": "duplicate-definition",
+      "facts": {
+        "modules": [
+          {
+            "file": "a.ts",
+            "role": "production"
+          },
+          {
+            "file": "b.ts",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [],
+        "definitions": [
+          {
+            "file": "a.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "1",
+            "usedLocally": true,
+            "exportNames": ["max"]
+          },
+          {
+            "file": "b.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "1",
+            "usedLocally": true
+          }
+        ]
+      },
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "a.ts",
+          "identity": "duplicate:limit",
+          "message": "limit is also defined with the same code in b.ts. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"a.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "duplicate-definition",
+          "path": "b.ts",
+          "identity": "duplicate:limit",
+          "message": "limit is also defined with the same code in a.ts. Keep one definition and import it. If this is intended, add {\"rule\":\"duplicate-definition\",\"paths\":[\"b.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Keep one definition and import it.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "two definitions under one name in one importer",
+      "rule": "exported-name-collision",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/format.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/format.py",
+            "role": "production"
+          },
+          {
+            "file": "report.py",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "report.py",
+            "to": "orders/format.py",
+            "names": [
+              {
+                "name": "format"
+              }
+            ]
+          },
+          {
+            "from": "report.py",
+            "to": "billing/format.py",
+            "names": [
+              {
+                "name": "format",
+                "alias": "billing_format"
+              }
+            ]
+          }
+        ],
+        "definitions": [
+          {
+            "file": "orders/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return value"
+          },
+          {
+            "file": "billing/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 4,
+            "exported": true,
+            "code": "return upper value"
+          }
+        ]
+      },
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "exported-name-collision",
+          "path": "billing/format.py",
+          "identity": "collision:format",
+          "message": "format is also exported by orders/format.py; report.py imports both. Rename one, or alias both imports. If this is intended, add {\"rule\":\"exported-name-collision\",\"paths\":[\"billing/format.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Rename one, or alias both imports.",
+          "classification": "enforceable",
+          "symbol": "format",
+          "location": {
+            "line": 4
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "exported-name-collision",
+          "path": "orders/format.py",
+          "identity": "collision:format",
+          "message": "format is also exported by billing/format.py; report.py imports both. Rename one, or alias both imports. If this is intended, add {\"rule\":\"exported-name-collision\",\"paths\":[\"orders/format.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Rename one, or alias both imports.",
+          "classification": "enforceable",
+          "symbol": "format",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "an import that may not run",
+      "rule": "exported-name-collision",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/format.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/format.py",
+            "role": "production"
+          },
+          {
+            "file": "report.py",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "report.py",
+            "to": "orders/format.py",
+            "names": [
+              {
+                "name": "format"
+              }
+            ]
+          },
+          {
+            "from": "report.py",
+            "to": "billing/format.py",
+            "names": [
+              {
+                "name": "format",
+                "alias": "billing_format"
+              }
+            ],
+            "conditional": true
+          }
+        ],
+        "definitions": [
+          {
+            "file": "orders/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return value"
+          },
+          {
+            "file": "billing/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 4,
+            "exported": true,
+            "code": "return upper value"
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "name": "a module that is only named",
+      "rule": "exported-name-collision",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/format.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/format.py",
+            "role": "production"
+          },
+          {
+            "file": "report.py",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "report.py",
+            "to": "orders/format.py",
+            "names": [
+              {
+                "name": "format"
+              }
+            ]
+          },
+          {
+            "from": "report.py",
+            "to": "billing/format.py",
+            "names": [
+              {
+                "name": "format",
+                "alias": "billing_format"
+              }
+            ],
+            "reference": true
+          }
+        ],
+        "definitions": [
+          {
+            "file": "orders/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return value"
+          },
+          {
+            "file": "billing/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 4,
+            "exported": true,
+            "code": "return upper value"
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "name": "a name that is exported again",
+      "rule": "exported-name-collision",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/format.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/format.py",
+            "role": "production"
+          },
+          {
+            "file": "report.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/all.py",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "report.py",
+            "to": "orders/format.py",
+            "names": [
+              {
+                "name": "format"
+              }
+            ]
+          },
+          {
+            "from": "report.py",
+            "to": "billing/all.py",
+            "names": [
+              {
+                "name": "format"
+              }
+            ]
+          },
+          {
+            "from": "billing/all.py",
+            "to": "billing/format.py",
+            "names": [
+              {
+                "name": "*"
+              }
+            ],
+            "reexport": true
+          }
+        ],
+        "definitions": [
+          {
+            "file": "orders/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return value"
+          },
+          {
+            "file": "billing/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 4,
+            "exported": true,
+            "code": "return upper value"
+          }
+        ]
+      },
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "exported-name-collision",
+          "path": "billing/format.py",
+          "identity": "collision:format",
+          "message": "format is also exported by orders/format.py; report.py imports both. Rename one, or alias both imports. If this is intended, add {\"rule\":\"exported-name-collision\",\"paths\":[\"billing/format.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Rename one, or alias both imports.",
+          "classification": "enforceable",
+          "symbol": "format",
+          "location": {
+            "line": 4
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "exported-name-collision",
+          "path": "orders/format.py",
+          "identity": "collision:format",
+          "message": "format is also exported by billing/format.py; report.py imports both. Rename one, or alias both imports. If this is intended, add {\"rule\":\"exported-name-collision\",\"paths\":[\"orders/format.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Rename one, or alias both imports.",
+          "classification": "enforceable",
+          "symbol": "format",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "modules that export each other again",
+      "rule": "exported-name-collision",
+      "facts": {
+        "modules": [
+          {
+            "file": "a.ts",
+            "role": "production"
+          },
+          {
+            "file": "b.ts",
+            "role": "production"
+          },
+          {
+            "file": "main.ts",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "a.ts",
+            "to": "b.ts",
+            "names": [
+              {
+                "name": "*"
+              }
+            ],
+            "reexport": true
+          },
+          {
+            "from": "b.ts",
+            "to": "a.ts",
+            "names": [
+              {
+                "name": "*"
+              }
+            ],
+            "reexport": true
+          },
+          {
+            "from": "main.ts",
+            "to": "a.ts",
+            "names": [
+              {
+                "name": "missing"
+              }
+            ]
+          }
+        ],
+        "definitions": []
+      },
+      "findings": []
+    },
+    {
+      "name": "a collision that several modules see",
+      "rule": "exported-name-collision",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/format.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/format.py",
+            "role": "production"
+          },
+          {
+            "file": "zz/report.py",
+            "role": "production"
+          },
+          {
+            "file": "report.py",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "zz/report.py",
+            "to": "orders/format.py",
+            "names": [
+              {
+                "name": "format"
+              }
+            ]
+          },
+          {
+            "from": "zz/report.py",
+            "to": "billing/format.py",
+            "names": [
+              {
+                "name": "format"
+              }
+            ]
+          },
+          {
+            "from": "report.py",
+            "to": "orders/format.py",
+            "names": [
+              {
+                "name": "format"
+              }
+            ]
+          },
+          {
+            "from": "report.py",
+            "to": "billing/format.py",
+            "names": [
+              {
+                "name": "format"
+              }
+            ]
+          }
+        ],
+        "definitions": [
+          {
+            "file": "orders/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return value"
+          },
+          {
+            "file": "billing/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 4,
+            "exported": true,
+            "code": "return upper value"
+          }
+        ]
+      },
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "exported-name-collision",
+          "path": "billing/format.py",
+          "identity": "collision:format",
+          "message": "format is also exported by orders/format.py; report.py imports both. Rename one, or alias both imports. If this is intended, add {\"rule\":\"exported-name-collision\",\"paths\":[\"billing/format.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Rename one, or alias both imports.",
+          "classification": "enforceable",
+          "symbol": "format",
+          "location": {
+            "line": 4
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "exported-name-collision",
+          "path": "orders/format.py",
+          "identity": "collision:format",
+          "message": "format is also exported by billing/format.py; report.py imports both. Rename one, or alias both imports. If this is intended, add {\"rule\":\"exported-name-collision\",\"paths\":[\"orders/format.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Rename one, or alias both imports.",
+          "classification": "enforceable",
+          "symbol": "format",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a name that a module defines twice",
+      "rule": "exported-name-collision",
+      "facts": {
+        "modules": [
+          {
+            "file": "a.ts",
+            "role": "production"
+          },
+          {
+            "file": "b.ts",
+            "role": "production"
+          },
+          {
+            "file": "main.ts",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "main.ts",
+            "to": "a.ts",
+            "names": [
+              {
+                "name": "limit"
+              }
+            ]
+          },
+          {
+            "from": "main.ts",
+            "to": "b.ts",
+            "names": [
+              {
+                "name": "limit"
+              }
+            ]
+          }
+        ],
+        "definitions": [
+          {
+            "file": "a.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "first"
+          },
+          {
+            "file": "a.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 2,
+            "exported": true,
+            "code": "second"
+          },
+          {
+            "file": "b.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "same"
+          }
+        ]
+      },
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "exported-name-collision",
+          "path": "a.ts",
+          "identity": "collision:limit",
+          "message": "limit is also exported by b.ts; main.ts imports both. Rename one, or alias both imports. If this is intended, add {\"rule\":\"exported-name-collision\",\"paths\":[\"a.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Rename one, or alias both imports.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "exported-name-collision",
+          "path": "b.ts",
+          "identity": "collision:limit",
+          "message": "limit is also exported by a.ts; main.ts imports both. Rename one, or alias both imports. If this is intended, add {\"rule\":\"exported-name-collision\",\"paths\":[\"b.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Rename one, or alias both imports.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a name that a module defines once more in private",
+      "rule": "exported-name-collision",
+      "facts": {
+        "modules": [
+          {
+            "file": "a.ts",
+            "role": "production"
+          },
+          {
+            "file": "b.ts",
+            "role": "production"
+          },
+          {
+            "file": "main.ts",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "main.ts",
+            "to": "a.ts",
+            "names": [
+              {
+                "name": "limit"
+              }
+            ]
+          },
+          {
+            "from": "main.ts",
+            "to": "b.ts",
+            "names": [
+              {
+                "name": "limit"
+              }
+            ]
+          }
+        ],
+        "definitions": [
+          {
+            "file": "a.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": false,
+            "code": "first"
+          },
+          {
+            "file": "a.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 2,
+            "exported": true,
+            "code": "second"
+          },
+          {
+            "file": "b.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "same"
+          }
+        ]
+      },
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "exported-name-collision",
+          "path": "a.ts",
+          "identity": "collision:limit",
+          "message": "limit is also exported by b.ts; main.ts imports both. Rename one, or alias both imports. If this is intended, add {\"rule\":\"exported-name-collision\",\"paths\":[\"a.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Rename one, or alias both imports.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "exported-name-collision",
+          "path": "b.ts",
+          "identity": "collision:limit",
+          "message": "limit is also exported by a.ts; main.ts imports both. Rename one, or alias both imports. If this is intended, add {\"rule\":\"exported-name-collision\",\"paths\":[\"b.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Rename one, or alias both imports.",
+          "classification": "enforceable",
+          "symbol": "limit",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a name whose definitions are all overloads",
+      "rule": "exported-name-collision",
+      "facts": {
+        "modules": [
+          {
+            "file": "a.ts",
+            "role": "production"
+          },
+          {
+            "file": "b.ts",
+            "role": "production"
+          },
+          {
+            "file": "main.ts",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "main.ts",
+            "to": "a.ts",
+            "names": [
+              {
+                "name": "limit"
+              }
+            ]
+          },
+          {
+            "from": "main.ts",
+            "to": "b.ts",
+            "names": [
+              {
+                "name": "limit"
+              }
+            ]
+          }
+        ],
+        "definitions": [
+          {
+            "file": "a.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "first",
+            "overloads": true
+          },
+          {
+            "file": "a.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 2,
+            "exported": true,
+            "code": "second",
+            "overloads": true
+          },
+          {
+            "file": "b.ts",
+            "name": "limit",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "same"
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "name": "a collision with the advice of a language",
+      "rule": "exported-name-collision",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/format.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/format.py",
+            "role": "production"
+          },
+          {
+            "file": "report.py",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "report.py",
+            "to": "orders/format.py",
+            "names": [
+              {
+                "name": "format"
+              }
+            ]
+          },
+          {
+            "from": "report.py",
+            "to": "billing/format.py",
+            "names": [
+              {
+                "name": "format",
+                "alias": "billing_format"
+              }
+            ]
+          }
+        ],
+        "definitions": [
+          {
+            "file": "orders/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return value"
+          },
+          {
+            "file": "billing/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 4,
+            "exported": true,
+            "code": "return upper value"
+          }
+        ]
+      },
+      "collisionFix": "Rename one.",
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "exported-name-collision",
+          "path": "billing/format.py",
+          "identity": "collision:format",
+          "message": "format is also exported by orders/format.py; report.py imports both. Rename one. If this is intended, add {\"rule\":\"exported-name-collision\",\"paths\":[\"billing/format.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Rename one.",
+          "classification": "enforceable",
+          "symbol": "format",
+          "location": {
+            "line": 4
+          }
+        },
+        {
+          "tool": "structure",
+          "rule": "exported-name-collision",
+          "path": "orders/format.py",
+          "identity": "collision:format",
+          "message": "format is also exported by billing/format.py; report.py imports both. Rename one. If this is intended, add {\"rule\":\"exported-name-collision\",\"paths\":[\"orders/format.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Rename one.",
+          "classification": "enforceable",
+          "symbol": "format",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "an accepted collision",
+      "rule": "exported-name-collision",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/format.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/format.py",
+            "role": "production"
+          },
+          {
+            "file": "report.py",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [
+          {
+            "from": "report.py",
+            "to": "orders/format.py",
+            "names": [
+              {
+                "name": "format"
+              }
+            ]
+          },
+          {
+            "from": "report.py",
+            "to": "billing/format.py",
+            "names": [
+              {
+                "name": "format",
+                "alias": "billing_format"
+              }
+            ]
+          }
+        ],
+        "definitions": [
+          {
+            "file": "orders/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "return value"
+          },
+          {
+            "file": "billing/format.py",
+            "name": "format",
+            "kind": "function",
+            "line": 4,
+            "exported": true,
+            "code": "return upper value"
+          }
+        ]
+      },
+      "exceptions": [
+        {
+          "rule": "exported-name-collision",
+          "paths": ["orders/format.py"],
+          "reason": "Known."
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "an edit of one of two copies",
+      "rule": "sibling-copy-edit",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/totals.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/totals.py",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [],
+        "definitions": [
+          {
+            "file": "orders/totals.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return max ( round ( taxed , 2 ) , 0 )"
+          },
+          {
+            "file": "billing/totals.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          }
+        ]
+      },
+      "before": [
+        {
+          "file": "orders/totals.py",
+          "name": "round_total",
+          "kind": "function",
+          "line": 1,
+          "exported": true,
+          "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+        },
+        {
+          "file": "billing/totals.py",
+          "name": "round_total",
+          "kind": "function",
+          "line": 1,
+          "exported": true,
+          "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "sibling-copy-edit",
+          "path": "orders/totals.py",
+          "identity": "sibling-copy:round_total",
+          "message": "round_total is edited here but not in billing/totals.py, where it has almost the same code. Edit it there too, or merge the copies. If this is intended, add {\"rule\":\"sibling-copy-edit\",\"paths\":[\"orders/totals.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Edit it there too, or merge the copies.",
+          "classification": "enforceable",
+          "symbol": "round_total",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a copy that the baseline does not have",
+      "rule": "sibling-copy-edit",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/totals.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/totals.py",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [],
+        "definitions": [
+          {
+            "file": "orders/totals.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return max ( round ( taxed , 2 ) , 0 )"
+          },
+          {
+            "file": "billing/totals.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          }
+        ]
+      },
+      "before": [
+        {
+          "file": "billing/totals.py",
+          "name": "round_total",
+          "kind": "function",
+          "line": 1,
+          "exported": true,
+          "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "an edit of a copy in another package",
+      "rule": "sibling-copy-edit",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/totals.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/totals.py",
+            "role": "production"
+          }
+        ],
+        "packages": [
+          {
+            "root": "orders",
+            "published": false
+          },
+          {
+            "root": "billing",
+            "published": false
+          }
+        ],
+        "imports": [],
+        "definitions": [
+          {
+            "file": "orders/totals.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return max ( round ( taxed , 2 ) , 0 )"
+          },
+          {
+            "file": "billing/totals.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          }
+        ]
+      },
+      "before": [
+        {
+          "file": "orders/totals.py",
+          "name": "round_total",
+          "kind": "function",
+          "line": 1,
+          "exported": true,
+          "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+        },
+        {
+          "file": "billing/totals.py",
+          "name": "round_total",
+          "kind": "function",
+          "line": 1,
+          "exported": true,
+          "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "name": "an edit of a copy in another package that is compared",
+      "rule": "sibling-copy-edit",
+      "facts": {
+        "modules": [
+          {
+            "file": "orders/totals.py",
+            "role": "production"
+          },
+          {
+            "file": "billing/totals.py",
+            "role": "production"
+          }
+        ],
+        "packages": [
+          {
+            "root": "orders",
+            "published": false
+          },
+          {
+            "root": "billing",
+            "published": false
+          }
+        ],
+        "imports": [],
+        "definitions": [
+          {
+            "file": "orders/totals.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return max ( round ( taxed , 2 ) , 0 )"
+          },
+          {
+            "file": "billing/totals.py",
+            "name": "round_total",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+          }
+        ]
+      },
+      "before": [
+        {
+          "file": "orders/totals.py",
+          "name": "round_total",
+          "kind": "function",
+          "line": 1,
+          "exported": true,
+          "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+        },
+        {
+          "file": "billing/totals.py",
+          "name": "round_total",
+          "kind": "function",
+          "line": 1,
+          "exported": true,
+          "code": "def round_total ( items , tax ) : subtotal = sum ( item . price for item in items ) taxed = subtotal * ( 1 + tax ) return round ( taxed , 2 )"
+        }
+      ],
+      "siblingCopiesAcrossPackages": true,
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "sibling-copy-edit",
+          "path": "orders/totals.py",
+          "identity": "sibling-copy:round_total",
+          "message": "round_total is edited here but not in billing/totals.py, where it has almost the same code. Edit it there too, or merge the copies. If this is intended, add {\"rule\":\"sibling-copy-edit\",\"paths\":[\"orders/totals.py\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Edit it there too, or merge the copies.",
+          "classification": "enforceable",
+          "symbol": "round_total",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "an edit of an overload",
+      "rule": "sibling-copy-edit",
+      "facts": {
+        "modules": [
+          {
+            "file": "Money.java",
+            "role": "production"
+          },
+          {
+            "file": "Price.java",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [],
+        "definitions": [
+          {
+            "file": "Money.java",
+            "name": "of",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 changed t23",
+            "usedLocally": true,
+            "qualifier": "Money.of(int)"
+          },
+          {
+            "file": "Money.java",
+            "name": "of",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23 x",
+            "usedLocally": true,
+            "qualifier": "Money.of(long)"
+          },
+          {
+            "file": "Price.java",
+            "name": "of",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23",
+            "usedLocally": true,
+            "qualifier": "Price.of(int)"
+          }
+        ]
+      },
+      "before": [
+        {
+          "file": "Money.java",
+          "name": "of",
+          "kind": "function",
+          "line": 1,
+          "exported": true,
+          "code": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23",
+          "usedLocally": true,
+          "qualifier": "Money.of(int)"
+        },
+        {
+          "file": "Money.java",
+          "name": "of",
+          "kind": "function",
+          "line": 1,
+          "exported": true,
+          "code": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23 x",
+          "usedLocally": true,
+          "qualifier": "Money.of(long)"
+        },
+        {
+          "file": "Price.java",
+          "name": "of",
+          "kind": "function",
+          "line": 1,
+          "exported": true,
+          "code": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23",
+          "usedLocally": true,
+          "qualifier": "Price.of(int)"
+        }
+      ],
+      "findings": [
+        {
+          "tool": "structure",
+          "rule": "sibling-copy-edit",
+          "path": "Money.java",
+          "identity": "sibling-copy:Money.of(int)",
+          "message": "Money.of(int) is edited here but not in Money.java, Price.java, where it has almost the same code. Edit it there too, or merge the copies. If this is intended, add {\"rule\":\"sibling-copy-edit\",\"paths\":[\"Money.java\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "allowedForm": "Edit it there too, or merge the copies.",
+          "classification": "enforceable",
+          "symbol": "of",
+          "location": {
+            "line": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "an edit of what exists only for types",
+      "rule": "sibling-copy-edit",
+      "facts": {
+        "modules": [
+          {
+            "file": "a.ts",
+            "role": "production"
+          },
+          {
+            "file": "b.ts",
+            "role": "production"
+          }
+        ],
+        "packages": [],
+        "imports": [],
+        "definitions": [
+          {
+            "file": "a.ts",
+            "name": "run",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23 : string",
+            "untypedCode": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23"
+          },
+          {
+            "file": "b.ts",
+            "name": "run",
+            "kind": "function",
+            "line": 1,
+            "exported": true,
+            "code": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23",
+            "untypedCode": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23"
+          }
+        ]
+      },
+      "before": [
+        {
+          "file": "a.ts",
+          "name": "run",
+          "kind": "function",
+          "line": 1,
+          "exported": true,
+          "code": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23",
+          "untypedCode": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23"
+        },
+        {
+          "file": "b.ts",
+          "name": "run",
+          "kind": "function",
+          "line": 1,
+          "exported": true,
+          "code": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23",
+          "untypedCode": "t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23"
+        }
+      ],
+      "findings": []
+    }
+  ]
+}

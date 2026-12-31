@@ -1,28 +1,31 @@
 //! The reuse facts of Java files (`java-reuse`): the near-duplicate units (each method, constructor and lambda field
 //! as a language-neutral tree, in the shape the Node analyzer builds from web-tree-sitter's tree of the same file),
-//! and the definitions and imports the TypeScript scanner `readJvmDefinitions` reads.
+//! and its definitions, imports and tokens. `whole` runs the rules over the definitions and functions of a project.
 mod context;
 mod definitions;
 mod expressions;
+mod links;
 mod names;
 mod nodes;
 mod statements;
 #[cfg(test)]
 mod tests;
 mod units;
+pub mod whole;
 
 use crate::engine::report;
 use crate::near::units::Unit;
+use definitions::written::Written;
 use rayon::prelude::*;
 use serde::Serialize;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct FileFacts {
-    path: String,
+struct FileFacts<'f> {
+    path: &'f str,
     near_duplicate_units: Vec<Unit>,
     #[serde(flatten)]
-    definitions: definitions::Definitions,
+    definitions: Written<'f, 'f>,
 }
 
 /// The units of Java source text, parsed as written: the TypeScript side parses the raw text too, so the lines and
@@ -51,10 +54,11 @@ pub fn write_facts(files: &[(String, String)], out: &mut dyn std::io::Write) -> 
                     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
                     let text = String::from_utf8_lossy(&bytes);
                     let near_duplicate_units = parse_units(&text, display)?;
+                    let read = definitions::read(&text, false);
                     let facts = FileFacts {
-                        path: display.clone(),
+                        path: display,
                         near_duplicate_units,
-                        definitions: definitions::read(&text),
+                        definitions: Written::from(&read),
                     };
                     Ok::<String, String>(serde_json::to_string(&facts).expect("json"))
                 };

@@ -7,12 +7,12 @@ import { workflowCommands } from '../../../../../shared/started-files/workflow-c
 import { filesStartedByBuildTool } from './build-tool-commands.mts';
 import { filesStartedByCommand } from './command-files.mts';
 import { filesStartedBySource } from './source-starts.mts';
-import { PACKAGE_MANIFEST_PATH } from '../../../../../shared/patterns/file-patterns.mts';
+import type { MayHold } from '../../../../../shared/engine/words/files-with-words.mts';
+import { CODE_FILE, PACKAGE_MANIFEST_PATH } from '../../../../../shared/patterns/file-patterns.mts';
 
 type Found = { entryPoints: string[]; defaultExports: string[] };
 type Command = { readonly command: string; readonly directory: string };
 
-const SOURCE_FILE = /\.[cm]?[jt]sx?$/u;
 const WORKFLOW_FILE = /^\.github\/workflows\/[^/]+\.ya?ml$/u;
 const BUILD_FILE = /(?:\.gradle(?:\.kts)?|(?:^|\/)pom\.xml)$/u;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git']);
@@ -70,7 +70,7 @@ function trackedSorted(list: readonly string[], tracked: ReadonlySet<string>): s
   return [...new Set(list.filter((file) => tracked.has(file)))].toSorted(byText);
 }
 
-export function startedFiles(projectRoot: string): Found {
+export function startedFiles(projectRoot: string, mayStart: MayHold = () => true): Found {
   const files = projectFilePaths(projectRoot, {
     skipDirectory: (_, { name }) => SKIPPED_DIRECTORIES.has(name),
   });
@@ -91,7 +91,7 @@ export function startedFiles(projectRoot: string): Found {
       .filter((file) => BUILD_FILE.test(file))
       .flatMap((file) => buildToolFiles(file, readText(projectRoot, file))),
     ...files
-      .filter((file) => SOURCE_FILE.test(file))
+      .filter((file) => CODE_FILE.test(file) && mayStart(file))
       .flatMap((file) => filesStartedBySource(file, readText(projectRoot, file))),
   ];
   const tracked = new Set(files);

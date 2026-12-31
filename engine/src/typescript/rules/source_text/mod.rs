@@ -26,7 +26,7 @@ fn text_and_regex<'v>(method: &str, object: Node<'v>, first: Option<Node<'v>>) -
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some(callee) = node
             .node("callee")
             .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))

@@ -11,8 +11,7 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let logs = Logs { scopes };
     let silent: Vec<(u32, u32)> = view
-        .nodes()
-        .filter(|node| node.is("CatchClause"))
+        .of_kind("CatchClause")
         .filter(|handler| {
             let mut flow = Flow {
                 logs: &logs,

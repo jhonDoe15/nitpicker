@@ -1,7 +1,6 @@
 //! The deleted or visibility flag an element type declares, whether the type narrows it to the live value, and where
 //! a body reads or writes the flag.
 use crate::typescript::rules::effects::views::At;
-use crate::typescript::rules::program_index::nodes::breadth_first;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::{kind as k, type_flags as f};
@@ -155,9 +154,12 @@ fn is_assigned(identifier: &At) -> bool {
 }
 
 fn walk_identifiers(root: &At, name: &str, assigned: bool) -> bool {
-    breadth_first(root)
-        .iter()
-        .any(|node| node.is(k::IDENTIFIER) && node.text().as_deref() == Some(name) && is_assigned(node) == assigned)
+    let table = &root.table;
+    let mut named = table
+        .breadth_first(root.index)
+        .into_iter()
+        .filter(|index| table.kind(*index) == k::IDENTIFIER && table.text(*index).as_deref() == Some(name));
+    named.any(|index| is_assigned(&root.to(index)) == assigned)
 }
 
 /// `mentionsFlag`: the body reads the flag's name anywhere.

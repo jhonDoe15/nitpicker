@@ -8,12 +8,15 @@ import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { functionalPlugin } from '../../eslint-plugin/type-identity/functional-plugin.mts';
 import { linterConfigs } from '../typed/config-types.mts';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
-import { strictDomainConfig } from '../test-support/strict-scopes.mts';
-import { domainTypeAwareFunctionalRules } from './strict-domain.mts';
+import { strictDomainPolicy } from '../test-support/strict-scopes.mts';
+import { typedDomainPolicy } from '../test-support/typed-domain-rules.mts';
 import {
   lintTextOnEngine,
   verifyOnEngine,
 } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
+
+const strictDomainConfig = await strictDomainPolicy();
+const typedDomainRules = await typedDomainPolicy();
 
 function messagesFor(filename: string, code: string) {
   return lintFixture({ config: strictDomainConfig, filename, code })
@@ -255,7 +258,7 @@ beforeAll(() => {
           },
         },
         plugins: { functional: functionalPlugin, nitpicker: nitpickerRules },
-        rules: domainTypeAwareFunctionalRules,
+        rules: typedDomainRules,
       },
     ]),
   });

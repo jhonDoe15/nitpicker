@@ -1,21 +1,26 @@
 export type RunNotes = 'error-prone' | 'none';
 
 const NO_NOTES: RunNotes = 'none';
-const ENGINE_OFF = 'the engine is off (NITPICKER_ENGINE=off) or has no binary for this platform';
+const ENGINE_OFF = 'the engine is off (NITPICKER_ENGINE=off)';
 const STRUCTURE = 'structure';
-const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label: string])[] = [
+const NEEDS_BASE = 'repository-hygiene';
+const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label?: string])[] = [
   ['checkstyle', "nitpicker's Checkstyle checks that run on the engine", 'Checkstyle'],
   ['cpd', 'The copy-paste search', 'PMD CPD'],
+  [NEEDS_BASE, 'The search for new members that fall into a silent default', 'another tool'],
   [
     STRUCTURE,
     'The structure metrics (method size, nesting, complexity and the CRAP check)',
     'StructureMetrics',
   ],
+  ['design', 'The design rules'],
   [
     STRUCTURE,
     'One condition on a Java type, or one conversion between two types, written again',
     'the check for conditions and conversions written again',
   ],
+  ['pmd', "nitpicker's Java and Kotlin source rules that run on the engine"],
+  ['pmd', "nitpicker's check for annotations that silence PMD, SpotBugs or Error Prone"],
   [STRUCTURE, 'The shallow-module rule', 'another check'],
   [
     STRUCTURE,
@@ -23,7 +28,10 @@ const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label: 
       'repeated hook logic, repeated blocks, conflicting defaults and unread settings',
     'the check for restated formats, lists and schemas, libraries, hook logic, repeated blocks, defaults and unread settings',
   ],
+  ['duplicates', 'The check for copied code', 'jscpd'],
 ];
+const COMPARED_STEPS = ENGINE_STEPS.toSorted(([left], [right]) => left.localeCompare(right));
+const SNAPSHOT_STEPS = ENGINE_STEPS.filter(([tool]) => tool !== NEEDS_BASE);
 
 type Note = { readonly tool: string; readonly message: string };
 
@@ -31,11 +39,12 @@ function errorProneRunNote(files: number): string {
   return `Error Prone compiled all ${String(files)} files of main of the project: no engine.`;
 }
 
-function engineOffNote(unchecked: string, label: string): string {
-  return (
-    `${unchecked} did not run: ${ENGINE_OFF}. nitpicker does not start ${label} in their place; ` +
-    'install or fix the engine to check them.'
-  );
+function engineOffNote(unchecked: string, label: string | undefined): string {
+  const advice =
+    label === undefined
+      ? 'Install or fix the engine to check them.'
+      : `nitpicker does not start ${label} in their place; install or fix the engine to check them.`;
+  return `${unchecked} did not run: ${ENGINE_OFF}. ${advice}`;
 }
 
 function headNotes(notes: RunNotes, files: number): Note[] {
@@ -88,8 +97,8 @@ export function sarifRunNotes(notes: RunNotes): string {
   return entries.length === 0 ? '[]' : ['[', entries.join(',\n'), '          ]'].join('\n');
 }
 
-export function consoleRunNotes(notes: RunNotes): string {
-  const unchecked = ENGINE_STEPS.map(
+export function consoleRunNotes(notes: RunNotes, compared = true): string {
+  const unchecked = (compared ? COMPARED_STEPS : SNAPSHOT_STEPS).map(
     ([, name]) => `${name.charAt(0).toLowerCase()}${name.slice(1)}`,
   );
   return notes === NO_NOTES ? '' : `Not checked: ${unchecked.join('; ')}, because ${ENGINE_OFF}.\n`;

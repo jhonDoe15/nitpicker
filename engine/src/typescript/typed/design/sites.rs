@@ -9,7 +9,7 @@ use super::types::{Scoped, scoped_statements};
 use super::{At, Cx, Found, Site};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::tables::kind as K;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap as HashMap;
 use std::rc::Rc;
 
 fn reserve(cx: &mut Cx, candidate: String) -> String {
@@ -256,11 +256,7 @@ fn statement_entry_sites(cx: &mut Cx, file: u32, path: &str, scope: &Scoped) -> 
 }
 
 fn path_of(cx: &Cx, file: u32) -> String {
-    cx.input
-        .files
-        .iter()
-        .find(|(name, _)| name == cx.path(file))
-        .map_or_default(|(_, info)| info.path.clone())
+    cx.info(file).map_or_default(|info| info.path.clone())
 }
 
 pub fn collect_named(cx: &mut Cx, files: &[u32]) -> Found<()> {
@@ -290,12 +286,10 @@ pub fn collect_callbacks(cx: &mut Cx, files: &[u32]) -> Found<()> {
         let path = path_of(cx, *file);
         let table = cx.table(*file);
         let t = &*table;
-        let nodes = depth_first(ROOT, |node| {
+        let nodes = depth_first(ROOT, |node, pending| {
             let kind = t.kind(node);
-            if is_closure(kind) || is_class_like(kind) || is_type_node(kind) {
-                Vec::new()
-            } else {
-                t.children(node).collect()
+            if !(is_closure(kind) || is_class_like(kind) || is_type_node(kind)) {
+                pending.extend(t.children(node));
             }
         });
         let mut callbacks: Vec<(String, u32)> = Vec::new();
@@ -312,7 +306,7 @@ pub fn collect_callbacks(cx: &mut Cx, files: &[u32]) -> Found<()> {
                     .map(|closure| (name.clone(), closure)),
             );
         }
-        let mut counts: HashMap<String, u32> = HashMap::new();
+        let mut counts: HashMap<String, u32> = HashMap::default();
         for (name, closure) in callbacks {
             let ordinal = counts.entry(name.clone()).or_insert(0);
             *ordinal += 1;

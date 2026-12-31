@@ -270,8 +270,8 @@ fn is_inert<'s>(scopes: &Scopes<'_, 's>, root: Obligation<'s>) -> bool {
     true
 }
 
-/// `classify`: the known text of a value, inert text, or the value as a runtime piece.
-pub fn classify<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Piece<'s> {
+/// The known text of a value, or the value itself, which `judged` has still to look at.
+pub fn piece_of<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Piece<'s> {
     let texts: Vec<Option<String>> = leaf_values(scopes, node).into_iter().map(literal_text).collect();
     if !texts.is_empty() && texts.iter().all(Option::is_some) {
         return Piece {
@@ -279,12 +279,18 @@ pub fn classify<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Piece<'s
             node: None,
         };
     }
-    if is_inert(scopes, text_of(node)) {
+    Piece { text: None, node }
+}
+
+/// `classify`: a value that can only be inert text becomes the placeholder for it, any other stays a runtime piece.
+/// This follows the value and may take its type.
+pub fn judged<'s>(scopes: &Scopes<'_, 's>, piece: Piece<'s>) -> Piece<'s> {
+    if piece.node.is_some() && is_inert(scopes, text_of(piece.node)) {
         Piece {
             text: Some(DYNAMIC.to_string()),
             node: None,
         }
     } else {
-        Piece { text: None, node }
+        piece
     }
 }

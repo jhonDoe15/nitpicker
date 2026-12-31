@@ -3,11 +3,10 @@
 mod child;
 mod parent;
 
-use crate::typescript::ParsedFile;
+use crate::typescript::SharedFile;
 use crate::typescript::row_fetches::declared_names;
 use crate::typescript::row_fetches::find::{Body, Callable, Module, default_function, function_named};
-use crate::typescript::support::each_file::{Check, each_file, has_extension};
-use crate::typescript::support::nodes::Nodes;
+use crate::typescript::support::each_file::{Check, has_extension};
 use oxc_ast::AstKind;
 use parent::{Known, Stale};
 use std::collections::{BTreeMap, BTreeSet};
@@ -44,7 +43,7 @@ fn message(stale: &Stale) -> String {
 }
 
 /// Where the bodies of the file's own components start.
-fn bodies(parsed: &ParsedFile) -> BTreeSet<u32> {
+fn bodies(parsed: &SharedFile) -> BTreeSet<u32> {
     let module = Module::of(parsed);
     let mut starts = BTreeSet::new();
     let mut component = |from: Module, callable: Callable| match callable.body {
@@ -59,16 +58,16 @@ fn bodies(parsed: &ParsedFile) -> BTreeSet<u32> {
 }
 
 /// The first finding of each place, by where it starts.
-fn sites(parsed: &ParsedFile) -> BTreeMap<u32, String> {
+fn sites(parsed: &SharedFile) -> BTreeMap<u32, String> {
     let module = Module::of(parsed);
-    let nodes = Nodes::of(module.program);
+    let nodes = parsed.nodes();
     let (starts, mut known) = (bodies(parsed), Known::new());
     let mut found = BTreeMap::new();
     for (_, kind) in nodes.within(module.program.span) {
         if let AstKind::FunctionBody(body) = kind
             && starts.contains(&body.span.start)
         {
-            for stale in parent::read(&nodes, module, body, &mut known) {
+            for stale in parent::read(nodes, module, body, &mut known) {
                 found.entry(stale.at.start).or_insert_with(|| message(&stale));
             }
         }
@@ -76,14 +75,11 @@ fn sites(parsed: &ParsedFile) -> BTreeMap<u32, String> {
     found
 }
 
-pub fn run(args: &[String]) {
-    each_file(
-        COMMAND,
-        args,
-        Check {
-            considered,
-            concerned: |text| text.contains("useState"),
-            found: |parsed| Some(sites(parsed)),
-        },
-    );
+pub fn check() -> Check<String> {
+    Check {
+        command: COMMAND,
+        considered,
+        concerned: |text| text.contains("useState"),
+        found: |file| Some(sites(file)),
+    }
 }

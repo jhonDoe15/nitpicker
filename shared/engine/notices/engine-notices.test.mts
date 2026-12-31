@@ -78,8 +78,8 @@ describe('engine notices', () => {
       {
         tool: 'pmd',
         message:
-          "nitpicker's PMD rules did not run: the engine is off (NITPICKER_ENGINE=off) or has no binary for this " +
-          'platform. nitpicker does not start PMD in their place; install or fix the engine to check them.',
+          "nitpicker's PMD rules did not run: the engine is off (NITPICKER_ENGINE=off). nitpicker does not start " +
+          'PMD in their place; install or fix the engine to check them.',
       },
     ]);
     expect(engineFailureFindings([off, failed])).toEqual([

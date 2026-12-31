@@ -5,13 +5,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withEngineNoticesSync } from '../../engine/notices/notice-scope.mts';
 import { binary, countQuestions, name, number } from '../test-support/build.mts';
 import type { DecisionQuestion } from '../typed/solver-types.mts';
-import { PLAIN_OPTIONS } from './decide-sync.mts';
-import { engineAnswers } from './engine-answers.mts';
+import { engineAnswers, PLAIN_OPTIONS } from './engine-answers.mts';
 
 const MISSING = '/nonexistent/nitpicker-engine';
 const REQUIRED = { NITPICKER_SOLVER_ENGINE: 'required' };
-const UNCHECKED =
-  'The parts of decided-condition, shorter-condition, integer-slip and near-duplicate that need a solver did not run';
+const UNCHECKED = 'The proofs of near-duplicate that need a solver did not run';
 
 function questionsOf(label: string): DecisionQuestion[] {
   return countQuestions(label).map(([conditions, query]) => ({

@@ -36,13 +36,6 @@ export const JSDOC_RULE_OPTIONS: Record<string, object> = {
   'nitpicker/report-module-load-effects': { commonJsExports: true },
 };
 
-export const JAVASCRIPT_ONLY_RULES: Linter.RulesRecord = {
-  'no-var': 'error',
-  'prefer-const': 'error',
-  'prefer-rest-params': 'error',
-  'prefer-spread': 'error',
-};
-
 const TYPESCRIPT_SYNTAX_SELECTOR = /\bTS[A-Z]\w*/;
 const SELECTOR_RULES = new Set(['no-restricted-syntax', 'nitpicker/no-null']);
 const ACTIVE_SEVERITIES: readonly Linter.RuleSeverity[] = ['error', 'warn', 1, 2];
@@ -122,8 +115,4 @@ export function applyJavascriptDialect(
   policy: { readonly preset?: string | undefined; readonly exceptions?: unknown } | undefined,
 ): Linter.Config[] {
   return isJavascriptPolicy(policy) ? entries.flatMap(dialectEntries) : entries;
-}
-
-export function scriptRuleEntries(files: readonly string[]): Linter.Config[] {
-  return [{ files: [...files], rules: JAVASCRIPT_ONLY_RULES }];
 }

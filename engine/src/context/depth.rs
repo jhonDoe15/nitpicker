@@ -1,5 +1,5 @@
 use super::{FileUnits, Member, MemberKind, Shape, Type, TypeKind, Visibility};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub const MIN_INTERFACE_MEMBERS: u32 = 4;
@@ -9,7 +9,7 @@ pub const MAX_DEPTH: f64 = 2.0;
 pub const MIN_THIN_SHARE: f64 = 0.5;
 pub const MIN_PASS_THROUGH_SHARE: f64 = 0.3;
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Depth {
     pub package: String,

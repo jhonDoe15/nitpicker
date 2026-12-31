@@ -1,7 +1,5 @@
 import type { FailureMessageCase } from './typed/case-types.mts';
-import * as typescriptParser from '@typescript-eslint/parser';
-import { reactSyntaxConfigFor } from '../../eslint-config/react/react-scope.mts';
-import { defaultResolvedLayout } from '../../layout.mts';
+import { reactSyntaxPolicy } from '../../eslint-config/react/test-support/react-policy.mts';
 import { browserCases } from './react/browser-cases.mts';
 import { componentTestCases } from './react/component-test-cases.mts';
 import { correctnessCases } from './react/correctness-cases.mts';
@@ -17,19 +15,12 @@ const CSS_IN_JS = 'css-in-js';
 const INLINE_STYLE_BOX = "export const Box = () => <div style={{ color: 'red' }} />;";
 const DATA_FETCH_IN_EFFECT = `useEffect(() => { fetch(\`/items/\${a}\`); }, [a]);`;
 const filename = 'src/main/ui/fixture.tsx';
-const parserConfig = { languageOptions: { parser: typescriptParser } };
 
 async function reactConfigsFor(): Promise<ReactConfigs> {
   return {
-    'class-names': [parserConfig, ...(await reactSyntaxConfigFor(defaultResolvedLayout))],
-    [CSS_IN_JS]: [
-      parserConfig,
-      ...(await reactSyntaxConfigFor(defaultResolvedLayout, { styling: CSS_IN_JS })),
-    ],
-    'inline-style': [
-      parserConfig,
-      ...(await reactSyntaxConfigFor(defaultResolvedLayout, { styling: 'inline-style' })),
-    ],
+    'class-names': await reactSyntaxPolicy(),
+    [CSS_IN_JS]: await reactSyntaxPolicy({ policy: { react: { styling: CSS_IN_JS } } }),
+    'inline-style': await reactSyntaxPolicy({ policy: { react: { styling: 'inline-style' } } }),
   };
 }
 

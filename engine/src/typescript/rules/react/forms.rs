@@ -25,7 +25,7 @@ static LABEL_COMPONENT: LazyLock<Regex> =
 fn openings<'v>(context: &Context<'_, 'v>) -> Vec<Node<'v>> {
     context
         .estree
-        .map_or_default(|(view, _)| view.nodes().filter(|node| node.is("JSXOpeningElement")).collect())
+        .map_or_default(|(view, _)| view.of_kind("JSXOpeningElement").collect())
 }
 
 fn has(opening: Node, name: &str) -> bool {

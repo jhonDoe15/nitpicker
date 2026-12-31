@@ -46,7 +46,7 @@ pub fn check(context: &mut Context) {
     let facts = std::cell::OnceCell::new();
     let mut found = Vec::new();
     let mut reported = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         for connected in connected_props(scopes, call) {
             if !reported.contains(&connected.value) {
                 reported.push(connected.value);

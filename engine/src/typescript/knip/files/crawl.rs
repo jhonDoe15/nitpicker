@@ -1,9 +1,90 @@
-//! tinyglobby 0.2.17's `glob` with knip's options (`absolute`, `dot`, no symbolic links, no folder expansion): the
+//! tinyglobby 0.2.17's `glob` with knip's options (`absolute`, no symbolic links, no folder expansion): the
 //! crawl starts at the folder all globs share, skips folders no glob can reach or an ignore glob matches, and keeps
 //! files a glob matches and no ignore glob does.
 use super::paths::{join, normalize, posix_relative};
 use crate::typescript::knip::picomatch::scan::scan;
-use crate::typescript::knip::picomatch::{Matcher, Options};
+use crate::typescript::knip::picomatch::{Globs, Matcher, Options};
+use rustc_hash::FxHashMap;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+/// What a crawl learns that the next ones need too: knip globs the same workspace for every plugin and config.
+#[derive(Default)]
+struct Known {
+    folders: FxHashMap<String, Rc<Vec<Entry>>>,
+    /// By ignore globs and options, whether each path asked for so far is ignored.
+    ignored: FxHashMap<(Vec<String>, Options), Rc<Ignorer>>,
+}
+
+/// A file or folder, by its absolute path.
+struct Entry {
+    path: String,
+    is_folder: bool,
+}
+
+struct Ignorer {
+    globs: Globs,
+    answers: RefCell<FxHashMap<String, bool>>,
+}
+
+impl Ignorer {
+    fn of(globs: Vec<String>, opts: Options) -> Option<Rc<Ignorer>> {
+        let key = (globs, opts);
+        if let Some(known) = KNOWN.with_borrow(|known| known.ignored.get(&key).cloned()) {
+            return Some(known);
+        }
+        let ignorer = Rc::new(Ignorer {
+            globs: key
+                .0
+                .iter()
+                .map(|glob| Matcher::new(glob, opts))
+                .collect::<Option<Globs>>()?,
+            answers: RefCell::default(),
+        });
+        KNOWN.with_borrow_mut(|known| known.ignored.insert(key, ignorer.clone()));
+        Some(ignorer)
+    }
+
+    fn is_match(&self, relative: &str) -> Option<bool> {
+        if let Some(answer) = self.answers.borrow().get(relative) {
+            return Some(*answer);
+        }
+        let answer = self.globs.any(relative)?;
+        self.answers.borrow_mut().insert(relative.to_string(), answer);
+        Some(answer)
+    }
+}
+
+thread_local! {
+    static KNOWN: RefCell<Known> = RefCell::default();
+}
+
+/// Forgets the workspace, for a test that writes another one in its place.
+#[cfg(test)]
+pub(super) fn forget() {
+    KNOWN.take();
+}
+
+/// The files and folders in `dir`, links left out; none for a folder that cannot be read.
+fn entries_of(dir: &str) -> Option<Rc<Vec<Entry>>> {
+    if let Some(known) = KNOWN.with_borrow(|known| known.folders.get(dir).cloned()) {
+        return Some(known);
+    }
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let Ok(kind) = entry.file_type() else { continue };
+        let name = entry.file_name().into_string().ok()?;
+        if kind.is_file() || kind.is_dir() {
+            found.push(Entry {
+                path: join(dir, &name),
+                is_folder: kind.is_dir(),
+            });
+        }
+    }
+    let found = Rc::new(found);
+    KNOWN.with_borrow_mut(|known| known.folders.insert(dir.to_string(), found.clone()));
+    Some(found)
+}
 
 struct Partial {
     parts: Vec<(String, Matcher)>,
@@ -11,7 +92,7 @@ struct Partial {
 
 /// Absolute paths of the files under `cwd` matching `patterns` but no `ignore` glob; `None` when a glob reaches
 /// outside `cwd` or cannot be matched exactly.
-pub fn glob(cwd: &str, patterns: &[String], ignore: &[String]) -> Option<Vec<String>> {
+pub fn glob(cwd: &str, patterns: &[String], ignore: &[String], dot: bool) -> Option<Vec<String>> {
     if cwd.contains(['(', ')', '[', ']', '{', '}', '*', '?', '|', '\\', '!', '+', '@']) {
         return None;
     }
@@ -36,9 +117,9 @@ pub fn glob(cwd: &str, patterns: &[String], ignore: &[String]) -> Option<Vec<Str
             ignores.push(normalize_pattern(&pattern[1..], cwd, &mut root, true)?);
         }
     }
-    let opts = Options::new(true, true);
-    let matcher: Vec<Matcher> = matches.iter().map(|p| Matcher::new(p, opts)).collect::<Option<_>>()?;
-    let ignorer: Vec<Matcher> = ignores.iter().map(|p| Matcher::new(p, opts)).collect::<Option<_>>()?;
+    let opts = Options::new(dot, true);
+    let matcher: Globs = matches.iter().map(|p| Matcher::new(p, opts)).collect::<Option<_>>()?;
+    let ignorer = Ignorer::of(ignores, opts)?;
     let partial: Vec<Partial> = matches.iter().map(|p| partial(p, opts)).collect::<Option<_>>()?;
     let crawl_root = root.path.replace('\\', "");
     if crawl_root != cwd && !crawl_root.starts_with(&format!("{cwd}/")) {
@@ -140,36 +221,28 @@ fn partial(pattern: &str, opts: Options) -> Option<Partial> {
 
 struct Crawler<'a> {
     start: usize,
-    matcher: &'a [Matcher],
-    ignorer: &'a [Matcher],
+    matcher: &'a Globs,
+    ignorer: &'a Ignorer,
     partial: &'a [Partial],
 }
 
 impl Crawler<'_> {
     fn walk(&self, dir: &str, found: &mut Vec<String>) -> Option<()> {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return Some(());
-        };
+        let entries = entries_of(dir)?;
         let mut folders = Vec::new();
-        for entry in entries {
-            let Ok(entry) = entry else { continue };
-            let Ok(kind) = entry.file_type() else { continue };
-            let name = entry.file_name().into_string().ok()?;
-            let path = join(dir, &name);
+        for Entry { path, is_folder } in entries.iter() {
             let relative = &path[self.start.min(path.len())..];
-            if kind.is_file() {
-                if any(self.matcher, relative)? && !any(self.ignorer, relative)? {
-                    found.push(path.clone());
-                }
-            } else if kind.is_dir() {
-                let skipped = (relative != "." && !self.reachable(relative)?) || any(self.ignorer, relative)?;
+            if *is_folder {
+                let skipped = (relative != "." && !self.reachable(relative)?) || self.ignorer.is_match(relative)?;
                 if !skipped {
                     folders.push(path);
                 }
+            } else if self.matcher.any(relative)? && !self.ignorer.is_match(relative)? {
+                found.push(path.clone());
             }
         }
         for folder in folders {
-            self.walk(&folder, found)?;
+            self.walk(folder, found)?;
         }
         Some(())
     }
@@ -199,13 +272,4 @@ impl Crawler<'_> {
         }
         Some(false)
     }
-}
-
-fn any(matchers: &[Matcher], path: &str) -> Option<bool> {
-    for matcher in matchers {
-        if matcher.is_match(path)? {
-            return Some(true);
-        }
-    }
-    Some(false)
 }

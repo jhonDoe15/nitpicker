@@ -14,7 +14,7 @@ const main = (value: string) =>
 describe('Cargo freshness across engine worktrees', () => {
   it.each(['source', 'embedded table'])('rebuilds changed %s even with older mtimes', (changed) => {
     const root = project({
-      '.github/actions/engine/action.yml':
+      '.github/actions/engine/key/action.yml':
         'runs:\n  steps:\n    - env:\n        SOURCES: ' +
         "hashFiles('engine/src/**', 'shared/library-behaviours/**', 'engine/Cargo.toml')\n",
       'engine/Cargo.toml':

@@ -1,0 +1,43 @@
+name: Name the stored engines
+description: The cache keys of the engine built from the checked-out sources.
+
+# Every key holds a hash of everything the engine is built from, so any change to those files is a new
+# build, and a job never gets the binary of other sources. scripts/ci/engine-key/engine-key.test.mts
+# fails when the engine embeds a file the hash leaves out.
+outputs:
+  binary:
+    description: The key of the quick build
+    value: ${{ steps.keys.outputs.binary }}
+  optimized:
+    description: The key of the build with the optimizations of a release
+    value: ${{ steps.keys.outputs.optimized }}
+  crates:
+    description: The key of the crates the quick build depends on
+    value: ${{ steps.keys.outputs.crates }}
+runs:
+  using: composite
+  steps:
+    - id: keys
+      shell: bash
+      env:
+        SYSTEM: ${{ runner.os }}-${{ runner.arch }}
+        SOURCES: >-
+          ${{ hashFiles('.github/actions/engine/**', 'engine/Cargo.toml', 'engine/Cargo.lock',
+          'engine/rust-toolchain.toml', 'engine/build.rs', 'engine/src/**', 'engine/vendor/**', 'engine/stubs/**',
+          'engine/tests/rules/**',
+          'languages/java/gradle/*.xml', 'languages/java/gradle/errorprone/*.json', 'shared/library-behaviours/**/*.json',
+          'shared/exceptions/engine/*.json', 'shared/report-output/engine/*.json', 'shared/paths/glob-cases.json',
+          'shared/limits/**/*.json', 'shared/unused-api/*.json', 'shared/rules/facts/fixtures/reuse-cases.json',
+          'shared/rules/design/fixtures/design-cases.json',
+          'languages/python/rules/environment/roots.py',
+          'languages/python/rules/honesty/round_trips/pairs.py',
+          'languages/typescript/preset/layout/test-support/layout-cases.json') }}
+        OPTIMIZATIONS: ${{ hashFiles('.github/actions/optimized-engine/action.yml') }}
+        CRATES: ${{ hashFiles('.github/actions/engine/**', 'engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+      run: |
+        test -n "$SOURCES"
+        test -n "$OPTIMIZATIONS"
+        test -n "$CRATES"
+        echo "binary=engine-binary-v1-$SYSTEM-${ImageOS:-unknown}-$SOURCES" >> "$GITHUB_OUTPUT"
+        echo "optimized=engine-optimized-v1-$SYSTEM-$SOURCES-$OPTIMIZATIONS" >> "$GITHUB_OUTPUT"
+        echo "crates=engine-crates-v1-$SYSTEM-${ImageOS:-unknown}-$CRATES" >> "$GITHUB_OUTPUT"

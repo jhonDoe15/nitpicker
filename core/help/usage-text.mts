@@ -60,6 +60,7 @@ export const FLAGS: readonly Row[] = [
   ['--jobs <n>', 'In a monorepo, run up to n projects at once (default: by project size).'],
   ['--details', 'Print every new and held finding with its full message.'],
   ['--json', 'Print one compact JSON result on stdout instead of the summary.'],
+  ['--metrics', 'With --all: also report the metric of every function, module and package.'],
   ['--quick', 'Run only the fast checks and skip the tests and what builds on them.'],
   ['--staged', 'Judge the git index (what the next commit would contain), not the working tree.'],
   ['--output <dir>', 'Write the reports to this directory.'],
@@ -107,7 +108,7 @@ const CACHE_PUBLISH_USAGE =
 const USAGE_LINES: readonly [string, ...string[]] = [
   'nitpicker [<path>...] [--base <ref>] [--output <dir>] [--all [--fix --rule <tool/rule>] | --fix [--dry-run] [--verify narrow|full]] [--analyzer <name>]...',
   '          [--rule <substring>]... [--label <label>]... [--project <path>]... [--jobs <n>] [--details]',
-  '          [--json] [--quick] [--staged] [--shard-count <n> --shard-index <i>] [--defer-exit] [--no-cache]',
+  '          [--json] [--metrics] [--quick] [--staged] [--shard-count <n> --shard-index <i>] [--defer-exit] [--no-cache]',
   '          [--help] [--version]',
   INIT_USAGE,
   AGGREGATE_USAGE,

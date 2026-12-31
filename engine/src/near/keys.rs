@@ -23,6 +23,11 @@ pub const ABSTRACT: KeyMode<'static> = KeyMode {
     values: false,
     parameters: None,
 };
+pub const EXACT: KeyMode<'static> = KeyMode {
+    bound: Bound::Number,
+    values: true,
+    parameters: None,
+};
 pub const OWN: KeyMode<'static> = KeyMode {
     bound: Bound::Id,
     values: true,

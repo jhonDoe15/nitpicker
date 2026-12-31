@@ -73,7 +73,7 @@ export async function runAnalyzers(request: AnalyzerRequest): Promise<AnalyzerRu
     throw new TypeError('liveProjectRoot is required');
   }
 
-  const plan = planCarried(analyzers);
+  const plan = planCarried(analyzers, projectRoot);
   const { tasks, toolErrors, metadata } = prepareFrozen({ analyzers, plan }, request, checkpoints);
 
   const scheduled = await scheduleTasks(tasks, {

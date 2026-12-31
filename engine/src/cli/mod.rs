@@ -2,6 +2,7 @@
 pub mod args;
 pub mod help;
 pub mod java;
+pub mod linter;
 pub mod rules;
 pub mod typescript;
 
@@ -29,6 +30,10 @@ pub fn command(args: Vec<String>) -> (&'static str, Vec<String>) {
         }
         Some("--version" | "-V") => {
             println!("{}", help::version());
+            std::process::exit(args::DONE);
+        }
+        Some("--build-id") => {
+            println!("{}", env!("NITPICKER_ENGINE_BUILD_ID"));
             std::process::exit(args::DONE);
         }
         Some(first) => match help::command(first) {

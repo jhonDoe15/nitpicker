@@ -1,5 +1,5 @@
 use super::facts::{Format, Import, Listed, Stated, value_set};
-use crate::typescript::ParsedFile;
+use crate::typescript::{ParsedFile, SharedFile};
 use oxc_ast::ast::{
     Argument, ArrayExpressionElement, CallExpression, ExportAllDeclaration, ExportFromDeclaration, Expression,
     ImportDeclaration, ImportDeclarationSpecifier, ImportExpression, ImportOrExportKind, NewExpression, RegExpLiteral,
@@ -240,34 +240,33 @@ fn specifiers(file: &ParsedFile) -> Vec<String> {
         .collect()
 }
 
-pub fn read(path: &str, source: &str, listing: bool, stated: &mut Stated) -> Result<(), String> {
-    crate::typescript::with_tokens(path, source, |file| {
-        if file.panicked || !file.errors.is_empty() {
-            return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
-        }
-        stated.imports = specifiers(file);
-        if listing {
-            stated.written = super::blocks::script(file);
-        }
-        let lines: Vec<usize> = std::iter::once(0)
-            .chain(file.text.match_indices('\n').map(|(at, _)| at + 1))
-            .collect();
-        let mut reader = Reader {
-            file,
-            lines,
-            constant: false,
-            stated,
-        };
-        reader.visit_program(file.program);
-        let mut shapes = std::mem::take(&mut reader.stated.shapes);
-        super::shapes::read(file, &|at| reader.place(at), &mut shapes);
-        reader.stated.shapes = shapes;
-        let mut blocks = Vec::new();
-        super::hooks::read(path, source, &|at| reader.place(at), &mut blocks);
-        reader.stated.blocks = blocks;
-        let mut copies = Vec::new();
-        super::provided::read(path, source, &|at| reader.place(at), &mut copies);
-        reader.stated.copies = copies;
-        Ok(())
-    })
+/// Reads what a script states; `path` is where it is in the project.
+pub fn read(path: &str, file: &SharedFile, listing: bool, stated: &mut Stated) -> Result<(), String> {
+    if file.panicked || !file.errors.is_empty() {
+        return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
+    }
+    stated.imports = specifiers(file);
+    if listing {
+        stated.written = super::blocks::script(file);
+    }
+    let lines: Vec<usize> = std::iter::once(0)
+        .chain(file.text.match_indices('\n').map(|(at, _)| at + 1))
+        .collect();
+    let mut reader = Reader {
+        file,
+        lines,
+        constant: false,
+        stated,
+    };
+    reader.visit_program(file.program);
+    let mut shapes = std::mem::take(&mut reader.stated.shapes);
+    super::shapes::read(file, &|at| reader.place(at), &mut shapes);
+    reader.stated.shapes = shapes;
+    let mut blocks = Vec::new();
+    super::hooks::read(path, file, &|at| reader.place(at), &mut blocks);
+    reader.stated.blocks = blocks;
+    let mut copies = Vec::new();
+    super::provided::read(file, &|at| reader.place(at), &mut copies);
+    reader.stated.copies = copies;
+    Ok(())
 }

@@ -1,4 +1,4 @@
-//! `read-mentions.mts`: the tables an ORM read names (its own and the joined ones), the soft-delete columns and
+//! The tables an ORM read names (its own and the joined ones), the soft-delete columns and
 //! filter helpers the call mentions for each, and whether it reads deleted rows on purpose.
 use super::columns::{COLUMN_NAMES, column_key, is_acknowledgement, is_column, is_helper_name, set_column};
 use crate::typescript::rules::html_text::parts::js_trim;

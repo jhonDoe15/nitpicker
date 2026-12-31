@@ -18,19 +18,23 @@ import { typescriptApi } from '../../typed/typescript-program.mts';
 import { withoutRejectedOptions } from '../../typecheck/removed-options/inherited-config.mts';
 import { fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { Override, Partition, Translation } from '../plan/oxlint-shapes.mts';
+import { ruleSetsOf } from '../plan/rule-sets/rule-sets.mts';
+import { typeAwarePartition, withRules } from '../plan/rule-sets/type-aware-partition.mts';
 import { materializedDirectory } from './oxlint-inline-config.mts';
 import { stageConfigOptions } from './oxlint-paths.mts';
 
 const TSCONFIG = 'tsconfig.json';
+const EVERY_FILE = '**/*';
 
 export type StageConfig = {
   readonly configPath: string;
   readonly nativeConfigPath: string;
   readonly files: readonly string[];
   readonly typeAware: boolean;
+  readonly loadsPlugins: boolean;
+  /** What each file is linted with, one text per distinct set of rules, globals and settings. */
+  readonly ruleSets: ReadonlyMap<string, string>;
 };
-
-type WrittenConfig = StageConfig & { readonly loadsPlugins: boolean };
 
 type OxlintConfig = {
   readonly plugins: readonly string[];
@@ -160,6 +164,7 @@ function lintTypeScriptConfig(projectConfigPath: string, stage: string): string 
       noEmit: true,
       checkers: 1,
     },
+    contentMappers: [],
   });
 }
 
@@ -181,7 +186,7 @@ export function writeStageConfigs({
 }: {
   readonly stage: string;
   readonly translation: Translation;
-}): WrittenConfig[] {
+}): StageConfig[] {
   const bridge = checkoutModuleUrl(new URL('../oxlint-bridge.mjs', import.meta.url)).href;
   const jsPlugins = translation.plugins.map((plugin) => {
     writeFileSync(
@@ -191,13 +196,12 @@ export function writeStageConfigs({
     return { alias: plugin.alias, file: `./${STAGE_DIRECTORY}/${plugin.alias}.mjs` };
   });
   const bridgedRulePrefixes = translation.plugins.map(({ alias }) => `${alias}/`);
-  const { typeAwareRules } = translation;
   const plain = translation.partitions.map((partition) => ({
-    partition: withRules(partition, (rule) => !typeAwareRules.has(rule)),
+    partition: withRules(partition, (rule) => !translation.typeAwareRules.has(rule)),
     plugins: jsPlugins,
     typeAware: false,
   }));
-  const typed = typeAwarePartition(translation.partitions, typeAwareRules);
+  const typed = typeAwarePartition(translation.partitions, translation.typeAwareRules);
   const passes = typed === undefined ? plain : [...plain, { ...typed, plugins: [] }];
   return passes.map(({ partition, plugins, typeAware }, index) => {
     const configPath = path.join(stage, `${STAGE_DIRECTORY}rc-${String(index)}.json`);
@@ -206,7 +210,8 @@ export function writeStageConfigs({
     writeFileSync(configPath, JSON.stringify(config, null, 2));
     writeFileSync(nativeConfigPath, JSON.stringify(nativeConfig(config, bridgedRulePrefixes)));
     const loadsPlugins = config.jsPlugins.length > 0;
-    return { configPath, nativeConfigPath, files: partition.files, typeAware, loadsPlugins };
+    const passed = { files: partition.files, ruleSets: ruleSetsOf(partition) };
+    return { configPath, nativeConfigPath, typeAware, loadsPlugins, ...passed };
   });
 }
 
@@ -218,38 +223,6 @@ function pluginsUsedBy(
   return plugins
     .filter(({ alias }) => rules.some((rule) => rule.startsWith(`${alias}/`)))
     .map(({ file }) => file);
-}
-
-function withRules(partition: Partition, keeps: (rule: string) => boolean): Partition {
-  return {
-    ...partition,
-    overrides: partition.overrides.map((override) => ({
-      ...override,
-      rules: Object.fromEntries(Object.entries(override.rules).filter(([rule]) => keeps(rule))),
-    })),
-  };
-}
-
-function typeAwarePartition(
-  partitions: readonly Partition[],
-  typeAwareRules: ReadonlySet<string>,
-): { readonly partition: Partition; readonly typeAware: true } | undefined {
-  const typed = partitions
-    .map((partition) => withRules(partition, (rule) => typeAwareRules.has(rule)))
-    .filter(({ overrides }) => overrides.some(({ rules }) => Object.keys(rules).length > 0));
-  if (typed.length === 0) {
-    return undefined;
-  }
-  return {
-    partition: {
-      settings: {},
-      files: [...new Set(partitions.flatMap(({ files }) => files))],
-      overrides: typed.flatMap(({ overrides }) =>
-        overrides.filter(({ rules }) => Object.keys(rules).length > 0),
-      ),
-    },
-    typeAware: true,
-  };
 }
 
 function nativeConfig(config: OxlintConfig, bridgedRulePrefixes: readonly string[]): OxlintConfig {
@@ -292,6 +265,9 @@ function stageConfig(
     jsPlugins,
     categories: Object.fromEntries(categories.map((category) => [category, 'off'])),
     settings,
-    overrides,
+    overrides:
+      overrides.length === 1
+        ? overrides.map((override) => ({ ...override, files: [EVERY_FILE] }))
+        : overrides,
   };
 }

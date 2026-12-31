@@ -2,7 +2,10 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import type { Environment } from '../../../../../shared/processes/environment.mts';
+import type { LintEngineOptions } from '../../lint-engine/typed/tools.mts';
 import { lintWithOxlint } from '../oxlint-runner.mts';
+import { type StartedPlan, startedPlan } from '../plan/planned-lint.mts';
 import { type LintProjectRequest, oxlintOptions } from './oxlint-runs.mts';
 
 export const TYPED_POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
@@ -46,23 +49,35 @@ function noResidualRun(): never {
   throw new Error('no rule needs ESLint here');
 }
 
+/** The plan of a lint, made by the engine of the test run also when the lint itself gets a stub or no engine. */
+export function planByOwnEngine(options: LintEngineOptions, environment: Environment): StartedPlan {
+  return startedPlan(options, {
+    ...environment,
+    NITPICKER_ENGINE: process.env['NITPICKER_ENGINE'],
+  });
+}
+
 export function lintProject(request: LintProjectRequest): ReturnType<typeof lintWithOxlint> {
-  const { root, patterns, projectConfigName, runEslintCli = noResidualRun, spawnReport } = request;
-  const { environment = process.env } = request;
+  const { root, patterns, projectConfigName, runEslintCli = noResidualRun } = request;
+  const { spawnReport, onFirstReports } = request;
   const projectConfigPath =
     projectConfigName === undefined ? undefined : path.join(root, projectConfigName);
+  const options = oxlintOptions(root, patterns);
+  const environment = {
+    ...(request.environment ?? process.env),
+    NITPICKER_DIFF_ESLINT_POLICY_CONFIG: path.join(root, 'policy.mjs'),
+    NITPICKER_DIFF_ESLINT_PROJECT_ROOT: root,
+    ...(projectConfigPath === undefined
+      ? {}
+      : { NITPICKER_DIFF_ESLINT_PROJECT_CONFIG: projectConfigPath }),
+  };
   return lintWithOxlint({
-    options: oxlintOptions(root, patterns),
+    options,
     projectConfigPath,
-    environment: {
-      ...environment,
-      NITPICKER_DIFF_ESLINT_POLICY_CONFIG: path.join(root, 'policy.mjs'),
-      NITPICKER_DIFF_ESLINT_PROJECT_ROOT: root,
-      ...(projectConfigPath === undefined
-        ? {}
-        : { NITPICKER_DIFF_ESLINT_PROJECT_CONFIG: projectConfigPath }),
-    },
+    environment,
+    plan: planByOwnEngine(options, environment),
     runEslintCli,
     spawnReport,
+    onFirstReports,
   });
 }

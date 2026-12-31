@@ -10,6 +10,7 @@ import {
   javaFormatterFlags,
   javaFormatterSettings,
 } from '../adapters/style/java-style.mts';
+import { formatterVersion } from '../adapters/style/jvm-formatters.mts';
 import { formatTool, hostAsmTool, resolveTools } from './maven-tools.mts';
 import { writeSpringRoles } from '../catalog/settings/spring-roles.mts';
 import { writeSpringRuleset } from '../adapters/spring/proxies/proxy-ruleset.mts';
@@ -23,7 +24,7 @@ import { pitHistoryOf } from '../builds/pit-history/pit-history.mts';
 import { effectsOptions } from '../adapters/effects/effects-options.mts';
 import { withMavenEffects } from './effects/effects-session.mts';
 import { startMavenIndex } from '../builds/build-index/maven-index.mts';
-import { analyzeModule, staleOutputs } from './module/maven-module.mts';
+import { analyzeModules, staleOutputs } from './module/maven-module.mts';
 import { startJavaToolHosts } from './programs/tool-host-program.mts';
 import { holdsWholeReactor, mavenScope, missesUsers } from './reactor/maven-scope.mts';
 import { reactorRootFor } from './reactor/reactor-root.mts';
@@ -94,27 +95,35 @@ function readModules(
 function analyzeAll({ analyzed, policy, kotlin, work, ...shared }: AnalyzeRequest): unknown[] {
   const indentation = checkstyleIndentation(policy.conventions);
   const formatterFlags = javaFormatterFlags(policy.conventions);
-  const style = { javaStyle: policy.javaStyle, indentation, formatterFlags };
+  const style = {
+    javaStyle: policy.javaStyle,
+    indentation,
+    formatterFlags,
+    formatterVersion: formatterVersion(
+      policy.javaStyle,
+      shared.pinned,
+      javaFormatterSettings(policy.conventions).version,
+    ),
+  };
   const springRoles = writeSpringRoles(policy['springRoles'], work);
   const springRules = writeSpringRuleset(shared.projectRoot, work);
-  return analyzed
-    .map(({ module, classpaths }) =>
-      analyzeModule({
-        ...shared,
-        module,
-        classpaths,
-        style,
-        retriesPass: usesConfigRetries(policy.toolPrecedence),
-        pitHistory: pitHistoryOf(policy, shared.projectRoot),
-        kotlinOptions: kotlin.options,
-        spring: policy['spring'],
-        featureFolders: policy['featureFolders'],
-        springRoles,
-        springRules,
-        mutationScope: policy['mutationScope'],
-      }),
-    )
-    .filter((failure) => failure !== undefined);
+  return analyzeModules(
+    analyzed.map(({ module, classpaths }) => ({
+      ...shared,
+      module,
+      classpaths,
+      style,
+      retriesPass: usesConfigRetries(policy.toolPrecedence),
+      pitHistory: pitHistoryOf(policy, shared.projectRoot),
+      kotlinOptions: kotlin.options,
+      spring: policy['spring'],
+      featureFolders: policy['featureFolders'],
+      springRoles,
+      springRules,
+      mutationScope: policy['mutationScope'],
+    })),
+    shared,
+  );
 }
 
 function extraTools({ modules, policy, pinned, kotlin }: ToolsRequest): unknown[] {
@@ -178,7 +187,7 @@ function prepare(
   const since = Date.now() - REPORT_CLOCK_SKEW_MS;
   const build = { ...run, projectRoot: run.mavenRoot, selection: scope.selection, work };
   const { timedOut, failed } = buildReactor(
-    { ...build, modules: built, reruns: testReruns(configs) },
+    { ...build, modules: built, reactor, environment, reruns: testReruns(configs) },
     { policy, reported: modules },
   );
   const failedModules = new Set(failed.map((entry) => entry.module));

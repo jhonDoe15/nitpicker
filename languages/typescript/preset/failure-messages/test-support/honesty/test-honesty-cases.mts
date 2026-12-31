@@ -1,18 +1,13 @@
 import type { CaseRow, FailureMessageCase } from '../typed/case-types.mts';
-import { listOf } from '../../../../../../shared/values/readers.mts';
-import * as typescriptParser from '@typescript-eslint/parser';
-import { resolveLayout } from '../../../layout.mts';
-import { strictTestConfigFor } from '../../../eslint-config/strict-tests.mts';
-import { testHonestyConfigFor } from '../../../eslint-config/test-honesty/index.mts';
+import { policyPart } from '../../../test-support/policy-part.mts';
 
-const layout = resolveLayout();
-const config = [
-  { languageOptions: { parser: typescriptParser } },
-  ...strictTestConfigFor(layout),
-  ...listOf(
-    Reflect.apply(testHonestyConfigFor, undefined, [layout, { setupFiles: ['test/setup.ts'] }]),
-  ),
-];
+const files = {
+  'vitest.config.ts': "export default { test: { setupFiles: ['test/setup.ts'] } };",
+  'test/setup.ts': '',
+};
+async function honestyPolicy() {
+  return policyPart(['tests', 'test-honesty'], { files });
+}
 
 function honestyCase([
   name,
@@ -20,7 +15,7 @@ function honestyCase([
   allowed,
   filename = 'test/orders.test.ts',
 ]: CaseRow): FailureMessageCase {
-  return { name: `test honesty: ${name}`, config, filename, banned, allowed };
+  return { name: `test honesty: ${name}`, config: honestyPolicy, filename, banned, allowed };
 }
 
 const HONESTY_ROWS = [

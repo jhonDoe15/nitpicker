@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -8,8 +8,12 @@ import {
   parseJson,
   textOf,
 } from '../../../../shared/values/readers.mts';
+import { STORED_LISTINGS_VARIABLE } from '../../../../shared/project-files/stored/stored-listings.mts';
+import { cachedValue } from '../../../../shared/values/caching/cached-value.mts';
+import { once } from '../../../../shared/values/caching/memoized.mts';
 import { chainOf, parentDirectory } from '../../../../shared/traversal.mts';
-import { loadInChild, loaderScript } from '../project-configs/config-module.mts';
+import { loadInChild, loaderScript, startInChild } from '../project-configs/config-module.mts';
+import type { ChildLoad } from '../project-configs/project-config-types.mts';
 import type { EnvironmentRead, ReadRequest } from './typed/environment-types.mts';
 import { aliasesFromConfig } from './aliases.mts';
 import { environmentsFromConfig, testFilesFromConfig } from './files/environments.mts';
@@ -133,17 +137,42 @@ export async function readEnvironment({
   };
 }
 
-export function readConfigInChild({
-  configFile,
-  projectRoot,
-  resolveRoots,
-  timeoutMs,
-}: ReadRequest & { readonly timeoutMs?: number | undefined }): unknown {
-  return loadInChild({
+type ConfigRead = ReadRequest & { readonly timeoutMs?: number | undefined };
+
+const readsOfRun = new Map<string, () => unknown>();
+
+function childLoad({ configFile, projectRoot, resolveRoots, timeoutMs }: ConfigRead): ChildLoad {
+  return {
     script: READ_SCRIPT,
     args: [configFile, projectRoot, ...resolveRoots],
     name: path.relative(projectRoot, configFile).split(path.sep).join('/'),
     projectRoot,
     timeoutMs,
-  });
+  };
+}
+
+function runKeyOf({ configFile, projectRoot, resolveRoots }: ConfigRead): string | undefined {
+  const run = process.env[STORED_LISTINGS_VARIABLE];
+  const changed = statSync(configFile, { throwIfNoEntry: false })?.mtimeMs;
+  return run === undefined
+    ? undefined
+    : JSON.stringify([run, changed, configFile, projectRoot, resolveRoots]);
+}
+
+/** Reads the config of a run in the background, for the `readConfigInChild` of the same request that comes later. */
+export function startConfigRead(read: ConfigRead): void {
+  const key = runKeyOf(read);
+  if (key !== undefined) {
+    cachedValue(readsOfRun, key, () => {
+      const started = startInChild(childLoad(read));
+      return once(() => started() ?? loadInChild(childLoad(read)));
+    });
+  }
+}
+
+export function readConfigInChild(read: ConfigRead): unknown {
+  const key = runKeyOf(read);
+  return key === undefined
+    ? loadInChild(childLoad(read))
+    : cachedValue(readsOfRun, key, () => once(() => loadInChild(childLoad(read))))();
 }

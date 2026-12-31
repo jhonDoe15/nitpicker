@@ -1,15 +1,19 @@
 //! Imports, exports, dynamic loads and JSX tags of one file.
+use super::definitions::Definition;
 use super::references::by_code_unit;
 use crate::typescript::ParsedFile;
 use crate::typescript::strings::Halves;
 use crate::typescript::tree::Tree;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
-    Argument, Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier, ImportOrExportKind,
-    ModuleExportName, Statement,
+    Argument, BindingPattern, Declaration, ExportDefaultDeclarationKind, Expression, IdentifierReference,
+    ImportDeclarationSpecifier, ImportOrExportKind, ModuleExportName, Statement,
 };
 use oxc_span::GetSpan;
 use serde::Serialize;
+use std::collections::HashSet;
+
+pub const DEFAULT_EXPORT: &str = "default";
 
 #[derive(Serialize, Debug, Clone)]
 pub struct NamedImport {
@@ -62,6 +66,28 @@ pub struct Exports {
     pub locals: Vec<LocalExport>,
     pub namespaces: Vec<NamespaceExport>,
     pub reexports: Vec<Reexport>,
+}
+
+impl Exports {
+    /// The names a definition is exported by, that of its own `export` first.
+    pub fn names_of(&self, definition: &Definition) -> Vec<String> {
+        let own = definition.exported.then(|| match definition.is_default {
+            true => DEFAULT_EXPORT.to_string(),
+            false => definition.name.clone(),
+        });
+        let listed = self.locals.iter().filter(|export| export.local == definition.name);
+        own.into_iter()
+            .chain(listed.map(|export| export.exported.clone()))
+            .collect()
+    }
+}
+
+/// Whether a framework calls an export by this name: the default export, or the handler of an HTTP method.
+pub fn is_entry_name(name: &str) -> bool {
+    matches!(
+        name,
+        DEFAULT_EXPORT | "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS"
+    )
 }
 
 fn export_name(halves: Halves, name: &ModuleExportName) -> String {
@@ -140,20 +166,29 @@ pub fn dynamic_imports(halves: Halves, tree: &Tree) -> Vec<String> {
     found
 }
 
-fn alias_exports(declaration: &Declaration, exports: &mut Exports) {
-    let Declaration::VariableDeclaration(variable) = declaration else {
-        return;
+/// The declarators of `export const a = b`, which give an export another name.
+fn aliases<'a>(declaration: &'a Declaration<'a>) -> impl Iterator<Item = (&'a str, &'a IdentifierReference<'a>)> {
+    let declarators = match declaration {
+        Declaration::VariableDeclaration(variable) => variable.declarations.as_slice(),
+        _ => &[],
     };
-    for declarator in &variable.declarations {
-        if let (oxc_ast::ast::BindingPattern::BindingIdentifier(name), Some(Expression::Identifier(read))) =
-            (&declarator.id, &declarator.init)
-        {
-            exports.aliases.push(LocalExport {
-                local: read.name.to_string(),
-                exported: name.name.to_string(),
-            });
-        }
-    }
+    declarators
+        .iter()
+        .filter_map(|declarator| match (&declarator.id, &declarator.init) {
+            (BindingPattern::BindingIdentifier(name), Some(Expression::Identifier(read))) => {
+                Some((name.name.as_str(), &**read))
+            }
+            _ => None,
+        })
+}
+
+/// Where the names start that `export const a = b` reads only to export them under another one.
+pub fn alias_reads(file: &ParsedFile) -> HashSet<u32> {
+    let exported = file.program.body.iter().filter_map(|statement| match statement {
+        Statement::ExportDeclaration(export) => Some(&export.declaration),
+        _ => None,
+    });
+    exported.flat_map(aliases).map(|(_, read)| read.span.start).collect()
 }
 
 pub fn exports(file: &ParsedFile) -> Exports {
@@ -162,7 +197,13 @@ pub fn exports(file: &ParsedFile) -> Exports {
     let mut defaults = Vec::new();
     for statement in &file.program.body {
         match statement {
-            Statement::ExportDeclaration(export) => alias_exports(&export.declaration, &mut exports),
+            Statement::ExportDeclaration(export) => {
+                let names = aliases(&export.declaration).map(|(name, read)| LocalExport {
+                    local: read.name.to_string(),
+                    exported: name.to_string(),
+                });
+                exports.aliases.extend(names);
+            }
             Statement::ExportNamedDeclaration(export) => {
                 exports
                     .locals
@@ -201,7 +242,7 @@ pub fn exports(file: &ParsedFile) -> Exports {
                 if let ExportDefaultDeclarationKind::Identifier(read) = &export.declaration {
                     defaults.push(LocalExport {
                         local: read.name.to_string(),
-                        exported: "default".to_string(),
+                        exported: DEFAULT_EXPORT.to_string(),
                     });
                 }
             }
@@ -209,7 +250,7 @@ pub fn exports(file: &ParsedFile) -> Exports {
                 if let Expression::Identifier(read) = &export.expression {
                     defaults.push(LocalExport {
                         local: read.name.to_string(),
-                        exported: "default".to_string(),
+                        exported: DEFAULT_EXPORT.to_string(),
                     });
                 }
             }

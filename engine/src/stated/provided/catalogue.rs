@@ -2,6 +2,7 @@ use crate::near::canonical::canonical_tree;
 use crate::near::keys::{Bound, KeyMode, key_of};
 use crate::near::tree::{Node, Tree, from_unit, none};
 use crate::near::units::Unit;
+use crate::typescript::shared::units;
 use serde::Deserialize;
 use std::collections::BTreeSet;
 use std::sync::{Arc, LazyLock};
@@ -146,10 +147,11 @@ fn raw_templates(function: &str) -> String {
 
 pub fn script_key(function: &str) -> Option<String> {
     let text = format!("const f = {function};\n");
-    let key = crate::typescript::with_tokens("f.ts", &text, |file| {
-        let parsed = !file.panicked && file.errors.is_empty();
-        let facts = parsed.then(|| crate::typescript::structure::reuse::file_facts(file, "f.ts"))?;
-        key_of_unit(&facts.near_duplicate_units)
+    let key = crate::typescript::with_parsed("f.ts", &text, |file| {
+        let is_parsed = !file.panicked && file.errors.is_empty();
+        is_parsed
+            .then(|| key_of_unit(&units(file, &crate::typescript::tree::Tree::of(file.program))))
+            .flatten()
     })?;
     Some(format!("{key} {}", raw_templates(function)))
 }

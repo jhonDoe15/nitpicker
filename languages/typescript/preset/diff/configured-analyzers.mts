@@ -23,6 +23,8 @@ import { createQualityChecks } from '../quality-checks.mts';
 import { eslintVersion } from '../checks/constants.mts';
 import { hashFiles } from '../checks/hash.mts';
 import { EXECUTION_INPUTS, sourceInputs } from '../../../../shared/input-sets/inputs.mts';
+import { executionPriorityOf } from './compiler/program-sizes.mts';
+import { withTypecheckCarrier } from './compiler/typecheck-carrier.mts';
 import { withSizeScales } from './memory-scales.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 
@@ -165,7 +167,6 @@ export function createQualityAreaCheckAnalyzer(
         adapterArguments,
         concurrencyWeight: check.concurrencyWeight,
         concurrencyGroup: check.concurrencyGroup,
-        executionPriority: check.executionPriority,
         reportedTools: check.reportedTools,
         shardWeight: check.shardWeight,
         publishesModuleImports: check.publishesModuleImports,
@@ -183,16 +184,18 @@ export const SOURCE_INPUTS = sourceInputs([
   'astro',
 ]);
 
-function withPackagePolicy(analyzer: PackageAnalyzer, environment: Environment): PackageAnalyzer {
+function withPackagePolicy(analyzer: PackageAnalyzer): PackageAnalyzer {
   analyzer.inputs = EXECUTION_ANALYZERS.has(analyzer.name) ? EXECUTION_INPUTS : SOURCE_INPUTS;
   analyzer.resolveVersion = (projectRoot) => resolveAnalyzerVersion(analyzer.name, projectRoot);
   analyzer.policyFromPackage = true;
-  return withSizeScales(analyzer, environment);
+  analyzer.executionPriority = executionPriorityOf(analyzer.name);
+  return analyzer;
 }
 
 function buildPackageAnalyzers(layout: ResolvedLayout, env: Environment): PackageAnalyzer[] {
   return buildAnalyzers(createQualityChecks(layout))
-    .map((analyzer) => withPackagePolicy(analyzer, env))
+    .map((analyzer) => withSizeScales(withPackagePolicy(analyzer), env, layout.isExcluded))
+    .map((analyzer) => withTypecheckCarrier(analyzer, env))
     .map((analyzer) =>
       analyzer.name === 'coding-standards'
         ? withLegacyInventory(analyzer, DEFAULT_LEGACY_INVENTORY)
@@ -267,22 +270,16 @@ export function applyThresholds(
   { thresholds = {}, headPolicy = {} }: ThresholdRequest,
   environment: Environment,
 ): readonly PackageAnalyzer[] {
-  const crapCheck = createQualityChecks(resolveLayoutFor(headPolicy)).qualityAreaChecks.find(
-    ({ name }) => name === 'crap',
-  );
+  const layout = resolveLayoutFor(headPolicy);
+  const { qualityAreaChecks } = createQualityChecks(layout);
+  const crapCheck = qualityAreaChecks.find(({ name }) => name === 'crap');
   if (thresholds.crapLimit === undefined || crapCheck === undefined) {
     return analyzers;
   }
+  const limit = ['--crap-score-limit', String(thresholds.crapLimit)];
+  const limited = withPackagePolicy(createQualityAreaCheckAnalyzer(crapCheck, limit));
   return analyzers.map((analyzer) =>
-    analyzer.name === 'crap'
-      ? withPackagePolicy(
-          createQualityAreaCheckAnalyzer(crapCheck, [
-            '--crap-score-limit',
-            String(thresholds.crapLimit),
-          ]),
-          environment,
-        )
-      : analyzer,
+    analyzer.name === 'crap' ? withSizeScales(limited, environment, layout.isExcluded) : analyzer,
   );
 }
 

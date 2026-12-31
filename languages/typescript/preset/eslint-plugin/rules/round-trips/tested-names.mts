@@ -6,8 +6,13 @@ import { ts } from '../typed/typescript-views.mts';
 import { readStamped } from '../../../modules/stamped-file-cache.mts';
 import { scriptKindOf } from '../../../modules/module-sources.mts';
 import { EXCLUDED_PATH_PATTERN, toPosix } from '../../../layout.mts';
-import { walkedPaths } from '../../../../../../shared/project-files/tree-walk.mts';
-import { reachableNames } from '../../../../../../shared/rules/round-trips/round-trips.mts';
+import {
+  hasRepositoryMarker,
+  walkedPaths,
+} from '../../../../../../shared/project-files/tree-walk.mts';
+import { projectFilePaths } from '../../../../../../shared/project-files/project-files.mts';
+import { readOnce } from '../../../../../../shared/values/caching/frozen-reads.mts';
+import { once } from '../../../../../../shared/values/caching/memoized.mts';
 import { readLayout } from '../../../head-policy.mts';
 import { attempt } from '../../../../../../shared/values/attempt/attempt.mts';
 import { containedPath } from '../../../../../../shared/paths/contained-path.mts';
@@ -18,11 +23,15 @@ type Scan = {
 };
 type Named = { readonly name: string };
 type NamedPair = { readonly earlier: Named; readonly later: Named };
-type Callers = Map<string, string[]>;
+type TestSource = {
+  readonly mentions: (names: ReadonlySet<string>) => boolean;
+  readonly scan: () => Scan;
+};
 
 const TEST_CALLS = new Set(['it', 'test', 'specify']);
+const WORDS = /[\p{ID_Continue}$]+/gu;
 const EXCLUDED = new RegExp(EXCLUDED_PATH_PATTERN, 'u');
-const files = new Map<string, { readonly stamp: string; readonly value: Scan }>();
+const files = new Map<string, { readonly stamp: string; readonly value: TestSource }>();
 
 function calleeOf(node: TypeScript.Node): TypeScript.Node | undefined {
   if (ts.isCallExpression(node) || ts.isPropertyAccessExpression(node)) {
@@ -82,8 +91,7 @@ function isTestCall(node: TypeScript.Node): node is TypeScript.CallExpression {
   return root !== undefined && TEST_CALLS.has(root);
 }
 
-function scanned(file: string): Scan {
-  const text = readFileSync(file, 'utf8');
+function scanned(file: string, text: string): Scan {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKindOf(file));
   const tests: Set<string>[] = [];
   const helpers: (readonly [string, Set<string>])[] = [];
@@ -98,24 +106,13 @@ function scanned(file: string): Scan {
   return { tests, helpers };
 }
 
-function callersOf(found: readonly Scan[]): Callers {
-  const callers: Callers = new Map();
-  for (const [helper, names] of found.flatMap(({ helpers }) => helpers)) {
-    for (const name of names) {
-      const known = callers.get(name) ?? [];
-      known.push(helper);
-      callers.set(name, known);
-    }
-  }
-  return callers;
-}
-
-function reachingNames(callers: Callers, name: string): string[] {
-  return [...reachableNames([name], callers)];
-}
-
-function covers(names: ReadonlySet<string>, reaching: readonly string[]): boolean {
-  return reaching.some((name) => names.has(name));
+function testSource(file: string): TestSource {
+  const text = readFileSync(file, 'utf8');
+  const words = once(() => new Set(text.match(WORDS)));
+  return {
+    mentions: (names) => [...names].some((name) => text.includes(name) && words().has(name)),
+    scan: once(() => scanned(file, text)),
+  };
 }
 
 function isSkipped(projectRoot: string, absolute: string, entry: Named): boolean {
@@ -159,25 +156,84 @@ function projectFiles(projectRoot: string): string[] {
   return [...walkedUnder(projectRoot, projectRoot, ''), ...linked];
 }
 
-function testFilesOf(projectRoot: string): string[] {
-  const layout = readLayout();
-  return projectFiles(projectRoot).filter(
-    (file) => layout.isTestFile(file) && !layout.isExcluded(file) && !layout.isGeneratedPath(file),
-  );
+function listedFiles(projectRoot: string): string[] {
+  return projectFilePaths(projectRoot, {
+    skipDirectory: (absolute, entry) =>
+      isSkipped(projectRoot, absolute, entry) || hasRepositoryMarker(absolute),
+  });
 }
 
+function shares(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
+  const [few, many] = left.size < right.size ? [left, right] : [right, left];
+  for (const name of few) {
+    if (many.has(name)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function withCallers(sources: readonly TestSource[], reaching: ReadonlySet<string>): Set<string> {
+  const callers = sources
+    .filter(({ mentions }) => mentions(reaching))
+    .flatMap(({ scan }) => scan().helpers)
+    .filter(([, names]) => shares(names, reaching));
+  return new Set([...reaching, ...callers.map(([helper]) => helper)]);
+}
+
+function hasTestOfBoth(
+  sources: readonly TestSource[],
+  first: ReadonlySet<string>,
+  second: ReadonlySet<string>,
+): boolean {
+  return sources
+    .filter(({ mentions }) => mentions(first) && mentions(second))
+    .some(({ scan }) =>
+      scan().tests.some((names) => shares(names, first) && shares(names, second)),
+    );
+}
+
+function isTestedThroughHelpers(sources: readonly TestSource[], pair: NamedPair): boolean {
+  const reached = [[new Set([pair.earlier.name]), new Set([pair.later.name])] as const];
+  for (const [first, second] of reached) {
+    if (hasTestOfBoth(sources, first, second)) {
+      return true;
+    }
+    const callingFirst = withCallers(sources, first);
+    const callingSecond = withCallers(sources, second);
+    if (callingFirst.size + callingSecond.size > first.size + second.size) {
+      reached.push([callingFirst, callingSecond]);
+    }
+  }
+  return false;
+}
+
+function testSourcesIn(
+  filesOf: (projectRoot: string) => string[],
+): (projectRoot: string) => readonly TestSource[] {
+  return readOnce((projectRoot: string) => {
+    const layout = readLayout();
+    return filesOf(projectRoot)
+      .filter(
+        (file) =>
+          layout.isTestFile(file) && !layout.isExcluded(file) && !layout.isGeneratedPath(file),
+      )
+      .map((file) => readStamped(files, path.join(projectRoot, file), testSource))
+      .filter((source) => source !== undefined);
+  });
+}
+
+const listedTestSources = testSourcesIn(listedFiles);
+const allTestSources = testSourcesIn(projectFiles);
+
+/** The pairs no test names together. The disk, ignored files included, is only walked for a pair no listed test has. */
 export function untestedPairs<Pair extends NamedPair>(
   projectRoot: string,
   pairs: readonly Pair[],
 ): Pair[] {
-  const found = testFilesOf(projectRoot)
-    .map((file) => readStamped(files, path.join(projectRoot, file), scanned))
-    .filter((scan) => scan !== undefined);
-  const callers = callersOf(found);
-  const tests = found.flatMap((scan) => scan.tests);
-  return pairs.filter(({ earlier, later }) => {
-    const first = reachingNames(callers, earlier.name);
-    const second = reachingNames(callers, later.name);
-    return !tests.some((names) => covers(names, first) && covers(names, second));
-  });
+  return [listedTestSources, allTestSources].reduce<Pair[]>(
+    (left, sourcesIn) =>
+      left.filter((pair) => !isTestedThroughHelpers(sourcesIn(projectRoot), pair)),
+    [...pairs],
+  );
 }

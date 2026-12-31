@@ -7,12 +7,11 @@ mod values;
 mod writes;
 
 use crate::typescript::EXTENSIONS;
-use crate::typescript::ParsedFile;
+use crate::typescript::SharedFile;
 use crate::typescript::row_fetches::find::Module;
 use crate::typescript::rules::modules::load_effects::is_test_setup_file;
 use crate::typescript::rules::support::composition_root::is_composition_root_path;
-use crate::typescript::support::each_file::{Check, each_file, has_extension};
-use crate::typescript::support::nodes::Nodes;
+use crate::typescript::support::each_file::{Check, has_extension};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 const COMMAND: &str = "no-imported-state-change";
@@ -46,14 +45,14 @@ fn considered(relative: &str) -> bool {
         && !is_composition_root_path(relative)
 }
 
-fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
+fn rows(parsed: &SharedFile) -> BTreeMap<u32, String> {
     let module = Module::of(parsed);
-    let nodes = Nodes::of(module.program);
+    let nodes = parsed.nodes();
     let mut told = HashSet::new();
     let mut answers = HashMap::new();
     let mut rows = BTreeMap::new();
-    for write in writes::all(&nodes) {
-        let Some(origin) = origins::of(&nodes, module, write.object) else {
+    for write in writes::all(nodes) {
+        let Some(origin) = origins::of(nodes, module, write.object) else {
             continue;
         };
         let asked = (
@@ -78,15 +77,12 @@ fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
     rows
 }
 
-pub fn run(args: &[String]) {
+pub fn check() -> Check<String> {
     let concerned = |text: &str| text.contains("import");
-    each_file(
-        COMMAND,
-        args,
-        Check {
-            considered,
-            concerned,
-            found: |parsed| Some(rows(parsed)),
-        },
-    );
+    Check {
+        command: COMMAND,
+        considered,
+        concerned,
+        found: |file| Some(rows(file)),
+    }
 }

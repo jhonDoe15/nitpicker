@@ -137,7 +137,7 @@ impl<'a, 's> References<'a, 's> {
     /// References oxc leaves unresolved to a name ESLint declares as a global variable.
     fn add_globals(&mut self, semantic: &'s Semantic<'a>, view: &'s View) {
         let mut identifiers: HashMap<u32, Node<'s>> = HashMap::new();
-        for node in view.nodes().filter(|node| node.is("Identifier")) {
+        for node in view.of_kind("Identifier") {
             identifiers.insert(node.start(), node);
         }
         let scoping = semantic.scoping();

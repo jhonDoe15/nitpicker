@@ -43,6 +43,7 @@ impl Term {
         Term {
             children: Vec::new(),
             value: self.value.clone(),
+            helper: self.helper.clone(),
             ..*self
         }
     }

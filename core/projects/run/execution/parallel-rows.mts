@@ -6,6 +6,7 @@ import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts'
 import { createWeightedSemaphore } from '../../../diff/execution/capacity.mts';
 import { startMemoryBroker } from '../../../diff/execution/memory/memory-broker.mts';
 import { runMemoryMegabytes } from '../../../../shared/processes/memory/available-memory.mts';
+import { PROJECT_CORES_ENVIRONMENT } from '../../../../shared/processes/machine-capacity.mts';
 import { startTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
 import { untilShutdown } from '../../../diff/execution/scheduler/stopping.mts';
 import { startRunHosts } from './run-hosts/run-hosts.mts';
@@ -184,8 +185,13 @@ async function runRowsInParallel(
     workers: capacity.slots,
     checks,
   });
+  const jobEnvironment = {
+    ...PROJECT_CORES_ENVIRONMENT,
+    ...typedServer.environment,
+    ...runHosts.environment,
+  };
   const pool: Pool = {
-    context: withJobEnvironment(context, { ...typedServer.environment, ...runHosts.environment }),
+    context: withJobEnvironment(context, jobEnvironment),
     acquire: (row) => semaphore.acquire(capacity.weightOf(row)),
     ordered: inOrder(),
     resultsRoot,
@@ -194,8 +200,7 @@ async function runRowsInParallel(
       environment: {
         ...colorEnvironment(context.cli),
         ...broker.environment,
-        ...typedServer.environment,
-        ...runHosts.environment,
+        ...jobEnvironment,
         ...importScansEnvironment(resultsRoot),
         ...ambientFilesEnvironment(resultsRoot),
         ...siblingImportsEnvironment(resultsRoot),

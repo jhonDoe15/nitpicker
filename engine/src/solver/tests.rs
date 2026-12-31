@@ -1,8 +1,9 @@
 //! Hand-written questions, one for each thing the solver has to know.
+use super::asked::Asked;
 use super::facts::solve_facts;
 use super::theory::Outcome;
 use super::work::{WORK_LIMIT, Work};
-use super::{Options, Verdict, by_sums, decide, question};
+use super::{Counterexample, Options, Verdict, by_sums, counterexample, decide, proves, question};
 use crate::typescript::rules::logic_terms::{Term, ValueModel, logical, not};
 
 fn name(value: &str) -> Term {
@@ -39,6 +40,18 @@ fn a_bound_decides_a_weaker_bound_and_refutes_a_contrary_one() {
     assert_eq!(asked(&known, &binary(">", name("n"), number("3"))), Verdict::True);
     assert_eq!(asked(&known, &binary("<=", name("n"), number("5"))), Verdict::False);
     assert_eq!(asked(&known, &binary(">", name("n"), number("7"))), Verdict::Open);
+}
+
+#[test]
+fn a_proof_holds_exactly_where_no_values_can_refute_the_query() {
+    let known = [binary(">", name("n"), number("5"))];
+    for limit in ["3", "7"] {
+        let query = binary(">", name("n"), number(limit));
+        let found = counterexample(&known, &query, Options::default());
+        assert_eq!(proves(&known, &query, Options::default()), found == Counterexample::Impossible);
+    }
+    assert!(proves(&known, &binary(">", name("n"), number("3")), Options::default()));
+    assert!(!proves(&known, &binary(">", name("n"), number("7")), Options::default()));
 }
 
 #[test]
@@ -202,6 +215,16 @@ fn the_truth_table_answers_before_any_number_is_read() {
     let known = [binary(">", name("n"), number("5"))];
     assert_eq!(solve_facts(&known, &binary(">", name("n"), number("3"))), Verdict::True);
     assert_eq!(solve_facts(&known, &binary(">", name("m"), number("3"))), Verdict::Open);
+}
+
+#[test]
+fn spent_questions_are_open_and_a_repeated_one_costs_nothing() {
+    let above = |bound: &str| binary(">", name("n"), number(bound));
+    let mut asked = Asked::allowing(1);
+    assert_eq!(asked.solve(&[above("5")], &above("3")), Verdict::True);
+    assert_eq!(asked.solve(&[above("5")], &above("4")), Verdict::Open);
+    assert_eq!(asked.solve(&[above("5")], &above("3")), Verdict::True);
+    assert_eq!(asked.solve(&[name("a")], &name("a")), Verdict::True);
 }
 
 fn counted(tests: impl Iterator<Item = Term>) -> Term {

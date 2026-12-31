@@ -208,7 +208,7 @@ pub fn reports(context: &Context, tree: Tree) -> Option<Vec<Report>> {
         known: Known::default(),
         reports: Vec::new(),
     };
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         lint.visit(node).ok()?;
     }
     Some(lint.reports)

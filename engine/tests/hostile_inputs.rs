@@ -166,10 +166,7 @@ fn a_fifty_megabyte_file_is_read() {
     let _one = lock();
     let workspace = Workspace::new("big");
     for (language, names) in [
-        (
-            Language::TypeScript,
-            &["typescript-structure", "typescript-import-extract"][..],
-        ),
+        (Language::TypeScript, &["typescript-structure"][..]),
         (Language::Java, &["java-structure", "cpd"][..]),
     ] {
         let hostile = inputs::big_file(language, 50);

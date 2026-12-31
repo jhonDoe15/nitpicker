@@ -16,6 +16,7 @@ const ADMISSION_MEMORY_PERCENT = 90;
 const SHARED_COMPILER_SHARE = 6;
 const SHARED_COMPILER_FLOOR = 2048 * MIB;
 const OTHER_ANALYZER_RESERVE = 1536 * MIB;
+const DEFAULT_HEAP_SHARERS = 4;
 const HEAP_FLAG = /--max[-_]old[-_]space[-_]size[=\s](?<megabytes>\d+)/u;
 const SEMI_SPACE_FLAG = /--max[-_]semi[-_]space[-_]size\b/u;
 const SEMI_SPACE_MEGABYTES = 64;
@@ -53,6 +54,13 @@ function withSemiSpace(nodeOptions: string, versions: RuntimeVersions): string {
     : `${nodeOptions} --max-semi-space-size=${String(SEMI_SPACE_MEGABYTES)}`.trim();
 }
 
+function heapSharers(environment: Environment): number {
+  const parallel = resolveMaxParallel(environment);
+  return environment['NITPICKER_MAX_PARALLEL'] === undefined
+    ? Math.min(DEFAULT_HEAP_SHARERS, parallel)
+    : parallel;
+}
+
 type NodeHeapOptions = {
   readonly budget?: Omit<HeapBudget, 'parallel'>;
   readonly admittedMegabytes?: number;
@@ -72,7 +80,7 @@ export function withNodeHeap(
     return { ...environment, NODE_OPTIONS: withSemiSpace(nodeOptions, versions) };
   }
   const megabytes = admittedHeapMegabytes(
-    { ...budget, parallel: resolveMaxParallel(environment) },
+    { ...budget, parallel: heapSharers(environment) },
     admittedMegabytes,
   );
   return {

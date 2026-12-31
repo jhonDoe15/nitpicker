@@ -11,6 +11,7 @@ mod tests;
 pub(super) use load::strip_json_comments;
 
 use super::enable::Workspace;
+use super::inputs::override_of;
 use super::scripts::{ScriptsOrigin, absolute, text_join};
 use super::table::Plugin;
 pub use plugins::package_from_path;
@@ -27,12 +28,23 @@ pub fn is_ported(plugin: &Plugin) -> bool {
     plugin.resolve_config && !plugin.resolve_from_ast && plugins::is_ported(&plugin.name)
 }
 
+/// Whether the plugin's config file `file` is code that has to run before this port can read it, and has not.
+pub fn needs_value(plugin: &Plugin, workspace: &Workspace, file: &str) -> bool {
+    let is_code = [".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"]
+        .iter()
+        .any(|ending| file.ends_with(ending));
+    plugin.name == "vitest" && is_code && workspace.values.get(file).is_none()
+}
+
 /// The config file `file` (relative to the workspace); `None` when knip's answer is not known here.
 pub fn read_file(plugin: &Plugin, workspace: &Workspace, file: &str, production: bool) -> Option<Found> {
     if !is_ported(plugin) {
         return None;
     }
-    let config = load::load(&workspace.dir.join(file))?;
+    let config = match workspace.values.get(file) {
+        Some(value) => value.clone(),
+        None => load::load(&workspace.dir.join(file))?,
+    };
     resolve(plugin, workspace, file, &config, false, production)
 }
 
@@ -62,11 +74,13 @@ fn resolve(
         manifest: workspace.manifest,
         containing_file: config_file.clone(),
     };
+    let own = workspace.config.get(&plugin.name).and_then(override_of);
     let options = plugins::Options {
         cwd: &cwd,
         is_manifest: manifest,
         origin,
         entry: &plugin.entry,
+        own_entry: own.as_ref().and_then(|own| own.entry.as_deref()),
         config_file: &config_file,
         production,
     };

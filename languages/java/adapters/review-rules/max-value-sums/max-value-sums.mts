@@ -1,12 +1,8 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { MAX_VALUE_RULE } from '../../../catalog/rules/review-rule-names.mts';
-import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
-import { mainSourceTexts } from '../java-sources.mts';
-import { collectCarriers } from './carriers.mts';
-import { parseSource } from './source/source-file.mts';
-import { findSums } from './sums.mts';
-import type { MainSourceOptions } from '../java-sources.mts';
-import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
-import type { NumberKind } from './sum-types.mts';
+import { ruleReader } from '../engine-rows/rule-reader.mts';
+
+type NumberKind = 'int' | 'long';
 
 const LIMITS: Readonly<Record<NumberKind, string>> = {
   int: 'Integer.MAX_VALUE',
@@ -33,33 +29,16 @@ function maxValueMessage({
   );
 }
 
-export function readMaxValueFindings(
-  projectRoot: string,
-  options: MainSourceOptions,
-): ReviewFinding[] {
-  const sources = mainSourceTexts(projectRoot, options).map(({ file, text, kotlin }) =>
-    parseSource(text, { file, kotlin }),
-  );
-  const state = collectCarriers(sources);
-  const finding = findingFactory();
-  return sources.flatMap((source) =>
-    findSums(state, source).map(({ line, operand, text }) =>
-      finding({
-        rule: MAX_VALUE_RULE,
-        file: source.file,
-        line,
-        symbol: operand.name,
-        key: `${source.file}:${text}`,
-        message: maxValueMessage({
-          expression: text,
-          name: operand.name,
-          kind: operand.kind,
-          kotlin: source.kotlin,
-        }),
-      }),
-    ),
-  );
-}
+export const readMaxValueFindings = ruleReader(MAX_VALUE_RULE, ({ file, kotlin, data }) => {
+  const name = textOf(data['name']);
+  const expression = textOf(data['text']);
+  const kind = data['kind'] === 'long' ? 'long' : 'int';
+  return {
+    symbol: name,
+    key: `${file}:${expression}`,
+    message: maxValueMessage({ expression, name, kind, kotlin }),
+  };
+});
 
 export const MAX_VALUE_ALLOWED = maxValueMessage({
   expression: '<start> + <width>',

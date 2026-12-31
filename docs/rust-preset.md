@@ -25,8 +25,8 @@ The project root is a folder with a `Cargo.toml`: one package, or a workspace.
 
 ### Cargo workspaces
 
-A `[workspace]` in the top `Cargo.toml` makes the run a [monorepo run](usage.md#monorepos) once the
-top has a `nitpicker.config.json` (`{ "preset": "rust" }` is enough): each member is a project with its own report, thresholds and exceptions, and only the members the change
+A `[workspace]` in the top `Cargo.toml` makes the run a [monorepo run](usage.md#monorepos), with or
+without a `nitpicker.config.json` at the top: each member is a project with its own report, thresholds and exceptions, and only the members the change
 touches, and those that depend on them by path, run. Members are found the way cargo finds them:
 `members` with its globs, less `exclude`, plus the path dependencies inside the workspace folder. The
 root is a project too when its `Cargo.toml` has a `[package]`. A change to the root `Cargo.toml`,
@@ -169,7 +169,7 @@ member that a change touches has a folder of its own for mutation testing.
 | Near-duplicate functions            | nitpicker engine (`rust-reuse`)                     | `structure/near-duplicate`                                              |
 | Second libraries (report-only)      | nitpicker engine (`stated-values`)                  | `structure/second-library`                                              |
 | Copied regexes (report-only)        | nitpicker engine (`stated-values`)                  | `structure/repeated-format`                                             |
-| Conditions                          | nitpicker engine (`rust-reuse`)                     | `structure/decided-condition`, `shorter-condition`                      |
+| Conditions                          | nitpicker engine (`rust-reuse`, `condition-rules`)  | `structure/decided-condition`, `shorter-condition`                      |
 | Shallow modules (report-only)       | nitpicker engine (`rust`)                           | `structure/shallow-module`                                              |
 | Repeated decisions (report-only)    | nitpicker engine (`rust`)                           | `structure/repeated-policy-decision`                                    |
 | Repeated conditions                 | nitpicker engine (`rust`)                           | `structure/repeated-condition`                                          |
@@ -356,8 +356,7 @@ nesting deeper than 2, more than 3 parameters (`self` does not count, like the J
 `function-parameters-limit`, `function-complexity-limit`), with the same exceptions. Near-duplicate
 functions are found with the shared proofs (`structure/near-duplicate`), exact copies included, since
 no other Rust check reports those. Both need the engine: with
-`NITPICKER_ENGINE=off` or no engine binary for the platform, the run says so in a notice and does
-not check them.
+`NITPICKER_ENGINE=off`, the run says so in a notice and does not check them.
 
 `near-duplicate` compares a called name, constant or type by the item it stands for, not by its
 spelling. The same helper under two paths is no difference, and helpers of the same name in two
@@ -533,9 +532,10 @@ rule reports, or where it sees that nothing is lost, the lint's finding is left 
 | `no-unbuffered-file-io`                 | Report-only: listed, never fails the run. A `std::fs::File` or `tokio::fs::File` (also from `OpenOptions`, `fs_err`, `tempfile`, a parameter or a field of `self`) written in a loop with `write!`, `writeln!`, `write_all` of small text or bytes or `byteorder`, read in a loop into an array of up to 512 bytes, or given to `serde_json`, `bincode`, `ciborium` or `rmp_serde`, also through a project function. One finding per file. Left alone: a buffer or compressor in between, blocks of unknown size, a few fixed items, loops that wait, a flush or sync after every record, a write that a `return` or `break` follows, a single number or empty value given to a serializer, seeks, reads from a `&mut File` parameter, files under `/sys`, `/proc` and `/dev`, tests                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `BufWriter` with a `flush()` after the last write, or `BufReader`                               |
 | `no-http-client-per-call`               | Report-only: listed, never fails the run. A `reqwest` or `ureq` client, or `reqwest::get` and the `ureq` shortcuts, built and used on every pass of a loop, in an iterator or stream closure, in an axum or actix handler, in a `&self` method, or in a project function one of these calls. Left alone: a client that is stored, returned to code that keeps it or kept in a `LazyLock` or `OnceLock`, constructors, `main`, command types, methods that take `self`, settings from a parameter or the item, cookie stores, a few fixed items, loops that stop at the first success or wait for one answer, methods whose only callers are start-up, sign-in or download code, a struct that is given a client (`no-bypassed-collaborator`) and tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Build the client once and use that one                                                          |
 
-The rules run when the engine binary is there (the published package carries it for the common
-platforms). Without it, or with `NITPICKER_ENGINE=off`, they are skipped without a notice. A file
-the engine cannot read fails the step. Findings of `no-unused-public-item`,
+The rules run on the engine. With `NITPICKER_ENGINE=off` they are skipped without a notice. A file
+the engine cannot read fails the step. The other files are still checked, but a rule that judges all
+files together reports nothing it concluded from them, since the unread file may hold what keeps it
+quiet. Findings of `no-unused-public-item`,
 `no-ignored-failure-in-transaction`, `failed-read-as-empty`, `no-silent-error-drop`, `no-unbuffered-file-io` and `no-http-client-per-call` are
 report-only; those of the other rules fail the run.
 

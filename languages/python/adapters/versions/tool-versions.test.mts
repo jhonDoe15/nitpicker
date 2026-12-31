@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { toolVersions } from './tool-versions.mts';
 import { createFakeProjects } from '../test-support/fake-project.mts';
-import { jscpdVersion } from '../../../../core/tooling/jscpd/run-jscpd.mts';
+import { JSCPD_VERSION } from '../../../../core/tooling/jscpd/token-copies/token-copies.mts';
 
 const fakes = createFakeProjects();
 
@@ -29,7 +29,7 @@ describe('the versions of the tools', () => {
     );
 
     expect(toolVersions(context)).toBe(
-      `ruff@1.0;mypy@1.0;coverage@1.0;unittest;jscpd@${jscpdVersion()};import-linter@2.3`,
+      `ruff@1.0;mypy@1.0;coverage@1.0;unittest;jscpd@${JSCPD_VERSION};import-linter@2.3`,
     );
   });
 });

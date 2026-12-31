@@ -1,4 +1,7 @@
 //! Top-level definitions of one file with the token texts the duplicate rules compare.
+#[cfg(test)]
+mod tests;
+
 use super::parts::Parts;
 use super::references::{Names, Span};
 use super::untyped::TypeOnly;
@@ -240,7 +243,8 @@ pub struct Reader<'t, 'a> {
     pub file: &'t ParsedFile<'a>,
     pub texts: &'t TokenTexts<'t, 'a>,
     pub names: &'t Names<'a>,
-    pub type_only: &'t TypeOnly,
+    /// Left out when nobody reads the untyped tokens, which are then empty.
+    pub type_only: Option<&'t TypeOnly>,
 }
 
 struct Lookup<'t, 'a> {
@@ -262,15 +266,18 @@ impl<'t, 'a> Reader<'t, 'a> {
     }
 
     fn untyped_texts(&self, spans: &[Span]) -> Vec<String> {
+        let Some(type_only) = self.type_only else {
+            return Vec::new();
+        };
         let mut sorted = spans.to_vec();
         sorted.sort_unstable();
         let mut texts = Vec::new();
         for (start, end) in sorted {
-            let erased = self.type_only.inside((start, end));
+            let erased = type_only.inside((start, end));
             let keep = |token: &oxc_parser::Token| {
                 let at = token.start();
                 let before = erased.partition_point(|(from, _)| *from <= at);
-                !self.type_only.token(at) && !(before > 0 && at < erased[before - 1].1)
+                !type_only.token(at) && !(before > 0 && at < erased[before - 1].1)
             };
             self.texts.within(start, end, keep, &mut texts);
         }

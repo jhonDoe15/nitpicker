@@ -104,7 +104,7 @@ pub(super) fn bulk_write(node: Node<'_>) -> Option<(String, Node<'_>)> {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some((method, argument)) = bulk_write(node) else {
             continue;
         };

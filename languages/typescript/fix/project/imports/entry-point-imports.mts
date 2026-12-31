@@ -2,7 +2,8 @@ import { layoutOf, withProject } from '../model/project-model.mts';
 import { moduleReferences } from '../model/module-references.mts';
 import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import type { FixContext, Project, ProjectPlan, ProjectRecipe } from '../typed/project-types.mts';
-import { analyzeEntryPoints } from '../typed/reuse-views.mts';
+import { graphFindings } from '../../../adapters/dependency-graph/engine-graph/graph-findings.mts';
+import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { layoutFeatures } from '../../../preset/architecture/strict-layout.mts';
 import { projectGraph } from '../model/project-graph.mts';
 import type { PlanResult } from '../typed/reuse-views.mts';
@@ -10,6 +11,8 @@ import { importLine, retargetEdits } from './retarget.mts';
 import type { RetargetItem } from './retarget.mts';
 
 const ENTRY_EXTENSIONS = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'];
+const ENTRY_POINTS = 'entry-points';
+const BYPASS = /^Import (?<target>.+) through (?<entry>.+) \((?:runtime|type-only)\)/u;
 const PUBLIC_BYPASS = 'public-alternative-bypass';
 const INDEX_ONLY = 'feature-internals-only-through-index';
 const CODE_FILE = String.raw`\.[cm]?[jt]sx?$`;
@@ -45,29 +48,31 @@ function planAll(
 }
 
 function bypassItems(context: FixContext, project: Project): Item[] {
-  const layout = layoutOf(context.inputs);
-  const changed = new Set(context.files.map(({ path: name }) => name));
-  const graph = projectGraph(project);
-  return layout.sourceRoots
-    .flatMap((root: string) =>
-      analyzeEntryPoints(graph, root, { layout }).publicAlternativeBypasses.map((bypass) => ({
-        from: bypass.source,
-        target: bypass.target,
-        entry: bypass.publicEntryPoint,
-      })),
-    )
-    .filter(({ from }) => changed.has(from) && !context.inputs?.isExcepted?.(PUBLIC_BYPASS, from));
+  const { files, inputs, projectRoot } = context;
+  const changed = new Set(files.map(({ path: name }) => name));
+  return graphFindings(
+    projectGraph(project),
+    { projectRoot, policy: inputs?.headPolicy },
+    ENTRY_POINTS,
+  )
+    .flatMap((finding) => {
+      const { target, entry } = BYPASS.exec(textOf(fieldOf(finding, 'message')))?.groups ?? {};
+      return target === undefined || entry === undefined
+        ? []
+        : [{ from: textOf(fieldOf(finding, 'path')), target, entry }];
+    })
+    .filter(({ from }) => changed.has(from) && !inputs?.isExcepted?.(PUBLIC_BYPASS, from));
 }
 
 export const publicAlternativeBypassRecipe: ProjectRecipe = {
   id: 'typescript-public-alternative-bypass',
-  rules: [{ tool: 'entry-points', rule: PUBLIC_BYPASS }],
+  rules: [{ tool: ENTRY_POINTS, rule: PUBLIC_BYPASS }],
   presets: ['typescript', 'javascript'],
   scope: 'project',
   safety: 'review',
   plan: (context) =>
     planAll(context, {
-      tool: 'entry-points',
+      tool: ENTRY_POINTS,
       rule: PUBLIC_BYPASS,
       items: (project) => bypassItems(context, project),
     }),

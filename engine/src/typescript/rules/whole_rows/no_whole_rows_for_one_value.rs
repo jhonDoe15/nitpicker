@@ -27,7 +27,7 @@ pub fn check(context: &mut Context) {
         types,
     };
     let mut found: Vec<ColumnUse> = Vec::new();
-    for node in view.nodes().filter(|node| node.is("AwaitExpression")) {
+    for node in view.of_kind("AwaitExpression") {
         found.extend(uses.column_use(node).or_else(|| uses.existence_use(node)));
         if types.borrow().refused.is_some() {
             return;

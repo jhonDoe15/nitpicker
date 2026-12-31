@@ -46,7 +46,7 @@ describe('loadedFolders', () => {
       {
         tool: 'dead-code',
         message:
-          'The search for folders that code loads at run time did not run: the engine is off (NITPICKER_ENGINE=off) or has no binary for this platform. nitpicker does not start knip in their place; install or fix the engine to check them.',
+          'The search for folders that code loads at run time did not run: the engine is off (NITPICKER_ENGINE=off). nitpicker does not start knip in their place; install or fix the engine to check them.',
       },
     ]);
   });

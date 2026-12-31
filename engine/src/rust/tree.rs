@@ -12,7 +12,11 @@ mod shared;
 mod tokens;
 
 use crate::engine::source::SourceFile;
+use crate::rust::bindings::declared::Declared;
 pub use select::{Arm, select_arms};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
 use tree_sitter::Node as TsNode;
 
 pub const ROOT: u32 = u32::MAX;
@@ -35,6 +39,8 @@ pub struct RustTree {
     /// The last node below each node, so a node's descendants are `id + 1..=last[id]`.
     pub last: Vec<u32>,
     lines: Vec<usize>,
+    /// The names bound in each function asked about.
+    pub declared: RefCell<HashMap<u32, Rc<Declared>>>,
 }
 
 const PUNCTUATION: &[&str] = &["(", ")", "[", "]", "{", "}", ",", ";", "->", ":", "=>"];
@@ -228,6 +234,7 @@ impl RustTree {
             nodes: builder.nodes,
             last: builder.last,
             lines,
+            declared: RefCell::default(),
         }
     }
 

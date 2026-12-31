@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type TypeScript from 'typescript';
 import { CODE_FILE } from '../../../../../../../shared/patterns/file-patterns.mts';
 import {
   pathOptionsOf,
@@ -8,10 +9,6 @@ import {
   scannedText,
   textOf,
 } from '../../../../../preset/unused-api/workspace/import-scans/scanned-text.mts';
-import {
-  aliasEntries,
-  baseUrlOf,
-} from '../../../../../preset/unused-api/workspace/sibling-imports.mts';
 import { globOfPath } from './glob-of-path.mts';
 
 type PathMappings = {
@@ -31,9 +28,25 @@ function enteringPrefix(root: string, pattern: string, target: string): string |
     : undefined;
 }
 
+function stringOption(options: TypeScript.CompilerOptions, name: string): string | undefined {
+  const value: unknown = Reflect.get(options, name);
+  return typeof value === 'string' ? value : undefined;
+}
+
+function aliasEntries(
+  directory: string,
+  options: TypeScript.CompilerOptions,
+): [string, string[]][] {
+  const base = stringOption(options, 'pathsBasePath') ?? directory;
+  return Object.entries(options.paths ?? {}).map(([pattern, targets]) => [
+    pattern,
+    targets.map((target) => path.resolve(base, target)),
+  ]);
+}
+
 export function pathMappingsOf(directory: string): PathMappings {
   const options = pathOptionsOf(directory);
-  return { aliases: aliasEntries(directory, options), baseUrl: baseUrlOf(options) };
+  return { aliases: aliasEntries(directory, options), baseUrl: stringOption(options, 'baseUrl') };
 }
 
 export function enteringPrefixesWith(root: string, { aliases, baseUrl }: PathMappings): string[] {

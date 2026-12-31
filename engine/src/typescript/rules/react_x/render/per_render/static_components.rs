@@ -183,7 +183,7 @@ pub fn check(context: &mut Context) {
     );
     let render = Render { renders };
     let mut found = Vec::new();
-    for opening in view.nodes().filter(|node| node.is("JSXOpeningElement")) {
+    for opening in view.of_kind("JSXOpeningElement") {
         let Some(name) = opening.node("name").filter(|name| name.is("JSXIdentifier")) else {
             continue;
         };

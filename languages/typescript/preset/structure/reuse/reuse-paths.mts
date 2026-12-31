@@ -1,16 +1,13 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { relativePath } from '../../../../../shared/paths/contained-path.mts';
 import { storyGlobs } from '../../eslint-config/scope-support.mts';
 import { globMatcher } from '../../layout.mts';
 
 const NON_PRODUCTION_FOLDERS = new Set(['__mocks__', '__fixtures__', 'fixtures', 'stories']);
 const STORY_FILES = storyGlobs.map(globMatcher);
 
-export function nonProductionFolders(): string[] {
-  return [...NON_PRODUCTION_FOLDERS];
-}
-
-export function isNonProductionFolder(file: string): boolean {
+function isNonProductionFolder(file: string): boolean {
   return file.split('/').some((segment) => NON_PRODUCTION_FOLDERS.has(segment));
 }
 
@@ -28,7 +25,7 @@ export function projectPathOf(projectRoot: string): (absolute: string) => string
   const roots = checkoutRoots(projectRoot);
   return (absolute) =>
     roots
-      .map((root) => path.relative(root, absolute))
+      .map((root) => relativePath(root, absolute))
       .filter((relative) => !(relative.startsWith('..') || path.isAbsolute(relative)))
       .map((relative) => relative.split(path.sep).join('/'))[0];
 }

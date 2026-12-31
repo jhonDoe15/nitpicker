@@ -123,7 +123,7 @@ describe('startGradleEffects joined at once', () => {
     expect(started).toEqual([]);
     expect(parseJson(readFileSync(path.join(roots[0] ?? '', 'effects.json'), 'utf8'))).toEqual({
       unavailable:
-        'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
+        'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off)',
     });
     expect(existsSync(path.join(roots[0] ?? '', EFFECTS_ENGINE_REQUEST))).toBe(false);
   });

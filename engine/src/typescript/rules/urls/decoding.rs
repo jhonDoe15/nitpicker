@@ -206,8 +206,8 @@ fn is_double_decode(scopes: &Scopes, node: Node) -> bool {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let found: Vec<Node> = view
-        .nodes()
-        .filter(|node| node.is("CallExpression") && is_double_decode(scopes, *node))
+        .of_kind("CallExpression")
+        .filter(|node| is_double_decode(scopes, *node))
         .collect();
     for node in found {
         context.report_range(RULE, node.start(), Some(node.end()), MESSAGE.to_string());

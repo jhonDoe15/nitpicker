@@ -20,7 +20,7 @@ mod walk;
 
 use super::super::{Context, names, place, statements};
 use crate::engine::source::{children, parent, walk as every};
-use crate::java::helpers::{calls_this_first, edit_distance};
+use crate::java::helpers::{calls_this, edit_distance};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -218,7 +218,7 @@ pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
         constructors.push(None);
     }
     for constructor in constructors {
-        if constructor.is_some_and(calls_this_first) {
+        if constructor.is_some_and(calls_this) {
             continue;
         }
         let parameters = if anonymous {

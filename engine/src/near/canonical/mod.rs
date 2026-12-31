@@ -1,11 +1,11 @@
-mod effects;
+pub(crate) mod effects;
 mod expressions;
 mod library;
 mod order;
 mod statements;
 
 use crate::near::keys::{parameter_positions, shape_mode};
-use crate::near::tree::{Node, Tree, same_tree, with_children};
+use crate::near::tree::{Tree, rebuilt, same_tree};
 use expressions::{is_chain_interior, mark_conditions, rewrite_expression, with_conditions};
 use order::{OrderContext, canonical_order};
 use statements::rewrite_statements;
@@ -18,21 +18,22 @@ pub struct Canonical {
     pub rewritten: bool,
 }
 
-fn rewrite(node: &Node, interior: bool, context: &OrderContext) -> Tree {
+/// One round over the tree. A part that stays as it is is not copied, which is most of them.
+fn rewrite(node: &Tree, interior: bool, context: &OrderContext) -> Tree {
     let children: Vec<Tree> = node
         .children
         .iter()
         .map(|child| rewrite(child, is_chain_interior(node, child), context))
         .collect();
-    let rebuilt = with_conditions(node, children);
-    if rebuilt.is("block") {
-        let statements = canonical_order(rewrite_statements(&rebuilt.children), context);
-        return with_children(&rebuilt, statements);
+    let node = with_conditions(node, children);
+    if node.is("block") {
+        let statements = canonical_order(rewrite_statements(&node.children), context);
+        return rebuilt(&node, statements);
     }
-    if rebuilt.category() == "expression" && !interior {
-        rewrite_expression(&rebuilt, &context.mode)
+    if node.category() == "expression" && !interior {
+        rewrite_expression(&node, &context.mode)
     } else {
-        rebuilt
+        node
     }
 }
 

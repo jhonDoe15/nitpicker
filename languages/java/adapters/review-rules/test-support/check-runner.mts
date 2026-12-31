@@ -1,28 +1,25 @@
-import { parseSource } from '../max-value-sums/source/source-file.mts';
-import type { SourceFile } from '../max-value-sums/sum-types.mts';
+import { reviewRows, type ReviewRow } from '../engine-rows/review-rows.mts';
+import { PROJECT, useTempProjects } from './temp-projects.mts';
 
 type Options = { readonly kotlin: boolean };
+type Runner<Result> = (body: string, variant?: Options) => Result[];
 
-export function checkRunner<Row, Result>(options: {
-  check: { find: (source: SourceFile) => Row[] };
-  pick: (row: Row) => Result;
-}): (body: string, variant?: Options) => Result[] {
-  return function run(body, variant = { kotlin: false }) {
-    const { kotlin } = variant;
-    const file = kotlin ? 'A.kt' : 'A.java';
-    return options.check
-      .find(parseSource(`class A {\n${body}\n}\n`, { file, kotlin }))
-      .map(options.pick);
+export function checkRunner<Result>(options: {
+  readonly rule: string;
+  readonly pick: (row: ReviewRow) => Result;
+}): Runner<Result> {
+  const projectWith = useTempProjects('nitpicker-review-check-');
+  return function run(body, { kotlin } = { kotlin: false }) {
+    const file = kotlin ? 'src/main/kotlin/A.kt' : 'src/main/java/A.java';
+    const root = projectWith({ [file]: `class A {\n${body}\n}\n` });
+    return reviewRows(root, { projects: [PROJECT], kotlin }, [options.rule]).map(options.pick);
   };
 }
 
-type Found = { readonly line: number; readonly name: string };
-type Check = { find: (source: SourceFile) => Found[] };
-
-export function namesOf(check: Check): (body: string, variant?: Options) => string[] {
-  return checkRunner({ check, pick: ({ name }) => name });
+export function namesOf(rule: string): Runner<unknown> {
+  return checkRunner({ rule, pick: ({ data }) => data['name'] });
 }
 
-export function linesOf(check: Check): (body: string, variant?: Options) => number[] {
-  return checkRunner({ check, pick: ({ line }) => line });
+export function linesOf(rule: string): Runner<number> {
+  return checkRunner({ rule, pick: ({ line }) => line });
 }

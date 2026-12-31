@@ -52,7 +52,7 @@ pub fn check(context: &mut Context) {
         text: context.file.text,
     };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some((object, replacement, method)) = replacement_of(node) else {
             continue;
         };

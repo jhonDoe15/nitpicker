@@ -219,17 +219,11 @@ function tokenCount(node: TypeScript.Node, sourceFile: TypeScript.SourceFile): n
   return [...node.getText(sourceFile).matchAll(TOKEN)].length;
 }
 
-export function nearDuplicateUnits(
-  sourceFile: TypeScript.SourceFile,
-  file: string,
-  {
-    moduleOf = (specifier) => specifier,
-  }: { readonly moduleOf?: (specifier: string) => string } = {},
-): UnitFact[] {
+export function nearDuplicateUnits(sourceFile: TypeScript.SourceFile, file: string): UnitFact[] {
   if (sourceFile.isDeclarationFile) {
     return [];
   }
-  const shared = { sourceFile, imported: importedNames(sourceFile, moduleOf) };
+  const shared = { sourceFile, imported: importedNames(sourceFile) };
   return uniqueNames(unitRoots(sourceFile).map((root) => unitOf(root, shared))).map((unit) => ({
     id: `${file}#${unit.name}`,
     file,

@@ -22,6 +22,8 @@ pub mod served;
 pub mod sessions;
 pub mod streams;
 pub mod time;
+pub mod type_aware;
+pub mod type_check;
 pub mod types;
 pub mod unions;
 pub mod unknown;
@@ -235,7 +237,10 @@ pub const TYPED_PARTS: &[(&str, Rule)] = &[(
 )];
 
 /// Rows that only another tool's caller reads: they run only when `--rules` names them.
-pub const PROBES: &[(&str, Rule)] = &[(super::deprecated_keys::RULE, super::deprecated_keys::check)];
+pub const PROBES: &[(&str, Rule)] = &[
+    (super::deprecated_keys::RULE, super::deprecated_keys::check),
+    (type_aware::RULE, type_aware::check),
+];
 
 pub fn is_typed(name: &str) -> bool {
     TYPED.iter().chain(PROBES).any(|(typed, _)| *typed == name)

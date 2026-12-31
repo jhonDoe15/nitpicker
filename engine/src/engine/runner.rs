@@ -19,6 +19,8 @@ pub struct RunResult {
     pub duplicates: Vec<Duplicate>,
     /// The files the grammar could not read in full; their findings may be incomplete.
     pub broken_files: Vec<String>,
+    /// With a file broken, the findings that rules could make only once every file was read.
+    pub concluded: Vec<Finding>,
 }
 
 #[derive(serde::Serialize)]
@@ -30,7 +32,7 @@ pub struct Duplicate {
 
 #[cfg(test)]
 pub(crate) use outline::project_outline;
-pub use outline::{outline_and_file, outline_of};
+pub use outline::{outline_and_file, outline_from};
 
 thread_local! {
     static PARSERS: RefCell<HashMap<&'static str, tree_sitter::Parser>> = RefCell::new(HashMap::new());
@@ -143,7 +145,8 @@ pub fn run_read<F: Borrow<SourceFile>>(
     let outlines: Vec<SourceFile> = if needed {
         files
             .par_iter()
-            .filter_map(|path| outline_of(path, language, options))
+            .enumerate()
+            .filter_map(|(at, path)| outline_from(path, || read(at).map(|file| file.borrow().clone()), language))
             .collect()
     } else {
         Vec::new()
@@ -221,6 +224,7 @@ pub fn assemble(
         functions: Vec::new(),
         duplicates: Vec::new(),
         broken_files: Vec::new(),
+        concluded: Vec::new(),
     };
     let mut token_files = Vec::new();
     for (findings, facts, lines, broken, path) in per_file {
@@ -232,8 +236,12 @@ pub fn assemble(
         }
         token_files.push((path, facts.tokens));
     }
+    let checked = result.findings.len();
     for rule in rules {
         rule.finish(project, &mut result.findings);
+    }
+    if !result.broken_files.is_empty() {
+        result.concluded = result.findings[checked..].to_vec();
     }
     result.findings.sort();
     if min_tokens > 0 {

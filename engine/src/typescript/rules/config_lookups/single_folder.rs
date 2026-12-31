@@ -244,7 +244,7 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let program = view.program();
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let called = last_name(node.node("callee"));
         let is_read = READS.contains(&called.as_str());
         let Some(target) = first_argument(node).filter(|_| CHECKS.contains(&called.as_str()) || is_read) else {

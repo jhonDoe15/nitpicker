@@ -141,7 +141,7 @@ describe('layered dependency-cruiser config', () => {
     const { default: policy } =
       await import('../../../preset/dependency-graph/dependency-cruiser.config.mts');
     const entrySource = readFileSync(
-      path.join(import.meta.dirname, '../graph-entry/cli-steps.mts'),
+      path.join(import.meta.dirname, '../cruiser/cli-steps.mts'),
       'utf8',
     );
     const flags = [...entrySource.matchAll(/\{ (\w+): request\.\w+ \}|^ {4}(outputType): /gmu)].map(

@@ -1,6 +1,9 @@
 import type { SpawnSyncReturns } from 'node:child_process';
 import { toolNameForPath } from '../../../../../../core/tooling/tool-resolution.mts';
-import type { CruiseReport } from '../../../dependency-graph/project-dependency-graph.mts';
+import type {
+  CruiseReport,
+  DependencyGraphRequest,
+} from '../../../dependency-graph/project-dependency-graph.mts';
 import { loadProjectModules } from '../../../dependency-graph/shared-graph/project-modules.mts';
 import { toolBinaryPath } from '../../../typed/tooling.mts';
 import type { Layout } from '../../../typed/head-policy.mts';
@@ -34,16 +37,24 @@ type NodeToolInvocation = NodeToolSpawn & {
 
 const MAX_OUTPUT_BYTES = 100 * 1024 * 1024;
 
-export function runDependencyCruiser(
+export function projectModulesRequest(
   options: QualityAreaOptions,
   layout: Layout,
-): Promise<CruiseReport> {
-  return loadProjectModules({
+): DependencyGraphRequest {
+  return {
     projectRoot: options.projectRoot,
     policyRoot: options.policyRoot,
     liveProjectRoot: options.liveProjectRoot,
     patterns: existingRoots(options.projectRoot, layout.graphRoots),
-  });
+    exclude: undefined,
+  };
+}
+
+export function runDependencyCruiser(
+  options: QualityAreaOptions,
+  layout: Layout,
+): Promise<CruiseReport> {
+  return loadProjectModules(projectModulesRequest(options, layout));
 }
 
 export function runNodeTool({

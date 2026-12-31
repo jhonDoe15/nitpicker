@@ -1,4 +1,11 @@
-import { mkdirSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -8,12 +15,12 @@ import {
 import { byText } from '../../text-order/by-text.mts';
 import { currentListing } from '../listing-cache.mts';
 import { listCheckoutForRun, projectFilePaths } from '../project-files.mts';
-import { ignoredFolders, listFolders, loadTree } from '../repository-listing.mts';
+import { ignoredEntries, ignoredFolders, listFolders, loadTree } from '../repository-listing.mts';
 import { listingStoreIn, STORED_LISTINGS_VARIABLE } from './stored-listings.mts';
 
 const { temporaryRoot, gitProject } = useProjectFixtures();
 
-const SOURCES = { ignored: ignoredFolders, load: loadTree, relist: listFolders };
+const SOURCES = { ignored: ignoredFolders, ignoredEntries, load: loadTree, relist: listFolders };
 const SIBLINGS = 70;
 const CHANGED_TIME = 1_700_000_000.5;
 
@@ -45,6 +52,24 @@ describe('a checkout the run made and listed once', () => {
 
     expect(readdirSync(directory)).toEqual([]);
   });
+
+  it.each([
+    { name: 'holds what git tracks', tracked: ['src/a.ts', 'src/b.ts'], isAskedAll: false },
+    { name: 'also holds a new file', tracked: ['src/a.ts'], isAskedAll: true },
+  ])(
+    'asks git which files are not tracked: $isAskedAll when it $name',
+    ({ tracked, isAskedAll }) => {
+      const top = gitProject({ 'src/a.ts': '', 'src/b.ts': '' }, { tracked });
+      const trace = path.join(temporaryRoot(), 'git.txt');
+      vi.stubEnv(STORED_LISTINGS_VARIABLE, temporaryRoot());
+      vi.stubEnv('GIT_TRACE', trace);
+
+      listCheckoutForRun(top);
+
+      expect(readFileSync(trace, 'utf8').includes('--others')).toBe(isAskedAll);
+      expect(projectFilePaths(top)).toEqual(['src/a.ts', 'src/b.ts']);
+    },
+  );
 
   it('is read by every later process of the run without listing the whole tree', () => {
     const top = gitProject({ 'src/a.ts': '' });
@@ -84,6 +109,28 @@ describe('a checkout the run made and listed once', () => {
       loads: 0,
       relists: [],
     });
+  });
+
+  it.each([
+    { rule: 'node_modules', listed: [] },
+    { rule: 'node_modules/', listed: ['node_modules'] },
+  ])('lists nothing again when a link appears at its top beside $rule', ({ rule, listed }) => {
+    const top = gitProject({ 'src/a.ts': '' }, { ignored: [rule] });
+    const installed = temporaryRoot();
+    ageTree(top);
+    const directory = temporaryRoot();
+    vi.stubEnv(STORED_LISTINGS_VARIABLE, directory);
+    listCheckoutForRun(top);
+    symlinkSync(installed, path.join(top, 'node_modules'));
+    writeFileSync(path.join(top, '.nitpicker-diff-lint.json'), '');
+    utimesSync(top, CHANGED_TIME, CHANGED_TIME);
+
+    expect(listedBy(top, directory)).toEqual({
+      files: [...listed, 'src/a.ts'],
+      loads: 0,
+      relists: [],
+    });
+    expect(loadTree(top)?.files).toEqual([...listed, 'src/a.ts']);
   });
 
   it('lists the whole tree again when a file appears at its top', () => {

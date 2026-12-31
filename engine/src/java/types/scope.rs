@@ -69,9 +69,22 @@ impl FileScope {
                 _ => {}
             }
         }
+        scope.add_imported_modules(file);
         let package = scope.package.clone();
         crate::java::javac::classes::number(file, &package, &mut scope.names);
         scope
+    }
+
+    /// The packages of `import module` come after the `*` imports, which shadow them.
+    fn add_imported_modules(&mut self, file: &SourceFile) {
+        use crate::java::grammar::modules;
+        let imports_base = children(file.tree.root_node())
+            .into_iter()
+            .any(|node| node.kind() == "module_import_declaration" && modules::name(file, node) == "java.base");
+        if imports_base {
+            self.on_demand
+                .extend(modules::JAVA_BASE.iter().map(|package| (*package).to_string()));
+        }
     }
 }
 
@@ -161,6 +174,8 @@ pub struct Resolver<'a> {
     pub(super) steps: Cell<u64>,
     /// Calls whose method is being picked right now: asking again from inside would repeat all of that work.
     pub(super) resolving: RefCell<HashMap<usize, u8>>,
+    /// Where the call being picked is written, which decides the private members it sees.
+    pub(super) site: Cell<Option<usize>>,
     /// Type parameters whose bound is being read, so bounds that go round in a circle end.
     bounding: RefCell<HashSet<usize>>,
     /// Type variables in scope stay themselves instead of standing for their bounds.
@@ -175,6 +190,7 @@ pub struct Resolver<'a> {
     /// Whether the variables of a `case` are known in its own guard.
     pub(super) in_guards: bool,
     pub(super) mapping: RefCell<HashMap<usize, u8>>,
+    pub(super) solved: std::rc::Rc<RefCell<super::expr::Solved>>,
     pub(super) loose: RefCell<HashMap<usize, Option<Type>>>,
     /// For an exact resolver, the outer guards that refused work since the outermost question began.
     pub(super) refused: RefCell<Vec<super::expr::Guard>>,
@@ -278,6 +294,7 @@ impl<'a> Resolver<'a> {
             #[cfg(test)]
             steps: Cell::new(0),
             resolving: RefCell::new(HashMap::default()),
+            site: Cell::new(None),
             bounding: RefCell::default(),
             symbolic: false,
             exact: false,
@@ -290,6 +307,7 @@ impl<'a> Resolver<'a> {
             written: RefCell::new(HashMap::default()),
             locals: RefCell::new(HashMap::default()),
             mapping: RefCell::new(HashMap::default()),
+            solved: Default::default(),
             patterns: RefCell::new(HashMap::default()),
             bound: RefCell::default(),
             calls: RefCell::new(HashMap::default()),
@@ -1256,6 +1274,7 @@ impl<'a> Resolver<'a> {
             generic_supers: parent.into_iter().chain(above).collect(),
             package: self.scope.package.clone(),
             type_parameters: self.declared_parameters(declaration),
+            source_bounds: self.source_bounds(declaration),
             is_interface: matches!(kind, "interface_declaration" | "annotation_type_declaration"),
             enum_constants: (kind == "enum_declaration").then(|| constant_count(declaration)),
             permitted: self.permitted(declaration, &own_name, &self.listed(declaration, "permits")),
@@ -1341,6 +1360,31 @@ impl<'a> Resolver<'a> {
                     .into_iter()
                     .find(|c| matches!(c.kind(), "type_identifier" | "identifier"))?;
                 Some((self.file.text_of(named).to_string(), self.bound(parameter)))
+            })
+            .collect()
+    }
+
+    fn source_bounds(&self, declaration: Node) -> Vec<Option<String>> {
+        children(declaration)
+            .into_iter()
+            .filter(|child| child.kind() == "type_parameters")
+            .flat_map(children)
+            .filter(|child| child.kind() == "type_parameter")
+            .map(|parameter| {
+                let Some(bound) = children(parameter).into_iter().find(|part| part.kind() == "type_bound") else {
+                    return Some(OBJECT.to_string());
+                };
+                let variable = crate::engine::source::named_children(bound)
+                    .into_iter()
+                    .map(unannotated)
+                    .any(|written| type_parameter(self.file, parameter, self.file.text_of(written)).is_some());
+                if variable {
+                    return None;
+                }
+                match self.bound(parameter) {
+                    Type::Class(name, given) if given.is_empty() && !name.contains('&') => Some(name),
+                    _ => None,
+                }
             })
             .collect()
     }

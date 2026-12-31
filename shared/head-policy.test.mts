@@ -87,6 +87,16 @@ describe('reading the head policy file', () => {
     expect(readHeadPolicyFile(headPolicyEnvironment(file))).toEqual({ exclude: ['dist'] });
   });
 
+  it('reads the file again after its text changed', () => {
+    const file = policyFileWith('{"exclude":["one"]}');
+    const environment = headPolicyEnvironment(file);
+    const first = readHeadPolicyFile(environment);
+    writeFileSync(file, '{"exclude":["two"]}');
+
+    expect(first).toEqual({ exclude: ['one'] });
+    expect(readHeadPolicyFile(environment)).toEqual({ exclude: ['two'] });
+  });
+
   it('reads back the policy a caller wrote for an operation', () => {
     expect(
       withHeadPolicyFile({ exclude: ['x'] }, (file) =>

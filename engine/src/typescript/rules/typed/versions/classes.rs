@@ -3,10 +3,10 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::{NodeTable, parse_handle};
 use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::kind;
-use std::rc::Rc;
+use std::sync::Arc;
 
 impl Types {
-    pub(crate) fn entity_tree(&mut self, handle: &str) -> Option<(Rc<NodeTable>, u32, String)> {
+    pub(crate) fn entity_tree(&mut self, handle: &str) -> Option<(Arc<NodeTable>, u32, String)> {
         let (index, _, path) = parse_handle(handle)?;
         let table = self.session.table(path);
         let table = self.answered(table.map(Some))?;

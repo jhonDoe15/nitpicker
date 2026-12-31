@@ -5,7 +5,6 @@ mod safety;
 use super::row::{BodyShape, canonical};
 use super::{Answer, Index, Reach, Row, Source, Visibility};
 use crate::near::tree::{Node, Tree, pre_order, same_tree};
-use crate::near::units::Unit;
 use callers::Callers;
 use patterns::{Candidates, Patterns, found_at};
 use rayon::prelude::*;
@@ -212,7 +211,7 @@ pub fn matches(index: &Index, rows: &[Row], reach: &Reach) -> Vec<Match> {
             .units
             .iter()
             .map(|(unit, declared)| (unit, Some(declared.unit.as_str())));
-        for (unit, label) in units.chain(source.others.iter().map(|unit: &Unit| (unit, None))) {
+        for (unit, label) in units.chain(source.others.iter().map(|unit| (unit, None))) {
             let tree = canonical(source, unit);
             let own = label.map(|label| format!("{}#{label}", source.file));
             let site = Site {

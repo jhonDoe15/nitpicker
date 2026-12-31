@@ -101,7 +101,7 @@ fn folder(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(folder, _)| folder)
 }
 
-fn literal(file: &ParsedFile, kind: Kind, written: &str) -> String {
+fn literal(names: &Names, kind: Kind, written: &str) -> String {
     if !matches!(kind, Kind::Str | Kind::NoSubstitutionTemplate | Kind::TemplateHead) {
         return written.to_string();
     }
@@ -114,7 +114,7 @@ fn literal(file: &ParsedFile, kind: Kind, written: &str) -> String {
         .get(1..)
         .is_some_and(|rest| rest.starts_with("./") || rest.starts_with("../"));
     if relative {
-        format!("{}|{text}", folder(file.path))
+        format!("{}|{text}", folder(&names.file))
     } else {
         text
     }
@@ -123,6 +123,8 @@ fn literal(file: &ParsedFile, kind: Kind, written: &str) -> String {
 pub struct Names {
     pub uses: std::collections::BTreeMap<u32, SymbolId>,
     pub modules: HashMap<SymbolId, String>,
+    /// The path of the file in the project.
+    pub file: String,
 }
 
 pub fn pieces(
@@ -141,7 +143,7 @@ pub fn pieces(
         }
         let written = file.slice(start, token.end());
         let Some(&symbol) = names.uses.get(&start) else {
-            out.push(Piece::Text(literal(file, token.kind(), written)));
+            out.push(Piece::Text(literal(names, token.kind(), written)));
             if marks.bare_returns.contains(&start) {
                 out.push(Piece::Text(";".to_string()));
             }

@@ -1,13 +1,18 @@
 import { PROJECT_CHECK_RULE_IDS } from '../../project-rules/families/project-check-rules.mts';
 import { TYPESCRIPT_FILE } from '../../patterns/file-patterns.mts';
-import type { Finding } from '../../values/findings.mts';
-import type { EngineHooks } from '../../engine/engine-run.mts';
-import { singleRuleFindings, type ProjectCheckRequest } from './engine-rule-findings.mts';
+import {
+  singleRuleCheck,
+  type ProjectCheck,
+  type ProjectCheckRequest,
+  type SingleRuleCheck,
+} from './engine-rule-findings.mts';
 
 const SCRIPTS = /./u;
 const RENDERING = /\.[jt]sx$/u;
 
-const CHECKS = [
+type ScriptCheck = SingleRuleCheck & { readonly reads: RegExp };
+
+const CHECKS: readonly ScriptCheck[] = [
   {
     rule: PROJECT_CHECK_RULE_IDS.listItemFetch,
     label: 'the check for list rows that fetch their own data',
@@ -112,12 +117,10 @@ const CHECKS = [
   },
 ];
 
-export function scriptCheckFindings(
-  request: ProjectCheckRequest,
-  hooks: EngineHooks = {},
-): Finding[] {
-  return CHECKS.flatMap(({ reads, ...check }) => {
+/** The checks of the scripts among the files of the request. */
+export function scriptChecks(request: ProjectCheckRequest): ProjectCheck[] {
+  return CHECKS.map(({ reads, ...check }) => {
     const files = request.files.filter((file) => reads.test(file));
-    return singleRuleFindings({ ...request, files }, check, hooks);
+    return singleRuleCheck({ ...request, files }, check);
   });
 }

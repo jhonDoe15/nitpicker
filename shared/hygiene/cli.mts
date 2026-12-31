@@ -1,6 +1,7 @@
 import { readHeadPolicyFile } from '../head-policy.mts';
 import { TROUBLESHOOTING_ANCHORS, withTroubleshooting } from '../messages/troubleshooting.mts';
 import { describeError } from '../messages/error-chain.mts';
+import { withEngineNoticesSync } from '../engine/notices/notice-scope.mts';
 import { compactJsonLines, writePieces } from '../values/json/pieces/json-pieces.mts';
 import type { CheckArguments, CheckCliInput } from './check-types.mts';
 
@@ -41,8 +42,12 @@ export function runCheckCli({
 }: CheckCliInput): number {
   try {
     const options = parseCheckArguments(commandArguments, label.toLowerCase());
-    const findings = runCheck({ ...options, policy: readHeadPolicyFile(environment) });
-    writePieces(compactJsonLines({ findings }), (text) => stdout.write(text));
+    const { value, failures, runNotes } = withEngineNoticesSync(() =>
+      runCheck({ ...options, policy: readHeadPolicyFile(environment) }),
+    );
+    const findings = [...value, ...failures];
+    const report = { findings, ...(runNotes.length === 0 ? {} : { runNotes }) };
+    writePieces(compactJsonLines(report), (text) => stdout.write(text));
     stdout.write('\n');
     return 0;
   } catch (error) {

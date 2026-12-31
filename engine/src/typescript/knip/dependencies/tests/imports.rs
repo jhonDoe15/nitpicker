@@ -1,4 +1,5 @@
-use super::{hand_back, issues, none};
+use super::super::issues_in;
+use super::{analysed, hand_back, issues, none, workspace};
 use serde_json::json;
 
 const PRIVATE: (&str, &str) = (
@@ -122,6 +123,30 @@ fn an_aliased_install_keeps_the_name_it_is_imported_by() {
     assert!(issues("alias", &none(), &files).is_empty());
 }
 
+// A path through `node_modules` names the package it leads into; one that leads nowhere is not reported.
+#[test]
+fn a_path_through_node_modules_names_its_package() {
+    let source = "import '../node_modules/lib/index.js';\nimport '../node_modules/@s/two/index.js';\n\
+        import '../node_modules/none/index.js';\n\
+        export const here = new URL('../node_modules/@types', import.meta.url);\n";
+    let manifest = r#"{"private":true,"main":"src/index.ts","dependencies":{"lib":"1.0.0"}}"#;
+    let files = [
+        ("package.json", manifest),
+        ("src/index.ts", source),
+        ("node_modules/lib/package.json", r#"{"name":"lib","main":"index.js"}"#),
+        ("node_modules/lib/index.js", ""),
+        (
+            "node_modules/@s/two/package.json",
+            r#"{"name":"@s/two","main":"index.js"}"#,
+        ),
+        ("node_modules/@s/two/index.js", ""),
+    ];
+    assert_eq!(
+        issues("through", &none(), &files),
+        ["src/index.ts unlisted @s/two:2:8:46"]
+    );
+}
+
 #[test]
 fn a_template_require_is_a_require() {
     let source = "require(`ghost`);\n";
@@ -132,10 +157,18 @@ fn a_template_require_is_a_require() {
 #[test]
 fn constructs_that_name_more_go_back() {
     let of = |name: &str, source: &str| hand_back(name, &none(), &[PRIVATE, ("src/index.ts", source)]);
-    assert!(of("shell", "await $`tool run`;\n").starts_with("a script of a call"));
-    assert!(of("through", "import '../node_modules/ghost/x';\n").starts_with("an import through node_modules"));
-    assert!(of("comment", "const a = /** @type {import('ghost').X} */ (0);\n").starts_with("import type in a comment"));
     assert!(of("inherited", "import 'constructor';\n").contains("which every JavaScript object has"));
+}
+
+// A script that a call runs names binaries, and a type in a comment names its package.
+#[test]
+fn scripts_of_calls_and_types_of_comments_name_packages() {
+    let source = "await $`tool run`;\nconst a = /** @type {import('ghost').X} */ (0);\n";
+    let found = issues("named", &none(), &[PRIVATE, ("src/index.ts", source)]);
+    assert_eq!(
+        found,
+        ["src/index.ts binaries tool", "src/index.ts unlisted ghost:2:20:38"]
+    );
 }
 
 // knip maps names by the paths of the workspace's tsconfig in every file, one below another tsconfig too.
@@ -177,14 +210,16 @@ fn root_dirs_go_back() {
     );
 }
 
-// knip parses a .js file without JSX, which leaves it only some of the imports.
+// knip parses a .js file without JSX, which leaves it only the imports before the first element.
 #[test]
-fn jsx_in_a_js_file_goes_back() {
+fn a_js_file_with_jsx_keeps_the_imports_before_it() {
     let manifest = r#"{"private":true,"main":"src/index.js"}"#;
-    let of =
-        |name: &str, source: &str| hand_back(name, &none(), &[("package.json", manifest), ("src/index.js", source)]);
-    assert!(of("jsx", "const a = <div/>;\nimport 'ghost';\n").starts_with("not parsed"));
-    assert!(of("fragment", "const a = <>x</>;\n").starts_with("not parsed"));
+    let of = |name: &str, source: &str| issues(name, &none(), &[("package.json", manifest), ("src/index.js", source)]);
+    assert!(of("jsx", "const a = <div/>;\nimport 'ghost';\n").is_empty());
+    assert_eq!(
+        of("fragment", "import 'ghost';\nconst a = <>x</>;\n"),
+        ["src/index.js unlisted ghost:1:8:7"]
+    );
 }
 
 #[test]
@@ -215,4 +250,38 @@ fn a_file_imported_with_a_query_is_read() {
         ("src/b.ts", "import 'ghost';\n"),
     ];
     assert_eq!(issues("query", &none(), &files), ["src/b.ts unlisted ghost:1:8:7"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn an_entry_in_a_linked_package_is_not_read_and_an_imported_file_there_is_followed() {
+    let manifest = r#"{"name":"app","private":true,"main":"src/index.ts","devDependencies":{"@x/cli":"1"}}"#;
+    let index = "require.resolve('@x/cli/assets.d.ts');\nimport '@x/cli/loader.js';\nimport './own';\n";
+    let files = [
+        ("app/package.json", manifest),
+        ("app/src/index.ts", index),
+        ("app/src/own.ts", "import 'ghost';\n"),
+        ("app/src/named.ts", ""),
+        ("cli/package.json", r#"{"name":"@x/cli","version":"1.0.0"}"#),
+        ("app/src/behind_entry.ts", ""),
+        (
+            "cli/assets.d.ts",
+            "import 'react';\nimport '../app/src/behind_entry';\n",
+        ),
+        ("cli/loader.js", "require('missing');\nrequire('../app/src/named');\n"),
+    ];
+    let top = workspace("linked", &files);
+    let app = top.join("app");
+    std::fs::create_dir_all(app.join("node_modules/@x")).expect("folder");
+    std::os::unix::fs::symlink(top.join("cli"), app.join("node_modules/@x/cli")).expect("link");
+    let analysed = analysed(&app, &none(), &none()).expect("an answer");
+    let issues = issues_in(&app, &analysed, &none()).expect("the issues");
+    std::fs::remove_dir_all(&top).expect("clean");
+    let is_reached = |name: &str| analysed.reached.contains(&app.join(name));
+    assert_eq!(
+        [is_reached("src/named.ts"), is_reached("src/behind_entry.ts")],
+        [true, false]
+    );
+    let files: Vec<&str> = issues.iter().filter_map(|issue| issue["file"].as_str()).collect();
+    assert_eq!(files, ["src/own.ts"]);
 }

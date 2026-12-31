@@ -1,24 +1,31 @@
 import { runGit } from '../repository/command.mts';
 import { normalizeGitPath } from '../normalize.mts';
+import { memoized } from '../../../../shared/values/caching/memoized.mts';
 
 export type RepositoryChanges = {
+  readonly renames: readonly (readonly [string, string])[];
+  readonly added: ReadonlySet<string>;
+  readonly deleted: ReadonlySet<string>;
+  readonly touched: ReadonlySet<string>;
+};
+
+type CollectedChanges = {
   readonly renames: [string, string][];
   readonly added: Set<string>;
   readonly deleted: Set<string>;
   readonly touched: Set<string>;
 };
 
-type ChangeEntry = { status: string; paths: string[] };
-
-export function readRepositoryChanges({
-  repositoryRoot,
-  mergeBaseSha,
-  headSha,
-}: {
+type CommitRange = {
   readonly repositoryRoot: string;
   readonly mergeBaseSha: string;
   readonly headSha: string;
-}): RepositoryChanges {
+};
+
+type ChangeEntry = { status: string; paths: string[] };
+
+const changesOfRange = memoized((key: string): RepositoryChanges => {
+  const [repositoryRoot = '', mergeBaseSha = '', headSha = ''] = key.split('\0');
   const output = runGit(repositoryRoot, [
     '-c',
     RENAME_LIMIT_SETTING,
@@ -29,6 +36,17 @@ export function readRepositoryChanges({
     `${mergeBaseSha}...${headSha}`,
   ]);
   return parseNameStatus(output.split('\0'));
+});
+
+/** Reads the changes between two commits, given as full ids, once per process: every project of a run asks. */
+export function readRepositoryChanges(range: CommitRange): RepositoryChanges {
+  return changesOfRange([range.repositoryRoot, range.mergeBaseSha, range.headSha].join('\0'));
+}
+
+export function touchesFolder({ touched }: RepositoryChanges, folder: string): boolean {
+  return [...touched].some(
+    (file) => folder === '' || file === folder || file.startsWith(`${folder}/`),
+  );
 }
 
 export const RENAME_LIMIT_SETTING = 'diff.renameLimit=20000';
@@ -36,7 +54,7 @@ export const RENAME_LIMIT_SETTING = 'diff.renameLimit=20000';
 export const RENAME_DETECTION = '--find-renames=50%';
 
 function parseNameStatus(fields: readonly string[]): RepositoryChanges {
-  const changes: RepositoryChanges = {
+  const changes: CollectedChanges = {
     renames: [],
     added: new Set(),
     deleted: new Set(),
@@ -68,7 +86,7 @@ function pathCount(status: string): number {
   return status.startsWith('R') ? 2 : 1;
 }
 
-function recordChange(changes: RepositoryChanges, { status, paths }: ChangeEntry): void {
+function recordChange(changes: CollectedChanges, { status, paths }: ChangeEntry): void {
   const normalized = paths.map(normalizeGitPath);
   const [first = '', second = ''] = normalized;
   for (const touched of normalized) {

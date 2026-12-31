@@ -40,7 +40,8 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   the plugin, or a project whose reports are missing, is a tool error, never a pass. Projects of
   an `includeBuild` composite build (in `settings.gradle` or in `pluginManagement`, such as a
   `build-logic` convention-plugin build) and `buildSrc` are separate builds: they are neither
-  analyzed nor configured, so Gradle builds their plugins as it would without nitpicker. A top build
+  analyzed nor configured, so Gradle builds their plugins as it would without nitpicker, except that a
+  quick run starts none of their tests (see "Tests of the build logic" below). A top build
   that only includes builds with Java or Kotlin code is a monorepo: each included build is gated as
   a project of its own (see [Monorepos](../usage.md#monorepos)), and a run inside a build where no
   project applies the plugin names the included builds and the `projects` list that gates them. Each project
@@ -140,25 +141,56 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   multi-project fixture, a second run after a one-file edit took 20.8 s with the cache against
   21.7 s without (median of 3): most of that time is in the analyzers, so the gain grows with the
   number of unchanged modules and with compile time, Kotlin in particular.
-- **Quick Gradle runs.** For Java and Kotlin, `--quick` puts `-XX:TieredStopAtLevel=1` first in
-  `JAVA_TOOL_OPTIONS` for Gradle, including daemon pre-start and child JVMs. HotSpot spends less
+- **Quick Gradle runs.** For Java and Kotlin, `--quick` puts `-XX:TieredStopAtLevel=1` and the
+  usual 240 MB of code cache first in `JAVA_TOOL_OPTIONS` for Gradle, including daemon pre-start and child JVMs. HotSpot spends less
   time optimizing code that runs briefly. For long builds, set `-XX:TieredStopAtLevel=4` in
   `JAVA_TOOL_OPTIONS` to restore all tiers. Full runs add no flag. A reused daemon keeps its
   original compiler settings, even for later builds outside nitpicker. Run `./gradlew --stop`
   before switching if you need the new setting to take effect immediately.
+- **Tests of the build logic.** Gradle builds `buildSrc` and the included builds before it configures the
+  first project, and a build whose `buildSrc` jar depends on `check` runs their tests there. In a `--quick`
+  run the `Test` tasks of these nested builds finish without starting a test, so a task that reads their
+  output finds empty folders; a full run runs them. A nested build does not get the run's `-P` properties,
+  so `gradle/state/build-logic-tests.gradle` reads `nitpicker.quick` from the root build. Gradle does not
+  pass init scripts of the command line to a build that a `GradleBuild` task starts, so its tests still run.
 - **Gradle task state.** In a temporary checkout nitpicker's own tasks and the Checkstyle tasks do
   not track state: the checkout is new on every run, so Gradle would fingerprint their inputs,
   keep the file records in the daemon's memory and never read them again. Compilation and the
   JaCoCo report keep their state and stay cacheable.
-- **Short Maven runs.** The runs that read the effective POM and resolve the tools' jars start with
-  `-XX:TieredStopAtLevel=1` (the JVM's fast compiler alone) ahead of your `MAVEN_OPTS`, so an option
-  you set there wins. The build itself keeps the JVM's defaults.
+- **Short Maven runs.** The runs that read the effective POM and resolve the tools' jars, and the build
+  of a `--quick` run and of Error Prone's fixes in a `--fix` run, start with `-XX:TieredStopAtLevel=1` (the JVM's fast compiler alone) and the code
+  cache it would otherwise shrink to 48 MB, ahead of your `MAVEN_OPTS`. An option you set there wins:
+  `-XX:TieredStopAtLevel=4` restores all tiers for a long build. Maven reads `.mvn/jvm.config` before
+  `MAVEN_OPTS`, so the same option in that file does not. The build of a full run keeps the JVM's
+  defaults, except when it is repeated without its tests because they ran out of time.
+- **Maven modules side by side.** A `--quick` run that starts no tests builds the modules with
+  `--threads`, one per module up to one per CPU, or fewer when memory is short or the heap set in
+  `MAVEN_OPTS` or `.mvn/jvm.config` holds less than 512 MB for each. It keeps building one module at a
+  time when:
+  - the project sets its own threads (`.mvn/maven.config` or `MAVEN_ARGS`);
+  - a module has a plugin that runs before the tests and is not known to be safe in parallel;
+  - a module reads or writes a folder outside itself, or its annotation processor is another module it
+    does not depend on. Maven does not know that order, so a parallel build could use an old file. A single
+    file outside every module that builds classes is fine;
+  - a module that builds classes holds another module in its folder.
+
+  When a parallel build fails, it runs again one module at a time, and only that build is reported. A build
+  that ran out of time or was interrupted (Ctrl-C) does not run again.
+  Code that does not compile is therefore built twice: 17 s instead of 14 s on a project of seven
+  modules (one run each). A full run always builds one module at a time, because tests may share ports
+  and files. A `--fix` run compiles the modules for Error Prone's fixes by the same rules.
+
 - **Maven tools side by side.** The per-module tools (PMD, SpotBugs, Error Prone, the format
   check, Checkstyle, structure metrics, jdeps) run side by side in every Maven run, through the
   process supervisor in `languages/java/maven/parallel/`, at most one per CPU. Measured against
   running the same tools one after another (full runs, findings identical): 14.1 s against 17.0 s
   on the single-module fixture (median of 4) and 23.0 s against 28.7 s on the three-module fixture
-  (median of 3). With an injected process runner (tests) the tools run one after another in the
+  (median of 3). A `--quick` run puts these tools of all modules into one queue, so a large module does
+  not leave cores idle while the next ones wait: 42.8 s against 44.7 s on a project of seven modules
+  (mean of 4 pairs, findings identical). Error Prone's JVM, for source sets the engine leaves to it,
+  then gets the memory of one tool slot instead of two. The Kotlin tools (detekt, the formatter) still
+  run module by module before that queue. A full run checks one module after the other, because PIT
+  already uses every CPU inside its module. With an injected process runner (tests) the tools run one after another in the
   calling process.
 
 ## Large Gradle builds
@@ -179,21 +211,24 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   CPUs, `--max-workers` drops to the slot count (or to the build's own lower
   `org.gradle.workers.max`). When the daemon or a JVM runs out of memory, the tool error names
   the machine's memory and the number of tool JVMs.
+  When Gradle loses its daemon or a tool JVM is killed (exit 137), nitpicker runs that build once
+  more with one worker and without engine sessions, which is slower, and the report says so.
 - **SpotBugs off by default.** When nitpicker's engine covers a module, no SpotBugs JVM starts: the
   engine's rebuilt patterns are the SpotBugs findings, and the patterns of the detectors not rebuilt
   yet are not reported (#4499). Set `NITPICKER_SPOTBUGS_JVM=1` to keep SpotBugs running beside the
   engine for them. A module the engine does not cover (Kotlin, annotation processors other than
-  Lombok, project SpotBugs settings, no classes of `compileJava`, Java files
-  that the Groovy or Scala compiler compiled) still runs
-  SpotBugs, with a run note that says why, and so does a module the engine hands back. In a module with
-  Kotlin or another language next to Java, the engine checks the Java classes; the classes of the other
-  language get no SpotBugs rows without the Kotlin preset. With `NITPICKER_SPOTBUGS_JVM=1` SpotBugs
-  reads all classes of such a Gradle module with every pattern (#6865); a Maven module has one class
-  folder, so there it runs beside the engine as in any other module. An engine
-  that is off, missing or fails leaves its notice and starts no SpotBugs.
+  Lombok, project SpotBugs settings, no classes of `compileJava`, Java files that the Groovy or
+  Scala compiler compiled) still runs SpotBugs, with a run note that says why, and so does a module
+  the engine hands back. A Maven module without Java sources whose output folder holds no class file
+  (tests only, with resources or bundled jars) starts neither. In a module with Kotlin or another
+  language next to Java, the engine checks the Java classes; the classes of the other language get
+  no SpotBugs rows without the Kotlin preset. With `NITPICKER_SPOTBUGS_JVM=1` SpotBugs reads all
+  classes of such a Gradle module with every pattern (#6865); a Maven module has one class folder,
+  so there it runs beside the engine as in any other module. An engine that is off, missing or fails
+  leaves its notice and starts no SpotBugs.
 - **SpotBugs beside the engine.** With `NITPICKER_SPOTBUGS_JVM` set, SpotBugs starts while
   nitpicker's engine still checks the patterns it has rebuilt, with those patterns left out. When
-  the engine is off, missing, cannot read the JDK or fails, SpotBugs still runs only with those
+  the engine is off, cannot read the JDK or fails, SpotBugs still runs only with those
   patterns left out: the engine's report stays empty and the run carries one notice for it, so no
   second SpotBugs JVM starts. Only when the engine hands the module back (a class file it cannot
   read, or one that does not match its source) does SpotBugs run again, with only nitpicker's

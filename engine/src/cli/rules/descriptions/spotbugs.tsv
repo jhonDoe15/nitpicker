@@ -14,6 +14,7 @@ BC_IMPOSSIBLE_INSTANCEOF	spotbugs/BC_IMPOSSIBLE_INSTANCEOF	Instanceof will alway
 BC_UNCONFIRMED_CAST	spotbugs/BC_UNCONFIRMED_CAST	Unchecked unconfirmed cast
 BC_UNCONFIRMED_CAST_OF_RETURN_VALUE	spotbugs/BC_UNCONFIRMED_CAST_OF_RETURN_VALUE	Unchecked unconfirmed cast of return value from method
 BC_VACUOUS_INSTANCEOF	spotbugs/BC_VACUOUS_INSTANCEOF	Instanceof will always return true
+BEAN_PROPERTY_INJECTION	own	Bean properties filled from a map or object the code does not control.
 BIT_ADD_OF_SIGNED_BYTE	spotbugs/BIT_ADD_OF_SIGNED_BYTE	Bitwise add of signed byte value
 BIT_IOR_OF_SIGNED_BYTE	spotbugs/BIT_IOR_OF_SIGNED_BYTE	Bitwise or of signed byte value
 BLOWFISH_KEY_SIZE	own	A Blowfish key generator set up with fewer than 128 bits.
@@ -26,6 +27,7 @@ COMMAND_INJECTION	own	An operating system command built from a value the code do
 COOKIE_PERSISTENT	own	A cookie given a long lifetime with setMaxAge, kept on the client after the session ends.
 CO_COMPARETO_INCORRECT_FLOATING	spotbugs/CO_COMPARETO_INCORRECT_FLOATING	Compareto compare incorrectly handles float or double value
 CO_COMPARETO_RESULTS_MIN_VALUE	spotbugs/CO_COMPARETO_RESULTS_MIN_VALUE	Compareto compare returns integer min value
+CRLF_INJECTION_LOGS	own	A log message written with a value the code does not control, whose line breaks can forge log lines.
 CT_CONSTRUCTOR_THROW	spotbugs/CT_CONSTRUCTOR_THROW	Be wary of letting constructors throw exceptions
 CUSTOM_MESSAGE_DIGEST	own	A home-made MessageDigest subclass instead of a vetted hash algorithm.
 CWO_CLOSED_WITHOUT_OPENED	spotbugs/CWO_CLOSED_WITHOUT_OPENED	Method releases lock without opening it
@@ -83,6 +85,7 @@ EI_EXPOSE_REP	spotbugs/EI_EXPOSE_REP	May expose internal representation by retur
 EI_EXPOSE_REP2	spotbugs/EI_EXPOSE_REP2	May expose internal representation by incorporating reference to mutable object
 EI_EXPOSE_STATIC_BUF2	spotbugs/EI_EXPOSE_STATIC_BUF2	May expose internal static state by creating a buffer which stores an external array into a static field
 EI_EXPOSE_STATIC_REP2	spotbugs/EI_EXPOSE_STATIC_REP2	May expose internal static state by storing a mutable object into a static field
+EL_INJECTION	own	An Expression Language expression created from a value the code does not control.
 EOS_BAD_END_OF_STREAM_CHECK	spotbugs/EOS_BAD_END_OF_STREAM_CHECK	Data read is converted before comparison to 1
 EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS	spotbugs/EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS	Equals checks for incompatible operand
 EQ_COMPARETO_USE_OBJECT_EQUALS	spotbugs/EQ_COMPARETO_USE_OBJECT_EQUALS	Class defines compareto and uses object equals
@@ -90,8 +93,10 @@ EQ_DOESNT_OVERRIDE_EQUALS	spotbugs/EQ_DOESNT_OVERRIDE_EQUALS	Class doesn't overr
 ESAPI_ENCRYPTOR	own	The ESAPI Encryptor, whose older versions have known weaknesses.
 ES_COMPARING_PARAMETER_STRING_WITH_EQ	spotbugs/ES_COMPARING_PARAMETER_STRING_WITH_EQ	Comparison of string parameter using or
 ES_COMPARING_STRINGS_WITH_EQ	spotbugs/ES_COMPARING_STRINGS_WITH_EQ	Comparison of string objects using or
+EXTERNAL_CONFIG_CONTROL	own	A database catalog chosen by a value the code does not control.
 FE_FLOATING_POINT_EQUALITY	spotbugs/FE_FLOATING_POINT_EQUALITY	Test for floating point equality
 FE_TEST_IF_EQUAL_TO_NOT_A_NUMBER	spotbugs/FE_TEST_IF_EQUAL_TO_NOT_A_NUMBER	Doomed test for equality to nan
+FORMAT_STRING_MANIPULATION	own	A format string taken from request input.
 FS_BAD_DATE_FORMAT_FLAG_COMBO	spotbugs/FS_BAD_DATE_FORMAT_FLAG_COMBO	Date format strings may lead to unexpected behavior
 HARD_CODE_KEY	own	A cryptographic key written as a constant in the code.
 HARD_CODE_PASSWORD	own	A password written as a constant in the code.
@@ -101,6 +106,7 @@ HE_EQUALS_USE_HASHCODE	spotbugs/HE_EQUALS_USE_HASHCODE	Class defines equals and 
 HE_INHERITS_EQUALS_USE_HASHCODE	spotbugs/HE_INHERITS_EQUALS_USE_HASHCODE	Class inherits equals and uses object hashcode
 HSM_HIDING_METHOD	spotbugs/HSM_HIDING_METHOD	Method hiding should be avoided
 HTTPONLY_COOKIE	own	A cookie created without the HttpOnly flag, so page scripts can read it.
+HTTP_PARAMETER_POLLUTION	own	A request URL built from a value the code does not control and does not encode.
 HTTP_RESPONSE_SPLITTING	own	A response header or cookie set from a value the code does not control, which can carry line breaks.
 IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	spotbugs/IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	Potentially ambiguous invocation of either an inherited or outer method
 ICAST_IDIV_CAST_TO_DOUBLE	spotbugs/ICAST_IDIV_CAST_TO_DOUBLE	Integral division result cast to double or float
@@ -227,6 +233,7 @@ SCALA_COMMAND_INJECTION	own	A Scala process command built from a value the code 
 SCALA_PATH_TRAVERSAL_IN	own	A Scala source read from a path built from a value the code does not control.
 SCALA_SQL_INJECTION_ANORM	own	An Anorm query built from a value the code does not control.
 SCALA_SQL_INJECTION_SLICK	own	A Slick query built from a value the code does not control.
+SCRIPT_ENGINE_INJECTION	own	A script run by `javax.script` from a value the code does not control.
 SC_START_IN_CTOR	spotbugs/SC_START_IN_CTOR	Constructor invokes thread start
 SE_BAD_FIELD	spotbugs/SE_BAD_FIELD	Non transient non serializable instance field in serializable class
 SE_COMPARATOR_SHOULD_BE_SERIALIZABLE	spotbugs/SE_COMPARATOR_SHOULD_BE_SERIALIZABLE	Comparator doesn't implement serializable
@@ -242,6 +249,9 @@ SING_SINGLETON_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONEABLE
 SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	Class using singleton design pattern implements clone method without being an unconditional clonenotsupportedexception thrower
 SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	Class using singleton design pattern directly or indirectly implements serializable interface
 SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	Class using singleton design pattern indirectly implements cloneable interface
+SMTP_HEADER_INJECTION	own	A mail subject or header set from a value the code does not control, which can add headers.
+SPEL_INJECTION	own	A Spring expression parsed from a value the code does not control.
+SPRING_FILE_DISCLOSURE	own	A `ModelAndView` whose view name comes from a value the code does not control.
 SQL_BAD_PREPARED_STATEMENT_ACCESS	spotbugs/SQL_BAD_PREPARED_STATEMENT_ACCESS	Method attempts to access a prepared statement parameter with index 0
 SQL_BAD_RESULTSET_ACCESS	spotbugs/SQL_BAD_RESULTSET_ACCESS	Method attempts to access a result set field with index 0
 SQL_INJECTION	own	An SQL query built from a value the code does not control.
@@ -260,12 +270,14 @@ STCAL_INVOKE_ON_STATIC_CALENDAR_INSTANCE	spotbugs/STCAL_INVOKE_ON_STATIC_CALENDA
 STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE	spotbugs/STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE	Call to static dateformat
 STCAL_STATIC_CALENDAR_INSTANCE	spotbugs/STCAL_STATIC_CALENDAR_INSTANCE	Static calendar field
 STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE	spotbugs/STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE	Static dateformat
+STRUTS_FILE_DISCLOSURE	own	A Struts forward whose path comes from a value the code does not control.
 SWL_SLEEP_WITH_LOCK_HELD	spotbugs/SWL_SLEEP_WITH_LOCK_HELD	Method calls thread sleep with a lock held
 SW_SWING_METHODS_INVOKED_IN_SWING_THREAD	spotbugs/SW_SWING_METHODS_INVOKED_IN_SWING_THREAD	Certain swing methods need to be invoked in swing thread
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	spotbugs/THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	Method lists exception in its throws clause but it could be more specific
 THROWS_METHOD_THROWS_CLAUSE_THROWABLE	spotbugs/THROWS_METHOD_THROWS_CLAUSE_THROWABLE	Method lists throwable in its throws clause but it could be more specific
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	spotbugs/THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	Method intentionally throws runtimeexception
 TLW_TWO_LOCK_WAIT	spotbugs/TLW_TWO_LOCK_WAIT	Wait with two locks held
+TRUST_BOUNDARY_VIOLATION	own	A session attribute whose name is taken from request input.
 UCF_USELESS_CONTROL_FLOW	spotbugs/UCF_USELESS_CONTROL_FLOW	Useless control flow
 UCF_USELESS_CONTROL_FLOW_NEXT_LINE	spotbugs/UCF_USELESS_CONTROL_FLOW_NEXT_LINE	Useless control flow to next line
 UC_USELESS_CONDITION	spotbugs/UC_USELESS_CONDITION	Condition has no effect
@@ -300,6 +312,7 @@ WEAK_TRUST_MANAGER	own	A TrustManager that accepts every certificate.
 WL_USING_GETCLASS_RATHER_THAN_CLASS_LITERAL	spotbugs/WL_USING_GETCLASS_RATHER_THAN_CLASS_LITERAL	Synchronization on getclass rather than class literal
 WMI_WRONG_MAP_ITERATOR	spotbugs/WMI_WRONG_MAP_ITERATOR	Inefficient use of keyset iterator instead of entryset iterator
 XML_DECODER	own	java.beans.XMLDecoder reading input the code does not control, which can run any code.
+XPATH_INJECTION	own	An XPath expression built from a value the code does not control.
 XSS_SERVLET	own	Servlet output (a response writer, stream or error message) written from a value the code does not control.
 XXE_DOCUMENT	own	A DocumentBuilder that resolves external entities.
 XXE_DTD_TRANSFORM_FACTORY	own	A TransformerFactory that reads external DTDs.
@@ -310,3 +323,16 @@ XXE_XMLREADER	own	An XMLReader that resolves external entities.
 XXE_XMLSTREAMREADER	own	An XMLStreamReader that resolves external entities.
 XXE_XPATH	own	An XPath evaluation over a document parsed with external entities on.
 XXE_XSLT_TRANSFORM_FACTORY	own	A TransformerFactory that loads external stylesheets.
+IMPROPER_UNICODE	own	Text compared after a case change or a Unicode conversion, where different characters can become the same.
+INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE	own	A stack trace printed to a writer or stream, which can show internals to a client.
+AA_ASSERTION_OF_ARGUMENTS	own	An `assert` that checks an argument of a public method, which is skipped when assertions are off.
+ASE_ASSERTION_WITH_SIDE_EFFECT	own	An `assert` that changes a variable, so the program behaves differently when assertions are off.
+ASE_ASSERTION_WITH_SIDE_EFFECT_METHOD	own	An `assert` that calls a method whose name says it changes something, which does not happen when assertions are off.
+CI_CONFUSED_INHERITANCE	own	A final class with a protected field, which no subclass can ever use.
+UI_INHERITANCE_UNSAFE_GETRESOURCE	own	A resource looked up with `getClass()`, which finds another file or none when a subclass runs it.
+DM_NUMBER_CTOR	own	A number object made with `new`, where `valueOf` can reuse a cached one.
+POTENTIAL_XML_INJECTION	own	A value the code does not control appended to text that holds a tag.
+PERMISSIVE_CORS	own	Cross-origin access allowed for every origin or for one the request names.
+LDAP_ANONYMOUS	own	An LDAP connection opened without a user or password.
+JACKSON_UNSAFE_DESERIALIZATION	own	A Jackson mapper that lets the JSON choose which class it creates.
+TDES_USAGE	own	Triple DES used to encrypt, which is too weak today.

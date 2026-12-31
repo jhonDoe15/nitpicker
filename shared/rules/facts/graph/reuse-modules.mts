@@ -61,18 +61,23 @@ function isUsed(
   );
 }
 
+export function textOfDefinition({
+  text,
+  tokens,
+}: Pick<FactDefinition, 'text' | 'tokens'>): string {
+  return text ?? tokens.join(' ');
+}
+
 function normalizedDefinition(
   definition: FactDefinition,
   imported: ReadonlySet<string>,
 ): ReuseDefinition {
   const exportNames = exportNamesOf(definition);
-  const text = definition.text ?? definition.tokens.join(' ');
   return {
     ...definition,
     exportNames,
     exported: exportNames.length > 0,
-    text,
-    key: definition.key ?? hash(text),
+    key: definition.key ?? hash(textOfDefinition(definition)),
     size: definition.size ?? definition.tokens.length,
     lines: definition.lines ?? 1,
     literal: definition.literal ?? false,

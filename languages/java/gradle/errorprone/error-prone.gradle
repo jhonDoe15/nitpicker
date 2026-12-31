@@ -1,415 +1,417 @@
-// Error Prone, with the NullAway plugin, over the main Java sources and those of every test source set. nitpicker.init.gradle applies
-// this script to each java project after setting nitpickerErrorProneVersions and nitpickerReportDir.
+// Error Prone, with the NullAway plugin, over the main Java sources and those of every test source set. nitpicker.init.gradle runs
+// this body on each java project after setting nitpickerErrorProneVersions and nitpickerReportDir.
 // The program in report/ runs javac with Error Prone as its plugin, in a JDK 21 or newer, into a
 // throwaway directory, and writes build/nitpicker/errorprone.json. checks.json turns checks on and off.
 // The Maven build runs the same program (languages/java/maven/errorprone/).
-
 def scriptDir = buildscript.sourceFile.parentFile
-def checks = new File(scriptDir, 'checks.json')
-def reportDir = project.ext.nitpickerReportDir
-def workDir = reportDir.map { it.dir('errorprone') }
-def reportFile = reportDir.map { it.file('errorprone.json') }
-def compilerPackages = ['api', 'file', 'main', 'model', 'parser', 'processing', 'tree', 'util', 'code', 'comp']
-def jvmFlags = compilerPackages.collect {
-    "--add-exports=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED".toString()
-} +
-    ['code', 'comp'].collect { "--add-opens=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED".toString() }
 
-// A detached configuration, so a dependency-management plugin of the project cannot move Error Prone's
-// own dependencies; the attributes pick the JVM runtime variants (Guava publishes several).
-def errorProneClasspath = {
-    def versions = project.ext.nitpickerErrorProneVersions
-    def configuration = project.configurations.detachedConfiguration(
-        project.dependencies.create("com.google.errorprone:error_prone_core:${versions.errorProne}"),
-        project.dependencies.create("com.uber.nullaway:nullaway:${versions.nullAway}"))
-    configuration.resolutionStrategy.disableDependencyVerification()
-    configuration.attributes {
-        attribute(Usage.USAGE_ATTRIBUTE, project.objects.named(Usage, Usage.JAVA_RUNTIME))
-        attribute(Category.CATEGORY_ATTRIBUTE, project.objects.named(Category, Category.LIBRARY))
-        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
-            project.objects.named(LibraryElements, LibraryElements.JAR))
-        attribute(Bundling.BUNDLING_ATTRIBUTE, project.objects.named(Bundling, Bundling.EXTERNAL))
-        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
-            project.objects.named(TargetJvmEnvironment, TargetJvmEnvironment.STANDARD_JVM))
-    }
-    configuration.files
-}
+gradle.ext.nitpickerProjectScript = { Project project ->
+    def checks = new File(scriptDir, 'checks.json')
+    def reportDir = project.ext.nitpickerReportDir
+    def workDir = reportDir.map { it.dir('errorprone') }
+    def reportFile = reportDir.map { it.file('errorprone.json') }
+    def compilerPackages = ['api', 'file', 'main', 'model', 'parser', 'processing', 'tree', 'util', 'code', 'comp']
+    def jvmFlags = compilerPackages.collect {
+        "--add-exports=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED".toString()
+    } +
+        ['code', 'comp'].collect { "--add-opens=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED".toString() }
 
-// The JDK version a compile task runs on: its toolchain's, or the one running Gradle.
-def compilerVersion = { JavaCompile compile ->
-    compile.javaCompiler.orNull?.metadata?.languageVersion?.asInt() ?: (JavaVersion.current().majorVersion as int)
-}
-
-// The build's own form of the language level (the program in report/ decides what javac gets), its
-// compiler arguments and the encoding.
-def projectOptions = { JavaCompile compile ->
-    def release = compile.options.release.orNull
-    def level = release != null ? ["--release=${release}"]
-        : ["--source=${compile.sourceCompatibility}", "--target=${compile.targetCompatibility}"]
-    compile.options.allCompilerArgs.collect { "--project-arg=${it}".toString() } + level*.toString() +
-        (compile.options.encoding ? ['-encoding', compile.options.encoding] : [])
-}
-
-// The module path a build hands javac itself, often through a compiler argument provider that takes the
-// modules off the task's classpath.
-def projectModulePath = { JavaCompile compile ->
-    def args = compile.options.allCompilerArgs*.toString()
-    def values = args.withIndex().collectMany { String arg, int index ->
-        if (arg.startsWith('--module-path=')) {
-            return [arg.substring('--module-path='.length())]
+    // A detached configuration, so a dependency-management plugin of the project cannot move Error Prone's
+    // own dependencies; the attributes pick the JVM runtime variants (Guava publishes several).
+    def errorProneClasspath = {
+        def versions = project.ext.nitpickerErrorProneVersions
+        def configuration = project.configurations.detachedConfiguration(
+            project.dependencies.create("com.google.errorprone:error_prone_core:${versions.errorProne}"),
+            project.dependencies.create("com.uber.nullaway:nullaway:${versions.nullAway}"))
+        configuration.resolutionStrategy.disableDependencyVerification()
+        configuration.attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, project.objects.named(Usage, Usage.JAVA_RUNTIME))
+            attribute(Category.CATEGORY_ATTRIBUTE, project.objects.named(Category, Category.LIBRARY))
+            attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,
+                project.objects.named(LibraryElements, LibraryElements.JAR))
+            attribute(Bundling.BUNDLING_ATTRIBUTE, project.objects.named(Bundling, Bundling.EXTERNAL))
+            attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+                project.objects.named(TargetJvmEnvironment, TargetJvmEnvironment.STANDARD_JVM))
         }
-        arg in ['--module-path', '-p'] && index + 1 < args.size() ? [args[index + 1]] : []
+        configuration.files
     }
-    values.collectMany { it.split(File.pathSeparator).findAll { it }.collect { new File(it) } }.unique()
-}
 
-// Error Prone needs JDK 21 or newer, and at least the JDK the project compiles with; with
-// --enable-preview exactly that JDK. The JVM running Gradle is used when it fits, otherwise a
-// toolchain launcher, which Gradle finds or provisions like the project's own toolchains.
-def runnerJava = { Collection<JavaCompile> compiles ->
-    def versions = compiles.collect { compilerVersion(it) }
-    def preview = compiles.any { it.options.allCompilerArgs.contains('--enable-preview') }
-    def wanted = preview ? versions.max() : Math.max(21, versions.max())
-    if (wanted < 21) {
-        throw new GradleException("Error Prone needs JDK 21 or newer, and this project compiles with " +
-            "--enable-preview on JDK ${wanted}, whose preview features only that JDK compiles. Move the " +
-            "build to JDK 21 or newer, or drop --enable-preview.")
+    // The JDK version a compile task runs on: its toolchain's, or the one running Gradle.
+    def compilerVersion = { JavaCompile compile ->
+        compile.javaCompiler.orNull?.metadata?.languageVersion?.asInt() ?: (JavaVersion.current().majorVersion as int)
     }
-    def current = JavaVersion.current().majorVersion as int
-    if (current == wanted || (!preview && current > wanted)) {
-        return new File(System.getProperty('java.home'), 'bin/java').absolutePath
+
+    // The build's own form of the language level (the program in report/ decides what javac gets), its
+    // compiler arguments and the encoding.
+    def projectOptions = { JavaCompile compile ->
+        def release = compile.options.release.orNull
+        def level = release != null ? (["--release=${release}"])
+            : ["--source=${compile.sourceCompatibility}", "--target=${compile.targetCompatibility}"]
+        compile.options.allCompilerArgs.collect { "--project-arg=${it}".toString() } + level*.toString() +
+            (compile.options.encoding ? (['-encoding', compile.options.encoding]) : [])
     }
-    try {
-        def launcher = project.extensions.getByType(JavaToolchainService).launcherFor {
-            languageVersion = JavaLanguageVersion.of(wanted)
+
+    // The module path a build hands javac itself, often through a compiler argument provider that takes the
+    // modules off the task's classpath.
+    def projectModulePath = { JavaCompile compile ->
+        def args = compile.options.allCompilerArgs*.toString()
+        def values = args.withIndex().collectMany { String arg, int index ->
+            if (arg.startsWith('--module-path=')) {
+                return [arg.substring('--module-path='.length())]
+            }
+            arg in ['--module-path', '-p'] && index + 1 < args.size() ? ([args[index + 1]]) : []
         }
-        return launcher.get().executablePath.asFile.absolutePath
-    } catch (Exception e) {
-        throw new GradleException("Error Prone needs a JDK ${wanted} to compile this project (JDK 21 or " +
-            "newer, and at least the project's own JDK), and Gradle runs on JDK ${current}. Gradle found " +
-            "no JDK ${wanted}: run Gradle on JDK ${wanted}, install one where Gradle looks for " +
-            "toolchains, or let Gradle download it (the org.gradle.toolchains.foojay-resolver-convention " +
-            "plugin). ${e.message}", e)
+        values.collectMany { it.split(File.pathSeparator).findAll { it }.collect { new File(it) } }.unique()
     }
-}
 
-def projectFlags = {
-    def file = gradle.startParameter.projectProperties['nitpicker.errorprone.settings']
-    file == null ? [] : new groovy.json.JsonSlurper().parse(new File(file.toString()), 'UTF-8')
-}
-
-def generatedLines = { Collection<File> sourceDirs ->
-    if (project.ext.nitpickerAnalyzeGenerated) {
-        return []
-    }
-    def handWritten = project.ext.nitpickerHandWrittenDirs(sourceDirs)
-    ['--skip-generated'] +
-        sourceDirs.findAll { !handWritten.contains(it) }.collect { "--generated-root=${it.absolutePath}".toString() }
-}
-
-// Where the build's own compile let annotation processors write sources: the engine reads them as context.
-def processorOutputLines = { JavaCompile compile ->
-    def output = compile.options.generatedSourceOutputDirectory.asFile.orNull
-    output == null ? [] : ["--processor-output=${output.absolutePath}".toString()]
-}
-
-def classDirectories = { Collection<File> directories ->
-    "--own-classes=${directories*.absolutePath.join(File.pathSeparator)}".toString()
-}
-
-def paths = { Collection<File> files -> files*.absolutePath.join(File.pathSeparator) }
-
-def isJavaModule = { File file ->
-    if (file.isDirectory()) {
-        return new File(file, 'module-info.class').isFile()
-    }
-    if (!file.name.endsWith('.jar') || !file.isFile()) {
-        return false
-    }
-    try {
-        new java.util.jar.JarFile(file).withCloseable { jar ->
-            jar.getEntry('module-info.class') != null ||
-                jar.manifest?.mainAttributes?.getValue('Automatic-Module-Name') != null ||
-                jar.entries().toList().any { it.name ==~ /META-INF\/versions\/\d+\/module-info\.class/ }
+    // Error Prone needs JDK 21 or newer, and at least the JDK the project compiles with; with
+    // --enable-preview exactly that JDK. The JVM running Gradle is used when it fits, otherwise a
+    // toolchain launcher, which Gradle finds or provisions like the project's own toolchains.
+    def runnerJava = { Collection<JavaCompile> compiles ->
+        def versions = compiles.collect { compilerVersion(it) }
+        def preview = compiles.any { it.options.allCompilerArgs.contains('--enable-preview') }
+        def wanted = preview ? versions.max() : Math.max(21, versions.max())
+        if (wanted < 21) {
+            throw new GradleException("Error Prone needs JDK 21 or newer, and this project compiles with " +
+                "--enable-preview on JDK ${wanted}, whose preview features only that JDK compiles. Move the " +
+                "build to JDK 21 or newer, or drop --enable-preview.")
         }
-    } catch (IOException ignored) {
-        false
-    }
-}
-
-def lookupLines = { Collection<File> classpath, Collection<File> own, String mode, Collection<File> declared ->
-    def libraries = classpath.findAll { !(it in own) && it.exists() }
-    def modules = mode == 'plain' ? [] : libraries.findAll { mode == 'all' || it in declared || isJavaModule(it) }
-    def plain = classpath.findAll { !(it in modules) }
-    (modules ? ['--module-path', paths(modules)] : []) + ['-classpath', paths(plain)]
-}
-
-def sourcesOf = { JavaCompile compile -> project.ext.nitpickerOutsideBuild(compile.source) }
-
-// The lines of one source set's arguments file, read from the build model on the task's thread; the
-// worker writes them to <name>.args.
-def argumentLines = { String name, JavaCompile compile, boolean test, String mode ->
-    def sources = sourcesOf(compile).files.findAll { mode != 'plain' || it.name != 'module-info.java' }.sort()
-    def processors = (compile.options.annotationProcessorPath?.files ?: []).findAll {
-        !(it.name.startsWith('error_prone_') || it.name.startsWith('nullaway-'))
-    }
-    def classes = workDir.get().dir("classes/${name}").asFile
-    def generated = workDir.get().dir("generated/${name}").asFile
-    def own = sourceSets.main.output.classesDirs.files + (test ? sourceSets.getByName(name).output.classesDirs.files : [])
-    def declared = projectModulePath(compile)
-    ['-d', classes.absolutePath, '-s', generated.absolutePath] +
-        lookupLines((compile.classpath.files + declared).unique(), own, mode, declared) +
-        ['-processorpath', paths(processors),
-         '-XDcompilePolicy=simple', '-XDaddTypeAnnotationsToSymbol=true', '--should-stop=ifError=FLOW',
-         '-Xmaxwarns', '1000000', '-Xmaxerrs', '1000000', classDirectories(own)] +
-        projectOptions(compile) + projectFlags().collect { "--errorprone-flag=${it}".toString() } +
-        generatedLines(sourceSets.getByName(name).allJava.srcDirs) +
-        processorOutputLines(compile) +
-        (test ? ['--test-only'] : []) + ['--sources'] + sources*.absolutePath
-}
-
-// Writes, on the worker, the arguments file of each source set with the directories it names, and
-// returns the files of the source sets that have sources.
-def writeArguments = { File directory, Map<String, List<String>> linesByName ->
-    linesByName.collect { name, lines ->
-        [new File(directory, "classes/${name}"), new File(directory, "generated/${name}")]*.mkdirs()
-        def file = new File(directory, "${name}.args")
-        file.setText(lines.collect { it + '\n' }.join(''), 'UTF-8')
-        lines.last() == '--sources' ? null : file
-    }.findAll { it != null }
-}
-
-def compileTasks = {
-    [main: tasks.named('compileJava').get()] + project.ext.nitpickerTestSourceSets()
-        .collectEntries { [(it.name): tasks.named(it.compileJavaTaskName).get()] }
-}
-def hasSources = { !compileTasks().values().every { sourcesOf(it).isEmpty() } }
-def runnerSources = fileTree(new File(scriptDir, 'report')) { include '**/*.java' }.files
-
-// On a worker: runs Error Prone's JVM over the arguments files left; returns why it could not compile them, or null.
-def errorProneStep = { Map run, String tools, List<File> withSources ->
-    def classes = run.compiled('errorprone-report', runnerSources, [], run.java)
-    if (classes == null) {
-        return "Error Prone needs a JDK, and ${run.java} belongs to a Java runtime without javac"
-    }
-    def command = [run.java] + jvmFlags + run.runnerFlags + [tools] +
-        ['-cp', classes.absolutePath, 'nitpicker.errorprone.ErrorProneReport'] +
-        [run.report.absolutePath, checks.absolutePath] + withSources*.absolutePath
-    def process = new ProcessBuilder(command).directory(run.projectDirectory).redirectErrorStream(true).start()
-    // The JVM's own "Picked up JAVA_TOOL_OPTIONS" notices are not part of the cause.
-    def log = process.inputStream.getText('UTF-8').readLines().findAll { !(it ==~ /^(?:NOTE: )?Picked up .*/) }
-    def exit = process.waitFor()
-    def compiled = exit == 0 && run.report.exists()
-    if (!compiled) {
-        run.report.delete()
-    }
-    def text = log.join('\n').trim()
-    compiled ? null : (exit > 0 && exit < 128 && !text.isEmpty() ? text : run.processFailure('the runner', exit, text))
-}
-
-// One Error Prone run is two tasks. nitpickerErrorProneEngine reads the build model and hands the engine
-// call to a Gradle worker, so the project's other tool tasks run meanwhile. It does not fail itself: it
-// keeps its failure for nitpickerErrorProne, the task nitpicker's reports know. nitpickerErrorProne starts
-// once that work item has ended, resolves Error Prone's jars on its own thread only when a source set is
-// left for Error Prone (a download on a cold cache), and runs Error Prone's JVM on a worker. A worker
-// cannot resolve them: Gradle resolves a configuration only on a thread that holds the project.
-def engineRun = new java.util.concurrent.atomic.AtomicReference<Map>()
-
-def errorProne = { tasks.named('nitpickerErrorProne').get() }
-
-// Reads the build model on the calling thread and returns the run the engine step and Error Prone's JVM share:
-// the arguments of each compile mode, and the JDK Error Prone runs on. With no JDK that fits it writes the empty
-// report and the skip note, and returns [left: []].
-def prepareRun = { Task engineTask ->
-    project.delete(workDir)
-    def workDirectory = workDir.get().asFile
-    workDirectory.mkdirs()
-    def report = reportFile.get().asFile
-    report.delete()
-    def skipped = new File(report.parentFile, 'errorprone-skipped.txt')
-    skipped.delete()
-    new File(report.parentFile, 'errorprone-engine.json').delete()
-    def compiles = compileTasks()
-    def modular = sourcesOf(compiles.main).files.any { it.name == 'module-info.java' }
-    def java
-    try {
-        java = runnerJava(compiles.values().findAll { !sourcesOf(it).isEmpty() })
-    } catch (GradleException e) {
-        skipped.text = e.message.replaceAll(/\s+/, ' ').trim() + '\n'
-        report.text = '[]\n'
-        return [left: []]
-    }
-    def deadline = gradle.startParameter.projectProperties['nitpicker.pit.deadline']
-    // The build model is read here, on the task's thread: the arguments of each compile mode the runs may need.
-    def modes = modular ? ['modules', 'all'] : ['plain']
-    Collections.synchronizedMap([
-        workDirectory   : workDirectory,
-        report          : report,
-        skipped         : skipped,
-        java            : java,
-        modular         : modular,
-        modes           : modes,
-        linesByMode     : modes.collectEntries { mode ->
-            [(mode): compiles.collectEntries { name, compile ->
-                [(name): argumentLines(name, compile, name != 'main', name == 'main' ? mode : 'plain')]
-            }]
-        },
-        runnerFlags     :
-            ["-Dnitpicker.errorprone.workers=${Runtime.runtime.availableProcessors()}".toString()] +
-            (deadline == null ? [] : ["-Dnitpicker.errorprone.deadline=${deadline}".toString()]),
-        writeRules      : project.ext.nitpickerWriteRules,
-        processFailure  : project.ext.nitpickerProcessFailure,
-        compiled        : project.ext.nitpickerToolHost.compiled,
-        projectDirectory: projectDir,
-        rootPrefix      : rootDir.absolutePath + File.separator,
-    ])
-}
-
-// The arguments files of the first compile mode and the plan of the engine step (kind errorprone-engine).
-def enginePlanOf = { Map run, String mode ->
-    def argumentFiles = writeArguments(run.workDirectory, run.linesByMode[mode])
-    def enginePlan = new File(run.workDirectory, 'engine-plan.json')
-    enginePlan.text = groovy.json.JsonOutput.toJson([
-        reportDir: run.report.parentFile.absolutePath,
-        argumentFiles: argumentFiles*.absolutePath,
-        javaHome: new File(run.java).parentFile.parentFile.absolutePath,
-    ])
-    [enginePlan: enginePlan, argumentFiles: argumentFiles]
-}
-
-// The arguments files that keep sources for Error Prone; with none left, the report is empty and no JVM starts.
-def withSourcesIn = { Map run, List<File> argumentFiles ->
-    def withSources = argumentFiles.findAll { file ->
-        def lines = file.readLines('UTF-8')
-        lines.indexOf('--sources') < lines.size() - 1
-    }
-    if (withSources.isEmpty()) {
-        run.report.text = '[]\n'
-    }
-    withSources
-}
-
-// On a worker: writes the arguments files of one compile mode and lets nitpicker's engine run the checks
-// it has (their -Xep:<Check>:OFF lines are added to the arguments files and their findings go to
-// errorprone-engine.json). Returns the arguments files that keep sources for Error Prone; with none
-// left, the report is empty and no JVM starts.
-def engineStep = { Map run, String mode ->
-    def planned = enginePlanOf(run, mode)
-    run.writeRules('errorprone-engine', planned.enginePlan)
-    withSourcesIn(run, planned.argumentFiles)
-}
-
-// What nitpickerEngineFamilies gets for the project's engine families: the plan of the engine step, with the run
-// the task goes on with once the engine answered it there.
-def classesBuilt = {
-    ([tasks.named('classes')] + project.ext.nitpickerTestSourceSets().collect { tasks.named(it.classesTaskName) })
-        .collect { it.get().state }.every { it.executed && it.failure == null }
-}
-def familyPlan = {
-    def run = prepareRun(tasks.named('nitpickerErrorProneEngine').get())
-    run.left != null ? null : [run: run] + enginePlanOf(run, run.modes[0])
-}
-project.ext.nitpickerEngineFamily('errorprone', [task: 'nitpickerErrorProneEngine', kind: 'errorprone',
-    ready: { errorProne().enabled && hasSources() && classesBuilt() }, plan: familyPlan,
-    after: {
-        [tasks.named('classes')] + project.ext.nitpickerTestSourceSets().collect { tasks.named(it.classesTaskName) } +
-            errorProne().dependsOn.findAll { it != 'nitpickerErrorProneEngine' }
-    }])
-
-tasks.register('nitpickerErrorProneEngine') { task ->
-    group = 'nitpicker'
-    description = "Runs nitpicker's engine on the Error Prone checks it has; nitpickerErrorProne runs the rest."
-    // A build hooks nitpickerErrorProne, the task it knows. What that task depends on or runs after comes
-    // before this one too, since this one reads the sources; -x nitpickerErrorProne leaves both out, and
-    // with nitpickerErrorProne turned off the engine does not run either.
-    dependsOn 'nitpickerEngineFamilies'
-    dependsOn {
-        [tasks.named('classes')] + project.ext.nitpickerTestSourceSets().collect { tasks.named(it.classesTaskName) } +
-            errorProne().dependsOn.findAll { it != task.name }
-    }
-    mustRunAfter { errorProne().mustRunAfter.getDependencies(errorProne()) }
-    shouldRunAfter { errorProne().shouldRunAfter.getDependencies(errorProne()) }
-    onlyIf { errorProne().enabled && hasSources() }
-    doLast {
-        engineRun.set(null)
-        def answered = project.ext.nitpickerEngineFamilies.errorprone.answered.getAndSet(null)
-        if (answered != null && !new File(answered.run.report.parentFile, 'errorprone-engine.json').isFile()) {
-            answered = null
+        def current = JavaVersion.current().majorVersion as int
+        if (current == wanted || (!preview && current > wanted)) {
+            return new File(System.getProperty('java.home'), 'bin/java').absolutePath
         }
         try {
-            def run = answered?.run ?: prepareRun(task)
-            if (run.left != null) {
-                engineRun.set(run)
-                return
+            def launcher = project.extensions.getByType(JavaToolchainService).launcherFor {
+                languageVersion = JavaLanguageVersion.of(wanted)
             }
-            engineRun.set(run)
-            if (answered != null) {
-                run.left = withSourcesIn(run, answered.argumentFiles)
-                return
+            return launcher.get().executablePath.asFile.absolutePath
+        } catch (Exception e) {
+            throw new GradleException("Error Prone needs a JDK ${wanted} to compile this project (JDK 21 or " +
+                "newer, and at least the project's own JDK), and Gradle runs on JDK ${current}. Gradle found " +
+                "no JDK ${wanted}: run Gradle on JDK ${wanted}, install one where Gradle looks for " +
+                "toolchains, or let Gradle download it (the org.gradle.toolchains.foojay-resolver-convention " +
+                "plugin). ${e.message}", e)
+        }
+    }
+
+    def projectFlags = {
+        def file = gradle.startParameter.projectProperties['nitpicker.errorprone.settings']
+        file == null ? ([]) : new groovy.json.JsonSlurper().parse(new File(file.toString()), 'UTF-8')
+    }
+
+    def generatedLines = { Collection<File> sourceDirs ->
+        if (project.ext.nitpickerAnalyzeGenerated) {
+            return []
+        }
+        def handWritten = project.ext.nitpickerHandWrittenDirs(sourceDirs)
+        ['--skip-generated'] +
+            sourceDirs.findAll { !handWritten.contains(it) }.collect { "--generated-root=${it.absolutePath}".toString() }
+    }
+
+    // Where the build's own compile let annotation processors write sources: the engine reads them as context.
+    def processorOutputLines = { JavaCompile compile ->
+        def output = compile.options.generatedSourceOutputDirectory.asFile.orNull
+        output == null ? ([]) : ["--processor-output=${output.absolutePath}".toString()]
+    }
+
+    def classDirectories = { Collection<File> directories ->
+        "--own-classes=${directories*.absolutePath.join(File.pathSeparator)}".toString()
+    }
+
+    def paths = { Collection<File> files -> files*.absolutePath.join(File.pathSeparator) }
+
+    def isJavaModule = { File file ->
+        if (file.isDirectory()) {
+            return new File(file, 'module-info.class').isFile()
+        }
+        if (!file.name.endsWith('.jar') || !file.isFile()) {
+            return false
+        }
+        try {
+            new java.util.jar.JarFile(file).withCloseable { jar ->
+                jar.getEntry('module-info.class') != null ||
+                    jar.manifest?.mainAttributes?.getValue('Automatic-Module-Name') != null ||
+                    jar.entries().toList().any { it.name ==~ /META-INF\/versions\/\d+\/module-info\.class/ }
             }
-            project.ext.nitpickerToolHost.inWorker(task) {
-                try {
-                    run.left = engineStep(run, run.modes[0])
-                } catch (Throwable failed) {
-                    run.failure = failed
+        } catch (IOException ignored) {
+            false
+        }
+    }
+
+    def lookupLines = { Collection<File> classpath, Collection<File> own, String mode, Collection<File> declared ->
+        def libraries = classpath.findAll { !(it in own) && it.exists() }
+        def modules = mode == 'plain' ? ([]) : libraries.findAll { mode == 'all' || it in declared || isJavaModule(it) }
+        def plain = classpath.findAll { !(it in modules) }
+        (modules ? (['--module-path', paths(modules)]) : []) + ['-classpath', paths(plain)]
+    }
+
+    def sourcesOf = { JavaCompile compile -> project.ext.nitpickerOutsideBuild(compile.source) }
+
+    // The lines of one source set's arguments file, read from the build model on the task's thread; the
+    // worker writes them to <name>.args.
+    def argumentLines = { String name, JavaCompile compile, boolean test, String mode ->
+        def sources = sourcesOf(compile).files.findAll { mode != 'plain' || it.name != 'module-info.java' }.sort()
+        def processors = (compile.options.annotationProcessorPath?.files ?: []).findAll {
+            !(it.name.startsWith('error_prone_') || it.name.startsWith('nullaway-'))
+        }
+        def classes = workDir.get().dir("classes/${name}").asFile
+        def generated = workDir.get().dir("generated/${name}").asFile
+        def own = sourceSets.main.output.classesDirs.files + (test ? sourceSets.getByName(name).output.classesDirs.files : [])
+        def declared = projectModulePath(compile)
+        ['-d', classes.absolutePath, '-s', generated.absolutePath] +
+            lookupLines((compile.classpath.files + declared).unique(), own, mode, declared) +
+            ['-processorpath', paths(processors),
+             '-XDcompilePolicy=simple', '-XDaddTypeAnnotationsToSymbol=true', '--should-stop=ifError=FLOW',
+             '-Xmaxwarns', '1000000', '-Xmaxerrs', '1000000', classDirectories(own)] +
+            projectOptions(compile) + projectFlags().collect { "--errorprone-flag=${it}".toString() } +
+            generatedLines(sourceSets.getByName(name).allJava.srcDirs) +
+            processorOutputLines(compile) +
+            (test ? (['--test-only']) : []) + ['--sources'] + sources*.absolutePath
+    }
+
+    // Writes, on the worker, the arguments file of each source set with the directories it names, and
+    // returns the files of the source sets that have sources.
+    def writeArguments = { File directory, Map<String, List<String>> linesByName ->
+        linesByName.collect { name, lines ->
+            [new File(directory, "classes/${name}"), new File(directory, "generated/${name}")]*.mkdirs()
+            def file = new File(directory, "${name}.args")
+            file.setText(lines.collect { it + '\n' }.join(''), 'UTF-8')
+            lines.last() == '--sources' ? null : file
+        }.findAll { it != null }
+    }
+
+    def compileTasks = {
+        [main: tasks.named('compileJava').get()] + project.ext.nitpickerTestSourceSets()
+            .collectEntries { [(it.name): tasks.named(it.compileJavaTaskName).get()] }
+    }
+    def hasSources = { !compileTasks().values().every { sourcesOf(it).isEmpty() } }
+    def runnerSources = fileTree(new File(scriptDir, 'report')) { include '**/*.java' }.files
+
+    // On a worker: runs Error Prone's JVM over the arguments files left; returns why it could not compile them, or null.
+    def errorProneStep = { Map run, String tools, List<File> withSources ->
+        def classes = run.compiled('errorprone-report', runnerSources, [], run.java)
+        if (classes == null) {
+            return "Error Prone needs a JDK, and ${run.java} belongs to a Java runtime without javac"
+        }
+        def command = [run.java] + jvmFlags + run.runnerFlags + [tools] +
+            ['-cp', classes.absolutePath, 'nitpicker.errorprone.ErrorProneReport'] +
+            [run.report.absolutePath, checks.absolutePath] + withSources*.absolutePath
+        def process = new ProcessBuilder(command).directory(run.projectDirectory).redirectErrorStream(true).start()
+        // The JVM's own "Picked up JAVA_TOOL_OPTIONS" notices are not part of the cause.
+        def log = process.inputStream.getText('UTF-8').readLines().findAll { !(it ==~ /^(?:NOTE: )?Picked up .*/) }
+        def exit = process.waitFor()
+        def compiled = exit == 0 && run.report.exists()
+        if (!compiled) {
+            run.report.delete()
+        }
+        def text = log.join('\n').trim()
+        compiled ? null : (exit > 0 && exit < 128 && !text.isEmpty() ? text : run.processFailure('the runner', exit, text))
+    }
+
+    // One Error Prone run is two tasks. nitpickerErrorProneEngine reads the build model and hands the engine
+    // call to a Gradle worker, so the project's other tool tasks run meanwhile. It does not fail itself: it
+    // keeps its failure for nitpickerErrorProne, the task nitpicker's reports know. nitpickerErrorProne starts
+    // once that work item has ended, resolves Error Prone's jars on its own thread only when a source set is
+    // left for Error Prone (a download on a cold cache), and runs Error Prone's JVM on a worker. A worker
+    // cannot resolve them: Gradle resolves a configuration only on a thread that holds the project.
+    def engineRun = new java.util.concurrent.atomic.AtomicReference<Map>()
+
+    def errorProne = { tasks.named('nitpickerErrorProne').get() }
+
+    // Reads the build model on the calling thread and returns the run the engine step and Error Prone's JVM share:
+    // the arguments of each compile mode, and the JDK Error Prone runs on. With no JDK that fits it writes the empty
+    // report and the skip note, and returns [left: []].
+    def prepareRun = { Task engineTask ->
+        project.delete(workDir)
+        def workDirectory = workDir.get().asFile
+        workDirectory.mkdirs()
+        def report = reportFile.get().asFile
+        report.delete()
+        def skipped = new File(report.parentFile, 'errorprone-skipped.txt')
+        skipped.delete()
+        new File(report.parentFile, 'errorprone-engine.json').delete()
+        def compiles = compileTasks()
+        def modular = sourcesOf(compiles.main).files.any { it.name == 'module-info.java' }
+        def java
+        try {
+            java = runnerJava(compiles.values().findAll { !sourcesOf(it).isEmpty() })
+        } catch (GradleException e) {
+            skipped.text = e.message.replaceAll(/\s+/, ' ').trim() + '\n'
+            report.text = '[]\n'
+            return [left: []]
+        }
+        def deadline = gradle.startParameter.projectProperties['nitpicker.pit.deadline']
+        // The build model is read here, on the task's thread: the arguments of each compile mode the runs may need.
+        def modes = modular ? (['modules', 'all']) : ['plain']
+        Collections.synchronizedMap([
+            workDirectory   : workDirectory,
+            report          : report,
+            skipped         : skipped,
+            java            : java,
+            modular         : modular,
+            modes           : modes,
+            linesByMode     : modes.collectEntries { mode ->
+                [(mode): compiles.collectEntries { name, compile ->
+                    [(name): argumentLines(name, compile, name != 'main', name == 'main' ? mode : 'plain')]
+                }]
+            },
+            runnerFlags     :
+                ["-Dnitpicker.errorprone.workers=${Runtime.runtime.availableProcessors()}".toString()] +
+                (deadline == null ? ([]) : ["-Dnitpicker.errorprone.deadline=${deadline}".toString()]),
+            writeRules      : project.ext.nitpickerWriteRules,
+            processFailure  : project.ext.nitpickerProcessFailure,
+            compiled        : project.ext.nitpickerToolHost.compiled,
+            projectDirectory: projectDir,
+            rootPrefix      : rootDir.absolutePath + File.separator,
+        ])
+    }
+
+    // The arguments files of the first compile mode and the plan of the engine step (kind errorprone-engine).
+    def enginePlanOf = { Map run, String mode ->
+        def argumentFiles = writeArguments(run.workDirectory, run.linesByMode[mode])
+        def enginePlan = new File(run.workDirectory, 'engine-plan.json')
+        enginePlan.text = groovy.json.JsonOutput.toJson([
+            reportDir: run.report.parentFile.absolutePath,
+            argumentFiles: argumentFiles*.absolutePath,
+            javaHome: new File(run.java).parentFile.parentFile.absolutePath,
+        ])
+        [enginePlan: enginePlan, argumentFiles: argumentFiles]
+    }
+
+    // The arguments files that keep sources for Error Prone; with none left, the report is empty and no JVM starts.
+    def withSourcesIn = { Map run, List<File> argumentFiles ->
+        def withSources = argumentFiles.findAll { file ->
+            def lines = file.readLines('UTF-8')
+            lines.indexOf('--sources') < lines.size() - 1
+        }
+        if (withSources.isEmpty()) {
+            run.report.text = '[]\n'
+        }
+        withSources
+    }
+
+    // On a worker: writes the arguments files of one compile mode and lets nitpicker's engine run the checks
+    // it has (their -Xep:<Check>:OFF lines are added to the arguments files and their findings go to
+    // errorprone-engine.json). Returns the arguments files that keep sources for Error Prone; with none
+    // left, the report is empty and no JVM starts.
+    def engineStep = { Map run, String mode ->
+        def planned = enginePlanOf(run, mode)
+        run.writeRules('errorprone-engine', planned.enginePlan)
+        withSourcesIn(run, planned.argumentFiles)
+    }
+
+    // What nitpickerEngineFamilies gets for the project's engine families: the plan of the engine step, with the run
+    // the task goes on with once the engine answered it there.
+    def classesBuilt = {
+        ([tasks.named('classes')] + project.ext.nitpickerTestSourceSets().collect { tasks.named(it.classesTaskName) })
+            .collect { it.get().state }.every { it.executed && it.failure == null }
+    }
+    def familyPlan = {
+        def run = prepareRun(tasks.named('nitpickerErrorProneEngine').get())
+        run.left != null ? null : [run: run] + enginePlanOf(run, run.modes[0])
+    }
+    project.ext.nitpickerEngineFamily('errorprone', [task: 'nitpickerErrorProneEngine', kind: 'errorprone',
+        ready: { errorProne().enabled && hasSources() && classesBuilt() }, plan: familyPlan,
+        after: {
+            [tasks.named('classes')] + project.ext.nitpickerTestSourceSets().collect { tasks.named(it.classesTaskName) } +
+                errorProne().dependsOn.findAll { it != 'nitpickerErrorProneEngine' }
+        }])
+
+    tasks.register('nitpickerErrorProneEngine') { task ->
+        group = 'nitpicker'
+        description = "Runs nitpicker's engine on the Error Prone checks it has; nitpickerErrorProne runs the rest."
+        // A build hooks nitpickerErrorProne, the task it knows. What that task depends on or runs after comes
+        // before this one too, since this one reads the sources; -x nitpickerErrorProne leaves both out, and
+        // with nitpickerErrorProne turned off the engine does not run either.
+        dependsOn 'nitpickerEngineFamilies'
+        dependsOn {
+            [tasks.named('classes')] + project.ext.nitpickerTestSourceSets().collect { tasks.named(it.classesTaskName) } +
+                errorProne().dependsOn.findAll { it != task.name }
+        }
+        mustRunAfter { errorProne().mustRunAfter.getDependencies(errorProne()) }
+        shouldRunAfter { errorProne().shouldRunAfter.getDependencies(errorProne()) }
+        onlyIf { errorProne().enabled && hasSources() }
+        doLast {
+            engineRun.set(null)
+            def answered = project.ext.nitpickerEngineFamilies.errorprone.answered.getAndSet(null)
+            if (answered != null && !new File(answered.run.report.parentFile, 'errorprone-engine.json').isFile()) {
+                answered = null
+            }
+            try {
+                def run = answered?.run ?: prepareRun(task)
+                if (run.left != null) {
+                    engineRun.set(run)
+                    return
                 }
+                engineRun.set(run)
+                if (answered != null) {
+                    run.left = withSourcesIn(run, answered.argumentFiles)
+                    return
+                }
+                project.ext.nitpickerToolHost.inWorker(task) {
+                    try {
+                        run.left = engineStep(run, run.modes[0])
+                    } catch (Throwable failed) {
+                        run.failure = failed
+                    }
+                }
+            } catch (Throwable failed) {
+                engineRun.set([failure: failed])
             }
-        } catch (Throwable failed) {
-            engineRun.set([failure: failed])
         }
     }
-}
 
-// Leaves the reports nitpicker reads as "Error Prone found nothing": an empty errorprone.json and no
-// errorprone-skipped.txt (read as a tool that did not run) or engine rows. Used when there is nothing to compile
-// and when the build skipped the engine step (an onlyIf on nitpickerErrorProneEngine).
-def emptyReport = {
-    def report = reportFile.get().asFile
-    report.parentFile.mkdirs()
-    new File(report.parentFile, 'errorprone-skipped.txt').delete()
-    new File(report.parentFile, 'errorprone-engine.json').delete()
-    report.text = '[]\n'
-}
-
-tasks.register('nitpickerErrorProne') { task ->
-    group = 'nitpicker'
-    description = 'Compiles the main and test Java sources with Error Prone into build/nitpicker/errorprone; ' +
-        'findings go to build/nitpicker/errorprone.json.'
-    dependsOn 'nitpickerErrorProneEngine'
-    onlyIf {
-        if (hasSources()) {
-            return true
-        }
-        emptyReport()
-        false
+    // Leaves the reports nitpicker reads as "Error Prone found nothing": an empty errorprone.json and no
+    // errorprone-skipped.txt (read as a tool that did not run) or engine rows. Used when there is nothing to compile
+    // and when the build skipped the engine step (an onlyIf on nitpickerErrorProneEngine).
+    def emptyReport = {
+        def report = reportFile.get().asFile
+        report.parentFile.mkdirs()
+        new File(report.parentFile, 'errorprone-skipped.txt').delete()
+        new File(report.parentFile, 'errorprone-engine.json').delete()
+        report.text = '[]\n'
     }
-    doLast {
-        // The engine task stores a run or a failure whenever its action runs; nothing stored means it was skipped.
-        def run = engineRun.getAndSet(null)
-        if (run == null) {
+
+    tasks.register('nitpickerErrorProne') { task ->
+        group = 'nitpicker'
+        description = 'Compiles the main and test Java sources with Error Prone into build/nitpicker/errorprone; ' +
+            'findings go to build/nitpicker/errorprone.json.'
+        dependsOn 'nitpickerErrorProneEngine'
+        onlyIf {
+            if (hasSources()) {
+                return true
+            }
             emptyReport()
-            return
+            false
         }
-        if (run.failure != null) {
-            throw run.failure
-        }
-        if (run.left.isEmpty()) {
-            return
-        }
-        def tools = "-Dnitpicker.errorprone.toolPath=${paths(errorProneClasspath())}".toString()
-        // Error Prone's JVM runs on a Gradle worker, so the project's other tool tasks run meanwhile.
-        project.ext.nitpickerToolHost.inWorker(task) {
-            def failure = errorProneStep(run, tools, run.left)
-            if (failure != null && run.modular) {
-                def left = engineStep(run, 'all')
-                failure = left.isEmpty() ? null : errorProneStep(run, tools, left)
+        doLast {
+            // The engine task stores a run or a failure whenever its action runs; nothing stored means it was skipped.
+            def run = engineRun.getAndSet(null)
+            if (run == null) {
+                emptyReport()
+                return
             }
-            if (failure != null) {
-                def cause = failure.replace(run.rootPrefix, '').readLines()
-                    .findAll { it.trim() }.take(3)*.trim().join(' ')
-                run.skipped.text = "Error Prone could not compile the sources the build compiled itself, so its " +
-                    "checks did not run: ${cause}\n"
-                run.report.text = '[]\n'
+            if (run.failure != null) {
+                throw run.failure
+            }
+            if (run.left.isEmpty()) {
+                return
+            }
+            def tools = "-Dnitpicker.errorprone.toolPath=${paths(errorProneClasspath())}".toString()
+            // Error Prone's JVM runs on a Gradle worker, so the project's other tool tasks run meanwhile.
+            project.ext.nitpickerToolHost.inWorker(task) {
+                def failure = errorProneStep(run, tools, run.left)
+                if (failure != null && run.modular) {
+                    def left = engineStep(run, 'all')
+                    failure = left.isEmpty() ? null : errorProneStep(run, tools, left)
+                }
+                if (failure != null) {
+                    def cause = failure.replace(run.rootPrefix, '').readLines()
+                        .findAll { it.trim() }.take(3)*.trim().join(' ')
+                    run.skipped.text = "Error Prone could not compile the sources the build compiled itself, so its " +
+                        "checks did not run: ${cause}\n"
+                    run.report.text = '[]\n'
+                }
             }
         }
     }

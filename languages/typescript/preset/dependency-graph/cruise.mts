@@ -8,13 +8,15 @@ import { readLayout } from '../head-policy.mts';
 import { EXCLUDED_PATH_PATTERN } from '../layout.mts';
 import { layoutTransformFor } from '../tool-configs.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
+import { RUN_FILE_PREFIX } from '../../../../shared/project-files/folders/entry-digests.mts';
 import { fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
 import { forOlderCompilers } from '../../adapters/typecheck/removed-options/inherited-config.mts';
+import { withInheritedPaths } from '../project-configs/self-package/self-package-paths.mts';
 import type { Layout } from '../../adapters/typed/head-policy.mts';
 import {
   cruiserNodeArguments,
   reportSkippedFiles,
-} from '../../adapters/dependency-graph/shared-graph/cruiser-process.mts';
+} from '../../adapters/dependency-graph/cruiser/cruiser-process.mts';
 import type {
   DependencyGraph,
   GraphDependency,
@@ -54,7 +56,8 @@ export function graphTsconfigFrom(transform: TsconfigTransform | undefined): Tsc
     throw new TypeError(`No layout transform for ${POLICY_TYPESCRIPT_CONFIG}`);
   }
   return forOlderCompilers((text, targetPath) => {
-    const config = fieldsOf(parseJson(transform(text, targetPath)));
+    const written = withInheritedPaths(transform(text, targetPath), path.dirname(targetPath));
+    const config = fieldsOf(parseJson(written));
     const compilerOptions = {
       ...fieldsOf(config['compilerOptions']),
       rewriteRelativeImportExtensions: false,
@@ -69,7 +72,7 @@ function withProjectTypeScriptConfig(
 ): SpawnSyncReturns<string> {
   const linkedConfig = linkPolicyFile(
     path.join(policyRoot, POLICY_TYPESCRIPT_CONFIG),
-    path.join(root, `.nitpicker-${name}-tsconfig.json`),
+    path.join(root, `${RUN_FILE_PREFIX}${name}-tsconfig.json`),
     dependencyGraphTsconfig(readLayout()),
   );
   try {
@@ -163,11 +166,12 @@ export function cruise(
   return graph;
 }
 
-export function normalizePath(value: string): string {
-  return value.replaceAll('\\', '/').replace(/^\.\//, '');
+function normalizePath(value: string): string {
+  const slashed = value.includes('\\') ? value.replaceAll('\\', '/') : value;
+  return slashed.startsWith('./') ? slashed.slice(2) : slashed;
 }
 
-export function isExcludedPath(value: string): boolean {
+function isExcludedPath(value: string): boolean {
   const normalized = normalizePath(value);
   return excludedPath.test(normalized) || normalized.endsWith('.d.ts');
 }

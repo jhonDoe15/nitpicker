@@ -251,7 +251,7 @@ pub fn check(context: &mut Context) {
         program,
     };
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         for host in unowned_hosts(&env, call) {
             found.push((host.node.start(), host.node.end(), message(&host)));
         }

@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NearFinding } from '../../../near-duplicates/engine.mts';
 import { javascriptUnits } from '../../../near-duplicates/test-support/javascript.mts';
-import { make } from '../../../near-duplicates/tree/nodes.mts';
 import { firstOf } from '../../facts/test-support/fact-fixtures.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type { FactUnit } from '../../facts/typed/fact-types.mts';
@@ -43,18 +41,13 @@ function unitOf({
 
 type Options = {
   readonly isExcepted?: (rule: string, file: string) => boolean;
-  readonly search?: () => NearFinding[];
 };
 
-function findingsOf(units: readonly FactUnit[], { isExcepted, search }: Options = {}): Finding[] {
-  return nearDuplicateFindings(
-    units,
-    {
-      analyzerName: 'reuse',
-      isExcepted: (rule, file = '') => isExcepted?.(rule, file) ?? false,
-    },
-    search === undefined ? {} : { search },
-  );
+function findingsOf(units: readonly FactUnit[], { isExcepted }: Options = {}): Finding[] {
+  return nearDuplicateFindings(units, {
+    analyzerName: 'reuse',
+    isExcepted: (rule, file = '') => isExcepted?.(rule, file) ?? false,
+  });
 }
 
 function adviceOf(finding: Finding | undefined): string {
@@ -69,20 +62,6 @@ function groupsOf(units: readonly FactUnit[], options?: Options): string[][] {
 
 function numbered(count: number): string[] {
   return Array.from({ length: count }, (_, index) => `load${String(index + 10)}`);
-}
-
-function sameFinding(units: [string, string]): NearFinding {
-  return {
-    verdict: 'same',
-    identity: units.join('|'),
-    templateHash: '',
-    units: [`src/rows.js#${units[0]}`, `src/rows.js#${units[1]}`],
-    template: unitOf({ name: 'template' }).tree,
-    parameters: [],
-    renames: [],
-    sharedNodes: 40,
-    rewritten: false,
-  };
 }
 
 describe('near-duplicate over groups of copies', () => {
@@ -152,24 +131,6 @@ describe('near-duplicate over groups of copies', () => {
     ]);
   });
 
-  it('groups copies that a solver proved equal, whose template keeps the places they differ in', () => {
-    const units = ['a', 'b', 'c'].map((name) => unitOf({ name }));
-    const proved = (pair: [string, string]): NearFinding => ({
-      ...sameFinding(pair),
-      template: make('function', [make('hole', [], { value: 'value:0' })]),
-      proof: 'logic',
-    });
-    const search = () => [proved(['a', 'b']), proved(['a', 'c'])];
-    const [finding] = findingsOf(units, { search });
-
-    expect(groupsOf(units, { search })).toEqual([['a', 'b', 'c']]);
-    expect(adviceOf(finding)).toBe(
-      'c is a copy of a (src/rows.js:1) and b (src/rows.js:1) ' +
-        'apart from how its logic is written (a solver proved both give the same results). ' +
-        KEEP,
-    );
-  });
-
   it('puts an equal copy and a copy that differs in a value into one group', () => {
     const units = [
       ...['a', 'b', 'c'].map((name) => unitOf({ name })),
@@ -177,26 +138,6 @@ describe('near-duplicate over groups of copies', () => {
     ];
 
     expect(groupsOf(units)).toEqual([['a', 'b', 'c', 'd']]);
-  });
-
-  it.each([['first'], ['last']])('names all when each is only linked to the %s one', (place) => {
-    const units = ['a', 'b', 'c', 'd'].map((name, index) => unitOf({ name, limit: index }));
-    const links: [string, string][] =
-      place === 'first'
-        ? [
-            ['a', 'b'],
-            ['a', 'c'],
-            ['a', 'd'],
-          ]
-        : [
-            ['a', 'd'],
-            ['b', 'd'],
-            ['c', 'd'],
-          ];
-
-    expect(groupsOf(units, { search: () => links.map(sameFinding) })).toEqual([
-      ['a', 'b', 'c', 'd'],
-    ]);
   });
 
   it('puts two spellings of one function into one group when equal ones are left to duplicate-clone', () => {
@@ -242,16 +183,6 @@ describe('near-duplicate over groups of copies', () => {
     expect(groupsOf(units)).toEqual([
       ['read', 'z'],
       ['read', 'z'],
-    ]);
-  });
-
-  it('keeps a finding whose two functions have one name', () => {
-    const units = ['a', 'b'].map((name) => unitOf({ name }));
-    const search = () => [sameFinding(['a', 'b']), sameFinding(['b', 'b'])];
-
-    expect(groupsOf(units, { search })).toEqual([
-      ['a', 'b'],
-      ['b', 'b'],
     ]);
   });
 

@@ -1,6 +1,7 @@
 //! The taint layer that FindSecBugs' injection patterns share, rebuilt on the engine's flow graph from what
 //! SpotBugs 4.9.8 with FindSecBugs 1.14.0 reports on test code. A value is safe, unknown or tainted; a sink is
-//! reported at priority 1 for a tainted value, 2 for an unknown one, and not at all for a safe one.
+//! reported at priority 1 for a tainted value, 2 for an unknown one, and not at all for a safe one; log forging and a few
+//! others are one priority lower (`injection::priority`).
 //!
 //! What the experiments show, and what this follows:
 //! - Safe: literals (`null` too), compile-time constants, `+` of constants that the compiler folds, a new empty
@@ -40,7 +41,10 @@ mod flow;
 mod hashes;
 mod injection;
 pub(crate) mod jdk;
+mod kinds;
 pub mod lines;
+mod markup;
+mod origins;
 mod pattern;
 mod redos;
 mod servlet;
@@ -73,14 +77,27 @@ pub struct Value {
     pub level: Level,
     /// A bit per parameter by position; `THIS` for the object the method runs on.
     pub params: u64,
-    /// `XSS` and `CRLF`: the value went through an encoder that makes it safe for the sinks of that kind.
+    /// `XSS`, `CARRIAGE_RETURN` and `LINE_FEED`: the value went through an encoder that makes it safe for the sinks
+    /// of that kind.
     pub tags: u8,
+    /// An object that `new` made and no call has added to since: FindSecBugs knows its exact class, and makes it unknown
+    /// when some JDK methods take it that leave other arguments alone (`jdk::Row::spoils_new`).
+    pub made: bool,
+    /// Text that held a tag such as `<a>` in a constant, for POTENTIAL_XML_INJECTION (`markup`).
+    pub markup: bool,
 }
 
 /// The tag of values encoded for HTML, JavaScript, XML or URLs: no XSS finding.
 pub const XSS: u8 = 1;
-/// The tag of values with carriage returns or line feeds taken out: no response splitting finding.
-pub const CRLF: u8 = 2;
+/// The tag of values with carriage returns taken out.
+pub const CARRIAGE_RETURN: u8 = 2;
+/// The tag of values with line feeds taken out.
+pub const LINE_FEED: u8 = 4;
+/// Either line break taken out makes no response splitting finding; a log forging finding needs both taken out.
+pub const CRLF: u8 = CARRIAGE_RETURN | LINE_FEED;
+
+/// The tag of values encoded for a URL.
+pub const URL: u8 = 8;
 
 /// The bit of `Value::params` for `this`.
 pub const THIS: u64 = 1 << 63;
@@ -90,16 +107,22 @@ impl Value {
         level: Level::Safe,
         params: 0,
         tags: 0,
+        made: false,
+        markup: false,
     };
     pub const UNKNOWN: Value = Value {
         level: Level::Unknown,
         params: 0,
         tags: 0,
+        made: false,
+        markup: false,
     };
     pub const TAINTED: Value = Value {
         level: Level::Tainted,
         params: 0,
         tags: 0,
+        made: false,
+        markup: false,
     };
 
     /// A value from no parameter that is safe anyway: it keeps no tags, and merging it changes no tags.
@@ -110,7 +133,10 @@ impl Value {
     /// The value with tags added; a plain safe value stays `SAFE`.
     pub fn tagged(self, tags: u8) -> Value {
         if self.plain() {
-            Value::SAFE
+            Value {
+                markup: self.markup,
+                ..Value::SAFE
+            }
         } else {
             Value {
                 tags: self.tags | tags,
@@ -132,6 +158,11 @@ impl Value {
             level: self.level.max(other.level),
             params: self.params | other.params,
             tags,
+            made: self.made && other.made,
+            markup: match self.plain() && other.plain() {
+                true => self.markup || other.markup,
+                false => self.markup && other.markup,
+            },
         }
     }
 
@@ -141,6 +172,8 @@ impl Value {
             level: self.level,
             params: 0,
             tags: 0,
+            made: false,
+            markup: false,
         };
         if self.params & THIS != 0 {
             found = found.merge(this);
@@ -150,6 +183,9 @@ impl Value {
                 found = found.merge(*argument);
             }
         }
-        found.tagged(self.tags)
+        Value {
+            markup: self.markup,
+            ..found.tagged(self.tags)
+        }
     }
 }

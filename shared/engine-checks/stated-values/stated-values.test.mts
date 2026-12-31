@@ -1,21 +1,14 @@
-import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SHARED_EXCEPTION_RULES } from '../../policy.mts';
 import { STATED_RULE_IDS, statedRules } from '../../project-rules/families/stated-rules.mts';
 import type { EngineHooks } from '../../engine/engine-run.mts';
+import { answeringSteps, valueOf } from '../project-checks/test-support/engine-answer.mts';
 import { statedValueFindings } from './stated-values.mts';
 
 const ENVIRONMENT = { NITPICKER_ENGINE: process.execPath };
 
 function answering(findings: readonly unknown[]): EngineHooks {
-  return {
-    run: (argumentList) => {
-      const out = argumentList[argumentList.indexOf('--out') + 1] ?? '';
-      const rows = argumentList[0] === 'stated-values' ? findings : [];
-      writeFileSync(out, JSON.stringify({ findings: rows }));
-      return { status: 0, stdout: '', stderr: '' };
-    },
-  };
+  return answeringSteps(([command]) => ({ findings: command === 'stated-values' ? findings : [] }));
 }
 
 const ROW = {
@@ -52,19 +45,14 @@ describe('stated value findings', () => {
 
   it('asks the helper index about the TypeScript and JavaScript files', () => {
     const asked: string[] = [];
-    const hooks: EngineHooks = {
-      run: (argumentList) => {
-        const out = argumentList[argumentList.indexOf('--out') + 1] ?? '';
-        const language = argumentList[argumentList.indexOf('--language') + 1] ?? '';
-        const copies = argumentList[0] === 'helpers';
-        if (copies) {
-          asked.push(language);
-        }
-        const row = { ...ROW, rule: 'helper-copy', file: `copy.${language}` };
-        writeFileSync(out, JSON.stringify({ findings: copies ? [row] : [] }));
-        return { status: 0, stdout: '', stderr: '' };
-      },
-    };
+    const hooks = answeringSteps((step) => {
+      if (step[0] !== 'helpers') {
+        return { findings: [] };
+      }
+      const language = valueOf(step, '--language') ?? '';
+      asked.push(language);
+      return { findings: [{ ...ROW, rule: 'helper-copy', file: `copy.${language}` }] };
+    });
     const files = ['src/a.tsx', 'src/b.mjs', 'src/C.java', 'src/d.rs', 'src/E.kt'];
     const found = statedValueFindings({ ...request, files }, hooks);
     expect(asked).toEqual(['typescript']);
@@ -107,13 +95,7 @@ describe('stated value findings', () => {
   });
 
   it('notes a file the engine could not read and a run that failed', () => {
-    const unread: EngineHooks = {
-      run: (argumentList) => {
-        const out = argumentList[argumentList.indexOf('--out') + 1] ?? '';
-        writeFileSync(out, JSON.stringify({ findings: [], handBacks: [{ file: 'src/a.ts' }] }));
-        return { status: 0, stdout: '', stderr: '' };
-      },
-    };
+    const unread = answeringSteps(() => ({ findings: [], handBacks: [{ file: 'src/a.ts' }] }));
     const failed: EngineHooks = { run: () => ({ status: 1, stdout: '', stderr: '' }) };
     expect(statedValueFindings(request, unread)).toEqual([]);
     expect(statedValueFindings(request, failed)).toEqual([]);

@@ -9,6 +9,9 @@ const PROPERTY =
   /^\s*(\w+)\s*:\s*(?:varchar|char)\(\s*(?:['"](\w+)['"]\s*,\s*)?\{[^}]*\blength\s*:\s*(\d+)/u;
 
 export function drizzleColumnFacts(file: string, source: string): Fact[] {
+  if (!source.includes('Table(')) {
+    return [];
+  }
   const text = blankComments(source);
   return [...text.matchAll(TABLE)].flatMap((table) => {
     const open = table.index + table[0].length - 1;

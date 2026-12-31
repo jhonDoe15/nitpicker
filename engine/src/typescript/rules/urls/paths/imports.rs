@@ -183,7 +183,7 @@ pub fn check(context: &mut Context) {
         imported: imported_path_functions(view.program()),
     };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("ImportExpression")) {
+    for node in view.of_kind("ImportExpression") {
         let Some(written) = node.node("source") else { continue };
         let source = unwrap(written, ASSERTION_FORMS);
         if string_value(resolve_constant(scopes, Some(source))).is_some() || starts_as_file_url(source) {

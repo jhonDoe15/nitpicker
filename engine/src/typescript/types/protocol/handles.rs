@@ -7,6 +7,35 @@ pub fn parse_handle(handle: &str) -> Option<(u32, u32, &str)> {
     Some((index, kind, path))
 }
 
+/// The most digits of the three numbers of a handle, with the marks between them.
+const NUMBERS_LENGTH: usize = 44;
+
+fn push_number(text: &mut String, number: u64) {
+    let mut digits = [0; 20];
+    let mut from = digits.len();
+    let mut rest = number;
+    while from == digits.len() || rest > 0 {
+        from -= 1;
+        digits[from] = b'0' + (rest % 10) as u8;
+        rest /= 10;
+    }
+    text.extend(digits[from..].iter().map(|digit| char::from(*digit)));
+}
+
+/// `index.kind.#file.path`. Answers name a node with nearly every symbol and signature, so it is put together in one
+/// allocation, without the formatter.
+pub fn handle_of((index, kind): (u32, u32), file: u64, path: &str) -> String {
+    let mut handle = String::with_capacity(NUMBERS_LENGTH + path.len());
+    push_number(&mut handle, u64::from(index));
+    handle.push('.');
+    push_number(&mut handle, u64::from(kind));
+    handle.push_str(".#");
+    push_number(&mut handle, file);
+    handle.push('.');
+    handle.push_str(path);
+    handle
+}
+
 fn handle_parts(handle: &str) -> Option<(u32, u32, &str, &str)> {
     let (index, rest) = handle.split_once('.')?;
     let (kind, rest) = rest.split_once('.')?;
@@ -24,6 +53,13 @@ pub fn request_handle(handle: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_handle_is_its_numbers_and_its_path() {
+        assert_eq!(handle_of((12, 265), 77, "/src/a.b.ts"), "12.265.#77./src/a.b.ts");
+        let largest = format!("0.{}.#{}.", u32::MAX, u64::MAX);
+        assert_eq!(handle_of((0, u32::MAX), u64::MAX, ""), largest);
+    }
 
     #[test]
     fn handles_split_into_index_kind_file_and_path() {

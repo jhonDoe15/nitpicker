@@ -1,4 +1,6 @@
-import type { FactProject, FileFacts } from './typed/rule-facts.mts';
+import { latestOnly } from '../../../../../shared/values/caching/latest-only.mts';
+import type { EngineRule, FactProject, FileFacts } from './typed/rule-facts.mts';
+import { projectDescription } from './project-description.mts';
 import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
 import { TYPED_REACT_X_RULES } from '../../eslint-config/react/rules/react-x/react-x-engine.mts';
 import { isTypedFunctionalRule, optionsOf } from '../type-identity/functional-engine.mts';
@@ -102,8 +104,10 @@ export function isTypedOnEngine(ruleId: string): boolean {
   );
 }
 
-function factsOf(ruleId: string): FileFacts | undefined {
-  return ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.facts;
+function toldRule(ruleId: string): EngineRule | undefined {
+  const rule = ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '');
+  const isTold = rule?.facts !== undefined || rule?.settings !== undefined || rule?.asks === true;
+  return isTold ? rule : undefined;
 }
 
 export function runsOnEngine([ruleId, setting]: readonly [string, unknown]): boolean {
@@ -112,17 +116,18 @@ export function runsOnEngine([ruleId, setting]: readonly [string, unknown]): boo
   return (
     ENGINE_CORE_RULES.has(ruleId) ||
     (pluginRuleName(ruleId) !== undefined &&
-      (options.length === 0 || factsOf(ruleId) !== undefined) &&
+      (options.length === 0 || toldRule(ruleId) !== undefined) &&
       (supports === undefined || supports(options)))
   );
 }
 
-type SettingsRequest = {
+type GroupRequest = {
   readonly rules: Readonly<Record<string, unknown>>;
-  readonly filename: string;
   readonly chosen: ReadonlySet<string>;
   readonly project: FactProject;
 };
+
+type SettingsRequest = GroupRequest & { readonly filename: string };
 
 function sharesFacts(ruleId: string): boolean {
   return ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.sharedFacts === true;
@@ -140,23 +145,71 @@ function coreSettings(
     );
 }
 
-export function engineSettings({ rules, filename, chosen, project }: SettingsRequest): string[] {
-  return [...coreSettings(rules, chosen), ...pluginSettings({ rules, filename, chosen, project })];
+type RuleRequest = {
+  readonly name: string;
+  readonly facts: FileFacts | undefined;
+  readonly options: readonly unknown[];
+  readonly settings: readonly string[];
+};
+
+function named(name: string, values: Readonly<Record<string, string>> = {}): string[] {
+  return Object.entries(values).map(([key, value]) => `${name}.${key}=${value}`);
 }
 
-function pluginSettings({ rules, filename, chosen, project }: SettingsRequest): string[] {
+function ruleRequests({ rules, chosen, project }: GroupRequest): RuleRequest[] {
   const shared = [...chosen]
     .filter((ruleId) => !Object.hasOwn(rules, ruleId) && sharesFacts(ruleId))
     .map((ruleId): [string, unknown] => [ruleId, 'error']);
   return [...Object.entries(rules), ...shared].flatMap(([ruleId, setting]) => {
-    const facts = chosen.has(ruleId) ? factsOf(ruleId) : undefined;
+    const rule = chosen.has(ruleId) ? toldRule(ruleId) : undefined;
     const name = pluginRuleName(ruleId);
-    return facts === undefined || name === undefined
+    const options = optionsOf(setting);
+    return rule === undefined || name === undefined
       ? []
-      : Object.entries(facts(filename, optionsOf(setting), project)).map(
-          ([key, value]) => `${name}.${key}=${value}`,
-        );
+      : [
+          {
+            name,
+            facts: rule.facts,
+            options,
+            settings: [
+              ...named(name, rule.settings?.(options, project)),
+              ...(rule.asks === true ? [`facts:${name}=${JSON.stringify(options)}`] : []),
+            ],
+          },
+        ];
   });
+}
+
+function askedAbout(project: FactProject, requests: readonly RuleRequest[]): string[] {
+  const asks = requests.some(({ settings }) => settings.some((text) => text.startsWith('facts:')));
+  return asks ? [`project=${projectDescription(project)}`] : [];
+}
+
+const latestGroup = latestOnly(
+  (group: GroupRequest) => {
+    const requests = ruleRequests(group);
+    return {
+      shared: [
+        ...coreSettings(group.rules, group.chosen),
+        ...askedAbout(group.project, requests),
+        ...requests.flatMap(({ settings }) => settings),
+      ],
+      perFile: requests.filter(({ facts }) => facts !== undefined),
+    };
+  },
+  (left, right) =>
+    left.rules === right.rules && left.chosen === right.chosen && left.project === right.project,
+);
+
+/** The settings of a file. What a rule is told about every file is worked out once for the calls that share it. */
+export function engineSettings({ filename, ...group }: SettingsRequest): string[] {
+  const { shared, perFile } = latestGroup(group);
+  return [
+    ...shared,
+    ...perFile.flatMap(({ name, facts, options }) =>
+      named(name, facts?.(filename, options, group.project)),
+    ),
+  ];
 }
 
 export function conditionsHold(ruleId: string, conditions: Asked, filename: string): boolean {

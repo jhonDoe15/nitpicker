@@ -1,8 +1,8 @@
 //! knip's `handleInput` for a `config` input: the config file it names, as an absolute path, when knip goes on to
 //! read it. A package name that the workspace lists, or that names no local file, ends there; whatever needs the
 //! dependency bookkeeping or a resolution this port cannot repeat is `Pending`.
-use super::ignored::may_be_ignored;
 use crate::typescript::knip::configs::{dirname, truthy};
+use crate::typescript::knip::files::Globber;
 use crate::typescript::knip::scripts::text_join;
 use oxc_resolver::{ResolveOptions, Resolver, TsconfigDiscovery};
 use serde_json::Value;
@@ -18,7 +18,7 @@ pub enum Handled {
 pub const IGNORED_RUNTIME: [&str; 3] = ["node", "bun", "deno"];
 
 /// `input` is a config input whose `containingFile` is relative to `cwd` (the workspace, absolute).
-pub fn handle(input: &Value, cwd: &str, manifest: &Value) -> Handled {
+pub fn handle(input: &Value, cwd: &str, manifest: &Value, globber: &Globber) -> Handled {
     let Some(specifier) = input["specifier"].as_str() else {
         return Handled::Pending("config input without a name");
     };
@@ -52,14 +52,14 @@ pub fn handle(input: &Value, cwd: &str, manifest: &Value) -> Handled {
         return match resolve(&file_path, &base_path) {
             None => Handled::Nothing,
             Some(_) if may_have_host(cwd, manifest, name) => Handled::Pending("config package that a peer may cover"),
-            Some(found) => found_file(found, cwd),
+            Some(found) => found_file(found, cwd, globber),
         };
     }
     if !joinable && !specifier.starts_with('/') {
         return Handled::Pending("config input through an alias");
     }
     match resolve(&file_path, &base_path) {
-        Some(found) => found_file(found, cwd),
+        Some(found) => found_file(found, cwd, globber),
         None => Handled::Nothing,
     }
 }
@@ -81,19 +81,15 @@ pub fn placed(specifier: &str, containing: &str, dir: Option<&str>) -> (String, 
 }
 
 /// What knip does with a resolved path: a file inside the workspace that is not gitignored is the config file.
-fn found_file(found: String, cwd: &str) -> Handled {
-    match found {
-        found if !found.contains("node_modules") => {
-            let relative = found.strip_prefix(cwd).and_then(|rest| rest.strip_prefix('/'));
-            match relative {
-                Some(relative) if may_be_ignored(Path::new(cwd), relative) => {
-                    Handled::Pending("config file may be gitignored")
-                }
-                Some(_) => Handled::File(found),
-                None => Handled::Nothing,
-            }
-        }
-        _ => Handled::Nothing,
+fn found_file(found: String, cwd: &str, globber: &Globber) -> Handled {
+    let is_inside = found.strip_prefix(cwd).is_some_and(|rest| rest.starts_with('/'));
+    if found.contains("node_modules") || !is_inside {
+        return Handled::Nothing;
+    }
+    match globber.is_ignored(&found) {
+        Some(true) => Handled::Nothing,
+        Some(false) => Handled::File(found),
+        None => Handled::Pending("gitignore"),
     }
 }
 

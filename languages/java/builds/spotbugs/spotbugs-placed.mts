@@ -10,6 +10,8 @@ import { TAIL_PLACED } from './tail/spotbugs-tail-placed.mts';
 import { DECLARED_PLACED } from './declared/spotbugs-declared-placed.mts';
 import { TAINT_PLACED } from './taint/spotbugs-taint-placed.mts';
 import { THREADS_PLACED } from './threads/spotbugs-threads-placed.mts';
+import { MISUSED_PLACED } from './misused/spotbugs-misused-placed.mts';
+import { PRACTICE_PLACED } from './practice/spotbugs-practice-placed.mts';
 import { TLS_PLACED } from './tls/spotbugs-tls-placed.mts';
 import { VALUES_PLACED } from './values/spotbugs-values-placed.mts';
 import { FIELD_PLACED } from './fields/spotbugs-fields-placed.mts';
@@ -262,16 +264,6 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     levels: { 1: WARNING, 2: NOTE },
     classNamed: [1, 2],
   },
-  RV_RETURN_VALUE_IGNORED_BAD_PRACTICE: {
-    text: 'Method ignores exceptional return value',
-    levels: { 2: NOTE },
-    placement: SHOWN,
-  },
-  RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT: {
-    text: 'Return value of method without side effect is ignored',
-    levels: { 1: NOTE, 2: NOTE },
-    placement: SHOWN,
-  },
   BX_UNBOXING_IMMEDIATELY_REBOXED: {
     text: 'Boxed value is unboxed and then immediately reboxed',
     levels: { 2: NOTE },
@@ -290,6 +282,8 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...RETURNS_PLACED,
   ...CRYPTO_PLACED,
   ...TLS_PLACED,
+  ...MISUSED_PLACED,
+  ...PRACTICE_PLACED,
   ...COOKIE_PLACED,
   ...XML_PLACED,
   ...FIELD_PLACED,

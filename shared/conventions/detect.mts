@@ -1,13 +1,15 @@
 import { globMatcher } from '../paths/glob.mts';
-import { byText } from '../text-order/by-text.mts';
-import { occurrenceCounts } from '../values/counting/occurrence-counts.mts';
+import type { Texts } from './evidence/batch-evidence.mts';
+import { countedConventions, startingCounts } from './evidence/counted-conventions.mts';
+import { cachedValue } from '../values/caching/cached-value.mts';
 import { textsOf } from '../values/readers.mts';
 import type { Convention, ConventionSource, Counts, DetectedEntry } from './convention-types.mts';
 
 export const SAMPLE_LIMIT = 400;
 
-type Texts = ReadonlyMap<string, string | undefined>;
 type Accepts = (definition: Convention, file: string) => boolean;
+type NotExcluded = (files: string[]) => string[];
+type Named = (globs: readonly string[], candidates: readonly string[]) => readonly string[];
 
 function isPinned(pinned: Readonly<Record<string, unknown>>, id: string): boolean {
   return Object.hasOwn(pinned, id) && pinned[id] !== undefined;
@@ -16,11 +18,33 @@ function isPinned(pinned: Readonly<Record<string, unknown>>, id: string): boolea
 type Candidates = {
   readonly measured: readonly Convention[];
   readonly source: ConventionSource | undefined;
-  readonly excluded: readonly { test(file: string): boolean }[];
+  readonly notExcluded: NotExcluded;
 };
 
+function withoutExcluded(exclude: readonly string[]): NotExcluded {
+  const excluded = exclude.map((glob) => globMatcher(glob));
+  const known = new Map<string[], string[]>();
+  return (files) =>
+    cachedValue(known, files, () =>
+      files.filter((file) => !excluded.some((glob) => glob.test(file))),
+    );
+}
+
+function namedFiles(): Named {
+  const known = new Map<readonly string[], Map<string, readonly string[]>>();
+  return (globs, candidates) =>
+    cachedValue(
+      cachedValue(known, candidates, () => new Map<string, readonly string[]>()),
+      JSON.stringify(globs),
+      () => {
+        const matchers = globs.map((glob) => globMatcher(glob));
+        return candidates.filter((file) => matchers.some((glob) => glob.test(file)));
+      },
+    );
+}
+
 function candidatesOf(
-  { measured, source, excluded }: Candidates,
+  { measured, source, notExcluded }: Candidates,
   options: { readonly unreadable?: true },
 ): string[] {
   if (measured.length === 0) {
@@ -29,7 +53,7 @@ function candidatesOf(
   if (source === undefined) {
     throw new TypeError('detectConventions needs a source to measure conventions');
   }
-  return source.paths(options).filter((file) => !excluded.some((glob) => glob.test(file)));
+  return notExcluded(source.paths(options));
 }
 
 export function detectConventions({
@@ -46,16 +70,20 @@ export function detectConventions({
   readonly accepts?: Accepts | undefined;
 }): Record<string, DetectedEntry> {
   const measured = definitions.filter((definition) => !isPinned(pinned, definition.id));
-  const excluded = exclude.map((glob) => globMatcher(glob));
-  const pool = { measured, source, excluded };
+  const pool = { measured, source, notExcluded: withoutExcluded(exclude) };
   const readable = candidatesOf(pool, {});
   const named = measured.some(({ nameOnly }) => nameOnly === true)
     ? candidatesOf(pool, { unreadable: true })
     : [];
+  const filesNamed = namedFiles();
   const samples = new Map(
     measured.map((definition): [string, string[]] => [
       definition.id,
-      sampleFor(definition, definition.nameOnly === true ? named : readable, accepts),
+      sampleFor(
+        definition,
+        filesNamed(definition.files, definition.nameOnly === true ? named : readable),
+        accepts,
+      ),
     ]),
   );
   const texts: Texts =
@@ -107,80 +135,10 @@ function sampleFor(
   candidates: readonly string[],
   accepts: Accepts,
 ): string[] {
-  const files = definition.files.map((glob) => globMatcher(glob));
   return evenSample(
-    candidates.filter((file) => files.some((glob) => glob.test(file)) && accepts(definition, file)),
+    candidates.filter((file) => accepts(definition, file)),
     definition.sampleLimit ?? SAMPLE_LIMIT,
   );
-}
-
-type Tally = {
-  readonly definition: Convention;
-  readonly occurrences: ReadonlyMap<string, number>;
-  readonly counts: Counts;
-};
-
-function startingCounts(definition: Convention): Counts {
-  return definition.kind === 'names'
-    ? {}
-    : Object.fromEntries((definition.options ?? []).map((option): [string, number] => [option, 0]));
-}
-
-type Counted = { readonly file: string; readonly text: string | undefined; readonly times: number };
-
-function countOption({ definition, counts }: Tally, { file, text, times }: Counted): void {
-  const option =
-    text === undefined && definition.nameOnly !== true
-      ? undefined
-      : definition.measure?.(text, file);
-  if (typeof option === 'string' && option in counts) {
-    addTimes(counts, option, times);
-  }
-}
-
-function addTimes(counts: Counts, name: string, times: number): void {
-  counts[name] = (counts[name] ?? 0) + times;
-}
-
-function countNames({ definition, counts }: Tally, { file, text, times }: Counted): void {
-  const names = text === undefined ? [] : textsOf(definition.measure?.(text, file));
-  for (const name of new Set(names)) {
-    addTimes(counts, name, times);
-  }
-}
-
-function countFile(tally: Tally, file: string, texts: Texts): void {
-  const times = tally.occurrences.get(file) ?? 0;
-  if (times === 0) {
-    return;
-  }
-  const counted = { file, text: texts.get(file), times };
-  if (tally.definition.kind === 'names') {
-    countNames(tally, counted);
-  } else {
-    countOption(tally, counted);
-  }
-}
-
-function countedConventions(
-  measured: readonly Convention[],
-  samples: ReadonlyMap<string, readonly string[]>,
-  texts: Texts,
-): Map<string, Counts> {
-  const tallies = measured.map((definition): Tally => ({
-    definition,
-    occurrences: occurrenceCounts(textsOf(samples.get(definition.id))),
-    counts: startingCounts(definition),
-  }));
-  const files = [
-    ...new Set(tallies.flatMap(({ occurrences }) => [...occurrences.keys()])),
-  ].toSorted(byText);
-  for (const file of files) {
-    for (const tally of tallies) {
-      countFile(tally, file, texts);
-    }
-  }
-  return new Map(tallies.map(({ definition, counts }) => [definition.id, counts]));
 }
 
 function detectedEntry(
@@ -251,16 +209,4 @@ function evenSample(files: readonly string[], limit: number): string[] {
   return Array.from({ length: limit }, (_, index) => sorted[Math.floor(index * stride)]).filter(
     (file) => file !== undefined,
   );
-}
-
-export function followedHelpers(
-  counts: Counts,
-  { minFiles }: { readonly minFiles?: number },
-): string[] {
-  return Object.entries(counts)
-    .filter(
-      ([key, count]) => key.startsWith('use:') && count >= (minFiles ?? Number.POSITIVE_INFINITY),
-    )
-    .map(([key]) => key.slice('use:'.length))
-    .filter((name) => (counts[`def:${name}`] ?? 0) > 0);
 }

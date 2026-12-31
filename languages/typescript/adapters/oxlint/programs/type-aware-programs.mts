@@ -5,6 +5,7 @@ import type { Environment } from '../../../../../shared/processes/environment.mt
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { fieldsOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import type { LintResult } from '../plan/oxlint-shapes.mts';
+import type { TypedLinter } from './typed-linter/typed-linter-choice.mts';
 import {
   globalDeclarationFiles,
   listProgramFiles,
@@ -13,13 +14,17 @@ import {
 
 export const FILES_PER_PROGRAM_VARIABLE = 'NITPICKER_TYPE_AWARE_FILES_PER_PROGRAM';
 
-const FILES_PER_PROGRAM = 500;
+const FILES_PER_PROGRAM: Readonly<Record<TypedLinter['name'], number>> = {
+  tsgolint: 500,
+  tsrs: 10_000,
+};
 const STAGE_CONFIG = 'tsconfig.json';
 
 type ProgramRun = {
   readonly stage: string;
   readonly files: readonly string[];
   readonly compiler: string | undefined;
+  readonly linter: TypedLinter['name'];
   readonly environment: Environment;
   readonly timeoutMs: number | undefined;
 };
@@ -35,9 +40,9 @@ export function programSlices(files: readonly string[], perProgram: number): str
   ).filter((slice) => slice.length > 0);
 }
 
-function filesPerProgram(environment: Environment): number {
+function filesPerProgram({ environment, linter }: ProgramRun): number {
   const configured = Number(environment[FILES_PER_PROGRAM_VARIABLE]);
-  return Number.isInteger(configured) && configured > 0 ? configured : FILES_PER_PROGRAM;
+  return Number.isInteger(configured) && configured > 0 ? configured : FILES_PER_PROGRAM[linter];
 }
 
 function splits(configPath: string, fileCount: number, perProgram: number): boolean {
@@ -46,7 +51,7 @@ function splits(configPath: string, fileCount: number, perProgram: number): bool
 
 export async function lintInPrograms(run: ProgramRun, lint: Lint): Promise<LintResult[]> {
   const configPath = path.join(run.stage, STAGE_CONFIG);
-  const perProgram = filesPerProgram(run.environment);
+  const perProgram = filesPerProgram(run);
   const listing = splits(configPath, run.files.length, perProgram)
     ? await listProgramFiles(run)
     : undefined;

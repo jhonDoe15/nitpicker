@@ -9,9 +9,9 @@ use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::kind as K;
 use crate::typescript::types::tables::node_flags;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use serde_json::{Value, json};
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 /// A statement with the namespaces around it.
@@ -185,7 +185,7 @@ fn literal_cases(cx: &mut Cx, file: u32, alias: u32) -> Found<Option<Vec<String>
     let Some(root) = table.child(alias, "type") else {
         return Ok(None);
     };
-    let mut seen: HashSet<At> = HashSet::from([At { file, node: alias }]);
+    let mut seen: HashSet<At> = HashSet::from_iter([At { file, node: alias }]);
     let mut pending = vec![At { file, node: root }];
     let mut cases: Vec<String> = Vec::new();
     while let Some(at) = pending.pop() {
@@ -273,12 +273,7 @@ fn describe(cx: &mut Cx, file: u32, statement: u32) -> Found<Option<(&'static st
 fn add_file_types(cx: &mut Cx, file: u32) -> Found<()> {
     let table = cx.table(file);
     let t = &*table;
-    let path = cx
-        .input
-        .files
-        .iter()
-        .find(|(name, _)| name == cx.path(file))
-        .map_or_default(|(_, info)| info.path.clone());
+    let path = cx.info(file).map_or_default(|info| info.path.clone());
     let stem = path.rsplit('/').next().unwrap_or(&path);
     let name = match stem.rfind('.') {
         Some(dot) if dot > 0 => &stem[..dot],
@@ -296,7 +291,7 @@ fn add_file_types(cx: &mut Cx, file: u32) -> Found<()> {
         anchor: None,
         cases: None,
         implemented: false,
-        field_names: HashSet::new(),
+        field_names: HashSet::default(),
     };
     cx.registry.type_ids.insert(path.clone(), cx.registry.entries.len());
     cx.registry.type_by_node.insert(module, cx.registry.entries.len());
@@ -339,7 +334,7 @@ fn add_file_types(cx: &mut Cx, file: u32) -> Found<()> {
             anchor,
             cases,
             implemented: false,
-            field_names: HashSet::new(),
+            field_names: HashSet::default(),
         };
         cx.registry.type_ids.insert(id, cx.registry.entries.len());
         cx.registry.type_by_node.insert(node, cx.registry.entries.len());
@@ -492,7 +487,7 @@ fn this_member_name(t: T, left: u32) -> Option<String> {
 }
 
 fn assigned_values(t: T, class: u32) -> HashMap<String, Vec<u32>> {
-    let mut values: HashMap<String, Vec<u32>> = HashMap::new();
+    let mut values: HashMap<String, Vec<u32>> = HashMap::default();
     for node in descendants(t, class) {
         let kind = t.kind(node);
         let initializer = if kind == K::PROPERTY_DECLARATION {
@@ -517,7 +512,7 @@ fn assigned_values(t: T, class: u32) -> HashMap<String, Vec<u32>> {
 }
 
 fn assigned_names(t: T) -> HashSet<String> {
-    let mut names = HashSet::new();
+    let mut names = HashSet::default();
     for node in descendants(t, ROOT) {
         if t.kind(node) == K::BINARY_EXPRESSION
             && is_assignment_operator(operator_token(t, node))
@@ -621,7 +616,7 @@ fn property_fields(cx: &mut Cx, index: usize) -> Found<Vec<Value>> {
     let values = if table.kind(node.node) == K::CLASS_DECLARATION {
         assigned_values(&table, node.node)
     } else {
-        HashMap::new()
+        HashMap::default()
     };
     let mut fields = Vec::new();
     let mut declarations = Vec::new();

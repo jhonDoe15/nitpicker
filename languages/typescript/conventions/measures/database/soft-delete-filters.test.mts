@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { detectorFor } from '../test-support/detect-files.mts';
+import { automaticTables } from './automatic-filters.mts';
 import { SOFT_DELETE_FILTERS_CONVENTION, softDeleteFilterEntries } from './soft-delete-filters.mts';
 
 const detect = detectorFor(SOFT_DELETE_FILTERS_CONVENTION);
@@ -28,6 +29,25 @@ function project(
 }
 
 describe('typescript.softDeleteFilters', () => {
+  it('knows the tables a Prisma extension filters', () => {
+    expect(automaticTables('db.$extends({ query: { deletedAt: null } })')).toEqual(['auto:all#1']);
+  });
+
+  it('names the spelling used most, and ignores keys it cannot use', () => {
+    const counts = {
+      'nothing#1': 1,
+      'read:user#1': 6,
+      'guard:user:col:deleted_at#1': 2,
+      'guard:user:col:deletedAt#1': 4,
+      'guard:user:col:deleted_at#2': 0,
+      'guard:user:col:DeletedAt#1': 0,
+      'guard:ghost:col:deletedAt#1': 1,
+      'guard:user#1': 1,
+    };
+
+    expect(SOFT_DELETE_FILTERS_CONVENTION.choose(counts)).toEqual(['user__deletedAt']);
+  });
+
   it('leaves a table alone when the ORM filters soft-deleted rows itself', () => {
     const files = project(8, 2);
     files['src/asset.entity.ts'] = 'class Asset { @DeleteDateColumn() deletedAt: Date; }\n';

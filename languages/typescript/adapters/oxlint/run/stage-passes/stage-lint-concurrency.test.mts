@@ -2,7 +2,7 @@ import { totalmem } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import type { Naming } from '../../plan/oxlint-shapes.mts';
 import type { StageConfig } from '../../stage/oxlint-stage.mts';
-import { lintConfigs, settledBeside } from '../stage-lint.mts';
+import { lintConfigs, settledBeside, sliceCount } from '../stage-lint.mts';
 import { leasedFanOut } from '../../../../../../shared/processes/memory/leased-fan-out.mts';
 
 const GIB = 1024 ** 3;
@@ -12,9 +12,15 @@ const naming: Naming = {
   ruleMessages: {},
   neutralized: new Map(),
 };
+const stageFiles = {
+  nativeConfigPath: 'n.json',
+  files: ['a.ts'],
+  loadsPlugins: false,
+  ruleSets: new Map(),
+};
 const configs: StageConfig[] = [
-  { configPath: 'plain.json', nativeConfigPath: 'n.json', files: ['a.ts'], typeAware: false },
-  { configPath: 'typed.json', nativeConfigPath: 'n.json', files: ['a.ts'], typeAware: true },
+  { ...stageFiles, configPath: 'plain.json', typeAware: false },
+  { ...stageFiles, configPath: 'typed.json', typeAware: true },
 ];
 
 function heldPlainPass({ typedFails }: { readonly typedFails: boolean }) {
@@ -145,6 +151,8 @@ describe('the argument chunks of a plain pass', () => {
       nativeConfigPath: 'n.json',
       files,
       typeAware: false,
+      loadsPlugins: false,
+      ruleSets: new Map(),
     };
     await lintConfigs({
       stage: '.',
@@ -190,6 +198,31 @@ describe('the argument chunks of a plain pass', () => {
   });
 });
 
+describe('the processes of a plain pass', () => {
+  async function processesFor(loadsPlugins: boolean): Promise<number> {
+    let processes = 0;
+    const files = Array.from({ length: 1000 }, (_file, index) => `${String(index)}.ts`);
+    await lintConfigs({
+      stage: '.',
+      naming,
+      environment: {},
+      timeoutMs: undefined,
+      unfilteredKeys: true,
+      configs: [{ ...stageFiles, configPath: 'plain.json', files, typeAware: false, loadsPlugins }],
+      spawnReport: () => {
+        processes += 1;
+        return Promise.resolve({ diagnostics: [] });
+      },
+    });
+    return processes;
+  }
+
+  it('are several only for plugins, since oxlint runs its own rules on every CPU', async () => {
+    expect(await processesFor(false)).toBe(1);
+    expect(await processesFor(true)).toBe(sliceCount(1000));
+  });
+});
+
 describe('the lint beside the residual pass', () => {
   const crowd = [
     {
@@ -200,6 +233,8 @@ describe('the lint beside the residual pass', () => {
         (_file, index) => `${String(index)}.ts`,
       ),
       typeAware: true,
+      loadsPlugins: false,
+      ruleSets: new Map(),
     },
   ];
   const lint = () => Promise.resolve([{ filePath: 'a.ts', messages: [] }]);

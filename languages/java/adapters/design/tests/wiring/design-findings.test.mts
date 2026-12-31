@@ -155,8 +155,10 @@ describe('design findings for Java', () => {
         classification: 'tool-error',
       },
     ]);
-    expect(findings[0]?.message?.startsWith(`${FAILURE_PREFIX}DesignFacts`)).toBe(true);
-    expect(calls).toEqual([]);
+    expect(findings[0]?.message).toContain(
+      `${FAILURE_PREFIX}these files were left out: src/main/java/broken/Broken.java (syntax error`,
+    );
+    expect(calls).toHaveLength(1);
   });
 
   it('writes an empty bundle for modules without Java sources', () => {

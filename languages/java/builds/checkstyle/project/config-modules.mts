@@ -17,6 +17,12 @@ export function isShippedModule({ attrs }: XmlElement): boolean {
   return !name.includes('.') || name.startsWith(CHECKSTYLE_PACKAGE);
 }
 
+function checkName(module: XmlElement): string {
+  const name = textOf(module.attrs['name']);
+  const isMisnamed = name.startsWith(`${CHECKSTYLE_PACKAGE}checks.`) && !name.endsWith('Check');
+  return isShippedModule(module) && !isMisnamed ? simpleName(module) : name;
+}
+
 export function propertyOf(module: XmlElement, name: string): string | undefined {
   return childrenNamed(module, 'property').findLast(({ attrs }) => attrs['name'] === name)?.attrs[
     'value'
@@ -47,7 +53,7 @@ function childText({ name, attrs, children }: XmlElement): string {
 
 function moduleText(module: XmlElement): string {
   const children = module.children.filter((child) => !isEnforcedSeverity(child)).map(childText);
-  return JSON.stringify([simpleName(module), children.toSorted()]);
+  return JSON.stringify([checkName(module), children.toSorted()]);
 }
 
 export function containersIn(root: XmlElement): XmlElement[] {

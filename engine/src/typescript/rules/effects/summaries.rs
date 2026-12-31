@@ -3,7 +3,7 @@
 //! all of those functions have in common at budget `b - 1`, each path prefixed with the call's label.
 use super::callees::calls::{Resolved, resolve_call};
 use super::callees::declarations::{callee_declaration, function_like};
-use super::callees::implementations::{Index, index};
+use super::callees::implementations::Implementations;
 use super::callees::test_sources::TestSources;
 use super::flow::{is_class_like, is_function_like, runs_with_caller};
 use super::tags::Effects;
@@ -12,15 +12,31 @@ use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::kind as k;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 const MAX_HOPS: usize = 3;
 
+/// The effects of functions by the function's handle and the calls left to follow.
+type Known = HashMap<(String, usize), Arc<Effects>>;
+
+/// The summaries of all sessions, by the listing of test sources they rest on. A summary names functions and labels
+/// but no type, and follows from the program alone.
+#[derive(Default)]
+struct Shared(Mutex<HashMap<Option<String>, Known>>);
+
+impl Shared {
+    fn known(&self) -> MutexGuard<'_, HashMap<Option<String>, Known>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 #[derive(Default)]
 pub struct State {
-    index: Option<Rc<Index>>,
+    implementations: Implementations,
     tests: Option<Rc<TestSources>>,
     descriptors: HashMap<String, Rc<Vec<Resolved>>>,
-    summaries: HashMap<(String, usize), Rc<Effects>>,
+    summaries: Known,
+    shared: Option<Arc<Shared>>,
     calls: HashMap<String, Rc<Effects>>,
 }
 
@@ -46,18 +62,6 @@ fn calls_in(root: &At) -> Vec<At> {
         .collect()
 }
 
-/// The implementation index, and whether it was built without a refusal (an earlier refusal of the file is
-/// kept as the file's reason).
-fn clean_index(types: &mut Types, tests: &TestSources) -> (Rc<Index>, bool) {
-    let earlier = types.refused.take();
-    let built = Rc::new(index(types, tests));
-    let clean = types.refused.is_none();
-    if earlier.is_some() {
-        types.refused = earlier;
-    }
-    (built, clean)
-}
-
 fn prefixed(label: &str, effects: &Effects) -> Effects {
     effects
         .iter()
@@ -77,7 +81,7 @@ pub fn referenced_function(types: &mut Types, node: &At) -> Option<At> {
 
 impl State {
     /// The run's test sources, from the first file that names the listing: a file whose settings name
-    /// none leaves the next file free to name it, and the index it builds is not kept for the run.
+    /// none leaves the next file free to name it.
     pub fn with_tests(&mut self, path: Option<&str>) -> Option<Rc<TestSources>> {
         if self.tests.is_none()
             && let Some(path) = path
@@ -87,28 +91,20 @@ impl State {
         self.tests.clone()
     }
 
-    /// What stays for the next file when a question of this one was refused: the index (when it was built
-    /// without a refusal) and the test sources; the summaries may rest on the refused answer.
+    /// What stays for the next file when a question of this one was refused: the implementations
+    /// that were found without a refusal and the test sources; the summaries may rest on the refused answer.
     pub fn after_refusal(self) -> State {
         State {
-            index: self.index,
+            implementations: self.implementations,
             tests: self.tests,
+            shared: self.shared,
             ..State::default()
         }
     }
 
     fn resolve(&mut self, types: &mut Types, call: &At) -> Option<Resolved> {
-        let mut built = self.index.clone().map(|index| (index, true));
         let tests = self.tests.clone().unwrap_or_default();
-        let found = resolve_call(
-            types,
-            &mut |types| Rc::clone(&built.get_or_insert_with(|| clean_index(types, &tests)).0),
-            call,
-        );
-        if let Some((index, true)) = built.filter(|_| self.index.is_none() && self.tests.is_some()) {
-            self.index = Some(index);
-        }
-        found
+        resolve_call(types, &mut self.implementations, &tests, call)
     }
 
     fn descriptors(&mut self, types: &mut Types, function: &str) -> Rc<Vec<Resolved>> {
@@ -132,9 +128,9 @@ impl State {
             return effects.clone();
         }
         let targets = descriptor.targets.clone().unwrap_or_default();
-        let summaries: Vec<Rc<Effects>> = targets
+        let summaries: Vec<Arc<Effects>> = targets
             .iter()
-            .map(|target| budget.map_or_else(|| Rc::new(Vec::new()), |budget| self.summary(types, target, budget)))
+            .map(|target| budget.map_or_else(|| Arc::new(Vec::new()), |budget| self.summary(types, target, budget)))
             .collect();
         let Some((first, others)) = summaries.split_first() else {
             return Vec::new();
@@ -147,10 +143,19 @@ impl State {
         prefixed(&descriptor.view.label, &common)
     }
 
-    fn summary(&mut self, types: &mut Types, function: &str, budget: usize) -> Rc<Effects> {
+    fn summary(&mut self, types: &mut Types, function: &str, budget: usize) -> Arc<Effects> {
         let key = (function.to_string(), budget);
         if let Some(known) = self.summaries.get(&key) {
-            return Rc::clone(known);
+            return Arc::clone(known);
+        }
+        let shared = self.shared.take();
+        let shared = shared.unwrap_or_else(|| types.common(0, |_| Shared::default()));
+        self.shared = Some(Arc::clone(&shared));
+        let listing = self.tests.as_ref().and_then(|tests| tests.path.clone());
+        let known = shared.known().get(&listing).and_then(|known| known.get(&key).cloned());
+        if let Some(known) = known {
+            self.summaries.insert(key, Arc::clone(&known));
+            return known;
         }
         let mut effects: Effects = if budget == 0 {
             Vec::new()
@@ -168,8 +173,12 @@ impl State {
                 }
             }
         }
-        let effects = Rc::new(effects);
-        self.summaries.insert(key, Rc::clone(&effects));
+        let effects = Arc::new(effects);
+        self.summaries.insert(key.clone(), Arc::clone(&effects));
+        if types.refused.is_none() {
+            let mut shared = shared.known();
+            shared.entry(listing).or_default().insert(key, Arc::clone(&effects));
+        }
         effects
     }
 

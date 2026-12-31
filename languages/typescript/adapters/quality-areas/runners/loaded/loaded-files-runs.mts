@@ -4,7 +4,12 @@ import type {
   KnipConfig,
 } from '../../../../preset/unused-api/test-only/typed/knip-types.mts';
 import type { LoadedFolder } from '../../knip/entries/loaded/loaded-folders.mts';
-import { type KnipOutcome, knipReportOf, knipReports } from '../../knip/knip-run.mts';
+import {
+  type KnipOutcome,
+  knipReportOf,
+  knipReports,
+  loadedKnipReport,
+} from '../../knip/knip-run.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import { type TestOnlyRuns, testOnlyRuns } from '../unused-api.mts';
 
@@ -37,14 +42,28 @@ async function runWith(options: QualityAreaOptions, config: KnipConfig): Promise
   return { normal: knipReportOf(normal), testOnly, testOnlyOutcomes };
 }
 
-export async function runsWithLoadedFiles(
+async function engineRuns(
+  options: QualityAreaOptions,
+  config: KnipConfig,
+  folders: readonly LoadedFolder[],
+): Promise<DeadCodeRuns | undefined> {
+  const answered = await loadedKnipReport(options, config, folders);
+  if (answered === undefined) {
+    return undefined;
+  }
+  const loaders = new Set(answered.loaders);
+  const used = folders.filter(({ by }) => loaders.has(by));
+  const testOnly = testOnlyRuns(options, withLoadedFiles(config, used));
+  const testOnlyOutcomes =
+    testOnly.configs.length === 0 ? [] : await knipReports(options, testOnly.configs);
+  return { normal: answered.report, testOnly, testOnlyOutcomes };
+}
+
+async function runsRoundByRound(
   options: QualityAreaOptions,
   config: KnipConfig,
   folders: readonly LoadedFolder[],
 ): Promise<DeadCodeRuns> {
-  if (folders.length === 0) {
-    return runWith(options, config);
-  }
   const [first] = await knipReports(options, [config]);
   const used = usedLoaders(knipReportOf(first), folders);
   let runs = await runWith(options, withLoadedFiles(config, used));
@@ -57,4 +76,18 @@ export async function runsWithLoadedFiles(
     }
   }
   return runs;
+}
+
+export async function runsWithLoadedFiles(
+  options: QualityAreaOptions,
+  config: KnipConfig,
+  folders: readonly LoadedFolder[],
+): Promise<DeadCodeRuns> {
+  if (folders.length === 0) {
+    return runWith(options, config);
+  }
+  return (
+    (await engineRuns(options, config, folders)) ??
+    (await runsRoundByRound(options, config, folders))
+  );
 }

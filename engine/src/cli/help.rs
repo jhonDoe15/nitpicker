@@ -50,11 +50,15 @@ nitpicker-engine [java] <folder or file>... [flags]
     public("typescript-lint", "TypeScript and JavaScript rules on listed files", "\
 nitpicker-engine typescript-lint --files <list> [flags]
   --files <list>              one line per file: path, tab, reported path, tab, key=value settings
+  --settings <list>           settings that files share, one per line; `#<n>` in the list of files is line n, from 0
   --rules <name,...>          rules to run (`list-rules --language typescript`), custom/<id>
+                              the setting `rules=<name,...>` of a file names those of them that are on there
   --custom-rules <path>       custom rule file or folder (repeatable)
   --compiler <tsc> --project <tsconfig.json>   run the rules that need types
   --server <address>          run them on the run's shared compiler server when one listens there
   --typed-sessions <n>        without that server, share the files out between up to n compilers (default 1)
+  --type-check <job> --type-check-out <file>   answer a type check job on those compilers too
+  --rest-on-stdin             last argument: open the project now, and read the other arguments from stdin, one per line
   --testing-library-utils-module <suffix>  --testing-library-scope  --end-to-end-root <folder>
   --testing-library-upstream
   --format json|sarif         the findings report (default) or SARIF 2.1.0
@@ -75,6 +79,9 @@ nitpicker-engine rust-structure <folder>... | --files <list> [--test-files] [--o
   --test-files    only {testFiles}: the files that another of the files declares as a test module
   {summary, functions: [{source, function, start, end, lines, parameters, statements, maxControlNesting,
   cyclomatic, cognitive, test}], unparsed: [{file, reason}]}"),
+    public("oxlint", "oxlint's own command line, without JavaScript plugins", "\
+nitpicker-engine oxlint [oxlint flags] <file or folder>...
+  takes the flags of oxlint itself; `nitpicker-engine oxlint --help` lists them"),
     public("rust-reuse", "near-duplicate units of each Rust file, as JSON lines", "\
 nitpicker-engine rust-reuse <folder>... | --files <list> [--out <file>]"),
     public("list-rules", "the rules --rules can name: id, language, group, what they need, description", "\
@@ -94,12 +101,23 @@ nitpicker-engine typescript-structure --files <list> [--out <file>]"),
 nitpicker-engine typescript-reuse --files <list> [--out <file>]"),
     public("typescript-imports", "the modules each listed file names and the files they resolve to", "\
 nitpicker-engine typescript-imports --files <list> [--out <file>]"),
-    public("typescript-import-extract", "dependency-cruiser's extraction of the listed files", "\
-nitpicker-engine typescript-import-extract --files <list> [--out <file>] [--extensions <a,b>] [--paths <file>]"),
     public("typescript-import-scan", "module names and re-exports per listed file, as the sibling scan reads them", "\
 nitpicker-engine typescript-import-scan --files <list> [--out <file>]"),
-    public("typescript-sibling-files", "the files of other workspace packages a package's program takes in", "\
-nitpicker-engine typescript-sibling-files --request <file> [--out <file>]"),
+    internal("typescript-import-graph", "the import graph of a project and the places that break its rules", "\
+nitpicker-engine typescript-import-graph < <request>
+Reads a request from the first line of stdin and writes the report as the last line of stdout. A line with questions
+before it wants a line with as many answers on stdin."),
+    internal("typescript-lint-policy", "the entries of nitpicker's own lint policy for a project, as ESLint reads them", "\
+nitpicker-engine typescript-lint-policy < <request>
+Reads the project's folder as a JSON text from the first line of stdin and what the policy asks from the rest."),
+    internal("typescript-lint-plan", "the files of a lint, grouped by the rules an ESLint config turns on for them", "\
+nitpicker-engine typescript-lint-plan < <request>
+Reads what is linted from the first line of stdin and the config from the rest; without a config it lists the files."),
+    internal("typescript-runner", "a TypeScript runner of nitpicker: its whole report on a project", "\
+nitpicker-engine typescript-runner --request <file> --out <file>
+  {runner, analyzer, projectRoot, liveProjectRoot, policy: <file>, files: <file>, facts: {...}}: `policy` is the
+  project's resolved policy, `files` lists the files of the project and of each source and test root, `null` for a
+  root that does not exist, and `facts` holds what only Node can work out"),
     public("typescript-typed", "checks that need the TypeScript 7 compiler's types", "\
 nitpicker-engine typescript-typed --compiler <tsc> --project <tsconfig.json> --checks <name,...>
   --all-reads  --input <check>=<file>  --out <file>  --server <address>"),
@@ -109,6 +127,12 @@ nitpicker-engine cpd <folder>... --report <file> [--tokens <n>]"),
 nitpicker-engine java-structure --structure <out> --classes <out> --project <folder> <folder>..."),
     public("java-reuse", "near-duplicate units, definitions and imports per listed Java file, as JSON lines", "\
 nitpicker-engine java-reuse --files <list> [--out <file>]"),
+    public("java-review", "the source rules of Java and Kotlin that need no build, as JSON lines", "\
+nitpicker-engine java-review --in <file> [--out <file>]
+  {checks: [<rule>, ...]} on the first line of the input, then one line per file: {path, display, part}"),
+    public("java-suppressions", "the annotations that silence PMD, SpotBugs or Error Prone, as JSON lines", "\
+nitpicker-engine java-suppressions --in <file> [--out <file>]
+  {suppressible: [<check>, ...], accepted: [<marker>, ...]} on the first line of the input, then one line per file: {path, display}"),
     public("java-module", "every rule family of one Java source set in one process", "\
 nitpicker-engine [settings] java-module [--session <inbox>] <request.json>
   {handBack: <file>, families: [{name, command: java|cpd|java-structure|java-reuse|java-design-facts|spring-arch,
@@ -136,7 +160,7 @@ nitpicker-engine java-class-edges --out <file> <class folder>...
   exit status 3 leaves the graph to jdeps (a class file the engine cannot read, a folder that does not exist)"),
     internal("call-sites", "what every caller does around each call, and which library members are called", "\
 nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
-  [--tests <list>] [--entries <list>]
+  [--tests <list>] [--entries <list>] [--rules-only]
   typescript: [--packages <file>] [--callers <list>]
   java: [--published <list>] [--other <list>] [--library <prefixes>] [--classpath <entries>] [--module-path <entries>]
         [--release <n>] [--source <n>] [--lombok]
@@ -186,6 +210,8 @@ nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --f
 nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <list>"),
     internal("unrounded-cents", "prices turned into cents without rounding", "\
 nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>"),
+    internal("project-checks", "several commands in one run, which reads each file once for all of them", "\
+nitpicker-engine project-checks --steps <file> --out <file>"),
     internal("payment-amount-from-request", "payments whose amount the caller of a route sets", "\
 nitpicker-engine payment-amount-from-request --out <file> --project <folder> --files <list>"),
     internal("request-without-route", "requests to an own route that does not exist or refuses the method", "\
@@ -205,20 +231,41 @@ nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\
 nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] \
 [--release <n>]"),
-    internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
+    internal("java-format", "the files that google-java-format or palantir-java-format would write in another way", "\
+nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp | --palantir] [--formatter-jdk <n>] \
+[--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]
+  --out gets the files as its --dry-run prints them, --left the ones it has to judge itself;
+  --replace writes the formatted files, like its flag of that name"),
+    internal("java-design-facts", "the modules, types and callables of the Java design rules' facts", "\
 nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
-    internal("typescript-gather-sources", "walk folders for nitpicker's TypeScript file list", "\
-nitpicker-engine typescript-gather-sources --request <file> --out <file>"),
+    internal("typescript-functions", "the functions that may be copies or repeat a branch, as JSON lines", "\
+nitpicker-engine typescript-functions --project <folder> --in <file> --out <file> [--excepted <file>]"),
+    internal("typescript-renamed", "copies of files with their names and values blanked, for the copy detector", "\
+nitpicker-engine typescript-renamed --files <list> --tree <folder> [--drop-rows] [--out <file>]"),
+    internal("settled-files", "the files that Prettier does not have to judge", "\
+nitpicker-engine settled-files --files <list> --options <json> [--out <file>]"),
+    internal("token-copies", "copied code, as jscpd finds it", "\
+nitpicker-engine token-copies --in <settings, one scan per line> [--out <file>]"),
+    internal("typescript-convention-evidence", "what source files say about a project's conventions", "\
+nitpicker-engine typescript-convention-evidence --requests <file> [--out <file>]"),
     internal("typescript-knip-report", "knip's report of a workspace, one per knip config", "\
-nitpicker-engine typescript-knip-report --dir <workspace> --config <file>..."),
+nitpicker-engine typescript-knip-report --dir <workspace> --config <file>... [--loaded <file>] [--values <file>]"),
     internal("typescript-loaded-folders", "the files that production code loads by a path it makes", "\
 nitpicker-engine typescript-loaded-folders --out <file> --project <folder> --files <list>"),
     internal("typescript-loaded-packages", "the packages that code loads by a name it makes", "\
 nitpicker-engine typescript-loaded-packages --out <file> --project <folder> --files <list>"),
     internal("typescript-typed-serve", "answer typescript-typed calls on one compiler server, one JSON line each", "\
 nitpicker-engine typescript-typed-serve < calls"),
+    internal("files-with-words", "which files of a project hold one of several words", "\
+nitpicker-engine files-with-words --request <file> [--out <file>]"),
     internal("near-duplicate-search", "nitpicker's near-duplicate search", "\
 nitpicker-engine near-duplicate-search --in <file> --out <file>"),
+    internal("near-duplicate-report", "the findings of the near-duplicate rule", "\
+nitpicker-engine near-duplicate-report --in <file> --out <file>"),
+    internal("java-reuse-rules", "copied definitions, colliding names, near duplicates, conditions and branches in Java and Kotlin", "\
+nitpicker-engine java-reuse-rules --in <file> --out <file>"),
+    internal("condition-rules", "decided and overlong conditions, misread numbers, branches that do the same", "\
+nitpicker-engine condition-rules --in <file> --out <file>"),
     internal("logic-decide", "answer shared/logic questions with the engine solver, one JSON line each", "\
 nitpicker-engine logic-decide --in <jsonl> --out <jsonl>"),
     internal("bytecode-dump", "class files as ASM's tree API shows them", "\

@@ -70,7 +70,7 @@ pub fn names_of(pattern: &ObjectAssignmentTarget) -> Vec<String> {
     names.collect()
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 struct IndexInfo {
     #[serde(rename = "keyType")]
     key: Type,

@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { CODE_FILE } from '../../../../../shared/patterns/file-patterns.mts';
+import { IDENTIFIER_WORDS } from '../../../../../shared/patterns/text-patterns.mts';
 import { scrubSource } from '../../../../../shared/started-files/scrub-source.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 
@@ -11,14 +13,18 @@ const MAIN_GUARD = [
   /\bprocess\.argv\[1\]\s*===?\s*(?:(?:[\w$]+\.)?fileURLToPath\(\s*)?import\.meta\.(?:url|filename)\b/u,
   /\bimport\.meta\.(?:url|filename)\b[^\n]*===?\s*(?:(?:[\w$]+\.)?pathToFileURL\(\s*)?process\.argv\[1\]/u,
 ];
+export const STARTING_WORDS = {
+  words: ['#!', 'import.meta', 'require.main', 'Worker', 'fork', 'spawn', 'execFile'],
+  anyCase: false,
+};
+const GUARD_HINT = /\bimport\.meta\b|\brequire\.main\b/u;
+const LAUNCH_HINT = /\b(?:Worker|fork|spawn|spawnSync|execFile|execFileSync)\b/u;
 const LAUNCH_CALL = /\b(?:new\s+Worker|fork|spawn|spawnSync|execFile|execFileSync)\s*\(/gu;
 const URL_LITERAL = /new\s+URL\(\s*(['"])([^'"]+)\1\s*,\s*import\.meta\.url/gu;
 const JOINED_LITERAL =
   /\b(?:join|resolve)\(\s*(?:import\.meta\.dirname|__dirname)\s*,\s*((?:(['"])[^'"]+\2\s*(?:,\s*)?)+)\)/gu;
 const STRING_LITERAL = /(['"])([^'"\n]+)\1/gu;
 const BINDING = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([^;]{0,300});/gu;
-const IDENTIFIER = /[A-Za-z_$][\w$]*/gu;
-const CODE_FILE = /\.[cm]?[jt]sx?$/u;
 const SPAWNED_BINARY = /\b(?:spawn|spawnSync|execFile|execFileSync)\b/u;
 const NODE_BINARY = /process\.execPath|['"]node['"]/u;
 const LOOKAHEAD = 400;
@@ -85,7 +91,7 @@ function launchedFrom(file: string, code: string): string[] {
     .filter(({ match, text }) => !SPAWNED_BINARY.test(match[0]) || NODE_BINARY.test(text))
     .flatMap(({ text }) => [
       launchRelative(text),
-      ...[...text.matchAll(IDENTIFIER)].flatMap(([name]) => bindings.get(name) ?? []),
+      ...[...text.matchAll(IDENTIFIER_WORDS)].flatMap(([name]) => bindings.get(name) ?? []),
     ]);
   return launches.flatMap(({ moduleRelative: own, projectRelative }) =>
     [...own.map((literal) => path.posix.join(directory, literal)), ...projectRelative].flatMap(
@@ -95,11 +101,16 @@ function launchedFrom(file: string, code: string): string[] {
 }
 
 function startsItself(text: string): boolean {
-  const guarded = scrubSource(text, { keepStrings: false });
-  return SHEBANG.test(text) || MAIN_GUARD.some((pattern) => pattern.test(guarded));
+  if (SHEBANG.test(text)) {
+    return true;
+  }
+  const guarded = GUARD_HINT.test(text) ? scrubSource(text, { keepStrings: false }) : '';
+  return MAIN_GUARD.some((pattern) => pattern.test(guarded));
 }
 
 export function filesStartedBySource(file: string, text: string): string[] {
-  const code = scrubSource(text, { keepStrings: true });
-  return [...(startsItself(text) ? [file] : []), ...launchedFrom(file, code)];
+  return [
+    ...(startsItself(text) ? [file] : []),
+    ...(LAUNCH_HINT.test(text) ? launchedFrom(file, scrubSource(text, { keepStrings: true })) : []),
+  ];
 }

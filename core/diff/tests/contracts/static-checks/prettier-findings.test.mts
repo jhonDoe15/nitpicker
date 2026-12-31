@@ -226,8 +226,8 @@ describe('static differential adapters: Prettier', () => {
     });
   });
   function runPrettierOn(projectRoot: string, liveProjectRoot: string = toolRoot) {
-    return runPrettier(
-      parseArguments([
+    return runPrettier({
+      ...parseArguments([
         '--analyzer-name',
         'prettier-format',
         '--kind',
@@ -251,7 +251,8 @@ describe('static differential adapters: Prettier', () => {
         '--tool-root',
         toolRoot,
       ]),
-    );
+      environment: process.env,
+    });
   }
   it.each([{ precedence: ['nitpicker'] }, { precedence: ['project', 'nitpicker'] }])(
     'checks dotfiles and dot-folders with precedence %j, even without visible matches',

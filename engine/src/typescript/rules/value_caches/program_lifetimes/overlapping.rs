@@ -142,7 +142,7 @@ pub fn no_overlapping_typescript_programs(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut builds: Vec<Build> = Vec::new();
     let mut found = Vec::new();
-    for call in view.nodes().filter(|node| node.is("CallExpression")) {
+    for call in view.of_kind("CallExpression") {
         if !is_build(scopes, call) {
             continue;
         }

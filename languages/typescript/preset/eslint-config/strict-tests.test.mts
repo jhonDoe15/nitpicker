@@ -1,16 +1,13 @@
+import type { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { fieldOf } from '../../../../shared/values/readers.mts';
 import { failureMessagesFor } from '../failure-messages/test-support/harness.mts';
 import { TEST_TIMEOUT_CEILING_MS } from '../../../../shared/test-timeouts/resolve.mts';
-import tseslint from 'typescript-eslint';
 import { testTimeouts } from '../../adapters/test-runners/test-run.mts';
-import { resolveLayout } from '../layout.mts';
-import { defaultTestFiles } from '../test-runner/test-files/test-file-patterns.mts';
 import { isTypescriptStrictRule } from '../strict-rules.mts';
-import { strictPresetConfig } from './strict.mts';
-import { strictTestConfigFor, strictTestHelperRules, strictTestRules } from './strict-tests.mts';
-import { strictTestsConfig } from './test-support/strict-scopes.mts';
+import { policyPart } from '../test-support/policy-part.mts';
+import { strictPresetConfig, strictTestsPolicy } from './test-support/strict-scopes.mts';
 
+const strictTestsConfig = await strictTestsPolicy();
 const raisedTimeout = "it('slow', () => {}, 60_000);";
 const loopMessage =
   'for...of is the only loop; iterate the items with for...of, or give each case its own test with it.each.';
@@ -81,12 +78,8 @@ describe('strict test rules', () => {
     ['mocha', 'test/cli.js', 'test/helpers/cli.js'],
   ])(
     'treat the files %s runs as test files, not helper scripts',
-    (runner: string, testFile: string, helper: string) => {
-      const layout = resolveLayout({}, [], { testFiles: defaultTestFiles(runner) });
-      const config = [
-        { languageOptions: { parser: tseslint.parser } },
-        ...strictTestConfigFor(layout),
-      ];
+    async (runner: string, testFile: string, helper: string) => {
+      const config = await policyPart(['tests'], { policy: { tools: { tests: { runner } } } });
 
       expect(messages(moduleLevelArgv, testFile, config)).toEqual([]);
       expect(messages(moduleLevelArgv, helper, config)).toHaveLength(1);
@@ -118,23 +111,19 @@ describe('strict test rules', () => {
     expect(allowed.map((code) => messages(code, 'test/a.test.ts'))).toEqual(allowed.map(() => []));
   });
 
-  it('follow the layout test roots', () => {
-    const layout = resolveLayout({ testRoots: ['spec'] });
-    const config = [
-      { languageOptions: fieldOf(strictTestsConfig[0], 'languageOptions') },
-      ...strictTestConfigFor(layout),
-    ];
+  it('follow the layout test roots', async () => {
+    const config = await policyPart(['tests'], { policy: { layout: { testRoots: ['spec'] } } });
     expect(messages(raisedTimeout, 'spec/a.test.ts', config)).toHaveLength(1);
     expect(messages(raisedTimeout, 'tests/a.test.ts', config)).toEqual([
       'No matching configuration found for tests/a.test.ts.',
     ]);
   });
 
-  it('are part of the strict preset, so touched code is held to them', () => {
-    const presetRules = strictPresetConfig(resolveLayout(), {}).flatMap((entry) =>
-      Object.keys(entry.rules ?? {}),
-    );
-    const testRules = Object.keys({ ...strictTestRules, ...strictTestHelperRules });
+  it('are part of the strict preset, so touched code is held to them', async () => {
+    const rulesOf = (config: readonly Linter.Config[]) =>
+      config.flatMap(({ rules }) => Object.keys(rules ?? {}));
+    const presetRules = rulesOf(await strictPresetConfig());
+    const testRules = rulesOf(strictTestsConfig);
     const sampled = [
       'nitpicker/hermetic-git-in-tests',
       'nitpicker/no-process-globals-outside-main-guard',

@@ -95,34 +95,34 @@ pub fn is_class_like(kind: u32) -> bool {
     matches!(kind, K::CLASS_DECLARATION | K::CLASS_EXPRESSION)
 }
 
-fn children_of(t: T, node: u32) -> Vec<u32> {
-    t.children(node).filter(|child| !is_type_node(t.kind(*child))).collect()
+fn children_of<'t>(t: &'t NodeTable, node: u32) -> impl Iterator<Item = u32> + 't {
+    t.children(node).filter(|child| !is_type_node(t.kind(*child)))
 }
 
-/// Nodes in source order, parents first, through `children`; the root is included.
-pub fn depth_first(root: u32, mut children: impl FnMut(u32) -> Vec<u32>) -> Vec<u32> {
+/// Nodes in source order, parents first, the root included. `add_children` puts the children of a node to visit on
+/// the list it is given, in source order.
+pub fn depth_first(root: u32, add_children: impl Fn(u32, &mut Vec<u32>)) -> Vec<u32> {
     let mut pending = vec![root];
     let mut nodes = Vec::new();
     while let Some(node) = pending.pop() {
         nodes.push(node);
-        pending.extend(children(node).into_iter().rev());
+        let first = pending.len();
+        add_children(node, &mut pending);
+        pending[first..].reverse();
     }
     nodes
 }
 
 pub fn descendants(t: T, root: u32) -> Vec<u32> {
-    depth_first(root, |node| children_of(t, node))
-        .into_iter()
-        .skip(1)
-        .collect()
+    let mut nodes = depth_first(root, |node, pending| pending.extend(children_of(t, node)));
+    nodes.remove(0);
+    nodes
 }
 
 pub fn outside_closures(t: T, root: u32) -> Vec<u32> {
-    depth_first(root, |node| {
-        if node != root && is_closure(t.kind(node)) {
-            Vec::new()
-        } else {
-            children_of(t, node)
+    depth_first(root, |node, pending| {
+        if node == root || !is_closure(t.kind(node)) {
+            pending.extend(children_of(t, node));
         }
     })
     .into_iter()
@@ -235,7 +235,7 @@ pub fn own_text(t: T, node: u32) -> String {
 }
 
 pub fn is_named(t: T, node: u32, name: &str) -> bool {
-    t.kind(node) == K::IDENTIFIER && own_text(t, node) == name
+    t.kind(node) == K::IDENTIFIER && t.text(node).as_deref() == Some(name)
 }
 
 pub fn static_name(t: T, node: u32) -> Option<String> {

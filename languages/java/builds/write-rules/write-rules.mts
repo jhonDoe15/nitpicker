@@ -5,6 +5,7 @@ import {
   nitpickerCheckstyleConfig,
   reportingCheckstyleConfig,
 } from '../checkstyle/checkstyle-config.mts';
+import { layerCheckstyle } from '../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
 import { unformattedCheckstyle } from '../../adapters/tool-config/checkstyle/unformatted-checks.mts';
 import {
   planText,
@@ -35,6 +36,7 @@ import { writtenEmptySpotbugsReport } from '../spotbugs/detectors/spotbugs-plan.
 import { checkstyleEnginePlanOf, checkstyleOnEngine } from '../checkstyle/checkstyle-engine.mts';
 import { springArchEnginePlanOf, springArchOnEngine } from '../spring-arch/spring-arch-engine.mts';
 import { classEdgesOnEngine, classEdgesPlanOf } from '../classes/class-edges-engine.mts';
+import { writeJavaFormatAnswer } from '../format/format-engine.mts';
 import { forbiddenApisOnEngine, forbiddenApisPlanOf } from '../forbidden/forbidden-engine.mts';
 import { optionalText } from '../../../../shared/values/readers.mts';
 import { runGradleFamilies } from '../engine-families/gradle-families.mts';
@@ -109,12 +111,20 @@ function writeSpotbugsLeft(plan: RulesPlan): void {
 function writeCheckstyleConfig(plan: RulesPlan): void {
   const config = nitpickerCheckstyleConfig(readFileSync(planText(plan, 'source'), 'utf8'));
   const formatting = formattingOf(plan['javaStyle']);
+  const nitpickerText = reportingCheckstyleConfig(
+    formatting === 'unformatted' ? unformattedCheckstyle(config, plan['indentation']) : config,
+    formatting,
+  );
+  const project = optionalText(plan['project']);
   writeFileSync(
     planText(plan, 'output'),
-    reportingCheckstyleConfig(
-      formatting === 'unformatted' ? unformattedCheckstyle(config, plan['indentation']) : config,
-      formatting,
-    ),
+    project === undefined
+      ? nitpickerText
+      : layerCheckstyle({
+          nitpickerText,
+          projectText: readFileSync(project, 'utf8'),
+          projectWins: plan['projectWins'] !== false,
+        }),
   );
 }
 
@@ -156,6 +166,12 @@ const WRITERS = new Map<string, (plan: RulesPlan) => void>([
     'class-edges-engine',
     (plan) => {
       classEdgesOnEngine(classEdgesPlanOf(plan), process.env, { log: process.stderr });
+    },
+  ],
+  [
+    'java-format-engine',
+    (plan) => {
+      writeJavaFormatAnswer(plan, process.env, { log: process.stderr });
     },
   ],
   ['checkstyle-config', writeCheckstyleConfig],

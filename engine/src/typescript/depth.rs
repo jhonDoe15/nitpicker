@@ -10,6 +10,9 @@ use oxc_ast_visit::Visit;
 use oxc_parser::{ParseOptions, Parser};
 use oxc_span::SourceType;
 
+/// More than the most tree levels that one byte of source can open; `[` or `{` opens one or two.
+const LEVELS_PER_BYTE: usize = 4;
+
 /// Stack per possible level of the probe parse; the parser takes well under this per level. Debug builds keep every
 /// local of the parser's frames, so they take several times more.
 const STACK_PER_LEVEL: usize = if cfg!(debug_assertions) { 16 << 10 } else { 1 << 10 };
@@ -22,6 +25,9 @@ const MOST_STACK: usize = (4 * STACK_PER_LEVEL) << 20;
 /// stack: a text whose brackets and chain links could reach the limit is parsed on a thread whose stack fits every
 /// one of them, and its tree is measured there. A file the probe cannot read safely counts as too deep.
 pub fn text_too_deep(text: &str, source_type: SourceType, options: ParseOptions) -> bool {
+    if level_starts(text) <= NESTING_LIMIT {
+        return false;
+    }
     let levels = possible_levels(text);
     if levels <= NESTING_LIMIT {
         return false;
@@ -46,6 +52,9 @@ pub fn text_too_deep(text: &str, source_type: SourceType, options: ParseOptions)
 
 /// Whether the tree nests deeper than `NESTING_LIMIT`; the walk stops at the limit, so it cannot overflow.
 pub fn tree_too_deep(program: &Program) -> bool {
+    if program.source_text.len() * LEVELS_PER_BYTE <= NESTING_LIMIT {
+        return false;
+    }
     crate::engine::guard::stopped_too_deep(|| Depth { now: 0 }.visit_program(program))
 }
 
@@ -65,6 +74,15 @@ impl<'a> Visit<'a> for Depth {
     fn leave_node(&mut self, _: AstKind<'a>) {
         self.now -= 1;
     }
+}
+
+/// At least `possible_levels`, and cheap: every byte that may start a level, wherever it stands.
+fn level_starts(text: &str) -> usize {
+    if text.len() <= NESTING_LIMIT {
+        return text.len();
+    }
+    let starts = |byte: &&u8| matches!(byte, b'`' | b'(' | b'[' | b'{' | b'?' | b'=');
+    text.as_bytes().iter().filter(starts).count() + memchr::memmem::find_iter(text.as_bytes(), "else").count()
 }
 
 /// An upper bound, for real code, of how deep the parser can recurse: the deepest bracket nesting plus every link

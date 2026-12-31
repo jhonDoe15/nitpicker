@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 
 pub(super) fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    crate::typescript::knip::forget();
     let dir = std::env::temp_dir().join(format!("knip-dependencies-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (file, text) in files {
@@ -22,7 +23,7 @@ pub(super) fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
 
 pub(super) fn answer(name: &str, config: &Value, files: &[(&str, &str)]) -> Value {
     let dir = workspace(name, files);
-    let read = Manifest::read(&dir).and_then(|_| issues_in(&dir, &analysed(&dir, config)?, config));
+    let read = Manifest::read(&dir).and_then(|_| issues_in(&dir, &analysed(&dir, config, &json!({}))?, config));
     let found = read.map_or_else(
         |reasons| json!({ "handBack": reasons }),
         |issues| json!({ "issues": issues }),

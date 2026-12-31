@@ -95,10 +95,7 @@ pub fn check(context: &mut Context) {
         return;
     }
     let mut found = Vec::new();
-    for call in view
-        .nodes()
-        .filter(|node| node.is("CallExpression") && is_terminal_sink(*node))
-    {
+    for call in view.of_kind("CallExpression").filter(|node| is_terminal_sink(*node)) {
         found.extend(
             call.nodes("arguments")
                 .into_iter()

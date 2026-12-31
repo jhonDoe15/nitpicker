@@ -1,19 +1,17 @@
 import type { PresetId } from '../languages/presets.mts';
 import type { LanguageColumns, RuleEntry } from '../project-rules/typed/rule-types.mts';
+import UNUSED_API from './unused-api.json' with { type: 'json' };
 
 export const UNUSED_API_RULE_IDS = {
-  unusedProp: 'unused-prop',
-  unusedOption: 'unused-option',
+  unusedProp: UNUSED_API.unusedProp.rule,
+  unusedOption: UNUSED_API.unusedOption.rule,
   testOnlyExport: 'test-only-export',
 };
 
 const TESTS_DO_NOT_COUNT = 'tests do not count';
 
 export const UNUSED_OPTION_SCOPES = {
-  typescript: {
-    private: 'tests and stories do not count',
-    published: 'tests, stories and examples of this package count',
-  },
+  typescript: UNUSED_API.scopes,
   python: { private: TESTS_DO_NOT_COUNT, published: "this package's own tests count" },
   kotlin: {
     private: TESTS_DO_NOT_COUNT,

@@ -165,7 +165,7 @@ fn reads_list<'s>(scopes: &Scopes<'_, 's>, parse: Node<'s>) -> bool {
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         if is_named_member(node.node("callee"), "JSON", "parse") {
             if is_file_read(node.list("arguments").first().copied().flatten()) && reads_list(scopes, node) {
                 found.push((node, whole_read()));

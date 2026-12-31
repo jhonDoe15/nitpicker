@@ -256,8 +256,7 @@ pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let bindings = module_bindings(view.program(), &ASSERT_MODULES);
     let found: Vec<(u32, u32)> = view
-        .nodes()
-        .filter(|node| node.is("CallExpression"))
+        .of_kind("CallExpression")
         .filter_map(|call| expect_float(call).or_else(|| assert_float(call, &bindings)))
         .map(|literal| (literal.start(), literal.end()))
         .collect();

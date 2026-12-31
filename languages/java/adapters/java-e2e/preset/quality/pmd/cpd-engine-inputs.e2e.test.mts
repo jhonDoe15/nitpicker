@@ -16,8 +16,7 @@ const commands: Readonly<Record<Build, string>> = {
 
 const CLONE =
   'duplicate-clone Left.java {"line":3} This code repeats src/main/java/demo/more/Right.java:3 (14 lines).';
-const NO_ENGINE_LOG =
-  'not checked: the engine is off (NITPICKER_ENGINE=off) or has no binary for this platform\n';
+const NO_ENGINE_LOG = 'not checked: the engine is off (NITPICKER_ENGINE=off)\n';
 
 describe.skipIf(!enabled).each(builds)(
   'a %s module whose sources reach a linked folder',

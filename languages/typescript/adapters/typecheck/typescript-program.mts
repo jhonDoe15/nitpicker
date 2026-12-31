@@ -18,6 +18,7 @@ import {
   settledDiagnostics,
 } from './native-diagnostics.mts';
 import { withoutInteropErrors } from './interop/namespace-imports.mts';
+import type { BesideAnswerer } from './served/beside-answerer.mts';
 import { servedCollected } from './served/served-diagnostics.mts';
 import { reportedPreEmitDiagnostics } from './reported/reported-requests.mts';
 import {
@@ -58,6 +59,7 @@ export type PreEmitRequest = {
   readonly scopedConfigPath?: string | undefined;
   readonly compiler?: TypeScriptCompiler;
   readonly environment?: Environment;
+  readonly beside?: BesideAnswerer | undefined;
   readonly reportsFile?: ReportsFile | undefined;
 };
 
@@ -120,6 +122,7 @@ async function bundledDiagnostics(request: BundledRequest): ReturnType<typeof na
         scopedConfigPath,
         compiler,
         environment,
+        beside: request.beside,
         reportedRoot: reportsFile === undefined ? undefined : projectRoot,
       });
   if (served !== undefined) {

@@ -3,6 +3,7 @@
 //! path this port cannot answer for exactly (characters outside the Basic Multilingual Plane, brace ranges `new RegExp`
 //! might reject, a source the JavaScript matcher does not cover) answers `None`.
 mod fast;
+mod globs;
 mod parse;
 mod quick;
 pub mod scan;
@@ -11,10 +12,11 @@ pub mod scan;
 mod tests;
 
 use crate::typescript::js_regex::{JsRegex, is_valid};
+pub use globs::Globs;
 pub use parse::js_trim;
-use std::cell::{OnceCell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Options {
@@ -54,7 +56,7 @@ pub fn make_re(glob: &str, opts: Options) -> Option<String> {
 /// One glob as picomatch's matcher reads it: a path equal to the glob matches,
 /// otherwise the regular expression decides.
 #[derive(Clone)]
-pub struct Matcher(Rc<Compiled>);
+pub struct Matcher(Arc<Compiled>);
 
 struct Compiled {
     glob: String,
@@ -63,7 +65,7 @@ struct Compiled {
 
 enum Expression {
     /// With the source, for the paths that `Quick` leaves to the JavaScript matcher.
-    Quick(quick::Quick, String, OnceCell<Option<JsRegex>>),
+    Quick(quick::Quick, String, OnceLock<Option<JsRegex>>),
     Full(JsRegex),
     /// `new RegExp` rejects the source, which picomatch takes for an expression that matches nothing.
     Invalid,
@@ -72,7 +74,7 @@ enum Expression {
 impl Expression {
     fn new(source: String) -> Option<Expression> {
         if let Some(quick) = quick::Quick::new(&source) {
-            return Some(Expression::Quick(quick, source, OnceCell::new()));
+            return Some(Expression::Quick(quick, source, OnceLock::new()));
         }
         if is_valid(&source, "") {
             JsRegex::new(&source, "").map(Expression::Full)
@@ -106,13 +108,17 @@ impl Matcher {
         }
         let regex = make_re(glob, opts).and_then(Expression::new);
         let matcher = regex.map(|regex| {
-            Matcher(Rc::new(Compiled {
+            Matcher(Arc::new(Compiled {
                 glob: glob.to_string(),
                 regex,
             }))
         });
         KNOWN.with_borrow_mut(|known| known.insert(key, matcher.clone()));
         matcher
+    }
+
+    pub(crate) fn glob(&self) -> &str {
+        &self.0.glob
     }
 
     pub fn is_match(&self, path: &str) -> Option<bool> {
@@ -129,8 +135,8 @@ impl Matcher {
 
 /// `picomatch(globs, { ...options, ignore })`: any glob matches and no ignore glob does.
 pub struct Set {
-    globs: Vec<Matcher>,
-    ignore: Vec<Matcher>,
+    globs: Globs,
+    ignore: Globs,
 }
 
 impl Set {
@@ -138,7 +144,7 @@ impl Set {
         let build = |list: &[S]| {
             list.iter()
                 .map(|glob| Matcher::new(glob.as_ref(), opts))
-                .collect::<Option<Vec<_>>>()
+                .collect::<Option<Globs>>()
         };
         Some(Set {
             globs: build(globs)?,
@@ -147,20 +153,11 @@ impl Set {
     }
 
     pub fn is_match(&self, path: &str) -> Option<bool> {
-        if !any(&self.globs, path)? {
+        if !self.globs.any(path)? {
             return Some(false);
         }
-        Some(!any(&self.ignore, path)?)
+        Some(!self.ignore.any(path)?)
     }
-}
-
-fn any(matchers: &[Matcher], path: &str) -> Option<bool> {
-    for matcher in matchers {
-        if matcher.is_match(path)? {
-            return Some(true);
-        }
-    }
-    Some(false)
 }
 
 /// picomatch's string helpers.

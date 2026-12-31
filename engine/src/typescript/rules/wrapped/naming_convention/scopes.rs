@@ -69,7 +69,7 @@ pub fn is_program_scope(start: Option<Node>) -> bool {
 /// declares the variable it reads.
 pub fn exported_names(view: &View, scopes: &Scopes) -> HashSet<(String, u32)> {
     let mut names = HashSet::new();
-    for node in view.nodes().filter(|node| node.is("Identifier")) {
+    for node in view.of_kind("Identifier") {
         let Some(parent) = node.parent() else { continue };
         let exporting = match parent.kind() {
             "ExportSpecifier" => {

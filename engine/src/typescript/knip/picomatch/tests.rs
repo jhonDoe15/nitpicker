@@ -1,5 +1,5 @@
 use super::quick::Quick;
-use super::{Matcher, Options, make_re};
+use super::{Globs, Matcher, Options, make_re};
 
 fn source(glob: &str, dot: bool) -> String {
     make_re(glob, Options::new(dot, false)).expect("source")
@@ -73,7 +73,20 @@ fn the_quick_expression_answers_as_the_javascript_one() {
         "./src/*",
         "{a,b}/**/*.d.ts",
         "src/*.test.*",
+        "**/*.{test,spec}.?(c|m)[jt]s?(x)",
+        "[a-c]*",
+        "src/[!a].ts",
+        "*.[cm]ts",
+        "[._]a",
+        "!**/.next",
+        "!**/*.ts",
+        "!a/*/b/**",
+        "**/{a,b}/**/*.ts",
     ];
+    let longest = format!("{}a.ts", "x/a".repeat(41));
+    let wider = format!("src/{}y.ts", "x/a".repeat(45));
+    let widest = format!("{}a/.c/b.test.ts", "node_modules/".repeat(18));
+    let edges = [63, 64, 127, 128, 191, 192, 255].map(|length| format!("{}/a.ts", "s".repeat(length - 5)));
     let paths = [
         "a",
         "b",
@@ -100,11 +113,20 @@ fn the_quick_expression_answers_as_the_javascript_one() {
         "/abs/q",
         "a/q.d.ts",
         "src/a.test.ts",
+        "x/a.spec.mjsx",
+        "a.mts",
+        "_a",
+        "[._]a",
         "dist/x",
         "x/dist/y/z",
         "..",
         "src/",
         "a//b",
+        "a/c/b/d.ts",
+        "x/.next/y",
+        longest.as_str(),
+        wider.as_str(),
+        widest.as_str(),
     ];
     let mut quick = 0;
     for dot in [false, true] {
@@ -115,7 +137,7 @@ fn the_quick_expression_answers_as_the_javascript_one() {
             };
             quick += 1;
             let slow = crate::typescript::js_regex::JsRegex::new(&source, "").expect("source");
-            for path in paths {
+            for path in paths.into_iter().chain(edges.iter().map(String::as_str)) {
                 let units: Vec<u16> = path.encode_utf16().collect();
                 assert_eq!(
                     expression.is_match(path),
@@ -131,7 +153,10 @@ fn the_quick_expression_answers_as_the_javascript_one() {
 #[test]
 fn an_expression_with_other_pieces_stays_with_the_javascript_matcher() {
     for source in [
-        "^(?:[a-z])$",
+        "^(?:[a-_])$",
+        "^[z-a]$",
+        "^[]$",
+        "^[[:alpha:]]$",
         "^(?<name>a)$",
         "^(?<!a)b$",
         "^\\w$",
@@ -145,9 +170,60 @@ fn an_expression_with_other_pieces_stays_with_the_javascript_matcher() {
         assert!(Quick::new(source).is_none(), "{source}");
     }
     let any = Quick::new("^(?:.*)$").expect("an expression");
-    let long = "a".repeat(200);
+    let long = "a".repeat(300);
     for path in ["a\u{e9}", "a\rb", long.as_str()] {
         assert_eq!(any.is_match(path), None, "{path}");
     }
     assert!(matches("*", &long, false) && matches("*", "a\u{e9}", false));
+}
+
+#[test]
+fn globs_indexed_by_folder_answer_as_one_by_one() {
+    let globs = [
+        "core/**/*.d.ts",
+        "core/**",
+        "core",
+        "**/fixtures/**",
+        "coverage/**",
+        ".stryker-tmp/**",
+        ".nitpicker-*",
+        "evals/cases/*/fixture/**",
+        "a/{b,c}/*.ts",
+        "{d,e}/*.ts",
+        "f/g|h/i",
+        "j.k/*",
+        "src/?(x)/y",
+        ".a./****",
+        "a.b/***",
+    ];
+    let paths = [
+        "core",
+        "core/a.d.ts",
+        "core/a/b.ts",
+        "cores/a.d.ts",
+        "x/fixtures/a",
+        "coverage",
+        ".stryker-tmp/a",
+        ".nitpicker-x",
+        "evals/cases/one/fixture/a",
+        "a/b/x.ts",
+        "a/d/x.ts",
+        "d/x.ts",
+        "h/i",
+        "f/g",
+        "j.k/l",
+        "jxk/l",
+        "src/y",
+        "src/x/y",
+        ".ax/f.ts",
+        "axb/c",
+    ];
+    let opts = Options::new(true, true);
+    let matchers: Vec<Matcher> = globs.iter().map(|glob| Matcher::new(glob, opts).unwrap()).collect();
+    let indexed: Globs = matchers.iter().cloned().collect();
+    assert_eq!(indexed.len(), globs.len());
+    for path in paths {
+        let one_by_one = matchers.iter().any(|matcher| matcher.is_match(path) == Some(true));
+        assert_eq!(indexed.any(path), Some(one_by_one), "{path}");
+    }
 }

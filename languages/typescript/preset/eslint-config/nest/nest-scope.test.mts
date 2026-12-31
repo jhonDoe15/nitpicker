@@ -6,14 +6,15 @@ import { ESLint } from 'eslint';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { frameworkConventions } from '../scope-support.mts';
-import { nestClassMessage } from './nest-forms.mts';
 import { isNestProject, nestEntryPoints } from './nest-project.mts';
 import { fieldOf, listOf, objectOf, textOf } from '../../../../../shared/values/readers.mts';
 import { linterConfigs } from '../typed/config-types.mts';
-import { nestScopeConfigFor } from './nest-scope.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
 import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 
+const NEST_CLASSES =
+  'Classes are only for `Error` subclasses and, with NestJS, `*Exception` subclasses';
 const roots: string[] = [];
 
 afterAll(() => {
@@ -82,9 +83,9 @@ describe('NestJS scope', () => {
     expect(isNestProject(projectWith(manifest))).toBe(expected);
   });
 
-  it('allows an empty decorated module class and still reports an undecorated one', () => {
+  it('allows an empty decorated module class and still reports an undecorated one', async () => {
     const code = '@Module({})\nexport class CatsModule {}\nexport class Empty {}\n';
-    const nestConfig = [strictEmptyClass, ...nestScopeConfigFor(['**/*.ts'])];
+    const nestConfig = [strictEmptyClass, ...(await policyPart(['nest'], { manifest: NEST }))];
 
     expect(extraneousClassLines([strictEmptyClass], code)).toEqual([2, 3]);
     expect(extraneousClassLines(nestConfig, code)).toEqual([3]);
@@ -142,16 +143,17 @@ describe('NestJS scope', () => {
 describe('the preset config with NestJS', () => {
   const ADAPTER = 'src/main/features/cats/adapters/cats.ts';
 
-  function classMessages(rules: unknown) {
+  function nestClassMessages(rules: unknown) {
     return listOf(fieldOf(rules, 'no-restricted-syntax'))
       .slice(1)
-      .map((entry) => textOf(fieldOf(entry, 'message')));
+      .map((entry) => textOf(fieldOf(entry, 'message')))
+      .filter((message) => message.startsWith(NEST_CLASSES));
   }
 
   it('turns on the NestJS forms and the empty decorated class', async () => {
     const rules = await presetRulesFor(NEST, ADAPTER);
 
-    expect(classMessages(rules)).toContain(nestClassMessage);
+    expect(nestClassMessages(rules)).toHaveLength(1);
     expect(fieldOf(rules, '@typescript-eslint/no-extraneous-class')).toEqual([
       2,
       { allowWithDecorator: true },
@@ -161,7 +163,7 @@ describe('the preset config with NestJS', () => {
   it('keeps them off without NestJS', async () => {
     const rules = await presetRulesFor({ dependencies: { express: '^5.0.0' } }, ADAPTER);
 
-    expect(classMessages(rules)).not.toContain(nestClassMessage);
+    expect(nestClassMessages(rules)).toEqual([]);
     expect(fieldOf(rules, '@typescript-eslint/no-extraneous-class')).toEqual([2]);
   });
 });

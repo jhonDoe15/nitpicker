@@ -5,7 +5,6 @@ import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
 import { checkedFindings, configNotLoaded } from '../prettier/formatting-findings.mts';
 import { writeFileTree } from '../test-support/file-tree.mts';
 import { realDirectoryMaker } from '../test-support/temporary-roots.mts';
-import type { StaticCheckOptions } from './arguments.mts';
 import { runPrettier } from './prettier.mts';
 import type { NodeToolResult } from './shared.mts';
 
@@ -15,7 +14,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function options(files: Readonly<Record<string, string>>): StaticCheckOptions {
+function options(files: Readonly<Record<string, string>>): Parameters<typeof runPrettier>[0] {
   const root = temporaryDirectory('nitpicker-prettier-check-');
   writeFileTree(root, { 'prettier.json': '{}', ignore: '', ...files });
   return {
@@ -30,6 +29,7 @@ function options(files: Readonly<Record<string, string>>): StaticCheckOptions {
     includeOnly: undefined,
     exclude: undefined,
     patterns: ['src/**/*.ts'],
+    environment: process.env,
   };
 }
 
@@ -86,8 +86,23 @@ describe('a Prettier check that runs one file at a time', () => {
     usePolicy({ exclude: ['**/*.generated.ts'] });
 
     await expect(
-      runPrettier(options({ 'src/a.ts': 'export const a = 1;\n' }), answering(result)),
+      runPrettier(options({ 'src/a.ts': 'export const a  = 1\n' }), answering(result)),
     ).rejects.toThrow(message);
+  });
+});
+
+describe('a Prettier check under followed conventions', () => {
+  it('reports what Prettier would change under them, settled files or not', async () => {
+    usePolicy({ conventions: { 'prettier.quotes': 'double' } });
+
+    const findings = await runPrettier(
+      options({
+        'src/double.ts': 'export const a = "a";\n',
+        'src/single.ts': "export const a = 'a';\n",
+      }),
+    );
+
+    expect(findings.map((finding) => finding.path)).toEqual(['src/single.ts']);
   });
 });
 

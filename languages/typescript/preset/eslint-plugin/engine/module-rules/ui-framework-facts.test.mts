@@ -1,19 +1,9 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { useGitFixtures } from '../../../../../../core/diff/git/test-support/git-repository.mts';
+import { temporaryProjectMaker } from '../../../../../../core/test-support/temporary-roots.mts';
 import { uiFrameworkFacts } from './ui-framework-facts.mts';
 
-const { temporaryRoot } = useGitFixtures();
-
-function projectWith(files: Readonly<Record<string, string>>): string {
-  const root = temporaryRoot('nitpicker-ui-framework-facts-');
-  for (const [file, text] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    writeFileSync(path.join(root, file), text);
-  }
-  return root;
-}
+const projectWith = temporaryProjectMaker('nitpicker-ui-framework-facts-');
 
 describe('facts of no-ui-framework-in-domain', () => {
   it('gives the framework each module source reaches through shared modules', () => {

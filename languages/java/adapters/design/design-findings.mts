@@ -3,14 +3,14 @@ import { registeredFactRules } from '../../../../shared/project-rules/fact-rules
 import { MODELLED_DESIGN_RULES } from '../../../../shared/project-rules/design/design-rules.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { type DesignModule, produceDesignFacts } from './producer/design-facts.mts';
-import { fieldsOf, messageOf } from '../../../../shared/values/readers.mts';
+import { fieldsOf, messageOf, textsOf } from '../../../../shared/values/readers.mts';
 import {
   type JavaEnvironment,
   type JavaFinding,
   type JavaPolicy,
-  type JavaSpawn,
   findingsOf,
 } from '../typed/java-values.mts';
+import type { EngineHooks } from '../../../../shared/engine/engine-run.mts';
 
 type Evaluate = (facts: unknown, options: Readonly<Record<string, unknown>>) => unknown;
 type DesignRequest = {
@@ -21,7 +21,7 @@ type DesignRequest = {
   readonly output?: string | undefined;
   readonly evaluate?: Evaluate;
   readonly environment?: JavaEnvironment | undefined;
-  readonly spawn?: JavaSpawn | undefined;
+  readonly engine?: EngineHooks | undefined;
 };
 
 export const DESIGN_FACTS_FAILURE_RULE = 'design-facts-failure';
@@ -36,6 +36,21 @@ function toolError(analyzerName: string, error: unknown): JavaFinding {
     message: `The design rules could not read the Java sources: ${messageOf(error)}`,
     classification: 'tool-error',
   };
+}
+
+const MAX_NAMED_FILES = 5;
+const NEEDS_EVERY_FILE: ReadonlySet<string> = new Set(['protocol-contract']);
+
+function unreadError(analyzerName: string, unread: readonly string[]): JavaFinding[] {
+  if (unread.length === 0) {
+    return [];
+  }
+  const more = unread.length - MAX_NAMED_FILES;
+  const rest = more > 0 ? ` and ${String(more)} more` : '';
+  const named = `${unread.slice(0, MAX_NAMED_FILES).join(', ')}${rest}`;
+  const skipped = [...NEEDS_EVERY_FILE].join(', ');
+  const message = `these files were left out: ${named}; ${skipped} was skipped, as it needs every file`;
+  return [toolError(analyzerName, new Error(message))];
 }
 
 export function designPolicy(
@@ -59,7 +74,7 @@ export function designFindings({
   output,
   evaluate = sharedFactFindings,
   environment,
-  spawn,
+  engine,
 }: DesignRequest): JavaFinding[] {
   if (analyzerName !== 'java') {
     return [];
@@ -70,9 +85,9 @@ export function designFindings({
       modules: listModules(),
       output,
       environment,
-      spawn,
+      engine,
     });
-    return findingsOf(
+    const found = findingsOf(
       evaluate(facts, {
         language: 'java',
         analyzerName,
@@ -80,6 +95,11 @@ export function designFindings({
         rules: MODELLED_DESIGN_RULES.filter((rule) => registeredFactRules('java').includes(rule)),
       }),
     );
+    const unread = textsOf(facts['unread']);
+    return [
+      ...found.filter((finding) => unread.length === 0 || !NEEDS_EVERY_FILE.has(finding.rule)),
+      ...unreadError(analyzerName, unread),
+    ];
   } catch (error) {
     return [toolError(analyzerName, error)];
   }

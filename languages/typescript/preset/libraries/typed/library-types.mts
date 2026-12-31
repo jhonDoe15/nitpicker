@@ -44,5 +44,3 @@ export type ValidationBehavior = {
   readonly example: string;
   readonly accepted: readonly ValidationLibrary[];
 };
-
-export type FileLibraryContext = { readonly filename?: string; readonly cwd?: string };

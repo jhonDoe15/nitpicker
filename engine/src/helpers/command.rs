@@ -1,6 +1,7 @@
-use super::{Index, Modules, Reach, Row, findings, groups, matches, rows, sources};
+use super::languages::{self, Listing};
+use super::{Index, Modules, Reach, Row, findings, groups, matches, rows, rows_of_copies};
 use crate::engine::report;
-use rayon::prelude::*;
+use crate::pass::{Kept, Opened, Step};
 use serde::Deserialize;
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -96,13 +97,14 @@ impl Asked {
     }
 }
 
-pub fn run(args: &[String]) {
-    let asked = Asked::read(args);
-    let modules: Modules =
-        read_json::<Option<Modules>>(asked.modules).unwrap_or_else(|| Modules::found(&asked.project, &asked.names));
-    let index: Index = sources(&asked.project, &asked.language, &asked.names, &modules);
-    let rows: Vec<Row> = index.sources.par_iter().flat_map(rows).collect();
-    let reach = Reach::new(&index, &modules);
+fn answer(asked: Asked, index: Index, modules: &Modules) {
+    let only_copies = asked.findings && !asked.spelled && asked.questions.is_none();
+    let rows: Vec<Row> = if only_copies {
+        rows_of_copies(&index.sources)
+    } else {
+        rows(&index.sources)
+    };
+    let reach = Reach::new(&index, modules);
     let groups = groups(&rows, &reach);
     let answers: Vec<serde_json::Value> = read_json::<Vec<Ask>>(asked.questions)
         .into_iter()
@@ -133,4 +135,43 @@ pub fn run(args: &[String]) {
         &asked.out,
         &format!("{}\n", serde_json::to_string(&output).expect("json")),
     );
+}
+
+struct Helpers {
+    asked: Asked,
+    listing: Listing,
+    read: Kept<languages::Read>,
+}
+
+impl Step for Helpers {
+    fn files(&self) -> Vec<PathBuf> {
+        let Asked { project, names, .. } = &self.asked;
+        names.iter().map(|name| project.join(name)).collect()
+    }
+
+    fn read(&self, at: usize, file: &Opened) {
+        let read = languages::read(&self.listing, &self.asked.names[at], file);
+        self.read.keep(at, read);
+    }
+
+    fn finish(self: Box<Self>) {
+        let Helpers { asked, listing, read } = *self;
+        let read = asked.names.iter().cloned().zip(read.into_files());
+        let index = languages::index(&asked.language, read);
+        answer(asked, index, &listing.modules);
+    }
+}
+
+pub fn step(args: &[String]) -> Box<dyn Step> {
+    let mut asked = Asked::read(args);
+    let modules: Modules = read_json::<Option<Modules>>(asked.modules.take())
+        .unwrap_or_else(|| Modules::found(&asked.project, &asked.names));
+    let listing = Listing {
+        project: asked.project.clone(),
+        language: asked.language.clone(),
+        files: asked.names.iter().cloned().collect(),
+        modules,
+    };
+    let read = Kept::of(asked.names.len());
+    Box::new(Helpers { asked, listing, read })
 }

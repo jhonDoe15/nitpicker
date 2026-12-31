@@ -12,6 +12,7 @@ use tree_sitter::Node;
 
 pub mod found;
 mod inferred;
+mod supertype;
 
 pub const BOTH: &[&str] = &[DEPRECATION, REMOVAL];
 
@@ -23,7 +24,7 @@ pub fn check(lint: &Lint) {
                 super::import(lint, node);
                 continue;
             }
-            "package_declaration" | "module_declaration" => continue,
+            "package_declaration" | "module_declaration" | "module_import_declaration" => continue,
             "type_identifier" => type_name(lint, node),
             "identifier" => identifier(lint, node),
             "field_access" => field_access(lint, node),
@@ -122,8 +123,12 @@ fn type_name(lint: &Lint, node: Node) {
     let line = if last { super::dot_line(node) } else { Lint::line(node) };
     match class {
         Some(class) if qualifier && lint.index.get(&class).is_none() => {}
-        // javac checks the component of a record twice: for its field and for its accessor.
-        Some(class) if super::raw::is_record_component(if last { holder } else { node }) => {
+        // javac checks twice: the component of a record, for its field and for its accessor, and the class of a
+        // generic supertype.
+        Some(class)
+            if super::raw::is_record_component(if last { holder } else { node })
+                || supertype::generic(if last { holder } else { node }) =>
+        {
             (0..2).for_each(|_| class_use(lint, line, node, &class));
         }
         Some(class) => class_use(lint, line, node, &class),

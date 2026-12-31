@@ -3,6 +3,7 @@ use crate::near::canonical::canonical_tree;
 use crate::near::keys::{Bound, KeyMode, digest, key_of};
 use crate::near::tree::{Node, Tree, contains, from_unit, make, none, pre_order};
 use crate::near::units::{TreeNode, Unit};
+use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
@@ -87,7 +88,9 @@ fn resolved(node: &TreeNode, source: &Source, scope: Option<&str>) -> TreeNode {
     let mut out = node.clone();
     let written = node.text.as_ref().or(node.value.as_ref());
     let found = match node.kind {
-        "name" if node.binding == Some("free") => written.and_then(|name| names::path(source, scope, name)),
+        "name" if node.binding == Some("free") => {
+            written.and_then(|name| names::path(source, scope, name).or_else(|| source.imported.get(name).cloned()))
+        }
         "member" => node.value.as_deref().and_then(|name| names::member(source, name)),
         _ => None,
     };
@@ -134,83 +137,120 @@ pub fn canonical(source: &Source, unit: &Unit) -> Tree {
     canonical_tree(from_unit(&resolved(&unit.tree, source, scope.as_deref()))).tree
 }
 
-fn row(source: &Source, text: &[&str], unit: &Unit, declared: &Declared) -> Option<Row> {
-    let tree = canonical(source, unit);
-    let [_, parameters, _] = unit.tree.children.as_slice() else {
-        return None;
-    };
-    let names: Vec<String> = parameters.children.iter().map(parameter_name).collect();
-    let mut bound = HashSet::new();
-    bound_names(&unit.tree, &mut bound);
-    let (start, end) = (unit.start?, unit.end?);
-    let lines = text.iter().skip(start as usize - 1).take((end - start) as usize + 1);
-    let written = lines.copied().collect::<Vec<_>>().join("\n");
-    let fallback = names::fallback(source, &unit.name);
-    let body = tokens::body(
-        &tokens::Scope {
-            source,
-            fallback,
-            bound: &bound,
-            parameters: &names,
-        },
-        &written,
-    );
-    let types: Vec<Option<String>> = parameters
-        .children
-        .iter()
-        .map(|parameter| parameter.children.first().and_then(text_of))
-        .collect();
-    let mut nodes = Vec::new();
-    pre_order(&tree, &mut nodes);
-    let operations = nodes.iter().filter(|node| OPERATIONS.contains(&&*node.kind)).count();
-    let block = tree.children.get(2)?;
-    let compared = make("function", vec![none(), tree.children.get(1)?.clone(), block.clone()]);
-    let mut inner = Vec::new();
-    pre_order(block, &mut inner);
-    let modifiers = unit.tree.value.as_deref().unwrap_or("");
-    let scope = names::fallback(source, &unit.name);
-    let qualified = |written: &str| names::qualified(source, scope.as_deref(), written);
-    let resolved: Vec<Option<String>> = types.iter().map(|one| one.as_deref().map(qualified)).collect();
-    let signature = format!(
-        "{resolved:?}|{:?}|{modifiers}|{}",
-        body.origins,
-        qualified(&declared.extra)
-    );
-    let returns = unit
-        .tree
-        .children
-        .first()
-        .and_then(text_of)
-        .map(|written| qualified(&written));
-    let uses_this = inner.iter().any(|node| node.is("this"));
-    let mut traits = declared.traits.clone();
-    traits.instance |= uses_this;
-    Some(Row {
-        id: format!("{}#{}", source.file, declared.unit),
-        file: source.file.clone(),
-        name: declared.name.clone(),
-        line: declared.line,
-        end,
-        result: unit.tree.children.first().and_then(text_of),
-        key: digest(&format!("{}|{signature}", key_of(&compared, &KEYED))),
-        exact_key: digest(&format!("{}|{signature}", body.key)),
-        parameters: types,
-        origins: body.origins.into_iter().collect(),
-        operations,
-        reads: inner.iter().filter(|node| node.is("member")).count(),
-        distinct: inner.iter().any(|node| distinct(node)),
-        shape: shape(block),
-        visibility: declared.visibility,
-        exported_as: declared.exported_as.clone(),
-        owner: declared.owner.clone(),
-        traits,
-        tree: block.clone(),
-        names,
-        returns,
-    })
+/// What tells helpers apart before their trees are rewritten: the body as it is written, and the signature, which is
+/// part of both keys of a row.
+struct Sketch<'s> {
+    source: &'s Source,
+    unit: &'s Unit,
+    declared: &'s Declared,
+    body: tokens::Body,
+    signature: String,
+    names: Vec<String>,
+    types: Vec<Option<String>>,
+    end: u32,
 }
 
-pub fn rows(source: &Source) -> Vec<Row> {
+impl<'s> Sketch<'s> {
+    fn of(source: &'s Source, text: &[&str], unit: &'s Unit, declared: &'s Declared) -> Option<Sketch<'s>> {
+        let [_, parameters, _] = unit.tree.children.as_slice() else {
+            return None;
+        };
+        let names: Vec<String> = parameters.children.iter().map(parameter_name).collect();
+        let mut bound = HashSet::new();
+        bound_names(&unit.tree, &mut bound);
+        let (start, end) = (unit.start?, unit.end?);
+        let lines = text.iter().skip(start as usize - 1).take((end - start) as usize + 1);
+        let written = lines.copied().collect::<Vec<_>>().join("\n");
+        let fallback = names::fallback(source, &unit.name);
+        let body = tokens::body(
+            &tokens::Scope {
+                source,
+                fallback: fallback.clone(),
+                bound: &bound,
+                parameters: &names,
+            },
+            &written,
+        );
+        let types: Vec<Option<String>> = parameters
+            .children
+            .iter()
+            .map(|parameter| parameter.children.first().and_then(text_of))
+            .collect();
+        let qualified = |written: &str| names::qualified(source, fallback.as_deref(), written);
+        let resolved: Vec<Option<String>> = types.iter().map(|one| one.as_deref().map(qualified)).collect();
+        let modifiers = unit.tree.value.as_deref().unwrap_or("");
+        let signature = format!(
+            "{resolved:?}|{:?}|{modifiers}|{}",
+            body.origins,
+            qualified(&declared.extra)
+        );
+        Some(Sketch {
+            source,
+            unit,
+            declared,
+            body,
+            signature,
+            names,
+            types,
+            end,
+        })
+    }
+
+    fn id(&self) -> String {
+        format!("{}#{}", self.source.file, self.declared.unit)
+    }
+
+    fn row(self) -> Option<Row> {
+        let Sketch {
+            source, unit, declared, ..
+        } = self;
+        let id = self.id();
+        let tree = canonical(source, unit);
+        let mut nodes = Vec::new();
+        pre_order(&tree, &mut nodes);
+        let operations = nodes.iter().filter(|node| OPERATIONS.contains(&&*node.kind)).count();
+        let block = tree.children.get(2)?;
+        let compared = make("function", vec![none(), tree.children.get(1)?.clone(), block.clone()]);
+        let mut inner = Vec::new();
+        pre_order(block, &mut inner);
+        let scope = names::fallback(source, &unit.name);
+        let returns = unit
+            .tree
+            .children
+            .first()
+            .and_then(text_of)
+            .map(|written| names::qualified(source, scope.as_deref(), &written));
+        let uses_this = inner.iter().any(|node| node.is("this"));
+        let mut traits = declared.traits.clone();
+        traits.instance |= uses_this;
+        let signature = &self.signature;
+        Some(Row {
+            id,
+            file: source.file.clone(),
+            name: declared.name.clone(),
+            line: declared.line,
+            end: self.end,
+            result: unit.tree.children.first().and_then(text_of),
+            key: digest(&format!("{}|{signature}", key_of(&compared, &KEYED))),
+            exact_key: digest(&format!("{}|{signature}", self.body.key)),
+            parameters: self.types,
+            origins: self.body.origins.into_iter().collect(),
+            operations,
+            reads: inner.iter().filter(|node| node.is("member")).count(),
+            distinct: inner.iter().any(|node| distinct(node)),
+            shape: shape(block),
+            visibility: declared.visibility,
+            exported_as: declared.exported_as.clone(),
+            owner: declared.owner.clone(),
+            traits,
+            tree: block.clone(),
+            names: self.names,
+            returns,
+        })
+    }
+}
+
+fn sketches(source: &Source) -> Vec<Sketch<'_>> {
     let mut starting: HashMap<u32, usize> = HashMap::new();
     source
         .units
@@ -222,6 +262,35 @@ pub fn rows(source: &Source) -> Vec<Row> {
         .iter()
         .filter(|(_, declared)| starting[&declared.line] == 1);
     alone
-        .filter_map(|(unit, declared)| row(source, &text, unit, declared))
+        .filter_map(|(unit, declared)| Sketch::of(source, &text, unit, declared))
         .collect()
+}
+
+pub fn rows(sources: &[Source]) -> Vec<Row> {
+    sources
+        .par_iter()
+        .flat_map(|source| sketches(source).into_iter().filter_map(Sketch::row).collect::<Vec<_>>())
+        .collect()
+}
+
+/// The rows that groups of exact copies are made of. A group is a set of helpers with one key, and it is exact when
+/// their bodies are written alike too, so only a signature that two such helpers have needs its rows, with every
+/// other helper of that signature: one of them in the group makes it inexact.
+pub fn rows_of_copies(sources: &[Source]) -> Vec<Row> {
+    let all: Vec<Sketch> = sources.par_iter().flat_map(sketches).collect();
+    let mut written: HashMap<(&str, &str), usize> = HashMap::new();
+    for one in &all {
+        *written.entry((&one.body.key, &one.signature)).or_default() += 1;
+    }
+    let twins = written.into_iter().filter(|(_, count)| *count > 1);
+    let signatures: HashSet<&str> = twins.map(|((_, signature), _)| signature).collect();
+    let compared = |one: &&Sketch| signatures.contains(one.signature.as_str());
+    let ids: HashSet<String> = all.iter().filter(compared).map(Sketch::id).collect();
+    let kept: Vec<bool> = all.iter().map(|one| ids.contains(&one.id())).collect();
+    let chosen: Vec<Sketch> = all
+        .into_iter()
+        .zip(kept)
+        .filter_map(|(one, is_kept)| is_kept.then_some(one))
+        .collect();
+    chosen.into_par_iter().filter_map(Sketch::row).collect()
 }

@@ -1,14 +1,21 @@
 //! The typed rules of one call on several compilers at once. A compiler answers one question at a time, so on a large
-//! project one session leaves every other core idle. Each session loads the whole project and lints the next run of
-//! neighbouring files until none is left; a file's findings do not depend on the session that linted it.
-use super::types::Types;
+//! project one session leaves every other core idle. With the linked compiler the first session loads the project and the
+//! others ask the same program with checkers of their own. Each lints the next run of neighbouring files until none is left, those it has
+//! type checked before any others; a file's findings do not depend on the session that linted it.
+mod program;
+
+use super::effects::store::Common;
+use super::type_check::{Checked, Share, TypeCheck};
+use super::types::{Types, compiler_path};
 use crate::engine::guard;
-use crate::typescript::rules::{Listed, Reported, Selection, lint_typed, without_types};
+use crate::typescript::rules::{Listed, Reported, Selection, lint_typed};
+use program::Program;
 use std::cell::RefCell;
 use std::num::NonZeroUsize;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::Path;
-use std::sync::PoisonError;
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// How many neighbouring files a session takes at once: enough to reuse what it learned about their folder, few
 /// enough that no session is left with much more work than the others.
@@ -17,16 +24,55 @@ const FILES_AT_ONCE: usize = 32;
 /// Why the files of a project without types go back to the plugin rules.
 pub const NOT_OPENED: &str = "the TypeScript 7 compiler did not open the project";
 
-/// The files no session has taken yet, in their order.
-struct Waiting<'f, 'l>(Mutex<std::slice::Chunks<'f, &'l Listed>>);
+/// The files to lint, in their order, and which of them a session has taken.
+struct Waiting<'f, 'l> {
+    files: &'f [&'l Listed],
+    taken: Vec<AtomicBool>,
+    /// Where the next run of files starts for a session that has none of its own left.
+    next: AtomicUsize,
+}
+
+/// Files, and the rules to lint them with.
+pub type Work<'w> = (&'w [&'w Listed], &'w Selection);
 
 impl<'f, 'l> Waiting<'f, 'l> {
     fn of(files: &'f [&'l Listed]) -> Waiting<'f, 'l> {
-        Waiting(Mutex::new(files.chunks(FILES_AT_ONCE)))
+        Waiting {
+            files,
+            taken: files.iter().map(|_| AtomicBool::new(false)).collect(),
+            next: AtomicUsize::new(0),
+        }
     }
 
-    fn next(&self) -> Option<&'f [&'l Listed]> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).next()
+    /// The places of the files a session has checked. Its checker knows nearly all of their types, and any other one
+    /// would have to find them again.
+    fn own(&self, checked: &Checked) -> std::vec::IntoIter<usize> {
+        let is_own = |place: &usize| !checked.is_empty() && checked.contains(&compiler_path(&self.files[*place].path));
+        (0..self.files.len()).filter(is_own).collect::<Vec<_>>().into_iter()
+    }
+
+    fn taken(&self, places: impl Iterator<Item = usize>) -> Vec<&'l Listed> {
+        let is_free = |place: &usize| !self.taken[*place].swap(true, Ordering::Relaxed);
+        let free = places.filter(is_free).take(FILES_AT_ONCE);
+        free.map(|place| self.files[place]).collect()
+    }
+
+    /// The next files for a session: those of its `own` that are left, and then what the others have not come to.
+    fn next(&self, own: &mut std::vec::IntoIter<usize>) -> Option<Vec<&'l Listed>> {
+        let mine = self.taken(own.by_ref());
+        if !mine.is_empty() {
+            return Some(mine);
+        }
+        loop {
+            let start = self.next.fetch_add(FILES_AT_ONCE, Ordering::Relaxed);
+            if start >= self.files.len() {
+                return None;
+            }
+            let left = self.taken(start..self.files.len().min(start + FILES_AT_ONCE));
+            if !left.is_empty() {
+                return Some(left);
+            }
+        }
     }
 }
 
@@ -49,10 +95,10 @@ fn findings_until_failure(
     let mut failed: Option<String> = None;
     for file in files {
         if let Some(reason) = &failed {
-            findings.extend(without_types(&[file], &selection.names, reason));
+            findings.extend(selection.without_types(&[file], reason));
             continue;
         }
-        let typed = || lint_typed(file, &selection.names, &selection.typed, types);
+        let typed = || lint_typed(file, selection, types);
         let linted = guard::file("typescript-lint types", &file.display, typed);
         let answered = types
             .try_borrow_mut()
@@ -66,7 +112,7 @@ fn findings_until_failure(
         }) {
             Ok(found) => findings.extend(found),
             Err(reason) => {
-                findings.extend(without_types(&[file], &selection.names, &reason));
+                findings.extend(selection.without_types(&[file], &reason));
                 failed = Some(format!("the compiler session was left unusable on {}", file.display));
             }
         }
@@ -85,11 +131,17 @@ fn trace_round_trips(types: &RefCell<Types>) {
 
 /// Lints runs of files on one session until none waits, or until a file leaves the session unusable, which it notes in
 /// `failure`.
-fn worked(waiting: &Waiting, selection: &Selection, types: Types, failure: &OnceLock<String>) -> Vec<Reported> {
+fn worked(
+    waiting: &Waiting,
+    selection: &Selection,
+    (types, checked): (Types, Checked),
+    failure: &OnceLock<String>,
+) -> Vec<Reported> {
     let types = RefCell::new(types);
+    let mut own = waiting.own(&checked);
     let mut findings = Vec::new();
-    while let Some(files) = waiting.next() {
-        let (found, failed) = findings_until_failure(files, selection, &types);
+    while let Some(files) = waiting.next(&mut own) {
+        let (found, failed) = findings_until_failure(&files, selection, &types);
         findings.extend(found);
         if let Some(reason) = failed {
             let _ = failure.set(reason);
@@ -108,45 +160,141 @@ pub fn count(given: &str) -> Result<usize, &'static str> {
         .map_err(|_| "--typed-sessions needs a number above zero")
 }
 
-/// The typed rules' findings from up to `sessions` compilers. A session that does not open, or that a file breaks,
-/// leaves its share to the others; files that no session is left for get a `!types` row that says why.
-pub fn findings(
-    files: &[&Listed],
-    selection: &Selection,
+/// A session that has checked its share of the files, when the call type checks the project too, and those files. A
+/// check that breaks off leaves the checker half way through a file, so the rules get a new one with its own program.
+fn opened(program: &Program, share: Option<Share>) -> Result<(Types, Checked), String> {
+    let mut types = program.session()?;
+    let Some(share) = share else {
+        return Ok((types, Checked::default()));
+    };
+    if let Some(checked) = share.check(&mut types) {
+        return Ok((types, checked));
+    }
+    drop(types);
+    program.load().map(|types| (types, Checked::default()))
+}
+
+/// Tells the sessions that wait on `known` what `work` found. When it panics they hear of no work, because nothing else
+/// would end their wait, and the panic goes on.
+fn announce<Work>(known: &OnceLock<Option<Work>>, work: impl FnOnce() -> Option<Work>) {
+    let found = catch_unwind(AssertUnwindSafe(work));
+    let (work, panic) = found.map_or_else(|payload| (None, Some(payload)), |work| (work, None));
+    let _ = known.set(work);
+    if let Some(payload) = panic {
+        resume_unwind(payload);
+    }
+}
+
+/// How many of the allowed sessions a number of files keeps busy.
+pub fn useful(sessions: usize, files: usize) -> usize {
+    sessions.clamp(1, files.div_ceil(FILES_AT_ONCE).max(1))
+}
+
+/// The typed rules' findings from `sessions` compilers. A session that does not open, or that a file breaks, leaves
+/// its share to the others; files that no session is left for get a `!types` row that says why. The sessions open the
+/// project, and check their shares of it, while `work` is still finding out what to lint.
+pub fn findings<'w>(
+    work: impl FnOnce() -> Option<Work<'w>> + Send,
     (compiler, project): (&Path, &str),
     sessions: usize,
+    type_check: Option<&TypeCheck>,
 ) -> Vec<Reported> {
-    let (waiting, failure) = (Waiting::of(files), OnceLock::new());
-    let session = || match Types::open(compiler, project) {
-        Ok(types) => worked(&waiting, selection, types, &failure),
+    let program = Program::of(compiler, project, sessions);
+    let known: OnceLock<Option<(Waiting, &Selection)>> = OnceLock::new();
+    let failure = OnceLock::new();
+    let common = Common::default();
+    let session = |share: Option<Share>| match opened(&program, share) {
+        Ok((types, checked)) => match known.wait() {
+            Some((waiting, selection)) => worked(waiting, selection, (types.sharing(&common), checked), &failure),
+            None => Vec::new(),
+        },
         Err(reason) => {
             eprintln!("types unavailable: {reason}");
             Vec::new()
         }
     };
-    let useful = sessions.clamp(1, files.len().div_ceil(FILES_AT_ONCE).max(1));
+    let (shares, shared) = type_check.map(|check| (check, check.shares(sessions))).map_or_else(
+        || (Vec::new(), None),
+        |(check, (shares, shared))| (shares, Some((check, shared))),
+    );
+    let mut shares = shares.into_iter();
+    let first = shares.next();
+    let (session, known) = (&session, &known);
     let mut findings = std::thread::scope(|scope| {
-        let others: Vec<_> = (1..useful)
+        let thread = || std::thread::Builder::new().stack_size(guard::STACK);
+        let listed = || {
+            announce(known, || {
+                work().map(|(files, selection)| (Waiting::of(files), selection))
+            })
+        };
+        let listing = thread().spawn_scoped(scope, listed);
+        listing.expect("a thread that reads what to lint");
+        let others: Vec<_> = (1..sessions)
             .filter_map(|_| {
-                std::thread::Builder::new()
-                    .stack_size(guard::STACK)
-                    .spawn_scoped(scope, session)
-                    .ok()
+                let share = shares.next();
+                thread().spawn_scoped(scope, move || session(share)).ok()
             })
             .collect();
-        let mut findings = session();
+        if let Some((check, shared)) = shared {
+            let _ = thread().spawn_scoped(scope, move || check.answer(shared));
+        }
+        let mut findings = session(first);
         for other in others {
-            findings.extend(
-                other
-                    .join()
-                    .unwrap_or_else(|payload| std::panic::resume_unwind(payload)),
-            );
+            findings.extend(other.join().unwrap_or_else(|payload| resume_unwind(payload)));
         }
         findings
     });
     let reason = failure.get().map_or(NOT_OPENED, String::as_str);
-    while let Some(left) = waiting.next() {
-        findings.extend(without_types(left, &selection.names, reason));
+    if let Some((waiting, selection)) = known.wait() {
+        while let Some(left) = waiting.next(&mut Vec::new().into_iter()) {
+            findings.extend(selection.without_types(&left, reason));
+        }
     }
     findings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn listed(count: usize) -> Vec<Listed> {
+        let file = |index: usize| Listed {
+            path: format!("/src/{index}.ts"),
+            display: index.to_string(),
+            settings: Vec::new(),
+        };
+        (0..count).map(file).collect()
+    }
+
+    fn numbers(files: Option<Vec<&Listed>>) -> Vec<usize> {
+        let numbers = files.into_iter().flatten().map(|file| file.display.parse());
+        numbers.collect::<Result<_, _>>().expect("numbers")
+    }
+
+    #[test]
+    fn a_session_lints_what_it_checked_before_it_helps_the_others() {
+        let files = listed(FILES_AT_ONCE * 2 + 6);
+        let files: Vec<&Listed> = files.iter().collect();
+        let waiting = Waiting::of(&files);
+        let checked = Checked::from_iter(["/src/3.ts", "/src/40.ts", "/src/elsewhere.ts"].map(compiler_path));
+        let mut own = waiting.own(&checked);
+        assert_eq!(numbers(waiting.next(&mut own)), [3, 40]);
+        let mut other = waiting.own(&Checked::default());
+        let first: Vec<usize> = (0..FILES_AT_ONCE).filter(|place| *place != 3).collect();
+        assert_eq!(numbers(waiting.next(&mut other)), first);
+        let second: Vec<usize> = (FILES_AT_ONCE..FILES_AT_ONCE * 2)
+            .filter(|place| *place != 40)
+            .collect();
+        assert_eq!(numbers(waiting.next(&mut own)), second);
+        assert_eq!(numbers(waiting.next(&mut own)).len(), 6);
+        assert!(waiting.next(&mut own).is_none() && waiting.next(&mut other).is_none());
+    }
+
+    #[test]
+    fn sessions_stop_waiting_when_finding_the_work_panics() {
+        let known: OnceLock<Option<u8>> = OnceLock::new();
+        let announced = catch_unwind(AssertUnwindSafe(|| announce(&known, || panic!("no work"))));
+        assert!(announced.is_err());
+        assert_eq!(known.get(), Some(&None));
+    }
 }

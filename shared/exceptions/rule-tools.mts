@@ -137,6 +137,8 @@ const RULE_TOOLS = new Map<string, string[]>([
   ...DEPENDENCY_RULES.map((rule): [string, string[]] => [rule, ['dependency-architecture']]),
 ]);
 
+export const RULES_WITH_TOOLS: readonly string[] = [...RULE_TOOLS.keys()];
+
 const PREFIXED_RULE_TOOLS = CODING_STANDARDS_RULE_PREFIXES.map((prefix): [string, string[]] => [
   prefix,
   [CODING_STANDARDS_TOOL],

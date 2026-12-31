@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { analyzeFixedSources } from '../test-support/analyze-fixed-sources.mts';
 import { useFixtureProjects } from '../test-support/fixture-project.mts';
 import type { FixedProject } from '../test-support/fixture-project.mts';
-import { analyzeEntryPoints } from '../typed/reuse-views.mts';
+import { graphFindings } from '../../../adapters/dependency-graph/engine-graph/graph-findings.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { projectGraph } from '../model/project-graph.mts';
 import {
   featureInternalsOnlyThroughIndexRecipe,
@@ -13,12 +14,11 @@ const projects = useFixtureProjects();
 const BYPASS = 'entry-points/public-alternative-bypass';
 const INTERNALS = 'dependency-architecture/feature-internals-only-through-index';
 
-function bypassesAfter(result: FixedProject): string[] {
-  return analyzeFixedSources(result, (project) =>
-    analyzeEntryPoints(projectGraph(project), 'src').publicAlternativeBypasses.map(
-      ({ source }) => source,
-    ),
+function bypassesAfter(result: FixedProject): unknown[] {
+  const found = analyzeFixedSources(result, (project) =>
+    graphFindings(projectGraph(project), { projectRoot: result.projectRoot }, 'entry-points'),
   );
+  return found.filter((finding) => fieldOf(finding, 'rule') === 'public-alternative-bypass');
 }
 
 describe('publicAlternativeBypassRecipe', () => {

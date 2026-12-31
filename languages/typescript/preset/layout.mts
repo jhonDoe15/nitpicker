@@ -11,8 +11,9 @@ import {
   existingRoots,
   DEPENDENCY_PATH_PATTERN,
 } from './layout/code-files/project-code-files.mts';
-export { existingRoots, DEPENDENCY_PATH_PATTERN } from './layout/code-files/project-code-files.mts';
+export { existingRoots } from './layout/code-files/project-code-files.mts';
 import { escapeRegExp, globMatcher } from '../../../shared/paths/glob.mts';
+import { memoized } from '../../../shared/values/caching/memoized.mts';
 import { excludePatternOf } from './layout/exclude/exclude-pattern.mts';
 import { FIXTURE_PATH, lintIgnoredGlobs } from './layout/tool-inputs/lint-ignores.mts';
 import type {
@@ -50,6 +51,8 @@ export { toPosix };
 const defaultSourceRoots = ['src'] as const;
 export { END_TO_END_ROOT } from './layout/end-to-end.mts';
 const defaultTestRoots = ['test', 'tests', '__tests__', END_TO_END_ROOT];
+/** The presets whose policy names the scopes that words in the project's sources tell. */
+export const SCOPED_PRESETS = [undefined, 'typescript', 'javascript'];
 export const codeExtensionNames = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'];
 export const codeExtensions = `{${codeExtensionNames.join(',')}}`;
 export const stylesheetExtensionNames = ['css', 'scss', 'sass', 'less', 'styl', 'pcss'];
@@ -81,8 +84,6 @@ export function mayBeGenerated(file: string): boolean {
   return GENERATED_CANDIDATE.test(toPosix(file)) && !DEPENDENCY_PATH.test(toPosix(file));
 }
 
-export { FIXTURE_PATH } from './layout/tool-inputs/lint-ignores.mts';
-
 export function prettierPatterns(layout: {
   readonly formatExtensions: readonly string[];
   readonly sourceRoots: readonly string[];
@@ -96,6 +97,12 @@ export function prettierPatterns(layout: {
   ];
 }
 
+function excludedPathTest(exclude: readonly string[]): (file: string) => boolean {
+  const matchers = exclude.map(globMatcher);
+  const isExcludedPath = memoized((file: string) => matchers.some((matcher) => matcher.test(file)));
+  return (file) => isExcludedPath(toPosix(file));
+}
+
 function createClassifiers({
   sourceRoots,
   testRoots,
@@ -104,20 +111,16 @@ function createClassifiers({
   generatedFiles,
   testFiles,
 }: ClassifierInput): LayoutClassifiers {
-  const excludeMatchers = exclude.map(globMatcher);
   const isRunnerTest = testFileMatcher(testFiles);
   const generated = new Set(generatedFiles);
   const testInput = testInputPattern(testRoots);
-  function isGeneratedPath(file: string): boolean {
+  const isGeneratedPath = memoized((file: string): boolean => {
     const normalized = toPosix(file);
     return DEPENDENCY_PATH.test(normalized) || generated.has(normalized);
-  }
-  function isExcluded(file: string): boolean {
-    const normalized = toPosix(file);
-    return excludeMatchers.some((matcher) => matcher.test(normalized));
-  }
-  const isTestFile = testFileClassifier(patterns, isRunnerTest);
-  function isSourceFile(file: string): boolean {
+  });
+  const isExcluded = excludedPathTest(exclude);
+  const isTestFile = memoized(testFileClassifier(patterns, isRunnerTest));
+  const isSourceFile = memoized((file: string): boolean => {
     const normalized = toPosix(file);
     return (
       patterns.sourcePattern.test(normalized) &&
@@ -126,7 +129,7 @@ function createClassifiers({
       !normalized.endsWith('.d.ts') &&
       !isExcluded(normalized)
     );
-  }
+  });
   return {
     isExcluded,
     isTestFile,

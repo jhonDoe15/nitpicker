@@ -1,12 +1,12 @@
 //! Runs the rules on one file, one after the other.
 use super::XPathRules;
 use super::compiled::Compiled;
+use super::reporting::{dropped_by, formatted, reported_at};
 use crate::engine::finding::Finding;
 use crate::java::pmd::coded::flow::Flow;
 use crate::java::pmd::coded::usages::Usages;
 use crate::java::pmd::coded::{self, Port, ctx::Ctx, suppressions};
 use crate::java::pmd::suppress::Suppressions;
-use crate::java::pmd::tree::Value;
 use crate::java::pmd::xpath::eval::{Focus, Machine, Seen};
 use crate::java::pmd::xpath::parse::Expr;
 use crate::java::pmd::xpath::value::{Env, Item};
@@ -53,6 +53,7 @@ pub fn run(rules: &XPathRules, machine: &Machine, out: &mut Vec<Finding>) -> Vec
         rules,
         machine,
         quiet: Suppressions::of(machine.file, &rules.marker),
+        imports_module: crate::java::grammar::modules::any_import(machine.file),
         usages: OnceCell::new(),
         flow: OnceCell::new(),
     };
@@ -96,12 +97,17 @@ struct FileRun<'r, 'a, 't> {
     rules: &'r XPathRules,
     machine: &'r Machine<'a, 't>,
     quiet: Suppressions,
+    imports_module: bool,
     usages: OnceCell<Usages>,
     flow: OnceCell<Flow>,
 }
 
 impl<'a, 't> FileRun<'_, 'a, 't> {
     fn rule(&self, at: usize, rule: &Compiled, out: &mut Vec<Finding>) -> Ran {
+        if self.imports_module {
+            self.hand_back(&rule.name, out);
+            return Ran::handed_back("the file imports a module");
+        }
         if let Some(reason) = &self.rules.prepared.held[at] {
             self.hand_back(&rule.name, out);
             return Ran::handed_back(reason);
@@ -129,12 +135,17 @@ impl<'a, 't> FileRun<'_, 'a, 't> {
         port(&ctx, &mut hits);
         let mut ran = Ran::default();
         for hit in hits {
-            if self.is_dropped(rule, hit.node, &mut ran.trouble) {
+            if self.is_dropped(rule, (hit.node, hit.place), &mut ran.trouble) {
                 continue;
             }
             let pattern = hit.message.as_deref().unwrap_or(&rule.message);
             let message = coded::expanded(&ctx, coded::formatted(pattern, &hit.args), hit.node);
-            out.push(self.finding(rule, hit.node, message));
+            let (line, column) = hit.place.unwrap_or_else(|| reported_at(self.machine, hit.node));
+            out.push(Finding {
+                line,
+                column,
+                ..self.finding(rule, hit.node, message)
+            });
             ran.findings += 1;
         }
         self.crash_row(&rule.name, ran.trouble.as_deref(), out);
@@ -199,7 +210,7 @@ impl<'a, 't> FileRun<'_, 'a, 't> {
         let mut reported = Vec::new();
         for item in result.items() {
             let Item::Node(id) = item else { continue };
-            if !self.is_dropped(rule, *id, &mut trouble) {
+            if !self.is_dropped(rule, (*id, None), &mut trouble) {
                 let image = self.machine.tree.image(*id);
                 out.push(self.finding(rule, *id, formatted(&rule.message, image.as_deref())));
                 reported.push(*id);
@@ -215,25 +226,25 @@ impl<'a, 't> FileRun<'_, 'a, 't> {
     }
 
     /// Whether a comment, an annotation or the `violationSuppressXPath` of the rule silences a finding on a node.
-    fn is_dropped(&self, rule: &Compiled, node: u32, trouble: &mut Option<String>) -> bool {
+    fn is_dropped(
+        &self,
+        rule: &Compiled,
+        (node, place): (u32, Option<(usize, usize)>),
+        trouble: &mut Option<String>,
+    ) -> bool {
         let machine = self.machine;
-        if !self.quiet.idle() && self.quiet.hides(machine, node, &rule.name) {
+        let line = || place.unwrap_or_else(|| reported_at(self.machine, node)).0;
+        if !self.quiet.idle() && self.quiet.hides(machine, (node, line()), &rule.name) {
             return true;
         }
         matches!(&rule.suppress, Some(Ok(suppress)) if dropped_by(machine, suppress, &Item::Node(node), trouble))
     }
 
-    fn place(&self, node: u32, key: &str) -> usize {
-        match self.machine.tree.attribute(self.machine.file, node, key) {
-            Some(Value::Whole(whole)) => whole as usize,
-            _ => 0,
-        }
-    }
-
     fn finding(&self, rule: &Compiled, node: u32, message: String) -> Finding {
+        let (line, column) = reported_at(self.machine, node);
         Finding {
-            line: self.place(node, "BeginLine"),
-            column: self.place(node, "BeginColumn"),
+            line,
+            column,
             ..Finding::of_file(&self.machine.file.path, rule.name.clone(), message)
         }
     }
@@ -251,47 +262,4 @@ impl<'a, 't> FileRun<'_, 'a, 't> {
             out.push(Finding::of_file(path, format!("!{rule}"), trouble.to_string()));
         }
     }
-}
-
-/// Whether `violationSuppressXPath` drops a finding on `item`. PMD drops the finding as well when the query fails
-/// (it records a processing error and keeps the rule's other findings), so a failure counts as a hit here:
-/// an error, or an item that is not a node (`string(...) = 'x'` is a boolean, which PMD refuses).
-fn dropped_by(machine: &Machine, suppress: &Expr, item: &Item, trouble: &mut Option<String>) -> bool {
-    let selected = machine.eval(suppress, &Focus::on(item), &mut Env::default());
-    let failure = machine.trouble.borrow_mut().take().or_else(|| {
-        selected
-            .items()
-            .iter()
-            .any(|selected| !matches!(selected, Item::Doc | Item::Node(_) | Item::Attr(..)))
-            .then(|| "XPath rule expression returned a non-node".to_string())
-    });
-    let dropped = failure.is_some() || !selected.items().is_empty();
-    if let Some(failure) = failure {
-        trouble.get_or_insert(format!("violationSuppressXPath: {failure}"));
-    }
-    dropped
-}
-
-/// A rule message as PMD prints it: `java.text.MessageFormat` reads it with the image of the node as its one
-/// argument, so `{0}` is the image, a lone `'` starts or ends literal text and `''` is one `'`.
-fn formatted(pattern: &str, image: Option<&str>) -> String {
-    let mut out = String::with_capacity(pattern.len());
-    let mut literal = false;
-    let mut rest = pattern;
-    while let Some(next) = rest.chars().next() {
-        if let Some(after) = rest.strip_prefix("''") {
-            out.push('\'');
-            rest = after;
-        } else if next == '\'' {
-            literal = !literal;
-            rest = &rest[1..];
-        } else if let Some(after) = rest.strip_prefix("{0}").filter(|_| !literal) {
-            out.push_str(image.unwrap_or("null"));
-            rest = after;
-        } else {
-            out.push(next);
-            rest = &rest[next.len_utf8()..];
-        }
-    }
-    out
 }

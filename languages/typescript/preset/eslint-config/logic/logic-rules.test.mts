@@ -10,10 +10,7 @@ import {
   lintProject,
 } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
 import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
-import { applyJavascriptDialect } from '../../../../javascript/preset/eslint-dialect.mts';
-import { resolveLayout } from '../../layout.mts';
-import { linterConfigs } from '../typed/config-types.mts';
-import { logicConfigFor } from './logic-rules.mts';
+import { policyPart } from '../../test-support/policy-part.mts';
 import { logicRuleHints } from './logic-rule-hints.mts';
 
 const logicRuleIds = Object.keys(logicRuleHints);
@@ -26,17 +23,18 @@ function moduleUrl(relative: string): string {
   return JSON.stringify(checkoutModuleUrl(new URL(relative, import.meta.url)).href);
 }
 
-function policy({ javascript }: { javascript: boolean }) {
-  return `import { logicConfigFor } from ${moduleUrl('./logic-rules.mjs')};
-import { resolveLayout } from ${moduleUrl('../../layout.mjs')};
-import { applyJavascriptDialect } from ${moduleUrl('../../../../javascript/preset/eslint-dialect.mjs')};
+const logicPolicy = async (root: string, javascript: boolean) =>
+  policyPart(['logic'], {
+    policy: { preset: javascript ? 'javascript' : 'typescript' },
+    parserOptions: { project: './tsconfig.json', tsconfigRootDir: root },
+  });
 
-const layout = resolveLayout({}, [], { javascript: ${String(javascript)} });
-const files = [...layout.sourceGlobs, ...layout.testGlobs];
+function policy({ javascript }: { javascript: boolean }) {
+  return `import { policyPart } from ${moduleUrl('../../test-support/policy-part.mjs')};
+
 const parserOptions = { project: './tsconfig.json', tsconfigRootDir: import.meta.dirname };
-export default applyJavascriptDialect(logicConfigFor(files, parserOptions), {
-  preset: ${javascript ? "'javascript'" : "'typescript'"},
-});
+const policy = { preset: ${javascript ? "'javascript'" : "'typescript'"} };
+export default await policyPart(['logic'], { policy, parserOptions });
 `;
 }
 
@@ -177,22 +175,11 @@ function findingsOf(root: string, results: unknown): Findings {
   return normalizeEslintResults({ value: results, projectRoot: root, analyzerName: 'eslint-lint' });
 }
 
-function logicConfig(root: string, { javascript = false } = {}) {
-  const layout = resolveLayout({}, [], javascript ? { javascript: true } : {});
-  const files = [...layout.sourceGlobs, ...layout.testGlobs];
-  const parserOptions = { project: './tsconfig.json', tsconfigRootDir: root };
-  return linterConfigs(
-    applyJavascriptDialect(logicConfigFor(files, parserOptions), {
-      preset: javascript ? 'javascript' : 'typescript',
-    }),
-  );
-}
-
-async function eslintFindings(root: string, preset = {}) {
+async function eslintFindings(root: string, { javascript = false } = {}) {
   const eslint = new ESLint({
     cwd: root,
     overrideConfigFile: true,
-    overrideConfig: logicConfig(root, preset),
+    overrideConfig: await logicPolicy(root, javascript),
   });
   const results = [];
   for (const file of globSync(PATTERNS, { cwd: root })) {

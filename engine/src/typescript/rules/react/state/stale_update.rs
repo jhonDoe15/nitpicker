@@ -137,7 +137,7 @@ fn stale_form(scopes: &Scopes, statement: Node, setter: Node) -> Option<&'static
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression")) {
+    for node in view.of_kind("CallExpression") {
         let Some(statement) = node.parent().filter(|parent| parent.is("ExpressionStatement")) else {
             continue;
         };

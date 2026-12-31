@@ -1,6 +1,5 @@
 import { mkdtemp, open, rm } from 'node:fs/promises';
 import path from 'node:path';
-import type { ESLint } from 'eslint';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import {
   trackTemporaryPath,
@@ -19,7 +18,6 @@ import {
 } from '../../../../../shared/engine/engine-rows.mts';
 import { runEngine } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
-import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import {
   conditionsHold,
   engineRuleName,
@@ -35,11 +33,9 @@ import {
 
 type Rules = Readonly<Record<string, unknown>>;
 type Planned = { readonly file: string; readonly rules: Rules };
-type ConfigSource = Pick<ESLint, 'isPathIgnored' | 'calculateConfigForFile'>;
-type EngineLint = {
-  readonly eslint: ConfigSource;
+export type EngineLint = {
+  readonly rulesByFile: () => Promise<ReadonlyMap<string, Rules>>;
   readonly root: string;
-  readonly files: readonly string[];
   readonly environment: Environment;
   readonly trace?: Trace | undefined;
 };
@@ -62,22 +58,6 @@ const SEVERITIES: Readonly<Record<string, number>> = { off: 0, warn: 1, error: 2
 function severityOf(setting: unknown): number {
   const level: unknown = Array.isArray(setting) ? setting[0] : setting;
   return typeof level === 'number' ? level : (SEVERITIES[String(level)] ?? 0);
-}
-
-function enabledRules(config: unknown): Rules {
-  return Object.fromEntries(
-    Object.entries(fieldsOf(fieldOf(config, 'rules'))).filter(
-      ([, setting]) => severityOf(setting) > 0,
-    ),
-  );
-}
-
-async function planned(eslint: ConfigSource, file: string): Promise<Planned> {
-  if (await eslint.isPathIgnored(file)) {
-    return { file, rules: {} };
-  }
-  const config: unknown = await eslint.calculateConfigForFile(file);
-  return { file, rules: enabledRules(config) };
 }
 
 function messageOf(finding: EngineFinding, setting: unknown): LintMessage {
@@ -183,20 +163,16 @@ async function runPlanned(
 }
 
 export async function lintWithEngine(request: EngineLint): Promise<EngineLinted> {
-  const files = [...new Set(request.files.map((file) => path.resolve(request.root, file)))];
-  const plans = await Promise.all(files.map((file) => planned(request.eslint, file)));
-  assertKnownOptions(
-    plans.flatMap(({ rules }) => Object.entries(rules)),
-    runsOnEngine,
-  );
-  const linted = plans.filter(({ rules }) => Object.keys(rules).length > 0);
-  if (linted.length === 0) {
-    return NOTHING_LINTED;
-  }
   const binary = findEngine(request.environment);
   if (binary === undefined) {
     noteMissingEngine(STANDARDS_STEP);
     return NOTHING_LINTED;
   }
-  return runPlanned(request, binary, linted);
+  const plans = Array.from(await request.rulesByFile(), ([file, rules]) => ({ file, rules }));
+  assertKnownOptions(
+    plans.flatMap(({ rules }) => Object.entries(rules)),
+    runsOnEngine,
+  );
+  const linted = plans.filter(({ rules }) => Object.keys(rules).length > 0);
+  return linted.length === 0 ? NOTHING_LINTED : runPlanned(request, binary, linted);
 }

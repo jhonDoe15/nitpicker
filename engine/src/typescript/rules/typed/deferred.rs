@@ -1,7 +1,7 @@
 //! Rules of the untyped pass that turn out to need a type. That pass runs every rule as if no type were known and
 //! notes which rules asked for one. Only those rules, on only those files, run again where the compiler answers, so
 //! a file whose findings no type can change costs no question.
-use crate::typescript::rules::{Listed, Reported, Rule, known};
+use crate::typescript::rules::{Listed, Reported, Rule, Setting, known};
 use std::collections::HashMap;
 
 /// The row that names the rules a file is to be linted with again.
@@ -39,7 +39,7 @@ pub fn split(findings: Vec<Reported>) -> (Vec<Reported>, HashMap<String, String>
 /// The file as the typed pass gets it.
 pub fn listed(file: &Listed, names: Option<&String>) -> Listed {
     let mut settings = file.settings.clone();
-    settings.extend(names.map(|names| format!("{SETTING}{names}")));
+    settings.extend(names.map(|names| format!("{SETTING}{names}").into()));
     Listed {
         path: file.path.clone(),
         display: file.display.clone(),
@@ -48,7 +48,7 @@ pub fn listed(file: &Listed, names: Option<&String>) -> Listed {
 }
 
 /// The deferred rules of a file, in the order of the rule table.
-pub fn rules(settings: &[String]) -> Vec<Rule> {
+pub fn rules(settings: &[Setting]) -> Vec<Rule> {
     let Some(names) = settings.iter().find_map(|setting| setting.strip_prefix(SETTING)) else {
         return Vec::new();
     };
@@ -72,10 +72,11 @@ mod tests {
         let file = Listed {
             path: "/p/a.ts".to_string(),
             display: "a.ts".to_string(),
-            settings: vec!["x=1".to_string()],
+            settings: vec!["x=1".into()],
         };
         let given = listed(&file, files.get("a.ts"));
-        assert_eq!(given.settings, ["x=1", "deferred-rules=no-raw-http-value"]);
+        let settings: Vec<&str> = given.settings.iter().map(AsRef::as_ref).collect();
+        assert_eq!(settings, ["x=1", "deferred-rules=no-raw-http-value"]);
         assert!(
             rules(&given.settings)
                 .iter()

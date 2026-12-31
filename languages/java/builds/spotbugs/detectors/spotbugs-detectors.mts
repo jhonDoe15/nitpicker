@@ -17,6 +17,7 @@ import {
   URL_PATTERNS,
 } from '../spotbugs-dumb-placed.mts';
 import { MUTABLE_STATIC_PATTERNS } from '../fields/spotbugs-fields-placed.mts';
+import { PRACTICE_DETECTORS } from '../practice/spotbugs-practice-placed.mts';
 import { RETURN_DETECTORS } from '../returns/spotbugs-returns-placed.mts';
 import { TAIL_DETECTORS } from '../tail/spotbugs-tail-placed.mts';
 import {
@@ -189,7 +190,28 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'SCALA_SQL_INJECTION_ANORM',
   ],
   SSRFDetector: ['SCALA_PLAY_SSRF', 'URLCONNECTION_SSRF_FD'],
+  ScriptInjectionDetector: [
+    'SCRIPT_ENGINE_INJECTION',
+    'SPEL_INJECTION',
+    'EL_INJECTION',
+    'SEAM_LOG_INJECTION',
+    'OGNL_INJECTION',
+  ],
+  FileDisclosureDetector: [
+    'STRUTS_FILE_DISCLOSURE',
+    'SPRING_FILE_DISCLOSURE',
+    'REQUESTDISPATCHER_FILE_DISCLOSURE',
+  ],
   LdapEntryPoisoningDetector: ['LDAP_ENTRY_POISONING'],
+  CrlfLogInjectionDetector: ['CRLF_INJECTION_LOGS'],
+  XPathInjectionDetector: ['XPATH_INJECTION'],
+  ExternalConfigurationControlDetector: ['EXTERNAL_CONFIG_CONTROL'],
+  SmtpHeaderInjectionDetector: ['SMTP_HEADER_INJECTION'],
+  HttpParameterPollutionDetector: ['HTTP_PARAMETER_POLLUTION'],
+  BeanInjectionDetector: ['BEAN_PROPERTY_INJECTION'],
+  FormatStringManipulationDetector: ['FORMAT_STRING_MANIPULATION'],
+  TrustBoundaryViolationAttributeDetector: ['TRUST_BOUNDARY_VIOLATION'],
+  TrustBoundaryViolationValueDetector: ['TRUST_BOUNDARY_VIOLATION'],
   ConstantPasswordDetector: [HARD_CODE_PASSWORD, 'HARD_CODE_KEY'],
   IntuitiveHardcodePasswordDetector: [HARD_CODE_PASSWORD],
   HardcodePasswordInMapDetector: [HARD_CODE_PASSWORD],
@@ -198,6 +220,15 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   RuntimeExceptionCapture: ['REC_CATCH_EXCEPTION'],
   EsapiEncryptorDetector: ['ESAPI_ENCRYPTOR'],
   InsecureSmtpSslDetector: ['INSECURE_SMTP_SSL'],
+  ImproperHandlingUnicodeDetector: ['IMPROPER_UNICODE'],
+  ErrorMessageExposureDetector: ['INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE'],
+  AnonymousLdapDetector: ['LDAP_ANONYMOUS'],
+  UnsafeJacksonDeserializationDetector: ['JACKSON_UNSAFE_DESERIALIZATION'],
+  PermissiveCORSDetector: ['PERMISSIVE_CORS'],
+  CorsRegistryCORSDetector: ['PERMISSIVE_CORS'],
+  XmlInjectionDetector: ['POTENTIAL_XML_INJECTION'],
+  TDesUsageDetector: ['TDES_USAGE'],
+  ...PRACTICE_DETECTORS,
   UnvalidatedRedirectDetector: ['UNVALIDATED_REDIRECT'],
   UrlRewritingDetector: ['URL_REWRITING'],
   FindPublicAttributes: [

@@ -1,14 +1,8 @@
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { resolveLayout } from '../../../layout.mts';
-import { linterConfigs } from '../../typed/config-types.mts';
 import { lintFixture } from '../../../failure-messages/test-support/harness.mts';
-import { testHonestyConfigFor } from '../index.mts';
+import { policyPart } from '../../../test-support/policy-part.mts';
 
-const config = linterConfigs([
-  { languageOptions: { parser: tseslint.parser } },
-  ...testHonestyConfigFor(resolveLayout()),
-]);
+const config = await policyPart(['test-honesty']);
 const PLAYWRIGHT_TEST = [
   "test('total', async ({ page }) => {",
   "  await page.waitForLoadState('networkidle');",

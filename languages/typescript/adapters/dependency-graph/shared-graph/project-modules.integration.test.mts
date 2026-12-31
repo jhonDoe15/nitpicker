@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { globSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,7 @@ import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
 import { type CruiseReport, loadDependencyGraph } from '../project-dependency-graph.mts';
-import { compactGraphText } from './compact-graph.mts';
+import { compactGraphText } from '../cruiser/compact-graph.mts';
 import { loadProjectModules, withoutExcludedModules } from './project-modules.mts';
 
 const RING = 400;
@@ -59,7 +59,6 @@ describe('the shared project graph', () => {
     expect(dependencies.every((dependency) => fieldOf(dependency, 'cycle') === undefined)).toBe(
       true,
     );
-    expect(dependencies.some((dependency) => fieldOf(dependency, 'circular') === true)).toBe(true);
     expect(JSON.stringify(report).length).toBeLessThan(RING * 1000);
   });
 
@@ -90,7 +89,7 @@ describe('the shared project graph', () => {
     const entryPoints = await loadProjectModules(request);
     const qualityAreas = await loadProjectModules({ ...request, liveProjectRoot: PACKAGE_ROOT });
 
-    expect(readdirSync(shared)).toHaveLength(1);
+    expect(globSync('*/graph.json', { cwd: shared })).toHaveLength(1);
     expect(sources(architecture).filter((source) => source.startsWith('dist/'))).toEqual([
       'dist/out.ts',
     ]);
