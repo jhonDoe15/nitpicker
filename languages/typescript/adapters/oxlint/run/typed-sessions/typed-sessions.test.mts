@@ -17,7 +17,7 @@ import {
   leasedSessions,
   OWN_PROGRAM,
   SHARED_FILES,
-  typescriptFileCount,
+  typescriptFiles,
   withTypedSessions,
 } from './typed-sessions.mts';
 
@@ -52,8 +52,16 @@ describe('the compilers the engine puts on the typed rules', () => {
     const memory = createWeightedSemaphore(100_000);
 
     expect(
-      (await leasedSessions({ fileCount, memory, atMost: 4, admitted: 0, sizes: OWN_PROGRAM }))
-        .count,
+      (
+        await leasedSessions({
+          fileCount,
+          sourceMegabytes: 0,
+          memory,
+          atMost: 4,
+          admitted: 0,
+          sizes: OWN_PROGRAM,
+        })
+      ).count,
     ).toBe(count);
   });
 
@@ -61,6 +69,7 @@ describe('the compilers the engine puts on the typed rules', () => {
     const memory = createWeightedSemaphore(2 * 1536);
     const first = await leasedSessions({
       fileCount: 90_000,
+      sourceMegabytes: 0,
       memory,
       atMost: 4,
       admitted: 0,
@@ -68,6 +77,7 @@ describe('the compilers the engine puts on the typed rules', () => {
     });
     const beside = await leasedSessions({
       fileCount: 90_000,
+      sourceMegabytes: 0,
       memory,
       atMost: 4,
       admitted: 0,
@@ -76,6 +86,7 @@ describe('the compilers the engine puts on the typed rules', () => {
     first.release();
     const after = await leasedSessions({
       fileCount: 90_000,
+      sourceMegabytes: 0,
       memory,
       atMost: 4,
       admitted: 0,
@@ -96,6 +107,7 @@ describe('the compilers the engine puts on the typed rules', () => {
       const full = createWeightedSemaphore(0);
       const sessions = await leasedSessions({
         fileCount,
+        sourceMegabytes: 0,
         memory: full,
         atMost: 4,
         admitted,
@@ -115,15 +127,43 @@ describe('the compilers the engine puts on the typed rules', () => {
     'are $count that share their files on $admitted MB held and $free MB free',
     async ({ admitted, free, count }) => {
       const memory = createWeightedSemaphore(free);
-      const asked = { fileCount: 9_000, memory, atMost: 4, admitted, sizes: SHARED_FILES };
+      const asked = {
+        fileCount: 9_000,
+        sourceMegabytes: 39,
+        memory,
+        atMost: 4,
+        admitted,
+        sizes: SHARED_FILES,
+      };
 
       expect((await leasedSessions(asked)).count).toBe(count);
     },
   );
 
+  it.each([
+    { free: 2_700, count: 1 },
+    { free: 2_900, count: 1 },
+    { free: 4_600, count: 4 },
+  ])(
+    'are $count when the first one needs more than is held and $free MB are free',
+    async ({ free, count }) => {
+      const memory = createWeightedSemaphore(free);
+      const asked = { fileCount: 12_000, sourceMegabytes: 208, memory, atMost: 4, admitted: 4_600 };
+
+      expect((await leasedSessions({ ...asked, sizes: SHARED_FILES })).count).toBe(count);
+    },
+  );
+
   it('add leased memory to what the step holds', async () => {
     const memory = createWeightedSemaphore(1536);
-    const asked = { fileCount: 9_000, memory, atMost: 4, admitted: 6_800, sizes: OWN_PROGRAM };
+    const asked = {
+      fileCount: 9_000,
+      sourceMegabytes: 0,
+      memory,
+      atMost: 4,
+      admitted: 6_800,
+      sizes: OWN_PROGRAM,
+    };
 
     expect((await leasedSessions(asked)).count).toBe(3);
   });
@@ -131,6 +171,7 @@ describe('the compilers the engine puts on the typed rules', () => {
   it('are one without a memory ledger', async () => {
     const sessions = await leasedSessions({
       fileCount: 90_000,
+      sourceMegabytes: 0,
       memory: undefined,
       atMost: 4,
       admitted: 0,
@@ -146,7 +187,7 @@ describe('the engine arguments for the typed rules', () => {
     const { environment } = await ledgerOf(1536);
     const lint = {
       environment: { ...environment, NITPICKER_MAX_PARALLEL: '2' },
-      fileCount: 90_000,
+      linted: () => ({ fileCount: 90_000, sourceMegabytes: 0 }),
     };
     await expect(
       withTypedSessions(lint, () => {
@@ -163,14 +204,13 @@ describe('the engine arguments for the typed rules', () => {
   it('count the memory the scheduler admitted the step with', async () => {
     const environment = { NITPICKER_TASK_MEMORY_MB: '12306', NITPICKER_MAX_PARALLEL: '3' };
 
-    expect(await withTypedSessions({ environment, fileCount: 9_000 }, (given) => given)).toEqual([
-      '--typed-sessions',
-      '3',
-    ]);
+    const lint = { environment, linted: () => ({ fileCount: 9_000, sourceMegabytes: 0 }) };
+
+    expect(await withTypedSessions(lint, (given) => given)).toEqual(['--typed-sessions', '3']);
   });
 
   it('name nothing for one compiler', async () => {
-    const lint = { environment: {}, fileCount: 90_000 };
+    const lint = { environment: {}, linted: () => ({ fileCount: 90_000, sourceMegabytes: 0 }) };
 
     expect(await withTypedSessions(lint, (compilers) => compilers)).toEqual([]);
   });
@@ -179,7 +219,7 @@ describe('the engine arguments for the typed rules', () => {
     const { environment } = await ledgerOf(100_000);
     const lint = {
       environment: { ...environment, NITPICKER_TYPED_SERVER: '/tmp/typed.sock' },
-      fileCount: 90_000,
+      linted: () => ({ fileCount: 90_000, sourceMegabytes: 0 }),
     };
 
     expect(await withTypedSessions(lint, (compilers) => compilers)).toEqual([
@@ -202,7 +242,7 @@ describe('the size of a project whose lint has not listed its files', () => {
       timeout: GIT_TIMEOUT_MS,
     });
     for (const file of ['src/a.ts', 'src/b.tsx', 'src/c.js', 'src/fixtures/d.mts']) {
-      writeFileSync(path.join(root, file), '');
+      writeFileSync(path.join(root, file), ' '.repeat(512 * 1024));
     }
     writeFileSync(policy, JSON.stringify({ exclude: ['src/fixtures/**'] }));
   });
@@ -212,6 +252,9 @@ describe('the size of a project whose lint has not listed its files', () => {
   });
 
   it('leaves out what the policy excludes, which the memory estimate leaves out too', () => {
-    expect(typescriptFileCount(root, { [HEAD_POLICY_ENV]: policy })).toBe(2);
+    expect(typescriptFiles(root, { [HEAD_POLICY_ENV]: policy })).toEqual({
+      fileCount: 2,
+      sourceMegabytes: 1,
+    });
   });
 });
