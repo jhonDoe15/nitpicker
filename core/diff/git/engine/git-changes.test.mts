@@ -73,7 +73,7 @@ type Answer = {
 };
 
 function engineAnswer(request: object): Answer {
-  const requestFile = path.join(temporaryRoot(), 'request.json');
+  const requestFile = path.join(temporaryRoot('nitpicker-request-'), 'request.json');
   writeFileSync(requestFile, JSON.stringify(request));
   const output = execFileSync(engine ?? '', ['git-changes', '--request', requestFile], {
     encoding: 'utf8',
