@@ -312,6 +312,15 @@ impl<'a> Gate<'a> {
                         Some(self.local(statement, declarator, at))
                     })
             }
+            "switch_block" => children(at)
+                .into_iter()
+                .filter(|group| group.kind() == "switch_block_statement_group" && is_before(group))
+                .flat_map(children)
+                .filter(|part| part.kind() == "local_variable_declaration")
+                .find_map(|statement| {
+                    let declarator = declarators(statement).into_iter().find(is_named)?;
+                    Some(self.local(statement, declarator, at))
+                }),
             "method_declaration" | "constructor_declaration" => Some(self.variable(self.parameter(at, name)?, None)),
             "lambda_expression" => self.lambda_parameter(at, name),
             "enhanced_for_statement" => {

@@ -112,6 +112,7 @@ pub struct Values {
 pub struct Cache {
     units: std::cell::RefCell<HashMap<usize, Option<Rc<Values>>>>,
     pub open: std::cell::RefCell<std::collections::HashSet<usize>>,
+    annotated_bounds: std::cell::OnceCell<bool>,
 }
 
 /// The body whose flow Error Prone analyses for an expression (`DataFlow.findEnclosingMethodOrLambdaOrInitializer`):

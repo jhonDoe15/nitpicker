@@ -171,7 +171,10 @@ impl<'t> Flow<'_, 't> {
         } else {
             Nullness::Nullable
         };
-        let unsure = calls::generic_result(call) && !inference::empty(context, node);
+        let agreed = binary && calls::declared(call) == Some(assumed);
+        let unsure = calls::generic_result(call)
+            && !inference::empty(context, node)
+            && !(agreed && inference::empty_without_result_marks(context, node));
         Value {
             nullness: assumed,
             unsure,
@@ -440,7 +443,9 @@ pub fn analyse(context: &Context, unit: Node) -> Option<Values> {
     flow.run(begin);
     let mut closing = false;
     crate::engine::source::walk(body, |node| {
-        closing |= node.kind() == "try_with_resources_statement" && (handled(node) || caught_outside(node, body));
+        closing |= node.kind() == "try_with_resources_statement"
+            && (handled(node) || caught_outside(node, body))
+            && assigns(node);
     });
     if closing || undecided(context, body) {
         flow.lose("run:3");
@@ -520,6 +525,16 @@ fn undecided(context: &Context, body: Node) -> bool {
             });
             found = !defaulted && enhanced(context, node).is_none();
         }
+    });
+    found
+}
+
+/// Whether something is assigned inside: only then can what a handler gets from the implicit `close` calls differ from
+/// what the steps before them already brought it.
+fn assigns(node: Node) -> bool {
+    let mut found = false;
+    crate::engine::source::walk(node, |inner| {
+        found |= inner.kind() == "assignment_expression";
     });
     found
 }

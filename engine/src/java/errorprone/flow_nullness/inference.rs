@@ -38,7 +38,7 @@ fn bounds_known(context: &Context, class: &str) -> bool {
     jdk || !info.nullness_bounds && !defaulted(&format!("{}.package-info", info.package))
 }
 
-/// A source class whose file names a nullness annotation anywhere: its type parameters may carry one.
+/// A source class whose file has a nullness annotation among its type parameters, or `DefaultNotNull` anywhere.
 fn annotated_bounds(context: &Context, class: &str) -> bool {
     static SEEN: std::sync::Mutex<Option<std::collections::HashMap<String, bool>>> = std::sync::Mutex::new(None);
     let Some(path) = context.project.sources.get(class) else {
@@ -54,20 +54,53 @@ fn annotated_bounds(context: &Context, class: &str) -> bool {
     } else {
         std::fs::read_to_string(path).ok()
     };
-    let found = text.is_none_or(|text| annotated_text(&text));
+    let found = text.is_none_or(|text| annotated_parameters(&text));
     known.insert(path.clone(), found);
     found
+}
+
+/// Whether a type variable's declaration in the file may give its bound a nullness, or a supertype clause may give a
+/// type argument one.
+fn annotated_parameters(text: &str) -> bool {
+    annotated_text(text)
+        && crate::engine::runner::parse_text(text, &crate::java::Java)
+            .is_none_or(|tree| annotated_in(tree.root_node(), text))
+}
+
+fn annotated_in(root: Node, text: &str) -> bool {
+    let mut found = root.has_error() || text.contains("DefaultNotNull");
+    crate::engine::source::walk(root, |node| {
+        found |= matches!(
+            node.kind(),
+            "type_parameters" | "superclass" | "super_interfaces" | "extends_interfaces"
+        ) && annotated_text(&text[node.byte_range()]);
+    });
+    found
+}
+
+/// `annotated_parameters` of the file being checked, asked of its tree once.
+fn own_parameters(context: &Context) -> bool {
+    let text = &context.file.text;
+    *context
+        .nullness
+        .annotated_bounds
+        .get_or_init(|| annotated_text(text) && annotated_in(context.file.tree.root_node(), text))
 }
 
 fn callee_quiet(context: &Context, call: &Call) -> bool {
     let detail = &call.method.detail;
     declared(call).is_none()
-        && detail
-            .parameter_annotations
-            .iter()
-            .all(|names| from_names(names.iter().map(String::as_str)).is_none())
         && detail.nullable_types.is_empty()
         && !detail.nullness_marks
+        && parameters_quiet(context, call)
+}
+
+fn parameters_quiet(context: &Context, call: &Call) -> bool {
+    let detail = &call.method.detail;
+    detail
+        .parameter_annotations
+        .iter()
+        .all(|names| from_names(names.iter().map(String::as_str)).is_none())
         && bounds_known(context, &call.declaring)
 }
 
@@ -119,7 +152,7 @@ fn unmarked(context: &Context, expression: Node, depth: usize, nested: bool) -> 
                 let plain = matches!(kind, Some(Type::Class(..) | Type::Array(_) | Type::Primitive(_)));
                 plain
                     && local_unannotated(context, expression)
-                    && !(local_generic(context, expression) && annotated_text(&context.file.text))
+                    && !(local_generic(context, expression) && own_parameters(context))
             }
             None => false,
         },
@@ -219,26 +252,33 @@ fn local_unannotated(context: &Context, identifier: Node) -> bool {
 /// only holds a fact where a literal, `new`, `this` or `null` is passed or written, or where a nullness annotation is in
 /// reach. Otherwise the answer is empty and the assumed nullness stands, and only then does the engine answer.
 fn call_quiet(context: &Context, call: Node, depth: usize, wanted: Option<&[String]>) -> bool {
+    context
+        .resolver
+        .resolve_call(call)
+        .is_some_and(|resolved| callee_quiet(context, &resolved) && operands_quiet(context, call, depth, wanted))
+}
+
+/// Whether a call's arguments and receiver bring no fact into the graph.
+fn operands_quiet(context: &Context, call: Node, depth: usize, wanted: Option<&[String]>) -> bool {
     let Some(resolved) = context.resolver.resolve_call(call) else {
         return false;
     };
     let mut named = Vec::new();
     variables(&resolved.method.generic_returns, &mut named);
     let wanted = wanted.unwrap_or(&named);
-    callee_quiet(context, &resolved)
-        && super::places::arguments(call)
-            .into_iter()
-            .enumerate()
-            .all(
-                |(at, argument)| match formal(&resolved, at).map(|kind| tie(kind, wanted)) {
-                    Some(Tie::None) => true,
-                    Some(Tie::Nested) => quiet(context, argument, depth, true),
-                    _ => quiet(context, argument, depth, false),
-                },
-            )
+    super::places::arguments(call)
+        .into_iter()
+        .enumerate()
+        .all(
+            |(at, argument)| match formal(&resolved, at).map(|kind| tie(kind, wanted)) {
+                Some(Tie::None) => true,
+                Some(Tie::Nested) => quiet(context, argument, depth, true),
+                _ => quiet(context, argument, depth, false),
+            },
+        )
         && match call.child_by_field_name("object") {
             Some(object) => receiver_quiet(context, object, depth),
-            None => !annotated_text(&context.file.text),
+            None => !own_parameters(context),
         }
 }
 
@@ -294,7 +334,7 @@ fn receiver_quiet(context: &Context, receiver: Node, depth: usize) -> bool {
         return true;
     }
     match receiver.kind() {
-        "this" | "super" => !annotated_text(&context.file.text),
+        "this" | "super" => !own_parameters(context),
         "object_creation_expression" => !created_marked(context, receiver),
         _ => quiet(context, receiver, depth, true),
     }
@@ -432,7 +472,7 @@ fn type_variable(context: &Context, declaration: Node, declarator: Node) -> bool
     }
     match context.resolver.generic_declared_type(declaration, Some(declarator)) {
         Some(Type::Class(..) | Type::Array(_) | Type::Primitive(_)) => false,
-        Some(Type::Variable(_)) => annotated_text(&context.file.text),
+        Some(Type::Variable(_)) => own_parameters(context),
         _ => true,
     }
 }
@@ -451,6 +491,17 @@ fn annotated_text(text: &str) -> bool {
             || simple.contains("Nullness")
             || simple.starts_with("Proto")
     })
+}
+
+/// `empty` as a javac that reads no type annotation from the callee's class file sees it: without what the file says
+/// about the result.
+pub fn empty_without_result_marks(context: &Context, call: Node) -> bool {
+    context
+        .resolver
+        .resolve_call(call)
+        .is_some_and(|resolved| parameters_quiet(context, &resolved))
+        && operands_quiet(context, call, 0, None)
+        && context_quiet(context, call, 0)
 }
 
 /// Whether Error Prone's inference has nothing to say about this call's result, so the assumed nullness stands.
