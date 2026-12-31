@@ -1,0 +1,106 @@
+{
+  "f1e469f921bb": {
+    "verdict": "true",
+    "reason": "The free seats are read, reduced and written back, so two bookings at once oversell; the fix makes the database do the change."
+  },
+  "5306439f3c33": {
+    "verdict": "true",
+    "reason": "The free seats are read, reduced and written back, so two bookings at once oversell; the fix makes the database do the change."
+  },
+  "2c944e14a821": {
+    "verdict": "true",
+    "reason": "Two additions of one product read the same quantity and one is lost; the fix updates the item atomically."
+  },
+  "d724844e1f79": {
+    "verdict": "true",
+    "reason": "Two additions of one product read the same quantity and one is lost; the fix updates the item atomically."
+  },
+  "0c2a63370a99": {
+    "verdict": "true",
+    "reason": "A balance or a game counter is read and written back with no lock, so a parallel request is overwritten."
+  },
+  "02c72e5c3075": {
+    "verdict": "true",
+    "reason": "A balance or a game counter is read and written back with no lock, so a parallel request is overwritten."
+  },
+  "77acbf44d8e4": {
+    "verdict": "true",
+    "reason": "A balance or a game counter is read and written back with no lock, so a parallel request is overwritten."
+  },
+  "1e5e659435c5": {
+    "verdict": "true",
+    "reason": "Two payments of one invoice read the same paid amount and one is lost; the fix moves the amount in the database."
+  },
+  "f8ece98fa7c3": {
+    "verdict": "true",
+    "reason": "Two payments of one invoice read the same paid amount and one is lost; the fix moves the amount in the database."
+  },
+  "fe770cc14bb4": {
+    "verdict": "true",
+    "reason": "Two payments of one invoice read the same paid amount and one is lost; the fix moves the amount in the database."
+  },
+  "e5ac12ac59e1": {
+    "verdict": "true",
+    "reason": "The Supabase client has no locks or transactions, so two requests read one balance and one change is lost."
+  },
+  "987e6be6784c": {
+    "verdict": "true",
+    "reason": "The Supabase client has no locks or transactions, so two requests read one balance and one change is lost."
+  },
+  "69b81af19b29": {
+    "verdict": "true",
+    "reason": "The Supabase client has no locks or transactions, so two requests read one balance and one change is lost."
+  },
+  "a380424b92aa": {
+    "verdict": "true",
+    "reason": "The Supabase client has no locks or transactions, so two requests read one balance and one change is lost."
+  },
+  "1518b6b40c28": {
+    "verdict": "unrelated",
+    "reason": "It is about a name or a literal number, not about two requests at once."
+  },
+  "15d8abd68941": {
+    "verdict": "unrelated",
+    "reason": "It is about a name or a literal number, not about two requests at once."
+  },
+  "9fdb3e9115e8": {
+    "verdict": "unrelated",
+    "reason": "It is about a name or a literal number, not about two requests at once."
+  },
+  "4d39ca67ce1f": {
+    "verdict": "unrelated",
+    "reason": "It is about a name or a literal number, not about two requests at once."
+  },
+  "2b201be721aa": {
+    "verdict": "unrelated",
+    "reason": "It is about a name or a literal number, not about two requests at once."
+  },
+  "60c00e363ae1": {
+    "verdict": "unrelated",
+    "reason": "It is about a name or a literal number, not about two requests at once."
+  },
+  "a64cc48b23a0": {
+    "verdict": "true",
+    "reason": "Two purchases read the same balance before the transaction and one charge is lost."
+  },
+  "8b851fc956a7": {
+    "verdict": "true",
+    "reason": "Two deposits read the same balance and save writes the finished number, so one is lost."
+  },
+  "81657c18c9e3": {
+    "verdict": "true",
+    "reason": "The credits are changed on the loaded document and saved, so a parallel purchase overwrites them."
+  },
+  "9496df6a3f8d": {
+    "verdict": "true",
+    "reason": "The credits are changed on the loaded document and saved, so a parallel purchase overwrites them."
+  },
+  "036de38cf46e": {
+    "verdict": "true",
+    "reason": "The wallet is read in a default PostgreSQL transaction without a lock, so a parallel change is overwritten."
+  },
+  "dc25d260bafb": {
+    "verdict": "true",
+    "reason": "The wallet is read in a default PostgreSQL transaction without a lock, so a parallel change is overwritten."
+  }
+}

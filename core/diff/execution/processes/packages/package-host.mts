@@ -1,11 +1,15 @@
-import { EventEmitter } from 'node:events';
 import { truncateSync } from 'node:fs';
 import {
   RUN_ALONE_STATUS,
   RUN_HOSTS_VARIABLE,
   sendHostRequest,
 } from '../../../../../shared/processes/run-hosts/run-host-client.mts';
-import { type HostedInvocation, type RunningTask, startHostedTask } from '../host-pool.mts';
+import {
+  type HostedInvocation,
+  type RunningTask,
+  startHostedTask,
+  taskEvents,
+} from '../host-pool.mts';
 
 export const SHARE_CHECKS = 'NITPICKER_SHARE_PACKAGE_CHECKS';
 
@@ -50,8 +54,7 @@ export function startPackageTask(invocation: HostedInvocation, stdoutFile: strin
 }
 
 function sharedTask(address: string, line: string, fallback: () => RunningTask): RunningTask {
-  const events = new EventEmitter();
-  const stderr = new EventEmitter();
+  const { events, stderr } = taskEvents();
   let local: RunningTask | undefined;
   let stopped = false;
   const socket = sendHostRequest(address, line, (reply) => {

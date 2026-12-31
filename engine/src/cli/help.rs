@@ -192,6 +192,8 @@ nitpicker-engine payment-amount-from-request --out <file> --project <folder> --f
 nitpicker-engine request-without-route --out <file> --project <folder> --files <list>"),
     internal("skipped-month", "months added to a day that the next month does not have", "\
 nitpicker-engine skipped-month --out <file> --project <folder> --files <list>"),
+    internal("lost-update", "stored numbers that are read, changed and written back", "\
+nitpicker-engine lost-update --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("work-outlives-timeout", "work that goes on after its timeout and does harm", "\

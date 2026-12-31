@@ -162,7 +162,11 @@ describe('a quick snapshot on an unchanged tree', () => {
   ])('runs again after %s is installed', (installed) => {
     const { root } = fixtures.createGitRepository({ 'app/a.ts': '' });
 
-    expect(cachedAfter(root, () => writeFiles(root, { [installed]: '{}' }))).toBeUndefined();
+    const found = cachedAfter(root, () => {
+      writeFiles(root, { [installed]: '{}' });
+    });
+
+    expect(found).toBeUndefined();
   });
 
   it('keeps its findings when nothing was installed', () => {

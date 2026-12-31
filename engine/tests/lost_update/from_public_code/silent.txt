@@ -1,0 +1,31 @@
+=== a_mongoose_update_that_takes_its_session_after_the_call @mongoose
+export async function buy(id: string) {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+  const product = await Product.findById(id).session(session);
+  await Product.updateOne({ _id: id }, { $set: { stock: product.stock - 1 } }).session(session);
+  await session.commitTransaction();
+}
+=== mysql_of_a_prisma_schema_may_be_mariadb
+import { PrismaClient } from '@prisma/client';
+const prisma = new PrismaClient();
+export async function buy(id: string) {
+  await prisma.$transaction(async (tx) => {
+    const product = await tx.product.findUniqueOrThrow({ where: { id } });
+    await tx.product.update({ where: { id }, data: { stock: product.stock - 1 } });
+  });
+}
+--- prisma/schema.prisma
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+=== a_script_that_repairs_a_counter_runs_alone @prisma
+export {};
+--- fix-order-number.cjs
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
+async function repair() {
+  const counter = await prisma.counter.findFirstOrThrow();
+  await prisma.counter.update({ where: { id: counter.id }, data: { count: counter.count + 1 } });
+}

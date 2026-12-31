@@ -41,7 +41,7 @@ export function createGoContext({
   return {
     projectRoot,
     reportRoot,
-    quick: policy.quick === true,
+    quick: policy.quick ?? false,
     settings,
     spawn,
     environment,
@@ -107,7 +107,7 @@ function attempt(step: Step, context: GoContext): ToolFailure | undefined {
 export function runGoSteps(context: GoContext, part = 'go'): ToolFailure[] {
   const failures: ToolFailure[] = [];
   for (const step of STEPS[part] ?? []) {
-    if (context.quick === true && step === goTest) {
+    if (context.quick && step === goTest) {
       continue;
     }
     const failure = attempt(step, context);

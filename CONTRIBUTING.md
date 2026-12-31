@@ -252,24 +252,27 @@ requests start fewer CI runs, and every change still passes the same checks.
   new-rule, speed, memory, bug, feature, ci, design, docs or tracking). `status: on-hold` and
   `status: waiting` mark issues not to start, and `framework: spring` or `framework: react` narrows
   rule issues further. The label descriptions say what each value means.
-- **Scores.** Each open issue's `Score`, a number issue field, orders the work. An issue's own
-  score is impact x confidence / effective size, with impact high 1, medium 0.4, small 0.1,
-  negligible 0.025; confidence measured 1, estimated 0.7, guess 0.4; size XS 1, S 2, M 4, L 8,
-  XL 16. Effective size is size x (1 + log2(1 + open blockers)), so an issue that waits on others
-  sinks until they close. Each open issue then hands half of its value (impact x confidence / size
-  before that penalty, plus what it received) to its open blockers in this repository, split evenly
-  and settled over chains and cycles, so the only blocker of an issue gets half of it and each of
-  three blockers gets a sixth. Half is the share that puts a sole blocker level with the issue it
-  blocks, since one open blocker halves that issue's score. The `Score` is the own score plus the
-  shares received. Impact labels never carry what an issue unblocks; the share does.
-  `scripts/issues/score.mts` and `scripts/issues/share.mts` hold the weights and the share, and
-  `scripts/issues/score-cli.mts` sweeps every open issue: it prints the changes, and writes them
-  with `--apply`, to six decimals, highest first and at most 100 a run, so a large backlog fills
-  over many runs. The field's id is a constant in `scripts/issues/field/score-field.mts`; change it
-  if the field is ever recreated. The `issue-score` workflow runs the sweep when an impact, size or
-  confidence label changes, when an issue opens, closes or reopens, and every six hours, since a
-  blocked-by link change fires no workflow event. Like every issue workflow it runs the copy on the
-  default branch, `main`.
+- **Scores.** Each open issue's `Score`, a number issue field, orders the work. An issue's own score
+  is impact x confidence x code / effective size, with impact high 1, medium 0.4, small 0.1,
+  negligible 0.025; confidence measured 1, estimated 0.7, guess 0.4; size XS 1, S 2, M 4, L 8, XL 16.
+  The code factor is 4 for `code: much simpler`, 2 for `code: simpler`, 0.5 for
+  `code: more complex`, 0.25 for `code: much more complex` and 1 with no `code:` label; with
+  several, the lowest applies and the sweep reports the conflict. It rates how the code ends up, not
+  the work, which is the size. Effective size is size x (1 + log2(1 + open blockers)), so an issue
+  that waits on others sinks until they close. Each open issue then hands half of its value (impact
+  x confidence x code / size before that penalty, plus what it received) to its open blockers in
+  this repository, split evenly and settled over chains and cycles, so the only blocker of an issue
+  gets half of it and each of three blockers gets a sixth. Half is the share that puts a sole
+  blocker level with the issue it blocks, since one open blocker halves that issue's score. The
+  `Score` is the own score plus the shares received. Impact labels never carry what an issue
+  unblocks; the share does. `scripts/issues/score.mts` and `scripts/issues/share.mts` hold the
+  weights and the share, and `scripts/issues/score-cli.mts` sweeps every open issue: it prints the
+  changes, and writes them with `--apply`, to six decimals, highest first and at most 100 a run, so
+  a large backlog fills over many runs. The field's id is a constant in
+  `scripts/issues/field/score-field.mts`; change it if the field is ever recreated. The
+  `issue-score` workflow runs the sweep when an impact, size, confidence or code label changes, when
+  an issue opens, closes or reopens, and every six hours, since a blocked-by link change fires no
+  workflow event. Like every issue workflow it runs the copy on the default branch, `main`.
 - **Filtering by score.** The issue list takes `issue_field_values=score:>=0.14`, or a range such
   as `score:0.1..0.2`. Search takes `field.score:>=0.14` with `advanced_search=true`. Neither sorts
   by the score, so sort the listed values yourself.
@@ -323,14 +326,23 @@ before it is merged:
 
 ```sh
 npm ci
-(cd engine && CARGO_PROFILE_RELEASE_LTO=false cargo build --release)
+npm run build:engine
 git fetch origin main
 npm run check
 ```
 
+`npm run build:engine` reuses a matching engine binary across linked Git worktrees. It hashes the working-tree
+contents of the CI engine action's inputs, the compiler identity, Cargo configuration and build settings, then
+stores binaries and Cargo artifacts under `nitpicker-engine/` in the shared Git directory. Only a cache miss
+builds, cleaning just the engine package first to prevent Cargo from reusing another worktree’s outputs, with cross-crate LTO disabled and 16 codegen units, matching the CI engine action. Concurrent requests
+share one build. A successful build whose inputs still match is copied into `engine/target/release/`;
+the cache stays separate from later Cargo writes. Failed builds are retried on the next request.
+Test startup restores a matching cached binary only when no binary is installed and no explicit engine override is set.
+It never starts a cold build or installs a missing toolchain; unavailable cache tooling leaves a note. Run the command above
+when no matching binary is available. Delete `nitpicker-engine/` inside the shared Git directory to clear the cache.
+
 The tests and the self-gate need the engine binary in `engine/target/release/` (or `NITPICKER_ENGINE` set to its
-path), built with the Rust toolchain that `engine/rust-toolchain.toml` names (turning off link-time optimisation, as
-above, builds it several times faster than the release profile does): without it, the steps that run on the engine report
+path), built with the Rust toolchain that `engine/rust-toolchain.toml` names: without it, the steps that run on the engine report
 an engine notice instead of their findings, and the tests that expect those findings fail or skip. Many tests pass
 their own environment and look only in `engine/bin/<platform>-<arch>/` and `engine/target/release/`, so
 `NITPICKER_ENGINE` or a debug build alone is not enough for them. A test run warns before and after its results when it

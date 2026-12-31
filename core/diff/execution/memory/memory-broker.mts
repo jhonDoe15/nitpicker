@@ -219,7 +219,9 @@ export async function startMemoryBroker(capacityMegabytes: number): Promise<Memo
         resident: residentSemaphore(weighted, resident),
         idle: {
           tryAcquire: (weight, revoke) =>
-            acquireNow(ledger, { weight, kept: false }, () => queueMicrotask(revoke)),
+            acquireNow(ledger, { weight, kept: false }, () => {
+              queueMicrotask(revoke);
+            }),
         },
       }
     : broker;

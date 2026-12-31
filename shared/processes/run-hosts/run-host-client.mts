@@ -61,9 +61,13 @@ export function sendHostRequest(
   const socket = connect(address);
   const received: string[] = [];
   socket.setEncoding('utf8');
-  socket.on('connect', () => socket.write(`${line}\n`));
+  socket.on('connect', () => {
+    socket.write(`${line}\n`);
+  });
   socket.on('data', (chunk: string) => received.push(chunk));
-  socket.on('close', () => done(replyOf(received.join('').trim())));
+  socket.on('close', () => {
+    done(replyOf(received.join('').trim()));
+  });
   return socket;
 }
 

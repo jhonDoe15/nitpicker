@@ -19,6 +19,10 @@ const CLEAN_RETRY_DELAY_MS = 100;
 const REMOVAL_RETRIES = 10;
 const REMOVAL_RETRY_DELAY_MS = 100;
 const HEAD_DIRECTORY = 'head';
+const FORCE = '--force';
+const QUIET = '--quiet';
+const WORKTREE = 'worktree';
+const REV_PARSE = 'rev-parse';
 
 export type ReusableHeadRequest = {
   readonly commitSha: string;
@@ -37,7 +41,7 @@ function canonicalPath(folder: string): string {
 
 function commonGitDir(directory: string): string {
   return canonicalPath(
-    runGit(directory, ['rev-parse', '--path-format=absolute', '--git-common-dir']).trim(),
+    runGit(directory, [REV_PARSE, '--path-format=absolute', '--git-common-dir']).trim(),
   );
 }
 
@@ -46,7 +50,7 @@ function isValidWorktree(realRepo: string, worktreeRoot: string): boolean {
     if (!existsSync(path.join(worktreeRoot, '.git')) || isSparseWorktree(worktreeRoot)) {
       return false;
     }
-    const top = canonicalPath(runGit(worktreeRoot, ['rev-parse', '--show-toplevel']).trim());
+    const top = canonicalPath(runGit(worktreeRoot, [REV_PARSE, '--show-toplevel']).trim());
     return (
       top === canonicalPath(worktreeRoot) && commonGitDir(worktreeRoot) === commonGitDir(realRepo)
     );
@@ -88,12 +92,12 @@ function isAttachedBranch(worktreeRoot: string): boolean {
 
 function updateInPlace(lease: SlotLease, commitSha: string): void {
   removeSiblings(lease.temporaryRoot);
-  const currentHead = runGit(lease.worktreeRoot, ['rev-parse', 'HEAD']).trim();
+  const currentHead = runGit(lease.worktreeRoot, [REV_PARSE, 'HEAD']).trim();
   attempt(() => runGit(lease.worktreeRoot, ['update-index', '-q', '--refresh']));
-  runGit(lease.worktreeRoot, ['reset', '--hard', '--quiet']);
-  runGit(lease.worktreeRoot, ['clean', '-ffdx', '--quiet']);
+  runGit(lease.worktreeRoot, ['reset', '--hard', QUIET]);
+  runGit(lease.worktreeRoot, ['clean', '-ffdx', QUIET]);
   if (currentHead !== commitSha || isAttachedBranch(lease.worktreeRoot)) {
-    runGit(lease.worktreeRoot, ['checkout', '--force', '--detach', '--quiet', commitSha]);
+    runGit(lease.worktreeRoot, ['checkout', FORCE, '--detach', QUIET, commitSha]);
   }
 }
 
@@ -101,20 +105,20 @@ function discardSlot(realRepo: string, lease: SlotLease): void {
   if (existsSync(lease.temporaryRoot)) {
     unlockTree(lease.temporaryRoot);
   }
-  attempt(() => runGit(realRepo, ['worktree', 'remove', '--force', '--force', lease.worktreeRoot]));
+  attempt(() => runGit(realRepo, [WORKTREE, 'remove', FORCE, FORCE, lease.worktreeRoot]));
   rmSync(lease.temporaryRoot, {
     recursive: true,
     force: true,
     maxRetries: REMOVAL_RETRIES,
     retryDelay: REMOVAL_RETRY_DELAY_MS,
   });
-  attempt(() => runGit(realRepo, ['worktree', 'prune']));
+  attempt(() => runGit(realRepo, [WORKTREE, 'prune']));
 }
 
 function recreateWorktree(realRepo: string, lease: SlotLease, commitSha: string): void {
   discardSlot(realRepo, lease);
   mkdirSync(lease.temporaryRoot, { recursive: true, mode: OWNER_ONLY });
-  runGit(realRepo, ['worktree', 'add', '--detach', lease.worktreeRoot, commitSha]);
+  runGit(realRepo, [WORKTREE, 'add', '--detach', lease.worktreeRoot, commitSha]);
 }
 
 function prepareLeasedWorktree(realRepo: string, lease: SlotLease, commitSha: string): string {
@@ -131,14 +135,14 @@ function prepareLeasedWorktree(realRepo: string, lease: SlotLease, commitSha: st
 
 function cleanWithRetries(lease: SlotLease): unknown {
   let lastError: unknown;
-  for (let index = 0; index < CLEAN_ATTEMPTS; index += 1) {
+  for (const index of Array.from({ length: CLEAN_ATTEMPTS }, (_, attemptIndex) => attemptIndex)) {
     if (index > 0) {
       pause(CLEAN_RETRY_DELAY_MS);
     }
     const cleaned = attempt(() => {
       removeSiblings(lease.temporaryRoot);
       if (existsSync(path.join(lease.worktreeRoot, '.git'))) {
-        runGit(lease.worktreeRoot, ['clean', '-ffdx', '--quiet']);
+        runGit(lease.worktreeRoot, ['clean', '-ffdx', QUIET]);
       }
     });
     if (cleaned.ok) {
@@ -159,7 +163,7 @@ function cleanupWarning(worktreeRoot: string, error: unknown): string {
 
 function resolvedCommit(realRepo: string, commitSha: string): string {
   return runGit(realRepo, [
-    'rev-parse',
+    REV_PARSE,
     '--verify',
     '--end-of-options',
     `${commitSha}^{commit}`,
@@ -236,9 +240,9 @@ export function addReusableHeadWorktree(
   if (request.directoryName !== HEAD_DIRECTORY || (request.cone?.length ?? 0) > 0) {
     return addTemporaryWorktree(repositoryRoot, request);
   }
-  let onExit: () => void = () => undefined;
+  const exit: { release?: () => void } = {};
   const forget = trackCleanup(() => {
-    onExit();
+    exit.release?.();
   });
   const acquired = acquireReusableSlot(repositoryRoot, request.environment);
   if (acquired === undefined) {
@@ -253,7 +257,7 @@ export function addReusableHeadWorktree(
     throw prepared.error;
   }
   const handle = worktreeHandle(acquired.lease, prepared.value, forget);
-  onExit = handle.release;
+  exit.release = handle.release;
   return handle.worktree;
 }
 

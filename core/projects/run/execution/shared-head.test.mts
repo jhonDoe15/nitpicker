@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
 import { addTemporaryWorktree } from '../../../diff/git/repository/worktree.mts';
 import { captureOutput } from '../../../diff/reporting/test-support/output-capture.mts';
+import {
+  headCheckoutsRoot,
+  REUSABLE_HEAD_PREFIX,
+} from '../../../tooling/cache-folder/snapshot-worktree.mts';
 import type { PlanProject } from '../../project-types.mts';
 import { monorepoCli } from '../test-support/monorepo-cli.mts';
 import type { RunContext } from './project-rows.mts';
@@ -156,7 +160,7 @@ describe('a shared checkout of a run', () => {
     expect(existsSync(roots[0] ?? '')).toBe(false);
   });
 
-  it('reuses the same head checkout folder across full withSharedHead runs', () => {
+  it('reuses the same head checkout folder across full withSharedHead runs', async () => {
     const repository = createGitRepository(REPOSITORY);
     const cache = createGitRepository({}).root;
     const output = captureOutput();
@@ -176,17 +180,22 @@ describe('a shared checkout of a run', () => {
       analyzers: new Map(),
     };
 
-    withSharedHead({ repositoryRoot: repository.root, sharers }, context, (shared) => {
+    await withSharedHead({ repositoryRoot: repository.root, sharers }, context, (shared) => {
       seen.push(shared.sharedHead?.worktree.root ?? '');
-      return [];
+      return Promise.resolve([]);
     });
-    withSharedHead({ repositoryRoot: repository.root, sharers }, context, (shared) => {
+    await withSharedHead({ repositoryRoot: repository.root, sharers }, context, (shared) => {
       seen.push(shared.sharedHead?.worktree.root ?? '');
-      return [];
+      return Promise.resolve([]);
     });
 
     expect(seen).toHaveLength(2);
-    expect(seen[0]).toContain('head-checkouts');
+    const checkouts = headCheckoutsRoot({ XDG_CACHE_HOME: cache }) ?? '';
+    expect(path.relative(checkouts, seen[0] ?? '').split(path.sep)).toEqual([
+      expect.stringMatching(/^[0-9a-f]{16}$/u),
+      REUSABLE_HEAD_PREFIX,
+      'head',
+    ]);
     expect(seen[1]).toBe(seen[0]);
   });
 });

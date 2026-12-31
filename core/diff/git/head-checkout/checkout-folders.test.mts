@@ -71,7 +71,7 @@ describe('useCheckoutFolder', () => {
 
     const sameProcess = seedCheckout(root, 'f'.repeat(16), 20, root);
     const held = leaseCheckoutSlot(sameProcess, 2);
-    expect(held).toBeDefined();
+    expect(held?.temporaryRoot).toBe(path.join(sameProcess, REUSABLE_HEAD_PREFIX));
 
     const staleLock = seedCheckout(root, 'e'.repeat(16), 20, root);
     writeFileSync(path.join(staleLock, `${REUSABLE_HEAD_PREFIX}.lock`), '2147483640\n');

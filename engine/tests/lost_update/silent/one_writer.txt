@@ -1,0 +1,33 @@
+=== tests_seeds_migrations_and_scripts
+export {};
+--- src/wallet.test.ts
+import { prisma } from './db';
+it('pays', async () => {
+  const wallet = await prisma.wallet.findFirstOrThrow();
+  await prisma.wallet.update({ where: { id: wallet.id }, data: { balance: wallet.balance - 1 } });
+});
+--- src/db.ts
+import { PrismaClient } from '@prisma/client';
+export const prisma = new PrismaClient();
+--- prisma/seed.ts
+import { prisma } from '../src/db';
+const wallet = await prisma.wallet.findFirstOrThrow();
+await prisma.wallet.update({ where: { id: wallet.id }, data: { balance: wallet.balance + 1 } });
+--- src/migrations/20240101-fix-balances.ts
+import { prisma } from '../db';
+export async function up() {
+  for (const wallet of await prisma.wallet.findMany()) {
+    await prisma.wallet.update({ where: { id: wallet.id }, data: { balance: wallet.balance + wallet.open } });
+  }
+}
+--- scripts/add-credits.ts
+import { prisma } from '../src/db';
+const user = await prisma.user.findFirstOrThrow({ where: { email: process.argv[2] } });
+await prisma.user.update({ where: { id: user.id }, data: { credits: user.credits + 100 } });
+=== progress_that_the_worker_of_a_job_writes @prisma
+export async function work(id: string, batches: string[][]) {
+  for (const batch of batches) {
+    const job = await prisma.importJob.findUniqueOrThrow({ where: { id } });
+    await prisma.importJob.update({ where: { id }, data: { processed: job.processed + batch.length } });
+  }
+}

@@ -40,4 +40,21 @@ describe('scoreOf', () => {
     expect(scored.score).toBeCloseTo(0.2);
     expect(scored.conflicts).toEqual(['impact', 'size']);
   });
+
+  it('raises a fix that leaves the code simpler and lowers one that leaves it more complex', () => {
+    const labels = ['impact: medium', 'confidence: measured', 'size: S'];
+    expect(scoreOf(labels, 0).score).toBeCloseTo(0.2);
+    expect(scoreOf([...labels, 'code: much simpler'], 0).score).toBeCloseTo(0.8);
+    expect(scoreOf([...labels, 'code: simpler'], 0).score).toBeCloseTo(0.4);
+    expect(scoreOf([...labels, 'code: more complex'], 0).score).toBeCloseTo(0.1);
+    expect(scoreOf([...labels, 'code: much more complex'], 0).score).toBeCloseTo(0.05);
+  });
+
+  it('takes the lowest code factor when several code labels are set', () => {
+    const scored = scoreOf(
+      ['impact: high', 'confidence: measured', 'size: XS', 'code: simpler', 'code: more complex'],
+      0,
+    );
+    expect(scored).toEqual({ score: 0.5, missing: [], conflicts: ['code'] });
+  });
 });

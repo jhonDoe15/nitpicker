@@ -35,8 +35,13 @@ type MutatedCheck = {
 function hasAddedErrors(
   diagnostics: readonly NativeDiagnostic[],
   baseline: ReadonlyMap<string, number>,
-  sourceCache: Map<string, TypeScript.SourceFile>,
-  override: { readonly fileName: string; readonly source: TypeScript.SourceFile },
+  {
+    sourceCache,
+    override,
+  }: {
+    readonly sourceCache: Map<string, TypeScript.SourceFile>;
+    readonly override: { readonly fileName: string; readonly source: TypeScript.SourceFile };
+  },
 ): boolean {
   const errors = diagnostics.filter(isNativeError);
   if (errors.length === 0) {
@@ -94,11 +99,11 @@ async function checkMutatedSnapshot(
       continue;
     }
     const local = await localFileDiagnostics(project, programFile);
-    if (hasAddedErrors(local, baseline, sourceCache, override)) {
+    if (hasAddedErrors(local, baseline, { sourceCache, override })) {
       return true;
     }
   }
-  return hasAddedErrors(await allProjectDiagnostics(projects), baseline, sourceCache, override);
+  return hasAddedErrors(await allProjectDiagnostics(projects), baseline, { sourceCache, override });
 }
 
 async function disposeAll(
@@ -117,6 +122,17 @@ async function disposeAll(
   }
 }
 
+function baselineCounts(
+  baselineErrors: readonly NativeDiagnostic[],
+  sourceCache: Map<string, TypeScript.SourceFile>,
+): ReadonlyMap<string, number> {
+  if (baselineErrors.length === 0) {
+    return new Map<string, number>();
+  }
+  const reader = createSourceReader(sourceCache);
+  return diagnosticCounts(baselineErrors.map((diagnostic) => typeScriptShaped(diagnostic, reader)));
+}
+
 function buildChecker({
   api,
   snapshot,
@@ -133,13 +149,7 @@ function buildChecker({
   readonly index: ProjectIndex;
 }): SurvivorChecker {
   const sourceCache = new Map<string, TypeScript.SourceFile>();
-  const baselineReader = createSourceReader(sourceCache);
-  const baseline =
-    baselineErrors.length === 0
-      ? new Map<string, number>()
-      : diagnosticCounts(
-          baselineErrors.map((diagnostic) => typeScriptShaped(diagnostic, baselineReader)),
-        );
+  const baseline = baselineCounts(baselineErrors, sourceCache);
   return {
     baselineErrorCount: baselineErrors.length,
     async hasCompileError(filePath, mutatedText) {

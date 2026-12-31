@@ -2359,6 +2359,10 @@ remove it. The same rules run on every preset whose column in the
 - `unrounded-cents` (TypeScript and JavaScript): a price multiplied by 100 that is cut off to cents, sent to a
   payment service, kept or compared as cents without rounding. `19.99 * 100` is `1998.9999999999998`, so some
   prices lose a cent or are refused.
+- `lost-update` (TypeScript and JavaScript): a stored number that is read, changed in the code and written back,
+  such as `data: { credits: user.credits - 1 }`, where nothing in the code or the settings stops a second request from
+  reading the same number, so one of the two changes is lost. The rule reads which database, library and version are
+  in use, and says why a transaction, lock or version that is there does not help.
 - `ignored-falsy-value` (TypeScript and JavaScript): a `0`, `false` or empty text that a caller can mean and
   that is treated as not given, as in `if (body.stock)` or `body.price || row.price`, so the request succeeds
   and the old value or a default stays.

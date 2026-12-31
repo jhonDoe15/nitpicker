@@ -122,7 +122,12 @@ it('terminates a running check on cancellation', async () => {
   await expect(running).rejects.toThrow('stopped');
   const pid = Number(readFileSync(file, 'utf8'));
   expect(pid).toBeGreaterThan(0);
-  await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 5000 });
+  await vi.waitFor(
+    () => {
+      expect(() => process.kill(pid, 0)).toThrow('ESRCH');
+    },
+    { timeout: 5000 },
+  );
 });
 
 it('keeps the analyzer deadline when the host hangs', async () => {
@@ -179,10 +184,15 @@ it('drops the idle host when the run has no memory left', async () => {
   const broker = await startMemoryBroker(256);
   const release = await broker.resident?.acquire(256);
   try {
-    expect(broker.idle).toBeDefined();
+    expect(broker.idle?.tryAcquire).toBeTypeOf('function');
     hosts = await startRunHosts({}, { memory: broker.idle, checks: 'parallel' });
     await answer('first', 'duplicates');
-    await vi.waitFor(() => expect(idleHostCount()).toBe(0), { timeout: 5000 });
+    await vi.waitFor(
+      () => {
+        expect(idleHostCount()).toBe(0);
+      },
+      { timeout: 5000 },
+    );
   } finally {
     release?.();
     await broker.close();
@@ -209,6 +219,6 @@ it('reports a local launch failure if the shared host is unreachable', async () 
 it('reports an output file lost before the local retry', async () => {
   const check = probe('first', 'duplicates', { NITPICKER_RUN_HOSTS: path.join(root, 'gone') });
   const run = startPackageTask(check.invocation, path.join(root, 'lost'));
-  const [failure] = await once(run.events, 'error');
-  expect(failure).toMatchObject({ code: 'ENOENT' });
+  const failures: unknown[] = await once(run.events, 'error');
+  expect(fieldOf(failures[0], 'code')).toBe('ENOENT');
 });

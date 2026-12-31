@@ -30,10 +30,16 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   - `impact: negligible`: an edge case no real build hits, or a saving too small to notice.
 - Every issue also carries one `size:` and one `confidence:` label, and work that needs another
   issue done first is linked to it as blocked-by, not only named in a comment. These set the issue's
-  `Score` field: impact x confidence / size, with size growing for each open blocker, plus a share
-  of the score of every open issue it blocks (see
+  `Score` field: impact x confidence x code / size, with size growing for each open blocker, plus a
+  share of the score of every open issue it blocks (see
   [Scores](CONTRIBUTING.md#batching-issues-into-pull-requests)). The `issue-score` workflow
   keeps every score current; nobody sets one by hand.
+- An issue whose fix changes how complex the code is also carries one `code:` label. It rates how the
+  code ends up; size stays the work of getting there. An issue with no `code:` label scores as neutral.
+  - `code: much simpler`: removes an outside tool, a second implementation or a parallel path.
+  - `code: simpler`: removes a process, a cache, a fallback or a special case.
+  - `code: more complex`: adds a process, a cache, a fallback or a special case.
+  - `code: much more complex`: adds an outside tool, a second implementation or a parallel path.
 - Pick the next issue by its `Score`, highest first. An `impact: small` issue starts only when
   no `impact: high` or `impact: medium` issue is available to start. An `impact: negligible` issue
   starts when its score puts it first, like any other: one that blocks open work, or one so small and

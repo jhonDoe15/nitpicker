@@ -1,6 +1,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { runGit } from '../../git/repository/command.mts';
+import { valueOr } from '../../../../shared/values/attempt/attempt.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 
 type OutsideTreeRequest = {
@@ -13,16 +14,12 @@ type OutsideTreeRequest = {
 const INSTALL_MARKERS = ['.package-lock.json', '.modules.yaml', '.yarn-state.yml'];
 
 function entriesOf(folder: string): string[] {
-  try {
-    return readdirSync(folder).toSorted();
-  } catch {
-    return [];
-  }
+  return valueOr(() => readdirSync(folder).toSorted(), []);
 }
 
 function stampOf(file: string): string {
   const found = statSync(file, { throwIfNoEntry: false });
-  return found === undefined ? '' : `${file}:${found.mtimeMs}:${found.size}`;
+  return found === undefined ? '' : `${file}:${String(found.mtimeMs)}:${String(found.size)}`;
 }
 
 function nodePackages(modules: string): string[] {
@@ -62,7 +59,10 @@ function historyHead({ repositoryRoot, headPolicy }: OutsideTreeRequest): string
     : undefined;
 }
 
-export function outsideTreeState(request: OutsideTreeRequest) {
+export function outsideTreeState(request: OutsideTreeRequest): {
+  readonly installed: readonly string[];
+  readonly historyHead: string | undefined;
+} {
   return {
     installed: projectFolders(request).flatMap(installedIn).filter(Boolean),
     historyHead: historyHead(request),

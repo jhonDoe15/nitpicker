@@ -19,6 +19,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   ignoredFalsyValue: 'ignored-falsy-value',
   paymentAmountFromRequest: 'payment-amount-from-request',
   skippedMonth: 'skipped-month',
+  lostStoredUpdate: 'lost-update',
 };
 
 const SCRIPTS = {
@@ -147,6 +148,15 @@ function requestWithoutRouteRule(id: string): RuleEntry {
   };
 }
 
+function lostUpdateRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a stored number that is read, changed in the code and written back, so that one of two requests at the same moment loses its change, for Prisma, TypeORM, Sequelize, MikroORM, Mongoose, the MongoDB driver, Drizzle, Knex, Kysely, SQL drivers, Supabase and Firestore; sums the database does, versions, dates, prices, sort orders, positions, steps, levels, streaks, retries, turns, best results, attempts that are not against a person, rows of jobs, queues and scripts, locks, versions and transaction levels that stop the loss in the database and version in use, and code that does not show the database, the row or the caller that decides are left alone',
+  };
+}
+
 export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
   return [
     {
@@ -191,5 +201,6 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
     },
     ...changedValueRules(ids),
     paymentAmountRule(ids.paymentAmountFromRequest),
+    lostUpdateRule(ids.lostStoredUpdate),
   ];
 }

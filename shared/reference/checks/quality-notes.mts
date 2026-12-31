@@ -26,6 +26,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Anyone can edit a request before it is sent, so the buyer chooses what they pay. The page that shows the right price does not protect the payment.',
     'Read the price from what the server stores for the item, or compare the requested amount with it before the payment is created.',
   ],
+  'lost-update': [
+    'A stored number that the code reads, adds to or subtracts from, and writes back, where no lock, version or transaction level of the database in use stops a second request from doing the same in between.',
+    'Both requests start from the same number, so one of the two changes is lost: money, stock, a quota or a count of failed sign-ins. Tests send one request at a time and never show it.',
+    'Let the database do the sum (`{ increment: n }`, `$inc`, `balance = balance - ?`), or lock the row in a transaction before reading it, or compare a version or the old number in the write.',
+  ],
   'stale-prop-copy': [
     'A component that copies a prop into `useState`, rendered without a `key` where its parent can hand it another value while it stays on screen, such as an edit form beside a list of records.',
     'React reads the starting value of a state once, so the form goes on showing the first record, and saving it can write the first record over the second.',
