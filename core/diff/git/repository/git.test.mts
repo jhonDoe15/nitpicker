@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { writeFiles } from '../test-support/fixture-files.mts';
 import { commit, fixtureGit, useGitFixtures } from '../test-support/git-repository.mts';
 import { captureWorkingTree, resolveComparison, UNDECLARED_PROJECTS_FILE } from './git.mts';
 import { commitOf, resolveBase } from './base-ref.mts';
@@ -100,6 +101,15 @@ describe('captureWorkingTree', () => {
     const capturedSha = captureWorkingTree(root, headSha);
 
     expect(fixtureGit(root, ['diff', '--name-only', headSha, capturedSha])).toBe('keep/a.txt\n');
+  });
+
+  it('leaves out the copies that a fixer writes beside a file before it replaces it', () => {
+    const { root, baseSha } = createGitRepository({ 'src/a.txt': 'old\n' });
+    writeFiles(root, { 'src/.a.txt.0f3c.nitpicker-fix': 'new\n', 'src/b.txt': 'added\n' });
+
+    const capturedSha = captureWorkingTree(root, baseSha);
+
+    expect(fixtureGit(root, ['diff', '--name-only', baseSha, capturedSha])).toBe('src/b.txt\n');
   });
 
   it('produces the same commit SHA for an unchanged dirty working tree', () => {

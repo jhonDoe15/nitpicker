@@ -1,79 +1,42 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fieldOf, optionalText, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import { type JavaFinding, type JavaPolicy } from '../typed/java-values.mts';
-import { baselinePathsOf } from '../../../../shared/rules/facts/baseline.mts';
+import type { Finding } from '../../../../shared/values/findings.mts';
+import type { JavaFinding, JavaPolicy } from '../typed/java-values.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
-import { jvmStatedValueFindings } from './source/jvm-stated-values.mts';
+import { uniqueFindings } from '../../../../shared/rules/reuse/reuse-finding.mts';
+import { jvmStatedValueFindings } from './jvm-stated-values.mts';
 import { pathInside, projectSourceFiles as sourceFilesOf } from '../review-rules/java-sources.mts';
-import { engineJavaFiles, type EngineJavaFile } from './units/engine-units.mts';
+import {
+  engineReuse,
+  SHARED_USAGE_RULES,
+  UNIT_RULES,
+  type EngineReuse,
+  type ListedSource,
+} from './units/engine-reuse.mts';
 import { javaUnitFacts } from './units/java-units.mts';
-import { testCodeOf } from './units/test-code.mts';
 import { isGeneratedJvm } from '../generated/generated-sources.mts';
-import { definitionKey } from './jvm-definition-keys.mts';
-import { importFacts } from './jvm-reference-uses.mts';
-import { fileBindings, projectIndex, referenceScope } from './jvm-references.mts';
-import { readJvmDefinitions } from './source/jvm-definitions.mts';
-import {
-  type BaselineEntry,
-  type BaselinePolicy,
-  type BoundEntry,
-  type Definition,
-  type Entry,
-  type Parsed,
-  type ReuseFacts,
-  type ReuseFactsOptions,
-  type ReuseOptions,
-  type ReusePart,
-  type ReuseProject,
-} from './jvm-reuse-types.mts';
-import {
-  aliasEntryFields,
-  kotlinEntryPointFindings,
-  typeAliasReexports,
-} from './kotlin-type-aliases.mts';
+import { entryPointFindings } from './kotlin/entry-points.mts';
+import type { ReuseOptions, ReusePart, ReuseProject } from './jvm-reuse-types.mts';
 
 const REUSE_TOOL = 'structure';
 const COUPLING_TOOL = 'coupling';
-const SHARED_USAGE_RULES = ['shared-used-by-one-feature'];
-const REUSE_RULES = [
-  'duplicate-definition',
-  'exported-name-collision',
-  'sibling-copy-edit',
-  'near-duplicate',
-  'decided-condition',
-  'duplicate-branch',
-  'result-slip',
-  'integer-slip',
-  'shorter-condition',
-];
-const JAVA_COLLISION_FIX = 'Rename one, or use both by their fully qualified names.';
-const UNKNOWN_BASE = { unchanged: false, definitions: [] };
 
-function projectOf(value: unknown): ReuseProject {
-  return {
-    qualifier: optionalText(fieldOf(value, 'qualifier')),
-    reportRoot: optionalText(fieldOf(value, 'reportRoot')),
-  };
-}
-
-function projectSourceFiles(
+function listedSources(
   projectRoot: string,
-  { projects, kotlin = false, exclude, analyzeGeneratedSources }: ReuseFactsOptions,
-): Map<string, ReuseProject> {
-  const found = sourceFilesOf(projectRoot, { projects, kotlin, exclude, test: false });
-  const entries = Array.from(found, ([file, project]): [string, ReuseProject] => [
+  { projects, kotlin = false, policy = {} }: ReuseOptions,
+): ListedSource[] {
+  const found = sourceFilesOf(projectRoot, {
+    projects,
+    kotlin,
+    exclude: textsOf(policy.exclude),
+    test: false,
+  });
+  return Array.from(found, ([file, project]) => ({
     file,
-    projectOf(project),
-  ]);
-  return new Map(
-    analyzeGeneratedSources
-      ? entries
-      : entries.filter(([file]) => !isGeneratedJvm(projectRoot, file)),
+    module: optionalText(fieldOf(project, 'qualifier')) ?? '',
+  })).filter(
+    ({ file }) => policy.analyzeGeneratedSources === true || !isGeneratedJvm(projectRoot, file),
   );
-}
-
-function parse(text: string, file: string): Parsed {
-  return readJvmDefinitions(text, { kotlin: file.endsWith('.kt') });
 }
 
 export function publishedOf(reportRoot: string | undefined): boolean {
@@ -91,154 +54,62 @@ function isPublished(project: ReuseProject): boolean {
   return typeof published === 'boolean' ? published : publishedOf(project.reportRoot);
 }
 
-function neutralDefinition(
-  file: string,
-  definition: Definition,
-  context: BoundEntry,
-): { file: string; key: string; [field: string]: unknown } {
-  const { start, end, owner, supertypes, ...rest } = definition;
-  return { file, ...rest, key: definitionKey(definition, context) };
-}
-
-function parsedOf(
-  projectRoot: string,
-  file: string,
-  fromEngine: ReadonlyMap<string, EngineJavaFile> | undefined,
-): Parsed {
-  const read = fromEngine?.get(file)?.parsed;
-  return read ?? parse(readFileSync(pathInside(projectRoot, file), 'utf8'), file);
-}
-
-function parsedFacts(
-  options: ReuseFactsOptions,
-  files: readonly Entry[],
-): Omit<ReuseFacts, 'nearDuplicateUnits'> {
-  const index = projectIndex(files);
-  const bound = files.map((entry) => ({
-    ...entry,
-    bindings: fileBindings(index, entry),
-    scope: referenceScope(index, entry),
-  }));
-  const aliases = bound.flatMap((entry) => typeAliasReexports(index, entry));
-  return {
-    modules: bound.map((entry) => ({
-      file: entry.file,
-      role: 'production',
-      ...(entry.parsed.definitions.some(({ entry: isEntry }) => isEntry === true)
-        ? { entry: true }
-        : {}),
-      ...aliasEntryFields(entry, aliases),
-    })),
-    packages: options.projects.map((project) => ({
-      root: project.qualifier ?? '',
-      published: isPublished(project),
-    })),
-    definitions: bound.flatMap((entry) =>
-      entry.parsed.definitions.map((definition) =>
-        neutralDefinition(entry.file, definition, entry),
-      ),
-    ),
-    imports: [...bound.flatMap((entry) => importFacts(index, entry)), ...aliases],
-  };
-}
-
-/**
- * The reuse facts of the project's Java and Kotlin files. The engine reads the Java files once, for
- * their definitions, imports and near-duplicate units; the TypeScript scanner and web-tree-sitter
- * read Kotlin, a Java file the engine hands back, and every file when the engine is off or fails.
- */
-export function jvmReuseFacts(projectRoot: string, options: ReuseFactsOptions): ReuseFacts {
-  const owners = projectSourceFiles(projectRoot, options);
-  const paths = [...owners.keys()];
-  const fromEngine = engineJavaFiles(
-    projectRoot,
-    paths.filter((file) => file.endsWith('.java')),
-  );
-  const files = Array.from(owners, ([file, project]) => ({
-    file,
-    module: project.qualifier ?? '',
-    parsed: parsedOf(projectRoot, file, fromEngine),
-  }));
-  const tests = testCodeOf(files);
-  return {
-    ...parsedFacts(options, files),
-    nearDuplicateUnits: javaUnitFacts(projectRoot, paths, fromEngine).map((unit) =>
-      tests.has(unit['file']) ? { ...unit, test: true } : unit,
-    ),
-  };
-}
-
-function baselineReader(
-  projectRoot: string,
-  { baselineRoot, baselineMovesFile }: BaselinePolicy,
-): (file: string) => BaselineEntry {
-  const basePaths = baselinePathsOf({ snapshot: 'head', baselineMovesFile });
-  return (file) => {
-    const baseFile = pathInside(baselineRoot, basePaths.get(file) ?? file);
-    if (!existsSync(baseFile)) {
-      return UNKNOWN_BASE;
-    }
-    const before = readFileSync(baseFile, 'utf8');
-    if (before === readFileSync(pathInside(projectRoot, file), 'utf8')) {
-      return { unchanged: true, definitions: [] };
-    }
-    return {
-      unchanged: false,
-      definitions: parse(before, file).definitions.map(
-        ({ kind, name, qualifier, tokens, text }) => ({
-          kind,
-          name,
-          qualifier,
-          tokens,
-          text,
-        }),
-      ),
-    };
-  };
-}
-
-function baselineOf(
-  projectRoot: string,
-  policy: JavaPolicy,
-): { readFile: (file: string) => BaselineEntry } | undefined {
-  const { baselineRoot } = policy;
-  const onHead = fieldOf(policy['baseline'], 'snapshot') === 'head' && baselineRoot !== undefined;
-  return onHead
-    ? {
-        readFile: baselineReader(projectRoot, {
-          baselineRoot,
-          baselineMovesFile: policy.baselineMovesFile,
-        }),
-      }
+function baselineOf({ baseline, baselineRoot, baselineMovesFile }: JavaPolicy) {
+  return fieldOf(baseline, 'snapshot') === 'head' && baselineRoot !== undefined
+    ? { root: baselineRoot, movesFile: baselineMovesFile }
     : undefined;
 }
 
-export function readReusePart(
+function unitFindings(
   projectRoot: string,
-  { projects, kotlin = false, policy = {} }: ReuseOptions,
-): ReusePart {
-  const facts = jvmReuseFacts(projectRoot, {
-    projects,
-    kotlin,
-    exclude: textsOf(policy.exclude),
-    analyzeGeneratedSources: policy.analyzeGeneratedSources === true,
-  });
+  files: readonly string[],
+  { answer, options }: { readonly answer: EngineReuse; readonly options: ReuseOptions },
+): Finding[] {
+  const nearDuplicateUnits = javaUnitFacts(projectRoot, files, answer);
+  return sharedFactFindings(
+    { nearDuplicateUnits },
+    {
+      language: options.kotlin === true ? 'kotlin' : 'java',
+      analyzerName: REUSE_TOOL,
+      rules: UNIT_RULES,
+      policy: { exceptions: options.policy?.exceptions ?? [] },
+    },
+  );
+}
+
+/**
+ * The findings about reuse in the project's Java and Kotlin files, and what the rules about shared
+ * code need of them. The engine reads the files; without its answer only the stated values are checked.
+ */
+export function readReusePart(projectRoot: string, options: ReuseOptions): ReusePart {
+  const { projects, kotlin = false, policy = {} } = options;
+  const sources = listedSources(projectRoot, options);
+  const packages = projects.map((project) => ({
+    root: project.qualifier ?? '',
+    published: isPublished(project),
+  }));
   const exceptions = policy.exceptions ?? [];
+  const stated = jvmStatedValueFindings(projectRoot, kotlin ? [] : sources, policy);
+  const answer = engineReuse(projectRoot, {
+    files: sources,
+    packages,
+    exceptions,
+    baseline: baselineOf(policy),
+  });
+  if (answer === undefined) {
+    return {
+      findings: stated,
+      entryFindings: [],
+      usage: { modules: [], packages, imports: [] },
+    };
+  }
+  const usage = { modules: answer.modules, packages, imports: answer.imports };
+  const files = sources.map(({ file }) => file);
+  const ofUnits = unitFindings(projectRoot, files, { answer, options });
   return {
-    findings: [
-      ...jvmStatedValueFindings(projectRoot, kotlin ? [] : facts.modules, policy),
-      ...sharedFactFindings(facts, {
-        language: kotlin ? 'kotlin' : 'java',
-        analyzerName: REUSE_TOOL,
-        rules: REUSE_RULES,
-        policy: { exceptions },
-        baseline: baselineOf(projectRoot, policy),
-        collisionFixFor: (importer: string) =>
-          importer.endsWith('.java') ? JAVA_COLLISION_FIX : undefined,
-      }),
-    ],
-    entryFindings: kotlin ? kotlinEntryPointFindings(facts, exceptions) : [],
-    usage: { modules: facts.modules, packages: facts.packages, imports: facts.imports },
+    findings: [...stated, ...uniqueFindings([...answer.findings, ...ofUnits])],
+    entryFindings: kotlin ? entryPointFindings(usage, exceptions) : [],
+    usage,
   };
 }
 

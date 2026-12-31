@@ -80,7 +80,10 @@ async function fix() {
   const input: FixCliInput = {
     arguments_: ['--fix', '--base', created.baseRef, '--output', makeOutputRoot()],
     currentProjectRoot: created.root,
-    environment: { NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-') },
+    environment: {
+      NITPICKER_CACHE_DIR: makeTemporaryRoot('nitpicker-cli-cache-'),
+      NITPICKER_ENGINE: 'off',
+    },
     analyzers: [{ ...fakeAnalyzer(), reportedTools: ['checkstyle'] }],
     executeFixCommand: fakeJvmTools().executeFixCommand,
     fixRecipes: defineRecipes([MIXED]),

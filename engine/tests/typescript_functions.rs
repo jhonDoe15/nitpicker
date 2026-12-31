@@ -1,4 +1,4 @@
-//! What `typescript-functions` hands back of the functions it reads: those in a pair, and those Node judges alone.
+//! What `typescript-functions` hands back of the functions it reads: its report, and those Node judges alone.
 use serde_json::{Value, json};
 use std::process::Command;
 
@@ -39,8 +39,8 @@ fn sum(name: &str, rate: &str) -> String {
     )
 }
 
-/// Two files that import one function under other names and paths call the same thing, and a lone half of a surrogate
-/// pair in a file changes nothing about that.
+/// Two files that import one function under other names and paths are copies, and a lone half of a surrogate pair in a
+/// file changes nothing about that.
 #[test]
 fn an_imported_name_stands_for_the_module_it_leads_to() {
     let (total, summed, taxed) = (sum("total", "rate"), sum("summed", "price"), sum("taxed", "rate"));
@@ -57,24 +57,14 @@ fn an_imported_name_stands_for_the_module_it_leads_to() {
         ("lib/rates.ts", "export const rate = (a: number) => a;\n"),
     ];
     let lines = answer("names", &files);
-    assert_eq!(names(&lines), ["total", "summed", "taxed"]);
-    let value_of = |name: &str| {
-        let line = lines.iter().find(|line| line["unit"]["name"] == name);
-        let text = line.expect("kept").to_string();
-        ["file:lib/rates.ts#rate", "package:taxes#rate", "ignored:taxes#rate"]
-            .into_iter()
-            .find(|value| text.contains(value))
-    };
-    assert_eq!(value_of("total"), Some("file:lib/rates.ts#rate"));
-    assert_eq!(value_of("summed"), Some("file:lib/rates.ts#rate"));
-    assert_eq!(value_of("taxed"), Some("package:taxes#rate"));
-    assert_eq!(
-        lines[lines.len() - 2..],
-        [
-            json!({ "members": [0, 1, 2], "pairs": [[0, 1], [0, 2], [1, 2]] }),
-            json!({ "members": [0, 1, 2], "pairs": [] })
-        ]
-    );
+    assert_eq!(names(&lines), Vec::<&str>::new());
+    let found: Vec<&str> = lines
+        .iter()
+        .filter_map(|line| line["report"]["values"]["name"].as_str())
+        .collect();
+    assert_eq!(found.len(), 1, "{lines:?}");
+    let other = lines[0]["report"]["values"]["other"].as_str().expect("the other copy");
+    assert!(other.starts_with("summed") || other.starts_with("total"), "{other}");
 }
 
 #[test]
@@ -84,5 +74,4 @@ fn functions_that_node_judges_alone_are_kept_without_a_tree() {
                 export function differs(a: boolean) {\n  return a ? 1 : 2;\n}\n";
     let lines = answer("alone", &[("a.ts", text)]);
     assert_eq!(names(&lines), ["found", "same"]);
-    assert!(lines.iter().all(|line| line["tree"].is_null()), "{lines:?}");
 }

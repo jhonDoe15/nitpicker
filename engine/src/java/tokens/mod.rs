@@ -1,7 +1,5 @@
-//! The token stream of Java and Kotlin source text that the source rules read. It cuts the text as the TypeScript
-//! scanner `languages/java/adapters/reuse/source/tokens/jvm-tokens.mts` does, which still reads what stays in Node, so
-//! both must agree on every token: the character tests below spell out what `\s`, `\w`, `\d` and `.` match in
-//! JavaScript.
+//! The token stream of Java and Kotlin source text that the source rules read. The character tests
+//! below spell out what `\s`, `\w`, `\d` and `.` match in JavaScript, where these rules were written first.
 mod literals;
 mod templates;
 #[cfg(test)]

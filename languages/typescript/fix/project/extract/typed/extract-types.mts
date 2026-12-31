@@ -101,6 +101,7 @@ export function lineSpanOf(run: unknown): LineSpan {
 
 export type Found = {
   readonly matches: unknown;
+  readonly notes: readonly string[];
   readonly units: readonly FactUnit[];
   readonly nodes: readonly UnitNode[];
 };

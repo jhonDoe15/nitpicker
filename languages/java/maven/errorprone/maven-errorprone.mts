@@ -38,6 +38,7 @@ export type ErrorProneContext = {
   readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
   readonly environment: JavaEnvironment;
+  readonly besideModules?: boolean | undefined;
 };
 
 const ERROR_PRONE = 'errorprone';
@@ -114,11 +115,11 @@ function usesPreview(compiler: CompilerSettings): boolean {
 
 export function runnerFlags(
   timeoutMs: number = numberOr(fieldOf(mavenBudget(), 'commandTimeoutMs'), 0),
-  { slots = toolSlots(), now = Date.now() } = {},
+  { slots = toolSlots(), now = Date.now(), besideModules = false } = {},
 ): string[] {
   const pool = [
     `-Dnitpicker.errorprone.workers=${String(slots)}`,
-    ...toolHeapFlags(Math.max(1, slots / ERROR_PRONE_SHARES)),
+    ...toolHeapFlags(besideModules ? slots : Math.max(1, slots / ERROR_PRONE_SHARES)),
   ];
   return Number.isFinite(timeoutMs) && timeoutMs > DEADLINE_MARGIN_MS
     ? [...pool, `-Dnitpicker.errorprone.deadline=${String(now + timeoutMs - DEADLINE_MARGIN_MS)}`]
@@ -185,7 +186,7 @@ export function prepareErrorProne(context: ErrorProneContext, modular: Modular):
 
 /** What Error Prone's own compile reports for the sets the engine handed back, after the engine step. */
 export function finishErrorProne(
-  { module, spawn, timeoutMs }: ErrorProneContext,
+  context: ErrorProneContext,
   { report, argumentFiles, java }: Prepared,
 ): void {
   const compiled = argumentFilesToCompile(argumentFiles);
@@ -193,7 +194,7 @@ export function finishErrorProne(
     writeFileSync(report, '[]\n');
     return;
   }
-  runReport({ module, spawn, timeoutMs }, java, { report, argumentFiles: compiled });
+  runReport(context, java, { report, argumentFiles: compiled });
 }
 
 function analyze(context: ErrorProneContext, modular: Modular): void {
@@ -209,7 +210,7 @@ function analyze(context: ErrorProneContext, modular: Modular): void {
 }
 
 function runReport(
-  { module, spawn, timeoutMs }: Pick<ErrorProneContext, 'module' | 'spawn' | 'timeoutMs'>,
+  { module, spawn, timeoutMs, besideModules }: ErrorProneContext,
   java: string,
   { report, argumentFiles }: { readonly report: string; readonly argumentFiles: readonly string[] },
 ): void {
@@ -232,7 +233,7 @@ function runReport(
     tool: ERROR_PRONE_TOOL,
     classpath: [classes],
     mainClass: 'nitpicker.errorprone.ErrorProneReport',
-    jvmArgs: [...JVM_FLAGS, ...runnerFlags(timeoutMs)],
+    jvmArgs: [...JVM_FLAGS, ...runnerFlags(timeoutMs, { besideModules })],
     args: [report, path.join(RUNNER_DIRECTORY, 'checks.json'), ...argumentFiles],
     cwd: module.basedir,
     environment: 'without-engine-log',

@@ -14,6 +14,7 @@ mod lambdas;
 mod logging;
 mod loops;
 pub(crate) mod message;
+mod metrics;
 pub(crate) mod naming;
 mod performance;
 pub(crate) mod redundant;
@@ -34,6 +35,9 @@ const PACKAGE: &str = "net.sourceforge.pmd.lang.java.rule.";
 /// Why a ported rule cannot run on the engine with the properties a ruleset gives it, if it cannot.
 pub fn property_problem(class: &str, properties: &mut dyn Iterator<Item = (&str, &str)>) -> Option<String> {
     let (_, name) = class.strip_prefix(PACKAGE)?.split_once('.')?;
+    if metrics::port(name).is_some() {
+        return metrics::property_problem(name, properties);
+    }
     naming::property_problem(name, properties)
 }
 
@@ -56,6 +60,7 @@ pub fn port(class: &str) -> Option<Port> {
         .or_else(|| redundant::port(name))
         .or_else(|| lambdas::port(name))
         .or_else(|| imports::port(name))
+        .or_else(|| metrics::port(name))
     {
         return Some(found);
     }

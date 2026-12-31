@@ -8,6 +8,7 @@ import { runQualityDiff } from '../../diff/comparison/run-diff.mts';
 import { comparisonPolicy } from '../../conventions/resolve.mts';
 import { selectComparisonAnalyzers } from '../comparison/analyzers.mts';
 import { fixIfRequested } from '../fix-request.mts';
+import { headAfterFixes } from '../fix/fixed-head.mts';
 import { runnerOptions } from '../comparison/runner-options.mts';
 import { writeComparisonOutcome } from '../comparison/outcome.mts';
 import { baseSetupResolver } from '../policy-review/base-setup.mts';
@@ -17,7 +18,6 @@ import {
   comparisonBaseOf,
   resolveRunCacheStore,
 } from '../comparison/run-context.mts';
-import { fieldOf, listOf } from '../../../shared/values/readers.mts';
 
 export async function runComparisonCli(cli: ComparisonCli): Promise<unknown> {
   const { options, currentProjectRoot, config } = cli;
@@ -43,15 +43,15 @@ export async function runComparisonCli(cli: ComparisonCli): Promise<unknown> {
     ...selection.runFields,
     cacheStore,
     includeWorkingTree: true,
-    captureHead: cli.captureHead,
     quick: cli.quick,
     staged: options.staged,
-    additionalToolErrors: [...listOf(fieldOf(fixResult, 'toolErrors')), ...cli.setupErrors],
+    additionalToolErrors: [...fixResult.toolErrors, ...cli.setupErrors],
     configOverrides: describeConfigOverrides(config),
     headPolicy,
     resolveBaseSetup: baseSetupResolver(cli, config, headPolicy),
     describeNotices: noticeDescriber(config, headPolicy, currentProjectRoot),
     ...runnerOptions(cli),
+    ...headAfterFixes(cli, fixResult),
   });
   return writeComparisonOutcome({ cli, report, base, outputRoot });
 }
