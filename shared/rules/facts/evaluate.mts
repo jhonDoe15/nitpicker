@@ -32,11 +32,15 @@ import { siblingCopyEditFindings } from '../reuse/sibling-copy-edits.mts';
 import { nearDuplicateFindings } from '../near-duplicates/near-duplicates.mts';
 import type { SearchedSets } from '../../near-duplicates/engine-search.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
-import { decidedConditionFindings } from '../decided/decided-conditions.mts';
-import { resultSlipFindings } from '../slips/slip-findings.mts';
-import { integerSlipFindings } from '../decided/slips/integer-slips.mts';
+import {
+  CONDITION_RULES,
+  conditionAnswer,
+  type ConditionAnswer,
+} from '../conditions/condition-rows.mts';
+import { decidedConditionReports } from '../conditions/findings/decided-conditions.mts';
+import { shorterConditionReports } from '../conditions/findings/shorter-conditions.mts';
+import { slipReports } from '../conditions/findings/slips.mts';
 import { duplicateBranchFindings } from '../branches/duplicate-branches.mts';
-import { shorterConditionFindings } from '../shorter/shorter-conditions.mts';
 import { testOnlyFactFindings } from '../test-only/test-only-uses.mts';
 import { baselineFromFacts, baselinePathsOf } from './baseline.mts';
 import {
@@ -48,9 +52,8 @@ import { wholeRule } from '../crashes/rule-crashes.mts';
 import { reuseModules, withImportRoles } from './graph/reuse-modules.mts';
 import { validateFacts } from './schema.mts';
 import { DESIGN_EVALUATORS } from '../design/design-findings.mts';
-import { decidedAhead } from '../../logic/sync/ahead/decided-ahead.mts';
 import type { ReuseModule } from './typed/reuse-module-types.mts';
-import type { DecidedUnit, RuleContext } from '../decided/typed/decided-types.mts';
+import type { DecidedUnit } from '../conditions/typed/decided-types.mts';
 import type { BaselineSource, Facts, FactUnit } from './typed/fact-types.mts';
 import type {
   EvaluatorInput,
@@ -89,14 +92,6 @@ function namedUnits(facts: Facts): DecidedUnit[] {
   }));
 }
 
-function solverFindings(
-  findings: (units: readonly DecidedUnit[], context: RuleContext) => Finding[],
-  { facts, context }: EvaluatorInput,
-): Finding[] {
-  const units = namedUnits(facts);
-  return decidedAhead(() => findings(units, context));
-}
-
 const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
   'duplicate-definition': ({ modules, context, options }) =>
     duplicateDefinitionFindings(
@@ -121,11 +116,15 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
       searched: isSearched(options.nearDuplicates) ? options.nearDuplicates : undefined,
       reported: options.reportedNearDuplicates,
     }),
-  'decided-condition': (input) => solverFindings(decidedConditionFindings, input),
+  'decided-condition': ({ conditions, context }) =>
+    decidedConditionReports(conditions(), context.analyzerName),
   'duplicate-branch': ({ facts, context }) => duplicateBranchFindings(unitsOf(facts), context),
-  'result-slip': ({ facts, context }) => resultSlipFindings(namedUnits(facts), context),
-  'integer-slip': (input) => solverFindings(integerSlipFindings, input),
-  'shorter-condition': (input) => solverFindings(shorterConditionFindings, input),
+  'result-slip': ({ conditions, context }) =>
+    slipReports(conditions(), 'result-slip', context.analyzerName),
+  'integer-slip': ({ conditions, context }) =>
+    slipReports(conditions(), 'integer-slip', context.analyzerName),
+  'shorter-condition': ({ conditions, context }) =>
+    shorterConditionReports(conditions(), context.analyzerName),
   'public-alternative-bypass': ({ facts, context }) =>
     publicAlternativeFindings(publicAlternativeBypasses(moduleGraph(facts)), context),
   'test-only-export': ({ facts, context }) => testOnlyFactFindings(facts, context),
@@ -241,11 +240,24 @@ function preparedFacts(facts: unknown, givenOptions: unknown): PreparedFacts {
   };
 }
 
-function evaluated({ rules, facts, context, options }: PreparedFacts): Finding[] {
+function conditionsOnce({ rules, facts, context }: PreparedFacts): () => ConditionAnswer {
+  let answer: ConditionAnswer | undefined;
+  return () => {
+    answer ??= conditionAnswer(namedUnits(facts), {
+      rules: CONDITION_RULES.filter((rule) => rules.includes(rule)),
+      isExcepted: context.isExcepted,
+    });
+    return answer;
+  };
+}
+
+function evaluated(prepared: PreparedFacts): Finding[] {
+  const { rules, facts, context, options } = prepared;
   const modules = reuseModules(facts);
+  const conditions = conditionsOnce(prepared);
   return rules.flatMap((rule) => {
     const evaluator = required(EVALUATORS[rule], `evaluator of the fact rule ${rule}`);
-    const input: EvaluatorInput = { facts, modules, context, options };
+    const input: EvaluatorInput = { facts, modules, conditions, context, options };
     if (!present(FACT_RULE_LISTS[rule]).includes(NEAR_DUPLICATE_UNITS)) {
       return evaluator(input);
     }

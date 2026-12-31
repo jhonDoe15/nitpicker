@@ -18,6 +18,8 @@ rules of a module to the engine and leaves PMD the rules it implements in Java (
   for engine code").
 - `src/project/`: what a runner needs in every language: nitpicker's globs, exceptions, identities and the report rows.
   `src/typescript/runner/` adds the policy, layout and files of a TypeScript project.
+- `src/conditions/`: the conditions that the code before them decides or that have a shorter form, the whole-number
+  operations that go wrong and the results that are misread (`condition-rules`)
 - `src/near/`: the near-duplicate search, and the units every language hands it (`src/near/units/`, see
   "Near-duplicate units").
 - `src/java/`: Java checks on the syntax tree (a set of Checkstyle checks, facts, metrics).
@@ -592,6 +594,7 @@ engine is found.
 | jdeps (class dependency graph)                                               | `java-class-edges`: the edges of `jdeps -verbose:class -filter:none`, read from the class files                                                                                     | the engine is off, has no binary, hands a class file or a missing folder back (exit status 3) or fails; the reason goes to stderr                                                                                                                                           | none left                                                                           |
 | nitpicker's source rules for Java and Kotlin                                 | `java-review`: the ten rules listed in `ENGINE_REVIEW_RULES` (`languages/java/adapters/review-rules/engine-rows/review-rows.mts`)                                                   | never: no other tool has them; with the engine off they leave a notice                                                                                                                                                                                                      |
 | the annotations that silence PMD, SpotBugs or Error Prone                    | `java-suppressions`: reported as `InlineSuppression`                                                                                                                                | never: with the engine off they leave a notice                                                                                                                                                                                                                              |
+| `decided-condition` and `shorter-condition` for Java, Kotlin, Python, Go and Rust, `integer-slip` for Java, Kotlin and Go, `result-slip` for every language but Rust | `condition-rules`: conditions that are decided or have a shorter form, and numbers that are misread                                                                                                                 | never: no other tool has it; with the engine off it leaves a notice                                                                                                                                                                                                         |
 | annotation facts of class path jars (test-only classes, unbound Spring keys) | `java-jar-annotations`: meta-annotations and the Spring property keys, read from the class files                                                                                    | the engine is off, has no binary, leaves a jar out (it cannot read the archive or a class) or fails                                                                                                                                                                         | none left                                                                           |
 | the formatter, detekt, Kotlin PSI                                            | nothing                                                                                                                                                                             | always                                                                                                                                                                                                                                                                      | not moved                                                                           |
 
@@ -1371,6 +1374,10 @@ name;` (or one with `#[path]`) declares in a listed file, also inside an inline 
   `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
   children; a block's last expression is a `return` in a function body.
   A node's `item` is the declared item its names stand for, and `converts` holds the types of a conversion.
+- `condition-rules --in <jsonl> --out <jsonl>`: finds the conditions that the code before them decides or
+  that have a shorter form, the whole-number operations that go wrong and the results that are misread, for the rules
+  each unit names, in the units `nearDuplicateUnits` lists. Each unit is a line with its fields and a line with
+  its tree; each output line is a finding, or the reason why the rule crashed on a unit.
 - `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` questions (`conditions`, `query`, `options`
   per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
   settle it. With `"explain": true` the result is a counterexample, the values of the named unknowns that break
@@ -1623,11 +1630,10 @@ Known differences:
 
 `decided-condition` asks whether the conditions before a test already decide it, and `shorter-condition`,
 `integer-slip` and the near-duplicate proofs ask questions of the same kind. The engine answers them with its own
-solver, so no foreign solver has to be built for, or shipped with, the engine targets. The checks written in
-TypeScript ask through `logic-decide`.
+solver, so no foreign solver has to be built for, or shipped with, the engine targets. The proofs, which
+are written in TypeScript, ask through `logic-decide`; `condition-rules` asks it directly.
 
-`solver::facts::solve_facts(conditions, query)` is `solveFacts`: the truth table of
-`shared/logic/propositional.mts` first (`table.rs`), then `solver::decide` when values matter. `decide` gives
+`solver::facts::solve_facts(conditions, query)` tries a truth table first (`table.rs`), then `solver::decide` when values matter. `decide` gives
 "true", "false", "open" or "unreachable", and works in four steps:
 
 1. `formula/encode.rs` gives every node of a term a number, a not-a-number flag and a truth value:
@@ -1699,7 +1705,7 @@ square of their size over 16 unknowns, from a budget of 20,000 steps. A countere
 The checks asked Z3 before the engine had a solver. Its answers were recorded, so the comparison still runs without it.
 `cargo test solver::` replays `tests/fixtures/solver/*.jsonl`: the 58 questions the rule's own tests put to Z3
 and 960 random ones (seed 2026, a quarter of the open answers kept). Each line also checks the truth
-table, `needsValues` and `solveFacts`. `NITPICKER_SOLVER_CORPUS=<file>:<file>` adds more files to the replay.
+table, `needs_values` and `solve_facts`. `NITPICKER_SOLVER_CORPUS=<file>:<file>` adds more files to the replay.
 `explain.jsonl` holds 79 questions that want a counterexample: the replay checks that the engine finds one where Z3
 does, proves there is none where Z3 finds none, and names the same unknowns.
 
