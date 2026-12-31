@@ -7,12 +7,13 @@ import { realTemporaryDirectory } from '../temporary-files.mts';
 import { PROJECT_FOLDER } from './aged-folders.mts';
 import { privateCacheFolder, temporaryCacheFolder } from './writable-folder.mts';
 
-export const SNAPSHOT_DIRECTORY_NAMES: readonly string[] = ['base', 'head'];
+const SNAPSHOT_DIRECTORY_NAMES: readonly string[] = ['base', 'head'];
 export const HEAD_CHECKOUTS_FOLDER = 'head-checkouts';
 export const REUSABLE_HEAD_PREFIX = 'nitpicker-diff-head';
 
 const TEMPORARY_PREFIX = 'nitpicker-diff-';
 const OWNER_ONLY = 0o700;
+const REUSABLE_HEAD_SEGMENTS = 3;
 const PROJECT_HASH = PROJECT_FOLDER;
 const REUSABLE_SLOT = /^nitpicker-diff-head(?:-[1-9]\d*)?$/u;
 
@@ -86,7 +87,7 @@ function reusableSnapshotFolder(candidate: string, environment: Environment): st
     const segments = relativeInside(root, candidate);
     if (
       segments !== undefined &&
-      segments.length >= 3 &&
+      segments.length >= REUSABLE_HEAD_SEGMENTS &&
       PROJECT_HASH.test(textOf(segments[0])) &&
       REUSABLE_SLOT.test(textOf(segments[1])) &&
       segments[2] === 'head'

@@ -4,10 +4,7 @@ import { shippedCompilerManifest } from './compilers/shipped-compiler.mts';
 import { findPackageJSON } from './package-lookup/package-json.mts';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-  isSnapshotWorktreeEntry,
-  SNAPSHOT_DIRECTORY_NAMES,
-} from './cache-folder/snapshot-worktree.mts';
+import { isSnapshotWorktreeEntry } from './cache-folder/snapshot-worktree.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingError,
@@ -82,7 +79,7 @@ function installedTool(name: string, { owningManifest, owningPeers, from }: Owni
     throw missingToolError(name, from, owningManifest.peerDependencies?.[name]);
   }
   const root = realpathSync(path.dirname(packageFile));
-  if (isAnalyzedSnapshotPath(packageFile) || isAnalyzedSnapshotPath(root)) {
+  if (isSnapshotWorktreeEntry(packageFile) || isSnapshotWorktreeEntry(root)) {
     throw new Error(`Tool ${name} must not resolve from an analyzed snapshot`);
   }
   const installed = readManifest(path.join(root, PACKAGE_MANIFEST));
@@ -179,10 +176,6 @@ export function toolNameForPath(relativeToolPath: string): string {
   const parts = relativeToolPath.split('/');
   const first = textOf(parts[0]);
   return first.startsWith('@') ? parts.slice(0, 2).join('/') : first;
-}
-
-function isAnalyzedSnapshotPath(candidate: string): boolean {
-  return isSnapshotWorktreeEntry(candidate);
 }
 
 function readManifest(file: string): Manifest {

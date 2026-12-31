@@ -60,22 +60,26 @@ function conflicting(left: Features, right: Features): boolean {
   return false;
 }
 
+type FeaturesOf = (selection: readonly string[]) => Features;
+
+function fits(group: readonly Alone[], crate: Alone, featuresOf: FeaturesOf): boolean {
+  if (group.some((member) => conflicting(member.features, crate.features))) {
+    return false;
+  }
+  const members = [...group, crate];
+  const together = featuresOf(members.map(({ name }) => name).toSorted());
+  return members.every((member) => sameAlone(member, together));
+}
+
 export function groupOf(
   mine: string,
   alone: readonly Alone[],
-  featuresOf: (selection: readonly string[]) => Features,
+  featuresOf: FeaturesOf,
 ): readonly string[] {
   const groups: Alone[][] = [];
   const bySize = alone.toSorted((left, right) => right.features.size - left.features.size);
   for (const crate of bySize) {
-    const fitting = groups.find((group) => {
-      if (group.some((member) => conflicting(member.features, crate.features))) {
-        return false;
-      }
-      const members = [...group, crate];
-      const together = featuresOf(members.map(({ name }) => name).toSorted());
-      return members.every((member) => sameAlone(member, together));
-    });
+    const fitting = groups.find((group) => fits(group, crate, featuresOf));
     if (fitting === undefined) {
       groups.push([crate]);
     } else {

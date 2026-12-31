@@ -29,7 +29,7 @@ function hasActiveSlotLock(folder: string): boolean {
       return true;
     }
     const taken = attempt(() => acquireFileLock(lockPath));
-    if (!taken.ok || !taken.value.acquired) {
+    if (!(taken.ok && taken.value.acquired)) {
       return true;
     }
     taken.value.release();
@@ -41,7 +41,7 @@ export function useCheckoutFolder(folder: string, source: string, now = new Date
   return useAgedFolder(folder, source, {
     now,
     describe: 'the head checkout folders are in use',
-    requireLock: true,
+    lock: 'required',
     isActive: hasActiveSlotLock,
     afterRetire: (repositoryRoot) => {
       attempt(() => runGit(repositoryRoot, ['worktree', 'prune']));
@@ -63,7 +63,7 @@ export function leaseCheckoutSlot(
   if (!created.ok) {
     return undefined;
   }
-  for (let slot = 1; slot <= count; slot += 1) {
+  for (const slot of Array.from({ length: count }, (_, index) => index + 1)) {
     const name = slotNameOf(slot);
     const lockPath = path.resolve(projectFolder, `${name}.lock`);
     if (heldLocks.has(lockPath)) {

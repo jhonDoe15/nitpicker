@@ -31,7 +31,7 @@ const RETIRED_FOLDER = /^[0-9a-f]{16}\.unused$/u;
 export type AgedFolderOptions = {
   readonly describe: string;
   readonly now?: Date | undefined;
-  readonly requireLock?: boolean | undefined;
+  readonly lock?: 'required' | 'preferred' | undefined;
   readonly isActive?: ((folder: string) => boolean) | undefined;
   readonly afterRetire?: ((source: string) => void) | undefined;
 };
@@ -104,7 +104,7 @@ function retireFolder(retired: string, afterRetire: AgedFolderOptions['afterReti
 export function useAgedFolder(
   folder: string,
   source: string,
-  { describe, now = new Date(), requireLock = false, isActive, afterRetire }: AgedFolderOptions,
+  { describe, now = new Date(), lock = 'preferred', isActive, afterRetire }: AgedFolderOptions,
 ): boolean {
   const root = path.dirname(folder);
   const prepared = attempt(() => {
@@ -128,7 +128,7 @@ export function useAgedFolder(
     );
   });
   if (!marked.ok) {
-    if (requireLock) {
+    if (lock === 'required') {
       return false;
     }
     const touched = attempt(() => {

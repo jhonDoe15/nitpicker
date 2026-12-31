@@ -117,23 +117,38 @@ function serve(socket: Socket, line: string, pools: Pools): void {
     launch(socket, request, pools.tools);
     return;
   }
-  withPackageSlot(socket, pools.slots, () => launch(socket, request, pools.checks));
+  withPackageSlot(socket, pools.slots, () => {
+    launch(socket, request, pools.checks);
+  });
 }
 
 export function withPackageSlot(socket: Socket, slots: Semaphore, launchCheck: () => void): void {
   const stop = new AbortController();
-  socket.once('close', () => stop.abort());
-  void slots.acquire(1, stop.signal).then(
-    (release) => {
-      if (socket.destroyed) {
-        release();
-        return;
-      }
-      socket.once('close', release);
-      launchCheck();
-    },
-    () => undefined,
-  );
+  socket.once('close', () => {
+    stop.abort();
+  });
+  void launchInSlot({ socket, slots, signal: stop.signal }, launchCheck);
+}
+
+async function launchInSlot(
+  {
+    socket,
+    slots,
+    signal,
+  }: { readonly socket: Socket; readonly slots: Semaphore; readonly signal: AbortSignal },
+  launchCheck: () => void,
+): Promise<void> {
+  try {
+    const release = await slots.acquire(1, signal);
+    if (socket.destroyed) {
+      release();
+      return;
+    }
+    socket.once('close', release);
+    launchCheck();
+  } catch (error) {
+    answer(socket, { stderr: String(error) });
+  }
 }
 
 function launch(socket: Socket, request: Request, pool: Keeping): void {
@@ -176,9 +191,15 @@ function accept(socket: Socket, pools: Pools): void {
 }
 
 async function closeAll(
-  server: Server,
-  sockets: ReadonlySet<Socket>,
-  folder: string | undefined,
+  {
+    server,
+    sockets,
+    folder,
+  }: {
+    readonly server: Server;
+    readonly sockets: ReadonlySet<Socket>;
+    readonly folder: string | undefined;
+  },
   pools: Pools,
 ) {
   await closeServer(server, sockets);
@@ -221,6 +242,6 @@ export async function startRunHosts(
       [RUN_HOSTS_VARIABLE]: chosen.address,
       [SHARE_CHECKS]: checks === 'local' ? '0' : '1',
     },
-    close: () => closeAll(server, sockets, chosen.folder, pools),
+    close: () => closeAll({ server, sockets, folder: chosen.folder }, pools),
   };
 }

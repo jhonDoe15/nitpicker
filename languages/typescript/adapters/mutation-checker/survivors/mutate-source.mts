@@ -33,10 +33,10 @@ export function hasSurvivingMutants(report: MutationReport): boolean {
 
 export function canonicalPath(
   filePath: string,
-  caseSensitive: boolean = ts.sys.useCaseSensitiveFileNames,
+  system: Pick<TypeScript.System, 'useCaseSensitiveFileNames'> = ts.sys,
 ): string {
   const resolved = path.resolve(filePath);
-  return caseSensitive ? resolved : resolved.toLowerCase();
+  return system.useCaseSensitiveFileNames ? resolved : resolved.toLowerCase();
 }
 
 export function pathKeys(filePath: string): readonly string[] {

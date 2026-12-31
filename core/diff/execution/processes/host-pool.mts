@@ -142,8 +142,7 @@ function finishTask(host: Host, { status, megabytes, retire }: HostStatus): void
 function hostOf(
   child: ChildProcess,
   key: string,
-  idleExitMs: number,
-  pool: Keeping | undefined,
+  { idleExitMs, pool }: Pick<Required<HostOptions>, 'idleExitMs' | 'pool'>,
 ): Host {
   const doneWork = new Set<string>();
   const host: Host = {
@@ -186,7 +185,7 @@ function startHost(
     stdio: ['pipe', 'ignore', 'pipe', 'pipe'],
   });
   trackChild(child);
-  const host = hostOf(child, key, idleExitMs, pool);
+  const host = hostOf(child, key, { idleExitMs, pool });
   child.stdin?.on('error', () => undefined);
   child.stderr?.on('data', (chunk: Buffer) => {
     collectHostStderr(host, chunk);
@@ -256,6 +255,10 @@ function readAndRemove(file: string): string {
   }
 }
 
+export function taskEvents(): { readonly events: EventEmitter; readonly stderr: EventEmitter } {
+  return { events: new EventEmitter(), stderr: new EventEmitter() };
+}
+
 export function startHostedTask(
   invocation: HostedInvocation,
   stdoutFile: string,
@@ -264,8 +267,7 @@ export function startHostedTask(
   const stderrFile = `${stdoutFile}.stderr`;
   writeFileSync(stderrFile, '');
   const host = takeHost(invocation, { idleExitMs, folders, pool });
-  const events = new EventEmitter();
-  const stderr = new EventEmitter();
+  const { events, stderr } = taskEvents();
   host.current = (status, signal, hostStderr) => {
     const text = `${readAndRemove(stderrFile)}${hostStderr}`;
     if (text !== '') {

@@ -21,18 +21,20 @@ export type PackageChecks = 'local' | 'single' | 'parallel';
 
 export function packageChecksOf(
   rows: readonly ProjectRow[],
-  capacity: Capacity,
-  cli: MonorepoCli,
+  { capacity, cli }: { readonly capacity: Capacity; readonly cli: MonorepoCli },
   cpus = availableParallelism(),
 ): PackageChecks {
   const packages = rows.filter(
     ({ selection, project }) => selection.selected && project.preset === 'typescript',
   );
-  if (packages.length <= SMALL_TYPESCRIPT_RUN) return 'local';
-  const small = (row: ProjectRow) =>
-    cli.options.jobs === undefined
+  if (packages.length <= SMALL_TYPESCRIPT_RUN) {
+    return 'local';
+  }
+  function small(row: ProjectRow): boolean {
+    return cli.options.jobs === undefined
       ? capacity.weightOf(row) === 1
       : projectFilePaths(row.project.absolute).length <= SMALL_PROJECT_FILES;
+  }
   return cpus <= 2 && packages.every(small) ? 'single' : 'parallel';
 }
 

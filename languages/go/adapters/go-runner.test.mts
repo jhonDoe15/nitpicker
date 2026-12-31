@@ -18,7 +18,7 @@ describe('Go test selection', () => {
     const { findings } = analyzeGoSnapshot({
       projectRoot: temporaryRoot('go-project-'),
       environment: { XDG_CACHE_HOME: temporaryRoot('go-cache-') },
-      policy: { quick },
+      policy: quick ? { quick } : {},
       spawn,
     });
 

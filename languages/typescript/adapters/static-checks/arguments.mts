@@ -2,7 +2,6 @@ import { realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { snapshotWorktreeFolder } from '../../../../core/tooling/cache-folder/snapshot-worktree.mts';
-import { textOf } from '../../../../shared/values/readers.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { DRIVE_ROOT } from '../../../../shared/patterns/file-patterns.mts';
 

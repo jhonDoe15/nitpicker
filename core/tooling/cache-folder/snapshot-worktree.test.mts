@@ -23,6 +23,7 @@ function makeTemp(prefix: string): string {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   for (const folder of leftovers.splice(0)) {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -71,7 +72,6 @@ describe('headCheckoutsRoot', () => {
     vi.stubEnv('TEMP', blocked);
 
     expect(headCheckoutsRoot({ XDG_CACHE_HOME: blocked })).toBeUndefined();
-    vi.unstubAllEnvs();
   });
 });
 

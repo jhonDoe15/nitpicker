@@ -16,7 +16,7 @@ function packageOf(value: unknown): CargoPackage {
   const edition = fieldOf(value, 'edition');
   const dependencies = fieldOf(value, 'dependencies');
   return {
-    dependencyFree: Array.isArray(dependencies) && dependencies.length === 0,
+    ...(Array.isArray(dependencies) && dependencies.length === 0 && { dependencyFree: true }),
     name: textOf(fieldOf(value, 'name')),
     manifestPath: textOf(fieldOf(value, 'manifest_path')),
     edition: typeof edition === 'string' && edition !== '' ? edition : DEFAULT_EDITION,

@@ -5,6 +5,7 @@ import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import type { Mutant, MutationReport } from '../../quality-areas/typed/mutation.mts';
 import { testOptions } from '../../test-runners/test-support/test-options.mts';
 import { strictProjects } from '../test-support/strict-project.mts';
+import { statusesOf, tsconfigPathOf } from '../test-support/survivor-check.mts';
 import { checkSurvivingMutants, openMutationChecker } from './check-survivors.mts';
 import { canonicalPath, hasSurvivingMutants, pathKeys } from './mutate-source.mts';
 import { createSourceReader } from './native-projects.mts';
@@ -30,13 +31,9 @@ function mutantFor(source: string, from: string, replacement: string): Mutant {
 
 function tsconfigFor(root: string) {
   return {
-    tsconfigPath: path.join(root, 'tsconfig.json'),
+    tsconfigPath: tsconfigPathOf(root),
     writeRelaxed: () => Promise.resolve(),
   };
-}
-
-function statusesOf(report: MutationReport, file = 'src/main.ts'): string[] {
-  return (report.files?.[file]?.mutants ?? []).map(({ status }) => status);
 }
 
 describe.each(['native', 'project'] as const)(
@@ -135,7 +132,7 @@ describe.each(['native', 'project'] as const)(
         { skipLibCheck: true },
         {
           'tsconfig.json': JSON.stringify({
-            compilerOptions: { strict: true, types: [] },
+            compilerOptions: { strict: true, lib: ['ES2022'], types: [] },
             files: [],
           }),
         },
@@ -238,7 +235,9 @@ describe('survivor checker fast paths and fallbacks', () => {
     );
     const link = path.join(root, 'src/alias.ts');
     symlinkSync(path.join(root, 'src/main.ts'), link);
-    expect(canonicalPath('/Tmp/Mixed.TS', false)).toBe('/tmp/mixed.ts');
+    expect(canonicalPath('/Tmp/Mixed.TS', { useCaseSensitiveFileNames: false })).toBe(
+      '/tmp/mixed.ts',
+    );
     expect(pathKeys(link).length).toBe(2);
     expect(hasSurvivingMutants({})).toBe(false);
     expect(hasSurvivingMutants({ files: { 'src/empty.ts': {} } })).toBe(false);
@@ -263,7 +262,7 @@ describe('survivor checker fast paths and fallbacks', () => {
       { skipLibCheck: true },
       {
         'tsconfig.json': JSON.stringify({
-          compilerOptions: { strict: true, types: [] },
+          compilerOptions: { strict: true, lib: ['ES2022'], types: [] },
           references: [{}],
         }),
       },
@@ -345,7 +344,7 @@ describe('survivor checker fast paths and fallbacks', () => {
             api: { ...baseApi, createSnapshot: () => ({ getProjects: () => [] }) },
           }),
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow('ENOENT');
     expect(closed).toBe(4);
   });
 
@@ -366,7 +365,7 @@ describe('survivor checker fast paths and fallbacks', () => {
       {
         'tsconfig.strict.json': JSON.stringify({
           extends: './tsconfig.json',
-          compilerOptions: { noUncheckedIndexedAccess: true },
+          compilerOptions: { noUncheckedIndexedAccess: true, lib: ['ES2022'], types: [] },
         }),
       },
     );
@@ -401,6 +400,7 @@ describe('survivor checker fast paths and fallbacks', () => {
             strict: true,
             baseUrl: '.',
             skipLibCheck: true,
+            lib: ['ES2022'],
             types: [],
           },
           references: [],

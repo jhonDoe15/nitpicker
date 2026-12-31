@@ -74,7 +74,7 @@ export function sharedCommand(
         runOnce,
       ),
     tryNow: () => {
-      const lock = acquireFileLock(lockPath);
+      const lock = (context.acquireLock ?? acquireFileLock)(lockPath);
       if (!lock.acquired) {
         return undefined;
       }
