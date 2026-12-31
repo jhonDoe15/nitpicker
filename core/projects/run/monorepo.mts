@@ -34,7 +34,10 @@ import { runRowsWithSharedBase } from './execution/shared-base.mts';
 import type { ExitCode } from '../../cli-context.mts';
 import { runProjectsEnvironment } from '../../../shared/processes/run-projects/run-projects.mts';
 import { withRunLanguages } from '../../languages/language-table.mts';
-import { withRunWorkingTree } from '../../diff/reporting/run-stamp/run-digest.mts';
+import {
+  type RunWorkingTree,
+  withRunWorkingTree,
+} from '../../diff/reporting/run-stamp/run-digest.mts';
 import type {
   Inspection,
   MonorepoCli,
@@ -124,11 +127,16 @@ function execute(planned: Planned, cli: MonorepoCli, runProject: RunProject): Ex
   return withRunLanguages(presets, () => executeLoaded(planned, cli, runProject));
 }
 
-function withRunProjects(cli: MonorepoCli, rows: readonly ProjectRow[]): MonorepoCli {
+function withRunFacts(
+  cli: MonorepoCli,
+  rows: readonly ProjectRow[],
+  workingTree: RunWorkingTree,
+): MonorepoCli {
   const folders = rows
     .filter(({ selection }) => selection.selected)
     .map(({ project }) => project.absolute);
-  return { ...cli, environment: { ...cli.environment, ...runProjectsEnvironment(folders) } };
+  const facts = { ...runProjectsEnvironment(folders), ...workingTree };
+  return { ...cli, environment: { ...cli.environment, ...facts } };
 }
 
 function executeLoaded(planned: Planned, cli: MonorepoCli, runProject: RunProject): ExitCode {
@@ -140,17 +148,14 @@ function executeLoaded(planned: Planned, cli: MonorepoCli, runProject: RunProjec
   const notices = noticesOf(plan, prepared, cli);
   cli.stdout.write(renderPlan({ plan, rows, outside, details: cli.options.details }));
   const finish = finisher(planned, prepared, { cli, notices, startedAt });
-  const context = {
-    cli: withRunProjects(cli, rows),
-    runProject,
-    outputRoot,
-    comparison,
-    analyzers,
-  };
+  const shared = { runProject, outputRoot, comparison, analyzers };
   const results = withRunWorkingTree(
     { root: plan.root, outputRoot },
     plan.projects.map(({ absolute }) => absolute),
-    () => runRowsWithSharedBase(rows, context, plan.repositoryRoot),
+    (workingTree) => {
+      const context = { ...shared, cli: withRunFacts(cli, rows, workingTree) };
+      return runRowsWithSharedBase(rows, context, plan.repositoryRoot);
+    },
   );
   if (results instanceof Promise) {
     return finishedLater(results, finish, cli);
