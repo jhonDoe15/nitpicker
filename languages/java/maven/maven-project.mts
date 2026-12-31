@@ -1,3 +1,5 @@
+import { moduleLinks } from './quick/parallel/module-links.mts';
+import { hasParallelPlugins } from './quick/parallel/parallel-plugins.mts';
 import { isPublished, isTrue } from './configuration/publishing.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -101,12 +103,14 @@ function describeModule(project: XmlElement, { basedir, pomFile }: ModuleFiles):
   const failsafe = plugins.get(FAILSAFE);
   const reports = setting(surefire, 'test', 'reportsDirectory');
   const failsafeReports = setting(failsafe, INTEGRATION_TEST, 'reportsDirectory');
+  const requires = [...new Set(requiredCoordinates(project, plugins, pomFile))];
   const integrationTests = defaultExecution(failsafe, INTEGRATION_TEST);
   return {
     basedir,
     pomFile,
     coordinates: coordinates(project),
     packaging: packagingOf(project),
+    parallelPlugins: hasParallelPlugins(project, packagingOf(project)),
     buildDirectory,
     ...layoutOf({ build, plugins, basedir, buildDirectory }),
     surefireReports:
@@ -124,7 +128,8 @@ function describeModule(project: XmlElement, { basedir, pomFile }: ModuleFiles):
     ...jacocoSettings(plugins.get(JACOCO), basedir),
     archunitIncludes: textAt(project, 'properties', 'nitpicker.archunit.includes'),
     compiler: moduleCompiler(project),
-    requires: [...new Set(requiredCoordinates(project, plugins, pomFile))],
+    requires,
+    links: moduleLinks(project, { basedir, requires }),
   };
 }
 

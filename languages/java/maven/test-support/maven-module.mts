@@ -9,6 +9,7 @@ export function mavenModule(fields: Partial<MavenModule> = {}): MavenModule {
     pomFile: path.join(basedir, 'pom.xml'),
     coordinates: 'demo:app:1',
     packaging: 'jar',
+    parallelPlugins: true,
     buildDirectory,
     outputDirectory: path.join(buildDirectory, 'classes'),
     testOutputDirectory: path.join(buildDirectory, 'test-classes'),
@@ -27,6 +28,7 @@ export function mavenModule(fields: Partial<MavenModule> = {}): MavenModule {
     archunitIncludes: undefined,
     compiler: undefined,
     requires: [],
+    links: { artifacts: [], paths: [] },
     kotlin: undefined,
     ...fields,
   };
