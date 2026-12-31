@@ -2,6 +2,8 @@
 //! from parameterized vararg type X`, at the line of its first parameter (javac's `params.head`), or of the record for
 //! a record's components. A call in variable-arity form of such a method gets `unchecked generic array creation for
 //! varargs parameter of type X[]` with the element type the call gives it, when the engine can tell that type.
+mod shared;
+
 use super::{Unchecked, reifiable, safe_varargs};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::errorprone::nodes::class_position;
@@ -192,6 +194,12 @@ fn given(unchecked: &Unchecked, call: Node, resolved: &Call, element: &Type) -> 
         }
     }
     if mentions_any(element, &method.type_parameters) {
+        if shared::casts_to_intersection(&passed[fixed.min(passed.len())..]) {
+            return None;
+        }
+        if shared::reifiable_whatever_inferred(unchecked, call, method, element, &passed[fixed.min(passed.len())..]) {
+            return Some(None);
+        }
         return inferred(unchecked, call, method, element, &passed[fixed.min(passed.len())..]).map(Some);
     }
     if element.mentions_variable() && !settled_receiver(unchecked, call, resolved) {
