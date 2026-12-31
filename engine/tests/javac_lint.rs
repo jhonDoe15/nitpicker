@@ -34,6 +34,8 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("imports/b/User.java", "removal"),
     ("imports/b/User2.java", "deprecation"),
     ("imports/b/User2.java", "removal"),
+    ("inferred/v/Linked.java", "cast"),
+    ("inferred/v/Linked.java", "unchecked"),
     ("members/m/Patterns.java", "deprecation"),
     ("members/m/Patterns.java", "removal"),
     ("members/m/Patterns.java", "unchecked"),

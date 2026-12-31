@@ -19,3 +19,22 @@ class Locals {
         List raw = copy;
     }
 }
+
+class Iterated {
+    void casts(String name) throws Exception {
+        for (var each : List.of(name)) {
+            Object one = (String) each;
+        }
+        try (var reader = Iterated.open(name)) {
+            Object two = (java.io.StringReader) reader;
+        }
+    }
+
+    static <T> java.io.StringReader open(T value) {
+        return null;
+    }
+
+    static <T extends AutoCloseable> T same(T value) {
+        return value;
+    }
+}

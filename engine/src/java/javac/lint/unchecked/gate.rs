@@ -75,8 +75,9 @@ fn written_raw<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &
     None
 }
 
-/// Whether the locals declared with this `var` have a type the engine can get wrong: one javac infers and the engine does not
-/// solve, or the variable it captures a wildcard to, which it widens to the bound. The parameter of a lambda is as one without `var`.
+/// Whether the locals declared with this `var` have a type the engine can get wrong: one javac infers and the engine
+/// does not solve, or the variable it captures a wildcard to, which it widens to the bound. The parameter of a lambda
+/// is as one without `var`.
 fn inferred_local(unchecked: &Unchecked, written: Node) -> bool {
     let Some(declaration) = parent(written) else {
         return true;

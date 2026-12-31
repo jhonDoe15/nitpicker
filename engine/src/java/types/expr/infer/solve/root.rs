@@ -23,7 +23,7 @@ impl<'a> Resolver<'a> {
 
     /// Whether the type of a generic call or diamond comes from solving it as javac does.
     pub fn solved(&self, value: Node) -> bool {
-        self.as_declared && self.solved_call(value).is_some()
+        self.solved_call(value).is_some()
     }
 
     pub(in crate::java::types::expr) fn solved_parameter(&self, lambda: Node, position: usize) -> Option<Type> {
