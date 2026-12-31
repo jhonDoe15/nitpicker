@@ -131,6 +131,7 @@ IT_NO_SUCH_ELEMENT	spotbugs/IT_NO_SUCH_ELEMENT	Iterator next method cannot throw
 JLM_JSR166_LOCK_MONITORENTER	spotbugs/JLM_JSR166_LOCK_MONITORENTER	Synchronization performed on lock
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	spotbugs/JLM_JSR166_UTILCONCURRENT_MONITORENTER	Synchronization performed on util concurrent instance
 JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT	spotbugs/JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT	Using monitor style wait methods on util concurrent abstraction
+JSP_INCLUDE	own	A JSP included by a path that is no constant, which can run code of the attacker.
 LDAP_ENTRY_POISONING	own	An LDAP search that returns objects, which can deserialize attacker-supplied classes.
 LDAP_INJECTION	own	An LDAP query built from a value the code does not control.
 MC_OVERRIDABLE_METHOD_CALL_IN_CLONE	spotbugs/MC_OVERRIDABLE_METHOD_CALL_IN_CLONE	An overridable method is called from the clone method
@@ -208,6 +209,7 @@ RC_REF_COMPARISON	spotbugs/RC_REF_COMPARISON	Suspicious reference comparison
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	spotbugs/RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	Suspicious reference comparison of boolean values
 REC_CATCH_EXCEPTION	spotbugs/REC_CATCH_EXCEPTION	Exception is caught when exception is not thrown
 REDOS	own	A regular expression with nested or overlapping repetition whose matching time grows at least polynomially, and for some patterns exponentially, with the input length.
+REQUESTDISPATCHER_FILE_DISCLOSURE	own	A request dispatcher for a path from a value the code does not control, which can show protected files.
 RI_REDUNDANT_INTERFACES	spotbugs/RI_REDUNDANT_INTERFACES	Class implements same interface as superclass
 RR_NOT_CHECKED	spotbugs/RR_NOT_CHECKED	Method ignores results of inputstream read
 RSA_KEY_SIZE	own	An RSA key generator set up with fewer than 2048 bits.
@@ -321,6 +323,7 @@ WL_USING_GETCLASS_RATHER_THAN_CLASS_LITERAL	spotbugs/WL_USING_GETCLASS_RATHER_TH
 WMI_WRONG_MAP_ITERATOR	spotbugs/WMI_WRONG_MAP_ITERATOR	Inefficient use of keyset iterator instead of entryset iterator
 XML_DECODER	own	java.beans.XMLDecoder reading input the code does not control, which can run any code.
 XPATH_INJECTION	own	An XPath expression built from a value the code does not control.
+XSS_JSP_PRINT	own	A value written to a JSP page without encoding, which can run script in the browser.
 XSS_SERVLET	own	Servlet output (a response writer, stream or error message) written from a value the code does not control.
 XXE_DOCUMENT	own	A DocumentBuilder that resolves external entities.
 XXE_DTD_TRANSFORM_FACTORY	own	A TransformerFactory that reads external DTDs.

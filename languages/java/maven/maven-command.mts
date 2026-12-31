@@ -11,7 +11,7 @@ import { explainedError } from '../../../shared/messages/troubleshooting.mts';
 import { mavenBudget } from '../adapters/gradle-wrapper/gradle-budget.mts';
 import { describeProcessEnd, wasInterrupted } from '../../../shared/processes/process-failure.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
-import type { JavaSpawn, SpawnResult } from '../adapters/typed/java-values.mts';
+import type { JavaEnvironment, JavaSpawn, SpawnResult } from '../adapters/typed/java-values.mts';
 import { floorOf } from '../../../shared/support/versions.mts';
 import { shortRunEnvironment } from './parallel/slots/tool-slots.mts';
 import { mavenWrapperFailure } from './programs/wrapper/maven-wrapper.mts';
@@ -189,8 +189,8 @@ function javaFailureMessage(tool: string, result: SpawnResult, detail: string): 
     : `${tool} failed with exit code ${String(result.status)}: ${detail === '' ? 'no diagnostic output' : detail}`;
 }
 
-export function javaCommand(name: string): string {
-  const home = process.env['JAVA_HOME'];
+export function javaCommand(name: string, environment: JavaEnvironment = process.env): string {
+  const home = environment['JAVA_HOME'] ?? process.env['JAVA_HOME'];
   const candidate = home === undefined || home === '' ? undefined : path.join(home, 'bin', name);
   return candidate !== undefined && (existsSync(candidate) || existsSync(`${candidate}.exe`))
     ? candidate

@@ -11,7 +11,7 @@ use std::sync::{Arc, OnceLock};
 pub(in super::super) struct Stored {
     pub(in super::super) origin: Origin,
     /// By `ParameterNames`.
-    parsed: [OnceLock<Option<ClassInfo>>; 2],
+    parsed: [OnceLock<Option<Box<ClassInfo>>>; 2],
     /// The size of the class file, once for each time it was parsed, for the bytes the store holds.
     read: AtomicUsize,
 }
@@ -33,7 +33,7 @@ impl Stored {
     pub(in super::super) fn known(class: &ClassInfo) -> Arc<Stored> {
         let stored = Stored::new(Origin::File(std::path::PathBuf::new()));
         for slot in &stored.parsed {
-            slot.set(Some(class.clone())).expect("not parsed yet");
+            slot.set(Some(Box::new(class.clone()))).expect("not parsed yet");
         }
         stored
     }
@@ -49,9 +49,9 @@ impl Stored {
             self.read.fetch_add(bytes.len(), Ordering::Relaxed);
             PARSED.0.fetch_add(1, Ordering::Relaxed);
             PARSED.1.fetch_add(bytes.len() as u64, Ordering::Relaxed);
-            classfile::parse(&bytes, names)
+            classfile::parse(&bytes, names).map(Box::new)
         };
-        self.parsed[names as usize].get_or_init(parse).as_ref()
+        self.parsed[names as usize].get_or_init(parse).as_deref()
     }
 
     /// About what the class takes in memory: its name and slot, and its decoded classes once parsed. What the scan
@@ -74,6 +74,15 @@ pub fn parsed() -> (u64, u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_listed_class_takes_no_room_for_what_is_not_parsed_yet() {
+        assert!(
+            std::mem::size_of::<Stored>() <= 128,
+            "{}",
+            std::mem::size_of::<Stored>()
+        );
+    }
 
     #[test]
     fn a_class_is_kept_once_for_each_way_its_parameters_are_named() {

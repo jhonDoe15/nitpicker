@@ -1,3 +1,4 @@
+import type { JavaFinding } from '../adapters/typed/java-values.mts';
 import type { GuardModule } from '../builds/paths/module-path.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -36,7 +37,7 @@ type Clone = {
 };
 type Range = Pick<Side, 'file' | 'line' | 'endLine'>;
 type CoveredRanges = { readonly first: Side; readonly second: Side };
-type Reportable = CpdFinding & { readonly location?: unknown };
+type Reportable = CpdFinding & Pick<JavaFinding, 'location'>;
 type FindingsOptions = {
   readonly projectRoot: string;
   readonly sourceRoots?: readonly string[];

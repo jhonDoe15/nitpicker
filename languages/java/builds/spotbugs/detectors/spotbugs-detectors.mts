@@ -149,6 +149,8 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   FindReturnRef: EXPOSE_PATTERNS,
   LdapInjectionDetector: ['LDAP_INJECTION'],
   XssServletDetector: ['XSS_SERVLET'],
+  XssJspDetector: ['XSS_JSP_PRINT', 'XSS_SERVLET'],
+  JspIncludeDetector: ['JSP_INCLUDE'],
   HttpResponseSplittingDetector: ['HTTP_RESPONSE_SPLITTING'],
   ObjectDeserializationDetector: ['OBJECT_DESERIALIZATION'],
   ReDosDetector: ['REDOS'],

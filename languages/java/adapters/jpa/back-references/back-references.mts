@@ -1,5 +1,7 @@
 import path from 'node:path';
-import { entityModel, type EntityModel, type EntityRelation } from './entity-model.mts';
+import { entityModel, modelFiles, type EntityModel, type EntityRelation } from './entity-model.mts';
+import { droppedByEngine, type Asked } from './engine-back-references.mts';
+import type { EngineAnnotationOptions } from '../../../builds/jar-annotations/engine/engine-annotations.mts';
 import { readsOnlyFiltered } from './query-roots.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
 import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
@@ -63,21 +65,47 @@ function isBackReference(model: EntityModel, relation: EntityRelation): boolean 
   return readsOnlyFiltered(model, { entity, field, table });
 }
 
-export function withoutBackReferences(
-  findings: readonly JavaFinding[],
-  { projectRoot, sourceRoots = [] }: { projectRoot: string; sourceRoots?: readonly string[] },
-): JavaFinding[] {
-  let model: EntityModel | undefined;
-  return findings.filter((finding) => {
-    if (finding.tool !== 'pmd' || finding.rule !== RULE || !finding.path.endsWith('.java')) {
-      return true;
-    }
-    model ??= entityModel(projectRoot, sourceRoots);
-    const file = path.resolve(projectRoot, finding.path);
-    const line = finding.location?.line ?? 1;
+function byNode(
+  asked: readonly Asked[],
+  { projectRoot, sourceRoots }: { projectRoot: string; sourceRoots: readonly string[] },
+): ReadonlySet<number> {
+  const model = entityModel(projectRoot, sourceRoots);
+  const dropped = asked.flatMap(({ file, line }, index) => {
     const relation = model.relations.find(
       (found) => path.resolve(found.file) === file && found.first <= line && line <= found.last,
     );
-    return relation === undefined || !isBackReference(model, relation);
+    return relation !== undefined && isBackReference(model, relation) ? [index] : [];
   });
+  return new Set(dropped);
+}
+
+function mayBeBackReference({ tool, rule, path: file }: JavaFinding): boolean {
+  return tool === 'pmd' && rule === RULE && file.endsWith('.java');
+}
+
+export function withoutBackReferences(
+  findings: readonly JavaFinding[],
+  {
+    projectRoot,
+    sourceRoots = [],
+    engine,
+  }: {
+    projectRoot: string;
+    sourceRoots?: readonly string[];
+    engine?: EngineAnnotationOptions;
+  },
+): JavaFinding[] {
+  const candidates = findings.filter(mayBeBackReference);
+  if (candidates.length === 0) {
+    return [...findings];
+  }
+  const asked = candidates.map((finding) => ({
+    file: path.resolve(projectRoot, finding.path),
+    line: finding.location?.line ?? 1,
+  }));
+  const dropped =
+    droppedByEngine(modelFiles(projectRoot, sourceRoots), asked, engine) ??
+    byNode(asked, { projectRoot, sourceRoots });
+  const removed = new Set(candidates.filter((_, index) => dropped.has(index)));
+  return findings.filter((finding) => !removed.has(finding));
 }

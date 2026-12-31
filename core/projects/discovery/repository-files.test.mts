@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
@@ -81,5 +81,16 @@ describe('reads of a path outside the root', () => {
       undefined,
       'none',
     ]);
+  });
+
+  it('return the fallback when the target is a directory or symlink to one', () => {
+    const root = git.temporaryRoot('nitpicker-dir-read-');
+    mkdirSync(path.join(root, 'folder'));
+    symlinkSync(path.join(root, 'folder'), path.join(root, 'Cargo.toml'));
+
+    expect([
+      readTextOr(root, ['folder'], 'none'),
+      readTextOr(root, ['Cargo.toml'], 'none'),
+    ]).toEqual(['none', 'none']);
   });
 });
