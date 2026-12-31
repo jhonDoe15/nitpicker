@@ -3,6 +3,7 @@ use super::super::openers::{self, Callback, Opening};
 use super::super::report;
 use super::super::things::{At, Callable, Client, Env, Library, Thing, first_binding};
 use super::{Effect, Sink, Walk};
+use crate::typescript::value_flow::function_of;
 use oxc_ast::ast::{Argument, CallExpression, Expression, IdentifierReference};
 use oxc_semantic::SymbolId;
 use oxc_span::GetSpan;
@@ -24,7 +25,7 @@ const SETTLES: &[&str] = &["all", "allSettled", "race", "any"];
 
 fn over_array(call: &CallExpression, name: &str) -> bool {
     let mut given = call.arguments.iter().filter_map(Argument::as_expression);
-    OVER_ARRAYS.contains(&name) && given.any(|given| Callable::written(given).is_some())
+    OVER_ARRAYS.contains(&name) && given.any(|given| function_of(given).is_some())
 }
 
 impl<'a> Walk<'_, '_, 'a, '_> {
@@ -87,7 +88,7 @@ impl<'a> Walk<'_, '_, 'a, '_> {
 
     fn callbacks(&mut self, call: &'a CallExpression<'a>, returns_run: bool) {
         for given in call.arguments.iter().filter_map(Argument::as_expression) {
-            match (Callable::written(given), given.get_inner_expression()) {
+            match (function_of(given), given.get_inner_expression()) {
                 (Some(function), _) => self.function(function, returns_run),
                 (None, Expression::Identifier(id)) if self.local(id, None, returns_run) => {}
                 _ => self.expression(given, false),
@@ -101,7 +102,7 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             return false;
         };
         let callback = match found.callback {
-            Callback::Given(given) => Callable::written(given),
+            Callback::Given(given) => function_of(given),
             Callback::ByHand => return false,
         };
         if self.joins(call, found, &client) {
@@ -124,7 +125,7 @@ impl<'a> Walk<'_, '_, 'a, '_> {
 
     fn joins(&self, call: &CallExpression, found: &Opening, client: &Client) -> bool {
         let mut given = call.arguments.iter().filter_map(Argument::as_expression);
-        given.any(|given| Callable::written(given).is_none() && self.taint.refers(given.span()))
+        given.any(|given| function_of(given).is_none() && self.taint.refers(given.span()))
             || client.library == Some(Library::Mikro)
             || self.taint.refers(found.object.span())
     }

@@ -48,29 +48,33 @@ thread_local! {
     static COMPILED: std::cell::OnceCell<std::rc::Rc<Vec<Compiled>>> = const { std::cell::OnceCell::new() };
 }
 
-fn convert(matcher: &Matcher, names: &[String]) -> M {
+fn convert(matcher: &Matcher, names: &[String], language: Language) -> M {
     match matcher {
         Matcher::Kind(kind) => M::Kind(kind.clone()),
         Matcher::Regex(regex) => M::Regex(regex.clone()),
-        Matcher::Pattern(written) => M::Pattern(Box::new(
-            pattern::compile(written).expect("checked when the rule was read"),
-        )),
+        Matcher::Pattern(written) => {
+            let parse = if language == Language::Python {
+                pattern::python
+            } else {
+                pattern::compile
+            };
+            M::Pattern(Box::new(parse(written).expect("checked when the rule was read")))
+        }
         Matcher::Relation(relation, related) => {
             let stop = match &related.stop {
                 matcher::Stop::Neighbor => Stop::Neighbor,
                 matcher::Stop::End => Stop::End,
-                matcher::Stop::At(inner) => Stop::At(Box::new(convert(inner, names))),
+                matcher::Stop::At(inner) => Stop::At(Box::new(convert(inner, names, language))),
             };
-            M::Relation(
-                *relation,
-                related.matcher.as_ref().map(|inner| Box::new(convert(inner, names))),
-                stop,
-                related.field.clone(),
-            )
+            let matcher = related
+                .matcher
+                .as_ref()
+                .map(|inner| Box::new(convert(inner, names, language)));
+            M::Relation(*relation, matcher, stop, related.field.clone())
         }
-        Matcher::All(list) => M::All(list.iter().map(|inner| convert(inner, names)).collect()),
-        Matcher::Any(list) => M::Any(list.iter().map(|inner| convert(inner, names)).collect()),
-        Matcher::Not(inner) => M::Not(Box::new(convert(inner, names))),
+        Matcher::All(list) => M::All(list.iter().map(|inner| convert(inner, names, language)).collect()),
+        Matcher::Any(list) => M::Any(list.iter().map(|inner| convert(inner, names, language)).collect()),
+        Matcher::Not(inner) => M::Not(Box::new(convert(inner, names, language))),
         Matcher::Ref(name) => M::Ref(
             names
                 .iter()
@@ -104,19 +108,19 @@ fn kinds(matcher: &M, define: &[M]) -> Option<Vec<String>> {
     }
 }
 
-fn compile(rule: &Rule) -> Compiled {
+pub(crate) fn compile(rule: &Rule) -> Compiled {
     let names: Vec<String> = rule.define.iter().map(|(name, _)| name.clone()).collect();
     let define: Vec<M> = rule
         .define
         .iter()
-        .map(|(_, matcher)| convert(matcher, &names))
+        .map(|(_, matcher)| convert(matcher, &names, rule.language))
         .collect();
     let constraints = rule
         .constraints
         .iter()
-        .map(|(name, matcher)| (name.clone(), convert(matcher, &names)))
+        .map(|(name, matcher)| (name.clone(), convert(matcher, &names, rule.language)))
         .collect();
-    let matcher = convert(&rule.matcher, &names);
+    let matcher = convert(&rule.matcher, &names, rule.language);
     let kinds = kinds(&matcher, &define);
     Compiled {
         id: format!("custom/{}", rule.id),
@@ -169,12 +173,25 @@ pub fn run(file: &SourceFile, out: &mut Vec<Finding>) {
         return;
     }
     let tree = RustTree::shared(file);
+    evaluate(&tree, &file.text, &file.path, wanted, out);
+}
+
+pub(crate) fn python(tree: &RustTree, text: &str, path: &str, rules: &[Compiled]) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let shown = super::shown(path);
+    evaluate(tree, text, path, rules.iter().filter(|r| applies(r, &shown)), &mut out);
+    out
+}
+
+fn evaluate<'a>(
+    tree: &RustTree,
+    text: &str,
+    path: &str,
+    wanted: impl IntoIterator<Item = &'a Compiled>,
+    out: &mut Vec<Finding>,
+) {
     for rule in wanted {
-        let eval = eval::Eval {
-            rule,
-            tree: &tree,
-            text: &file.text,
-        };
+        let eval = eval::Eval { rule, tree, text };
         for (id, node) in tree.nodes.iter().enumerate() {
             if rule
                 .kinds
@@ -187,10 +204,10 @@ pub fn run(file: &SourceFile, out: &mut Vec<Finding>) {
                 continue;
             };
             let reported = &tree.nodes[at as usize];
-            let (line, column) = tree.place(&file.text, reported.start);
-            let end = Some(tree.place(&file.text, reported.end));
+            let (line, column) = tree.place(text, reported.start);
+            let end = Some(tree.place(text, reported.end));
             out.push(Finding {
-                file: file.path.clone(),
+                file: path.to_string(),
                 line,
                 column,
                 rule: rule.id.clone(),

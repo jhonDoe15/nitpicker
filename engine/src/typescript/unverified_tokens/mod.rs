@@ -23,7 +23,7 @@ fn may_decode(text: &str) -> bool {
         .any(|word| text.contains(word))
 }
 
-fn check<'a>(project: &mut Project<'a>, root: &Path, names: &[String]) -> (Vec<Value>, Vec<Value>) {
+fn check(project: &mut Project<'_>, root: &Path, names: &[String]) -> (Vec<Value>, Vec<Value>) {
     let mut hand_backs = Vec::new();
     let mut listed = Vec::new();
     for name in names {
@@ -45,10 +45,11 @@ pub fn run(args: &[String]) {
         let text = read_text(&project.join(name)).unwrap_or_default();
         !is_generated(&text) && may_decode(&text)
     });
-    let (findings, hand_backs) = match decodes {
-        true => with_project(|loaded| check(loaded, &project, &names)),
-        false => (Vec::new(), Vec::new()),
+    let (findings, hand_backs) = if decodes {
+        with_project(|loaded| check(loaded, &project, &names))
+    } else {
+        (Vec::new(), Vec::new())
     };
     let output = facts::facts(COMMAND, hand_backs, json!({ "findings": findings }));
-    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
+    crate::cli::args::write(&out, &format!("{output}\n"));
 }

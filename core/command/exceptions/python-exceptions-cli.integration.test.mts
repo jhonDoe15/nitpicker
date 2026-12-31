@@ -21,21 +21,23 @@ describe('exceptions with "preset": "python"', () => {
     function: 'Service.wide',
     reason: 'A reviewed reason.',
   };
-  const wide = {
-    file: 'src/demo/a.py',
-    name: 'Service.wide',
-    start: 4,
-    end: 5,
-    lines: 2,
-    statements: 1,
-    maxControlNesting: 0,
-    parameters: 4,
-  };
-  const SOURCE = 'import os\n\n\ndef value():\n    return 2\n';
+  const SOURCE = [
+    'import os',
+    '',
+    '',
+    'def value():',
+    '    return 2',
+    '',
+    '',
+    'class Service:',
+    '    def wide(self, a, b, c, d):',
+    '        return a',
+    '',
+  ].join('\n');
 
   it('fails the same wide method without the exception', async () => {
     const root = pythonRepository();
-    writeFiles(root, { 'src/demo/a.py': SOURCE, 'structure-data.json': JSON.stringify([wide]) });
+    writeFiles(root, { 'src/demo/a.py': SOURCE });
     commit(root, 'add a wide method');
 
     const result = await run(root);
@@ -49,7 +51,6 @@ describe('exceptions with "preset": "python"', () => {
     writeFiles(root, {
       'nitpicker.config.json': config(lifted),
       'src/demo/a.py': SOURCE,
-      'structure-data.json': JSON.stringify([wide]),
     });
     commit(root, 'add a wide method and its exception');
 
@@ -63,7 +64,6 @@ describe('exceptions with "preset": "python"', () => {
     const root = pythonRepository({
       'nitpicker.config.json': config(lifted),
       'src/demo/a.py': SOURCE,
-      'structure-data.json': JSON.stringify([wide]),
     });
     writeFiles(root, { 'nitpicker.config.json': config(), 'src/demo/b.py': 'VALUE = 1\n' });
     commit(root, 'drop the exception');

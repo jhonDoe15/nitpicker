@@ -81,6 +81,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'A timeout only ends the waiting. The mail that is sent again arrives twice, and each connection that comes too late is missing from its pool until the pool is empty.',
     'Stop the work: hand it an `AbortSignal` that the timeout aborts and check it before each step, use the time limit of the client itself, give each try the same idempotency key, or wait for the work before its connection or lock goes back.',
   ],
+  'hidden-job-failure': [
+    'A consumer of a queue that hides the failure of its own work, by logging it, dropping it or returning it as a result, and then settles the message as done.',
+    'The queue takes that as success, so the job is never tried again and never shows up as failed or in a dead-letter queue: the email, payment or index update is lost.',
+    'Let the error reach the queue: throw it again, or use the way of that library to fail or dead-letter a message without repeating it.',
+  ],
   'unchanged-search-in-loop': [
     'A function that searches a graph or tree, such as everything below a folder, called on every turn of a loop with inputs that the loop never changes.',
     'Every turn walks the same graph to the same answer, so the time grows with the size of the graph times the length of the loop.',

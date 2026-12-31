@@ -10,9 +10,10 @@ pub enum Language {
     JavaScript,
     Java,
     Rust,
+    Python,
 }
 
-pub const NAMES: &str = "typescript, javascript, java or rust";
+pub const NAMES: &str = "typescript, javascript, java, rust or python";
 
 impl Language {
     pub fn is_script(self) -> bool {
@@ -29,6 +30,7 @@ impl Language {
             "typescript" => Some(Language::TypeScript),
             "javascript" => Some(Language::JavaScript),
             "java" => Some(Language::Java),
+            "python" => Some(Language::Python),
             "rust" => Some(Language::Rust),
             _ => None,
         }
@@ -40,6 +42,7 @@ impl Language {
             Language::JavaScript => "javascript",
             Language::Java => "java",
             Language::Rust => "rust",
+            Language::Python => "python",
         }
     }
 
@@ -47,6 +50,7 @@ impl Language {
         match self {
             Language::Java => "PMD 7 Java",
             Language::Rust => "tree-sitter-rust",
+            Language::Python => "Ruff",
             _ => "ESTree (typescript-eslint)",
         }
     }
@@ -54,6 +58,7 @@ impl Language {
     pub fn knows_kind(self, kind: &str) -> bool {
         match self {
             Language::Java => java::kinds().any(|known| known == kind),
+            Language::Python => crate::python::tree::KINDS.contains(&kind),
             Language::Rust => rust::kinds().any(|known| known == kind),
             _ => typescript::fields(kind).is_some(),
         }
@@ -62,7 +67,7 @@ impl Language {
     /// Whether `field` is a field of `kind`, or of any kind when the kind is not known.
     pub fn knows_field(self, kind: Option<&str>, field: &str) -> bool {
         match (self, kind) {
-            (Language::Java, _) => false,
+            (Language::Java | Language::Python, _) => false,
             (Language::Rust, Some(kind)) => {
                 rust::fields(kind).is_some_and(|mut fields| fields.any(|known| known == field))
             }
@@ -73,12 +78,13 @@ impl Language {
     }
 
     pub fn has_fields(self) -> bool {
-        self != Language::Java
+        !matches!(self, Language::Java | Language::Python)
     }
 
     /// The kind of the node a pattern stands for, when the language can tell, or why the snippet does not parse.
     pub fn pattern(self, snippet: &str) -> Result<Option<String>, String> {
         match self {
+            Language::Python => super::rust::pattern::python(snippet).map(|p| p.kind().map(str::to_string)),
             Language::Java => java::pattern(snippet),
             Language::Rust => rust::pattern(snippet),
             Language::TypeScript => typescript::pattern(snippet, true).map(Some),
@@ -105,6 +111,7 @@ impl Language {
         let lower = kind.to_ascii_lowercase();
         let close = |known: &&'static str| distance(&known.to_ascii_lowercase(), &lower) <= 2.max(lower.len() / 6);
         let mut found: Vec<&'static str> = match self {
+            Language::Python => crate::python::tree::KINDS.iter().copied().filter(close).collect(),
             Language::Java => java::kinds().filter(close).collect(),
             Language::Rust => rust::kinds().filter(close).collect(),
             _ => typescript::kinds().filter(close).collect(),

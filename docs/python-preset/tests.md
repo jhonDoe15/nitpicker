@@ -33,7 +33,7 @@ Part of the [Python preset guide](../python-preset.md).
   - `mypy-version.txt`: the version mypy prints for --version (default 1.13.0)
   - `pyright.json`: { generalDiagnostics } printed by pyright and basedpyright as their report, relative files made absolute (exit 1 when it has diagnostics)
   - `rules.json`: written by the nitpicker rules script (default: no findings)
-  - `structure-data.json`: written as the structure metrics report of `python structure_metrics.py` (default: no functions)
+  - The engine measures the source files in the test project directly.
   - `classes-data.json`: written as its classes report (default: no classes)
   - `no-mutmut.txt`: the mutmut version probe fails
   - `mutmut-version.txt`: the version the mutmut probe prints (default 3.8.0)
@@ -43,7 +43,6 @@ Part of the [Python preset guide](../python-preset.md).
   - `mutmut-failing-tests.txt`: one test module per line: `mutmut run` fails its stats run until PYTEST_ADDOPTS ignores each (`python pytest_timings.py` writes junit.xml for them)
   - `mutmut-only-failing.txt`: with those ignored, no test is left (the stats run collects none)
   - `python-version.txt`: the `major.minor` the interpreter version probe prints (default 3.12)
-  - `import-scan.json`: printed by the import scan script (default: no imports)
   - `distributions.json`: printed by the distribution scan script (default: Python 3.12, nothing installed)
   - `lint-imports.txt`: printed by lint-imports (default: a report with no broken contracts); its exit status is 1 when the text says BROKEN
   - `python -c` with `sys.executable` prints `$VIRTUAL_ENV/bin/python` and always works. When
@@ -56,7 +55,7 @@ Part of the [Python preset guide](../python-preset.md).
   (on a real coverage.py report).
   The mutmut ingester runs on the recorded run data of a real mutmut 3.8 run
   (`languages/python/ingest/fixtures/mutmut-run.json`); the reuse check runs against real work trees
-  of a repository and a real `python3` for the import scan; the fake `mutmut` writes a `mutants/`
+  of a repository and the engine's import scan; the fake `mutmut` writes a `mutants/`
   directory from a `mutants-data.json` in the project and logs which result files it found there.
 - `languages/python/adapters/e2e/red-base/python-preset-red-base.e2e.test.mts`: gated behind `NITPICKER_PYTHON_E2E=1`
   too. A base whose test fails and a head that repairs it passes with a note; a new violation or an
@@ -111,13 +110,12 @@ Part of the [Python preset guide](../python-preset.md).
 - `core/pack-contents.test.mts` checks that the Python files, including the ruff config and the
   rules script, are in the npm package.
 - Slice 5 unit tests: `python-sources.test.mts` (module naming, exclusions), `python-coupling.test.mts`
-  (import resolution, packages, stability direction, type-only edges, the scan step with a fake
-  interpreter), `e2e/import-scan.e2e.test.mjs` (the real scan script over the `if TYPE_CHECKING:` forms, and files with a 1100-branch `elif` chain or a 2500-term expression, which the iterative scan still reads),
+  (import resolution, packages, stability direction, type-only edges, the scan step on the real
+  engine), `e2e/import-scan.e2e.test.mjs` (the engine's scan over the `if TYPE_CHECKING:` forms, and files with a 1100-branch `elif` chain or a 2500-term expression, which the iterative scan still reads),
   `python-duplicates.test.mts` (real jscpd on small projects), `python-import-linter.test.mts`
   (config detection, the run, failures), `ingest/import-linter.test.mts` (real import-linter 2.15
   output in `ingest/fixtures`), `shared/rules/coupling/coupling-report.test.mts`, and CLI cases in
-  `core/command/python/python-cli-*.test.mjs` using the fake `lint-imports` and an `import-scan.json` the fake
-  interpreter prints. The e2e file has a layered `shop` project (a copy fails as a duplicate; a
+  `core/command/python/python-cli-*.test.mjs` using the fake `lint-imports` and the engine's import scan. The e2e file has a layered `shop` project (a copy fails as a duplicate; a
   domain package importing the web package fails as `stability-direction` and as two broken
   import-linter chains; `importLinter: false` skips the contracts; a clean change passes) and needs
   `import-linter` from PyPI.

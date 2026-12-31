@@ -1,6 +1,6 @@
 use super::finder::Finder;
 use super::{Kind, Route, wrapped};
-use crate::typescript::value_flow::{Function, segments};
+use crate::typescript::value_flow::{Function, function_of, route_path, segments};
 use oxc_ast::ast::{Argument, CallExpression, Expression};
 
 const ROUTING: [&str; 6] = ["get", "post", "put", "patch", "delete", "all"];
@@ -13,7 +13,7 @@ impl<'a> Finder<'_, 'a> {
                 name.name.as_str(),
                 "defineEventHandler" | "eventHandler" | "defineCachedEventHandler"
             )
-            && let Some(function) = arguments.first().and_then(|first| Function::written(first))
+            && let Some(function) = arguments.first().and_then(|first| function_of(first))
         {
             self.add(function, Kind::Event, call.node_id.get());
             return;
@@ -30,7 +30,7 @@ impl<'a> Finder<'_, 'a> {
         if matches!(method, "mutation" | "query" | "subscription")
             && (!inputs.is_empty() || chain.iter().any(|one| one.ends_with("rocedure")))
         {
-            if let Some(function) = arguments.first().and_then(|first| Function::written(first)) {
+            if let Some(function) = arguments.first().and_then(|first| function_of(first)) {
                 let handler = self.add(function, Kind::Procedure, call.node_id.get());
                 handler.schemas.extend(inputs);
                 handler.gates.extend(std::iter::once(member.object()));
@@ -98,20 +98,6 @@ impl<'a> Finder<'_, 'a> {
             inline,
             mounted: Vec::new(),
         });
-    }
-}
-
-fn route_path(object: &Expression) -> Option<String> {
-    let Expression::CallExpression(call) = object else {
-        return None;
-    };
-    let member = call.callee.as_member_expression()?;
-    match (
-        member.static_property_name().and_then(oxc_str::JSStr::as_str),
-        call.arguments.first(),
-    ) {
-        (Some("route"), Some(Argument::StringLiteral(path))) => path.value.as_str().map(String::from),
-        _ => route_path(member.object()),
     }
 }
 

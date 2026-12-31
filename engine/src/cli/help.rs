@@ -1,6 +1,6 @@
 //! `--help` and `--version`: what each subcommand takes and the exit statuses, in one place.
 
-use std::fmt::Write as _;
+use crate::cli::help_settings::settings;
 
 pub struct Command {
     pub name: &'static str,
@@ -59,6 +59,11 @@ nitpicker-engine typescript-lint --files <list> [flags]
   --testing-library-upstream
   --format json|sarif         the findings report (default) or SARIF 2.1.0
   --out <file>"),
+    public("python", "Python findings and structure, class and import facts", "\
+nitpicker-engine python <folder or file>... [--out <file>]
+  --files <list>              read one path per line instead of walking folders
+  --root <path>               resolve listed paths under this project
+  --custom-rules <path>       custom rule file or folder (repeatable)"),
     public("rust", "built-in and custom rules and token duplicates on Rust source folders or a file list", "\
 nitpicker-engine rust <folder or file>... [flags]
   --files <list>              one line per file: path, then a tab and the reported path if it differs
@@ -78,7 +83,7 @@ nitpicker-engine rust-structure <folder>... | --files <list> [--test-files] [--o
     public("rust-reuse", "near-duplicate units of each Rust file, as JSON lines", "\
 nitpicker-engine rust-reuse <folder>... | --files <list> [--out <file>]"),
     public("list-rules", "the rules --rules can name: id, language, group, what they need, description", "\
-nitpicker-engine list-rules [--language java|typescript|rust] [--json] [--custom-rules <path>]...
+nitpicker-engine list-rules [--language java|typescript|rust|python] [--json] [--custom-rules <path>]...
   --xpath-rules <file>        also list the rules of an XPath rule file
   text: one tab-separated line per rule; --json: [{id, language, group, needs, description?}]"),
     public("check-rules", "check custom rule files", "\
@@ -86,7 +91,7 @@ nitpicker-engine check-rules [--json] <rule file or folder>..."),
     public("test-rules", "run the examples of custom rule files", "\
 nitpicker-engine test-rules [--compiler <tsc>] <rule file or folder>..."),
     public("tree", "print the tree custom rules match against", "\
-nitpicker-engine tree [--language typescript|javascript|java|rust] [--plugin-view] <file>
+nitpicker-engine tree [--language typescript|javascript|java|rust|python] [--plugin-view] <file>
   --plugin-view: the tree as a WebAssembly rule plugin reads it, with node handles"),
     public("typescript-structure", "function and class metrics of listed TypeScript files", "\
 nitpicker-engine typescript-structure --files <list> [--out <file>]"),
@@ -206,6 +211,8 @@ nitpicker-engine skipped-request-validation --out <file> --project <folder> --fi
 nitpicker-engine work-outlives-timeout --out <file> --project <folder> --files <list>"),
     internal("query-outside-transaction", "queries inside a transaction that run on another connection", "\
 nitpicker-engine query-outside-transaction --out <file> --project <folder> --files <list>"),
+    internal("hidden-job-failure", "queue consumers that hide their failure", "\
+nitpicker-engine hidden-job-failure --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules \
 repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,repeated-block,\
@@ -250,34 +257,6 @@ pub fn version() -> String {
 
 pub fn command(name: &str) -> Option<&'static Command> {
     COMMANDS.iter().find(|command| command.name == name)
-}
-
-/// The run settings and debug switches every command takes.
-fn settings() -> String {
-    use crate::engine::settings::{DEBUG, SETTINGS};
-    let flags: Vec<(String, &str)> = SETTINGS
-        .iter()
-        .map(|setting| {
-            (
-                format!("{} {}", setting.flag, setting.value.unwrap_or(""))
-                    .trim_end()
-                    .to_string(),
-                setting.help,
-            )
-        })
-        .collect();
-    let width = flags.iter().map(|(flag, _)| flag.len()).max().unwrap_or(0);
-    let mut text = String::from(
-        "Run settings (any command; also keys of a --run file):\n  --run <file.json>  flags as a JSON object: {\"rules\": \"A,B\", \"lombok\": true, \"custom-rules\": [\"x\", \"y\"]}\n",
-    );
-    for (flag, help) in &flags {
-        let _ = writeln!(text, "  {flag:width$}  {help}");
-    }
-    text.push_str("\nDebug switches: --debug <name>[=<value>],...\n");
-    for switch in DEBUG {
-        let _ = writeln!(text, "  {}{}", switch.name, switch.help);
-    }
-    text
 }
 
 /// The text of `nitpicker-engine --help`.

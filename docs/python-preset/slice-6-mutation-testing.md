@@ -156,7 +156,7 @@ only something it calls changed: a mutant of an unchanged caller can go from kil
 without its own function changing. So the results of a changed module and of every module that
 imports it, directly or through other modules, are not copied. The import graph is the one of the
 coupling analysis (slice 5): the `ast` scan of the production modules under the source roots of
-head (`import-scan.py`), with the same import resolution. A result file of a module that scan did
+head (`nitpicker-engine python`), with the same import resolution. A result file of a module that scan did
 not list (under `migrations/`, `build/` and the like) is not copied either, and a change to such a
 file reuses nothing, since its importers are unknown. If the scan fails, nothing is reused. Calls
 made without an import in the caller (`importlib`, `getattr` on a module object passed in) are not

@@ -1,0 +1,784 @@
+{
+  "id": "hidden-job-failure",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 52,
+    "false": 0,
+    "debatable": 2,
+    "same": 4,
+    "unrelated": 2,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "odiseo-new",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "d421c4310eb4",
+          "rule": "hidden-job-failure",
+          "file": "backend-nestjs/src/materials/processors/pdf-generation.processor.ts",
+          "line": 122,
+          "message": "`handleMergePdf` (backend-nestjs/src/materials/processors/pdf-generation.processor.ts) catches its own failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Let it throw.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "6871159af8cd",
+          "rule": "functional/no-this-expressions",
+          "file": "backend-nestjs/src/materials/processors/pdf-generation.processor.ts",
+          "line": 122,
+          "message": "Unexpected this, use functions not classes.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "blip-app",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "1bcd8c50f511",
+          "rule": "hidden-job-failure",
+          "file": "apps/core-api/src/workers/receiptWorker.ts",
+          "line": 47,
+          "message": "`createOrderReceipt` (apps/core-api/src/receipts.ts) catches its own failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Let it throw.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "767187f81436",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "apps/core-api/src/workers/receiptWorker.ts",
+          "line": 47,
+          "message": "Add a blank line around a binding that spans several lines. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "pnptvapp",
+      "kind": "fix",
+      "total": 4,
+      "findings": [
+        {
+          "key": "1b0909a0d95a",
+          "rule": "hidden-job-failure",
+          "file": "apps/backend/services/workers/index.js",
+          "line": 1224,
+          "message": "This catch only logs the failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, or an `UnrecoverableError` when the job must not run twice.",
+          "verdict": "true"
+        },
+        {
+          "key": "b160c55185ab",
+          "rule": "hidden-job-failure",
+          "file": "apps/backend/services/workers/index.js",
+          "line": 1276,
+          "message": "This catch only logs the failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, or an `UnrecoverableError` when the job must not run twice.",
+          "verdict": "true"
+        },
+        {
+          "key": "3407e557b5f0",
+          "rule": "hidden-job-failure",
+          "file": "apps/backend/services/workers/index.js",
+          "line": 1294,
+          "message": "This catch only logs the failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, or an `UnrecoverableError` when the job must not run twice.",
+          "verdict": "true"
+        },
+        {
+          "key": "7f45151f3ab1",
+          "rule": "hidden-job-failure",
+          "file": "apps/backend/services/workers/index.js",
+          "line": 1316,
+          "message": "This catch only logs the failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, or an `UnrecoverableError` when the job must not run twice.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "5085fb8556a4",
+          "rule": "nitpicker/no-silent-catch",
+          "file": "apps/backend/services/workers/index.js",
+          "line": 1224,
+          "message": "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.",
+          "verdict": "same"
+        },
+        {
+          "key": "40972935ecc8",
+          "rule": "nitpicker/no-silent-catch",
+          "file": "apps/backend/services/workers/index.js",
+          "line": 1276,
+          "message": "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.",
+          "verdict": "same"
+        },
+        {
+          "key": "7d8e67d42b9c",
+          "rule": "nitpicker/no-silent-catch",
+          "file": "apps/backend/services/workers/index.js",
+          "line": 1294,
+          "message": "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.",
+          "verdict": "same"
+        },
+        {
+          "key": "56a468f956a3",
+          "rule": "nitpicker/no-silent-catch",
+          "file": "apps/backend/services/workers/index.js",
+          "line": 1316,
+          "message": "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.",
+          "verdict": "same"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "no",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "0xflicker-degen-bot",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "1a4a64893c2f",
+          "rule": "hidden-job-failure",
+          "file": "src/lambda/deferred.ts",
+          "line": 33,
+          "message": "This catch only logs the failure, so Lambda deletes the message from the queue. Return its `messageId` in `batchItemFailures`, and turn on `ReportBatchItemFailures` for the trigger.",
+          "verdict": "true"
+        },
+        {
+          "key": "410fd36a151a",
+          "rule": "hidden-job-failure",
+          "file": "src/lambda/ingest.ts",
+          "line": 70,
+          "message": "This catch only logs the failure, so Lambda deletes the message from the queue. Return its `messageId` in `batchItemFailures`, and turn on `ReportBatchItemFailures` for the trigger.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "astroidx556-astroid-api",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "605266575d01",
+          "rule": "hidden-job-failure",
+          "file": "src/queues/dlq.processor.ts",
+          "line": 52,
+          "message": "`recordDeadLetterAudit` (src/queues/dlq.processor.ts) catches its own failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Let it throw.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "cos301-se-2026-tyto-phishshield",
+      "kind": "sample",
+      "total": 6,
+      "findings": [
+        {
+          "key": "d5344f90b5bb",
+          "rule": "hidden-job-failure",
+          "file": "project/backend/comms-tracking/src/users/users-mirror.controller.ts",
+          "line": 26,
+          "message": "`upsertUser` (project/backend/comms-tracking/src/users/users-mirror.service.ts) catches its own failure, so the message is acknowledged and RabbitMQ deletes it. Let it throw.",
+          "verdict": "true"
+        },
+        {
+          "key": "a7930379844b",
+          "rule": "hidden-job-failure",
+          "file": "project/backend/comms-tracking/src/users/users-mirror.controller.ts",
+          "line": 36,
+          "message": "`upsertUser` (project/backend/comms-tracking/src/users/users-mirror.service.ts) catches its own failure, so the message is acknowledged and RabbitMQ deletes it. Let it throw.",
+          "verdict": "true"
+        },
+        {
+          "key": "f03a7698358c",
+          "rule": "hidden-job-failure",
+          "file": "project/backend/education-service/src/education/education.controller.ts",
+          "line": 86,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "31d3d2450fa1",
+          "rule": "hidden-job-failure",
+          "file": "project/backend/llm-service/src/mailing-event/mailing-event.controller.ts",
+          "line": 53,
+          "message": "`recordSingle` (project/backend/llm-service/src/mailing-event/mailing-event.service.ts) catches its own failure, so the message is acknowledged and RabbitMQ deletes it. Let it throw.",
+          "verdict": "true"
+        },
+        {
+          "key": "46cc80b0dc47",
+          "rule": "hidden-job-failure",
+          "file": "project/backend/mailing-service/src/email/email.controller.ts",
+          "line": 62,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "a7d07b7b0ab3",
+          "rule": "hidden-job-failure",
+          "file": "project/backend/mailing-service/src/email/email.controller.ts",
+          "line": 179,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "certeasyteam-certeasy-nest-open",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "0d7c46761597",
+          "rule": "hidden-job-failure",
+          "file": "src/modules/coin/processors/coin.processor.ts",
+          "line": 22,
+          "message": "This catch only logs the failure, so Bull marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, after `job.discard()` when the job must not run twice.",
+          "verdict": "true"
+        },
+        {
+          "key": "e571ae8402ea",
+          "rule": "hidden-job-failure",
+          "file": "src/modules/watch/processors/watch.processor.ts",
+          "line": 67,
+          "message": "`updateCertificateJobInError` (src/modules/watch/processors/watch.processor.ts) catches its own failure, so Bull marks the job as completed: it is not tried again and never shows up as failed. Let it throw.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "jakubpawinski-gitcode-dev",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "00fede539668",
+          "rule": "hidden-job-failure",
+          "file": "apps/github-service/src/github/services/commit.consumer.ts",
+          "line": 39,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "7b9e61daadc4",
+          "rule": "hidden-job-failure",
+          "file": "apps/github-service/src/github/user.consumer.ts",
+          "line": 46,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "d14bc65145b7",
+          "rule": "hidden-job-failure",
+          "file": "apps/notification-service/src/notification/notification.consumer.ts",
+          "line": 82,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "a7694c9ee203",
+          "rule": "hidden-job-failure",
+          "file": "apps/problem-service/src/submission/submission.consumer.ts",
+          "line": 70,
+          "message": "`handleFileCommitted` (apps/problem-service/src/submission/submission.service.ts) catches its own failure, so the message is acknowledged and RabbitMQ deletes it. Let it throw.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "linhoonyu-nest-prisma-admin",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "76e26e5957c2",
+          "rule": "hidden-job-failure",
+          "file": "src/modules/log/login-log/login-log.consumer.ts",
+          "line": 38,
+          "message": "`record` (src/modules/log/login-log/login-log.service.ts) catches its own failure, so the message is acknowledged and RabbitMQ deletes it. Let it throw.",
+          "verdict": "true"
+        },
+        {
+          "key": "7771f4110dba",
+          "rule": "hidden-job-failure",
+          "file": "src/modules/log/operation-log/operation-log.consumer.ts",
+          "line": 41,
+          "message": "`record` (src/modules/log/operation-log/operation-log.service.ts) catches its own failure, so the message is acknowledged and RabbitMQ deletes it. Let it throw.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "abdoosalomov-book-rental",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "ea796e599e04",
+          "rule": "hidden-job-failure",
+          "file": "src/utils/mail/mail.consumer.ts",
+          "line": 21,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "abhitall-insightview",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "6fa6acd26447",
+          "rule": "hidden-job-failure",
+          "file": "packages/event-bus/src/kafka/KafkaEventBus.ts",
+          "line": 179,
+          "message": "This catch only logs the failure, so Kafka moves on and the message is lost. Send the message to a dead-letter topic here. Throw only when a later try can succeed, because KafkaJS repeats the message or stops the consumer until it does.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "aws-samples-sample-whatsapp-voice-to-voice-messaging",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "e27d95cf0858",
+          "rule": "hidden-job-failure",
+          "file": "src/lambda/whatsapp-processor.ts",
+          "line": 279,
+          "message": "This catch only logs the failure, so Lambda deletes the message from the queue. Return its `messageId` in `batchItemFailures`, and turn on `ReportBatchItemFailures` for the trigger.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "bae-no-bae-no-server",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b4b03b6e9344",
+          "rule": "hidden-job-failure",
+          "file": "libs/event-emitter/src/EventDispatcher.ts",
+          "line": 63,
+          "message": "This catch only logs the failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, or an `UnrecoverableError` when the job must not run twice.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "diego3g-umbriel",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "halay08-odin",
+      "kind": "sample",
+      "total": 20,
+      "findings": [
+        {
+          "key": "eff5c694d08b",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-crm/src/addresses/addresses.rabbitmq.handler.ts",
+          "line": 35,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "49a9a9a816f7",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-crm/src/leads/leads.rabbitmq.handler.ts",
+          "line": 68,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "70856881ec4b",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-crm/src/leads/leads.rabbitmq.handler.ts",
+          "line": 195,
+          "message": "This catch drops the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "7927b65410b4",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-field-service/src/work-orders/work.order.rabbitmq.handler.ts",
+          "line": 75,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "a0f6038d9cc0",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-notifications/src/sendgrid/sendgrid.rabbitmq.handler.ts",
+          "line": 49,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "d6e211444598",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-notifications/src/sendgrid/sendgrid.rabbitmq.handler.ts",
+          "line": 92,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "0090d78d45d4",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-orders/src/orders/items/orders.items.rabbitmq.handler.ts",
+          "line": 48,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "63a55216c1d7",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-orders/src/orders/items/orders.items.rabbitmq.handler.ts",
+          "line": 70,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "9c8e87c88d02",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-orders/src/orders/orders.rabbitmq.handler.ts",
+          "line": 127,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "f635494f58b0",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-orders/src/orders/orders.rabbitmq.handler.ts",
+          "line": 206,
+          "message": "`handleAddressUpdated` (modules/odin-api-orders/src/orders/orders.service.ts) catches its own failure, so the message is acknowledged and RabbitMQ deletes it. Let it throw.",
+          "verdict": "true"
+        },
+        {
+          "key": "3fd4b136a5d5",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-product-catalog/src/products/products.rabbitmq.handler.ts",
+          "line": 65,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "a1984cefdb0e",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-projects/src/featurecomponents/feature.components.rabbitmq.handler.ts",
+          "line": 56,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "dd84520e668b",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-projects/src/featurecomponents/feature.components.rabbitmq.handler.ts",
+          "line": 90,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "5c8830f7fdc8",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-projects/src/gis/ftth/gis.ftth.rabbitmq.handler.ts",
+          "line": 44,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "363ccb0066f9",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-projects/src/gis/ftth/gis.ftth.rabbitmq.handler.ts",
+          "line": 67,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "484afe370eb7",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-schema-manager/src/db/db.service.rabbitmq.handler.ts",
+          "line": 40,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "8580b3c45f27",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-schema-manager/src/db/records/associations/db.records.associations.rabbitmq.handler.ts",
+          "line": 40,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "74b1219c0e32",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-search/src/search/search.indexing.rabbitmq.handler.ts",
+          "line": 83,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "060b20169932",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-service/src/network/adtran/onu/network.adtran.onu.rabbitmq.service.ts",
+          "line": 99,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        },
+        {
+          "key": "c286a0bcb627",
+          "rule": "hidden-job-failure",
+          "file": "modules/odin-api-service/src/network/eero/eeros/network.eero.eeros.rabbitmq.handler.ts",
+          "line": 106,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "n8n-io-n8n",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "0dd9a06002f7",
+          "rule": "hidden-job-failure",
+          "file": "packages/cli/src/modules/agents/queue/agent-turn-queue.service.ts",
+          "line": 141,
+          "message": "`handBack` (packages/cli/src/modules/agents/queue/agent-turn-queue.service.ts) catches its own failure, so Bull marks the job as completed: it is not tried again and never shows up as failed. Let it throw.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "rain6fish-keelbase",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "431a83fa7907",
+          "rule": "hidden-job-failure",
+          "file": "Server-NestJS/src/queue/knowledge.processor.ts",
+          "line": 28,
+          "message": "This catch only logs the failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, or an `UnrecoverableError` when the job must not run twice.",
+          "verdict": "true"
+        },
+        {
+          "key": "6b4493459f0e",
+          "rule": "hidden-job-failure",
+          "file": "Server-NestJS/src/queue/push.processor.ts",
+          "line": 57,
+          "message": "This catch only logs the failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, or an `UnrecoverableError` when the job must not run twice.",
+          "verdict": "true"
+        },
+        {
+          "key": "88aab74c72de",
+          "rule": "hidden-job-failure",
+          "file": "Server-NestJS/src/queue/reminder.processor.ts",
+          "line": 54,
+          "message": "This catch only logs the failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, or an `UnrecoverableError` when the job must not run twice.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "raven-swe-backend",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "8af92cff31be",
+          "rule": "hidden-job-failure",
+          "file": "src/conversations/messages/messages-push.processor.ts",
+          "line": 100,
+          "message": "This catch only logs the failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, or an `UnrecoverableError` when the job must not run twice.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "robertoalvesneto-mcp-back",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "6e4e5c6f3f48",
+          "rule": "hidden-job-failure",
+          "file": "src/queue/receiver/image.service.ts",
+          "line": 20,
+          "message": "This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "team9ai-team9",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "vishalp-65-ai-calling-agent",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a9c1665e6d51",
+          "rule": "hidden-job-failure",
+          "file": "src/services/messaging/kafka.service.ts",
+          "line": 99,
+          "message": "This catch only logs the failure, so Kafka moves on and the message is lost. Send the message to a dead-letter topic here. Throw only when a later try can succeed, because KafkaJS repeats the message or stops the consumer until it does.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "xynehq-xyne",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -110,6 +110,7 @@
   "structure/failed-read-as-empty": ["bug", "reliability"],
   "structure/rescanned-stream-text": ["performance"],
   "structure/work-outlives-timeout": ["bug", "reliability"],
+  "structure/hidden-job-failure": ["bug", "reliability"],
   "structure/unchanged-search-in-loop": ["performance"],
   "structure/overwritten-optional-spread": ["bug"],
   "structure/overwritten-merge": ["bug"],

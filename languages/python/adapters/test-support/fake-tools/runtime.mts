@@ -109,13 +109,11 @@ function mutmutProbe(call: FakeCall): boolean {
   return true;
 }
 
-function importScan(call: FakeCall): boolean {
-  if (!call.args.some((argument: string) => argument.endsWith('import-scan.py'))) {
+function definitionFacts(call: FakeCall): boolean {
+  if (!call.args.some((argument: string) => argument.endsWith('definition-facts.py'))) {
     return false;
   }
-  const [header = ''] = read(call, call.args.at(-1) ?? '').split(/\r?\n/u);
-  const request = parseFacts(header);
-  out(call, request.facts === true ? '{}' : readOr(call, 'import-scan.json', '{}'));
+  out(call, '{}');
   return true;
 }
 
@@ -156,18 +154,6 @@ function distributionProbe(call: FakeCall): boolean {
   return true;
 }
 
-function structureScript(call: FakeCall): boolean {
-  const { args } = call;
-  if (!args[0]?.endsWith('.py')) {
-    return false;
-  }
-  write(call, args[1] ?? '', readOr(call, 'structure-data.json', '[]'));
-  if (args[4] !== undefined) {
-    write(call, args[4], readOr(call, 'classes-data.json', '{}'));
-  }
-  return true;
-}
-
 function pytestProbe(call: FakeCall): boolean {
   if (exists(call, 'no-pytest.txt')) {
     call.result.status = 1;
@@ -191,12 +177,11 @@ const PYTHON_CALLS: readonly ((call: FakeCall) => boolean)[] = [
   timingsScript,
   executablePath,
   mutmutProbe,
-  importScan,
+  definitionFacts,
   stringScan,
   distributionScan,
   importLinterProbe,
   distributionProbe,
-  structureScript,
   pytestProbe,
 ];
 

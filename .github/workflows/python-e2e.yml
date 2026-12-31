@@ -18,7 +18,7 @@ on:
       - 'evals/**/*.test.mjs'
       - 'evals/**/*.test.mts'
       - 'scripts/ci/**'
-      - 'engine/src/solver/**'
+      - 'engine/**'
       - '.github/actions/engine/**'
       - '.github/actions/maven-central-mirror/**'
       - '.github/workflows/python-e2e.yml'

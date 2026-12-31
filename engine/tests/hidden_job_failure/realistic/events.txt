@@ -1,0 +1,101 @@
+=== a_service_that_reads_kafka_and_rabbit_and_answers_requests
+import { Kafka, type EachMessagePayload } from 'kafkajs';
+import { connectRabbit } from './rabbit';
+import { indexProduct, removeProduct } from './search';
+import { db, logger } from './services';
+
+const kafka = new Kafka({ clientId: 'search', brokers: (process.env.BROKERS ?? '').split(',') });
+const products = kafka.consumer({ groupId: 'search-products' });
+const prices = kafka.consumer({ groupId: 'search-prices' });
+const producer = kafka.producer();
+
+async function onProduct({ message }: EachMessagePayload) {
+  const text = message.value?.toString();
+  if (!text) return;
+  const event = JSON.parse(text);
+  if (event.type === 'deleted') {
+    await removeProduct(event.id);
+  } else {
+    await «indexProduct(event.product);
+  }
+}
+
+async function onPrice({ topic, partition, message }: EachMessagePayload) {
+  try {
+    const { id, price } = JSON.parse(message.value!.toString());
+    await db.product.update({ where: { id }, data: { price } });
+  } catch (error) {
+    logger.error({ error, topic, partition, offset: message.offset }, 'price update failed');
+    await producer.send({ topic: `${topic}.dead`, messages: [{ key: message.key, value: message.value }] });
+  }
+}
+
+export async function start() {
+  try {
+    await Promise.all([products.connect(), prices.connect(), producer.connect()]);
+  } catch (error) {
+    logger.error(error, 'kafka is not reachable');
+    return;
+  }
+  await products.subscribe({ topic: 'products' });
+  await prices.subscribe({ topic: 'prices' });
+  await products.run({ eachMessage: onProduct });
+  await prices.run({ eachMessage: onPrice });
+  await connectRabbit();
+}
+--- src/search.ts
+import { Client } from '@elastic/elasticsearch';
+import { logger } from './services';
+const client = new Client({ node: process.env.ELASTIC_URL });
+export async function indexProduct(product: { id: string }) {
+  try {
+    await client.index({ index: 'products', id: product.id, document: product });
+    logger.debug(`indexed ${product.id}`);
+  } catch (error) {
+    logger.error(error, `could not index ${product.id}`);
+  }
+}
+export async function removeProduct(id: string) {
+  await client.delete({ index: 'products', id });
+}
+export async function search(text: string) {
+  try {
+    return await client.search({ index: 'products', q: text });
+  } catch (error) {
+    logger.error(error);
+    return { hits: { hits: [] } };
+  }
+}
+--- src/rabbit.ts
+import { connect, type Channel, type ConsumeMessage } from 'amqplib';
+import { db, logger } from './services';
+let channel: Channel;
+async function onReview(msg: ConsumeMessage | null) {
+  if (msg === null) return;
+  try {
+    const review = JSON.parse(msg.content.toString());
+    await db.review.create({ data: review });
+    logger.info('review saved');
+  } «catch (error) {
+    logger.error(error, 'review failed');
+  } finally {
+    channel.ack(msg);
+  }
+}
+async function onRating(msg: ConsumeMessage | null) {
+  if (msg === null) return;
+  try {
+    await db.rating.create({ data: JSON.parse(msg.content.toString()) });
+    channel.ack(msg);
+  } catch (error) {
+    logger.error(error, 'rating failed');
+    channel.nack(msg, false, !msg.fields.redelivered);
+  }
+}
+export async function connectRabbit() {
+  const connection = await connect(process.env.AMQP_URL!);
+  channel = await connection.createChannel();
+  await channel.prefetch(10);
+  await channel.consume('reviews', onReview);
+  await channel.consume('ratings', onRating);
+}

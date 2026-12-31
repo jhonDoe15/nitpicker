@@ -60,7 +60,7 @@ a mixed tuple such as `(asyncio.CancelledError, Exception)`, or an await of anyt
 reported. This asyncio-only allowance cannot tell the child's cancellation from one aimed at the
 current task; Trio and AnyIO handlers have no such allowance.
 
-Ruff **0.16.8** (pinned for the Python end-to-end suite in `.github/python-e2e-constraints.txt`;
+Ruff **0.17.7** (pinned for the Python end-to-end suite in `.github/python-e2e-constraints.txt`;
 0.16.9 was checked as well) has no ASYNC102, ASYNC103, ASYNC104 or ASYNC111; its `ASYNC` family
 contains only the codes listed in `ruff rule --all`, none of which checks cancellation propagation,
 so nothing is duplicated by the Ruff `ASYNC` selection. Two other Ruff rules can fire on the same

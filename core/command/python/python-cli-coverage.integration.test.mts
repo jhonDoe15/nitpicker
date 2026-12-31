@@ -59,8 +59,8 @@ describe('changed-branch-coverage with "preset": "python"', () => {
         message: [
           'Branch coverage is 50.00%; minimum is 95%. Not taken: the branch to line 7.',
           "Test it, or remove it if it can't happen.",
-          'To accept the file, add it to "exclude" in nitpicker.config.json.',
           EDITED_LINE_SENTENCE,
+          'If this is intended, add {"rule":"changed-branch-coverage","paths":["src/demo/a.py"],"function":"value","reason":"..."} to "exceptions" in nitpicker.config.json.',
         ].join(' '),
       },
     ]);

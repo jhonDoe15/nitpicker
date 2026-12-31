@@ -1,0 +1,34 @@
+=== a_finally_that_throws @bullmq
+new Worker('mail', async (job) => {
+  let sent = false;
+  try {
+    await mailer.sendMail(job.data);
+    sent = true;
+  } catch (error) {
+    logger.warn(error);
+  } finally {
+    if (!sent) throw new Error('not sent');
+  }
+}, { connection });
+=== a_result_that_the_next_step_checks @bullmq
+async function send(data) { try { await mailer.sendMail(data); return true; } catch { return false; } }
+new Worker('mail', async (job) => {
+  await send(job.data).then((ok) => { if (!ok) throw new Error('not sent'); });
+}, { connection });
+=== a_logger_of_the_project_that_stores_the_failure @bullmq
+const logFailure = async (id, error) => { await db.failure.create({ data: { id, error: String(error) } }); };
+new Worker('mail', async (job) => {
+  try { await mailer.sendMail(job.data); } catch (error) { await logFailure(job.id, error); }
+}, { connection });
+=== one_item_of_many_in_a_function_that_the_consumer_calls @bullmq
+async function save(data) { try { await db.order.create({ data }); } catch (error) { logger.warn(error); } }
+async function saveAll(items) { for (const item of items) { await save(item); } }
+new Worker('orders', async (job) => { await saveAll(job.data.items); }, { connection });
+=== rows_that_are_handled_after_an_optional_step @bullmq
+import { rows } from './rows';
+new Worker('mail', async (job) => {
+  try { await mailer.sendMail(job.data); } catch (error) { logger.warn(error); }
+  for await (const row of rows(job.data)) {
+    await db.order.create({ data: row });
+  }
+}, { connection });

@@ -1,0 +1,236 @@
+=== kafkajs_moves_on_to_the_next_message
+import { Kafka } from 'kafkajs';
+import { db, logger } from './services';
+const consumer = new Kafka({ brokers: ['kafka:9092'] }).consumer({ groupId: 'orders' });
+await consumer.run({
+  eachMessage: async ({ topic, message }) => {
+    try {
+      await db.order.create({ data: JSON.parse(message.value.toString()) });
+    } «catch (error) {
+      logger.error({ error, topic }, 'message failed');
+    }
+  },
+});
+=== kafkajs_batches_and_offsets_committed_by_hand
+import { Kafka } from 'kafkajs';
+import { db, logger } from './services';
+const kafka = new Kafka({ brokers: ['kafka:9092'] });
+const batches = kafka.consumer({ groupId: 'batches' });
+const manual = kafka.consumer({ groupId: 'manual' });
+await batches.run({
+  eachBatch: async ({ batch, resolveOffset, heartbeat }) => {
+    for (const message of batch.messages) {
+      try {
+        await db.order.create({ data: JSON.parse(message.value.toString()) });
+      } «catch (error) {
+        logger.error(error);
+      }
+      resolveOffset(message.offset);
+      await heartbeat();
+    }
+  },
+});
+await manual.run({
+  autoCommit: false,
+  eachMessage: async ({ topic, partition, message }) => {
+    try {
+      await db.order.create({ data: JSON.parse(message.value.toString()) });
+    } «catch (error) {
+      logger.error(error);
+    }
+    await manual.commitOffsets([{ topic, partition, offset: (Number(message.offset) + 1).toString() }]);
+  },
+});
+=== amqplib_deletes_a_message_that_is_acknowledged_after_the_catch
+import { connect } from 'amqplib';
+import { db, logger } from './services';
+const channel = await (await connect(process.env.AMQP_URL)).createChannel();
+await channel.consume('orders', async (msg) => {
+  if (!msg) return;
+  try {
+    await db.order.create({ data: JSON.parse(msg.content.toString()) });
+  } «catch (error) {
+    logger.error(error);
+  }
+  channel.ack(msg);
+});
+await channel.consume('refunds', async (msg) => {
+  try {
+    await db.refund.create({ data: JSON.parse(msg.content.toString()) });
+    channel.ack(msg);
+  } «catch (error) {
+    logger.error(error);
+    channel.ack(msg);
+  }
+});
+await channel.consume('returns', async (msg) => {
+  try {
+    await db.return.create({ data: JSON.parse(msg.content.toString()) });
+  } «catch (error) {
+    logger.error(error);
+  } finally {
+    channel.ack(msg);
+  }
+});
+=== a_nest_event_handler_that_acknowledges_after_the_catch
+import { Controller, Logger } from '@nestjs/common';
+import { Ctx, EventPattern, Payload, RmqContext } from '@nestjs/microservices';
+import { MailService } from './mail.service';
+@Controller()
+export class OrdersController {
+  private readonly logger = new Logger(OrdersController.name);
+  constructor(private readonly mail: MailService) {}
+  @EventPattern('order.created')
+  async created(@Payload() order: { email: string }, @Ctx() context: RmqContext) {
+    const channel = context.getChannelRef();
+    const message = context.getMessage();
+    try {
+      await this.mail.send(order.email, 'order');
+    } «catch (error) {
+      this.logger.error(error);
+    }
+    channel.ack(message);
+  }
+}
+=== a_rabbit_subscriber_that_returns_normally_acknowledges
+import { RabbitSubscribe } from '@golevelup/nestjs-rabbitmq';
+import { Injectable, Logger } from '@nestjs/common';
+import { MailService } from './mail.service';
+@Injectable()
+export class Orders {
+  private readonly logger = new Logger(Orders.name);
+  constructor(private readonly mail: MailService) {}
+  @RabbitSubscribe({ exchange: 'orders', routingKey: 'order.created', queue: 'mail' })
+  async created(order: { email: string }) {
+    try {
+      await this.mail.send(order.email, 'order');
+    } «catch (error) {
+      this.logger.error(error);
+    }
+  }
+}
+=== lambda_deletes_every_message_of_a_batch_that_returns
+import type { SQSBatchResponse, SQSEvent, SQSHandler } from 'aws-lambda';
+import { db, logger } from './services';
+export const handler: SQSHandler = async (event) => {
+  for (const record of event.Records) {
+    try {
+      await db.order.create({ data: JSON.parse(record.body) });
+    } «catch (error) {
+      logger.error(error);
+    }
+  }
+};
+export async function refunds(event: SQSEvent) {
+  await Promise.all(event.Records.map(async (record) => {
+    try {
+      await db.refund.create({ data: JSON.parse(record.body) });
+    } «catch (error) {
+      console.error(error);
+    }
+  }));
+  return { statusCode: 200 };
+}
+export async function returns(event: SQSEvent): Promise<SQSBatchResponse> {
+  try {
+    await db.return.createMany({ data: event.Records.map((record) => JSON.parse(record.body)) });
+  } «catch (error) {
+    logger.error(error);
+  }
+  return { batchItemFailures: [] };
+}
+=== sqs_consumer_deletes_the_message_that_is_returned
+import { Consumer } from 'sqs-consumer';
+import { db, logger } from './services';
+Consumer.create({
+  queueUrl: process.env.QUEUE_URL,
+  handleMessage: async (message) => {
+    try {
+      await db.order.create({ data: JSON.parse(message.Body) });
+    } «catch (error) {
+      logger.error(error);
+    }
+    return message;
+  },
+}).start();
+=== pubsub_and_cloudflare_messages_are_gone_once_acknowledged
+import { PubSub } from '@google-cloud/pubsub';
+import { db, logger } from './services';
+new PubSub().subscription('orders').on('message', async (message) => {
+  try {
+    await db.order.create({ data: JSON.parse(message.data.toString()) });
+  } «catch (error) {
+    logger.error(error);
+  }
+  message.ack();
+});
+export default {
+  async queue(batch: MessageBatch<{ id: string }>, env: Env) {
+    for (const message of batch.messages) {
+      try {
+        await db.order.create({ data: message.body });
+      } «catch (error) {
+        console.error(error);
+      }
+    }
+  },
+};
+=== a_batch_that_stops_early_is_resolved_as_a_whole
+import { Kafka } from 'kafkajs';
+import { db, logger } from './services';
+await new Kafka({ brokers: ['kafka:9092'] }).consumer({ groupId: 'orders' }).run({
+  eachBatch: async ({ batch, resolveOffset }) => {
+    for (const message of batch.messages) {
+      try {
+        await db.order.create({ data: JSON.parse(message.value.toString()) });
+      } «catch (error) {
+        logger.error(error);
+        break;
+      }
+      resolveOffset(message.offset);
+    }
+  },
+});
+=== sqs_consumer_that_always_acknowledges
+import { Consumer } from 'sqs-consumer';
+import { db, logger } from './services';
+Consumer.create({
+  queueUrl: process.env.QUEUE_URL,
+  alwaysAcknowledge: true,
+  handleMessage: async (message) => {
+    try { await db.order.create({ data: JSON.parse(message.Body) }); } «catch (error) { logger.error(error); }
+  },
+}).start();
+=== a_cloudflare_message_is_acknowledged_by_the_return_as_well
+import { db } from './services';
+export default {
+  async queue(batch: MessageBatch<{ id: string }>) {
+    for (const message of batch.messages) {
+      try {
+        await db.order.create({ data: message.body });
+        message.ack();
+      } «catch (error) {
+        console.error(error);
+      }
+    }
+  },
+};
+=== a_nest_kafka_handler_that_commits_after_the_catch
+import { Controller, Logger } from '@nestjs/common';
+import { Ctx, EventPattern, KafkaContext, Payload } from '@nestjs/microservices';
+import { MailService } from './mail.service';
+@Controller()
+export class OrdersController {
+  private readonly logger = new Logger(OrdersController.name);
+  constructor(private readonly mail: MailService) {}
+  @EventPattern('order.created')
+  async created(@Payload() order: { email: string }, @Ctx() context: KafkaContext) {
+    try {
+      await this.mail.send(order.email, 'order');
+    } «catch (error) {
+      this.logger.error(error);
+    }
+    const offset = (Number(context.getMessage().offset) + 1).toString();
+    await context.getConsumer().commitOffsets([{ topic: context.getTopic(), partition: context.getPartition(), offset }]);
+  }
+}

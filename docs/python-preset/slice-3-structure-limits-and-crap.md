@@ -22,17 +22,11 @@ Part of the [Python preset guide](../python-preset.md).
   message ends with the entry that accepts it, for example
   `{"rule":"function-lines-limit","paths":["src/demo/a.py"],"function":"Service.run","reason":"..."}`;
   the shared rules append it.
-- **Structure metrics (decision to review).** `languages/python/metrics/structure_metrics.py` parses
-  the source files with the standard library `ast` module (parse only, nothing is imported or run)
-  and writes one object per function to `structure.json`. It is run by the project's own Python
-  (`python <script> <output> <project> <file list>`), so it needs no dependency and no pin, and it
-  parses with the grammar of the interpreter the project uses; a file that does not parse is
-  skipped, since ruff's `E9` rules already report a syntax error; a file too deeply nested for the
-  parser (`RecursionError`, `MemoryError`) stops the run with a `structure-failed` tool error that
-  names the file, as an unparsable TypeScript file does, because no other tool reports it and
-  skipping it would leave it outside the structure gate unnoticed. The four limit metrics and the cyclomatic complexity
-  (the CRAP input) all come from this one script, like `StructureMetrics.java` for Java; no
-  external tool is involved.
+- **Structure metrics.** `nitpicker-engine python` parses the source list once with Ruff's parser
+  at the project's target version. The adapter writes one entry per function to `structure.json`
+  and class and inheritance facts to `classes.json`. A file with a NUL byte, a syntax error,
+  unsupported syntax or excessive nesting gets one `rules-skipped` finding and no partial facts.
+  The same walk measures cyclomatic complexity for CRAP.
 - **Definitions** (the TypeScript analyzer's, applied to Python syntax). Unit: every `def` and
   `async def` with a body, methods and nested functions alike, and every `lambda`; named
   `Outer.method` and `outer.inner`, the qualified names coverage.py uses. A lambda is named after the
@@ -133,11 +127,11 @@ Part of the [Python preset guide](../python-preset.md).
   file are numbered by their source text, as the `<init>` blocks of Kotlin are.
   Identity: qualified name plus the same function-text hash, ratchet key the name, so an edited
   function over the limit fails only when its score rises.
-- **Cache invalidation.** The metrics script, the new adapters, the shared structure and CRAP rule
+- **Cache invalidation.** The engine binary, the new adapters, the shared structure and CRAP rule
   files and `shared/policy.mts` are in the Python analyzer's configuration hash.
 - **Tests.** `ingest/crap.test.mjs` (the join, on structure entries and a coverage.py report),
   `python-structure.test.mts`, `python-crap.test.mts`, `python-sources.test.mts` (all with the fake
-  toolchain) and `metrics/structure-metrics.test.mts` (the script itself, on the real `python3`:
+  toolchain) and `metrics/structure-metrics.test.mts` (the engine itself:
   the limit metrics, the nesting of `elif` chains and `match`, and each kind of decision point); `core/command/python/python-cli-*.test.mjs` drives the CLI
   in two runs: new structure, CRAP-score and unknown-coverage findings next to a touched legacy
   function that is held, then the legacy function grown under a raised `thresholds.crapLimit`; the

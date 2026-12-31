@@ -129,6 +129,12 @@ const CHECKS = [
     reads: SCRIPTS,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.hiddenJobFailure,
+    label: 'the check for queue consumers that hide their failure',
+    unchecked: 'Queue consumers that hide their failure',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.unverifiedTokenTrusted,
     label: 'the check for tokens that are trusted without their signature',
     unchecked: 'Tokens that are decoded, never verified, and then trusted',

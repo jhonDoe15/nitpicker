@@ -256,3 +256,22 @@ export async function GET(request) {
   const { sub } = decodeJwt(request.cookies.get('session').value);
   return Response.json(await prisma.note.findMany({ where: { ownerId: sub } }));
 }
+=== a middleware chained in front of a mounted router still runs before the routes of the application
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+import { router } from './routes';
+const app = express();
+const requireAuth = (req, res, next) => {
+  jwt.verify(req.headers.authorization.slice(7), process.env.SECRET);
+  next();
+};
+app.use(requireAuth).use('/api', router);
+app.get('/notes', async (req, res) => {
+  const { sub } = jwt.decode(req.headers.authorization.slice(7));
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+--- src/routes.ts
+import { Router } from 'express';
+export const router = Router();

@@ -1,5 +1,5 @@
 use super::value::{Origin, Place};
-use oxc_ast::ast::{ArrowFunctionBody, ArrowFunctionExpression, Class, Expression, FunctionBody};
+use oxc_ast::ast::{ArrowFunctionBody, ArrowFunctionExpression, Class, FunctionBody};
 use oxc_span::Span;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -11,14 +11,6 @@ pub enum Function<'a> {
 }
 
 impl<'a> Function<'a> {
-    pub fn written(expression: &'a Expression<'a>) -> Option<Function<'a>> {
-        match expression.get_inner_expression() {
-            Expression::ArrowFunctionExpression(arrow) => Some(Function::Arrow(arrow)),
-            Expression::FunctionExpression(function) => Some(Function::Declared(function)),
-            _ => None,
-        }
-    }
-
     pub fn span(self) -> Span {
         match self {
             Function::Declared(function) => function.span,
