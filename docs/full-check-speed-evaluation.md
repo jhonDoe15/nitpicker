@@ -57,7 +57,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Answer the coding-standards check in the lint's engine call (#7146)                                          | about 4 CPU s of 127 and 1 s wall of 34 on 4 cores, 6 alternating pairs, same findings                         |
 | Load the compute code of the JVM reuse helpers only where it computes                                        | each idle supervisor: 0.78 to 0.13 CPU s, 116 to 75 MB (#7175)                                                 |
 | Read each imported file once in `ignored-falsy-value`                                                        | that step: 0.79 to 0.56 CPU s here, 1.61 to 1.49 on Backstage (5 alternating runs, 4 cores); Spring Boot none  |
-| `request-without-route` walks the repository only for a package that may be in an app (#7186)                | Its own CPU s over every package: Backstage 123 to 6, Cal.com 15 to 3, nitpicker 43 to 2. Same output          |
+| `request-without-route` walks the repository only for a package that may be in an app (#7186)                | Step CPU s in full runs: Backstage 115 to 2 (about 3 % of the run, estimated), Cal.com 14 to 3, here 0.2 to 0  |
 
 ## What did not work or was dropped
 
