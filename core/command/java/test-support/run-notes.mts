@@ -7,7 +7,7 @@ const NEEDS_BASE = 'repository-hygiene';
 const ENGINE_STEPS: readonly (readonly [
   tool: string,
   unchecked: string,
-  label?: string,
+  label?: string | undefined,
   advice?: string,
 ])[] = [
   ['checkstyle', "nitpicker's Checkstyle checks that run on the engine", 'Checkstyle'],
