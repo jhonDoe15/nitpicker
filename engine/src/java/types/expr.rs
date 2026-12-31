@@ -18,6 +18,7 @@ mod refusals;
 mod rejected;
 mod select;
 mod typed;
+pub use infer::solve::Solved;
 pub use literals::string_value;
 pub use refusals::{Guard, Kept};
 
@@ -1321,6 +1322,11 @@ impl<'a> Resolver<'a> {
         if creation.field("type").is_none_or(|kind| kind.kind() != "generic_type") {
             return Some(written);
         }
+        if self.as_declared
+            && let Some(found) = self.solved_call(creation)
+        {
+            return Some(found);
+        }
         let Some(call) = self.resolve_constructor(creation) else {
             return Some(self.diamond_from_target(creation, info).unwrap_or(written));
         };
@@ -1733,7 +1739,9 @@ impl<'a> Resolver<'a> {
             return None;
         }
         if self.as_declared {
-            return self.result_as_declared(call, &resolved);
+            return self
+                .solved_call(call)
+                .or_else(|| self.result_as_declared(call, &resolved));
         }
         if resolved.method.is_get_class() {
             return Some(Type::Class(
@@ -2097,6 +2105,9 @@ impl<'a> Resolver<'a> {
         }
         if self.depth.get() == 0 {
             self.work.set(0);
+        }
+        if let Some(found) = self.solved_parameter(lambda, position) {
+            return Some(found);
         }
         self.depth.set(self.depth.get() + 1);
         let kind = self

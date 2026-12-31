@@ -188,6 +188,7 @@ pub struct Resolver<'a> {
     /// Whether the variables of a `case` are known in its own guard.
     pub(super) in_guards: bool,
     pub(super) mapping: RefCell<HashMap<usize, u8>>,
+    pub(super) solved: std::rc::Rc<RefCell<super::expr::Solved>>,
     pub(super) loose: RefCell<HashMap<usize, Option<Type>>>,
     /// For an exact resolver, the outer guards that refused work since the outermost question began.
     pub(super) refused: RefCell<Vec<super::expr::Guard>>,
@@ -303,6 +304,7 @@ impl<'a> Resolver<'a> {
             written: RefCell::new(HashMap::default()),
             locals: RefCell::new(HashMap::default()),
             mapping: RefCell::new(HashMap::default()),
+            solved: Default::default(),
             patterns: RefCell::new(HashMap::default()),
             bound: RefCell::default(),
             calls: RefCell::new(HashMap::default()),

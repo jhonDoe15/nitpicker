@@ -200,3 +200,21 @@ A file that starts with a byte order mark is not sent to the engine: Checkstyle 
 **Known differences (#7252).** On about 12,800 copies of modern Java with one random edit each, about 40 of 250,000 findings differ, all on code split, joined or commented where nobody does by hand. On unchanged projects (jsoup, Commons Lang, Guava, Kafka and Spring Boot, at both widths) every finding is the same.
 
 **Known upstream bugs.** Checkstyle stops with an exception, and reports nothing else for the file, when `RedundantImport` reads `import Name;`, an import of a type without a package, and when `RedundantModifier` reads the constructor of a `public` class declared directly in the body of an anonymous class. The engine goes on, and takes the latter as a constructor nobody outside can call. `UnusedImports` names an import with a comment inside by the comment (`java.util./*.`); the engine names the type.
+
+## Generic type inference for the lint (`engine/src/java/types/expr/infer/solve/`)
+
+A resolver that reads members as declared (`Resolver::linting`, used only by `_JavacLint`) types a generic call, a
+diamond and the parameters of an implicitly typed lambda the way JLS 18 does: one set of bounds for the outermost call
+and the calls, lambdas and method references nested in it (a call with written type arguments is typed on its own).
+Other resolvers keep the simpler inference, which follows
+what PMD and Error Prone infer.
+
+Solving gives no answer for anything it does not model, and the simpler inference then answers as before. Not modelled:
+
+- the written type arguments of a type variable's bound (the index keeps the erased bound);
+- a least upper bound that is an intersection, or whose type arguments differ between the lower bounds;
+- throws constraints, and capture as a variable of its own;
+- a method reference that is not exact and takes a type nothing else bounds, or one to a method whose own type variables
+  give its result;
+- a variable that a captured wildcard fills, or a captured type argument of the receiver that a parameter names;
+- the choice of an overload, which is made before solving.
