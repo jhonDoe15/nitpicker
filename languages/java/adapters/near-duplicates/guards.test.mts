@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duplicateBranchFindings } from '../../../../shared/rules/branches/duplicate-branches.mts';
+import { duplicateBranchFindings } from '../../../../shared/rules/conditions/test-support/condition-findings.mts';
 import { useUnits } from './test-support/rule-views.mts';
 import { present } from './tree/nodes.mts';
 

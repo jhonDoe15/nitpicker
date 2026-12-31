@@ -38,9 +38,9 @@ import {
   type ConditionAnswer,
 } from '../conditions/condition-rows.mts';
 import { decidedConditionReports } from '../conditions/findings/decided-conditions.mts';
+import { duplicateBranchReports } from '../conditions/findings/duplicate-branches.mts';
 import { shorterConditionReports } from '../conditions/findings/shorter-conditions.mts';
 import { slipReports } from '../conditions/findings/slips.mts';
-import { duplicateBranchFindings } from '../branches/duplicate-branches.mts';
 import { testOnlyFactFindings } from '../test-only/test-only-uses.mts';
 import { baselineFromFacts, baselinePathsOf } from './baseline.mts';
 import {
@@ -118,7 +118,8 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
     }),
   'decided-condition': ({ conditions, context }) =>
     decidedConditionReports(conditions(), context.analyzerName),
-  'duplicate-branch': ({ facts, context }) => duplicateBranchFindings(unitsOf(facts), context),
+  'duplicate-branch': ({ conditions, context }) =>
+    duplicateBranchReports(conditions(), context.analyzerName),
   'result-slip': ({ conditions, context }) =>
     slipReports(conditions(), 'result-slip', context.analyzerName),
   'integer-slip': ({ conditions, context }) =>

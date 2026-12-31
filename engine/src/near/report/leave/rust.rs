@@ -3,6 +3,7 @@ mod tables;
 
 use super::Match;
 use crate::near::tree::{Node, Tree, none};
+use crate::near::walk::nodes;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -100,7 +101,7 @@ fn is_plain(tree: &Tree) -> bool {
     if forwards {
         return true;
     }
-    let read: HashSet<Option<&str>> = super::super::nodes(result)
+    let read: HashSet<Option<&str>> = nodes(result)
         .into_iter()
         .filter(|node| node.is_bound() || node.is("this"))
         .map(|node| node.value.as_deref())

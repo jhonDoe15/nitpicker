@@ -256,12 +256,15 @@ export function withoutSuppressedChecks(config: string, suppressions: string): s
   );
 }
 
-export function reportingCheckstyleConfig(config: string, formatting: Formatting): string {
-  return withoutSuppressedChecks(config, readFileSync(SUPPRESSION_PATHS[formatting], 'utf8'));
+export function suppressionsText(formatting: Formatting): string {
+  return readFileSync(SUPPRESSION_PATHS[formatting], 'utf8');
 }
 
-export function withoutSuppressedIds(config: string, formatting: Formatting): string {
-  const suppressions = readFileSync(SUPPRESSION_PATHS[formatting], 'utf8');
+export function reportingCheckstyleConfig(config: string, formatting: Formatting): string {
+  return withoutSuppressedChecks(config, suppressionsText(formatting));
+}
+
+export function withoutSuppressedIds(config: string, suppressions: string): string {
   const ids = [...suppressions.replaceAll(XML_COMMENT, '').matchAll(ALWAYS_SUPPRESSED_ID)];
   return withCheckModules(config, (module) =>
     ids.every(([, id]) => !module.includes(`<property name="id" value="${textOf(id)}"/>`)),

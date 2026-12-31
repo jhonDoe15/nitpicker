@@ -68,6 +68,7 @@ impl Java {
             Box::new(visibility::VisibilityModifier),
         ];
         rules.push(Box::new(checkstyle::Checkstyle));
+        rules.push(Box::new(checkstyle::CheckstyleAdded));
         rules.extend(checkstyle::layout::rules());
         rules.extend(naming::rules());
         rules.extend(statements::rules());

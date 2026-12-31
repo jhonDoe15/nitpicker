@@ -39,6 +39,7 @@ const CLASS_HEADER = /\b(?:class|record)\s+([A-Za-z_$][\w$]*)(?=[\s<({])[^;{}=]*
 const EXTENDS = /\bextends\s+([\w$.]+)/u;
 const ANNOTATION = /@\s*[\w$.]+(?:\s*\([^)]*\))?/gu;
 const CALL_NAME = /([A-Za-z_$][\w$]*)\s*\(/u;
+const MEMBER_STOP = /[;{]/gu;
 const IDENTIFIER_END = /([A-Za-z_$][\w$]*)\s*$/u;
 
 /** Where the parenthesis that opens at an offset closes. */
@@ -114,12 +115,9 @@ function membersOf(clean: string, open: number, end: number): Member[] {
   const members: Member[] = [];
   let start = open + 1;
   let skipUntil = open;
-  for (const [offset, character] of clean
-    .slice(open + 1, end)
-    .split('')
-    .entries()) {
-    const index = open + 1 + offset;
-    if (index <= skipUntil || (character !== ';' && character !== '{')) {
+  for (const stop of clean.slice(open + 1, end).matchAll(MEMBER_STOP)) {
+    const index = open + 1 + stop.index;
+    if (index <= skipUntil) {
       continue;
     }
     const step = stepAt(clean, index, start);

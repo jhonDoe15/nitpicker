@@ -126,11 +126,7 @@ fn result(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
         Use::Fine => None,
         Use::Converted(at) => {
             for at in at {
-                unchecked.lint.report(
-                    super::casts::line_at(at),
-                    super::UNCHECKED,
-                    "unchecked conversion".to_string(),
-                );
+                unchecked.conversion(at);
             }
             None
         }

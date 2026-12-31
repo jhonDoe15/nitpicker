@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duplicateBranchFindings } from '../../../../../shared/rules/branches/duplicate-branches.mts';
+import { duplicateBranchFindings } from '../../../../../shared/rules/conditions/test-support/condition-findings.mts';
 import { ruleLines } from '../test-support/rule-lines.mts';
 
 const branches = ruleLines(duplicateBranchFindings, 'facts');

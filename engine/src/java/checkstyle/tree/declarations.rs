@@ -8,7 +8,7 @@ impl Builder<'_> {
         let parts = kids(node).into_iter().flat_map(|child| match child.kind() {
             ";" => vec![leaf("SEMI", child)],
             "package_declaration" => vec![self.package(child)],
-            "import_declaration" => vec![self.import(child)],
+            "import_declaration" | "module_import_declaration" => vec![self.import(child)],
             _ => self.declaration(child),
         });
         group("COMPILATION_UNIT", parts.collect())
@@ -24,15 +24,14 @@ impl Builder<'_> {
 
     fn import(&self, node: Node) -> Draft {
         let children = kids(node);
-        let mut parts = Vec::new();
-        let mut rest = &children[1..];
-        let is_static = rest.first().is_some_and(|first| first.kind() == "static");
-        if is_static {
-            parts.push(leaf("LITERAL_STATIC", rest[0]));
-            rest = &rest[1..];
-        }
-        parts.extend(self.named_import(rest));
-        token(if is_static { "STATIC_IMPORT" } else { "IMPORT" }, children[0], parts)
+        let (kind, word) = match children[1].kind() {
+            "static" => ("STATIC_IMPORT", Some("LITERAL_STATIC")),
+            "module" => ("MODULE_IMPORT", Some("LITERAL_MODULE")),
+            _ => ("IMPORT", None),
+        };
+        let mut parts: Vec<Draft> = word.map(|word| leaf(word, children[1])).into_iter().collect();
+        parts.extend(self.named_import(&children[1 + parts.len()..]));
+        token(kind, children[0], parts)
     }
 
     fn named_import(&self, nodes: &[Node]) -> Vec<Draft> {

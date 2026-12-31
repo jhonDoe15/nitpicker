@@ -108,7 +108,7 @@ fn answer(functions: &[Function], out: &str, excepted: Option<&HashSet<String>>)
         .collect();
     let mut is_kept: Vec<bool> = functions
         .par_iter()
-        .map(|function| kept::is_judged_alone(&function.tree))
+        .map(|function| kept::is_judged_alone(&function.file, &function.tree))
         .collect();
     for (entry, is_read) in searched.iter().zip(&is_read) {
         is_kept[entry.function] |= is_read;
