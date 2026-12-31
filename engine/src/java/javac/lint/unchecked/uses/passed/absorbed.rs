@@ -1,10 +1,13 @@
 //! A value of a raw type passed where no unchecked conversion is needed: the parameter takes the raw type as it is,
 //! as `Class<T>` takes `List.class` with `T` the raw `List`.
-use super::super::super::Unchecked;
+use super::super::super::casts::line_at;
+use super::super::super::{UNCHECKED, Unchecked};
 use super::super::super::varargs::{arguments, in_scope, variables};
 use super::super::{Use, use_of};
 use crate::java::types::expr::{Call, unwrap};
 use crate::java::types::model::{Method, OBJECT, Type};
+
+const CLASS: &str = "java.lang.Class";
 use tree_sitter::Node;
 
 /// Whether a value of `kind` reaches `formal` only through an unchecked conversion, or the engine cannot tell. A type
@@ -50,6 +53,9 @@ pub fn absorbed<'t>(
     inferred: &[String],
 ) -> bool {
     let method = &resolved.method;
+    if unseen(unchecked, formal, kind) {
+        return true;
+    }
     let pinned: Vec<String> = variables(formal)
         .into_iter()
         .filter(|name| inferred.contains(name))
@@ -84,7 +90,25 @@ pub fn absorbed<'t>(
         .filter(|name| inferred.contains(name))
         .collect();
     let followed = carried.iter().all(|name| pinned.contains(name));
-    others_agree && followed && result_fine(unchecked, call, !carried.is_empty())
+    let token = matches!(
+        (formal, &method.generic_returns),
+        (Type::Class(name, wanted), returns @ Type::Variable(_))
+            if name == CLASS && wanted.as_slice() == std::slice::from_ref(returns)
+    );
+    others_agree && followed && result_fine(unchecked, call, !carried.is_empty(), token)
+}
+
+/// Every raw type the value holds meets a wildcard of the parameter, so none of it takes part in inference.
+fn unseen(unchecked: &Unchecked, formal: &Type, kind: &Type) -> bool {
+    let (Type::Class(wanted_class, wanted), Type::Class(class, given)) = (formal, kind) else {
+        return false;
+    };
+    wanted_class == class
+        && wanted.len() == given.len()
+        && wanted
+            .iter()
+            .zip(given)
+            .all(|(wanted, given)| matches!(wanted, Type::Wildcard) || !unchecked.holds_raw(given))
 }
 
 fn raw_at_top(unchecked: &Unchecked, kind: &Type) -> bool {
@@ -116,8 +140,10 @@ fn unbounded_variable(method: &Method, name: &str) -> bool {
         .is_some_and(|bound| *bound == Type::class(OBJECT))
 }
 
-/// A result that carries the raw type on must show it, and be used where that is fine.
-fn result_fine(unchecked: &Unchecked, call: Node, carries: bool) -> bool {
+/// A result that carries the raw type on must show it, and be used where that is fine. With a `token`, a `Class<T>`
+/// parameter of a method that returns `T`, javac fixes `T` to the raw class, so a result used as a parameterized type
+/// is converted there.
+fn result_fine(unchecked: &Unchecked, call: Node, carries: bool, token: bool) -> bool {
     let created = call.kind() == "object_creation_expression"
         && crate::java::javac::classes::diamond(unchecked.lint.file, call);
     if !created && !carries {
@@ -133,5 +159,14 @@ fn result_fine(unchecked: &Unchecked, call: Node, carries: bool) -> bool {
     if !unchecked.holds_raw(&result) {
         return created;
     }
-    matches!(use_of(unchecked, call, &result), Use::Fine)
+    match use_of(unchecked, call, &result) {
+        Use::Fine => true,
+        Use::Converted(at) if token && !matches!(result, Type::Array(_)) => {
+            for at in at {
+                unchecked.lint.report(line_at(at), UNCHECKED, "unchecked conversion".to_string());
+            }
+            true
+        }
+        _ => false,
+    }
 }
