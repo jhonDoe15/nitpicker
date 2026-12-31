@@ -1,4 +1,4 @@
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
@@ -99,5 +99,33 @@ describe('usageFromEngine', () => {
     expect(lines).toEqual([
       'nitpicker: the engine did not read the class usage, Node does: boom\n',
     ]);
+  });
+
+  it.skipIf(engine === undefined)('names the exit status of a silent failure', () => {
+    const lines: string[] = [];
+    const { report } = project();
+
+    usageFromEngine([report], {
+      run: () => ({ status: 2, stdout: '', stderr: '' }),
+      log: { write: (line: string) => (lines.push(line), true) },
+    });
+
+    expect(lines).toEqual([
+      'nitpicker: the engine did not read the class usage, Node does: exit status 2\n',
+    ]);
+  });
+
+  it.skipIf(engine === undefined)('takes only the lists from the answer', () => {
+    const { report } = project();
+
+    const usage = usageFromEngine([report], {
+      run: (args) => {
+        const list = readFileSync(String(args[2]), 'utf8').trim();
+        writeFileSync(String(args[4]), JSON.stringify({ [list]: [true, 1], other: 'no list' }));
+        return { status: 0, stdout: '', stderr: '' };
+      },
+    });
+
+    expect([...usage]).toEqual([[report, [true, false]]]);
   });
 });

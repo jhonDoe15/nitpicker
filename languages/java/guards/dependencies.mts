@@ -85,11 +85,15 @@ function isQuarkusExtension(classDirectories: readonly string[]): boolean {
   );
 }
 
-function usedEntries(report: ParsedReport, known: readonly boolean[] | undefined): boolean[] {
+function usedEntries(
+  report: ParsedReport,
+  classDirectories: readonly string[],
+  known: readonly boolean[] | undefined,
+): boolean[] {
   if (known?.length === report.declared.length) {
     return [...known];
   }
-  const names = referencedNames(report.classDirectories ?? []);
+  const names = referencedNames(classDirectories);
   return report.declared.map((entry) =>
     entry.archivePaths.some((archive) => usesArchive(archive, names)),
   );
@@ -99,7 +103,7 @@ function withUsage(report: ParsedReport, known?: readonly boolean[]): Dependency
   if (report.classDirectories === undefined) {
     return report;
   }
-  const used = usedEntries(report, known);
+  const used = usedEntries(report, report.classDirectories, known);
   return {
     ...report,
     ...(isQuarkusExtension(report.classDirectories) ? { quarkusExtension: true } : {}),
