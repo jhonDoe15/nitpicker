@@ -217,7 +217,6 @@ fn walks_code_files_but_those_of_running_checks_in_utf16_order_and_only_submodul
         walk.code_files(std::slice::from_ref(&sibling)).unwrap()
     };
     let expected: Vec<String> = [
-        "node_modules/m/i.js",
         "src/a.tsx",
         "src/b/z.ts",
         "src/\u{1f600}.ts",

@@ -9,6 +9,8 @@ const REPOSITORY_MARKER: &str = ".git";
 const RUN_FILE_PREFIX: &str = ".nitpicker-diff-";
 const REPORT_FOLDER: &str = "/reports/quality";
 const MANIFEST: &str = "package.json";
+/// Installed packages: no exclude glob matches one beside the project root, whose path from there starts with `..`.
+const INSTALLED: &str = "node_modules";
 const CODE_EXTENSIONS: &[&str] = &[".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
 
 /// Whether the compiler reads the file as code that is no declaration.
@@ -95,7 +97,7 @@ pub struct Walk<'a> {
 
 impl Walk<'_> {
     fn is_skipped(&self, absolute: &str, name: &str) -> bool {
-        if name.starts_with('.') || is_package_report_folder(absolute) {
+        if name.starts_with('.') || name == INSTALLED || is_package_report_folder(absolute) {
             return true;
         }
         let probe = format!("{}/x", relative(self.project_root, absolute));
