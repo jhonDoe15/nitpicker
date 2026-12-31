@@ -495,7 +495,7 @@ gradle.ext.nitpickerAffected = [argument: nitpickerArgument('nitpicker.changedFi
     javaModules: javaModules, notAffected: [] as Set, reportBase: reportBase, relativeToRoot: relativeToRoot]
 apply(from: new File(initScriptDir, 'affected/affected-projects.gradle'))
 apply(from: new File(initScriptDir, 'state/untracked-tasks.gradle'))
-apply(from: new File(initScriptDir, 'state/build-logic-tests.gradle'))
+apply(from: new File(initScriptDir, 'state/quick-tests.gradle'))
 apply(from: new File(initScriptDir, 'state/project-scripts.gradle'))
 gradle.ext.nitpickerReviewPlan = [argument: nitpickerArgument('nitpicker.reviewPlan'), javaModules: javaModules]
 apply(from: new File(initScriptDir, 'review/review-plan.gradle'))
@@ -881,7 +881,7 @@ allprojects {
             def list = new File(directory, 'files.txt')
             list.setText(sources.collect { it.path }.join('\n'), 'UTF-8')
             def left = new File(directory, 'left.txt')
-            // Written when Checkstyle runs only the modules the engine does not answer (javaStyle none).
+            // Written when Checkstyle runs only the modules the engine does not answer (a project configuration).
             def leftConfig = new File(directory, 'checkstyle-left.xml')
             def engineReport = new File(directory, 'checkstyle-engine.xml')
             def enginePlan = new File(directory, 'engine-plan.json')

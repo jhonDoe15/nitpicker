@@ -60,6 +60,18 @@ impl Function {
         }
     }
 
+    pub fn reportable(&self) -> crate::near::report::Read {
+        crate::near::report::Read {
+            file: self.file.clone(),
+            name: self.name.clone(),
+            start: self.start.unwrap_or_default(),
+            end: self.end.unwrap_or_default(),
+            tokens: i64::try_from(self.tokens).unwrap_or(i64::MAX),
+            is_final: self.is_final,
+            tree: self.tree.clone(),
+        }
+    }
+
     pub fn labelled(&self) -> Labelled<'_> {
         Labelled {
             file: &self.file,

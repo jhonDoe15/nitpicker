@@ -193,7 +193,7 @@ describe.skipIf(process.platform === 'win32')('rows replayed in Node', () => {
     const expected = lint(true).flatMap(({ filePath, messages }) => lines(filePath, messages));
 
     expect(replayed.toSorted()).toEqual(expected.toSorted());
-    expect(replayed.filter((line) => line.includes('Unused eslint-disable'))).toHaveLength(3);
+    expect(replayed.filter((line) => line.includes('Unused eslint-disable'))).toHaveLength(1);
   });
 });
 

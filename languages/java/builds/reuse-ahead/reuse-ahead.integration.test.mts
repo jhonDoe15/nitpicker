@@ -11,6 +11,7 @@ import {
   launchReuseProcess,
   startReuseAhead,
   stopReuseAhead,
+  takeAhead,
   takeReuseAhead,
 } from './reuse-ahead.mts';
 import type { MavenModule } from '../../maven/typed/maven-values.mts';
@@ -98,6 +99,18 @@ describe('reuse facts computed ahead in a child process', () => {
 
     startReuseAhead(request, failingLaunch);
     expect(jvmReuseAhead(root, options)).toEqual(fromChild);
+  });
+
+  it('stops waiting for a child that is still running past its limit', () => {
+    const request = requestFor(reuseProject());
+    const folders: string[] = [];
+    startReuseAhead(request, (folder) => {
+      folders.push(folder);
+      return new ChildProcess();
+    });
+
+    expect(takeAhead(request, 100)).toBeUndefined();
+    expect(existsSync(folders[0] ?? '')).toBe(false);
   });
 
   it('drops a result whose sources changed after the child read them', async () => {

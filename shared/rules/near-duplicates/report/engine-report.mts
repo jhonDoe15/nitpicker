@@ -7,7 +7,7 @@ import { runEngineSync } from '../../../engine/engine-run.mts';
 import { javascriptOracle } from '../../../engine/notices/javascript-oracle.mts';
 import { noteEngineNotice } from '../../../engine/notices/notice-scope.mts';
 import { writeLines } from '../../../filesystem.mts';
-import { requiredSwitchCheck } from '../../../processes/environment.mts';
+import { requiredSwitchCheck, type Environment } from '../../../processes/environment.mts';
 import { runTemporaryFolder } from '../../../processes/run-folder/run-folder.mts';
 import { RULE_IDS } from '../../../policy.mts';
 import type { Finding } from '../../../values/findings.mts';
@@ -93,15 +93,27 @@ function reportedIn<Line>(
   }
 }
 
+function isSwitchedOn(environment: Environment): boolean {
+  return environment[SWITCH] !== 'off' && !javascriptOracle();
+}
+
 function usableEngine(units: readonly FactUnit[]): string | undefined {
   const environment = engineEnvironment();
   const binary = findEngine(environment);
   const isUsable =
-    environment[SWITCH] !== 'off' &&
-    !javascriptOracle() &&
+    isSwitchedOn(environment) &&
     units.length > 0 &&
     new Set(units.map(unitIdOf)).size === units.length;
   return isUsable ? binary : undefined;
+}
+
+/** The findings of report lines that an engine run has already written, such as `typescript-functions`. */
+export function answeredReport(reported: unknown, analyzerName: string): Finding[] | undefined {
+  if (!Array.isArray(reported) || !isSwitchedOn(engineEnvironment())) {
+    return undefined;
+  }
+  const lines: readonly Line[] = reported;
+  return lines.map((line) => reuseFinding(analyzerName, { key: 'nearDuplicate', ...line }));
 }
 
 export function engineReport(

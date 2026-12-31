@@ -1097,7 +1097,7 @@ but drops tests and coverage too.
 **Symptom.** A run note or a tool error such as `The copy-paste search did not run: the engine is off
 (NITPICKER_ENGINE=off). nitpicker does not start PMD CPD in their place; install or fix the engine to check them.` The same note can name nitpicker's PMD rules, the
 Checkstyle checks, its Java and Kotlin source rules, the structure metrics, the Spring architecture rules or the engine's SpotBugs
-patterns, the Java design rules, the shallow-module rule, conditions and conversions written again, or restated formats, lists and
+patterns, the check for annotations that silence PMD, SpotBugs or Error Prone, the Java design rules, the shallow-module rule, conditions and conversions written again, or restated formats, lists and
 settings, and on TypeScript the lint rules that run on the engine, the coding-standards rules, the typed fact checks
 (unused API, design signals, public contract use), the structure metrics and the reuse checks, the near-duplicate
 check or, outside TypeScript, `decided-condition`. When the note names `The parts of shorter-condition,

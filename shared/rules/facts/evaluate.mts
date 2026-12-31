@@ -119,6 +119,7 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
       withoutEngine: options.withoutEngine === 'notice' ? 'notice' : 'javascript',
       exactCopies: options.exactCopies === 'reported' ? 'reported' : 'left-to-duplicate-clone',
       searched: isSearched(options.nearDuplicates) ? options.nearDuplicates : undefined,
+      reported: options.reportedNearDuplicates,
     }),
   'decided-condition': ({ facts, context }) => decidedConditionFindings(namedUnits(facts), context),
   'duplicate-branch': ({ facts, context }) => duplicateBranchFindings(unitsOf(facts), context),

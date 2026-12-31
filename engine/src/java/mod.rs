@@ -39,6 +39,7 @@ pub(crate) mod spotbugs;
 pub mod spring_arch;
 mod statements;
 pub mod structure;
+pub mod suppressions;
 #[cfg(test)]
 mod test_run;
 mod thread_local_setters;
@@ -66,6 +67,7 @@ impl Java {
             Box::new(visibility::VisibilityModifier),
         ];
         rules.push(Box::new(checkstyle::Checkstyle));
+        rules.extend(checkstyle::layout::rules());
         rules.extend(naming::rules());
         rules.extend(statements::rules());
         rules.extend(pmd_sample::rules());
@@ -115,6 +117,7 @@ impl Language for Java {
         file.tree.root_node().has_error()
             || grammar::literals::has_invalid_literal(file)
             || grammar::escapes::cut_line_comment(&file.text)
+            || grammar::modules::unknown_import(file)
     }
     fn rules(&self, options: &Options) -> Vec<Box<dyn FileRule>> {
         let mut rules = Java::built_in();

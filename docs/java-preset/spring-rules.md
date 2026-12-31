@@ -93,9 +93,9 @@ Error Prone names.
 with `--suppress-marker` set to a string no code uses, so `// NOPMD` comments do nothing. PMD still
 honors `@SuppressWarnings` with `"PMD..."`, `"all"`, `"unused"`, `"serial"` or `"fallthrough"`, and
 evaluates constant expressions there, so nitpicker reports each such annotation, and any whose
-arguments are not plain string literals, as `pmd/InlineSuppression` (Node side,
-`languages/java/adapters/suppressions/java-suppressions.mts`, for every Java project; unicode escapes are decoded
-and strings and comments skipped first). The one accepted marker is
+arguments are not plain string literals, as `pmd/InlineSuppression` (the engine's `java-suppressions`, for every
+Java project; unicode escapes are decoded and strings and comments skipped first; with the engine off or failing
+the run says that the check did not run). The one accepted marker is
 `@SuppressWarnings("PMD.SpringDataNativeQuery")` on a method: native SQL is sometimes needed, and
 the decision belongs on that one method rather than in a config exception that covers paths.
 Compiler-only warnings such as `"unchecked"`, `"rawtypes"` and `"cast"` are not reported by this

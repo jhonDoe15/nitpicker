@@ -1,4 +1,5 @@
-use super::{hand_back, issues, none};
+use super::super::issues_in;
+use super::{analysed, hand_back, issues, none, workspace};
 use serde_json::json;
 
 const PRIVATE: (&str, &str) = (
@@ -249,4 +250,38 @@ fn a_file_imported_with_a_query_is_read() {
         ("src/b.ts", "import 'ghost';\n"),
     ];
     assert_eq!(issues("query", &none(), &files), ["src/b.ts unlisted ghost:1:8:7"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn an_entry_in_a_linked_package_is_not_read_and_an_imported_file_there_is_followed() {
+    let manifest = r#"{"name":"app","private":true,"main":"src/index.ts","devDependencies":{"@x/cli":"1"}}"#;
+    let index = "require.resolve('@x/cli/assets.d.ts');\nimport '@x/cli/loader.js';\nimport './own';\n";
+    let files = [
+        ("app/package.json", manifest),
+        ("app/src/index.ts", index),
+        ("app/src/own.ts", "import 'ghost';\n"),
+        ("app/src/named.ts", ""),
+        ("cli/package.json", r#"{"name":"@x/cli","version":"1.0.0"}"#),
+        ("app/src/behind_entry.ts", ""),
+        (
+            "cli/assets.d.ts",
+            "import 'react';\nimport '../app/src/behind_entry';\n",
+        ),
+        ("cli/loader.js", "require('missing');\nrequire('../app/src/named');\n"),
+    ];
+    let top = workspace("linked", &files);
+    let app = top.join("app");
+    std::fs::create_dir_all(app.join("node_modules/@x")).expect("folder");
+    std::os::unix::fs::symlink(top.join("cli"), app.join("node_modules/@x/cli")).expect("link");
+    let analysed = analysed(&app, &none(), &none()).expect("an answer");
+    let issues = issues_in(&app, &analysed, &none()).expect("the issues");
+    std::fs::remove_dir_all(&top).expect("clean");
+    let is_reached = |name: &str| analysed.reached.contains(&app.join(name));
+    assert_eq!(
+        [is_reached("src/named.ts"), is_reached("src/behind_entry.ts")],
+        [true, false]
+    );
+    let files: Vec<&str> = issues.iter().filter_map(|issue| issue["file"].as_str()).collect();
+    assert_eq!(files, ["src/own.ts"]);
 }

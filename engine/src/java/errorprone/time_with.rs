@@ -301,6 +301,7 @@ pub(super) fn names_variable(node: Node) -> bool {
         "scoped_identifier"
         | "scoped_type_identifier"
         | "import_declaration"
+        | "module_import_declaration"
         | "package_declaration"
         | "labeled_statement"
         | "break_statement"
