@@ -3,7 +3,6 @@ use super::channel::{ERROR, RESPONSE};
 use super::direct::Direct;
 use super::direct::trees::Trees;
 use super::held::Held;
-use super::loads::Loads;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
@@ -15,7 +14,6 @@ struct Shared {
     session: Arc<Session>,
     /// By snapshot, alive while a project of it is asked directly. A tree is only good while its program is loaded.
     trees: Mutex<HashMap<u64, Weak<Trees>>>,
-    loads: Loads,
     directory: String,
     libraries: String,
 }
@@ -26,7 +24,6 @@ impl Shared {
         Arc::new(Shared {
             session: Session::new(options),
             trees: Mutex::default(),
-            loads: Loads::default(),
             directory,
             libraries,
         })
@@ -99,20 +96,6 @@ impl Linked {
 
     /// The kind and the body of the answer, as the pipe would carry them.
     pub fn answer(&self, method: &str, payload: &[u8]) -> std::io::Result<(u8, Vec<u8>)> {
-        match method {
-            "createSnapshot" => self
-                .0
-                .loads
-                .load(|| self.asked(method, payload), |late| drop(self.asked("release", late))),
-            "release" => {
-                let released = self.0.loads.release(payload, || self.asked(method, payload));
-                released.unwrap_or_else(|| Ok((RESPONSE, Vec::new())))
-            }
-            _ => self.asked(method, payload),
-        }
-    }
-
-    fn asked(&self, method: &str, payload: &[u8]) -> std::io::Result<(u8, Vec<u8>)> {
         Ok(match self.0.session.handle_request(method, payload) {
             Ok(Response::Json(text)) => (RESPONSE, text.into_bytes()),
             Ok(Response::Binary(bytes)) => (RESPONSE, bytes),
