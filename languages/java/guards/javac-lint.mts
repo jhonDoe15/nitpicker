@@ -141,10 +141,10 @@ function sourceSetFindings({
   module,
   read,
 }: SetReport & { report: string; read: (report: string) => LintFinding[] }): LintFinding[] {
-  if (!existsSync(report)) {
-    return lintNotRun({ set, failure, roots, module });
-  }
-  return read(report);
+  return [
+    ...(existsSync(report) ? read(report) : []),
+    ...lintNotRun({ set, failure, roots, module }),
+  ];
 }
 
 export function readLintFindings(reportRoot: string, options: LintOptions): LintFinding[] {

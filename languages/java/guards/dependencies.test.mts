@@ -162,6 +162,24 @@ describe('readDependencyFindings', () => {
     expect(readDependencyFindings(root)).toEqual([UNUSED_LANG]);
   });
 
+  it('takes the usage it is given, and reads the classes itself when the count does not fit', () => {
+    const root = trees.tree();
+    const report = path.join(root, 'dependencies.json');
+    const lang = declared('org.apache.commons', 'commons-lang3', { archivePaths: [] });
+    writeFileSync(
+      report,
+      JSON.stringify({
+        buildFile: 'app/build.gradle.kts',
+        analyzed: true,
+        classDirectories: [root],
+        declared: [lang],
+      }),
+    );
+
+    expect(readDependencyFindings(root, new Map([[report, [true]]]))).toEqual([]);
+    expect(readDependencyFindings(root, new Map([[report, [true, true]]]))).toEqual([UNUSED_LANG]);
+  });
+
   it('reads a Quarkus extension module from the extension file its build writes', () => {
     const root = trees.tree();
     mkdirSync(path.join(root, 'classes/META-INF'), { recursive: true });

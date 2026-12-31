@@ -8,7 +8,7 @@ use std::process::Command;
 pub const SUPPORTED: &[&str] = &[GENERATED_FROM];
 
 /// The release of tsrs that is linked into the engine.
-const LINKED: &str = "7.1.0-rc.3";
+const LINKED: &str = "7.1.0-rc.4";
 
 /// A compiler the engine may use: the TypeScript version it reports, and whether it is the release of tsrs that is
 /// linked into the engine, which then answers in this process instead of over a pipe.
@@ -39,7 +39,7 @@ pub fn supported(executable: &Path) -> Result<Supported, String> {
 }
 
 /// The TypeScript version a `--version` line names. tsrs prints the TypeScript version it pins first, then
-/// its own release in brackets ("Version 7.1.1-rc (tsrs 7.1.0-rc.3, ...)"), and answers like that version.
+/// its own release in brackets ("Version 7.1.1-rc (tsrs 7.1.0-rc.4, ...)"), and answers like that version.
 fn version_in(text: &str) -> Option<&str> {
     let line = text
         .lines()
@@ -64,10 +64,10 @@ mod tests {
 
     #[test]
     fn reads_the_typescript_version_tsrs_pins() {
-        let tsrs = "Version 7.1.1-rc (tsrs 7.1.0-rc.3, microsoft/TypeScript@752806420946)\n";
+        let tsrs = "Version 7.1.1-rc (tsrs 7.1.0-rc.4, microsoft/TypeScript@752806420946)\n";
         assert_eq!(version_in(tsrs), Some("7.1.1-rc"));
         assert_eq!(version_in("Version 7.1.1-rc (other 1.0)\n"), None);
-        assert_eq!(version_in("Version 7.1.1-rc (tsrs 7.1.0-rc.3\n"), None);
+        assert_eq!(version_in("Version 7.1.1-rc (tsrs 7.1.0-rc.4\n"), None);
     }
 
     #[test]

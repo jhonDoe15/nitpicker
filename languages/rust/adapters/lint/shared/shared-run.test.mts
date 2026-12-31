@@ -1,8 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import * as locks from '../../../../../core/tooling/file-lock.mts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runProjectsEnvironment } from '../../../../../shared/processes/run-projects/run-projects.mts';
 import { clippy } from '../clippy-run.mts';
 import { compilerMessage } from '../../test-support/cargo-messages.mts';
@@ -40,7 +39,7 @@ type Replies = {
 };
 
 function listed(selected: readonly string[]): ProcessResult {
-  const stdout = selected.map((member) => `0${member} v0.1.0\t`).join('\n');
+  const stdout = selected.map((member) => `0${member} v0.1.0`).join('\n');
   return { status: 0, stdout, stderr: '' };
 }
 
@@ -155,7 +154,7 @@ describe('what a shared run leaves out', () => {
     const environment = runProjectsEnvironment(names.map(folder));
     const tree = (selected: readonly string[]) => {
       const { stdout: listing } = listed(selected);
-      const below = selected.includes('app') ? '\n1base v0.1.0 (/work/base)\t' : '';
+      const below = selected.includes('app') ? '\n0app v0.1.0\n1base v0.1.0 (/work/base)' : '';
       return { status: 0, stdout: `${listing}${below}`, stderr: '' };
     };
     const replies = { clippy: { status: 0, stdout, stderr: '' }, tree };
@@ -190,51 +189,13 @@ describe('what a shared run leaves out', () => {
   });
 });
 
-describe('the features of the crates', () => {
-  it.each([
-    ['cargo cannot list them', () => ({ status: 101, stdout: '', stderr: 'no lock file' })],
-    [
-      'no other crate builds them alike',
-      (selected: readonly string[]) => ({
-        status: 0,
-        stdout: selected.map((member) => `0${member} v0.1.0\t${selected.join(',')}`).join('\n'),
-        stderr: '',
-      }),
-    ],
-  ])('leave a crate to its own run when %s', (_case, tree) => {
+describe('the dependencies of a crate', () => {
+  it('leave it to its own run when cargo cannot list them', () => {
     const environment = runProjectsEnvironment(names.map(folder));
+    const tree = () => ({ status: 101, stdout: '', stderr: 'no lock file' });
     const { context } = contextOf('app', { environment, replies: { clippy: passed, tree } });
 
     expect(sharedInvocation(context, workspace)).toBeUndefined();
-  });
-
-  it('checks the next crate before waiting for a busy one and preserves tie order', () => {
-    const cli = {
-      name: 'cli',
-      manifestPath: path.join(folder('cli'), 'Cargo.toml'),
-      edition: '2021',
-      targets: [],
-    };
-    const wider = { ...workspace, packages: [...workspace.packages, cli] };
-    const environment = runProjectsEnvironment([...names, 'cli'].map(folder));
-    const selected: string[][] = [];
-    const tree = (selection: readonly string[]) => {
-      selected.push([...selection]);
-      const result = listed(selection);
-      return selection.includes('app') && selection.includes('base')
-        ? { ...result, stdout: result.stdout.replace('app v0.1.0\t', 'app v0.1.0\textra') }
-        : result;
-    };
-    const { context } = contextOf('cli', { environment, replies: { clippy: passed, tree } });
-    const lock = vi
-      .spyOn(locks, 'acquireFileLock')
-      .mockReturnValueOnce({ acquired: false, holder: 1 });
-    try {
-      expect(sharedInvocation(context, wider)?.selection).toEqual(['-p', 'app', '-p', 'cli']);
-      expect(selected).toEqual([['base'], ['cli'], ['app'], ['app', 'base'], ['app', 'cli']]);
-    } finally {
-      lock.mockRestore();
-    }
   });
 
   it('are asked again when cargo did not finish the first time', () => {
@@ -257,6 +218,32 @@ describe('the features of the crates', () => {
 
 const members = new Set(['app', 'base', 'other']);
 
+describe('a failed test of the crate itself', () => {
+  function runsAfter(spans: readonly { file: string; line: number }[]): number {
+    const error = compilerMessage({
+      level: 'error',
+      text: 'mismatched types',
+      spans,
+      kind: 'test',
+      name: 't',
+      manifestPath: path.join(folder('app'), 'Cargo.toml'),
+    });
+    const stopped = { ...failed('`app` (test "t")'), stdout: error };
+    const environment = runProjectsEnvironment(names.map(folder));
+    const app = contextOf('app', { environment, replies: { clippy: stopped, alone: passed } });
+    clippy(app.context, workspace);
+    return app.calls.filter(([command]) => command === 'clippy').length;
+  }
+
+  it.each([
+    ['whose error is in the project needs no second run', [{ file: 'app/tests/t.rs', line: 1 }], 1],
+    ['whose error is outside the project is checked alone', [{ file: 'common/x.rs', line: 1 }], 2],
+    ['that died without an error is checked alone', [], 2],
+  ])('%s', (_case, spans, runs) => {
+    expect(runsAfter(spans)).toBe(runs);
+  });
+});
+
 describe('a failed shared run', () => {
   it.each([
     ['`other` (lib)', false],
@@ -265,17 +252,27 @@ describe('a failed shared run', () => {
     ['`base` (lib test)', false],
     ['`base` (lib)', true],
     ['`base` (build script)', true],
-    ['`app` (test "t")', true],
+    ['`app` (test "t")', false],
+    ['`app` (bench "b")', false],
+    ['`app` (lib)', true],
   ])('with %s failing keeps app from using it: %s', (unit, blocked) => {
-    const crate = { name: 'app', members, builtOn: new Set(['app', 'base']) };
+    const crate = {
+      name: 'app',
+      members,
+      builtOn: new Set(['app', 'base']),
+      explained: () => true,
+    };
     const blocks = blocksOf(crate);
 
-    expect(blocks(failed(unit).stderr)).toBe(blocked);
+    expect(blocks(failed(unit).stderr, '')).toBe(blocked);
   });
 
   it('is not used when cargo does not say which crate failed', () => {
-    const blocks = blocksOf({ name: 'app', members, builtOn: new Set(['app']) });
+    const crate = { name: 'app', members, builtOn: new Set(['app']), explained: () => true };
+    const blocks = blocksOf(crate);
 
-    expect(['', 'error: failed to run custom build command'].map(blocks)).toEqual([true, true]);
+    const said = ['', 'error: failed to run custom build command'].map((text) => blocks(text, ''));
+
+    expect(said).toEqual([true, true]);
   });
 });

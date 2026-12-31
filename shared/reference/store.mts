@@ -25,8 +25,8 @@ import type {
 const smallest: (values: readonly number[]) => number = untypedSmallest;
 
 export const REFERENCE_DATA_DIRECTORY = 'shared/reference/rules';
-const REFERENCE_DATA = new URL('./rules/', import.meta.url);
-const GENERATOR = new URL('../../scripts/reference/gen-rules.mjs', import.meta.url);
+export const REFERENCE_DATA = new URL('./rules/', import.meta.url);
+export const GENERATOR = new URL('../../scripts/reference/gen-rules.mjs', import.meta.url);
 const DERIVED_FIELDS = ['id', 'anchor', 'page'];
 const ABSENT = -1;
 
@@ -90,7 +90,7 @@ function pageFile(page: string, folder: URL): string {
   return path.join(fileURLToPath(folder), `${page}.json`);
 }
 
-function missingDataFiles(data: URL): boolean {
+export function missingDataFiles(data: URL): boolean {
   return PAGE_IDS.some((page) => !existsSync(pageFile(page, data)));
 }
 
@@ -279,6 +279,8 @@ export function referenceLinks(): ReferenceLinks {
   };
 }
 
+export const SHARED_REFERENCE = referenceLinks();
+
 export function helpUriFor(links: ReferenceLinks, finding: FindingKey): string | undefined {
   const entry = entryForFinding(links.index(), finding);
   return entry === undefined ? undefined : referenceUrl(entry, links.root());
@@ -286,7 +288,7 @@ export function helpUriFor(links: ReferenceLinks, finding: FindingKey): string |
 
 export function withHelpUris<Finding extends HelpedFinding>(
   findings: readonly Finding[],
-  links: ReferenceLinks = referenceLinks(),
+  links: ReferenceLinks = SHARED_REFERENCE,
 ): readonly Finding[] {
   if (findings.length === 0) {
     return findings;

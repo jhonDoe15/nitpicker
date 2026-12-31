@@ -70,7 +70,8 @@ export type InvocationContext = {
 export type CheckAnalyzerOptions = {
   readonly name: string;
   readonly inputs: unknown;
-  readonly command: string;
+  /** The command of `entryPath`; without it `entryPath` is a script an analyzer host runs. */
+  readonly command?: string | undefined;
   readonly runner: string;
   readonly entryPath: string;
   readonly extraArguments: (context: InvocationContext) => string[];
@@ -88,6 +89,7 @@ export type CheckAnalyzer = {
     readonly command: string;
     readonly args: string[];
     readonly cwd: string;
+    readonly launch?: 'hosted' | undefined;
   };
 };
 

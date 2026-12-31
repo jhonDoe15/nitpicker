@@ -1,6 +1,7 @@
 //! PMD's `LinguisticNamingRule`: names that promise a type the declaration does not have.
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::message::written_type;
+use crate::java::pmd::coded::naming::capitalized;
 use crate::java::pmd::coded::{design::paths::camel_word, hit_with};
 use crate::java::types::model::Type;
 
@@ -192,12 +193,6 @@ impl Sign {
             _ => Sign::Other('a'),
         }
     }
-}
-
-fn capitalized(word: &str) -> String {
-    let mut signs = word.chars();
-    let first = signs.next().map_or_default(|first| first.to_uppercase().to_string());
-    first + signs.as_str()
 }
 
 /// PMD's `containsCamelCaseWord`: only the first place of the word in the name counts.

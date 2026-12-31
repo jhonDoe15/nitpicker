@@ -33,15 +33,14 @@ export function comparedConventions({
       headPolicy: resolvers.resolveHeadPolicy(config, projectRoot),
       stdout: { write: (chunk) => chunks.push(chunk) },
       repositoryRoot: root,
-      base: { baseRef: 'main' },
     },
-    resolvers.resolveComparison,
+    () => resolvers.resolveComparison(root, 'main'),
   );
   return { conventions: policy['conventions'], printed: chunks.join('') };
 }
 
 export function followedConventions(
-  request: Omit<ComparisonRun, 'repositoryRoot' | 'base' | 'stdout'>,
+  request: Omit<ComparisonRun, 'repositoryRoot' | 'stdout'>,
 ): ComparedResult {
   const chunks: string[] = [];
   const policy = snapshotPolicy({ ...request, stdout: { write: (chunk) => chunks.push(chunk) } });

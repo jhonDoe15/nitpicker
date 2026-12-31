@@ -3,6 +3,11 @@ import { TOOL_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
 import { dryRun } from './dry-run/dry-run.mts';
 import { createJournal, journalWriter } from './dry-run/journal.mts';
 import { fixerError } from './tool-steps/commands/fix-command.mts';
+import {
+  interruptGuard,
+  puttingBackOnExit,
+  type InterruptGuard,
+} from './interrupt/interrupt-guard.mts';
 import { directWriter } from './engine/writer.mts';
 import { lowerBaseline } from './all-files/lower-baseline.mts';
 import { verifyFixes } from './verify/verify-fixes.mts';
@@ -80,15 +85,19 @@ export function spawnInvocation(
   });
 }
 
-function fixOnce(options: RunOptions, writer: FixWriter): FixOutcome {
+function fixOnce(options: RunOptions, writer: FixWriter, guard: InterruptGuard): FixOutcome {
   const settings: FixSettings = {
     ...options,
-    writer,
-    executeFixCommand: (invocation) =>
-      options.executeFixCommand?.(invocation) ??
-      spawnInvocation(invocation, options.spawnEnvironment),
+    writer: guard.writer(writer),
+    executeFixCommand: guard.executor(
+      (invocation) =>
+        options.executeFixCommand?.(invocation) ??
+        spawnInvocation(invocation, options.spawnEnvironment),
+    ),
   };
-  return languageFixer(presetOf(options.config))(settings);
+  const result = languageFixer(presetOf(options.config))(settings);
+  guard.stopIfInterrupted();
+  return result;
 }
 
 function rewroteAny(note: string, names: ReadonlySet<string>): boolean {
@@ -143,9 +152,9 @@ function merged(earlier: FixOutcome | undefined, fixed: FixOutcome): FixOutcome 
 async function fixVerified(
   options: RunOptions,
   journal: Journal,
-  earlier?: FixOutcome,
+  { guard, earlier }: { readonly guard: InterruptGuard; readonly earlier?: FixOutcome },
 ): Promise<Verified> {
-  const fixed = fixOnce(options, journalWriter(journal));
+  const fixed = fixOnce(options, journalWriter(journal), guard);
   if (options.analyzeFixes === undefined) {
     return { result: fixed, leftOut: [] };
   }
@@ -164,13 +173,17 @@ async function fixVerified(
   };
 }
 
-async function fixNarrowing(options: RunOptions, journal: Journal): Promise<FixOutcome> {
-  const first = await fixVerified(options, journal);
+async function fixNarrowing(
+  options: RunOptions,
+  journal: Journal,
+  guard: InterruptGuard,
+): Promise<FixOutcome> {
+  const first = await fixVerified(options, journal, { guard });
   if (first.leftOut.length === 0) {
     return first.result;
   }
   narrowJournal(journal, first.leftOut);
-  return (await fixVerified(options, journal, first.result)).result;
+  return (await fixVerified(options, journal, { guard, earlier: first.result })).result;
 }
 
 function narrowJournal(journal: Journal, leftOut: readonly LeftOutFix[]): void {
@@ -215,20 +228,29 @@ function withRuleNotes(options: RunOptions, result: FixOutcome): FixOutcome {
 
 async function fixInTree(options: RunOptions): Promise<FixOutcome> {
   const { repositoryRoot, projectRoot } = options;
+  const guard = interruptGuard();
   if (!options.dryRun && options.analyzeFixes === undefined) {
     const writer = directWriter(projectRoot);
-    return withLoweredBaseline(options, writer, fixOnce(options, writer));
+    try {
+      return withLoweredBaseline(options, writer, fixOnce(options, writer, guard));
+    } catch (error) {
+      return await guard.settle(error);
+    }
   }
   const journal = createJournal(projectRoot);
   async function run(): Promise<FixOutcome> {
-    return withLoweredBaseline(
-      options,
-      journalWriter(journal),
-      await fixNarrowing(options, journal),
-    );
+    try {
+      return withLoweredBaseline(
+        options,
+        journalWriter(journal),
+        await fixNarrowing(options, journal, guard),
+      );
+    } catch (error) {
+      return await guard.settle(error, journal);
+    }
   }
   if (!options.dryRun) {
-    return await run();
+    return await puttingBackOnExit(journal, run);
   }
   const { result, recovered, ...plan } = await dryRun({ repositoryRoot, journal, run });
   return { ...result, notes: [...recovered, ...textsOf(result.notes)], dryRun: plan };

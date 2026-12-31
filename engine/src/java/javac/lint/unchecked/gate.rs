@@ -75,8 +75,9 @@ fn written_raw<'t>(unchecked: &Unchecked, root: Node<'t>) -> Option<(Node<'t>, &
     None
 }
 
-/// Whether the locals declared with this `var` have a type the engine can get wrong: one javac infers, or the variable
-/// it captures a wildcard to, which it widens to the bound. The parameter of a lambda is as one without `var`.
+/// Whether the locals declared with this `var` have a type the engine can get wrong: one javac infers and the engine
+/// does not solve, or the variable it captures a wildcard to, which it widens to the bound. The parameter of a lambda
+/// is as one without `var`.
 fn inferred_local(unchecked: &Unchecked, written: Node) -> bool {
     let Some(declaration) = parent(written) else {
         return true;
@@ -85,7 +86,10 @@ fn inferred_local(unchecked: &Unchecked, written: Node) -> bool {
         holder
             .child_by_field_name("value")
             .map(unwrap)
-            .map(|value| (inferred_value(unchecked, value), unchecked.resolver.type_of(value)))
+            .map(|value| {
+                let inferred = inferred_value(unchecked, value) && !unchecked.resolver.solved(value);
+                (inferred, unchecked.resolver.type_of(value))
+            })
     };
     match declaration.kind() {
         "formal_parameter" => false,
@@ -104,7 +108,13 @@ fn inferred_local(unchecked: &Unchecked, written: Node) -> bool {
     }
 }
 
+/// Whether javac infers the type of a `var` initializer. A call with written type arguments infers nothing, and
+/// another `var` is judged where it is declared.
 fn inferred_value(unchecked: &Unchecked, value: Node) -> bool {
+    let written = value.kind() == "method_invocation" && value.child_by_field_name("type_arguments").is_some();
+    if written || value.kind() == "identifier" {
+        return false;
+    }
     inferred_result(unchecked, value)
         || (value.kind() == "object_creation_expression"
             && crate::java::javac::classes::diamond(unchecked.lint.file, value))

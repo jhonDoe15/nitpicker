@@ -5,7 +5,7 @@ use super::lookup::{field_declarator, field_of};
 use super::parts::arguments;
 use super::shape::stripped;
 use crate::engine::nodes::java_kinds::Tag;
-use crate::engine::source::walk;
+use crate::engine::source::parent;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -26,9 +26,8 @@ fn fix_for(context: &Context, locked: Node) -> Fix {
         return Fix::new();
     };
     let lock_name = format!("{}Lock", field.name);
-    let root = context.file.tree.root_node();
     let mut fix = Fix::new().with_imports();
-    if let Some((declaration, _)) = field_declarator(context, root, &declaring.name, &field.name)
+    if let Some((declaration, _)) = field_declarator(context, &declaring.name, &field.name)
         && let Some(kind) = declaration.child_by_field_name("type")
     {
         let prefix = format!("private final Object {lock_name} = new Object();\n@GuardedBy(\"{lock_name}\")");
@@ -36,19 +35,19 @@ fn fix_for(context: &Context, locked: Node) -> Fix {
             .insert(declaration.start_byte(), prefix)
             .and(kind.start_byte(), kind.end_byte(), unboxed);
     }
-    walk(root, |node| {
-        if node.kind() != "synchronized_statement" {
-            return;
+    for used in context.scopes().uses(&field.name).iter().copied() {
+        let mut lock = used;
+        while let Some(holder) = parent(lock).filter(|holder| holder.kind() == "parenthesized_expression") {
+            lock = holder;
         }
-        let Some(expression) = node.named_child(0).map(stripped) else {
-            return;
-        };
-        if field_of(context, expression)
-            .is_some_and(|(other, found)| other.name == declaring.name && found.name == field.name)
+        if parent(lock)
+            .is_some_and(|holder| holder.kind() == "synchronized_statement" && holder.named_child(0) == Some(lock))
+            && field_of(context, used)
+                .is_some_and(|(other, found)| other.name == declaring.name && found.name == field.name)
         {
-            fix = std::mem::take(&mut fix).and(expression.start_byte(), expression.end_byte(), lock_name.as_str());
+            fix = std::mem::take(&mut fix).and(used.start_byte(), used.end_byte(), lock_name.as_str());
         }
-    });
+    }
     fix
 }
 

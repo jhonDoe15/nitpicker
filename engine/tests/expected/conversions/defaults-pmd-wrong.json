@@ -1,0 +1,4 @@
+[
+["Bounds.java", "UnnecessaryCast", 61, 59, "Unnecessary cast (Col)"],
+["Untyped.java", "LawOfDemeter", 23, 38, "Access to field `n` on foreign value `x.getNext().getNext()` (degree 1)"]
+]

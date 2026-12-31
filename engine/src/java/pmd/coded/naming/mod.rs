@@ -16,6 +16,20 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+/// Java's `StringUtils.capitalize`: a letter that has no single upper case letter stays.
+pub fn capitalized(word: &str) -> String {
+    let mut signs = word.chars();
+    let first = signs.next().map_or_default(|first| {
+        let mut upper = first.to_uppercase();
+        upper
+            .next()
+            .filter(|_| upper.next().is_none())
+            .unwrap_or(first)
+            .to_string()
+    });
+    first + signs.as_str()
+}
+
 pub fn port(class: &str) -> Option<Port> {
     Some(match class {
         "ClassNamingConventionsRule" => types::class_naming_conventions,

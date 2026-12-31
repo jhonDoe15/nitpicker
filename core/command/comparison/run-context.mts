@@ -6,6 +6,7 @@ import type { Analyzer } from '../../../shared/values/analyzers.mts';
 import type { Cli, CliOptions, RunSetup, TextOutput } from '../../cli-context.mts';
 import type { Scope } from '../../scope/scope-findings.mts';
 import type { NitpickerConfig, ProjectOverlay } from '../../../shared/values/config-types.mts';
+import type { ResolvedComparison } from '../../diff/git/repository/git.mts';
 import type { SharedWorktree } from '../../diff/comparison/snapshots/run-types.mts';
 
 export type ConfiguredCli = Cli & {
@@ -15,10 +16,12 @@ export type ConfiguredCli = Cli & {
   readonly currentFolder?: string | undefined;
   readonly configOverlay?: ProjectOverlay | undefined;
   readonly projectKey?: string | undefined;
+  readonly onlyProject?: true;
   readonly baseConfigOverlay?: ProjectOverlay | undefined;
   readonly sharedBase?: ReturnType<typeof resolveBase>;
   readonly sharedBaseWorktree?: SharedWorktree | undefined;
   readonly sharedHeadWorktree?: SharedWorktree | undefined;
+  readonly sharedComparison?: ResolvedComparison | undefined;
 };
 
 export type ComparisonCli = Omit<ConfiguredCli, 'analyzers' | 'currentProjectRoot'> &

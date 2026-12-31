@@ -153,15 +153,17 @@ is made cheaper. Full runs below are single runs on one day, on a machine where 
 
 - **Reuse between nitpicker runs works already.** With the compile tasks in Gradle's build cache the Spring Boot
   run took 331 s instead of 665 s, with identical findings (measured).
-- **A person's own build does not fill that cache.** After `gradle classes testClasses --build-cache`, nitpicker
-  took 3 of 585 compile tasks from it and ran 581 s. Why is not known yet (#7040).
+- **A person's own build fills that cache too, since #7342.** Before, after `gradle classes testClasses
+--build-cache`, nitpicker took 3 of 585 compile tasks from it and ran 581 s: it added actions to each compile
+  task, and Gradle counts those in the cache key. A Gradle project without the build cache, and a Maven project,
+  still compile again (#7040).
 - **Compile with the fast JIT compiler alone.** `-XX:TieredStopAtLevel=1` took the Spring Boot run from 665 to
   531 s with identical findings, and its plain build from 246 to 289 s down to 179 to 189 s. Kafka's plain build
   did not change (#7056).
-- **Skip the compile.** Which checks still need compiled classes is not written down (#7057).
-- **Do not compile twice.** The engine answers javac lint. Where it cannot, Gradle reads it from the project's
-  own compile (`-Werror` builds and some files still get a javac run of their own), and Maven runs a separate
-  compile (#4270, #4526).
+- **Skip the compile.** With class files that exist already in place of the compile, three projects gave the same
+  findings. Dropping the checks that read class files as well saves almost nothing more and loses findings (#7057).
+- **Do not compile twice for the javac lint.** The engine answers it. A separate javac compiles only the source
+  sets it cannot answer and the files it hands back (#4270, #4526).
 - **Run checks while it compiles.** Once the compile starts all four cores are busy, so this gains nothing there.
   The idle time is before it, but the checks that need only sources are too little work to fill it (#7041).
 - **Analyse fewer dependents of a changed module.** This helps runs on a change, not `--all`, and is not safe as
@@ -169,9 +171,9 @@ is made cheaper. Full runs below are single runs on one day, on a machine where 
 - **What our plugins add.** About 45% of the Gradle daemon's CPU, and about 20 s of configuration at the start of
   a Spring Boot run (#4849, both measured on an earlier commit).
 - **Rust.** The clippy commands of a Meilisearch run, one after another, take 343 s against 158 to 193 s for one
-  command over the workspace (measured). The difference is shared dependencies built once per feature set, so it
-  goes only if crates are linted with other features than today (#7034, #7048). Running several commands at once
-  does not help: they wait for the one build folder.
+  command over the workspace (measured). The difference was shared dependencies built once per feature set. The
+  crates of a run are now linted in one command with their features united (#7034). Running several commands at
+  once did not help: they wait for the one build folder.
 - **TypeScript.** The type server builds one program per package and takes about 505 CPU-s on Backstage; one
   type check of the whole workspace takes 12 (#3631). Loading fewer files of other packages is #6609.
 

@@ -38,6 +38,7 @@ pub(crate) fn report_of(functions: Vec<Read>, excepted: &HashSet<String>) -> Vec
 }
 
 /// A function as another command has read it.
+#[derive(Clone)]
 pub(crate) struct Read {
     pub(crate) file: String,
     pub(crate) name: String,

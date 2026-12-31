@@ -12,8 +12,22 @@ use tsrs_vfs::osvfs;
 /// A session of this process, closed when the last one that asks it is dropped.
 struct Shared {
     session: Arc<Session>,
-    /// Alive while a project of the session is asked directly.
-    trees: Mutex<Weak<Trees>>,
+    /// By snapshot, alive while a project of it is asked directly. A tree is only good while its program is loaded.
+    trees: Mutex<HashMap<u64, Weak<Trees>>>,
+    directory: String,
+    libraries: String,
+}
+
+impl Shared {
+    fn new(directory: String, libraries: String) -> Arc<Shared> {
+        let options = SessionOptions::new(directory.clone(), libraries.clone(), Arc::new(osvfs::fs()), true);
+        Arc::new(Shared {
+            session: Session::new(options),
+            trees: Mutex::default(),
+            directory,
+            libraries,
+        })
+    }
 }
 
 impl Drop for Shared {
@@ -22,9 +36,11 @@ impl Drop for Shared {
     }
 }
 
-/// Every opened session by its folder and the folder of its library files. Two that are open at once share the files
-/// they parsed. The lint sessions of one call also share a program (`held.rs`); any other session loads its own.
-static OPEN: Mutex<Option<HashMap<(String, String), Weak<Shared>>>> = Mutex::new(None);
+/// The open session of each folder of library files. Whoever opens it while it is open asks the same one, whatever
+/// project it is for, so the programs loaded at the same time share the files they parsed: the calls that a run's
+/// server answers side by side, the lint of a call and the type check beside it. The lint sessions of one call also
+/// share a program (`held.rs`); any other caller loads its own.
+static OPEN: Mutex<Option<HashMap<String, Weak<Shared>>>> = Mutex::new(None);
 
 #[derive(Clone)]
 pub struct Linked(Arc<Shared>);
@@ -43,27 +59,37 @@ impl Linked {
         let libraries = real
             .parent()
             .ok_or_else(|| std::io::Error::other("the compiler has no folder"))?;
-        let key = (slashed(directory)?, slashed(libraries)?);
+        let (directory, libraries) = (slashed(directory)?, slashed(libraries)?);
         let mut open = OPEN.lock().unwrap_or_else(PoisonError::into_inner);
         let open = open.get_or_insert_default();
-        if let Some(shared) = open.get(&key).and_then(Weak::upgrade) {
+        if let Some(shared) = open.get(&libraries).and_then(Weak::upgrade) {
             return Ok(Linked(shared));
         }
-        let options = SessionOptions::new(key.0.clone(), key.1.clone(), Arc::new(osvfs::fs()), true);
-        let shared = Arc::new(Shared {
-            session: Session::new(options),
-            trees: Mutex::default(),
-        });
-        open.insert(key, Arc::downgrade(&shared));
+        let shared = Shared::new(directory, libraries.clone());
+        open.insert(libraries, Arc::downgrade(&shared));
         Ok(Linked(shared))
     }
 
-    /// The way to ask about one project of a snapshot without requests. Projects open at once share their trees.
+    /// A session of the same compiler that nobody else joins.
+    pub fn alone(&self) -> Linked {
+        Linked(Shared::new(self.0.directory.clone(), self.0.libraries.clone()))
+    }
+
+    /// Lets nobody else join this session: one that failed part way may fail again for others.
+    pub fn retire(&self) {
+        let mut open = OPEN.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(open) = open.as_mut() {
+            open.retain(|_, shared| !std::ptr::eq(shared.as_ptr(), Arc::as_ptr(&self.0)));
+        }
+    }
+
+    /// The way to ask about one project of a snapshot without requests. Those who ask about one share its trees.
     /// With `joined`, the project is the one that another session loaded.
     pub fn direct(&self, asked: (u64, u64), joined: Option<Arc<Held>>) -> Result<Direct, String> {
         let mut open = self.0.trees.lock().unwrap_or_else(PoisonError::into_inner);
-        let trees = open.upgrade().unwrap_or_default();
-        *open = Arc::downgrade(&trees);
+        open.retain(|_, trees| trees.strong_count() > 0);
+        let trees = open.get(&asked.0).and_then(Weak::upgrade).unwrap_or_default();
+        open.insert(asked.0, Arc::downgrade(&trees));
         drop(open);
         Direct::open(&self.0.session, trees, asked, joined)
     }
@@ -77,3 +103,7 @@ impl Linked {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "linked_tests.rs"]
+mod tests;

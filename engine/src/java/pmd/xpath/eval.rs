@@ -1,5 +1,6 @@
 //! Evaluates XPath expressions over the PMD-shaped tree of one file.
 mod axes;
+pub mod by_attribute;
 mod calls;
 mod conditions;
 mod expressions;
@@ -63,10 +64,14 @@ pub struct Machine<'a, 't> {
     pub calls: RefCell<HashMap<u32, Option<std::rc::Rc<super::library::CallFacts>>>>,
     /// A resolver that keeps type variables, made when typeIsExactly first needs to tell a variable from its bound.
     pub symbolic: std::cell::OnceCell<Resolver<'a>>,
+    /// A resolver that keeps bounded wildcards, made when a rule first asks for a captured one.
+    pub wildcards: std::cell::OnceCell<Resolver<'a>>,
     /// The attributes asked for while a vouched rule (or a recording) runs; `None` the rest of the time.
     pub seen: RefCell<Option<Seen>>,
     /// The context facts of the file (`facts/units/mod.rs`), built when a rule first asks for one.
     pub context: std::cell::OnceCell<super::facts::FileContext>,
+    /// The children of large nodes by an attribute, for `likely`.
+    pub children_by_attribute: by_attribute::Kept,
 }
 
 /// What a query asked of the attribute axis: each (node name, attribute name) pair, and whether it took
@@ -102,8 +107,10 @@ impl<'a, 't> Machine<'a, 't> {
             types: RefCell::default(),
             calls: RefCell::new(HashMap::new()),
             symbolic: std::cell::OnceCell::new(),
+            wildcards: std::cell::OnceCell::new(),
             seen: RefCell::new(None),
             context: std::cell::OnceCell::new(),
+            children_by_attribute: by_attribute::Kept::default(),
         }
     }
 

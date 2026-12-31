@@ -89,18 +89,13 @@ fn allocating_helper(context: &Context, call: Node) -> bool {
                 .count()
         }) == count
     };
-    let mut helpers = Vec::new();
-    walk(context.file.tree.root_node(), |node| {
-        if node.kind() == "method_declaration"
-            && node
-                .child_by_field_name("name")
-                .is_some_and(|named| context.text(named) == name)
-            && around(node)
-            && arity(node)
-        {
-            helpers.push(node);
-        }
-    });
+    let helpers: Vec<Node> = context
+        .scopes()
+        .methods(name)
+        .iter()
+        .copied()
+        .filter(|method| around(*method) && arity(*method))
+        .collect();
     let closed = |method: &Node| {
         crate::java::helpers::modifiers(*method).is_some_and(|modifiers| {
             children(modifiers)
@@ -259,20 +254,13 @@ fn enclosing_class_named<'t>(context: &Context<'t>, node: Node<'t>, owner: &str)
         }
         at = parent(up);
     }
-    if found.is_some() {
-        return found;
-    }
-    let mut hit = None;
-    walk(context.file.tree.root_node(), |class| {
-        if hit.is_none()
-            && matches!(
+    found.or_else(|| {
+        let root = context.file.tree.root_node();
+        context.resolver.scope.declaration_of(root, owner).filter(|class| {
+            matches!(
                 class.kind(),
                 "class_declaration" | "enum_declaration" | "record_declaration" | "interface_declaration"
             )
-            && crate::java::types::scope::class_at(context.resolver.scope, class, class).as_deref() == Some(owner)
-        {
-            hit = Some(class);
-        }
-    });
-    hit
+        })
+    })
 }

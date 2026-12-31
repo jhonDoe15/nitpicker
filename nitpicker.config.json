@@ -11,7 +11,7 @@
       "core/tooling/tree-sitter/spans/tree-spans-process.mts",
       "languages/java/adapters/near-duplicates/jvm-trees-process.mts",
       "languages/go/adapters/near-duplicates/go-trees-process.mts",
-      "languages/java/maven/parallel/tool-supervisor.mts",
+      "languages/java/maven/parallel/supervisor/supervisor-entry.mts",
       "languages/java/maven/parallel/calls/tool-calls-worker.mts",
       "languages/java/builds/host/client/host-exchange-worker.mts",
       "languages/java/builds/host/gradle/host-job.mts",
@@ -23,6 +23,7 @@
       "scripts/test-engine/global-setup.mts",
       "scripts/issues/score-cli.mts",
       "scripts/platforms/native-tools.mts",
+      "scripts/platforms/probes/config-load.mts",
       "scripts/process-log/summarize-cli.mts",
       "scripts/release/engine-recording/cli.mts",
       "scripts/release/fixed-on-integration/cli.mts",
@@ -50,6 +51,7 @@
       "scripts/gen-checks.mts",
       "scripts/test-shards/record-durations.mts",
       "scripts/test-shards/verify-e2e-shards.mts",
+      "core/command/checks/hosted-hygiene.mts",
       "core/bin.mts",
       "core/project-worker.mts",
       "core/cli.mts",
@@ -1196,6 +1198,11 @@
       "rule": "nitpicker/no-silent-catch",
       "paths": ["core/doctor/core-checks.mts"],
       "reason": "The doctor lists the enabled analyzers only to choose language checks; when the config cannot produce them the peer dependencies check runs the same calls and reports the error."
+    },
+    {
+      "rule": "nitpicker/no-node-process-per-test",
+      "paths": ["core/fix/interrupt/interrupt-guard.test.mts"],
+      "reason": "Checks what a signalled --fix leaves on disk, its exit code and its messages, so the run that gets the signal has to be a process of its own."
     },
     {
       "rule": "nitpicker/no-parameter-mutation",

@@ -27,7 +27,7 @@ struct Reads {
 }
 
 fn is_loop(node: &Node) -> bool {
-    matches!(&*node.kind, "for" | "while" | "do" | "foreach")
+    matches!(node.kind, "for" | "while" | "do" | "foreach")
 }
 
 /// The names read before the run and after it. A lambda may run at any time, so what it reads counts as after.
@@ -43,7 +43,7 @@ fn reads_around(side: &Side, at: usize, run: &Range<usize>, is_late: bool, reads
     }
     let is_late = is_late || node.is("lambda");
     for (slot, child) in side.children(at).into_iter().enumerate() {
-        let is_written = match &*node.kind {
+        let is_written = match node.kind {
             "declare" | "foreach" | "parameter" => slot == 1,
             "assign" => slot == 0 && node.value_is("="),
             _ => false,

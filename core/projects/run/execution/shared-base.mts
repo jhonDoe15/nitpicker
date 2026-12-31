@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import path from 'node:path';
 import { containedPath } from '../../../../shared/paths/contained-path.mts';
 import { isInside } from '../../discovery/repository-files.mts';
@@ -35,6 +35,23 @@ function buildsOutside({ absolute }: PlanProject): boolean {
   });
 }
 
+function isLink(folder: string): boolean {
+  return lstatSync(folder).isSymbolicLink();
+}
+
+function liesElsewhere({ absolute, repoPath }: PlanProject): boolean {
+  let folder = absolute;
+  return repoPath.split('/').some(() => {
+    const elsewhere = isLink(folder) || existsSync(path.join(folder, '.git'));
+    folder = path.dirname(folder);
+    return elsewhere;
+  });
+}
+
+function sharesNoCheckout(project: PlanProject): boolean {
+  return insideEnclosingBuild(project) || buildsOutside(project) || liesElsewhere(project);
+}
+
 function changesDependencies(changed: readonly string[]): boolean {
   return changed.some((file) => dependencyManifests.has(path.posix.basename(file)));
 }
@@ -52,8 +69,7 @@ export function sharingProjects(
   }
   const selected = rows.filter(({ selection }) => selection.selected).map(({ project }) => project);
   const apart = selected.filter(
-    (project) =>
-      !(holdsAnother(project, selected) || insideEnclosingBuild(project) || buildsOutside(project)),
+    (project) => !(holdsAnother(project, selected) || sharesNoCheckout(project)),
   );
   return apart.length < 2 ? [] : apart;
 }
@@ -63,13 +79,16 @@ function withSharedBase(
   context: RunContext,
   repositoryRoot: string,
 ): readonly ProjectRow[] | Promise<readonly ProjectRow[]> {
-  const commitSha = context.comparison.mergeBaseSha;
+  const commitSha = context.comparison.resolved?.mergeBaseSha;
   const sharers = sharingProjects(rows, context.comparison.changed);
   if (context.cli.options.all || commitSha === undefined || sharers.length === 0) {
     return runRows(rows, context);
   }
   return sharedCheckout({ repositoryRoot, commitSha, directoryName: 'base' }, context, (added) =>
-    runRows(rows, { ...context, sharedBase: sharedWorktreeOf(added, commitSha, sharers) }),
+    runRows(rows, {
+      ...context,
+      sharedBase: sharedWorktreeOf(added, { repositoryRoot, commitSha }, sharers),
+    }),
   );
 }
 

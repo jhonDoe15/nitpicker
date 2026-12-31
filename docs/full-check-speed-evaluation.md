@@ -78,6 +78,8 @@ The biggest savings came from work nobody needed, not from faster code.
 | Correct the memory estimates that decide which checks may overlap                                            | checks run side by side instead of one after another                                                           |
 | Start the lint engine before its questions are known                                                         | it opens the project while the plan is still being made                                                        |
 | Build the rule reference's ESLint inventory in one child process                                             | a cold build 11 to 7 CPU s, same files; wall time unchanged; fresh clones and CI only                          |
+| Build the rule reference from the first finding of an `--all` run on (#7159)                                 | about 3.7 s of a 55 s quick full check, 10 pairs on 4 cores; source checkouts without the data only            |
+| Walk a class's supertypes once per run in the Spring architecture rules                                      | that command 2.70 to 1.77 s on 2,535 classes, same findings; Spring Boot under 0.3 % of CPU (a guess)          |
 | Let git write the checkout with four workers                                                                 | full run 42.3 to 40.7 s on 4 cores, four runs each, no earlier checkout, same findings                         |
 | Load the compute code of the JVM reuse helpers only where it computes                                        | each idle supervisor: 0.78 to 0.13 CPU s, 116 to 75 MB (#7175)                                                 |
 | Read each imported file once in `ignored-falsy-value`                                                        | that step: 0.79 to 0.56 CPU s here, 1.61 to 1.49 on Backstage (5 alternating runs, 4 cores); Spring Boot none  |
@@ -111,7 +113,6 @@ The biggest savings came from work nobody needed, not from faster code.
 | Cut the encoding of file trees for type lookups                                   | Not done. Trees are already shared between the type checkers, 0.5 CPU s                                                                                                           |
 | Faster selector matching for `no-restricted-syntax`                               | Not done. All of it is 1.4 CPU s of the lint call, so a part of that would be saved                                                                                               |
 | Give the lint config the type check's root files, so both use one program (#7167) | Taken out again. A declaration in an added file changes the lint's types, so type-aware findings were lost and added. The saving stays open in the issue                          |
-| Build the rule reference as an `--all` run starts (#7159)                         | Taken out. 4.6 s of 49 s in a fresh clone only; slower failed and clean runs, one build per monorepo project                                                                      |
 | Lint in one oxlint run instead of three                                           | Dropped. The two large file groups run alone on purpose: one run costs 4.6 instead of 1.7 to 2.1 CPU s                                                                            |
 | Answer the coding-standards check in the lint's engine call (#7146)               | Taken out again. About 4 of 127 CPU s, but a failure of the check's engine call was reported under the lint and an empty report cached, and a lint timeout took the check with it |
 
@@ -218,8 +219,8 @@ give that much.
 
 - A missing engine is an error with exit code 2. There is no silent fallback to a JavaScript original.
 - Checks move into the engine one runner at a time, and the TypeScript is deleted in the same change.
-- After structure and lint, the Rust program becomes the entry point for checks, and the rule that orchestration stays
-  in TypeScript changes with it.
+- All coordination moves into the Rust engine, for every language, in steps with the same findings after each one. The
+  main command moves last, and Node stays only for tools that can't run without it (#7423).
 - One process loads the TypeScript project once, and CI uses an optimized
   engine when one exists for exactly that source.
 - Windows on arm64 gets an engine. BSD and 32-bit arm stop with a clear message.

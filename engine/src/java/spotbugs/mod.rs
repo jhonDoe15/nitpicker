@@ -26,6 +26,7 @@ mod flow;
 mod folds;
 pub(super) mod formats;
 pub mod halts;
+mod handled;
 mod handlers;
 mod held;
 mod idioms;
@@ -43,11 +44,13 @@ mod observed;
 mod order;
 pub mod place;
 mod practice;
+mod puzzlers;
 mod resources;
 mod returns;
 mod sequence;
 mod serial;
 mod statements;
+mod static_fields;
 mod stored_anywhere;
 mod stores;
 mod suppression;
@@ -338,6 +341,7 @@ const DETECTORS: &[Detector] = &[
     circuit::circuits as Detector,
     comparators::comparators as Detector,
     declared::declared as Detector,
+    static_fields::static_fields as Detector,
 ];
 
 pub fn patterns() -> impl Iterator<Item = &'static str> {
@@ -423,6 +427,7 @@ impl FileRule for SpotBugs {
         crypto::crypto(&context, &declared, &self.crypto);
         tls::tls(&context, &declared);
         misused::misused(&context, &declared);
+        handled::handled(&context, &declared);
         practice::practice(&context, &declared);
         cookies::cookies(&context, &declared);
         xml::xml(&context, &declared);

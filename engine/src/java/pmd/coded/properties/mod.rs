@@ -28,6 +28,8 @@ type Properties = &'static [(&'static str, Reads)];
 
 const RULES: &[(&str, Properties)] = &[
     ("AtLeastOneConstructorRule", &[("ignoredAnnotations", Names)]),
+    ("AvoidInstantiatingObjectsInLoopsRule", &[]),
+    ("AvoidThrowingNullPointerExceptionRule", &[]),
     (
         "ClassNamingConventionsRule",
         &[
@@ -64,6 +66,7 @@ const RULES: &[(&str, Properties)] = &[
         ],
     ),
     ("CommentSizeRule", &[("maxLines", Limit), ("maxLineLength", Limit)]),
+    ("ExceptionAsFlowControlRule", &[]),
     (
         "FieldDeclarationsShouldBeAtStartOfClassRule",
         &[
@@ -93,6 +96,14 @@ const RULES: &[(&str, Properties)] = &[
             ("explicitLambdaParameterPattern", Whole),
         ],
     ),
+    ("ImmutableFieldRule", &[]),
+    ("ImplicitFunctionalInterfaceRule", &[]),
+    ("InsufficientStringBufferDeclarationRule", &[]),
+    (
+        "InvalidJavaBeanRule",
+        &[("ensureSerialization", Flag), ("packages", Names)],
+    ),
+    ("LawOfDemeterRule", &[("trustRadius", Limit)]),
     (
         "LinguisticNamingRule",
         &[
@@ -118,6 +129,7 @@ const RULES: &[(&str, Properties)] = &[
             ("catchParameterPattern", Whole),
         ],
     ),
+    ("LoosePackageCouplingRule", &[("packages", Names), ("classes", Names)]),
     ("MethodArgumentCouldBeFinalRule", &[]),
     (
         "MethodNamingConventionsRule",
@@ -131,10 +143,19 @@ const RULES: &[(&str, Properties)] = &[
         ],
     ),
     ("OnlyOneReturnRule", &[]),
+    ("PrematureDeclarationRule", &[]),
     (
         "SignatureDeclareThrowsExceptionRule",
         &[("IgnoreJUnitCompletely", Flag)],
     ),
+    ("UnitTestAssertionsShouldIncludeMessageRule", &[]),
+    (
+        "UnitTestContainsTooManyAssertsRule",
+        &[("maximumAsserts", Limit), ("extraAssertMethodNames", Names)],
+    ),
+    ("UnnecessaryBoxingRule", &[]),
+    ("UnnecessaryCastRule", &[]),
+    ("UseDiamondOperatorRule", &[]),
     ("AvoidDeeplyNestedIfStmtsRule", &[("problemDepth", Limit)]),
     ("CognitiveComplexityRule", &[("reportLevel", Limit)]),
     ("CouplingBetweenObjectsRule", &[("threshold", Limit)]),
@@ -178,25 +199,32 @@ pub fn problem(class: &str, properties: &mut dyn Iterator<Item = (&str, &str)>) 
 
 /// The names in a list with commas, without the empty ones.
 pub fn options_in(value: &str) -> impl Iterator<Item = &str> {
-    value.split(',').map(str::trim).filter(|option| !option.is_empty())
+    value.split(',').map(trimmed).filter(|option| !option.is_empty())
+}
+
+/// Java's `String.trim`, which leaves spaces outside ASCII.
+pub fn trimmed(value: &str) -> &str {
+    value.trim_matches(|sign| sign <= ' ')
 }
 
 /// The number above zero that a ruleset sets, or the default of the rule.
 pub fn limit(ctx: &Ctx, (name, default): (&str, i64)) -> i64 {
-    let written = ctx.property(name).and_then(|value| value.trim().parse().ok());
+    let written = ctx.property(name).and_then(|value| trimmed(value).parse().ok());
     written.unwrap_or(default)
 }
 
 impl Reads {
     fn can_read(self, value: &str) -> bool {
         match self {
-            Limit => value.trim().parse::<i32>().is_ok_and(|limit| limit > 0),
-            Flag => matches!(value.trim(), "true" | "false"),
-            Names => value.is_empty() || !value.contains('\\') && value.split(',').all(|name| !name.trim().is_empty()),
+            Limit => trimmed(value).parse::<i32>().is_ok_and(|limit| limit > 0),
+            Flag => matches!(trimmed(value), "true" | "false"),
+            Names => {
+                value.is_empty() || !value.contains('\\') && value.split(',').all(|name| !trimmed(name).is_empty())
+            }
             Whole => !value.contains(VARIABLE) && whole(value).is_some(),
             Part => !value.contains(VARIABLE) && any_in(value).is_some(),
             Requirement => REQUIREMENTS.contains(&value),
-            Options(known) => !value.trim().is_empty() && options_in(value).all(|option| known.contains(&option)),
+            Options(known) => !trimmed(value).is_empty() && options_in(value).all(|option| known.contains(&option)),
         }
     }
 }
@@ -209,7 +237,14 @@ mod tests {
     #[test]
     fn every_property_is_set_in_a_rule_list_that_was_compared_with_pmd() {
         let mut set = BTreeSet::new();
-        for list in ["tuned/set", "tuned/off", "metrics/limits", "metrics/options"] {
+        for list in [
+            "tuned/set",
+            "tuned/off",
+            "usage/set",
+            "conversions/set",
+            "metrics/limits",
+            "metrics/options",
+        ] {
             let path = format!("{}/tests/rules/{list}.json", env!("CARGO_MANIFEST_DIR"));
             let written = std::fs::read_to_string(path).expect("rules");
             let rules: Vec<serde_json::Value> = serde_json::from_str(&written).expect("json");

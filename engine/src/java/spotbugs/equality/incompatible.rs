@@ -17,15 +17,16 @@ use tree_sitter::Node;
 
 pub const PATTERNS: &[&str] = &["EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS"];
 
-struct Body<'c, 'a, 't> {
-    context: &'c Context<'a>,
-    nodes: Vec<Node<'t>>,
+/// The code of an `equals`, without classes and lambdas inside.
+pub struct Body<'c, 'a, 't> {
+    pub context: &'c Context<'a>,
+    pub nodes: Vec<Node<'t>>,
 }
 
 impl<'t> Body<'_, '_, 't> {
     /// The value last stored into a local before `at`, as the code reads top to bottom: a declaration with a value
     /// or a plain assignment. `Err` when another kind of write comes last.
-    fn reaching(&self, name: &str, at: Node) -> Result<Option<Node<'t>>, ()> {
+    pub fn reaching(&self, name: &str, at: Node) -> Result<Option<Node<'t>>, ()> {
         let named = |node: Option<Node>| {
             node.map(unwrap)
                 .is_some_and(|node| node.kind() == "identifier" && self.context.text(node) == name)
@@ -57,7 +58,7 @@ impl<'t> Body<'_, '_, 't> {
 
     /// Whether an expression holds the `equals` argument: the parameter itself, a local last given it, a cast of it
     /// to `Object` or a conditional whose chosen arms all hold it.
-    fn holds(&self, node: Node<'t>, parameter: &str, depth: usize) -> bool {
+    pub fn holds(&self, node: Node<'t>, parameter: &str, depth: usize) -> bool {
         let node = widened(self.context, node);
         if depth > 16 {
             return false;
@@ -152,7 +153,7 @@ fn branched(write: Node, at: Node) -> bool {
 }
 
 /// The type written in a pattern: the last but one part of a type pattern, the first of a record pattern.
-fn pattern_type(pattern: Node) -> Option<Node> {
+pub fn pattern_type(pattern: Node) -> Option<Node> {
     let parts: Vec<Node> = named_children(pattern)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment") && part.kind() != "modifiers")
@@ -166,6 +167,24 @@ fn pattern_type(pattern: Node) -> Option<Node> {
         "record_pattern" => parts.first().copied(),
         _ => Some(pattern),
     }
+}
+
+/// The type an `instanceof` tests for, with or without a pattern.
+pub fn instance_test(node: Node) -> Option<Node> {
+    if node.kind() != "instanceof_expression" {
+        return None;
+    }
+    let pattern = children(node)
+        .into_iter()
+        .find(|part| matches!(part.kind(), "record_pattern" | "pattern"));
+    let pattern = pattern.map(|pattern| {
+        if pattern.kind() == "pattern" {
+            named_children(pattern).into_iter().next().unwrap_or(pattern)
+        } else {
+            pattern
+        }
+    });
+    node.child_by_field_name("right").or(pattern).and_then(pattern_type)
 }
 
 pub fn check(context: &Context, shape: &Shape) {
@@ -207,19 +226,7 @@ pub fn check(context: &Context, shape: &Shape) {
         let mut reported = HashSet::new();
         for node in &body.nodes {
             let tested = match node.kind() {
-                "instanceof_expression" if alias(node.child_by_field_name("left")) => {
-                    let pattern = children(*node)
-                        .into_iter()
-                        .find(|part| matches!(part.kind(), "record_pattern" | "pattern"));
-                    let pattern = pattern.map(|pattern| {
-                        if pattern.kind() == "pattern" {
-                            named_children(pattern).into_iter().next().unwrap_or(pattern)
-                        } else {
-                            pattern
-                        }
-                    });
-                    node.child_by_field_name("right").or(pattern).and_then(pattern_type)
-                }
+                "instanceof_expression" if alias(node.child_by_field_name("left")) => instance_test(*node),
                 "cast_expression" if alias(node.child_by_field_name("value")) => node.child_by_field_name("type"),
                 "method_invocation" => {
                     let called = node.child_by_field_name("name").map(|name| context.text(name));

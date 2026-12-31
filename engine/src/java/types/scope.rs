@@ -8,7 +8,9 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use std::cell::{Cell, RefCell};
 use tree_sitter::Node;
 
+mod declared;
 mod members;
+mod written;
 
 const INCOMPATIBLE: &str = "com.google.errorprone.annotations.IncompatibleModifiers";
 const REQUIRED: &str = "com.google.errorprone.annotations.RequiredModifiers";
@@ -30,6 +32,8 @@ pub struct FileScope {
     pub static_on_demand: Vec<String>,
     /// Every class in the file by node id: members, local classes (`Outer.1Local`) and anonymous ones (`Outer.1`).
     pub names: HashMap<usize, String>,
+    /// Where each class of `names` is written, so that one is found without walking the file.
+    pub spans: HashMap<String, (usize, usize)>,
 }
 
 fn name_text<'f>(file: &'f SourceFile, node: Node) -> &'f str {
@@ -71,7 +75,7 @@ impl FileScope {
         }
         scope.add_imported_modules(file);
         let package = scope.package.clone();
-        crate::java::javac::classes::number(file, &package, &mut scope.names);
+        crate::java::javac::classes::number(file, &package, &mut scope.names, &mut scope.spans);
         scope
     }
 
@@ -1068,6 +1072,8 @@ impl<'a> Resolver<'a> {
             annotations.push(super::model::NONNULL_MAYBE.to_string());
         }
         super::model::Detail {
+            linked_bounds: self.linked_bounds(member),
+            outer_arguments: None,
             access,
             annotations,
             parameter_annotations,
@@ -1275,6 +1281,7 @@ impl<'a> Resolver<'a> {
             package: self.scope.package.clone(),
             type_parameters: self.declared_parameters(declaration),
             source_bounds: self.source_bounds(declaration),
+            declared_bounds: self.declared_bounds(declaration),
             is_interface: matches!(kind, "interface_declaration" | "annotation_type_declaration"),
             enum_constants: (kind == "enum_declaration").then(|| constant_count(declaration)),
             permitted: self.permitted(declaration, &own_name, &self.listed(declaration, "permits")),
@@ -1308,27 +1315,11 @@ impl<'a> Resolver<'a> {
             name,
             superclass: named.clone().filter(|_| !interface),
             interfaces: named.into_iter().filter(|_| interface).collect(),
+            bounded_supers: self.bounded_creation(declaration, base.as_ref()),
             generic_supers: base.into_iter().collect(),
             package: self.scope.package.clone(),
             ..ClassInfo::default()
         }
-    }
-
-    /// The type an anonymous class extends. `new Foo<>() {}`: the diamond stands for type arguments, so the parent is
-    /// not a raw type. `outer.new Inner() {}` takes `Inner` from the member classes of the type of `outer`, as the
-    /// constructor does.
-    fn created(&self, creation: Node) -> Option<Type> {
-        let written = creation.field("type")?;
-        let kind = match self.written_creation(creation) {
-            Some(kind @ Type::Class(..)) => kind,
-            _ => self.written(written, true)?,
-        };
-        let diamond = written.kind() == "generic_type" && matches!(&kind, Type::Class(_, given) if given.is_empty());
-        Some(if diamond {
-            self.index.declared(&kind.name())
-        } else {
-            kind
-        })
     }
 
     /// The classes a declaration lists: what it extends, implements or permits.

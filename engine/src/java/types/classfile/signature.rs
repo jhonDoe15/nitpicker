@@ -8,6 +8,10 @@ pub(super) struct Signature<'a> {
     at: usize,
     /// The first bound of each type parameter read last, type arguments kept.
     pub(super) written_bounds: Vec<Type>,
+    /// A bound of a type parameter read last names another type variable.
+    pub(super) linked_bounds: bool,
+    /// The type arguments written on a class around a member class, which the type read for it does not keep.
+    pub(super) outer_arguments: Vec<Type>,
     /// Bounded wildcards keep their kind, for the supertypes kept in `ClassInfo::bounded_supers`.
     bounded: bool,
 }
@@ -18,6 +22,8 @@ impl<'a> Signature<'a> {
             text,
             at: 0,
             written_bounds: Vec::new(),
+            linked_bounds: false,
+            outer_arguments: Vec::new(),
             bounded: false,
         }
     }
@@ -107,6 +113,7 @@ impl<'a> Signature<'a> {
                 while self.peek()? == b'.' {
                     self.at += 1;
                     name = format!("{name}.{}", dotted(self.word(b"<;.")?));
+                    self.outer_arguments.append(&mut arguments);
                     arguments = self.arguments()?;
                 }
                 self.at += 1;
@@ -118,6 +125,7 @@ impl<'a> Signature<'a> {
     pub(super) fn type_parameters(&mut self) -> Option<Vec<(String, Type)>> {
         let mut parameters = Vec::new();
         self.written_bounds.clear();
+        self.linked_bounds = false;
         if self.peek() != Some(b'<') {
             return Some(parameters);
         }
@@ -131,6 +139,9 @@ impl<'a> Signature<'a> {
                     bounds.push(self.kind()?);
                 }
             }
+            self.linked_bounds |= bounds
+                .iter()
+                .any(|bound| bound.contains(&|part| matches!(part, Type::Variable(other) if *other != name)));
             if bounds.len() > 1 {
                 bounds.retain(|kind| *kind != Type::class(OBJECT));
             }

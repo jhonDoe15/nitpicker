@@ -1,10 +1,13 @@
 //! PMD rules that PMD writes in Java rather than XPath, ported to run on the PMD-shaped tree. A rule list names a
 //! port by the PMD class of the rule; the findings go through the same suppressions as the XPath rules.
+mod beans;
 mod bestpractices;
 mod checks;
 mod comments;
 mod constants;
+mod conversions;
 pub mod ctx;
+mod demeter;
 mod design;
 mod errorprone;
 mod exceptions;
@@ -26,6 +29,7 @@ pub mod suppressions;
 mod text;
 mod unused;
 pub mod usages;
+mod values;
 mod written;
 
 pub use message::{expanded, formatted};
@@ -61,6 +65,10 @@ pub fn port(class: &str) -> Option<Port> {
         .or_else(|| imports::port(name))
         .or_else(|| metrics::port(name))
         .or_else(|| comments::port(name))
+        .or_else(|| values::port(name))
+        .or_else(|| beans::port(name))
+        .or_else(|| conversions::port(name))
+        .or_else(|| demeter::port(name))
     {
         return Some(found);
     }

@@ -18,13 +18,13 @@ fn mix(hash: u32, value: u32) -> u32 {
 /// The parts of a node's label, which are read one after the other.
 fn label_parts(node: &Node) -> [&str; 3] {
     if node.is("name") {
-        let is_bound = node.binding.as_deref() == Some("bound");
+        let is_bound = node.binding == Some("bound");
         return [if is_bound { "b" } else { "f" }, "", ""];
     }
     if node.is("literal") {
-        return ["l:", node.literal.as_deref().unwrap_or(""), ""];
+        return ["l:", node.literal.unwrap_or(""), ""];
     }
-    [&node.kind, "=", node.value.as_deref().unwrap_or("")]
+    [node.kind, "=", node.value.as_deref().unwrap_or("")]
 }
 
 pub fn token_label(node: &Node) -> String {
@@ -74,14 +74,14 @@ pub fn statement_hashes(tree: &Node) -> HashSet<HashKey> {
 }
 
 fn slot_label<'a>(node: &Node, child: &'a Node, index: usize) -> &'a str {
-    let type_slot = matches!(&*node.kind, "function" | "parameter" | "declare" | "foreach") && index == 0;
+    let type_slot = matches!(node.kind, "function" | "parameter" | "declare" | "foreach") && index == 0;
     if type_slot {
         return "type";
     }
     if child.category() == "expression" && !node.is("evaluate") {
         "expression"
     } else {
-        &child.kind
+        child.kind
     }
 }
 

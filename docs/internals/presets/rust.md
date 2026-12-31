@@ -49,17 +49,22 @@ nothing tells Cargo to build such a package again.
 
 A monorepo run names its selected projects and itself in `NITPICKER_RUN_PROJECTS`
 (`{"id", "folders"}`, absolute live paths). The crates of one workspace among them share clippy runs
-(`languages/rust/adapters/lint/shared/`): `cargo tree` puts together the crates that
-get the same features in one build as alone on the workspace crates they build on and on the direct dependencies of
-those, so the same code is linted either way, and one `cargo clippy -p ...` run in the
-workspace folder serves a group. Workers skip busy single-crate queries until they have tried the other crates,
-then wait for the remaining results. They group crates in the same order regardless of which worker finished first.
-Two different feature lists for the same dependency rule out a group immediately. Otherwise Cargo still checks
-the combined selection. Clippy output, like that of `cargo tree`, is kept for the run in
-`<hash>/checks/nitpicker-shared-runs`. A crate is checked alone when it has its own `.cargo/config` or
+(`languages/rust/adapters/lint/shared/`): one `cargo clippy -p ...` run in the workspace folder, naming all of
+them, serves them all. Cargo unites the features of the crates built together, so a crate is linted with the
+features any of them turns on: code under `cfg(not(feature = ...))` for such a feature is not linted, a crate
+that does not declare a feature it needs still compiles, and the findings of a crate can differ with the crates
+its run selects, so the findings cache key of the `rust` analyzer holds the selection (`runSelection`). The
+builds that per-crate feature sets would repeat cost more than these cases (#7034). One `cargo tree` of the
+selection says which workspace crates each crate builds on with those features. Features that cannot be united
+fail the shared run, and then the crates it blocks are checked alone. Clippy output, like that of `cargo tree`, is kept for the run in
+`<hash>/checks/nitpicker-shared-runs`. The full `cargo metadata`, which tells whether a package outside the
+workspace is built by path, is kept there too, one answer for all the crates of a run (#7366). `rust-dependencies`
+compiles nothing and does not ask. A crate is checked alone when it has its own `.cargo/config` or
 toolchain file or lies outside the workspace folder, or when the shared run did not say it finished all the crate
-needs: a unit of the crate, the library or build script of a workspace crate it builds on, or any package outside
-the workspace failed. A crate takes only the messages of its own build and of the libraries it builds on.
+needs: the library or build script of the crate or of a workspace crate it builds on, or any package outside
+the workspace failed. A test, bench, example or binary of the crate that fails needs no second run when cargo
+reported why and every such error lies in the project: `--keep-going` checks every other unit. A unit that died
+without an error, or failed on a file outside the project, is checked alone. A crate takes only the messages of its own build and of the libraries it builds on.
 
 ## Clippy lints that are off (`languages/rust/catalog/clippy-lints.mts`)
 

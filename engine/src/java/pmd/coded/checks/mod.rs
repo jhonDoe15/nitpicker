@@ -6,6 +6,8 @@ mod booleans;
 mod overridable;
 mod serial;
 
+pub use serial::shown_type;
+
 use super::Port;
 
 pub fn port(class: &str) -> Option<Port> {

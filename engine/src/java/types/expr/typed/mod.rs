@@ -6,6 +6,7 @@ use crate::java::types::scope::{Resolver, enclosing_type};
 use tree_sitter::Node;
 
 mod conditional;
+mod switches;
 
 /// The type of an operation on a number of that rank.
 fn promoted(rank: u8) -> Type {

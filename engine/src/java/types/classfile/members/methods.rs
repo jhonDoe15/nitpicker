@@ -12,6 +12,8 @@ struct Types {
     throws: Vec<Type>,
     /// Only for a signature with as many parameters as the descriptor.
     generic: Option<(Vec<(String, Type)>, Vec<Type>, Type)>,
+    linked_bounds: bool,
+    outer_arguments: Option<Vec<Type>>,
 }
 
 impl Types {
@@ -23,20 +25,30 @@ impl Types {
             .filter_map(|class| input.pool.class(*class))
             .map(|name| Type::class(&name))
             .collect::<Vec<_>>();
+        let mut linked_bounds = false;
+        let mut outer_arguments = Some(Vec::new());
         let generic = found.signature.and_then(|text| {
             let mut reader = Signature::new(text);
             let read = reader.method()?;
+            linked_bounds = reader.linked_bounds;
             let listed = reader.throws();
             if listed.len() == throws.len() {
                 throws = listed;
             }
+            outer_arguments = Some(reader.outer_arguments);
             Some(read)
         });
+        let fits = generic.as_ref().is_none_or(|(_, generic, _)| generic.len() == parameters.len());
+        if found.signature.is_some() && (generic.is_none() || !fits) {
+            outer_arguments = None;
+        }
         Some(Types {
-            generic: generic.filter(|(_, generic, _)| generic.len() == parameters.len()),
+            generic: generic.filter(|_| fits),
             parameters,
             returns,
             throws,
+            linked_bounds,
+            outer_arguments,
         })
     }
 }
@@ -81,6 +93,8 @@ impl<'a> ClassReader<'a> {
             parameter_kept: std::mem::take(&mut found.parameter_kept),
             immutable_type_parameters: super::marks::immutable_type_parameters(&marks),
             halts: found.halts,
+            linked_bounds: types.linked_bounds,
+            outer_arguments: types.outer_arguments.clone(),
             ..Detail::default()
         };
         let mut parts = method_parts(input, &member, (types, &found), (written, detail));

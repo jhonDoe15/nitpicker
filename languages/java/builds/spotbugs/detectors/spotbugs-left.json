@@ -1,11 +1,8 @@
 [
-  "OverridingEqualsNotSymmetrical",
   "FindUseOfNonSerializableValue",
   "UnreadFields",
   "ReadOfInstanceFieldInMethodInvokedByConstructorInSuperclass",
   "FindNullDeref",
-  "WeakFilenameUtilsMethodDetector",
-  "FileUploadFilenameDetector",
   "RedosAnnotationDetector",
   "GoogleApiKeyDetector",
   "KotlinHardcodedPasswordEqualsDetector",
@@ -17,14 +14,8 @@
   "SslDisablerDetector",
   "SSRFDetector",
   "XssMvcApiDetector",
-  "VelocityDetector",
-  "FreemarkerDetector",
   "FileDisclosureDetector",
-  "SpringUnvalidatedRedirectDetector",
-  "SpringEntityLeakDetector",
   "KotlinHardcodePasswordInMapDetector",
-  "OverlyPermissiveFilePermissionDetector",
-  "SuspiciousCommandDetector",
   "ModificationAfterValidationDetector",
   "InitializeNonnullFieldsInConstructor",
   "SynchronizationOnSharedBuiltinConstant",
@@ -46,7 +37,6 @@
   "FindRefComparison",
   "FindInconsistentSync2",
   "IncompatMask",
-  "LazyInit",
   "SuperfluousInstanceOf",
   "InstantiateStaticClass",
   "UnnecessaryMath",
@@ -57,6 +47,5 @@
   "FindPuzzlers",
   "IntCast2LongAsInstant",
   "FindUnrelatedTypesInGenericContainer",
-  "CrossSiteScripting",
-  "FindInstanceLockOnSharedStaticData"
+  "CrossSiteScripting"
 ]

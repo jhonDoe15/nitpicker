@@ -6,7 +6,7 @@ use super::fix_helpers::remove_modifiers;
 use super::fixes::Fix;
 use super::nodes::{name_position, position};
 use crate::engine::nodes::java_kinds::Tag;
-use crate::engine::source::{ancestor, children, named_children, parent, walk};
+use crate::engine::source::{ancestor, children, named_children, parent};
 use crate::java::helpers::{declarators, has_modifier, modifiers};
 use crate::java::types::expr::{Binding, literal_text};
 use crate::java::types::model::Type;
@@ -249,12 +249,12 @@ pub fn system_console_null(context: &Context, node: Node) {
     };
     let variable = context.text(name);
     let mut found = Vec::new();
-    walk(context.file.tree.root_node(), |usage| {
+    for usage in context.scopes().uses(variable).iter().copied() {
         if usage.kind() != "identifier"
             || context.text(usage) != variable
             || parent(usage).is_none_or(|up| is_null_check(context, up).is_none())
         {
-            return;
+            continue;
         }
         let same = if field {
             matches!(
@@ -268,7 +268,7 @@ pub fn system_console_null(context: &Context, node: Node) {
         if same {
             found.push(usage);
         }
-    });
+    }
     for usage in found {
         context.report_fixed("SystemConsoleNull", usage, usage.start_byte(), message, &[]);
     }

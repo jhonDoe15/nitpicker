@@ -4,7 +4,7 @@ import { textReportLines } from './text.mts';
 import { renderJunitReport } from './junit.mts';
 import { renderBaselineSarifReport, renderSarifReport } from './sarif.mts';
 import { heldFindingsOf as heldFindings, helpLinkedEntries } from './report-model.mts';
-import { referenceLinks } from '../../../shared/reference/store.mts';
+import { SHARED_REFERENCE } from '../../../shared/reference/store.mts';
 import { pathInside } from '../../../shared/filesystem.mts';
 import {
   CODE_QUALITY_REPORT_FILE_NAME as CODE_QUALITY_FILE,
@@ -115,7 +115,7 @@ export function writeReports<R>(
   { report, options }: { readonly report: R; readonly options: ReportLocation },
 ): void {
   mkdirSync(outputRoot, { recursive: true });
-  const rendering = { ...options, reference: referenceLinks() };
+  const rendering = { ...options, reference: SHARED_REFERENCE };
   for (const { name, render } of reports) {
     writeReportFile(reportPath(outputRoot, name), render(report, rendering));
   }

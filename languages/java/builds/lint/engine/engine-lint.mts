@@ -26,7 +26,7 @@ import { posix } from '../../javac/lint-staging.mts';
 import { engineLevel, unsupportedArgument } from './engine-options.mts';
 import { javacHome, javacMajor, lintedCategories } from './lint-categories.mts';
 
-export type EngineLint = {
+type EngineLint = {
   readonly warnings: string;
   readonly handed: readonly string[];
   readonly needed: readonly string[];

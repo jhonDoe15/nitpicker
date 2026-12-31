@@ -49,7 +49,7 @@ fn only_reads(call: &Node) -> bool {
 }
 
 fn is_reading(node: &Node) -> bool {
-    match &*node.kind {
+    match node.kind {
         "unary" => matches!(node.value.as_deref(), Some("!" | "-" | "+" | "~" | "not" | "typeof")),
         "call" => only_reads(node),
         kind => matches!(

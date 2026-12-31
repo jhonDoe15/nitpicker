@@ -108,7 +108,7 @@ A module that another module of the build uses may have callers that are not see
 
 - **Input:** the first line is `{"packages": [{"root"}], "exceptions": [...], "baseline": {"root", "moved"}}`: the folders of the build modules, the policy's exceptions and, in a run that compares with an earlier state, the folder of the earlier project with the path each moved file had there. Each other line is a file: `{"path", "display", "module", "functions"}`, `module` being the folder of its build module. `functions` stands only on a Kotlin file, which the engine has no parser for: its functions with their trees, as `languages/java/adapters/reuse/kotlin/kotlin-functions.mts` reads them (`name`, `start`, `end`, `tokens`, `final`, `tree`).
 - **Output:** the header, then the findings about functions, one a line: `{"nearDuplicate": ...}` holds a line of `near-duplicate-report`, `{"condition": ...}` a line of `condition-rules`, and `{"function", "file", "name"}` names the function that condition lines point to by number. The last line holds the rest, so an answer without it is not whole: `findings` (rows as every runner writes them, without `tool`), `modules` and `imports` (what `shared-used-by-one-feature` and `public-alternative-bypass` read), `unread` (the files whose definitions a crash kept from being read), `unreadFunctions` (`{"file", "reason"}` of those whose functions could not be read, by a crash or because they nest too deep), `functions` (how many were read), and `nearDuplicateFailures` and `conditionFailures` (why those rules could not run). Each of these four becomes a notice that names only the rules it is about.
-- **Functions** (`whole/functions.rs`): each function is turned into the tree of the near-duplicate search and the one of the condition rules as soon as its file is parsed, and both stay in memory. The input line, the text and the source of a file are dropped before the rules start. A character from U+10F800 up stands for half a surrogate pair inside the engine, so such a character of the source is split into its halves first, once for each file. Near duplicates among files that hold benchmarks or helpers of tests, although they are listed as production code, are left out.
+- **Functions** (`whole/functions.rs`): each function is turned into the tree of the near-duplicate search as soon as its file is parsed. That search runs first; then each tree is taken apart into the one of the condition rules (`conditions/node/neutral.rs`), so the two kinds are never both in memory for a whole project. The input line, the text and the source of a file are dropped before the rules start. A character from U+10F800 up stands for half a surrogate pair inside the engine, so such a character of the source is split into its halves first, once for each file. Near duplicates among files that hold benchmarks or helpers of tests, although they are listed as production code, are left out.
 - **Definitions** (`definitions/`): one file read from its tokens; the command `java-reuse`, which nitpicker itself no longer starts, writes the same per file. **Links** (`links/`): what names stand for. An import wins over the file's package, the package over a wildcard import; of several types with one name the one in the same build module wins, else the first listed. A name a file declares itself never leads to another file.
 - **Keys** (`links/keys.rs`): the digest of a definition covers its text and what each name in it stands for: a file and name in the project, the value of a literal constant, the path of an import that leads out of the project, or the wildcard imports a type may come from. A name written like a constant that nothing explains may be inherited, so the supertypes count too.
 - **Kotlin:** the top-level functions of a file are also declared by the class Java sees (`TextKt`, or the name of `@file:JvmName`), and a `typealias` of a type in a folder below its own file is a re-export (`links/aliases.rs`).
@@ -135,13 +135,19 @@ When the engine is off or fails, the run says that these rules did not run and r
 ## google-java-format and palantir-java-format (`engine/src/java/formatter/`)
 
 `nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp | --palantir]
-[--formatter-jdk <n>] [--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]` says which Java files
-google-java-format 1.35.0, or with `--palantir` palantir-java-format 2.90.0, would write in another way: their paths, one
-a line in the order of the list, as the original prints them with `--dry-run`. `--replace` writes the files as well.
-google-java-format's releases 1.28.0 to 1.34.1 format 12,139 files of open-source libraries
-exactly like 1.35.0, and 1.24.0 and 1.36.0 and later do not, so those nine versions are the ones the engine answers for.
-palantir-java-format 2.89.0 writes what 2.90.0 does; 2.88.0 and older place some lambdas differently, and 2.91.0 and newer
-keep `///` comments as they are. `languages/java/builds/format/engine-formatter.json` lists the versions of each style.
+[--formatter-version <version>] [--formatter-jdk <n>] [--skip-javadoc-formatting] [--skip-reflowing-long-strings]
+[--replace]` says which Java files google-java-format 1.35.0, or with `--palantir` a release of palantir-java-format,
+2.90.0 unless `--formatter-version` names another, would write in another way: their paths, one a line in the order of the
+list, as the original prints them with `--dry-run`. `--replace` writes the files as well.
+
+`languages/java/builds/format/engine-formatter.json` lists the versions that the engine is asked for:
+
+- google-java-format 1.28.0 to 1.35.0. They format 12,139 files of open-source libraries alike, and 1.24.0 and 1.36.0 and
+  later do not.
+- palantir-java-format 2.89.0 to 2.103.0. Between them only two releases changed the output: since 2.91.0 a comment that
+  is broken repeats all its slashes and not two (`KEPT_SLASHES` in `doc/comments.rs`), and since 2.99.0 a `switch` that is
+  the value of a variable starts on the line of the `=` (`PLAIN_SWITCHES` in `visit/mod.rs`). 2.88.0 and older search for
+  line breaks in another way.
 
 **A file is answered only when the answer is certain.** Every step gives nothing for a file it does not fully read, and
 the path then goes to `--left`, for the original to judge. Nothing in the engine reports an unreadable file: the original
@@ -153,6 +159,8 @@ does, with javac's message. Left are:
 - `import module`, which JDKs before 25 do not read, and a file with a `///` comment, unless `--formatter-jdk` names a JDK before 23. From 23 on the original reads such a comment as Markdown;
 - a file that is not UTF-8;
 - Javadoc with something the port cannot tell for certain (`javadoc::is_ambiguous`);
+- a method reference whose type has an annotation, which palantir-java-format never writes and google-java-format writes
+  only for some types;
 - a file with more nesting than the parser follows;
 - a modifier list out of order with a line break behind a `/* name= */` comment in it, where the original fails;
 - a comment behind a last `};`, where the original adds a line;
@@ -183,7 +191,11 @@ where they differ:
 
 `engine/tests/java_format.rs` compares the command with files that the original wrote. To renew them, run google-java-format
 1.35.0 and palantir-java-format 2.90.0 on copies of `engine/tests/fixtures/java-format/cases` with `--replace` and the
-flags named there.
+flags named there, and each release that `expected/java-format/release-*` names on a copy of
+`engine/tests/fixtures/java-format/releases`. Before a newer release is added to `engine-formatter.json`, compare the
+published sources of `palantir-java-format` and `palantir-java-format-spi` with those of the last release listed, port what
+changed, and compare the output of both on real files. The engine fails for a version it does not know (`command.rs`), so an
+older engine never answers for a newer release.
 
 ## Inline suppressions (`engine/src/java/suppressions/`)
 
@@ -213,15 +225,38 @@ When the engine is off or fails, the run says that this check did not run and re
 
 ## PMD's rules with settings (`engine/src/java/pmd/coded/`)
 
-Projects set the properties of these rules to their own taste, so nitpicker's own rulesets leave them all off and the engine reads the properties as PMD does: `CommentSize`, `CommentContent`, `CommentRequired`, `CommentDefaultAccessModifier` (`comments/`), `FieldNamingConventions`, `ClassNamingConventions`, `MethodNamingConventions`, `LocalVariableNamingConventions`, `FormalParameterNamingConventions`, `LinguisticNaming` (`naming/`), `AtLeastOneConstructor`, `FieldDeclarationsShouldBeAtStartOfClass`, `OnlyOneReturn` (`shape/`), `LocalVariableCouldBeFinal`, `MethodArgumentCouldBeFinal` (`flow/`), `SignatureDeclareThrowsException` (`exceptions/`), `GodClass`, `DataClass` and `CouplingBetweenObjects` (`metrics/classes/`).
+Projects set the properties of these rules to their own taste, so nitpicker's own rulesets leave them all off and the engine reads the properties as PMD does: `CommentSize`, `CommentContent`, `CommentRequired`, `CommentDefaultAccessModifier` (`comments/`), `FieldNamingConventions`, `ClassNamingConventions`, `MethodNamingConventions`, `LocalVariableNamingConventions`, `FormalParameterNamingConventions`, `LinguisticNaming` (`naming/`), `AtLeastOneConstructor`, `FieldDeclarationsShouldBeAtStartOfClass`, `OnlyOneReturn` (`shape/`), `LocalVariableCouldBeFinal`, `MethodArgumentCouldBeFinal` (`flow/`), `SignatureDeclareThrowsException`, `ExceptionAsFlowControl`, `AvoidThrowingNullPointerException` (`exceptions/`), `GodClass`, `DataClass`, `CouplingBetweenObjects` (`metrics/classes/`), `ImmutableField`, `PrematureDeclaration`, `InsufficientStringBufferDeclaration` (`values/`), `InvalidJavaBean` (`beans/`), `ImplicitFunctionalInterface`, `UnitTestContainsTooManyAsserts`, `UnitTestAssertionsShouldIncludeMessage` (`bestpractices/`), `AvoidInstantiatingObjectsInLoops` (`loops/`), `LoosePackageCoupling` (`imports/`), `UnnecessaryBoxing`, `UnnecessaryCast`, `UseDiamondOperator` (`conversions/`) and `LawOfDemeter` (`demeter/`).
 
 - **Properties.** `properties/mod.rs` lists what each rule reads and how. A property that is not listed, or a value that PMD would refuse or that the engine cannot read the same way (a pattern outside the Java patterns the engine translates, an empty name in a list, a pattern with `${`, which PMD fills in when it prints the pattern), hands the rule back to PMD.
 - **Comments** (`comments/list.rs`). Consecutive `///` lines are one comment, even with code between them, and it documents the declaration behind its first line; `CommentDefaultAccessModifier` reads each line by itself. A finding in a comment is reported at the comment's line, but PMD asks for `@SuppressWarnings` on the innermost node around it. A declaration counts from its documentation comment on; a package and a compact constructor don't, so an annotation on those does not silence their comment.
 - **Suppression.** `Hit.place` is where a finding is shown when that is not where its node starts. `NOPMD` goes by the shown line, annotations by the node.
 - **Coupled types** (`metrics/classes/coupling.rs`). PMD counts types, not names: `List<String>` and `List<Integer>` are two, `? extends Object` is `?`, type variables of different methods are different, and an inner class counts once per type arguments of the class around it. Types PMD cannot resolve go by the name as written.
-- **Fixtures.** `engine/tests/rules/tuned/` lists the rules at the defaults, with their properties set (`set.json`) and with checks switched off (`off.json`), so that every property is set in one of them; `engine/tests/expected/tuned/` is what PMD 7.16.0 reports for `engine/tests/fixtures/pmd-tuned/`.
+- **Fixtures.** `engine/tests/rules/tuned/` lists the rules at the defaults, with their properties set (`set.json`) and with checks switched off (`off.json`), so that every property is set in one of them; `engine/tests/expected/tuned/` is what PMD 7.16.0 reports for `engine/tests/fixtures/pmd-tuned/`. The rules in `values/`, `beans/`, `bestpractices/`, `loops/` and `imports/`, and the last two of `exceptions/`, have theirs in `usage/`; those in `conversions/` and `demeter/` in `conversions/`.
+- **What a place asks for** (`conversions/context/`). `Place` is PMD's `ExprContext`: the type that an assignment, an argument, a cast, an operand or a returned value wants there, and by which conversion. A `?:` passes on what its place wants unless PMD gives it a type of its own (`stands_alone`), which depends on whether PMD settled its type with that of a call or lambda around it. `Types` reads types with bounded wildcards kept, as the javac lint does. A cast or a boxing call is redundant when the place accepts the value without it, and a diamond is offered when inference gives the type arguments that are written.
+- **Distance of an object** (`demeter/`). `Degrees` counts how many calls and fields lie between a value and the class; a variable has the largest count of the values that reach it. A getter whose result has a supertype in common with its receiver, other than `Object`, adds nothing. `Shapes` compares them as PMD does: each `?` of a receiver is a type of its own, and a variable's type is captured where it is read but a call's is not. So `check(s).isNotNull()` on a `TextCheck<?>` adds one, and the calls after it add nothing.
+- **Assertions without a message.** `UnitTestAssertionsShouldIncludeMessage` needs to know which overload is called. When an argument of unknown type leaves several that fit equally well, PMD marks the choice as failed and says nothing, and so does the engine (`resolve_call_surely`).
 
-**Known upstream bug.** PMD takes a method for an override of a `static` interface method with the same signature, which Java does not inherit, so `CommentRequired` misses its missing comment. The engine reports it (`Overrides.java`).
+**Known difference (#7320).** `InsufficientStringBufferDeclaration` reads a constant of another source file only when it is made of string literals, so a buffer created from any other one is not reported.
+
+**Known differences (#7406).** Two casts in rare places are not reported (a `switch` with results of different types, a variable assigned in its own initializer), and a `LawOfDemeter` message shows less of a new array or an assignment that a call is made on.
+
+**Known upstream bugs** (for the rules in `usage/`: `expected/usage/defaults-pmd-wrong.json`, with what the engine reports in `defaults-pmd-missed.json`):
+
+- PMD takes a method for an override of a `static` interface method with the same signature, which Java does not inherit, so `CommentRequired` misses its missing comment. The engine reports it (`Overrides.java`).
+- `ImplicitFunctionalInterface` counts a private interface method as abstract. It misses an interface with one abstract and one private method, and reports one whose only method is private (`Funs.java`).
+- It counts an abstract `clone()` or `finalize()` as inherited from `Object`, although both are protected there. It misses an interface that has only that method, on which `javac` accepts `@FunctionalInterface`, and reports one that has a second abstract method (`Funs.java`).
+- It does not see that a default method implements a generic one whose type variable is bounded by a type variable of the interface (`AnswersBound` in `Funs.java`).
+- `UnitTestAssertionsShouldIncludeMessage` misses an assertion on some generic calls, lambdas and conditional expressions whose type PMD fails to infer and `javac` infers: 13 in Commons Lang and one in Kafka's clients (`Inferred.java`, `Chosen.java`).
+- `InsufficientStringBufferDeclaration` stops with an exception on an `append` in the selector of a `switch` statement (`Crash.java`), and drops the findings of the rule in that file.
+- `InsufficientStringBufferDeclaration` counts a `boolean` constant of a class file as one character.
+
+For the rules in `conversions/` and `demeter/`: `expected/conversions/defaults-pmd-wrong.json` and `defaults-pmd-missed.json`.
+
+- `UnnecessaryCast` reports the cast of a call whose type variable has a recursive bound (`<E extends Enum<E>>`) to a raw type, although `javac` refuses the code without it (`COL` in `Bounds.java`; one in Guava).
+- `UnnecessaryCast` overflows the stack, and PMD stops without a report, on types that name each other without end, such as `class C implements N<N<? super C>>` (`fixtures/pmd-endless/`). The engine stops comparing at a limit and then says nothing.
+- PMD takes `Outer.this` for a raw type and does not follow a bound that names its own variable, so `UseDiamondOperator` misses type arguments that `javac` infers (`Diamonds.java`, `Untyped.java`; 5 in Guava) and `UnnecessaryCast` misses `(T) Outer.this.field`. `UseDiamondOperator` also misses raw creations of inner and local classes.
+- PMD does not infer the types of `Comparator.comparing(x -> ...)` and of `Comparator.reverseOrder()` as an argument. `UnnecessaryBoxing` and `UseDiamondOperator` miss findings there, and `LawOfDemeter` reports a field of the wrong degree or nothing (`Untyped.java`).
+- `LawOfDemeter` says nothing about other calls that PMD fails to resolve: one on the result of an overload chosen for an enum, or on the parameter of an implicitly typed lambda in a variable number of arguments of type `Start<?>` (`Fluent.java`; 4 in Spring Boot).
 
 ## Checkstyle checks (`engine/src/java/checkstyle/`)
 
@@ -250,10 +285,21 @@ what PMD and Error Prone infer.
 
 Solving gives no answer for anything it does not model, and the simpler inference then answers as before. Not modelled:
 
-- the written type arguments of a type variable's bound (the index keeps the erased bound);
+- the written type arguments of a type variable's bound (the index keeps the erased bound). A call is left unsolved
+  where the type found for such a variable may meet the bound only raw, since javac then converts unchecked and erases
+  the result;
 - a least upper bound that is an intersection, or whose type arguments differ between the lower bounds;
 - throws constraints, and capture as a variable of its own;
 - a method reference that is not exact and takes a type nothing else bounds, or one to a method whose own type variables
   give its result;
 - a variable that a captured wildcard fills, or a captured type argument of the receiver that a parameter names;
 - the choice of an overload, which is made before solving.
+
+A type read from a class file drops the arguments written on a class around a member class
+(`Outer<String>.Inner` is read as `Outer.Inner`). The lint leaves a lambda parameter of such a type to javac, which
+checks those arguments for deprecated classes, unless the lambda is an argument of a method whose class file writes the
+type that the functional interface hands to the parameter, and none of the dropped arguments it records
+(`Detail::outer_arguments`) is deprecated or a type variable. The interface must extend nothing and declare that
+parameter as one of its own type variables, as `Consumer` does.
+
+- **Back references** (`adapters/jpa/back-references/`, `engine/src/java/back_references/`). The engine command `java-back-references --request <list> --out <json>` judges the `JpaLazyFetching` findings of a module (#7367): the list has `source\t<file>` lines, the entity model's files in Node's order, then `finding\t<line>\t<file>` lines, and the answer is `{ "dropped": [finding index] }`, or `{}` where Node has to judge them (a source that is not UTF-8, a pattern that gives up). Java and Kotlin text is read with JavaScript's idea of white space (U+FEFF is one, U+0085 is not) and of what an escape in a string may cover, so both versions answer alike. Node's version stays for that and for `NITPICKER_ENGINE=off`; `back-references.test.mts` runs both.

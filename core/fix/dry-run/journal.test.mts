@@ -160,7 +160,7 @@ describe('dryRun', () => {
         },
       }),
     ).rejects.toThrow(
-      `--fix --dry-run could not restore ${file}: changed while the dry run ran, left as is`,
+      `--fix --dry-run could not restore ${file}: changed while --fix ran, left as is`,
     );
   });
 });

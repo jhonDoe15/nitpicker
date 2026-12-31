@@ -8,7 +8,7 @@ import { skippedLines } from '../skipping/lines.mts';
 import { metricChange } from './console/metric-values.mts';
 import { cleanLine, isActiveDiffTool, splitTools } from './console/tool-table.mts';
 import { repositoryUrl } from '../../../shared/reference/facts.mts';
-import { helpUriFor, referenceLinks } from '../../../shared/reference/store.mts';
+import { helpUriFor, SHARED_REFERENCE } from '../../../shared/reference/store.mts';
 import { projectLine, scopeLine } from '../../scope/scope-findings.mts';
 import type { ReportData, ReportEntry } from '../../../shared/values/findings.mts';
 import type { ReferenceLinks } from '../../../shared/reference/typed/entry-types.mts';
@@ -29,7 +29,7 @@ function field(value: unknown, key: string): string {
 
 export function textReportLines(
   report: ReportData,
-  { reference = referenceLinks() }: { readonly reference?: ReferenceLinks } = {},
+  { reference = SHARED_REFERENCE }: { readonly reference?: ReferenceLinks } = {},
 ): unknown[] {
   const lines: unknown[] = [
     ...summaryLines(report),
