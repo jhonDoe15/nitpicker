@@ -28,7 +28,7 @@ for (const [module, client, command, fields] of OPERATIONS) {
     valid: [
       `${prefix} const response = await ${send}; handle(response);`,
       `${prefix} async function run() { return ${send}; }`,
-      `${prefix} const response = await ${send}; handle(response['${fields.split('`')[0]}']);`,
+      `${prefix} const response = await ${send}; handle(response['${fields.replace(/`.*/u, '')}']);`,
       `${prefix} await ${send}.then(handle);`,
       `${prefix} client.send(new ${command}(input), (error, response) => handle(response));`,
       `${prefix} client.send(new ${command}(input), options, callback);`,

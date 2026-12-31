@@ -12,15 +12,14 @@ type HeaderText = {
   readonly unless?: string;
 };
 
-const GENERATOR_HEADERS = (TEXTS.headers as readonly HeaderText[]).map(
-  ({ source, anyCase, unless }) => {
-    const flags = anyCase ? 'iu' : 'u';
-    return {
-      header: new RegExp(source, flags),
-      veto: unless === undefined ? undefined : new RegExp(unless, flags),
-    };
-  },
-);
+const HEADER_TEXTS: readonly HeaderText[] = TEXTS.headers;
+const GENERATOR_HEADERS = HEADER_TEXTS.map(({ source, anyCase, unless }) => {
+  const flags = anyCase ? 'iu' : 'u';
+  return {
+    header: new RegExp(source, flags),
+    veto: unless === undefined ? undefined : new RegExp(unless, flags),
+  };
+});
 const GENERATED = /generated/iu;
 export const GENERATOR_WORDS = { words: ['generated', 'do not edit'], anyCase: true };
 const GENERATOR_ANNOTATION = new RegExp(
