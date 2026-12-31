@@ -7,6 +7,7 @@ import { RULE_IDS } from '../../policy.mts';
 import { skippedPairFindings } from '../crashes/skipped-pairs.mts';
 import { isLeftToCloneAnalyzer } from './clones/clone-analyzer.mts';
 import { copyGroups, type CopyCheck } from './groups/copy-groups.mts';
+import { engineReport } from './report/engine-report.mts';
 import { groupFinding } from './report/group-finding.mts';
 import { unitIdOf } from './unit-id.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
@@ -125,10 +126,10 @@ function wholeCopyCheck(units: readonly FactUnit[]): CopyCheck {
   };
 }
 
-export function nearDuplicateFindings(
+function javascriptFindings(
   units: readonly FactUnit[],
   { analyzerName, isExcepted }: RuleContext,
-  search: NearDuplicateSearch = {},
+  search: NearDuplicateSearch,
 ): Finding[] {
   const options = { ...search, isExcepted };
   const skipped: SkippedPair[] = [];
@@ -147,4 +148,15 @@ export function nearDuplicateFindings(
     ...groups.map((group) => groupFinding(group, analyzerName)),
     ...skippedPairFindings(skipped, { analyzerName, isExcepted }),
   ];
+}
+
+export function nearDuplicateFindings(
+  units: readonly FactUnit[],
+  context: RuleContext,
+  search: NearDuplicateSearch = {},
+): Finding[] {
+  const isInjected = search.search !== undefined || search.proveLogic !== undefined;
+  const exactCopiesReported = search.exactCopies === WITH_CLONES.exactCopies;
+  const reported = isInjected ? undefined : engineReport(units, context, exactCopiesReported);
+  return reported ?? javascriptFindings(units, context, search);
 }

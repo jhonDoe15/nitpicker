@@ -136,6 +136,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-loaded-packages" => typescript::knip::loaded_folders::packages::run(rest),
         "near-duplicate-search" => near::near_duplicate_search(rest),
         "near-duplicate-findings" => near::findings::near_duplicate_findings(rest),
+        "near-duplicate-report" => near::report::near_duplicate_report(rest),
         "logic-decide" => solver::cli::run(rest),
         "bytecode-dump" => java::bytecode::dump::run(rest),
         other => unreachable!("{other} is listed in cli::help but not run"),
