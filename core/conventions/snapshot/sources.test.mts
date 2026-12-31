@@ -69,7 +69,6 @@ describe('a symbolic link in the sources', () => {
   });
 });
 
-describe('the files of a commit', () => {
   function changedAfterCommit(): ReturnType<typeof headCommit> {
     const { root } = createGitRepository({
       'app/kept.txt': 'kept',
@@ -82,6 +81,7 @@ describe('the files of a commit', () => {
     return headCommit(root);
   }
 
+describe('the files of a commit', () => {
   it.each([false, true])('are read as committed (commit shared by projects: %s)', (shared) => {
     const ref = changedAfterCommit();
     const source = commitSource({
@@ -126,6 +126,22 @@ describe('the files of a commit', () => {
 
     expect(listed.map((files) => files.length)).toEqual([3, 1]);
     expect(questions()).toHaveLength(1);
+  });
+
+  it('are listed per project in a clone that fetches missing files on demand', () => {
+    const { repositoryRoot, commitSha } = changedAfterCommit();
+    fixtureGit(repositoryRoot, ['config', 'remote.origin.promisor', 'true']);
+    const questions = tracedGit(temporaryRoot, /built-in: git ls-tree/u);
+
+    const listed = commitSource({
+      repositoryRoot,
+      commitSha,
+      shared: true,
+      projectRoot: path.join(repositoryRoot, 'app'),
+    }).paths();
+
+    expect(listed).toHaveLength(3);
+    expect(questions().join('')).toMatch(/ app\/$/u);
   });
 });
 

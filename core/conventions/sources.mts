@@ -22,15 +22,25 @@ const BLOB_MODES = new Set(['100644', '100755']);
 const LINK_MODE = '120000';
 const LINK_HOPS = Array.from({ length: 10 });
 
-function treeEntries(repositoryRoot: string, commitSha: string, folder: string): readonly string[] {
+function listedEntries(
+  repositoryRoot: string,
+  commitSha: string,
+  folder: string,
+): readonly string[] {
   const args = ['ls-tree', '-r', '-z', '-l', commitSha, '--', folder || '.'];
   return git(repositoryRoot, args).toString('utf8').split('\0');
 }
 
 const entriesOfTree = memoized((key: string): readonly string[] => {
   const [repositoryRoot = '', commitSha = ''] = key.split('\0');
-  return treeEntries(repositoryRoot, commitSha, '');
+  return listedEntries(repositoryRoot, commitSha, '');
 });
+
+const fetchesOnDemand = memoized((repositoryRoot: string): boolean =>
+  /(?:^|\0)(?:extensions\.partialclone|remote\.[^\n]*\.promisor)\n/u.test(
+    git(repositoryRoot, ['config', '--list', '-z']).toString('utf8'),
+  ),
+);
 
 export function commitSource({
   repositoryRoot,
@@ -42,9 +52,10 @@ export function commitSource({
   const prefix =
     projectRelativePath === '' ? '' : `${projectRelativePath.split(path.sep).join('/')}/`;
   const blobs = new Map<string, Blob>();
-  const entries = shared
-    ? entriesOfTree([repositoryRoot, commitSha].join('\0'))
-    : treeEntries(repositoryRoot, commitSha, prefix);
+  const entries =
+    shared && !fetchesOnDemand(repositoryRoot)
+      ? entriesOfTree([repositoryRoot, commitSha].join('\0'))
+      : listedEntries(repositoryRoot, commitSha, prefix);
   for (const entry of entries) {
     const blob = parseTreeEntry(entry, prefix);
     if (blob !== undefined) {
