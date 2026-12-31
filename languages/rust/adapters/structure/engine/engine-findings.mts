@@ -14,7 +14,7 @@ import {
   engineAnswers,
   type EngineQuestion,
 } from '../../../../../shared/engine/model/engine-answers.mts';
-import type { Asked } from '../../../../../shared/engine/model/listed-question.mts';
+import type { Asked } from '../../../../../shared/engine/model/listed-question/listed-question.mts';
 
 const STRUCTURE_TOOL = 'structure';
 const LANGUAGE = 'rust';

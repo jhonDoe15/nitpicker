@@ -4,7 +4,7 @@ def relative = { File file -> analysisRoot.toPath().relativize(file.toPath()).to
 
 def kotlinSourceFiles = { kotlinSourceSet ->
     def generated = layout.buildDirectory.get().asFile.toPath()
-    def dirs = kotlinSourceSet == null ? [] : kotlinSourceSet.kotlin.srcDirs.findAll {
+    def dirs = kotlinSourceSet == null ? ([]) : kotlinSourceSet.kotlin.srcDirs.findAll {
         it.exists() && it.toPath().startsWith(projectDir.toPath()) && !it.toPath().startsWith(generated)
     }.sort()
     def present = dirs.collectMany { dir -> fileTree(dir) { include '**/*.kt' }.files }.unique().sort()
@@ -95,8 +95,8 @@ afterEvaluate {
         enabled     : { !jvmCompilations().isEmpty() },
         classpath   : jvmClasspath,
     ])
-    project.apply from: new File(shared.initScriptDir, 'kotlin/kotlin-format.gradle')
-    project.apply from: new File(shared.initScriptDir, 'kotlin/kotlin-detekt.gradle')
+    project.apply(from: new File(shared.initScriptDir, 'kotlin/kotlin-format.gradle'))
+    project.apply(from: new File(shared.initScriptDir, 'kotlin/kotlin-detekt.gradle'))
 
     tasks.register('nitpickerKotlinPsi') {
         group = 'nitpicker'
@@ -121,7 +121,7 @@ afterEvaluate {
             shared.runKotlinPsi(project, [
                 java     : new File(System.getProperty('java.home'), 'bin/java').absolutePath,
                 classpath: configurations.nitpickerKotlinCompiler.files*.absolutePath + [classes.absolutePath],
-                args     : ["--excluded=${excludedList.absolutePath}".toString()] + (published() ? ['--published'] : []) +
+                args     : ["--excluded=${excludedList.absolutePath}".toString()] + (published() ? (['--published']) : []) +
                     [metrics.absolutePath, facts.absolutePath, analysisRoot.absolutePath] + roots,
             ])
         }
@@ -160,7 +160,7 @@ afterEvaluate {
     def jvmCompilation = { String name -> jvmCompilations().find { it.name == name } }
     def lintFiles = { String name ->
         def compilation = jvmCompilation(name)
-        compilation == null ? [] : compilation.allKotlinSourceSets.collectMany { kotlinSourceFiles(it).files }.unique().sort()
+        compilation == null ? ([]) : compilation.allKotlinSourceSets.collectMany { kotlinSourceFiles(it).files }.unique().sort()
     }
     def fragmentArguments = { String name ->
         def sets = jvmCompilation(name).allKotlinSourceSets.toList().sort { it.name }
@@ -183,7 +183,7 @@ afterEvaluate {
           extraArguments: {
               def friends = jvmCompilation('main').output.classesDirs.files.findAll { it.exists() }
               fragmentArguments('test') +
-                  (friends.isEmpty() ? [] : ["-Xfriend-paths=${friends.collect { it.absolutePath }.join(',')}".toString()])
+                  (friends.isEmpty() ? ([]) : ["-Xfriend-paths=${friends.collect { it.absolutePath }.join(',')}".toString()])
           },
           libraries: { jvmCompilation('test').compileDependencyFiles.files }]]
     }
@@ -198,7 +198,7 @@ afterEvaluate {
             mainClasses: jvmCompilation('main').output.classesDirs,
             sourceRoots: jvmCompilation('main').allKotlinSourceSets.collectMany { it.kotlin.srcDirs }.findAll { it.exists() },
         ]
-        project.apply from: new File(shared.initScriptDir, 'kotlin/kotlin-multiplatform-tests.gradle')
+        project.apply(from: new File(shared.initScriptDir, 'kotlin/kotlin-multiplatform-tests.gradle'))
     }
     def applyLint = {
         if (!project.ext.has('nitpickerReportDir')) {
@@ -206,7 +206,7 @@ afterEvaluate {
         }
         project.ext.nitpickerKotlinJdkHome = kotlinJdkHome
         project.ext.nitpickerKotlinLintSpecs = jvmLintSpecs()
-        project.apply from: new File(shared.initScriptDir, 'kotlin/kotlin-lint.gradle')
+        project.apply(from: new File(shared.initScriptDir, 'kotlin/kotlin-lint.gradle'))
     }
 
     tasks.register('nitpickerJava') {
@@ -230,18 +230,18 @@ afterEvaluate {
             }
             def targets = jvmTargets()
             def firstOnly = targets.size() > 1
-                ? ["; only the first JVM target (${targets[0].name}) gets the kotlinc lint, tests, coverage, CRAP and mutation testing"] : []
+                ? (["; only the first JVM target (${targets[0].name}) gets the kotlinc lint, tests, coverage, CRAP and mutation testing"]) : []
             def testsRan = jvm && ran('nitpickerJacoco')
             def mutationRan = jvm && ran('nitpickerPitRun')
             def joined = { List<String> items ->
                 items.size() < 2 ? items.join('') : items.init().join(', ') + ' and ' + items.last()
             }
-            def done = ['the source checks', 'the format check'] + (jvm ? ['detekt', 'the kotlinc lint'] : []) +
-                (testsRan ? ['the tests of the JVM target', 'coverage', 'CRAP'] : []) + (mutationRan ? ['mutation testing'] : [])
-            def missing = (jvm ? [] : ['detekt', 'the kotlinc lint']) +
-                (testsRan ? [] : ['the tests', 'coverage', 'CRAP']) + (mutationRan ? [] : ['mutation testing']) +
-                (otherTargets.isEmpty() ? [] : ["the tests of the ${otherTargets.join(', ')} target${otherTargets.size() > 1 ? 's' : ''}".toString()]) +
-                (android ? ['the Android variants'] : []) + ['the .java files']
+            def done = ['the source checks', 'the format check'] + (jvm ? (['detekt', 'the kotlinc lint']) : []) +
+                (testsRan ? (['the tests of the JVM target', 'coverage', 'CRAP']) : []) + (mutationRan ? (['mutation testing']) : [])
+            def missing = (jvm ? ([]) : ['detekt', 'the kotlinc lint']) +
+                (testsRan ? ([]) : ['the tests', 'coverage', 'CRAP']) + (mutationRan ? ([]) : ['mutation testing']) +
+                (otherTargets.isEmpty() ? ([]) : ["the tests of the ${otherTargets.join(', ')} target${otherTargets.size() > 1 ? 's' : ''}".toString()]) +
+                (android ? (['the Android variants']) : []) + ['the .java files']
             new File(directory, 'kotlin-notes.json').setText(groovy.json.JsonOutput.toJson([
                 "The Android or Multiplatform project ${project.path} gets ${joined(done)}; " +
                     "${joined(missing)} do not run on it${firstOnly ? firstOnly[0] : ''}.".toString()]), 'UTF-8')
