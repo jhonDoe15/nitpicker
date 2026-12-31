@@ -92,6 +92,16 @@ describe('configureRunnerAnalyzer', () => {
     ]);
   });
 
+  it('tells the head snapshot alone where the project itself is', () => {
+    const configured = configureRunnerAnalyzer(analyzer, { exclude: ['dist'] });
+    const live = { ...CONTEXT, liveProjectRoot: '/live' };
+
+    expect(configured.createInvocation(live).args).toContain('--live-root');
+    expect(configured.createInvocation({ ...live, snapshot: 'base' }).args).not.toContain(
+      '--live-root',
+    );
+  });
+
   it('keeps the base hash and records the inventory when only a legacy inventory is set', () => {
     const configured = configureRunnerAnalyzer(analyzer, { legacyInventory: 'legacy.json' });
 

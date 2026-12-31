@@ -1,4 +1,12 @@
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import path from 'node:path';
 import { isStrictlyInside } from '../../../../../shared/filesystem.mts';
 import {
@@ -36,7 +44,11 @@ const SETS = [
 ] as const;
 
 type Copy = { readonly from: string; readonly to: string };
-type Compiled = { readonly copies: Copy[]; readonly builtAt: number };
+type Compiled = {
+  readonly copies: Copy[];
+  readonly folders: string[];
+  readonly builtAt: number;
+};
 type CompileSet = (typeof SETS)[number];
 
 function listed(file: string): string[] {
@@ -62,18 +74,21 @@ function statusOf(request: BuiltRequest, module: Module, set: CompileSet): strin
   return path.join(goal, set.execution);
 }
 
-function generatedCopies(
+function generatedOutputs(
   request: BuiltRequest,
   module: Module,
   { set, produced }: { readonly set: CompileSet; readonly produced: ReadonlySet<string> },
-): Copy[] {
+): Pick<Compiled, 'copies' | 'folders'> {
   const annotations = path.join(module.buildDirectory, set.annotations);
   const live = liveOf(request, annotations);
   const others = javaFiles(liveOf(request, path.join(module.buildDirectory, set.generated)));
   demand(others.every((file) => isStrictlyInside(live, file)));
-  return javaFiles(live)
-    .filter((file) => produced.has(classOf(file, [live])))
-    .map((from) => ({ from, to: path.join(annotations, path.relative(live, from)) }));
+  return {
+    copies: javaFiles(live)
+      .filter((file) => produced.has(classOf(file, [live])))
+      .map((from) => ({ from, to: path.join(annotations, path.relative(live, from)) })),
+    folders: existsSync(live) ? [annotations] : [],
+  };
 }
 
 function compiled(request: BuiltRequest, module: Module, set: CompileSet): Compiled {
@@ -101,8 +116,10 @@ function compiled(request: BuiltRequest, module: Module, set: CompileSet): Compi
     from: path.join(output, name),
     to: path.join(module[set.output], name),
   }));
+  const generated = generatedOutputs(request, module, { set, produced });
   return {
-    copies: [...copies, ...generatedCopies(request, module, { set, produced })],
+    copies: [...copies, ...generated.copies],
+    folders: generated.folders,
     builtAt: written.reduce((oldest, time) => Math.min(oldest, time), Number.POSITIVE_INFINITY),
   };
 }
@@ -114,21 +131,23 @@ function outputsOf(module: Module): string[] {
   ]);
 }
 
-function plan(request: BuiltRequest): Copy[] {
+function plan(request: BuiltRequest): Pick<Compiled, 'copies' | 'folders'> {
   const { checkout, reactor } = request;
   for (const output of reactor.flatMap(outputsOf)) {
     demand(isStrictlyInside(checkout, output) && !existsSync(output));
   }
   const builtAt = new Map<Module, number>();
   const copies: Copy[] = [];
+  const folders: string[] = [];
   for (const module of reactor.filter(({ packaging }) => packaging !== 'pom')) {
     demand(module.kotlin === undefined);
     const sets = SETS.map((set) => compiled(request, module, set));
     copies.push(...sets.flatMap((set) => set.copies));
+    folders.push(...sets.flatMap((set) => set.folders));
     builtAt.set(module, Math.min(...sets.map((set) => set.builtAt)));
   }
   requireUnchangedSince(request, builtAt);
-  return copies;
+  return { copies, folders };
 }
 
 export function placeBuiltOutputs(request: BuiltRequest): BuiltOutputs | undefined {
@@ -139,8 +158,11 @@ export function placeBuiltOutputs(request: BuiltRequest): BuiltOutputs | undefin
     }
   };
   try {
-    const copies = plan(request);
+    const { copies, folders } = plan(request);
     placed.push(...request.reactor.flatMap(outputsOf));
+    for (const folder of folders) {
+      mkdirSync(folder, { recursive: true });
+    }
     for (const { from, to } of copies) {
       cpSync(from, to, { recursive: true, preserveTimestamps: true });
     }

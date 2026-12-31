@@ -263,6 +263,16 @@ describe('placeBuiltOutputs', () => {
     expect(placeBuiltOutputs({ ...made, reactor: [upstream, user] })).toBeDefined();
   });
 
+  it('recreates a generated source folder that the compile left empty', () => {
+    const made = project();
+    const empty = 'target/generated-test-sources/test-annotations';
+    mkdirSync(path.join(made.live, empty), { recursive: true });
+
+    placeBuiltOutputs(made);
+
+    expect(existsSync(path.join(made.checkout, empty))).toBe(true);
+  });
+
   it('takes out a copy that could not be finished', () => {
     const made = project();
     put(path.join(made.checkout, 'target'), '');
