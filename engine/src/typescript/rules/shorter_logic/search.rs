@@ -114,7 +114,7 @@ fn first_equivalent(current: &Skeleton, guard: &Guard, (solver, linked): (&mut S
             return false;
         }
         let query = same_answer(before.clone(), term_of(&candidate.result));
-        decide_by_truth_table(&[], &query) == Some(Verdict::True)
+        decide_by_truth_table::<Term>(&[], &query) == Some(Verdict::True)
             || (linked && solver.decide(&[], &query) == Verdict::True)
     })
 }
@@ -168,7 +168,7 @@ pub fn find_shorter(skeleton: &Skeleton, options: &GuardOptions) -> Option<Found
         left: UNIT_SOLVER_CALLS,
         answers: HashMap::new(),
     };
-    let linked = needs_values(&[], &term_of(skeleton));
+    let linked = needs_values::<Term>(&[], &term_of(skeleton));
     let mut steps: Vec<Candidate> = Vec::new();
     let mut current = skeleton.clone();
     while steps.len() < MAX_ROUNDS {

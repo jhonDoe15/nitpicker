@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { decidedConditions } from '../decided.mts';
 import {
   binary,
   block,
@@ -12,18 +11,9 @@ import {
   NONE,
   num,
   str,
-} from '../test-support/flow-nodes.mts';
-import type { FlowNode } from '../typed/decided-types.mts';
-
-const PYTHON = {
-  looseBooleans: true,
-  unbounded: true,
-  kotlin: false,
-  references: false,
-  go: false,
-  remainders: false,
-  slipsOnly: false,
-} as const;
+} from '../../decided/test-support/flow-nodes.mts';
+import type { FlowNode } from '../../decided/typed/decided-types.mts';
+import { decidedIn } from '../test-support/decided-in.mts';
 
 const i = local('i');
 const low = local('a');
@@ -34,8 +24,8 @@ const minus = node('unary', { value: '-', text: '-1' }, num('1'));
 function decided(iter: FlowNode, ...tests: FlowNode[]): string[] {
   const body = block(...tests.map((test, index) => check(test, index + 2)));
   const loop = node('foreach', { start: 1 }, NONE, i, iter, body);
-  return decidedConditions(functionOf(loop), PYTHON).map(
-    ({ node: found, verdict }) => `${String(found.text)} is ${verdict}`,
+  return decidedIn(functionOf(loop), 'app/rules.py').map(
+    ({ condition, verdict }) => `${condition} is ${verdict}`,
   );
 }
 

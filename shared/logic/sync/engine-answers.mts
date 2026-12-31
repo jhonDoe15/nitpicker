@@ -18,7 +18,7 @@ const SOLVER_STEP = {
   tool: 'structure',
   label: 'another solver',
   unchecked:
-    'The parts of decided-condition, shorter-condition, integer-slip and near-duplicate that need a solver',
+    'The parts of shorter-condition, integer-slip and near-duplicate that need a solver',
 };
 
 const checkOptional = requiredSwitchCheck(SOLVER_SWITCH);

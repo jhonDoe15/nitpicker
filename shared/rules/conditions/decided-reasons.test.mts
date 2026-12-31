@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { decidedConditions } from './decided.mts';
 import { decidedConditionFindings } from './decided-conditions.mts';
 import {
   binary,
@@ -12,18 +11,9 @@ import {
   node,
   NONE,
   num,
-} from './test-support/flow-nodes.mts';
-import type { FlowNode } from './typed/decided-types.mts';
-
-const KOTLIN = {
-  looseBooleans: false,
-  unbounded: false,
-  kotlin: false,
-  references: false,
-  go: false,
-  remainders: false,
-  slipsOnly: false,
-} as const;
+} from '../decided/test-support/flow-nodes.mts';
+import type { FlowNode } from '../decided/typed/decided-types.mts';
+import { decidedIn } from './test-support/decided-in.mts';
 
 const x = local('x');
 const above = (limit: string) => binary('>', x, num(limit));
@@ -36,8 +26,8 @@ const silent = (test: FlowNode): FlowNode => ({
 });
 
 function decided(tree: FlowNode): string[] {
-  return decidedConditions(tree, KOTLIN).map(
-    ({ node: found, verdict, reason }) => `${String(found.text)} ${verdict}: ${reason}`,
+  return decidedIn(tree).map(
+    ({ condition, verdict, reason }) => `${condition} ${verdict}: ${reason}`,
   );
 }
 
@@ -105,18 +95,14 @@ describe('the body of a unit', () => {
     const lambda = node('lambda', {}, block(check(above('1'), 3), check(above('1'), 4)));
     const test = call(free('f'), lambda);
 
-    expect(
-      decidedConditions(functionOf(check(test, 2)), KOTLIN).map(({ verdict }) => verdict),
-    ).toEqual(['false']);
+    expect(decidedIn(functionOf(check(test, 2))).map(({ verdict }) => verdict)).toEqual(['false']);
   });
 
   it('checks a lambda inside a statement once', () => {
     const lambda = node('lambda', {}, block(check(above('1'), 3), check(above('1'), 4)));
     const statement = node('evaluate', {}, call(free('f'), lambda));
 
-    expect(decidedConditions(functionOf(statement), KOTLIN).map(({ verdict }) => verdict)).toEqual([
-      'false',
-    ]);
+    expect(decidedIn(functionOf(statement)).map(({ verdict }) => verdict)).toEqual(['false']);
   });
 });
 

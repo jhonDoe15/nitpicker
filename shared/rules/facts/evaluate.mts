@@ -32,7 +32,7 @@ import { siblingCopyEditFindings } from '../reuse/sibling-copy-edits.mts';
 import { nearDuplicateFindings } from '../near-duplicates/near-duplicates.mts';
 import type { SearchedSets } from '../../near-duplicates/engine-search.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
-import { decidedConditionFindings } from '../decided/decided-conditions.mts';
+import { decidedConditionFindings } from '../conditions/decided-conditions.mts';
 import { resultSlipFindings } from '../slips/slip-findings.mts';
 import { integerSlipFindings } from '../decided/slips/integer-slips.mts';
 import { duplicateBranchFindings } from '../branches/duplicate-branches.mts';
@@ -120,7 +120,7 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
       exactCopies: options.exactCopies === 'reported' ? 'reported' : 'left-to-duplicate-clone',
       searched: isSearched(options.nearDuplicates) ? options.nearDuplicates : undefined,
     }),
-  'decided-condition': (input) => solverFindings(decidedConditionFindings, input),
+  'decided-condition': ({ facts, context }) => decidedConditionFindings(namedUnits(facts), context),
   'duplicate-branch': ({ facts, context }) => duplicateBranchFindings(unitsOf(facts), context),
   'result-slip': ({ facts, context }) => resultSlipFindings(namedUnits(facts), context),
   'integer-slip': (input) => solverFindings(integerSlipFindings, input),

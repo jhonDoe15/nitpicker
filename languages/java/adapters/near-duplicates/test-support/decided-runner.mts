@@ -1,4 +1,4 @@
-import { decidedConditionFindings } from '../../../../../shared/rules/decided/decided-conditions.mts';
+import { decidedConditionFindings } from '../../../../../shared/rules/conditions/decided-conditions.mts';
 import { present } from '../tree/nodes.mts';
 import { javaParser, kotlinParser } from './parse-jvm.mts';
 

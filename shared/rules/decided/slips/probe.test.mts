@@ -24,12 +24,8 @@ function scanOf(unitName = 'f()'): Scan {
     scope: flow.scope,
     flow,
     unitName,
-    found: [],
     slips: [],
     probed: memo(),
-    checked: new Set(),
-    coerced: new Set(),
-    slipsOnly: true,
     solver: solverBudget(),
     parameters: new Set(['a', 'b']),
   };

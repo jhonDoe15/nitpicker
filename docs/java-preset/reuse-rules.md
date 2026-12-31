@@ -79,7 +79,7 @@ object`. Instance methods are left to the duplicates check, as class methods are
   it (and sizes, which are bounded) rule a case out. Use `Integer.compare`, `Math.floorMod`, or mask
   with `& Integer.MAX_VALUE`. The remainder slip `x % 2 == 1` is left to SpotBugs
   `IM_BAD_CHECK_FOR_ODD` on Java.
-- **`decided-condition`.** The same trees feed `shared/rules/decided/`, which walks each method body
+- **`decided-condition`.** The same trees feed the engine's `condition-rules` command, which walks each method body
   with what the guards before a condition tell (enclosing `if`s and their `else`, guard clauses that
   return, throw, break or continue, earlier `when` arms, the arms of a `switch` or `when (subject)` (the label in its arm, the earlier
   labels excluded in `default`, nothing for fall-through or pattern arms) and a `case` label the

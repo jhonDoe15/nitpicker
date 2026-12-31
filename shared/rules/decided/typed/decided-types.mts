@@ -68,23 +68,12 @@ export type Site = {
 
 export type Slip = { readonly node: FlowNode; readonly subject: string; readonly fix: string };
 
-export type Found = {
-  readonly node: FlowNode;
-  readonly verdict: Verdict;
-  readonly part: string;
-  readonly reason: string;
-};
-
 export type Scan = {
   readonly scope: FlowScope;
   readonly flow: Flow;
   readonly unitName: string;
-  readonly found: Found[];
   readonly slips: Slip[];
   readonly probed: Memo<FlowNode, true>;
-  readonly checked: Set<FlowNode>;
-  readonly coerced: Set<FlowNode>;
-  readonly slipsOnly: boolean;
   readonly solver: SolverBudget;
   readonly parameters: ReadonlySet<string>;
 };
@@ -113,7 +102,7 @@ export type ModelScope = {
   readonly resolver: Resolver | undefined;
 };
 
-export type DecidedOptions = {
+export type SlipOptions = {
   readonly looseBooleans: boolean;
   readonly unbounded: boolean;
   readonly kotlin: boolean;
@@ -122,7 +111,6 @@ export type DecidedOptions = {
   readonly go: boolean;
   readonly remainders: boolean;
   readonly unitName?: string;
-  readonly slipsOnly: boolean;
   readonly solver?: SolverBudget;
 };
 

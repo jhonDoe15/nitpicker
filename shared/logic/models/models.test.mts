@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { decideSync } from '../sync/decide-sync.mts';
 import { binary, integer, name, number } from '../test-support/build.mts';
 import { variable } from '../test-support/typed.mts';
-import { modelReason } from './models.mts';
 import type { ModelName, Term } from '../typed/term-types.mts';
 
 const modelled = (value: string, model: ModelName): Term => ({ ...name(value), model });
@@ -27,14 +26,5 @@ describe('deciding with value models', () => {
 
     expect(decideSync([], atLeast(size, 0))).toBe('true');
     expect(decideSync([], atLeast(integer(size), 1))).toBe('open');
-  });
-
-  it('names the reason of the first bounded model', () => {
-    const terms = [atLeast(modelled('s', 'stable'), 0), atLeast(modelled('i', 'index'), 0)];
-
-    expect([modelReason(terms), modelReason([])]).toEqual([
-      'an index search returns -1 or a position',
-      undefined,
-    ]);
   });
 });

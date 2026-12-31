@@ -18,6 +18,8 @@ rules of a module to the engine and leaves PMD the rules it implements in Java (
   for engine code").
 - `src/project/`: what a runner needs in every language: nitpicker's globs, exceptions, identities and the report rows.
   `src/typescript/runner/` adds the policy, layout and files of a TypeScript project.
+- `src/conditions/`: the conditions that the code before them decides, for every language but TypeScript
+  (`condition-rules`)
 - `src/near/`: the near-duplicate search, and the units every language hands it (`src/near/units/`, see
   "Near-duplicate units").
 - `src/java/`: Java checks on the syntax tree (a set of Checkstyle checks, facts, metrics).
@@ -591,6 +593,7 @@ engine is found.
 | forbiddenapis                                                                | the whole check of the signature file (`forbidden-apis.txt`), read from the class files                                                                                             | the engine is off, has no binary or no JDK it can read, hands the module back (exit status 3: a glob class pattern, `@includeBundled`, or a signature class or member it cannot find) or fails; the reason is written to `forbidden-apis-engine-log.txt`                    | none left                                                                           |
 | jdeps (class dependency graph)                                               | `java-class-edges`: the edges of `jdeps -verbose:class -filter:none`, read from the class files                                                                                     | the engine is off, has no binary, hands a class file or a missing folder back (exit status 3) or fails; the reason goes to stderr                                                                                                                                           | none left                                                                           |
 | nitpicker's source rules for Java and Kotlin                                 | `java-review`: the ten rules listed in `ENGINE_REVIEW_RULES` (`languages/java/adapters/review-rules/engine-rows/review-rows.mts`)                                                   | never: no other tool has them; with the engine off they leave a notice                                                                                                                                                                                                      |
+| `decided-condition` for Java, Kotlin, Python, Go and Rust                    | `condition-rules`: what the code before a condition already decides                                                                                                                 | never: no other tool has it; with the engine off it leaves a notice                                                                                                                                                                                                         |
 | annotation facts of class path jars (test-only classes, unbound Spring keys) | `java-jar-annotations`: meta-annotations and the Spring property keys, read from the class files                                                                                    | the engine is off, has no binary, leaves a jar out (it cannot read the archive or a class) or fails                                                                                                                                                                         | none left                                                                           |
 | the formatter, detekt, Kotlin PSI                                            | nothing                                                                                                                                                                             | always                                                                                                                                                                                                                                                                      | not moved                                                                           |
 
@@ -1362,6 +1365,9 @@ name;` (or one with `#[path]`) declares in a listed file, also inside an inline 
   `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
   children; a block's last expression is a `return` in a function body.
   A node's `item` is the declared item its names stand for, and `converts` holds the types of a conversion.
+- `condition-rules --in <jsonl> --out <jsonl>`: finds the conditions that the code before them decides, in the units
+  `nearDuplicateUnits` lists for Java, Kotlin, Python, Go and Rust. Each unit is a line with its fields and a line with
+  its tree; each output line is a finding, or the reason why the rule crashed on a unit.
 - `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` questions (`conditions`, `query`, `options`
   per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
   settle it. With `"explain": true` the result is a counterexample, the values of the named unknowns that break
@@ -1615,7 +1621,7 @@ Known differences:
 `decided-condition` asks whether the conditions before a test already decide it, and `shorter-condition`,
 `integer-slip` and the near-duplicate proofs ask questions of the same kind. The engine answers them with its own
 solver, so no foreign solver has to be built for, or shipped with, the engine targets. The checks written in
-TypeScript ask through `logic-decide`.
+TypeScript ask through `logic-decide`; `condition-rules` asks it directly.
 
 `solver::facts::solve_facts(conditions, query)` is `solveFacts`: the truth table of
 `shared/logic/propositional.mts` first (`table.rs`), then `solver::decide` when values matter. `decide` gives

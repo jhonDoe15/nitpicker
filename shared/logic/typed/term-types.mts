@@ -23,7 +23,6 @@ export type Model = {
   readonly integer?: true;
   readonly bounded?: true;
   readonly stable: boolean;
-  readonly reason: string;
 };
 
 export type WidthTag = { readonly bits: number; readonly signed: boolean };

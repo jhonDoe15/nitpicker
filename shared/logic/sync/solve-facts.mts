@@ -1,15 +1,13 @@
 import { hasExactArithmetic, hasVectorOperations } from '../bitvectors/values.mts';
-import { hasModels, modelReason } from '../models/models.mts';
+import { hasModels } from '../models/models.mts';
 import { decideByTruthTable, needsValues } from '../propositional.mts';
 import { decideSync } from './decide-sync.mts';
 import type { SolverBudget } from '../typed/solver-types.mts';
 import type { Term } from '../typed/term-types.mts';
 
 type NamedFact = { readonly names: Iterable<string> };
-type TermFact = { readonly term: Term };
 
 const MAX_FACTS = 24;
-const REASON_TRIES = 6;
 
 function sharesName(known: NamedFact, reached: ReadonlySet<string>): boolean {
   return [...known.names].some((name) => reached.has(name));
@@ -59,22 +57,4 @@ export function solveFacts(
   return linked || hasModels(terms) || hasVectorOperations(terms) || hasExactArithmetic(terms)
     ? decideSync(conditions, query, { budget })
     : 'open';
-}
-
-export function decidingFactWithin<Fact extends TermFact>(
-  budget: SolverBudget | undefined,
-  {
-    facts,
-    query,
-    verdict,
-  }: { readonly facts: readonly Fact[]; readonly query: Term; readonly verdict: string },
-): Fact | { readonly reason: string } | undefined {
-  const modelled = modelReason([query]);
-  if (modelled !== undefined && solveFacts([], query, budget) === verdict) {
-    return { reason: modelled };
-  }
-  return facts
-    .toReversed()
-    .slice(0, REASON_TRIES)
-    .find((known) => solveFacts([known.term], query, budget) === verdict);
 }

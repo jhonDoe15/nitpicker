@@ -2,16 +2,15 @@ import { RULE_IDS } from '../../../policy.mts';
 import { perFunction } from '../../crashes/rule-crashes.mts';
 import { settledAhead } from '../../../logic/sync/decide-sync.mts';
 import { slipReports } from '../../slips/slip-reports.mts';
-import { decidedConditions } from '../decided.mts';
-import { modelledUnit, sharedTables } from '../decided-conditions.mts';
+import { slipsIn } from '../unit-slips.mts';
+import { modelledUnit, sharedTables } from '../modelled-unit.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type { DecidedUnit, RuleContext, SharedTables } from '../typed/decided-types.mts';
 
 const SLIP_FILE = /\.(?:java|kt|go)$/u;
 
 function unitFindings(unit: DecidedUnit, analyzerName: string, shared: SharedTables): Finding[] {
-  const slips = decidedConditions(modelledUnit(unit, shared), {
-    slipsOnly: true,
+  const slips = slipsIn(modelledUnit(unit, shared), {
     looseBooleans: false,
     unbounded: false,
     references: false,

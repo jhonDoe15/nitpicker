@@ -6,25 +6,21 @@ const MODELS: Readonly<Record<ModelName, Model>> = Object.freeze({
     integer: true,
     bounded: true,
     stable: true,
-    reason: 'a size or length is a whole number, never negative',
   },
   index: {
     integer: true,
     bounded: true,
     stable: true,
-    reason: 'an index search returns -1 or a position',
   },
   absolute: {
     bounded: true,
     stable: true,
-    reason: 'an absolute value is never negative',
   },
   random: {
     bounded: true,
     stable: false,
-    reason: 'a random number is at least 0 and below 1',
   },
-  stable: { stable: true, reason: 'the same call returns the same value' },
+  stable: { stable: true },
 });
 
 export function modelOf(node: Term): Model | undefined {
@@ -42,10 +38,6 @@ function modelsIn(terms: readonly Term[]): Model[] {
       return [...children.flat(), ...(own?.bounded === true ? [own] : [])];
     }),
   );
-}
-
-export function modelReason(terms: readonly Term[]): string | undefined {
-  return modelsIn(terms)[0]?.reason;
 }
 
 export function hasModels(terms: readonly Term[]): boolean {

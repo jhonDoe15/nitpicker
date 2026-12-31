@@ -3,7 +3,6 @@ import { relevantFacts } from '../../logic/sync/solve-facts.mts';
 import { solverBudget } from '../../logic/sync/budget.mts';
 import { key } from '../../logic/terms.mts';
 import { nodesOf, present } from '../../near-duplicates/tree/nodes.mts';
-import { coercionSites } from './coercions.mts';
 import { afterEffects } from './effect-merge.mts';
 import { conditionTerm, effectsOf, fact, mutableNames, namesOf } from './facts.mts';
 import { conditionChecks } from './flow.mts';
@@ -21,24 +20,16 @@ import { numberOr } from '../../values/readers.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
 import type {
   Check,
-  DecidedOptions,
+  SlipOptions,
   Fact,
   Flow,
   FlowNode,
   FlowScope,
-  Found,
   Scan,
   Site,
   Slip,
 } from './typed/decided-types.mts';
-import { decide, reasonFor, VALUE_PART } from './verdicts/decide.mts';
 
-type Reported = Found | Slip;
-type CheckOptions = {
-  readonly facts: readonly Fact[];
-  readonly part?: string;
-  readonly query?: Term | undefined;
-};
 const NO_TERM: Term = { kind: 'none', value: undefined, children: [], range: undefined };
 
 function armFacts(scan: Scan, earlier: readonly FlowNode[] = []): Fact[] {
@@ -57,35 +48,7 @@ function armFacts(scan: Scan, earlier: readonly FlowNode[] = []): Fact[] {
 }
 
 function collectSlips(scan: Scan, root: FlowNode, facts: readonly Fact[]): void {
-  if (scan.slipsOnly) {
-    appendAll(scan.slips, probeSlips(scan, root, relevantFacts(facts, namesOf(root))));
-  }
-}
-
-function conditionQuery(scan: Scan, node: FlowNode): Term | undefined {
-  return node.viaHelper ? undefined : conditionTerm(node, scan.scope);
-}
-
-function check(
-  scan: Scan,
-  node: FlowNode,
-  { facts, part = 'condition', query = conditionQuery(scan, node) }: CheckOptions,
-): boolean {
-  if (part !== VALUE_PART) {
-    collectSlips(scan, node, facts);
-  }
-  const decision = scan.slipsOnly ? undefined : decide(scan, node, { facts, part, query });
-  if (decision === undefined) {
-    return false;
-  }
-  const { verdict, basis } = decision;
-  scan.found.push({
-    node,
-    verdict,
-    part,
-    reason: reasonFor(basis, decision.query, { verdict, solver: scan.solver }),
-  });
-  return true;
+  appendAll(scan.slips, probeSlips(scan, root, relevantFacts(facts, namesOf(root))));
 }
 
 function operandFact(scan: Scan, chain: FlowNode, operand: FlowNode): Fact[] {
@@ -95,7 +58,8 @@ function operandFact(scan: Scan, chain: FlowNode, operand: FlowNode): Fact[] {
 }
 
 function checkChain(scan: Scan, node: FlowNode, facts: readonly Fact[]): void {
-  if (check(scan, node, { facts: factsAtEnd(node, facts, scan.flow) }) || !isChain(node)) {
+  collectSlips(scan, node, factsAtEnd(node, facts, scan.flow));
+  if (!isChain(node)) {
     return;
   }
   let left = facts;
@@ -103,24 +67,11 @@ function checkChain(scan: Scan, node: FlowNode, facts: readonly Fact[]): void {
   for (const operand of chainOperands(node)) {
     const operandKey = key(conditionTerm(operand, scan.scope) ?? NO_TERM);
     if (!repeated.has(operandKey)) {
-      check(scan, operand, { facts: factsAtEnd(operand, left, scan.flow), part: 'operand' });
+      collectSlips(scan, operand, factsAtEnd(operand, left, scan.flow));
     }
     repeated.add(operandKey);
     const effects = effectsOf([operand], scan.flow);
     left = afterEffects([...left, ...operandFact(scan, node, operand)], effects, scan.flow.mutable);
-  }
-}
-
-function checkCoercions(scan: Scan, root: FlowNode | undefined, facts: readonly Fact[]): void {
-  if (scan.slipsOnly || root === undefined) {
-    return;
-  }
-  for (const site of coercionSites(root, scan.flow)) {
-    check(scan, site.node, {
-      facts: [...facts, ...site.facts],
-      part: VALUE_PART,
-      query: site.query,
-    });
   }
 }
 
@@ -136,7 +87,7 @@ function unitChecks(tree: FlowNode, flow: Flow): Check[] {
   return checks;
 }
 
-function scopeOf(source: FlowNode, options: DecidedOptions): FlowScope {
+function scopeOf(source: FlowNode, options: SlipOptions): FlowScope {
   const types = declaredTypes(source);
   return {
     integers: integerNames(source),
@@ -172,19 +123,13 @@ function checkFound(scan: Scan, found: Check): void {
     const known = [...found.facts, ...armFacts(scan, site.earlier), ...site.extra];
     checkChain(scan, site.node, known);
   }
-  checkCoercions(scan, found.condition ?? found.expression, found.facts);
 }
 
-function byStart(left: Reported, right: Reported): number {
+function byStart(left: Slip, right: Slip): number {
   return numberOr(left.node.start, Number.NaN) - numberOr(right.node.start, Number.NaN);
 }
 
-export function decidedConditions(
-  source: FlowNode,
-  options: DecidedOptions & { readonly slipsOnly: true },
-): Slip[];
-export function decidedConditions(source: FlowNode, options: DecidedOptions): Found[];
-export function decidedConditions(source: FlowNode, options: DecidedOptions): Reported[] {
+export function slipsIn(source: FlowNode, options: SlipOptions): Slip[] {
   const scope = scopeOf(source, options);
   const tree = withValueEquality(source, scope);
   const flow = flowOf(tree, scope);
@@ -192,18 +137,13 @@ export function decidedConditions(source: FlowNode, options: DecidedOptions): Re
     scope,
     flow,
     unitName: options.unitName ?? '',
-    found: [],
     slips: [],
     probed: memo(),
-    checked: new Set(),
-    coerced: new Set(),
-    slipsOnly: options.slipsOnly,
     solver: options.solver ?? solverBudget(),
     parameters: parametersOf(tree),
   };
   for (const found of unitChecks(tree, flow)) {
     checkFound(scan, found);
   }
-  const reported: Reported[] = scan.slipsOnly ? scan.slips : scan.found;
-  return reported.toSorted(byStart);
+  return scan.slips.toSorted(byStart);
 }

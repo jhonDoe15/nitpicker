@@ -29,6 +29,10 @@ const MAVEN_ENGINE_NOTICES = [
     'The structure metrics (method size, nesting, complexity and the CRAP check)',
     'StructureMetrics',
   ),
+  engineOffNotice(
+    'Conditions that the code before them decides (decided-condition)',
+    'another solver',
+  ),
   ...DESIGN_ENGINE_NOTICES,
 ];
 

@@ -11,7 +11,7 @@ import { engineAnswers } from './engine-answers.mts';
 const MISSING = '/nonexistent/nitpicker-engine';
 const REQUIRED = { NITPICKER_SOLVER_ENGINE: 'required' };
 const UNCHECKED =
-  'The parts of decided-condition, shorter-condition, integer-slip and near-duplicate that need a solver did not run';
+  'The parts of shorter-condition, integer-slip and near-duplicate that need a solver did not run';
 
 function questionsOf(label: string): DecisionQuestion[] {
   return countQuestions(label).map(([conditions, query]) => ({
