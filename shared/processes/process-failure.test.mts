@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeProcessEnd, failureDetail } from './process-failure.mts';
+import { describeProcessEnd, failureDetail, wasInterrupted } from './process-failure.mts';
 
 const WARNING =
   '(node:7806) ESLintIgnoreWarning: The ".eslintignore" file is no longer supported.\n' +
@@ -92,5 +92,18 @@ describe('failureDetail', () => {
 
   it('reads a missing standard error as empty', () => {
     expect(failureDetail({ stdout: 'out\n' })).toBe('out');
+  });
+});
+
+describe('wasInterrupted', () => {
+  it.each([
+    { status: null, signal: 'SIGINT', expected: true },
+    { status: null, signal: 'SIGTERM', expected: true },
+    { status: 130, signal: null, expected: true },
+    { status: 143, signal: undefined, expected: true },
+    { status: null, signal: 'SIGKILL', expected: false },
+    { status: 1, signal: null, expected: false },
+  ] as const)('answers $expected for status $status and signal $signal', (end) => {
+    expect(wasInterrupted({ status: end.status, signal: end.signal })).toBe(end.expected);
   });
 });

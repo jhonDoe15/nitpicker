@@ -1,8 +1,11 @@
 use super::modifiers::Split;
-use crate::java::formatter::doc::{Blank, Fill, ZERO};
+use crate::java::formatter::doc::{AsLast, Blank, Fill, Manner, Opening, Tag, ZERO};
 use crate::java::formatter::syntax::{Node, NodeKind, Variable};
 use crate::java::formatter::visit::Visitor;
 use crate::java::formatter::visit::express::arrays::{Dimensions, extracted};
+
+/// The last column at which the break behind the annotations of a record component stays on the line.
+const COMPONENT_LIMIT: usize = 60;
 
 #[derive(Default)]
 pub struct Declared<'n, 't> {
@@ -19,19 +22,27 @@ pub struct Declared<'n, 't> {
     pub equals: &'static str,
     pub value: Option<&'n Node<'t>>,
     pub trailing: Option<&'static str>,
+    /// The break behind the annotations, when its place in the text matters to the caller.
+    pub annotation_break: Option<Tag>,
 }
 
 impl<'t> Visitor<'_, 't> {
     pub fn declare(&mut self, declared: Declared<'_, 't>) {
         let type_break = self.builder.tag();
-        let annotation_break = self.builder.tag();
+        let annotation_break = declared.annotation_break.unwrap_or_else(|| self.builder.tag());
         if declared.is_field {
             self.builder.blank(Blank::If(vec![annotation_break]));
         }
         let has_own_dimensions = declared.dimensions.is_some();
         let mut dimensions = declared.dimensions.unwrap_or_default();
         let is_indented = declared.is_parameter && declared.split.has_annotation();
-        self.builder.open(if is_indented { self.plus(4) } else { ZERO });
+        self.builder.open(Opening {
+            limit: (is_indented && declared.split.is_component).then_some(COMPONENT_LIMIT),
+            ..Opening::from(match is_indented && !declared.split.is_component {
+                true => self.plus(4),
+                false => ZERO,
+            })
+        });
         let on_type = self.split_modifiers(declared.split, declared.is_vertical, Some(annotation_break));
         let is_var = self.builder.peek() == "var" && (declared.name != "var" || self.builder.peek_at(1) == "var");
         let has_type = declared.of_type.is_some() || is_var;
@@ -62,17 +73,7 @@ impl<'t> Visitor<'_, 't> {
         self.builder.close();
         self.builder.close();
         if let Some(value) = declared.value {
-            self.builder.space();
-            self.token(declared.equals);
-            if matches!(value.kind, NodeKind::NewArray { of_type: None, .. }) {
-                self.builder.open(self.plus(-4));
-                self.builder.space();
-            } else {
-                self.builder.open(self.plus_if(type_break));
-                self.builder.fill(" ");
-            }
-            self.scan(value);
-            self.builder.close();
+            self.initial(declared.equals, value, type_break);
         }
         if let Some(trailing) = declared.trailing {
             self.builder.guess(trailing);
@@ -84,7 +85,25 @@ impl<'t> Visitor<'_, 't> {
         }
     }
 
-    fn variable_name(&mut self, name: &str) {
+    fn initial(&mut self, equals: &str, value: &Node<'t>, type_break: Tag) {
+        self.builder.space();
+        self.token(equals);
+        if matches!(value.kind, NodeKind::NewArray { of_type: None, .. }) {
+            self.builder.open(self.plus(-4));
+            self.builder.space();
+        } else {
+            let indent = self.plus_if(type_break);
+            self.builder.open(match self.builder.peek() {
+                "switch" => Opening::from(indent),
+                _ => Opening::new(indent, Manner::InlinePrefix { keeps_indent: true }, AsLast::Never),
+            });
+            self.builder.fill(" ");
+        }
+        self.scan(value);
+        self.builder.close();
+    }
+
+    pub fn variable_name(&mut self, name: &str) {
         self.token(if name.is_empty() { "_" } else { name });
     }
 
@@ -132,11 +151,11 @@ impl<'t> Visitor<'_, 't> {
         let NodeKind::Variable(variable) = &node.kind else {
             return;
         };
-        let (of_type, dimensions) = variable
-            .of_type
-            .as_deref()
-            .map(|of_type| extracted(of_type, true))
-            .unzip();
+        let of_type = variable.of_type.as_deref();
+        let (of_type, dimensions) = match self.is_palantir {
+            true => (of_type, None),
+            false => of_type.map(|of_type| extracted(of_type, true)).unzip(),
+        };
         let split = self.split(&variable.modifiers.annotations);
         let name = variable.name;
         let declared = Declared {
@@ -151,6 +170,25 @@ impl<'t> Visitor<'_, 't> {
             ..Declared::default()
         };
         self.declare(declared);
+    }
+
+    /// A component of a record, for palantir-java-format.
+    pub fn component(&mut self, node: &Node<'t>, annotation_break: Tag, trailing: Option<&'static str>) {
+        let NodeKind::Variable(variable) = &node.kind else {
+            return;
+        };
+        let mut split = self.split(&variable.modifiers.annotations);
+        split.is_component = true;
+        self.declare(Declared {
+            is_parameter: true,
+            split,
+            of_type: variable.of_type.as_deref(),
+            name: variable.name,
+            equals: "=",
+            trailing,
+            annotation_break: Some(annotation_break),
+            ..Declared::default()
+        });
     }
 
     pub fn resource(&mut self, node: &Node<'t>) {
@@ -172,6 +210,18 @@ impl<'t> Visitor<'_, 't> {
 
     pub fn binding(&mut self, variable: &Variable<'t>) {
         let split = self.split(&variable.modifiers.annotations);
+        if self.is_palantir {
+            self.builder.open(self.plus(4));
+            self.split_modifiers(split, false, None);
+            match variable.of_type.as_deref() {
+                Some(of_type) => self.scan(of_type),
+                None => self.token("var"),
+            }
+            self.builder.unified(" ");
+            self.variable_name(variable.name);
+            self.builder.close();
+            return;
+        }
         let (of_type, name) = (variable.of_type.as_deref(), variable.name);
         self.declare(Declared {
             is_parameter: true,
@@ -180,46 +230,6 @@ impl<'t> Visitor<'_, 't> {
             name,
             ..Declared::default()
         });
-    }
-
-    pub fn catch_parameter(&mut self, node: &Node<'t>) {
-        let NodeKind::Variable(variable) = &node.kind else {
-            return;
-        };
-        let Some(Node {
-            kind: NodeKind::Union(types),
-            ..
-        }) = variable.of_type.as_deref()
-        else {
-            self.builder.fill("");
-            self.builder.open(ZERO);
-            self.scan(node);
-            self.builder.close();
-            return;
-        };
-        self.builder.open(ZERO);
-        self.builder.open(ZERO);
-        let on_type = self.modifiers(&variable.modifiers, false, None);
-        self.annotations(on_type, true);
-        for (at, alternative) in types.iter().enumerate() {
-            if at > 0 {
-                self.builder.unified(" ");
-                self.token("|");
-                self.builder.space();
-            }
-            if at + 1 < types.len() {
-                self.scan(alternative);
-                continue;
-            }
-            let (of_type, name) = (Some(alternative), variable.name);
-            self.declare(Declared {
-                of_type,
-                name,
-                ..Declared::default()
-            });
-        }
-        self.builder.close();
-        self.builder.close();
     }
 
     fn many(&mut self, variables: &[&Variable<'t>], is_vertical: bool) {

@@ -158,7 +158,7 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   keep the file records in the daemon's memory and never read them again. Compilation and the
   JaCoCo report keep their state and stay cacheable.
 - **Short Maven runs.** The runs that read the effective POM and resolve the tools' jars, and the build
-  of a `--quick` run, start with `-XX:TieredStopAtLevel=1` (the JVM's fast compiler alone) and the code
+  of a `--quick` run and of Error Prone's fixes in a `--fix` run, start with `-XX:TieredStopAtLevel=1` (the JVM's fast compiler alone) and the code
   cache it would otherwise shrink to 48 MB, ahead of your `MAVEN_OPTS`. An option you set there wins:
   `-XX:TieredStopAtLevel=4` restores all tiers for a long build. Maven reads `.mvn/jvm.config` before
   `MAVEN_OPTS`, so the same option in that file does not. The build of a full run keeps the JVM's
@@ -174,10 +174,11 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
     file outside every module that builds classes is fine;
   - a module that builds classes holds another module in its folder.
 
-  When a parallel build fails, it runs again one module at a time, and only that build is reported.
+  When a parallel build fails, it runs again one module at a time, and only that build is reported. A build
+  that ran out of time or was interrupted (Ctrl-C) does not run again.
   Code that does not compile is therefore built twice: 17 s instead of 14 s on a project of seven
   modules (one run each). A full run always builds one module at a time, because tests may share ports
-  and files.
+  and files. A `--fix` run compiles the modules for Error Prone's fixes by the same rules.
 
 - **Maven tools side by side.** The per-module tools (PMD, SpotBugs, Error Prone, the format
   check, Checkstyle, structure metrics, jdeps) run side by side in every Maven run, through the
@@ -205,6 +206,8 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   CPUs, `--max-workers` drops to the slot count (or to the build's own lower
   `org.gradle.workers.max`). When the daemon or a JVM runs out of memory, the tool error names
   the machine's memory and the number of tool JVMs.
+  When Gradle loses its daemon or a tool JVM is killed (exit 137), nitpicker runs that build once
+  more with one worker and without engine sessions, which is slower, and the report says so.
 - **SpotBugs off by default.** When nitpicker's engine covers a module, no SpotBugs JVM starts: the
   engine's rebuilt patterns are the SpotBugs findings, and the patterns of the detectors not rebuilt
   yet are not reported (#4499). Set `NITPICKER_SPOTBUGS_JVM=1` to keep SpotBugs running beside the

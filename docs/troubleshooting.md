@@ -928,6 +928,9 @@ and keep the cache between CI runs. A project that pins the formatter with a `to
 
 ### The Gradle build fails
 
+A build that loses its daemon, or a tool JVM to exit 137, runs once more with one worker and no
+engine sessions. An error that says it was the second run means the machine needs more memory.
+
 **Symptom.** A `gradle-failure` tool error of the `java` (or `kotlin`) analyzer on `base` or `head`
 that says the preset failed "on the base" or "on your change", followed by the cause Gradle gave (at
 most 12 lines) and `Full Gradle log: reports/quality/diff/logs/<preset>-<base|head>-gradle.log` with
@@ -966,7 +969,7 @@ SIGKILL`, with the same remedy.
 `The kotlin preset needs a Gradle build, and this project builds with Maven`. Compile errors on `head`
 are `build/compile-error` findings instead, as for Gradle.
 
-**Cause.** The same as for Gradle: the Maven build failed on that snapshot, one module at a time. A
+**Cause.** The same as for Gradle: the Maven build failed on that snapshot. A
 surefire or Failsafe configuration with `<testFailureIgnore>false</testFailureIgnore>`, or a
 `jacoco:check` with `<haltOnFailure>true</haltOnFailure>`, makes a violated rule stop the build. A
 multi-module build that depends on a `test-jar` of another module cannot resolve it in the `test` phase.

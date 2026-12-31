@@ -1,3 +1,4 @@
+use super::place::Lines;
 use super::{DELIMITER, Replacement, is_string};
 use crate::java::formatter::input::{Input, newlines};
 use crate::java::formatter::syntax::{Node, NodeKind};
@@ -10,6 +11,7 @@ pub struct Long<'n, 't> {
     pub nodes: &'n [(&'n Node<'t>, usize)],
     pub separator: &'n str,
     pub width: usize,
+    pub is_palantir: bool,
 }
 
 /// The column as javac counts it, from 0, where a tab reaches to the next multiple of 8.
@@ -32,7 +34,7 @@ fn line_end(text: &str, position: usize) -> usize {
 }
 
 /// The operands of a chain of `+`, from left to right.
-fn operands<'n, 't>(chain: &'n Node<'t>) -> Vec<&'n Node<'t>> {
+pub fn operands<'n, 't>(chain: &'n Node<'t>) -> Vec<&'n Node<'t>> {
     let mut found = Vec::new();
     let mut left = vec![chain];
     while let Some(node) = left.pop() {
@@ -99,26 +101,38 @@ fn words(literals: &[&str]) -> VecDeque<String> {
     found
 }
 
+/// The columns that the lines of a chain have.
+struct Room {
+    width: i64,
+    /// What the signs of the code behind the last line take.
+    trailing: i64,
+    /// What the lines after the first have more. Nothing when no line starts the chain.
+    more: Option<i64>,
+    /// Whether a line may be full.
+    is_strict: bool,
+}
+
 /// The words in lines. The trailing signs of the code go behind the last one, and lines after the first of a chain
-/// start four columns further in with `+ `.
-fn filled(mut words: VecDeque<String>, mut width: i64, trailing: i64, mut is_first: bool) -> Vec<String> {
+/// start with `+ `.
+fn filled(mut words: VecDeque<String>, mut room: Room) -> Vec<String> {
     let length = |text: &str| i64::try_from(newlines::width(text)).unwrap_or(i64::MAX / 2);
     let mut lines = Vec::new();
     while !words.is_empty() {
-        if words.iter().map(|word| length(word)).sum::<i64>() <= width {
-            width -= trailing;
+        if words.iter().map(|word| length(word)).sum::<i64>() <= room.width {
+            room.width -= room.trailing;
         }
         let mut line = String::new();
-        while let Some(word) = words.pop_front_if(|word| length(&line) <= 4 || length(&line) + length(word) <= width) {
+        let fits = |line: &str, word: &str| {
+            length(line) <= 4 || length(line) + length(word) + i64::from(room.is_strict) <= room.width
+        };
+        while let Some(word) = words.pop_front_if(|word| fits(&line, word)) {
             line.push_str(&word);
             if word.ends_with("\\n") || word.ends_with("\\r") {
                 break;
             }
         }
         lines.push(line);
-        if std::mem::replace(&mut is_first, false) {
-            width -= 6;
-        }
+        room.width += room.more.take().unwrap_or(0);
     }
     lines
 }
@@ -143,6 +157,13 @@ impl<'n, 't> Long<'n, 't> {
         match &self.nodes[parent].0.kind {
             NodeKind::Select(on, _) | NodeKind::Call { on: Some(on), .. } => std::ptr::eq(&**on, node),
             _ => false,
+        }
+    }
+
+    fn lines(&self) -> Lines<'n, 't> {
+        Lines {
+            input: self.input,
+            nodes: self.nodes,
         }
     }
 
@@ -200,12 +221,22 @@ impl<'n, 't> Long<'n, 't> {
         let first_column = column(text, start);
         let trailing = i64::try_from(newlines::width(&text[end..line_end(text, end)])).ok()?;
         let width = i64::try_from(self.width).ok()? - i64::try_from(first_column).ok()? - 2;
-        let lines = filled(words(&literals), width, trailing, is_first);
+        let line_column = match self.is_palantir {
+            true => column(text, self.lines().first_on_line(self.sum(at))),
+            false => first_column,
+        };
+        let room = Room {
+            width,
+            trailing,
+            more: is_first.then_some(i64::try_from(first_column - line_column.min(first_column)).ok()? - 6),
+            is_strict: self.is_palantir,
+        };
+        let lines = filled(words(&literals), room);
         if lines.iter().any(|line| is_cut_in_escape(line)) {
             return None;
         }
         let indent = if is_first {
-            first_column + 4
+            line_column + 4
         } else {
             first_column.checked_sub(2)?
         };

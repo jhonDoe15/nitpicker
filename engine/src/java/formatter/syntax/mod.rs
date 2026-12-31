@@ -91,6 +91,7 @@ pub struct Method<'t> {
 
 #[derive(Clone, Debug)]
 pub struct Case<'t> {
+    pub start: usize,
     /// Nothing for `default`.
     pub labels: Vec<Node<'t>>,
     pub guard: Option<Child<'t>>,

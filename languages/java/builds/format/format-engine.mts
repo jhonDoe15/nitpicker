@@ -61,13 +61,12 @@ function jdkFeature(java: string): number | undefined {
 }
 
 function leftToFormatter(
-  { files }: JavaFormatPlan,
+  { files, style }: JavaFormatPlan,
   reason: string,
   log: EngineLog | undefined,
 ): JavaFormatAnswer {
-  log?.write(
-    `nitpicker: the engine did not check the Java format, google-java-format does: ${reason}\n`,
-  );
+  const formatter = textOf(fieldOf(JAVA_FORMATTERS[style], 'tool'));
+  log?.write(`nitpicker: the engine did not check the Java format, ${formatter} does: ${reason}\n`);
   return { unformatted: [], left: files, reason };
 }
 
@@ -127,9 +126,8 @@ function* engineAnswer(
 function isPorted({ style, version, files }: JavaFormatPlan, jdk: number | undefined): boolean {
   const ported: unknown = JSON.parse(readFileSync(ENGINE_FORMATTER, 'utf8'));
   return (
-    textsOf(fieldOf(ported, 'styles')).includes(style) &&
     version !== undefined &&
-    textsOf(fieldOf(ported, 'versions')).includes(version) &&
+    textsOf(fieldOf(fieldOf(ported, 'versions'), style)).includes(version) &&
     (jdk === undefined || jdk >= OLDEST_JDK) &&
     !files.some((file) => LINE_BREAK.test(file))
   );
