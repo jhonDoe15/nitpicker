@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { blankLiterals, packageOf, pathInside, sourceFilesUnder } from './java-sources.mts';
 import { answeredByEngine } from '../../builds/jar-annotations/engine/engine-annotations.mts';
+import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 
 type Declared = { readonly line: number; readonly entryPoint: boolean };
 type DeclaredEntry = readonly [string, Declared];
@@ -124,6 +125,17 @@ function sourcesUnder(projectRoot: string, roots: readonly string[]): string[] {
   );
 }
 
+function answeredEntries(answer: unknown): DeclaredEntry[] | undefined {
+  if (!Array.isArray(answer)) {
+    return undefined;
+  }
+  return answer.map((entry: unknown): DeclaredEntry => {
+    const [name, declared] = listOf(entry);
+    const entryPoint = fieldOf(declared, 'entryPoint') === true;
+    return [textOf(name), { line: Number(fieldOf(declared, 'line')), entryPoint }];
+  });
+}
+
 function hasBody(text: string, from: number): boolean {
   return /^[^;{]*\{/u.test(text.slice(from));
 }
@@ -147,7 +159,7 @@ export function readDeclarations(
   const files = sourcesUnder(projectRoot, roots);
   const found = files.flatMap((file) => {
     const relative = path.relative(projectRoot, file).replaceAll('\\', '/');
-    const read = (answered.get(file) as DeclaredEntry[] | undefined) ?? declarationsIn(file);
+    const read = answeredEntries(answered.get(file)) ?? declarationsIn(file);
     return read.map(([className, declared]): FileDeclaration => [
       className,
       { ...declared, file: relative },

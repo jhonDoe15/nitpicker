@@ -16,6 +16,8 @@ type DocCommentRequest = {
 };
 
 export const DOC_COMMENT_TOOL = 'facts';
+const JAVA_FILE = '.java';
+const KOTLIN_FILE = '.kt';
 
 function sourceFilesUnder(directory: string, extensions: readonly string[]): string[] {
   if (!existsSync(directory)) {
@@ -31,7 +33,7 @@ function mainSourceFiles({ projectRoot, manifest, kotlin }: DocCommentRequest): 
     ...textsOf(fieldOf(manifest, 'sourceRoots')),
     ...(kotlin ? textsOf(fieldOf(manifest, 'kotlinSourceRoots')) : []),
   ];
-  const extensions = kotlin ? ['.java', '.kt'] : ['.java'];
+  const extensions = kotlin ? [JAVA_FILE, KOTLIN_FILE] : [JAVA_FILE];
   const files = roots.flatMap((sourceRoot) => {
     const directory = pathInside(projectRoot, sourceRoot);
     return directory === undefined ? [] : sourceFilesUnder(directory, extensions);
@@ -40,14 +42,14 @@ function mainSourceFiles({ projectRoot, manifest, kotlin }: DocCommentRequest): 
 }
 
 function docCommentsIn(absolute: string, answered: ReadonlyMap<string, unknown>): unknown {
-  if (path.extname(absolute) === '.kt') {
+  if (path.extname(absolute) === KOTLIN_FILE) {
     return kotlinDocComments(readFileSync(absolute, 'utf8'));
   }
   return answered.get(absolute) ?? javaDocComments(readFileSync(absolute, 'utf8'));
 }
 
 export function javaDocCommentsByEngine(files: readonly string[]): ReadonlyMap<string, unknown> {
-  const items = files.filter((file) => file.endsWith('.java'));
+  const items = files.filter((file) => file.endsWith(JAVA_FILE));
   const request = { command: 'java-doc-comments', flag: '--files', items };
   return answeredByEngine({ ...request, unread: 'the doc comments' });
 }

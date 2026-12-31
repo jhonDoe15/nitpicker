@@ -1,3 +1,5 @@
+import { blank } from '../review-rules/java-sources.mts';
+
 const HTML_TAG = new RegExp(
   String.raw`<\/?(?:p|br|ul|ol|li|b|i|u|em|strong|code|a|h[1-6]|table|thead|tbody|tr|td|th|div|span|` +
     String.raw`blockquote|dl|dt|dd|sup|sub|tt|hr|img|small|big|caption)\b[^>\n]{0,200}>`,
@@ -39,9 +41,7 @@ function formattedProse(text: string, asList: boolean): string {
 }
 
 function maskedCodeSpans(text: string): string {
-  return text.replaceAll(CODE_SPAN, (span) =>
-    span.replaceAll(/[^\n]+/gu, (line) => ' '.repeat(line.length)),
-  );
+  return text.replaceAll(CODE_SPAN, (span) => blank(span));
 }
 
 function closeList(open: number[], closed: Set<number>): void {
