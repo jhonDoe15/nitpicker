@@ -95,6 +95,7 @@ pub(in crate::rust) struct Cache {
     /// many names are looked up through it.
     targets: RefCell<HashMap<(String, String), Option<Place>>>,
     lasting: RefCell<memo::Lasting>,
+    locals: RefCell<locals::Held>,
 }
 
 /// The crate model as one file sees it. Make one per file and ask it about any node of that file.

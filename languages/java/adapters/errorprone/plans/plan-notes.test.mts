@@ -118,8 +118,8 @@ describe('errorPronePlanNotes', () => {
     const [note] = errorPronePlanNotes([{ dir: 'core', reportRoot: root }], '/repo');
 
     expect(note?.message).toBe(
-      'Error Prone did not start for main of module core. The engine cannot check 11 of its files exactly for ' +
-        'the checks named, so those checks were not run there: core/src/F0.java (FormatString, MissingFail), ' +
+      'Not checked: some Error Prone checks in 11 files of main of module core, because the engine cannot check ' +
+        'them exactly and Error Prone did not start: core/src/F0.java (FormatString, MissingFail), ' +
         `${handedBack
           .slice(1, 10)
           .map((_, index) => `core/src/F${String(index + 1)}.java (MissingFail)`)
@@ -144,10 +144,21 @@ describe('errorPronePlanNotes', () => {
       {
         tool: 'errorprone',
         message:
-          'Error Prone did not start for main of module core. The engine cannot check 2 of its files exactly for ' +
-          'the checks named, so those checks were not run there: core/src/A.java (MissingFail),  ().',
+          'Not checked: some Error Prone checks in 2 files of main of module core, because the engine cannot check ' +
+          'them exactly and Error Prone did not start: core/src/A.java (MissingFail),  ().',
       },
     ]);
+  });
+
+  it('names one handed-back file in the singular', () => {
+    const handedBack = [{ file: 'core/src/A.java', checks: ['MissingFail'] }];
+    const root = reportRoot([
+      { set: 'main', plan: 'none', files: 0, of: 1, checks: [], handedBack },
+    ]);
+
+    const [note] = errorPronePlanNotes([{ dir: '.', reportRoot: root }]);
+
+    expect(note?.message).toContain('some Error Prone checks in 1 file of main of the project');
   });
 
   it('reads a missing reason as empty and skips a plan it does not know', () => {
