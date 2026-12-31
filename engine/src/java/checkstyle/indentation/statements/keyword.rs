@@ -60,6 +60,7 @@ impl Indentation<'_, '_> {
                     }
                 }
                 "SEMI" | "COMMA" => {}
+                "EMPTY_STAT" => self.at_least(self.start(child), name, &inside),
                 "LITERAL_IF" if name == "else" && !self.leads(child) => self.keyword(child, "if", levels),
                 "LITERAL_ELSE" | "LITERAL_CATCH" | "LITERAL_FINALLY" => self.statement(child, name, levels),
                 "RESOURCE_SPECIFICATION" => self.resources(child, levels),

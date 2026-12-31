@@ -188,8 +188,8 @@ unused-import rule in the ruleset. The init script (`nitpicker.init.gradle`, rea
 `-Pnitpicker.java.style` and `-Pnitpicker.java.indentation`) and `unformatted-checks.mjs` (Maven)
 make the same edits, and these findings say to fix the layout by hand. With nitpicker's own configuration the
 engine runs all of these checks and reports what Checkstyle does (#4745), so Checkstyle starts only for a file the
-engine cannot parse; when the engine is off or fails, a notice says that they were not checked. A project's own
-Checkstyle configuration still runs them in Checkstyle (#5862). The Java sources of a kotlin-preset project get the
+engine cannot parse; when the engine is off or fails, a notice says that they were not checked. With a project's own
+Checkstyle configuration the engine runs them too, unless the project set them otherwise (#5862). The Java sources of a kotlin-preset project get the
 same checks.
 
 The style reaches Gradle as the command-line property `-Pnitpicker.java.style=aosp`, never through

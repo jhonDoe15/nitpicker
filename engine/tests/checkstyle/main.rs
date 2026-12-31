@@ -70,6 +70,38 @@ fn same_as_checkstyle() {
 }
 
 #[test]
+fn added_checks_are_the_same_as_checkstyle() {
+    assert_same(
+        &findings_of("CheckstyleAdded", "checkstyle-added"),
+        &expected("checkstyle-added"),
+    );
+}
+
+#[test]
+fn added_checks_read_what_stops_checkstyle() {
+    let row = |file: &str, line, column, check: &str, message: &str| {
+        let check = format!("com.puppycrawl.tools.checkstyle.checks.{check}Check");
+        (file.to_string(), check, line, column, message.to_string())
+    };
+    let modifier = "Redundant 'public' modifier.";
+    let rows = [
+        row("AnonymousBody.java", 4, 13, "modifier.RedundantModifier", modifier),
+        row("AnonymousBody.java", 8, 13, "modifier.RedundantModifier", modifier),
+        row(
+            "UnnamedPackage.java",
+            3,
+            1,
+            "imports.RedundantImport",
+            "Duplicate import to line 2 - a.Name.",
+        ),
+    ];
+    assert_same(
+        &findings_of("CheckstyleAdded", "checkstyle-added-upstream"),
+        &counted(rows),
+    );
+}
+
+#[test]
 fn layout_is_the_same_as_checkstyle() {
     for (rule, name) in [
         ("CheckstyleLayout2", "checkstyle-layout-2"),
