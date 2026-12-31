@@ -2,7 +2,8 @@
 //! what each script file names, as the compiler resolves it. A project file is read whole, so the files that its
 //! `child_process` calls and shell scripts name become entry files on the way; any other file is only read for the
 //! modules it names. knip reads a file once, when the walk comes to it: one that a call makes an entry later on has
-//! its exports read already. A file's entries join the walk before what it imports.
+//! its exports read already. A file's entries join the walk before what it imports. A file outside the workspace, as a
+//! link to another package leads to, is reached but not read: `findWorkspaceByFilePath` knows no workspace for it.
 use super::super::files::paths;
 use super::super::follow::handle::{Handled, handle};
 use super::super::resolve::{Found, Resolver};
@@ -110,6 +111,9 @@ fn is_only_ending(name: &str) -> bool {
 
 impl Walk<'_> {
     fn read(&mut self, file: &Path) -> Result<(), Hand> {
+        if !file.starts_with(&self.tree.cwd) {
+            return Ok(());
+        }
         let path = file.to_string_lossy();
         let is_added = self.walked.added.contains(path.as_ref());
         if !is_added && !self.start.project.contains(path.as_ref()) {
