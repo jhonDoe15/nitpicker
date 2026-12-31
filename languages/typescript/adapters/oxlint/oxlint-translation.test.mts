@@ -292,6 +292,29 @@ describe('eslintShapedResults', () => {
     rmSync(stage, { recursive: true, force: true });
   });
 
+  it("keeps the plain unused-private rule to `#` members, as ESLint's own rule does", () => {
+    const source = 'class A {\n  #kept = 1;\n  private dropped = 2;\n}\n';
+    writeFileSync(path.join(stage, 'members.ts'), source);
+    const diagnostics = ['#kept', 'dropped'].map((name) => ({
+      filename: 'members.ts',
+      code: 'eslint(no-unused-private-class-members)',
+      message: `'${name}' is defined but never used.`,
+      labels: [{ span: { offset: source.indexOf(name), length: name.length } }],
+    }));
+    const naming = {
+      ruleNames: new Map([
+        ['eslint/no-unused-private-class-members', 'no-unused-private-class-members'],
+      ]),
+      messageIdOf: () => undefined,
+      ruleMessages: {},
+      neutralized: new Map(),
+    };
+
+    const results = eslintShapedResults(stage, diagnostics, { naming, listed: ['members.ts'] });
+
+    expect(firstOf(results).messages.map(({ line }) => line)).toEqual([2]);
+  });
+
   function shaped(diagnostic: { code: string; message: string; help?: string }) {
     const naming = {
       ruleNames: new Map([

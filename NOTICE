@@ -38,6 +38,16 @@ Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apa
   engine/src/java/bytecode/extras.rs serves it. Most classes in engine/tests/fixtures/forbidden-apis/ are inputs
   written for the engine, and the expected reports are the tool's own output.
 
+google-java-format (https://github.com/google/google-java-format)
+Copyright 2015 Google Inc. and the google-java-format authors.
+Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt.
+
+  The java-format command in engine/src/java/formatter/ is a port of google-java-format 1.35.0: the layout of each
+  construct, the document model and its line breaking, the Javadoc and comment formatter, the order and removal of
+  imports, the order of modifiers and the wrapping of long strings. It was rewritten in Rust with a parser of its own
+  in place of javac's. The files in engine/tests/fixtures/java-format/ were written for the engine, and those in
+  engine/tests/expected/java-format/ are the tool's own output for them.
+
 PMD (https://pmd.github.io)
 Copyright (c) 2003-2009, InfoEther, LLC. All rights reserved.
 Licensed under PMD's BSD-style license (a copy is in engine/licenses/PMD-BSD.txt); PMD's license file also carries
