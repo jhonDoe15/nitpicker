@@ -92,7 +92,9 @@ describe('building the rule reference ahead of an --all run', () => {
 
   it('does not allow it for the projects of a monorepo', async () => {
     const { allow } = spies();
-    await monorepo.run(monorepo.repository(serviceMonorepoFiles({})), ['--all']);
+    const root = monorepo.repository(serviceMonorepoFiles({}));
+    const result = await monorepo.run(root, ['--all'], { withoutBase: true });
+    expect(result.headings).toHaveLength(3);
     expect(allow).not.toHaveBeenCalled();
   });
 });
