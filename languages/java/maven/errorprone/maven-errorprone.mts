@@ -93,6 +93,10 @@ function declaredProcessors(
   return configured === undefined ? [] : resolvedTool(tools, configured.name);
 }
 
+function isOwnJar(entry: string): boolean {
+  return OWN_JARS.test(path.basename(entry));
+}
+
 export function processorPath(
   classpath: readonly string[],
   compiler: Pick<CompilerSettings, 'processorPaths' | 'processorRepositories' | 'proc'>,
@@ -104,7 +108,7 @@ export function processorPath(
   const configured = processorTool(compiler);
   const found =
     compiler.processorPaths === undefined ? classpath : declaredProcessors(configured, tools);
-  return found.filter((entry) => !OWN_JARS.test(path.basename(entry)));
+  return found.filter((entry) => !isOwnJar(entry));
 }
 
 function usesPreview(compiler: CompilerSettings): boolean {
@@ -155,11 +159,13 @@ function argumentFilesOf(
       ...set,
       processors: [
         ...resolvedTool(tools, ERROR_PRONE),
-        ...processorPath(set.classpath, compiler, tools),
+        ...(set.processorPath?.filter((entry) => !isOwnJar(entry)) ??
+          processorPath(set.classpath, compiler, tools)),
       ],
       flags: declaredFlags,
       skipRoots: analyzesGenerated(configs) ? undefined : generatedRoots(module, set.roots),
-      processorOutput: processorOutput(module, compiler, set.test ? 'test' : 'main'),
+      processorOutput:
+        set.processorOutput ?? processorOutput(module, compiler, set.test ? 'test' : 'main'),
     }),
   );
 }

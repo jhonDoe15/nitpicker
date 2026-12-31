@@ -14,7 +14,7 @@ import { cpdSteps } from '../../builds/cpd/cpd-engine.mts';
 import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 
 type CpdOptions = Pick<ModuleTools, 'reportDir' | 'tools' | 'spawn'> & {
-  readonly module: Pick<MavenModule, 'basedir' | 'sourceRoots' | 'testSourceRoots'> &
+  readonly module: Pick<MavenModule, 'answered' | 'basedir' | 'sourceRoots' | 'testSourceRoots'> &
     GeneratedLocation;
   readonly pinned: PinnedTools;
   readonly configs: unknown;
@@ -72,9 +72,11 @@ function removeStale(files: readonly string[]): void {
 }
 
 function cpdDirectories({ module, configs }: CpdOptions): string[] {
-  return lintedRoots(module, [...module.sourceRoots, ...module.testSourceRoots], configs).filter(
-    (root) => existsSync(root),
-  );
+  const written = module.answered?.writtenFolders ?? [
+    ...module.sourceRoots,
+    ...module.testSourceRoots,
+  ];
+  return lintedRoots(module, written, configs).filter((root) => existsSync(root));
 }
 
 export function* cpdTask(options: CpdOptions): EngineSteps<void> {
