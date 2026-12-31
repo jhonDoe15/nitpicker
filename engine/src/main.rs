@@ -130,6 +130,7 @@ fn run(command: &str, rest: &[String]) {
         "effects" => java::effects::run(rest),
         "spring-arch" => java::spring_arch::run(rest),
         "forbidden-apis" => java::forbidden_apis::run(rest),
+        "java-format" => java::formatter::run(rest),
         "java-class-edges" => java::class_graph::run(rest),
         "java-jar-annotations" => java::jar_annotations::run(rest),
         "typescript-knip-report" => typescript::knip::report::run(rest),
