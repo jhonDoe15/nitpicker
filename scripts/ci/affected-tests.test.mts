@@ -404,13 +404,11 @@ describe('select on a small repository', () => {
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const SEEDED_ROUNDS = 200;
 const SAMPLE_EVERY = 25;
-
 describe('select on this repository', () => {
   const files = tracked(ROOT, process.env);
   const areas = loadAreas();
   const model = createModel(files, {});
   const tests = model.tests;
-
   it('selects readers of the Java guide without running the whole Java suite', () => {
     const { mode, e2e } = selectIn(model, ['docs/java-preset/error-prone-and-nullaway.md']);
     expect(mode).toBe('selected');
