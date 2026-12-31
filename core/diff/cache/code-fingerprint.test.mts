@@ -25,6 +25,16 @@ function packageRoot(): string {
 }
 
 describe('package code fingerprint', () => {
+  it('ignores the generated inventory and temporary files a running build writes', () => {
+    const root = packageRoot();
+    const before = fingerprintPackageCode(root);
+    writeFiles(root, {
+      'languages/typescript/reference/eslint-inventory.json': '{}',
+      'languages/typescript/reference/eslint-inventory.123.tmp': '{}',
+    });
+    expect(fingerprintPackageCode(root)).toBe(before);
+  });
+
   it.each([
     'package.json',
     'core/runner.mjs',
