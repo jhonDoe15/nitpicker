@@ -7,9 +7,11 @@ import {
   useMonorepoFixtures,
   violation,
 } from '../../test-support/monorepo-harness.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { tracedWorktrees } from '../../test-support/git-trace.mts';
 
 const { repository, run, temporaryRoot } = useMonorepoFixtures();
+const DIGEST = /built-in: git diff HEAD --no-ext-diff /u;
 const HEAD_WORKTREE = /built-in: git worktree add --detach \S+\/head [0-9a-f]{40}$/u;
 
 function emptyCache(): Record<string, string> {
@@ -67,6 +69,37 @@ describe('one head worktree for the projects of a monorepo run', () => {
     expect(headWorktrees()).toHaveLength(1);
     expect(shared.exitCode).toBe(1);
     expect(shared.json('web/new-findings.json')).toEqual(alone.json('web/new-findings.json'));
+  });
+
+  it('digests the working tree once for the projects that share the head', async () => {
+    const root = services();
+    writeFiles(root, { 'web/src/a.ts': violation('web-finding') });
+    const digests = tracedWorktrees(temporaryRoot, DIGEST);
+
+    const shared = await run(root, ['--all', '--jobs', '1'], {
+      withoutBase: true,
+      environment: emptyCache(),
+    });
+
+    const [web, admin] = ['web', 'admin'].map((name) =>
+      fieldOf(shared.json(`${name}/summary.json`), 'workingTree'),
+    );
+    expect(web).toMatch(/^[0-9a-f]{64}$/u);
+    expect(admin).toBe(web);
+    expect(digests()).toHaveLength(1);
+  });
+
+  it('leaves the digest to projects that each capture their own head', async () => {
+    const root = services();
+    writeFiles(root, {
+      'nitpicker.config.json': JSON.stringify({ projects: ['web', 'web/inner'] }),
+      ...projectFiles('web/inner', { 'package.json': '{"name":"inner","version":"1.0.0"}\n' }),
+    });
+    const digests = tracedWorktrees(temporaryRoot, DIGEST);
+
+    await run(root, ['--all', '--jobs', '1'], { withoutBase: true, environment: emptyCache() });
+
+    expect(digests()).toHaveLength(2);
   });
 
   it('captures the same head again when the reports of the last run are still there', async () => {

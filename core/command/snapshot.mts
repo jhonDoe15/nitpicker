@@ -132,7 +132,9 @@ export async function runSnapshotCli(cli: SnapshotCli): Promise<number> {
   const selectedAnalyzers = configuredAnalyzers(cli);
   clearSnapshotReports(outputRoot);
   const ahead = await cli.ahead?.take();
-  const stamp = ahead?.stamp ?? runStamp({ projectRoot: currentProjectRoot, outputRoot });
+  const stamp =
+    ahead?.stamp ??
+    runStamp({ projectRoot: currentProjectRoot, outputRoot, sharedHead: cli.sharedHeadWorktree });
 
   const captured = capturedRun(cli, selectedAnalyzers, ahead?.captured);
   const { repositoryRoot, relativeProjectPath, capturedSha, snapshot, resume } = captured;
