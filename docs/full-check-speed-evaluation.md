@@ -32,6 +32,8 @@ Round 7 as of 8ea22428c5, with an engine built like a release (link-time optimiz
 | Right after it, everything warm                                   | 1 min 14 s             | 233         | 478 G        |
 | For comparison: warm, engine without a release's optimizations    | 1 min 20 s, 1 min 22 s | 292         | 575 G        |
 
+- Another program compiled beside these runs and the machine was swapping, so their wall times are too high by an unknown
+  amount. The instructions are not affected. The runs will be repeated on a quiet machine.
 - The release build saves about 59 CPU seconds (20 %) but only 6 to 8 s of wall time.
 - A cold start costs 16 to 18 s. The checks start after 19 s instead of 9, because the copy of the repository is written
   first. The lint engine then needs 4 to 7 s more to start and runs 10 s longer.

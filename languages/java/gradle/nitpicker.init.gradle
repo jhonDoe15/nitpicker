@@ -185,7 +185,8 @@ def nameWords = { String name ->
     name.split(/(?<=[a-z0-9])(?=[A-Z])|[^A-Za-z0-9]+/).findAll { it }.collect { it.toLowerCase() }
 }
 def isTestWord = { String word -> word in TEST_WORDS || word.startsWith('test') }
-def isTestName = { String name -> nameWords(name).any(isTestWord) }
+def testNames = new java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+def isTestName = { String name -> testNames.computeIfAbsent(name) { nameWords(name).any(isTestWord) } }
 def isTestOnlyName = { String name -> nameWords(name).any { isTestWord(it) || it in TEST_HARNESS_WORDS } }
 
 def readDependencies = { Object configuration ->
@@ -977,7 +978,9 @@ allprojects {
                 ignoreFailures = true
                 showViolations = false
                 if (!analyzeGenerated) {
-                    exclude { element -> isGeneratedRoot(project, element.file) }
+                    exclude { element ->
+                        isGeneratedRoot(project, element.directory ? element.file : element.file.parentFile)
+                    }
                 }
                 maxWarnings = Integer.MAX_VALUE
                 // The tool-slot heap every other tool JVM gets; a heap the project sets itself stays.
@@ -1535,11 +1538,8 @@ allprojects {
         def runsAotTests = { Test test ->
             test.allJvmArgs.any(aotFlag) || test.environment.values().any(aotFlag)
         }
-        tasks.configureEach { task ->
-            if (task.class.name.startsWith('org.springframework.boot.gradle.tasks.aot.')) {
-                task.onlyIf { aotModeDeclared(project) || tasks.withType(Test).any(runsAotTests) }
-            }
-        }
+        def runsInAotMode = { aotModeDeclared(project) || tasks.withType(Test).any(runsAotTests) }
+        tasks.configureEach(new NitpickerAotGate(runsInAotMode))
 
         def verifyArchunitRan = { String taskName, Collection<File> classesDirs ->
             def archunitClasses = classesDirs.findAll { it.exists() }.collectMany { dir ->
@@ -2363,5 +2363,20 @@ allprojects {
             }
         }
         // --- end kotlin ---
+    }
+}
+
+@groovy.transform.CompileStatic
+class NitpickerAotGate implements Action<Task> {
+    private final Closure<Boolean> runs
+
+    NitpickerAotGate(Closure<Boolean> runs) {
+        this.runs = runs
+    }
+
+    void execute(Task task) {
+        if (task.getClass().getName().startsWith('org.springframework.boot.gradle.tasks.aot.')) {
+            task.onlyIf(runs)
+        }
     }
 }
