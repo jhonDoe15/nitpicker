@@ -86,7 +86,7 @@ export function runPitTasks(request: PitRequest, runs: readonly MutationRun[]): 
       classpaths: { testRuntime: [...run.classpath] },
       tools: withLauncher(request.tools, run),
       task: {
-        ...{ tests: run.tests, java: run.java },
+        ...{ tests: run.tests, java: run.java, options: run.options },
         ...{ history: `${run.name}.history`, part: several ? run.name : '' },
       },
     });

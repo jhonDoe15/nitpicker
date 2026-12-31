@@ -41,6 +41,8 @@ type PitTask = {
   readonly part: string;
   /** The JVM the test task runs on, when it is not the one on the PATH. */
   readonly java?: string | undefined;
+  /** More PIT options that the task's own settings ask for, such as the tags it runs. */
+  readonly options?: readonly string[] | undefined;
 };
 type PitRun = { readonly pitDir: string; readonly targets: readonly string[] };
 type PitLimit = PitRun & { readonly limit: number };
@@ -120,6 +122,7 @@ function pitArguments(options: PitOptions, { pitDir, targets }: PitRun): string[
     ...threadArguments(settings, module.testJvmArgs),
     ...['--failWhenNoMutations', OFF, '--verbose', OFF],
     ...pitArgLine(pitDir, module.testJvmArgs),
+    ...(options.task?.options ?? []),
     ...pitHistoryArguments(history, module.buildDirectory, options.task?.history),
   ];
 }

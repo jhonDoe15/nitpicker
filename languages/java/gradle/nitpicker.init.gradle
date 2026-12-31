@@ -310,18 +310,6 @@ def unreadCallerSources = { Project project, sourceSet ->
     }
 }
 
-def aotModeMentions = [:]
-def aotModeDeclared = { Project project ->
-    synchronized (aotModeMentions) {
-        aotModeMentions.computeIfAbsent(project.rootDir.absolutePath) {
-            project.fileTree(project.rootDir) {
-                include '**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', '**/spring.properties'
-                exclude '**/build/**', '**/.gradle/**', '**/node_modules/**'
-            }.files.any { it.getText('UTF-8').contains('spring.aot.enabled') }
-        }
-    }
-}
-
 def holdsTests = { Project project, sourceSet ->
     def suites = project.extensions.findByName('testing')?.suites?.names ?: []
     def testClassDirs = project.tasks.withType(Test).collectMany { it.testClassesDirs.files }
@@ -464,14 +452,9 @@ def indexPlan = { Project root ->
     }.findAll { !it.needs.isEmpty() }
 }
 
-def testRetrySettings = {
-    def file = gradle.startParameter.projectProperties['nitpicker.tests.settings']
-    file == null ? ([:]) : new groovy.json.JsonSlurper().parse(new File(file.toString()), 'UTF-8')
-}
-
 apply(from: new File(initScriptDir, 'tests/test-setup.gradle'))
 def testSetup = gradle.ext.nitpickerTestSetup
-def pinTestRetries = { Task testTask -> testSetup.pinRetries.call(testTask, testRetrySettings().maxRetries ?: 0) }
+def pinTestRetries = { Task testTask -> testSetup.pinRetries.call(testTask, testSetup.maxRetries.call()) }
 
 gradle.projectsEvaluated {
     if (gradle.parent == null) {
@@ -1511,39 +1494,8 @@ allprojects {
 
         def archunitIncludes = testSetup.archunitIncludes.call(project)
 
-        tasks.withType(Test).configureEach { testTask ->
-            testTask.reports.junitXml.outputPerTestCase = true
-            // The XML names a test after its own display name only. A Kotest test nested in contexts is named
-            // by its whole path on Maven, so the containers between the spec class and the test go to a side file.
-            def nested = []
-            testTask.afterTest { descriptor, result ->
-                def containers = []
-                def parent = descriptor.parent
-                while (parent != null && parent.className == descriptor.className && parent.name != descriptor.className) {
-                    containers.add(0, parent.name)
-                    parent = parent.parent
-                }
-                if (!containers.isEmpty()) {
-                    nested << [className: descriptor.className, name: descriptor.name, containers: containers]
-                }
-            }
-            testTask.doLast {
-                def directory = testTask.reports.junitXml.outputLocation.get().asFile
-                def containersFile = new File(directory, 'nitpicker-containers.json')
-                if (nested.isEmpty()) {
-                    containersFile.delete()
-                } else {
-                    directory.mkdirs()
-                    containersFile.text = groovy.json.JsonOutput.toJson(nested)
-                }
-            }
-        }
-        def aotFlag = { value -> value.toString().toLowerCase().contains('-dspring.aot.enabled=true') }
-        def runsAotTests = { Test test ->
-            test.allJvmArgs.any(aotFlag) || test.environment.values().any(aotFlag)
-        }
-        def runsInAotMode = { aotModeDeclared(project) || tasks.withType(Test).any(runsAotTests) }
-        tasks.configureEach(new NitpickerAotGate(runsInAotMode))
+        tasks.withType(Test).configureEach { testTask -> testSetup.recordResults.call(testTask) }
+        testSetup.gateAotTasks.call(project)
 
         def archunitReports = { reportDir.get().dir('archunit').asFile }
 
@@ -1558,7 +1510,10 @@ allprojects {
                 junitXml.outputLocation = reportDir.map { it.dir('archunit') }
                 html.required = false
             }
-            doLast { testSetup.verifyArchunitRan.call(it, testClassesDirs.files, archunitIncludes, archunitReports()) }
+            doLast {
+                testSetup.verifyArchunitRan.call(project, 'nitpickerArchunit', testClassesDirs.files,
+                    archunitIncludes, archunitReports())
+            }
         }
 
         tasks.register('nitpickerSpringArch') { task ->
@@ -1759,7 +1714,8 @@ allprojects {
                             html.required = false
                         }
                         doLast {
-                            testSetup.verifyArchunitRan.call(it, testClassesDirs.files, archunitIncludes, archunitReports())
+                            testSetup.verifyArchunitRan.call(project, archunitName, testClassesDirs.files,
+                                archunitIncludes, archunitReports())
                         }
                         if (testSetup.archunitOnJUnit4.call(declared, source)) {
                             useJUnit()
@@ -2347,20 +2303,5 @@ allprojects {
             }
         }
         // --- end kotlin ---
-    }
-}
-
-@groovy.transform.CompileStatic
-class NitpickerAotGate implements Action<Task> {
-    private final Closure<Boolean> runs
-
-    NitpickerAotGate(Closure<Boolean> runs) {
-        this.runs = runs
-    }
-
-    void execute(Task task) {
-        if (task.getClass().getName().startsWith('org.springframework.boot.gradle.tasks.aot.')) {
-            task.onlyIf(runs)
-        }
     }
 }

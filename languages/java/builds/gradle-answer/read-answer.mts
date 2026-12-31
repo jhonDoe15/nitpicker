@@ -37,11 +37,13 @@ type AnsweredTests = {
     readonly mutation?: MutationFacts | undefined;
   }[];
   readonly archunit: string[];
+  readonly includes?: string | undefined;
 };
 type MutationFacts = {
   readonly tests: string[];
   readonly classpath: string[];
   readonly jvmArgs: string[];
+  readonly options: string[];
   readonly launcher: string[];
   readonly java: string | undefined;
 };
@@ -119,6 +121,7 @@ function mutationOf(value: unknown): MutationFacts | undefined {
     tests: textsOf(fieldOf(value, 'tests')),
     classpath: textsOf(fieldOf(value, 'classpath')),
     jvmArgs: textsOf(fieldOf(value, 'jvmArgs')),
+    options: textsOf(fieldOf(value, 'options')),
     launcher: textsOf(fieldOf(value, 'launcher')),
     java: optionalText(fieldOf(value, 'java')),
   };
@@ -136,6 +139,7 @@ function testsOf(value: unknown): AnsweredTests | undefined {
       mutation: mutationOf(fieldOf(task, 'mutation')),
     })),
     archunit: textsOf(fieldOf(value, 'archunit')),
+    includes: optionalText(fieldOf(value, 'includes')),
   };
 }
 

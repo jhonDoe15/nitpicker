@@ -60,7 +60,7 @@ function describeModule(answer: AnsweredModule, quick: boolean): MavenModule {
     testJvmArgs: [],
     integrationTestJvmArgs: [],
     published: answer.published,
-    archunitIncludes: undefined,
+    archunitIncludes: answer.tests?.includes,
     compiler: { ...main.compiler, test: test?.compiler },
     requires: answer.requires,
     kotlin: undefined,

@@ -34,6 +34,7 @@ export type MutationRun = {
   readonly tests: readonly string[];
   readonly classpath: readonly string[];
   readonly jvmArgs: readonly string[];
+  readonly options?: readonly string[] | undefined;
   readonly launcher: readonly string[];
   readonly java?: string | undefined;
 };
