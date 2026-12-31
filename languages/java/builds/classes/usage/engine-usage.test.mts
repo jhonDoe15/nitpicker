@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
@@ -15,19 +15,16 @@ const engine = findEngine(process.env);
 const NAMED = descriptorOfLength(69, 'org/acme/widgets');
 
 function project(): { report: string; classes: string; archives: string[] } {
-  const root = trees.tree();
-  const write = (file: string, bytes: string | Uint8Array): void => {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    writeFileSync(path.join(root, file), bytes);
-  };
-  write('classes/demo/A.class', classWithStrings([NAMED, 'not/a/descriptor']));
-  write('classes/demo/Text.class', 'xLorg/raw/Name; no class file');
-  write(`named/${NAMED.slice(1, -1)}.class`, '');
-  write('raw/org/raw/Name.class', '');
-  write('service/META-INF/services/javax.annotation.processing.Processor', '');
-  write('processor/Generated.class', '');
-  write('unused/org/other/Thing.class', '');
-  write('broken.jar', 'no zip');
+  const root = trees.tree({
+    'classes/demo/A.class': classWithStrings([NAMED, 'not/a/descriptor']),
+    'classes/demo/Text.class': 'xLorg/raw/Name; no class file',
+    [`named/${NAMED.slice(1, -1)}.class`]: '',
+    'raw/org/raw/Name.class': '',
+    'service/META-INF/services/javax.annotation.processing.Processor': '',
+    'processor/Generated.class': '',
+    'unused/org/other/Thing.class': '',
+    'broken.jar': 'no zip',
+  });
   writeJar(path.join(root, 'used.jar'), { [`${NAMED.slice(1, -1)}.class`]: '' });
   writeJar(path.join(root, 'other.jar'), { 'org/other/Thing.class': '' });
   const names = [
@@ -44,7 +41,10 @@ function project(): { report: string; classes: string; archives: string[] } {
   const classes = path.join(root, 'classes');
   const report = path.join(root, 'dependencies.json');
   const declared = archives.map((archive) => ({ archivePaths: [archive] }));
-  write('dependencies.json', JSON.stringify({ classDirectories: [classes], declared }));
+  writeFileSync(
+    path.join(root, 'dependencies.json'),
+    JSON.stringify({ classDirectories: [classes], declared }),
+  );
   return { report, classes, archives };
 }
 
