@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { ENGINE_LOG } from '../../../../builds/rulesets/engine/pmd-engine.mts';
+import { ENGINE_LOG } from '../../../../builds/rulesets/engine/report/engine-reports.mts';
 
 export const PMD_LOG = 'pmd-log.txt';
 

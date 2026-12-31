@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { askGradle } from '../../../builds/gradle-answer/ask-gradle.mts';
 import { writeTree } from '../../../builds/gradle-answer/test-support/write-tree.mts';
-import { UNUSUAL_BUILD } from './test-support/unusual-build.mts';
+import { NESTED_BUILD, UNUSUAL_BUILD } from './test-support/unusual-build.mts';
 import { buildFindings } from '../../collect/build-findings.mts';
 import type { JavaReport } from '../../typed/java-run-options.mts';
 
@@ -42,6 +42,13 @@ describe.skipIf(!enabled).each([
     131,
     (root: string) => {
       writeTree(root, UNUSUAL_BUILD);
+    },
+  ],
+  [
+    'projects inside a source folder, and a source folder two projects share',
+    272,
+    (root: string) => {
+      writeTree(root, NESTED_BUILD);
     },
   ],
 ] as const)('a Gradle build checked by the own runner: %s', (_kind, count, write) => {

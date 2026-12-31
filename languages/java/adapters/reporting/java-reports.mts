@@ -217,7 +217,7 @@ function wideReport(projectRoot: string, run: ModuleRun, reportBase: string): Ja
     return { findings: [], imports: undefined };
   }
   const wide = projectWideReport(projectRoot, {
-    projects: reportModuleProjects(run.modules, 'root'),
+    projects: run.options.projects ?? reportModuleProjects(run.modules, 'root'),
     mergedRoot: path.join(reportBase, 'project'),
     manifest: run.manifest,
     kotlin: run.options.preset === KOTLIN,
