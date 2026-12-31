@@ -770,13 +770,17 @@ impl<'a> Resolver<'a> {
                 .any(|own| self.index.is_subtype(own, &class.name))
     }
 
-    /// Whether this file declares the top-level class that `class` is or sits in.
+    /// Whether the call being picked is written inside the top-level class that `class` is or sits in; outside a
+    /// pick, whether this file declares that class.
     fn declares_top_level(&self, class: &ClassInfo) -> bool {
         let inside = class.name.strip_prefix(self.scope.package.as_str());
         let top = inside.and_then(|inside| inside.trim_start_matches('.').split('.').next());
         class.package == self.scope.package
             && named_children(self.file.tree.root_node()).into_iter().any(|declared| {
-                let name = declared.child_by_field_name("name");
+                let around = |at| declared.start_byte() <= at && at < declared.end_byte();
+                let name = declared
+                    .child_by_field_name("name")
+                    .filter(|_| self.site.get().is_none_or(around));
                 name.is_some_and(|name| Some(self.file.text_of(name)) == top)
             })
     }
@@ -1889,7 +1893,9 @@ impl<'a> Resolver<'a> {
             return None;
         }
         self.resolving.borrow_mut().insert(call.id(), turns + 1);
+        let outer = self.site.replace(Some(call.start_byte()));
         let found = pick();
+        self.site.set(outer);
         if turns == 0 {
             self.resolving.borrow_mut().remove(&call.id());
         } else {

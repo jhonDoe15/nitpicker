@@ -1,7 +1,7 @@
 //! Places where the engine can work out what Error Prone's nullness says: a generic result in a file whose annotations
 //! are not on type variables or supertypes, a class file's `@Nullable` generic result, a local of an earlier case
 //! group, `X.this`, and a `try`-with-resources that assigns nothing. The rows are Error Prone 2.50.0's on the fixtures.
-//! A type variable with an annotated bound and a `try`-with-resources that assigns stay handed back.
+//! An annotated type variable or type argument, and a `try`-with-resources that assigns or branches, stay handed back.
 mod handed;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -43,7 +43,7 @@ fn nullness_is_answered_where_error_prone_can_be_followed() {
         .collect();
     assert_eq!(
         handed,
-        BTreeSet::from(["Bounded.java".to_string(), "Closed.java".to_string()])
+        BTreeSet::from(["Argued.java", "Bounded.java", "Closed.java", "Joined.java"].map(String::from))
     );
     let mut found: Vec<(String, u64, u64, String)> = report["findings"]
         .as_array()
@@ -59,7 +59,9 @@ fn nullness_is_answered_where_error_prone_can_be_followed() {
                 finding["message"].as_str().expect("message").to_string(),
             )
         })
-        .filter(|(file, ..)| !["p/Bounded.java", "p/Closed.java"].contains(&file.as_str()))
+        .filter(|(file, ..)| {
+            !["p/Argued.java", "p/Bounded.java", "p/Closed.java", "p/Joined.java"].contains(&file.as_str())
+        })
         .collect();
     found.sort();
     let expected = std::fs::read_to_string(root.join("expected").join("errorprone-nullness-followed.json"));

@@ -1,11 +1,11 @@
 //! Error Prone's inference of a generic call's result (`NullnessQualifierInference`): whether its constraint graph
 //! stays empty for a call, so the nullness assumed for the call's result stands.
 use super::super::Context;
+use super::annotated::{annotated_bounds, annotated_text, own_annotations};
 use super::calls::{declared, declared_names, from_names};
 use crate::engine::source::{named_children, parent};
 use crate::java::types::expr::{Binding, Call};
 use crate::java::types::model::Type;
-use std::sync::PoisonError;
 use tree_sitter::Node;
 
 /// Where a type variable's bound can carry an annotation the engine sees: the JDK has none, a source class shows them,
@@ -36,55 +36,6 @@ fn bounds_known(context: &Context, class: &str) -> bool {
         around.truncate(at);
     }
     jdk || !info.nullness_bounds && !defaulted(&format!("{}.package-info", info.package))
-}
-
-/// A source class whose file has a nullness annotation among its type parameters, or `DefaultNotNull` anywhere.
-fn annotated_bounds(context: &Context, class: &str) -> bool {
-    static SEEN: std::sync::Mutex<Option<std::collections::HashMap<String, bool>>> = std::sync::Mutex::new(None);
-    let Some(path) = context.project.sources.get(class) else {
-        return true;
-    };
-    let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);
-    let known = seen.get_or_insert_with(Default::default);
-    if let Some(found) = known.get(path) {
-        return *found;
-    }
-    let text = if *path == context.file.path {
-        Some(context.file.text.clone())
-    } else {
-        std::fs::read_to_string(path).ok()
-    };
-    let found = text.is_none_or(|text| annotated_parameters(&text));
-    known.insert(path.clone(), found);
-    found
-}
-
-/// Whether a type variable's declaration in the file may give its bound a nullness, or a supertype clause may give a
-/// type argument one.
-fn annotated_parameters(text: &str) -> bool {
-    annotated_text(text)
-        && crate::engine::runner::parse_text(text, &crate::java::Java)
-            .is_none_or(|tree| annotated_in(tree.root_node(), text))
-}
-
-fn annotated_in(root: Node, text: &str) -> bool {
-    let mut found = root.has_error() || text.contains("DefaultNotNull");
-    crate::engine::source::walk(root, |node| {
-        found |= matches!(
-            node.kind(),
-            "type_parameters" | "superclass" | "super_interfaces" | "extends_interfaces"
-        ) && annotated_text(&text[node.byte_range()]);
-    });
-    found
-}
-
-/// `annotated_parameters` of the file being checked, asked of its tree once.
-fn own_parameters(context: &Context) -> bool {
-    let text = &context.file.text;
-    *context
-        .nullness
-        .annotated_bounds
-        .get_or_init(|| annotated_text(text) && annotated_in(context.file.tree.root_node(), text))
 }
 
 fn callee_quiet(context: &Context, call: &Call) -> bool {
@@ -152,7 +103,7 @@ fn unmarked(context: &Context, expression: Node, depth: usize, nested: bool) -> 
                 let plain = matches!(kind, Some(Type::Class(..) | Type::Array(_) | Type::Primitive(_)));
                 plain
                     && local_unannotated(context, expression)
-                    && !(local_generic(context, expression) && own_parameters(context))
+                    && !(local_generic(context, expression) && own_annotations(context))
             }
             None => false,
         },
@@ -252,17 +203,13 @@ fn local_unannotated(context: &Context, identifier: Node) -> bool {
 /// only holds a fact where a literal, `new`, `this` or `null` is passed or written, or where a nullness annotation is in
 /// reach. Otherwise the answer is empty and the assumed nullness stands, and only then does the engine answer.
 fn call_quiet(context: &Context, call: Node, depth: usize, wanted: Option<&[String]>) -> bool {
-    context
-        .resolver
-        .resolve_call(call)
-        .is_some_and(|resolved| callee_quiet(context, &resolved) && operands_quiet(context, call, depth, wanted))
+    context.resolver.resolve_call(call).is_some_and(|resolved| {
+        callee_quiet(context, &resolved) && operands_quiet(context, (call, &resolved), depth, wanted)
+    })
 }
 
 /// Whether a call's arguments and receiver bring no fact into the graph.
-fn operands_quiet(context: &Context, call: Node, depth: usize, wanted: Option<&[String]>) -> bool {
-    let Some(resolved) = context.resolver.resolve_call(call) else {
-        return false;
-    };
+fn operands_quiet(context: &Context, (call, resolved): (Node, &Call), depth: usize, wanted: Option<&[String]>) -> bool {
     let mut named = Vec::new();
     variables(&resolved.method.generic_returns, &mut named);
     let wanted = wanted.unwrap_or(&named);
@@ -270,7 +217,7 @@ fn operands_quiet(context: &Context, call: Node, depth: usize, wanted: Option<&[
         .into_iter()
         .enumerate()
         .all(
-            |(at, argument)| match formal(&resolved, at).map(|kind| tie(kind, wanted)) {
+            |(at, argument)| match formal(resolved, at).map(|kind| tie(kind, wanted)) {
                 Some(Tie::None) => true,
                 Some(Tie::Nested) => quiet(context, argument, depth, true),
                 _ => quiet(context, argument, depth, false),
@@ -278,7 +225,7 @@ fn operands_quiet(context: &Context, call: Node, depth: usize, wanted: Option<&[
         )
         && match call.child_by_field_name("object") {
             Some(object) => receiver_quiet(context, object, depth),
-            None => !own_parameters(context),
+            None => !own_annotations(context),
         }
 }
 
@@ -334,7 +281,7 @@ fn receiver_quiet(context: &Context, receiver: Node, depth: usize) -> bool {
         return true;
     }
     match receiver.kind() {
-        "this" | "super" => !own_parameters(context),
+        "this" | "super" => !own_annotations(context),
         "object_creation_expression" => !created_marked(context, receiver),
         _ => quiet(context, receiver, depth, true),
     }
@@ -472,36 +419,17 @@ fn type_variable(context: &Context, declaration: Node, declarator: Node) -> bool
     }
     match context.resolver.generic_declared_type(declaration, Some(declarator)) {
         Some(Type::Class(..) | Type::Array(_) | Type::Primitive(_)) => false,
-        Some(Type::Variable(_)) => own_parameters(context),
+        Some(Type::Variable(_)) => own_annotations(context),
         _ => true,
     }
-}
-
-/// Whether the text writes an annotation Error Prone counts for nullness, by its simple name, or `DefaultNotNull`.
-fn annotated_text(text: &str) -> bool {
-    text.split('@').skip(1).any(|after| {
-        let name: String = after
-            .trim_start()
-            .chars()
-            .take_while(|c| c.is_alphanumeric() || matches!(c, '_' | '$' | '.'))
-            .collect();
-        let simple = name.rsplit('.').next().unwrap_or_default();
-        crate::java::types::typemarks::nullness_relevant(simple)
-            || simple == "DefaultNotNull"
-            || simple.contains("Nullness")
-            || simple.starts_with("Proto")
-    })
 }
 
 /// `empty` as a javac that reads no type annotation from the callee's class file sees it: without what the file says
 /// about the result.
 pub fn empty_without_result_marks(context: &Context, call: Node) -> bool {
-    context
-        .resolver
-        .resolve_call(call)
-        .is_some_and(|resolved| parameters_quiet(context, &resolved))
-        && operands_quiet(context, call, 0, None)
-        && context_quiet(context, call, 0)
+    context.resolver.resolve_call(call).is_some_and(|resolved| {
+        parameters_quiet(context, &resolved) && operands_quiet(context, (call, &resolved), 0, None)
+    }) && context_quiet(context, call, 0)
 }
 
 /// Whether Error Prone's inference has nothing to say about this call's result, so the assumed nullness stands.

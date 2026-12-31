@@ -174,6 +174,8 @@ pub struct Resolver<'a> {
     pub(super) steps: Cell<u64>,
     /// Calls whose method is being picked right now: asking again from inside would repeat all of that work.
     pub(super) resolving: RefCell<HashMap<usize, u8>>,
+    /// Where the call being picked is written, which decides the private members it sees.
+    pub(super) site: Cell<Option<usize>>,
     /// Type parameters whose bound is being read, so bounds that go round in a circle end.
     bounding: RefCell<HashSet<usize>>,
     /// Type variables in scope stay themselves instead of standing for their bounds.
@@ -291,6 +293,7 @@ impl<'a> Resolver<'a> {
             #[cfg(test)]
             steps: Cell::new(0),
             resolving: RefCell::new(HashMap::default()),
+            site: Cell::new(None),
             bounding: RefCell::default(),
             symbolic: false,
             exact: false,

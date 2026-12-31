@@ -5,6 +5,7 @@
 //! back instead of guessing.
 use std::fmt::Write as _;
 
+mod annotated;
 mod calls;
 mod inference;
 mod paths;
