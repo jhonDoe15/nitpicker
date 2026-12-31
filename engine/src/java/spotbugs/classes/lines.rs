@@ -3,6 +3,7 @@
 use super::super::Context;
 use crate::engine::source::{children, named_children};
 use crate::java::helpers::{calls_this, constructor_call, declarators, has_modifier};
+use crate::java::types::expr::unwrap;
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
 
@@ -136,8 +137,43 @@ fn lowest(context: &Context, expression: Node, start: usize) -> usize {
     lines.into_iter().min().unwrap_or(start)
 }
 
+fn binds(node: Node) -> bool {
+    let pattern = |field: &str| node.child_by_field_name(field).is_some();
+    let test = node.kind() == "instanceof_expression" && (pattern("name") || pattern("pattern"));
+    test || (matches!(
+        node.kind(),
+        "binary_expression" | "unary_expression" | "parenthesized_expression" | "instanceof_expression"
+    ) && named_children(node).into_iter().any(binds))
+}
+
+/// The line javac gives a value that tests `instanceof` with a variable: that of its outermost operator.
+fn binding_line(context: &Context, value: Node) -> Option<usize> {
+    let mut value = unwrap(value);
+    while let "unary_expression" | "cast_expression" = value.kind() {
+        let under = value.child_by_field_name("operand");
+        value = unwrap(under.or_else(|| value.child_by_field_name("value"))?);
+    }
+    if !matches!(value.kind(), "binary_expression" | "instanceof_expression") || !binds(value) {
+        return None;
+    }
+    let operator = children(value)
+        .into_iter()
+        .find(|part| part.kind() == "instanceof" || value.child_by_field_name("operator") == Some(*part))?;
+    Some(context.line(operator))
+}
+
 /// The line of the first instruction of a statement, if it makes any.
 pub fn statement_start(context: &Context, statement: Node) -> Option<usize> {
+    let value = match statement.kind() {
+        "return_statement" => first_part(statement),
+        "local_variable_declaration" => declarators(statement)
+            .into_iter()
+            .find_map(|declarator| declarator.child_by_field_name("value")),
+        _ => None,
+    };
+    if let Some(line) = value.and_then(|value| binding_line(context, value)) {
+        return Some(line);
+    }
     match statement.kind() {
         "block" | "constructor_body" => named_children(statement)
             .into_iter()

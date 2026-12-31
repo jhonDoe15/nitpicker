@@ -120,6 +120,16 @@ impl Channel {
     /// Marks the server as no longer fit for more questions, for a failure the channel itself cannot see.
     pub fn mark_broken(&mut self) {
         self.broken = true;
+        if let Link::Linked(linked) = &self.link {
+            linked.retire();
+        }
+    }
+
+    /// Goes on in a session of the linked compiler that no other channel asks.
+    pub fn leave_others(&mut self) {
+        if let Link::Linked(linked) = &self.link {
+            self.link = Link::Linked(linked.alone());
+        }
     }
 
     /// Whether the server still runs and every question so far got its answer, so it can take more.
