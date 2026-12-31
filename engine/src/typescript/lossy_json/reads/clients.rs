@@ -1,16 +1,15 @@
 //! HTTP clients of packages: which calls answer with JSON, and whether they were told how to read it.
-use crate::typescript::lossy_json::project::{File, declared};
+use crate::typescript::lossy_json::project::{File, Top, declared};
 use crate::typescript::lossy_json::reads::raw::callee;
-use crate::typescript::resolve::Modules;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Expression, ObjectPropertyKind, PropertyKey};
 use std::collections::HashSet;
-use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 
 const LIBRARIES: [&str; 4] = ["axios", "ky", "got", "ofetch"];
 const METHODS: [&str; 6] = ["get", "post", "put", "patch", "delete", "request"];
-const OWN_READING: [&str; 5] = [
+const OWN_READING: [&str; 6] = [
+    "onResponse",
     "transformResponse",
     "adapter",
     "parseJson",
@@ -47,6 +46,14 @@ fn reads_itself(arguments: &[Argument]) -> bool {
     })
 }
 
+fn declared_name(found: Top) -> String {
+    let named = match found {
+        Top::Variable(declarator) => declarator.id.get_binding_identifier(),
+        _ => None,
+    };
+    named.map_or_else(|| "default".to_string(), |id| id.name.to_string())
+}
+
 fn client(file: &File, name: &str) -> Option<Client> {
     if let Some((source, _)) = file.module.import(name)
         && let Some(library) = library(source)
@@ -67,7 +74,7 @@ fn client(file: &File, name: &str) -> Option<Client> {
         let library = library(file.module.import(&base.name)?.0)?;
         Some(Client {
             library,
-            key: (file.module.path.to_string(), name.to_string()),
+            key: (file.module.path.to_string(), declared_name(found)),
             set: reads_itself(&made.arguments),
         })
     });
@@ -162,12 +169,7 @@ fn passes(file: &File, given: Option<&Argument>) -> bool {
 }
 
 fn key_of(file: &File, name: &str) -> Option<(String, String)> {
-    if let Some(found) = client(file, name) {
-        return Some(found.key);
-    }
-    let (source, exported) = file.module.import(name)?;
-    let path = Modules::shared().followed(source, Path::new(file.module.path))?;
-    Some((path.to_string_lossy().into_owned(), exported.to_string()))
+    client(file, name).map(|found| found.key)
 }
 
 /// Notes the clients that `file` gives a converter.

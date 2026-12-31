@@ -8,7 +8,9 @@ use crate::typescript::lost_updates::value::{Builder, Client, Library, Segment, 
 use std::rc::Rc;
 
 const TABLES: [&str; 4] = ["pgTable", "mysqlTable", "sqliteTable", "table"];
-const LIMITS: [&str; 12] = ["gt", "gte", "lt", "lte", "ne", "neq", "not", "in", "inArray", "is", "isNull", "whereIn"];
+const LIMITS: [&str; 12] = [
+    "gt", "gte", "lt", "lte", "ne", "neq", "not", "in", "inArray", "is", "isNull", "whereIn",
+];
 const LOCKS: [&str; 4] = ["forUpdate", "forShare", "forNoKeyUpdate", "forKeyShare"];
 
 fn column_name(value: &Value) -> String {
@@ -93,7 +95,10 @@ impl Machine<'_> {
         Value::Builder(Rc::new(Builder {
             client,
             table,
-            segments: vec![Rc::new(Segment { name: name.to_string(), arguments: values })],
+            segments: vec![Rc::new(Segment {
+                name: name.to_string(),
+                arguments: values,
+            })],
             file: self.file,
             at,
         }))
@@ -131,9 +136,15 @@ impl Machine<'_> {
 
     pub fn chain(&mut self, builder: &Builder, name: &str, values: Vec<Value>) -> Value {
         let first = values.first().cloned().unwrap_or_default();
-        let in_transaction = builder.segments.first().is_some_and(|segment| segment.name == "transaction");
+        let in_transaction = builder
+            .segments
+            .first()
+            .is_some_and(|segment| segment.name == "transaction");
         if in_transaction && name == "execute" {
-            let level = builder.segments.iter().find(|segment| segment.name == "setIsolationLevel");
+            let level = builder
+                .segments
+                .iter()
+                .find(|segment| segment.name == "setIsolationLevel");
             let level = level.and_then(|segment| segment.arguments.first()).map(level_of);
             return self.in_transaction(&builder.client, level.unwrap_or(builder.client.level), &first);
         }
@@ -143,9 +154,18 @@ impl Machine<'_> {
         };
         let mut segments = builder.segments.clone();
         if name != "then" {
-            segments.push(Rc::new(Segment { name: name.to_string(), arguments: values.clone() }));
+            segments.push(Rc::new(Segment {
+                name: name.to_string(),
+                arguments: values.clone(),
+            }));
         }
-        let next = Builder { client: builder.client.clone(), table, segments, file: builder.file, at: builder.at };
+        let next = Builder {
+            client: builder.client.clone(),
+            table,
+            segments,
+            file: builder.file,
+            at: builder.at,
+        };
         match name {
             "then" => {
                 let result = self.execute(&next);
@@ -264,7 +284,11 @@ impl Machine<'_> {
     }
 
     pub fn execute(&mut self, builder: &Builder) -> Value {
-        if builder.segments.first().is_some_and(|segment| segment.name == "transaction") {
+        if builder
+            .segments
+            .first()
+            .is_some_and(|segment| segment.name == "transaction")
+        {
             return Value::Unknown;
         }
         let query = self.query(builder);
@@ -278,17 +302,28 @@ impl Machine<'_> {
         let key = query.condition.key.clone();
         if query.writes {
             let outer = std::mem::replace(&mut self.file, builder.file);
-            let via = if client.library == Library::TypeOrm { Via::ModelUpdate } else { Via::Update };
+            let via = if client.library == Library::TypeOrm {
+                Via::ModelUpdate
+            } else {
+                Via::Update
+            };
             self.update(&client, &query.table.name, query.condition, &query.data, via);
             self.file = outer;
         }
-        let condition = Condition { key, limits: Vec::new() };
+        let condition = Condition {
+            key,
+            limits: Vec::new(),
+        };
         let row = self.read(&client, Some(query.table), condition);
         self.rows[row].aliases = query.aliases;
         if query.locks && !query.writes {
             self.lock(row);
         }
-        let found = if query.single { Value::Row(row) } else { Value::Rows(row) };
+        let found = if query.single {
+            Value::Row(row)
+        } else {
+            Value::Rows(row)
+        };
         match client.library {
             Library::Supabase => Value::object(vec![("data", found), ("error", Value::Unknown)]),
             _ => found,

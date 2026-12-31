@@ -6,6 +6,18 @@ use oxc_ast::ast::PropertyKey;
 use oxc_semantic::NodeId;
 
 const NAMED: usize = 3;
+/// The kinds that a structured clone keeps.
+const CLONED: [&str; 8] = [
+    "Date",
+    "Map",
+    "Set",
+    "ReadonlyMap",
+    "ReadonlySet",
+    "RegExp",
+    "Uint8Array",
+    "bigint",
+];
+const UNNAMED: &str = "The type of this value";
 
 fn shown(text: &str) -> String {
     let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -14,7 +26,7 @@ fn shown(text: &str) -> String {
         .and_then(|rest| rest.strip_suffix('>'))
         .unwrap_or(&flat);
     if inner.chars().count() > 60 {
-        "The type of this value".to_string()
+        UNNAMED.to_string()
     } else {
         format!("`{inner}`")
     }
@@ -75,9 +87,11 @@ pub fn message(written: &str, lost: &[Lost], copied: bool) -> String {
         _ => "its methods throw",
     };
     let name = shown(written);
-    let fix = if kinds == [METHOD] {
+    let fix = if kinds == [METHOD] && name == UNNAMED {
+        "Make an instance of the class where the value is read, or declare what JSON holds.".to_string()
+    } else if kinds == [METHOD] {
         format!("Make a {name} of it where the value is read, or declare what JSON holds.")
-    } else if copied {
+    } else if copied && kinds.iter().all(|kind| CLONED.contains(kind)) {
         "Copy the value with `structuredClone`, which keeps it.".to_string()
     } else {
         "Convert it where the value is read, or declare what JSON holds.".to_string()

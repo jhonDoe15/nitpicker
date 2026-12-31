@@ -217,7 +217,13 @@ fn unmarked(files: &Files) -> (Vec<String>, Files) {
         }
     }
     places.sort();
-    (places, files.iter().map(|(file, text)| (file.clone(), text.replace(MARK, ""))).collect())
+    (
+        places,
+        files
+            .iter()
+            .map(|(file, text)| (file.clone(), text.replace(MARK, "")))
+            .collect(),
+    )
 }
 
 fn findings(case: &str, files: &Files) -> Vec<Value> {
@@ -249,7 +255,12 @@ fn findings(case: &str, files: &Files) -> Vec<Value> {
 }
 
 fn place(row: &Value) -> String {
-    format!("{}:{}:{}", row["file"].as_str().expect("file"), row["line"], row["column"])
+    format!(
+        "{}:{}:{}",
+        row["file"].as_str().expect("file"),
+        row["line"],
+        row["column"]
+    )
 }
 
 /// Every case that differs, so that one run shows all that is left to do.
@@ -264,9 +275,18 @@ fn assert_cases(text: &str) {
         }
     }
     let told = |(name, (expected, found)): (&&str, &(Vec<String>, Vec<String>))| {
-        format!("{name}\n  expected {}\n  found    {}\n", expected.join(" "), found.join(" "))
+        format!(
+            "{name}\n  expected {}\n  found    {}\n",
+            expected.join(" "),
+            found.join(" ")
+        )
     };
-    assert!(wrong.is_empty(), "{} cases differ:\n{}", wrong.len(), wrong.iter().map(told).collect::<String>());
+    assert!(
+        wrong.is_empty(),
+        "{} cases differ:\n{}",
+        wrong.len(),
+        wrong.iter().map(told).collect::<String>()
+    );
 }
 
 macro_rules! case_files {
@@ -310,7 +330,10 @@ fn messages(text: &str) -> Vec<String> {
     for (name, files) in cases(text) {
         let mut rows = findings(name, &unmarked(&files).1);
         rows.sort_by_key(|row| (row["line"].as_u64(), row["column"].as_u64()));
-        told.extend(rows.iter().map(|row| row["message"].as_str().expect("message").to_string()));
+        told.extend(
+            rows.iter()
+                .map(|row| row["message"].as_str().expect("message").to_string()),
+        );
     }
     told
 }

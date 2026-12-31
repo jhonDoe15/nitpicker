@@ -43,7 +43,10 @@ impl Machine<'_> {
     /// Runs the callback of a transaction with a handle of it.
     pub fn in_transaction(&mut self, client: &Client, level: Level, callback: &Value) -> Value {
         let tx = self.begin(level);
-        let handle = Value::Client(Rc::new(Client { tx: Some(tx), ..client.clone() }));
+        let handle = Value::Client(Rc::new(Client {
+            tx: Some(tx),
+            ..client.clone()
+        }));
         self.within(tx, callback, vec![handle])
     }
 

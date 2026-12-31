@@ -242,7 +242,7 @@ class; a return type; a typed parameter of the next `.then` step or of a functio
 setter; the props of a page or component that gets `JSON.parse(JSON.stringify(x))`; and the type argument of a function
 of the project that returns what it read, of axios, ky, got, ofetch, SWR and TanStack Query.
 
-Which members (`types/`): `Date`, `Map`, `Set`, `bigint`, `URL`, `RegExp`, `Uint8Array`, `Buffer` and Prisma's
+Which members (`types/`): `Date`, `Map`, `Set`, `ReadonlyMap`, `ReadonlySet`, `bigint`, `URL`, `RegExp`, `Uint8Array`, `Buffer` and Prisma's
 `Decimal`, and the methods of a class, followed through aliases, interfaces, generics, `Pick`, `Omit`, `Record`,
 `Partial`, indexed access, tuples, index signatures, classes, namespace and default imports, `z.infer`, Drizzle's
 `$inferSelect` and `InferSelectModel`, and the models of `schema.prisma`.
@@ -253,16 +253,20 @@ of a class counts only when it is called.
 
 It stays silent for:
 
-- a member that is written again, or goes to `new Date`, `new Map`, `new Set`, a schema, a date library or a function
-  named after reviving, converting or parsing;
+- a member that is written again, also in a loop over `Object.values`, or goes to `new Date`, `new Map`, `new Set`, a
+  schema, a date library or a function named after reviving, converting or parsing;
+- either side of a condition that asks the member with `typeof` or `instanceof`;
+- a method, when the value is put into an instance with `Object.assign(new User(), value)`;
 - a member nobody needs: the value is only logged, stored as JSON again, sent on, or other members are read, and a date
   is only shown as text, checked for being there or compared with another one of the value;
 - a member whose type also allows something JSON holds, such as `string | Date`;
-- a reviver that makes the kind, or one whose code the project does not show;
-- a client with `transformResponse`, `parseJson`, `parseResponse`, `responseType`, an adapter or a response interceptor
-  that does more than handle errors, set in any file of the project;
-- a database client that takes a date as text: Prisma, a Mongoose model and a TypeORM `Repository`;
-- `.json()` of an own client, and a `select` of a query hook.
+- a reviver that makes the kind, or one whose code the project does not show, and a function handed to a reader of the
+  project that makes the kind;
+- a client made or called with `transformResponse`, `parseJson`, `parseResponse`, `responseType`, `onResponse` or an
+  adapter, and one that any file of the project gives a response interceptor that does more than handle errors, or
+  assigns `defaults.transformResponse` or `defaults.adapter`;
+- a database client that takes a date as text: Prisma, a Mongoose model, a TypeORM `Repository` and Supabase;
+- `.json()` of an own client, and the `queryFn` of a query hook that has a `select`.
 
 It does not read mapped and conditional types, types of installed packages or types declared inside a function. Angular's
 `HttpClient`, Nuxt's `useFetch`, `postMessage`, merged interfaces, overloads and generators are not followed.

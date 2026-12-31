@@ -94,15 +94,19 @@ impl Machine<'_> {
         }
         let is_switch = operator == "-" && matches!(left, Value::Number(one) if one == 1.0);
         let shares = old_left.as_ref().zip(old_right.as_ref()).is_some_and(|(left, right)| {
-            left.parts
-                .iter()
-                .any(|part| right.parts.iter().any(|other| other.row == part.row && other.column == part.column))
+            left.parts.iter().any(|part| {
+                right
+                    .parts
+                    .iter()
+                    .any(|other| other.row == part.row && other.column == part.column)
+            })
         });
         let numeric = operator == "-"
-            || [&old_left, &old_right]
-                .into_iter()
-                .flatten()
-                .any(|old| old.parts.iter().any(|part| self.rows[part.row].limited.contains(&part.column)))
+            || [&old_left, &old_right].into_iter().flatten().any(|old| {
+                old.parts
+                    .iter()
+                    .any(|part| self.rows[part.row].limited.contains(&part.column))
+            })
             || matches!(left, Value::Number(_) | Value::Derived(_))
             || matches!(right, Value::Number(_) | Value::Derived(_))
             || [&old_left, &old_right].into_iter().flatten().any(|old| {
@@ -199,7 +203,11 @@ impl Machine<'_> {
                 let known = self.rows[row].changes.get(name).map(|change| (change.file, change.at));
                 let (file, at) = self.site.or(known).unwrap_or((file, at));
                 self.rows[row].replaced_list |= is_list && operator == "=";
-                let change = Change { value: next.clone(), file, at };
+                let change = Change {
+                    value: next.clone(),
+                    file,
+                    at,
+                };
                 self.rows[row].changes.insert(name.clone(), change);
                 next
             }

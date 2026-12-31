@@ -1,9 +1,11 @@
 //! Functions of the project that hand on what they read from JSON, with no type or with the one their caller names.
 use crate::typescript::lossy_json::project::{File, Top, declared};
-use crate::typescript::lossy_json::reads::raw::{Raw, callee};
+use crate::typescript::lossy_json::reads::raw::{Raw, callee, made_in};
 use crate::typescript::lossy_json::types::{Lost, lost, lost_bound};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{CallExpression, ClassElement, Expression, TSType, TSTypeName};
+use oxc_ast::ast::{
+    Argument, CallExpression, ClassElement, Expression, ObjectExpression, ObjectPropertyKind, TSType, TSTypeName,
+};
 use oxc_span::{GetSpan, Span};
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -116,6 +118,17 @@ fn method(file: &File, span: Span, name: &str, given: &[Vec<Lost>]) -> Option<Wr
     read_function(file, found, given)
 }
 
+/// The method `name` of an object literal.
+fn property(file: &File, object: &ObjectExpression, name: &str, given: &[Vec<Lost>]) -> Option<Wrapper> {
+    let value = object.properties.iter().find_map(|each| match each {
+        ObjectPropertyKind::ObjectProperty(property) if property.key.is_specific_static_name(name) => {
+            Some(property.value.span())
+        }
+        _ => None,
+    })?;
+    read_function(file, value, given)
+}
+
 fn resolve(file: &File, call: &CallExpression, given: &[Vec<Lost>]) -> Option<Wrapper> {
     match callee(call)? {
         (name, None) => declared(file, name, &mut |file, found| read_found(file, found, given)).flatten(),
@@ -131,7 +144,11 @@ fn resolve(file: &File, call: &CallExpression, given: &[Vec<Lost>]) -> Option<Wr
         }
         (name, Some(Expression::Identifier(owner))) => {
             let made = declared(file, &owner.name, &mut |file, found| {
-                let Some(Expression::NewExpression(made)) = found.value().map(Expression::get_inner_expression) else {
+                let value = found.value().map(Expression::get_inner_expression);
+                if let Some(Expression::ObjectExpression(object)) = value {
+                    return property(file, object, name, given);
+                }
+                let Some(Expression::NewExpression(made)) = value else {
                     return None;
                 };
                 let Expression::Identifier(class) = &made.callee else {
@@ -150,7 +167,7 @@ fn resolve(file: &File, call: &CallExpression, given: &[Vec<Lost>]) -> Option<Wr
 }
 
 /// The project function that `call` calls, when its result is read from JSON.
-pub fn wrapper_of(file: &File, call: &CallExpression, _depth: usize) -> Option<Wrapper> {
+pub fn wrapper_of(file: &File, call: &CallExpression) -> Option<Wrapper> {
     let inside = INSIDE.get();
     if inside >= MAX_DEPTH {
         return None;
@@ -164,5 +181,13 @@ pub fn wrapper_of(file: &File, call: &CallExpression, _depth: usize) -> Option<W
     INSIDE.set(inside + 1);
     let found = resolve(file, call, &given);
     INSIDE.set(inside);
-    found
+    let handed = call.arguments.iter().filter_map(Argument::as_expression);
+    let revivers = handed.filter(|each| each.get_inner_expression().is_function());
+    let made: Vec<&str> = revivers
+        .flat_map(|each| made_in(file.nodes.text(each.span())))
+        .collect();
+    found.map(|mut wrapper| {
+        wrapper.raw.revived.extend(made);
+        wrapper
+    })
 }

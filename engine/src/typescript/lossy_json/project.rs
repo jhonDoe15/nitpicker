@@ -120,11 +120,18 @@ pub fn with_path<R>(file: &Path, run: impl FnOnce(&File) -> R) -> Option<R> {
 
 /// Visits the declaration that `name` stands for in `file`, through imports and re-exports.
 pub fn declared<R>(file: &File, name: &str, visit: &mut dyn FnMut(&File, Top) -> R) -> Option<R> {
+    declared_after(file, name, visit, 0)
+}
+
+fn declared_after<R>(file: &File, name: &str, visit: &mut dyn FnMut(&File, Top) -> R, hops: usize) -> Option<R> {
     if let Some(found) = here(file.module, name) {
         return Some(visit(file, found));
     }
     let (source, exported) = file.module.import(name)?;
-    with_file(file.module, source, |other| exported_as(other, exported, visit, 0)).flatten()
+    with_file(file.module, source, |other| {
+        exported_as(other, exported, visit, hops + 1)
+    })
+    .flatten()
 }
 
 /// `declared` for a module whose names are not resolved yet.
@@ -170,7 +177,7 @@ pub fn exported_as<R>(file: &File, name: &str, visit: &mut dyn FnMut(&File, Top)
                 }
                 None => match here(file.module, local) {
                     Some(found) => Some(visit(file, found)),
-                    None => declared(file, local, visit),
+                    None => declared_after(file, local, visit, hops),
                 },
             };
         }

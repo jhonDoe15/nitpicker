@@ -254,7 +254,7 @@ fn called<'b>(file: &File<'b>, id: NodeId, call: &'b CallExpression<'b>) -> Opti
                 outer,
             );
         }
-        let wrapper = wrapper_of(file, call, 0)?;
+        let wrapper = wrapper_of(file, call)?;
         let told = (file.nodes.text(written.span()).to_string(), wrapper.lost);
         return around(found(id, call.span, told, wrapper.raw, Start::Node(id)), wrapper.around);
     }

@@ -50,7 +50,10 @@ impl Machine<'_> {
                 {
                     self.hold(tx, Some(table.name.clone()), key.clone());
                 }
-                let read = Condition { key, limits: Vec::new() };
+                let read = Condition {
+                    key,
+                    limits: Vec::new(),
+                };
                 let row = self.read(&client, Some(table), read);
                 Value::Row(row)
             }

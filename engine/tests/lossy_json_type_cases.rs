@@ -81,6 +81,15 @@ cases! {
     the_next_step_after_a_wrapper_or_a_client_converts
     a_wrapper_that_walks_the_answer_and_makes_dates_is_fine
     clients_that_get_their_converter_later_or_for_one_call_are_fine
+    a_cycle_of_imports_ends
+    a_base_type_that_is_an_index_signature
+    every_call_of_a_function_is_followed
+    a_converting_client_under_another_name
+    a_method_of_an_object_literal_reads_the_value
+    database_clients_however_they_are_made
+    a_guard_or_a_loop_over_the_values_converts
+    an_instance_or_a_reviver_handed_in_converts
+    a_converting_hook_or_select_is_fine
 }
 
 cases! {

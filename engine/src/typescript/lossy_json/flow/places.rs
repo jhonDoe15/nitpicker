@@ -62,6 +62,13 @@ impl<'f, 'b> Flow<'f, 'b> {
         })
     }
 
+    /// The condition asks what `value` is at run time, so neither side takes it at its type's word.
+    fn is_guarded(&self, test: Span, value: &str) -> bool {
+        let test = self.text(test);
+        let asks = [format!("typeof {value} "), format!("{value} instanceof ")];
+        asks.iter().any(|asked| test.contains(asked.as_str()))
+    }
+
     fn is_called(&self, id: NodeId) -> bool {
         let span = self.file.nodes.semantic.nodes().kind(id).span();
         matches!(self.file.nodes.above(id).1, AstKind::CallExpression(call) if call.callee.span() == span)
@@ -178,7 +185,13 @@ impl<'f, 'b> Flow<'f, 'b> {
                     self.node(id, path)
                 }
             }
-            AstKind::ConditionalExpression(choice) if choice.test.span() != span => self.node(id, path),
+            AstKind::ConditionalExpression(choice) if choice.test.span() != span => {
+                if self.is_guarded(choice.test.span(), self.text(span)) {
+                    Use::Silent
+                } else {
+                    self.node(id, path)
+                }
+            }
             AstKind::ForOfStatement(each) if each.right.span() == span => match &each.left {
                 ForStatementLeft::VariableDeclaration(declared) => {
                     let names = declared.declarations.iter();

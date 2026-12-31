@@ -18,13 +18,18 @@ pub struct Raw {
     pub copied: bool,
 }
 
-const MADE: [(&str, &str); 9] = [
+const MADE: [(&str, &str); 14] = [
     ("new Date(", "Date"),
     ("parseISO(", "Date"),
     ("parseJSON(", "Date"),
     ("dayjs(", "Date"),
     ("new Map(", "Map"),
     ("new Set(", "Set"),
+    ("new Map(", "ReadonlyMap"),
+    ("new Set(", "ReadonlySet"),
+    ("new RegExp(", "RegExp"),
+    ("new Uint8Array(", "Uint8Array"),
+    ("Buffer.from(", "Buffer"),
     ("BigInt(", "bigint"),
     ("new URL(", "URL"),
     ("new Decimal(", "Decimal"),
@@ -43,7 +48,7 @@ pub fn is_json_call(file: &File, call: &CallExpression, method: &str) -> bool {
         if name == method && owner.name == "JSON" && file.nodes.symbol(owner).is_none())
 }
 
-fn made_in(text: &str) -> Vec<&'static str> {
+pub fn made_in(text: &str) -> Vec<&'static str> {
     MADE.iter()
         .filter(|(sign, _)| text.contains(sign))
         .map(|(_, kind)| *kind)
@@ -198,7 +203,7 @@ impl<'b> File<'b> {
             ("json", Some(owner)) if call.arguments.is_empty() => {
                 (self.is_response(owner, 0) || clients::reads_json(self, call)).then(Raw::default)
             }
-            _ => wrapper_of(self, call, depth).map(|wrapper| wrapper.raw),
+            _ => wrapper_of(self, call).map(|wrapper| wrapper.raw),
         }
     }
 

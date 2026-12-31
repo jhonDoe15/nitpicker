@@ -1,5 +1,6 @@
 //! What a call, a constructor or a component does with a value it is given.
 use super::{Flow, Use, all};
+use crate::typescript::lossy_json::flow::METHOD;
 use crate::typescript::lossy_json::flow::names::{is_date_library, is_revival, is_stored_as_text, mutates};
 use crate::typescript::lossy_json::project::{File, Top, declared};
 use crate::typescript::lossy_json::reads::setters::state_of;
@@ -103,7 +104,12 @@ impl<'f, 'b> Flow<'f, 'b> {
         }
         let owned = |wanted: &str| matches!(owner, Some(Expression::Identifier(owner)) if owner.name == wanted);
         if owned("Object") && name == "assign" {
-            let later = call.arguments.iter().skip(at.max(1) + usize::from(at > 0));
+            let instance = matches!(call.arguments.first().and_then(Argument::as_expression),
+                Some(first) if matches!(first.get_inner_expression(), Expression::NewExpression(_)));
+            if instance && self.kind == METHOD {
+                return Use::Silent;
+            }
+            let later = call.arguments.iter().skip(at + 1);
             let replaced = later.filter_map(Argument::as_expression).any(|each| {
                 matches!(each.get_inner_expression(), Expression::ObjectExpression(object)
                     if sets(object, path.first()))
@@ -119,6 +125,10 @@ impl<'f, 'b> Flow<'f, 'b> {
                 Some(map) => self.callback(id, map, 0, path, true),
                 None => self.node(id, path),
             };
+        }
+        if owned("Object") && matches!(name, "values" | "entries") {
+            let used = self.node(id, path);
+            return if used == Use::Written { used } else { Use::Silent };
         }
         if owned("Object") || owned("Array") {
             return Use::Silent;
@@ -172,8 +182,7 @@ impl<'f, 'b> Flow<'f, 'b> {
                     self.into(file, found, at, path, Some(id))
                         .or_else(|| self.bodiless(found))
                 });
-                let found = found.flatten().or_else(|| self.ambient(name));
-                found.unwrap_or_else(|| self.gone())
+                found.flatten().unwrap_or_else(|| self.gone())
             }
             Some(Expression::ThisExpression(_)) => self.own_method(id, name, at, path),
             Some(_) => self.gone(),
@@ -196,26 +205,16 @@ impl<'f, 'b> Flow<'f, 'b> {
         told.contains(self.kind).then_some(Use::Silent)
     }
 
-    fn ambient(&self, name: &str) -> Option<Use> {
-        let found = self
-            .file
-            .module
-            .program
-            .body
-            .iter()
-            .find_map(|statement| match statement {
-                oxc_ast::ast::Statement::FunctionDeclaration(function) => function
-                    .id
-                    .as_ref()
-                    .is_some_and(|id| id.name == name)
-                    .then_some(function),
-                _ => None,
-            })?;
-        self.bodiless(Top::Function(found))
-    }
-
     fn own_method(&self, call: NodeId, name: &str, at: usize, path: &[String]) -> Use {
-        for (id, kind) in self.file.nodes.within(self.file.module.program.span) {
+        let around = self
+            .file
+            .nodes
+            .semantic
+            .nodes()
+            .ancestor_kinds(call)
+            .find(|kind| matches!(kind, AstKind::Class(_)));
+        let Some(class) = around else { return self.gone() };
+        for (id, kind) in self.file.nodes.within(class.span()) {
             let AstKind::MethodDefinition(method) = kind else {
                 continue;
             };

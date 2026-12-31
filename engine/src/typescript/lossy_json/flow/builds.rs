@@ -1,4 +1,5 @@
 //! What a constructor or a component does with a value it is given.
+use super::names::database;
 use super::{Flow, Use};
 use crate::typescript::lossy_json::project::{Top, declared};
 use oxc_ast::AstKind;
@@ -25,7 +26,7 @@ impl<'f, 'b> Flow<'f, 'b> {
         let name = class.name.as_str();
         let own = self.file.module.import(name).is_some() || self.file.nodes.symbol(class).is_some();
         if !own {
-            let empty = self.copied && matches!(name, "Set" | "Map") && self.kind == name;
+            let empty = self.copied && matches!(name, "Set" | "Map") && self.kind.ends_with(name);
             return if empty {
                 Use::Needed
             } else if MAKES.contains(&name) || name == "Buffer" {
@@ -33,6 +34,9 @@ impl<'f, 'b> Flow<'f, 'b> {
             } else {
                 self.gone()
             };
+        }
+        if database::is_database(self.file, name) {
+            return Use::Silent;
         }
         let found = declared(self.file, name, &mut |file, found| {
             let Top::Class(class) = found else { return None };

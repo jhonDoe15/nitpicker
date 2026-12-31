@@ -10,7 +10,6 @@ use crate::typescript::lossy_json::types::METHOD;
 use oxc_ast::AstKind;
 use oxc_ast::ast::BindingPattern;
 use oxc_semantic::{NodeId, SymbolId};
-use oxc_span::GetSpan;
 use std::cell::RefCell;
 use std::collections::HashSet;
 
@@ -30,10 +29,13 @@ pub fn all(uses: impl IntoIterator<Item = Use>) -> Use {
     uses.into_iter().max().unwrap_or(Use::Silent)
 }
 
+/// A name of a file, the call it is read for, and the path to the member.
+type Visit = (String, usize, u32, Vec<String>);
+
 /// What one search through the code has looked at.
 #[derive(Default)]
 pub struct Trail {
-    seen: RefCell<HashSet<(String, u32, Vec<String>)>>,
+    seen: RefCell<HashSet<Visit>>,
     steps: RefCell<usize>,
 }
 
@@ -55,6 +57,8 @@ pub struct Flow<'f, 'b> {
     /// The function that was entered through a parameter, and where its results are collected.
     pub frame: Option<(NodeId, &'f RefCell<Vec<Vec<String>>>)>,
     pub depth: usize,
+    /// The call the frame was entered from, so that each call of a function gets its results.
+    pub via: u32,
 }
 
 impl<'f, 'b> Flow<'f, 'b> {
@@ -66,6 +70,7 @@ impl<'f, 'b> Flow<'f, 'b> {
             copied,
             frame: None,
             depth: 0,
+            via: 0,
         }
     }
 
@@ -77,10 +82,10 @@ impl<'f, 'b> Flow<'f, 'b> {
     /// Every use of a name.
     pub fn binding(&self, symbol: SymbolId, path: &[String]) -> Use {
         let declared = self.file.nodes.semantic.scoping().symbol_declaration(symbol);
-        let start = self.file.nodes.semantic.nodes().kind(declared).span().start;
         let key = (
             self.file.module.path.to_string(),
-            start + symbol.index() as u32 * 7919,
+            symbol.index(),
+            self.via,
             path.to_vec(),
         );
         if !self.trail.seen.borrow_mut().insert(key) {

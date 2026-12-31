@@ -241,8 +241,11 @@ impl Reading {
                 }
                 let own: Vec<String> = found.body.body.iter().filter_map(member_name).collect();
                 let inherited = self.lost.split_off(from);
-                self.lost
-                    .extend(inherited.into_iter().filter(|lost| !own.contains(&lost.path[depth])));
+                self.lost.extend(
+                    inherited
+                        .into_iter()
+                        .filter(|lost| lost.path.get(depth).is_none_or(|name| !own.contains(name))),
+                );
                 self.members(module, &found.body.body);
                 self.bound = outer;
             }

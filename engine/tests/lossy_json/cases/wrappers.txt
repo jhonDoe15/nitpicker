@@ -361,3 +361,121 @@ export const two = async () => (await axios.get<Ev>('/event', { transformRespons
 --- dates.ts
 export const parseWithDates = (text: string) =>
   JSON.parse(text, (key, value) => (key === 'at' ? new Date(value) : value));
+=== a_cycle_of_imports_ends
+--- a.ts
+import { X } from './b';
+export { X };
+--- b.ts
+import { X } from './a';
+export { X };
+--- load.ts
+import type { X } from './a';
+export const load = (text: string) => JSON.parse(text) as X;
+=== a_base_type_that_is_an_index_signature
+--- load.ts
+interface ByDay { [day: string]: Date }
+interface Calendar extends ByDay { name: string }
+interface Year { days: Calendar }
+export const load = (text: string) => «JSON.parse(text) as Year; //~ days:Date
+=== every_call_of_a_function_is_followed
+--- load.ts
+import type { Ev } from './ev';
+const pick = (event: Ev) => event;
+export const load = (text: string, log: (name: string) => void) => {
+  const event = «JSON.parse(text) as Ev; //~ at:Date
+  log(pick(event).id);
+  return pick(event).at.getTime();
+};
+=== a_converting_client_under_another_name
+--- client.ts
+import axios from 'axios';
+export const api = axios.create();
+api.interceptors.response.use((response) => revive(response));
+--- load.ts
+import { api as http } from './client';
+import type { Ev } from './ev';
+export const load = () => http.get<Ev>('/event');
+=== a_method_of_an_object_literal_reads_the_value
+--- api.ts
+export const api = { raw: async <T,>(url: string): Promise<T> => (await fetch(url)).json() };
+--- load.ts
+import { api } from './api';
+import type { Ev } from './ev';
+export const bad = () => «api.raw<Ev>('/event'); //~ at:Date
+=== database_clients_however_they_are_made
+--- db.ts
+import { PrismaClient } from '@prisma/client';
+const make = () => new PrismaClient();
+export const prisma = (globalThis as any).prisma ?? make();
+export class PrismaService extends PrismaClient {}
+--- supabase.ts
+import { createServerClient } from '@supabase/ssr';
+export async function createClient() {
+  return createServerClient('url', 'key', {});
+}
+--- save.ts
+import { prisma, PrismaService } from './db';
+import { createClient } from './supabase';
+import mongoose, { Schema } from 'mongoose';
+import type { Ev } from './ev';
+const Model = mongoose.models.Event || mongoose.model('Event', new Schema({ at: Date }));
+export async function one(request: Request) {
+  const data = (await request.json()) as Ev;
+  await prisma.event.create({ data });
+}
+export async function two(request: Request) {
+  const data = (await request.json()) as Ev;
+  await prisma.$transaction(async (tx) => {
+    await tx.event.create({ data });
+  });
+}
+export async function three(request: Request) {
+  const supabase = await createClient();
+  const data = (await request.json()) as Ev;
+  await supabase.from('events').insert(data);
+}
+export async function four(request: Request) {
+  const data = (await request.json()) as Ev;
+  await new Model(data).save();
+}
+export class Store {
+  constructor(private db: PrismaService) {}
+  async keep(request: Request) {
+    const data = (await request.json()) as Ev;
+    await this.db.event.create({ data });
+  }
+}
+=== a_guard_or_a_loop_over_the_values_converts
+--- load.ts
+import type { Ev } from './ev';
+export const one = (text: string) => {
+  const event = JSON.parse(text) as Ev;
+  return { ...event, at: event.at instanceof Date ? event.at : new Date(event.at) };
+};
+export const two = (text: string) => {
+  const byId = JSON.parse(text) as Record<string, Ev>;
+  for (const event of Object.values(byId)) event.at = new Date(event.at);
+  return byId;
+};
+=== an_instance_or_a_reviver_handed_in_converts
+--- load.ts
+import type { Ev } from './ev';
+class User { constructor(public name: string) {} greet() { return this.name; } }
+export const greet = (text: string) => Object.assign(new User(''), JSON.parse(text) as User).greet();
+function read<T>(key: string, revive: (value: any) => T): T {
+  const raw = JSON.parse(localStorage.getItem(key)!);
+  return revive(raw);
+}
+export const load = () => read<Ev>('event', (value) => ({ ...value, at: new Date(value.at) }));
+=== a_converting_hook_or_select_is_fine
+--- load.ts
+import { ofetch } from 'ofetch';
+import { useQuery } from '@tanstack/react-query';
+import type { Ev } from './ev';
+const api = ofetch.create({ onResponse({ response }) { response._data.at = new Date(response._data.at); } });
+export const load = () => api<Ev>('/event');
+const get = async (): Promise<Ev> => (await fetch('/event')).json();
+const select = (event: Ev) => ({ ...event, at: new Date(event.at) });
+export const useNamed = () => useQuery({ queryKey: ['a'], queryFn: get, select });
+export const useInline = () =>
+  useQuery({ queryKey: ['b'], queryFn: async (): Promise<Ev> => (await fetch('/event')).json(), select });

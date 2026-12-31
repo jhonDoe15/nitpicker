@@ -89,7 +89,11 @@ impl Machine<'_> {
                 }
                 let mode = first.get("lock").and_then(|lock| lock.get("mode"));
                 self.rows[row].optimistic = mode.and_then(Value::text) == Some("optimistic");
-                if matches!(name, "find" | "findBy") { Value::Rows(row) } else { Value::Row(row) }
+                if matches!(name, "find" | "findBy") {
+                    Value::Rows(row)
+                } else {
+                    Value::Row(row)
+                }
             }
             "save" => self.entity_save(&client, first, at),
             "update" => {
@@ -151,7 +155,9 @@ impl Machine<'_> {
 
     /// The transaction an option names, else the one the library finds by itself.
     fn option_tx(&self, client: &Client, options: Option<&Value>) -> Option<usize> {
-        let ambient = self.ambient.filter(|_| self.ambient_libraries.contains(&client.library));
+        let ambient = self
+            .ambient
+            .filter(|_| self.ambient_libraries.contains(&client.library));
         client_tx(options.and_then(|options| options.get("transaction"))).or(ambient)
     }
 
@@ -171,7 +177,11 @@ impl Machine<'_> {
                 if takes_lock(options.as_ref()) {
                     self.lock(row);
                 }
-                if name == "findAll" { Value::Rows(row) } else { Value::Row(row) }
+                if name == "findAll" {
+                    Value::Rows(row)
+                } else {
+                    Value::Row(row)
+                }
             }
             "create" | "build" => self.fresh(&client, Some(table)),
             "update" => {
@@ -259,7 +269,11 @@ impl Machine<'_> {
                 if takes_lock(values.get(2)) {
                     self.lock(row);
                 }
-                if name == "find" { Value::Rows(row) } else { Value::Row(row) }
+                if name == "find" {
+                    Value::Rows(row)
+                } else {
+                    Value::Row(row)
+                }
             }
             "flush" | "persistAndFlush" => {
                 self.flush(&client);
@@ -278,7 +292,10 @@ impl Machine<'_> {
                 let Value::Client(inner) = self.client(Library::Mikro, client.database) else {
                     return Value::Unknown;
                 };
-                let inner = Rc::new(Client { tx: Some(tx), ..(*inner).clone() });
+                let inner = Rc::new(Client {
+                    tx: Some(tx),
+                    ..(*inner).clone()
+                });
                 let found = self.within(tx, &first, vec![Value::Client(inner.clone())]);
                 self.flush(&inner);
                 found

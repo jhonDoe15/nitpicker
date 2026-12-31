@@ -3,7 +3,9 @@ use super::{Flow, MAX_FRAMES, Use, all};
 use crate::typescript::lossy_json::project::{File, Top};
 use crate::typescript::lossy_json::reads::sites::props::{LOADERS, page};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Expression, FormalParameters, MethodDefinitionKind, TSAccessibility, UnaryOperator};
+use oxc_ast::ast::{
+    Expression, FormalParameters, MethodDefinitionKind, ObjectPropertyKind, TSAccessibility, UnaryOperator,
+};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::GetSpan;
 use std::cell::RefCell;
@@ -51,6 +53,9 @@ impl<'f, 'b> Flow<'f, 'b> {
         }
         let nodes = self.file.nodes.semantic.nodes();
         let (holder, kind) = self.file.nodes.above(function);
+        if self.is_selected(holder) {
+            return Use::Silent;
+        }
         match kind {
             AstKind::CallExpression(call) => {
                 let name = match call.callee.get_inner_expression() {
@@ -105,6 +110,20 @@ impl<'f, 'b> Flow<'f, 'b> {
         }
     }
 
+    /// The `queryFn` of a query hook whose `select` makes of the answer what the caller gets.
+    fn is_selected(&self, property: NodeId) -> bool {
+        let AstKind::ObjectProperty(queried) = self.file.nodes.semantic.nodes().kind(property) else {
+            return false;
+        };
+        let AstKind::ObjectExpression(options) = self.file.nodes.above(property).1 else {
+            return false;
+        };
+        queried.key.is_specific_static_name("queryFn")
+            && options.properties.iter().any(|each| {
+                matches!(each, ObjectPropertyKind::ObjectProperty(other) if other.key.is_specific_static_name("select"))
+            })
+    }
+
     /// The `props` that a page's loader returns arrive in the page, as far as the value was flattened for them.
     fn loaded(&self, function: NodeId, path: &[String]) -> Option<Use> {
         let (first, prop) = path.split_first()?;
@@ -138,6 +157,7 @@ impl<'f, 'b> Flow<'f, 'b> {
             let span = self.file.nodes.semantic.nodes().kind(reference).span();
             match kind {
                 AstKind::CallExpression(found) if found.callee.span() == span => self.node(call, path).min(Use::Needed),
+                _ if self.is_selected(call) => Use::Silent,
                 _ => self.gone(),
             }
         }))
@@ -188,9 +208,12 @@ impl<'f, 'b> Flow<'f, 'b> {
                 copied: self.copied,
                 frame: Some((function, &results)),
                 depth: self.depth + 1,
+                via: call.map_or(self.via, |call| {
+                    self.file.nodes.semantic.nodes().kind(call).span().start
+                }),
             };
             match params.items.get(at) {
-                Some(parameter) => inner.pattern(unbound(&parameter.pattern), path),
+                Some(parameter) => inner.pattern(&parameter.pattern, path),
                 None => Use::Silent,
             }
         };
@@ -228,13 +251,5 @@ impl<'f, 'b> Flow<'f, 'b> {
             (id, AstKind::ArrowFunctionExpression(arrow)) => Some(self.enter(file, id, &arrow.params, at, path, call)),
             _ => None,
         }
-    }
-}
-
-/// The pattern under a default value.
-fn unbound<'p, 'a>(pattern: &'p oxc_ast::ast::BindingPattern<'a>) -> &'p oxc_ast::ast::BindingPattern<'a> {
-    match pattern {
-        oxc_ast::ast::BindingPattern::AssignmentPattern(inner) => &inner.left,
-        other => other,
     }
 }

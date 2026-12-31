@@ -1,8 +1,9 @@
 //! What the name of a call says it does with a value: store it as text, or turn it into the real thing.
-use crate::typescript::lossy_json::project::{File, declared};
+pub mod database;
+
+use crate::typescript::lossy_json::project::File;
 use crate::typescript::support::words::words;
 use oxc_ast::ast::{CallExpression, Expression};
-use oxc_span::GetSpan;
 
 /// Words of functions that turn a parsed value into the declared one.
 const REVIVES: [&str; 25] = [
@@ -58,7 +59,6 @@ const TEXT: [&str; 8] = [
     "fetch",
 ];
 const LOGS: [&str; 5] = ["log", "info", "warn", "error", "debug"];
-const CLIENTS: [&str; 2] = ["PrismaClient", "Repository"];
 
 pub fn is_revival(file: &File, name: &str, owner: Option<&Expression>) -> bool {
     let library = file.module.import(owner.and_then(root).unwrap_or(name));
@@ -79,44 +79,13 @@ pub fn mutates(name: &str) -> bool {
     words(name).iter().any(|word| MUTATES.contains(&word.as_str()))
 }
 
-fn root<'b>(expression: &'b Expression<'b>) -> Option<&'b str> {
+pub(super) fn root<'b>(expression: &'b Expression<'b>) -> Option<&'b str> {
     match expression.get_inner_expression() {
         Expression::Identifier(name) => Some(name.name.as_str()),
         Expression::StaticMemberExpression(member) => root(&member.object),
         Expression::CallExpression(call) => root(&call.callee),
         _ => None,
     }
-}
-
-/// A database client that takes a date as text: Prisma, a Mongoose model or a TypeORM repository.
-fn is_database(file: &File, name: &str) -> bool {
-    let made = declared(file, name, &mut |file, found| {
-        let typed = found.written().map(|written| file.nodes.text(written.span()));
-        if typed.is_some_and(|text| text.starts_with("Repository")) {
-            return true;
-        }
-        match found.value().map(Expression::get_inner_expression) {
-            Some(Expression::NewExpression(made)) => root(&made.callee).is_some_and(|class| CLIENTS.contains(&class)),
-            Some(Expression::CallExpression(call)) => root(&call.callee).is_some_and(|called| {
-                called == "model"
-                    && file
-                        .module
-                        .import(called)
-                        .is_some_and(|(source, _)| source == "mongoose")
-                    || called == "mongoose"
-            }),
-            _ => false,
-        }
-    });
-    made.unwrap_or_else(|| {
-        file.nodes.semantic.scoping().symbol_ids().any(|symbol| {
-            file.nodes.semantic.scoping().symbol_name(symbol) == name && {
-                let declaration = file.nodes.semantic.scoping().symbol_declaration(symbol);
-                let span = oxc_span::GetSpan::span(&file.nodes.semantic.nodes().kind(declaration));
-                file.nodes.text(span).contains("Repository<")
-            }
-        })
-    })
 }
 
 /// The value only becomes text, is logged, or goes to something that reads the text itself.
@@ -132,7 +101,7 @@ pub fn is_stored_as_text(file: &File, call: &CallExpression, name: &str, owner: 
         ("localStorage" | "sessionStorage", "setItem") => true,
         _ => {
             let client = crate::typescript::lossy_json::reads::clients::is_client(file, root);
-            client && matches!(name, "post" | "put" | "patch") || is_database(file, root)
+            client && matches!(name, "post" | "put" | "patch") || database::is_target(file, owner)
         }
     }
 }
