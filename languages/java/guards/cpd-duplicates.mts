@@ -7,11 +7,11 @@ import { evaluateDuplicates } from '../../../shared/rules/duplicates.mts';
 import { projectFile } from '../../../shared/ingest/report-records.mts';
 import {
   byFile,
+  readCpdXml,
   type CpdDuplication,
   type CpdRange as Side,
   type CpdXml,
 } from './cpd/xml/cpd-xml.mts';
-import { parsedCpdReport } from './cpd/xml/parsed-report.mts';
 import type { DuplicateClone } from '../../../core/tooling/jscpd/duplicate-scan.mts';
 import { fieldOf, numberOr, textOf } from '../../../shared/values/readers.mts';
 import { javaCloneNoise } from './clones/java-clones.mts';
@@ -44,7 +44,9 @@ type FindingsOptions = {
   readonly testRoots: readonly string[];
   readonly module?: GuardModule | undefined;
   readonly isGenerated?: ((file: string) => boolean) | undefined;
+  readonly parses?: CpdParses | undefined;
 };
+export type CpdParses = Map<string, CpdXml>;
 
 const DUPLICATES_TOOL = 'duplicates';
 const TEST_ADVICE =
@@ -175,23 +177,37 @@ function cloneList(
   );
 }
 
-function readCpdRanges(reportRoot: string, projectRoot: string): CoveredRanges[] {
+function parsedOnce(
+  { reportRoot, projectRoot }: { readonly reportRoot: string; readonly projectRoot: string },
+  xml: string,
+  parses: CpdParses | undefined,
+): CpdXml {
+  const key = [projectRoot, reportRoot].join('\0');
+  const report = parses?.get(key) ?? readCpdXml(xml, fileNamer(projectRoot));
+  parses?.set(key, report);
+  return report;
+}
+
+function readCpdRanges(
+  reportRoot: string,
+  projectRoot: string,
+  parses: CpdParses | undefined,
+): CoveredRanges[] {
   const read = readCpdReport(reportRoot);
   return read.kind === 'report'
-    ? parsedCpdReport(
-        { reportRoot, xml: read.xml },
-        projectRoot,
-        fileNamer(projectRoot),
-      ).duplications.flatMap(({ ranges }) => pairsOf(ranges))
+    ? parsedOnce({ reportRoot, projectRoot }, read.xml, parses).duplications.flatMap(({ ranges }) =>
+        pairsOf(ranges),
+      )
     : [];
 }
 
 export function coveredByCpd(
   modules: readonly { readonly reportRoot: string }[],
   projectRoot: string,
+  parses?: CpdParses,
 ): (clone: DuplicateClone) => boolean {
   const indexed = once(() =>
-    pairIndex(modules.flatMap((module) => readCpdRanges(module.reportRoot, projectRoot))),
+    pairIndex(modules.flatMap((module) => readCpdRanges(module.reportRoot, projectRoot, parses))),
   );
   return (clone) => {
     const range = {
@@ -218,10 +234,8 @@ function asCpdFinding(finding: Reportable, testFiles: (file: string) => boolean)
   };
 }
 
-export function readCpdFindings(
-  reportRoot: string,
-  { projectRoot, sourceRoots, testRoots, module, isGenerated = () => false }: FindingsOptions,
-): Reportable[] {
+export function readCpdFindings(reportRoot: string, options: FindingsOptions): Reportable[] {
+  const { projectRoot, sourceRoots, testRoots, module, isGenerated = () => false } = options;
   const read = readCpdReport(reportRoot);
   if (read.kind === 'missing') {
     return [];
@@ -229,11 +243,7 @@ export function readCpdFindings(
   if (read.kind === 'failed') {
     return [cpdNotRun(read.reason, [...(sourceRoots ?? []), ...testRoots], module)];
   }
-  const report = parsedCpdReport(
-    { reportRoot, xml: read.xml },
-    projectRoot,
-    fileNamer(projectRoot),
-  );
+  const report = parsedOnce({ reportRoot, projectRoot }, read.xml, options.parses);
   const clones = cloneList(report, projectRoot, isGenerated);
   function inTests(file: string): boolean {
     return testRoots.some((root) => liesUnderRoot(root, file));

@@ -75,6 +75,17 @@ describe('a CPD report', () => {
     expect([covered(clone(17)), covered(clone(18))]).toEqual([true, false]);
   });
 
+  it('shares one parse between the findings and the jscpd check of a run', () => {
+    const { root, reportRoot } = project(duplication(2, 2));
+    const parses = new Map();
+    readCpdFindings(reportRoot, { projectRoot: root, testRoots: [], parses });
+    writeFileSync(path.join(reportRoot, 'cpd.xml'), '<pmd-cpd/>');
+    const clone = { first: { file: 'A.java', line: 17 }, second: { file: 'B.java', line: 17 } };
+
+    expect(coveredByCpd([{ reportRoot }], root, parses)(clone)).toBe(true);
+    expect(coveredByCpd([{ reportRoot }], root)(clone)).toBe(false);
+  });
+
   it('names a failed run even when the caller has no main source roots', () => {
     const { root, reportRoot } = project('');
     rmSync(path.join(reportRoot, 'cpd.xml'));

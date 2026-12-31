@@ -202,13 +202,14 @@ function moduleContextFindings(
   return () => withModuleIdentity(withoutMainMethodFindings(finish(), readSource), module);
 }
 
-function reportRun(projectRoot: string): ReportRun {
+function reportRun(projectRoot: string, { cpdParses = new Map() }: ReportPolicy): ReportRun {
   return {
     kotlinBuild: buildViews(),
     foreignKeys: foreignKeyGate(projectRoot),
     sequenceIds: sequenceGate(projectRoot),
     declarations: new Map(),
     sourceLists: new Map(),
+    cpdParses,
   };
 }
 
@@ -228,7 +229,7 @@ function wideReport(projectRoot: string, run: ModuleRun, reportBase: string): Ja
   const duplicates = readProjectDuplicateFindings(reportBase, {
     preset: run.options.preset ?? 'java',
     projectRoot,
-    skip: coveredByCpd(run.modules, projectRoot),
+    skip: coveredByCpd(run.modules, projectRoot, run.cpdParses),
   });
   return {
     findings: [...duplicates, ...wide.findings],
@@ -249,7 +250,7 @@ function moduleRunOf(
   ]);
   const dependencyUsage = dependencyUsageOf(modules.map((module) => module.reportRoot));
   const run = { manifest, modules, options, nullFacts, startup, dependencyUsage };
-  return { ...run, ...reportRun(projectRoot) };
+  return { ...run, ...reportRun(projectRoot, options) };
 }
 
 function springFindingsOf(projectRoot: string, run: ModuleRun): ModuleFinish {
