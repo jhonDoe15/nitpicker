@@ -6,7 +6,7 @@ import { prettierPrecedence, readLayout } from '../../../preset/head-policy.mts'
 import type { StaticCheckOptions } from '../arguments.mts';
 import type { Finding } from '../shared.mts';
 import { isIgnoredByLayers, layeredPrettierOptions } from '../../typed/checks/prettier-layers.mts';
-import { settledFiles } from '../../prettier/prefilter/unsettled-files.mts';
+import { settledFiles } from '../../prettier/prefilter/settled-files.mts';
 import { formattedOrUnparsed } from '../../prettier/unparsed/unparsed-files.mts';
 import { checkedFindings, configNotLoaded } from '../../prettier/formatting-findings.mts';
 

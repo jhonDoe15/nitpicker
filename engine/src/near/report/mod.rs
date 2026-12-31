@@ -7,6 +7,7 @@ mod versions;
 
 use crate::near::findings::{Finding, Prepared, RawUnit, found_in, input_problem, parsed, prepared, whole_match};
 use crate::near::judge::meaning::same_meaning;
+use crate::near::text::mapped_surrogates;
 use crate::near::tree::{Tree, compare_text, json_text, make, pre_order, text as text_of};
 use rayon::prelude::*;
 use serde::Deserialize;
@@ -60,6 +61,8 @@ struct Header {
 #[serde(rename_all = "camelCase")]
 struct Options {
     exact_copies_reported: bool,
+    #[serde(default)]
+    matches_only: bool,
 }
 
 pub(super) struct Unit {
@@ -150,6 +153,17 @@ impl<'u> Wholes<'u> {
     }
 }
 
+/// The findings of the pairs that are worth one shared function, ungrouped, as the extraction fixes read them.
+fn matching(units: &[Unit], findings: Vec<Finding>, exact_reported: bool) -> Vec<String> {
+    let by_id: HashMap<&str, &Unit> = units.iter().map(|unit| (unit.id.as_str(), unit)).collect();
+    findings
+        .into_iter()
+        .map(|finding| matched(finding, &by_id))
+        .filter(|found| leave::is_copy(found, exact_reported) && !versions::is_other_version(found.pair))
+        .map(|found| found.finding.line())
+        .collect()
+}
+
 fn reported(units: &[Unit], findings: Vec<Finding>, exact_reported: bool) -> Vec<Report> {
     let by_id: HashMap<&str, &Unit> = units.iter().map(|unit| (unit.id.as_str(), unit)).collect();
     let matches: Vec<Match> = findings.into_iter().map(|finding| matched(finding, &by_id)).collect();
@@ -198,8 +212,8 @@ fn line(report: &Report) -> String {
     line
 }
 
-/// The first input line is `{"exactCopiesReported"}`; then each unit's line with its tree on the next one. Each output
-/// line is a finding's place and message values.
+/// The input is a line of options, then each unit's line with its tree on the next one. Each output line is a
+/// finding's place and message values, or with `matchesOnly` one kept pair.
 pub fn near_duplicate_report(args: &[String]) {
     let (input, out) = crate::cli::in_and_out("near-duplicate-report", args);
     let text = crate::cli::args::read(&input);
@@ -209,7 +223,8 @@ pub fn near_duplicate_report(args: &[String]) {
     let mut headers = Vec::new();
     let mut trees = Vec::new();
     while let Some(header) = lines.next() {
-        headers.push(serde_json::from_str::<Header>(header).unwrap_or_else(|problem| input_problem(problem)));
+        let header = mapped_surrogates(header);
+        headers.push(serde_json::from_str::<Header>(&header).unwrap_or_else(|problem| input_problem(problem)));
         trees.push(lines.next().unwrap_or_else(|| input_problem("a unit without a tree")));
     }
     let trees = parsed(&trees);
@@ -240,9 +255,17 @@ pub fn near_duplicate_report(args: &[String]) {
             tree,
         })
         .collect();
+    let written: Vec<String> = if options.matches_only {
+        matching(&units, findings, options.exact_copies_reported)
+    } else {
+        reported(&units, findings, options.exact_copies_reported)
+            .iter()
+            .map(line)
+            .collect()
+    };
     let mut sink = crate::cli::args::sink(Some(&out));
-    for report in reported(&units, findings, options.exact_copies_reported) {
-        writeln!(sink, "{}", line(&report)).expect("write");
+    for written in written {
+        writeln!(sink, "{written}").expect("write");
     }
     sink.flush().expect("write");
 }

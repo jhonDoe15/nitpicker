@@ -142,16 +142,16 @@ findings (fixed: the key holds a build id the engine reports).
 
 ## Unfinished work
 
-Three branches hold work that is not in this one. None is proven.
+Work of `experiment/open-one-typescript-program` that is not merged: a formatter change that must be checked on real
+templates, because it could hide findings, and parsed files shared between config folders, which was not measured.
 
-| Branch                                   | What it holds                                                                                                              | What is missing                                                                                                                                         |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `experiment/open-one-typescript-program` | the lint's type checkers share one program; design, cost split and memory plan for one process that loads the project once | never built into the whole engine, no findings compared. Also a formatter change that must be checked on real templates, because it could hide findings |
+## One program for the lint sessions
 
-`experiment/open-one-typescript-program` was then built into the whole engine and is not merged
-([#7147](https://github.com/jhonDoe15/nitpicker/issues/7147)). With four checkers on one program the checker panicked,
-and all five full runs of this repository ended with tool errors and other findings, so no time or memory saving is
-proven. Its second commit, parsed files shared between config folders, was not measured on its own.
+The lint's type checkers share one TypeScript program
+([#7147](https://github.com/jhonDoe15/nitpicker/issues/7147)). It crashed at first because one path still asked another
+session's checker. With that fixed, five runs of this repository before and after gave the same findings, and the peak
+memory of the lint call went from 2.75 to 2.42 GB. On the 2,499 files of Documenso's web app, four sessions went from
+2.16 to 1.86 GB with the same 39,906 finding rows. Time and CPU did not change beyond the noise.
 
 ## Ideas not started
 
@@ -281,6 +281,10 @@ give that much.
   takes 9 s instead of 19 s on one, 53 s instead of 66 s on Backstage, and as long as before where many files are not
   formatted.
 - Follow-up: the engine now judges JSON too, so one command settles everything that does not go to Prettier.
+  Plain block-style YAML is settled there too: 33 of 53 YAML files on Backstage that used to reach Prettier.
+  Projected for a full run: Backstage about 13 s less wall time, about 1 % of an 1,152 s run, and no clear change in
+  CPU time (estimated: the formatting check measured on its own). Spring Boot: none, the Java run does not use
+  Prettier. JSON and YAML: under 1 s on both (guess; no timing of their own).
 - Run `--debug rule-gates=check` on real projects of other styles.
 - Run the full test suite, `npm run check:coverage`, `npm run check:engine` and two reviews.
 - Get the changed workflows green. Their first run in CI found four causes: the wait left over from the merge, Rust code

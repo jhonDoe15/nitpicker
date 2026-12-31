@@ -8,6 +8,7 @@ const { projectWith } = useTemporaryProjects('nitpicker-prettier-matching-', { k
 
 const FILES = [
   '.x.json',
+  '.nitpicker-diff-tsconfig-1.json',
   'root.ts',
   'src/.d/a.ts',
   'src/.d/deep/b.mjs',

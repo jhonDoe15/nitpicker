@@ -1,140 +1,144 @@
-def pinned = project.ext.nitpickerPinned
-def reportDir = project.ext.nitpickerReportDir
-def toolCommand = project.ext.nitpickerToolCommand
-def writeRules = project.ext.nitpickerWriteRules
-def rulesDir = new File(buildscript.sourceFile.parentFile, '../rules')
-def javaHome = new File(System.getProperty('java.home'))
+def scriptDirectory = buildscript.sourceFile.parentFile
+def rulesDir = new File(scriptDirectory, '../rules')
 
-configurations {
-    nitpickerForbiddenApis { canBeConsumed = false }
-}
-dependencies {
-    nitpickerForbiddenApis "de.thetaphi:forbiddenapis:${pinned.forbiddenapis}"
-}
+gradle.ext.nitpickerProjectScript = { Project project ->
+    def pinned = project.ext.nitpickerPinned
+    def reportDir = project.ext.nitpickerReportDir
+    def toolCommand = project.ext.nitpickerToolCommand
+    def writeRules = project.ext.nitpickerWriteRules
+    def javaHome = new File(System.getProperty('java.home'))
 
-def analyzedClassDirs = project.ext.nitpickerAnalyzedClassDirs
-tasks.register('nitpickerForbiddenApis') { task ->
-    group = 'nitpicker'
-    dependsOn tasks.named('classes')
-    def report = reportDir.map { it.file('forbidden-apis.txt') }
-    inputs.files({ analyzedClassDirs() }, sourceSets.main.compileClasspath, new File(rulesDir, 'forbidden-apis.txt'))
-        .withPropertyName('classes')
-    inputs.files(project.ext.nitpickerToolCommandInputs).withPropertyName('toolCommands')
-    inputs.property('engine', providers.environmentVariable('NITPICKER_ENGINE').orElse(''))
-    outputs.file(report).withPropertyName('report')
-    onlyIf { analyzedClassDirs().any { it.exists() && it.list()?.length } }
-    doLast {
-        reportDir.get().asFile.mkdirs()
-        def classDirs = analyzedClassDirs().findAll { it.exists() }
-        def libraries = sourceSets.main.compileClasspath.files.findAll { it.exists() }
-        def reportFile = report.get().asFile
-        def commandDirectory = temporaryDir
-        def toolHost = gradle.ext.nitpickerToolHost
-        def projectJavaHome = gradle.ext.nitpickerProjectJavaHome.call(project)
-        def job = [
-            java     : new File(projectJavaHome, 'bin/java').absolutePath,
-            classpath: configurations.nitpickerForbiddenApis.files*.absolutePath,
-            mainClass: 'de.thetaphi.forbiddenapis.cli.CliMain',
-            cwd      : projectDir.absolutePath,
-        ]
-        def enginePlan = new File(commandDirectory, 'forbidden-apis-engine-plan.json')
-        enginePlan.text = groovy.json.JsonOutput.toJson([
-            report          : reportFile.absolutePath,
-            classDirectories: classDirs*.absolutePath,
-            libraries       : libraries*.absolutePath,
-            signatures      : new File(rulesDir, 'forbidden-apis.txt').absolutePath,
-            javaHome        : projectJavaHome.absolutePath,
-        ])
-        toolHost.inWorker(task) { ExecOperations exec ->
-            writeRules('forbidden-apis-engine', enginePlan)
-            if (reportFile.exists()) {
-                return
-            }
-            def command = toolCommand('forbiddenapis', [
+    configurations {
+        nitpickerForbiddenApis { canBeConsumed = false }
+    }
+    dependencies {
+        nitpickerForbiddenApis "de.thetaphi:forbiddenapis:${pinned.forbiddenapis}"
+    }
+
+    def analyzedClassDirs = project.ext.nitpickerAnalyzedClassDirs
+    tasks.register('nitpickerForbiddenApis') { task ->
+        group = 'nitpicker'
+        dependsOn tasks.named('classes')
+        def report = reportDir.map { it.file('forbidden-apis.txt') }
+        inputs.files({ analyzedClassDirs() }, sourceSets.main.compileClasspath, new File(rulesDir, 'forbidden-apis.txt'))
+            .withPropertyName('classes')
+        inputs.files(project.ext.nitpickerToolCommandInputs).withPropertyName('toolCommands')
+        inputs.property('engine', providers.environmentVariable('NITPICKER_ENGINE').orElse(''))
+        outputs.file(report).withPropertyName('report')
+        onlyIf { analyzedClassDirs().any { it.exists() && it.list()?.length } }
+        doLast {
+            reportDir.get().asFile.mkdirs()
+            def classDirs = analyzedClassDirs().findAll { it.exists() }
+            def libraries = sourceSets.main.compileClasspath.files.findAll { it.exists() }
+            def reportFile = report.get().asFile
+            def commandDirectory = temporaryDir
+            def toolHost = gradle.ext.nitpickerToolHost
+            def projectJavaHome = gradle.ext.nitpickerProjectJavaHome.call(project)
+            def job = [
+                java     : new File(projectJavaHome, 'bin/java').absolutePath,
+                classpath: configurations.nitpickerForbiddenApis.files*.absolutePath,
+                mainClass: 'de.thetaphi.forbiddenapis.cli.CliMain',
+                cwd      : projectDir.absolutePath,
+            ]
+            def enginePlan = new File(commandDirectory, 'forbidden-apis-engine-plan.json')
+            enginePlan.text = groovy.json.JsonOutput.toJson([
+                report          : reportFile.absolutePath,
                 classDirectories: classDirs*.absolutePath,
                 libraries       : libraries*.absolutePath,
                 signatures      : new File(rulesDir, 'forbidden-apis.txt').absolutePath,
-            ], commandDirectory)
-            def result = toolHost.javaExec(project, exec, job + [args: command.args.collect { it.toString() }])
-            def text = result.stdout + result.stderr
-            reportFile.text = text
-            if (!command.accepts(result.status)) {
-                throw new GradleException("forbiddenapis failed with exit code ${result.status}: ${text.trim()}")
+                javaHome        : projectJavaHome.absolutePath,
+            ])
+            toolHost.inWorker(task) { ExecOperations exec ->
+                writeRules('forbidden-apis-engine', enginePlan)
+                if (reportFile.exists()) {
+                    return
+                }
+                def command = toolCommand('forbiddenapis', [
+                    classDirectories: classDirs*.absolutePath,
+                    libraries       : libraries*.absolutePath,
+                    signatures      : new File(rulesDir, 'forbidden-apis.txt').absolutePath,
+                ], commandDirectory)
+                def result = toolHost.javaExec(project, exec, job + [args: command.args.collect { it.toString() }])
+                def text = result.stdout + result.stderr
+                reportFile.text = text
+                if (!command.accepts(result.status)) {
+                    throw new GradleException("forbiddenapis failed with exit code ${result.status}: ${text.trim()}")
+                }
             }
         }
     }
-}
 
-def analysisRoot = project.ext.nitpickerAnalysisRoot
-def compilerOf = project.ext.nitpickerCompilerOf
-def pathsOf = { Collection<File> files -> files.collect { it.absolutePath } }
-def runNode = project.ext.nitpickerRunNode
-def guardsRunner = ['gradle-guards.mts', 'gradle-guards.mjs']
-    .collect { new File(buildscript.sourceFile.parentFile, "../../adapters/gradle-reports/${it}").canonicalFile }
-    .find { it.exists() }
-def lintBaseline = gradle.startParameter.projectProperties['nitpicker.lintBaseline']
+    def analysisRoot = project.ext.nitpickerAnalysisRoot
+    def compilerOf = project.ext.nitpickerCompilerOf
+    def pathsOf = { Collection<File> files -> files.collect { it.absolutePath } }
+    def runNode = project.ext.nitpickerRunNode
+    def guardsRunner = ['gradle-guards.mts', 'gradle-guards.mjs']
+        .collect { new File(scriptDirectory, "../../adapters/gradle-reports/${it}").canonicalFile }
+        .find { it.exists() }
+    def lintBaseline = gradle.startParameter.projectProperties['nitpicker.lintBaseline']
 
-tasks.register('nitpickerLint') {
-    group = 'nitpicker'
-    description = 'Runs the javac lint and reads the sealed permits from guards-plan.json.'
-    dependsOn tasks.named('classes')
-    dependsOn { project.ext.nitpickerTestSourceSets().collect { tasks.named(it.classesTaskName) } }
-    onlyIf {
-        def sets = [sourceSets.main] + project.ext.nitpickerTestSourceSets()
-        sets.any { !project.ext.nitpickerOutsideBuild(it.allJava).matching { include '**/*.java' }.isEmpty() } ||
-            sourceSets.main.output.classesDirs.files.any {
-                it.exists() && !project.fileTree(it) { include '**/*.class' }.isEmpty()
-            }
-    }
-    doLast { task ->
-        def compile = tasks.named('compileJava').get()
-        def testSets = project.ext.nitpickerTestSourceSets().findAll { !project.ext.nitpickerOutsideBuild(it.allJava).isEmpty() }
-        def testCompiles = testSets.collect { tasks.named(it.compileJavaTaskName).get() }
-        def testClassDirs = testSets.collectMany { it.output.classesDirs.files }
-        def javac = compile.javaCompiler.orNull?.executablePath?.asFile ?: new File(javaHome, 'bin/javac')
-        def lintDirectory = layout.buildDirectory.dir('nitpicker-lint').get().asFile
-        def generated = compile.options.generatedSourceOutputDirectory.asFile.orNull
-        reportDir.get().asFile.mkdirs()
-        reportDir.get().file('guards-plan.json').asFile.text = groovy.json.JsonOutput.toJson([
-            classDirectories: pathsOf(sourceSets.main.output.classesDirs.files.findAll { it.exists() }),
-            lint            : [
-                root            : analysisRoot.absolutePath,
-                basedir         : projectDir.absolutePath,
-                reportRoot      : analysisRoot.absolutePath,
-                sources         : pathsOf(project.ext.nitpickerOutsideBuild(sourceSets.main.allJava).files),
-                generatedSources: generated == null ? ([]) : [generated.absolutePath],
-                classDirectory  : compile.destinationDirectory.get().asFile.absolutePath,
-                classpath       : pathsOf(compile.classpath.files),
-                processorPath   : pathsOf(compile.options.annotationProcessorPath?.files ?: []),
-                javac           : javac.absolutePath,
-                compiler        : compilerOf(compile),
-                workDirectory   : new File(lintDirectory, 'work').absolutePath,
-                cacheDirectory  : lintDirectory.absolutePath,
-                capture         : [stamp: gradle.ext.nitpickerBuildStamp, logs: [project.ext.nitpickerLintCapture('compileJava')]],
-            ] + (testCompiles.isEmpty() ? ([:]) : [
-                test            : [
-                    sources         : pathsOf(testSets.collectMany { project.ext.nitpickerOutsideBuild(it.allJava).files }.unique()),
-                    generatedSources: pathsOf(testCompiles.collect { it.options.generatedSourceOutputDirectory.asFile.orNull }
-                        .findAll { it != null }),
-                    classDirectory  : testCompiles[0].destinationDirectory.get().asFile.absolutePath,
-                    classpath       : pathsOf(testCompiles.collectMany { it.classpath.files }.unique()
-                        .findAll { !testClassDirs.contains(it) }),
-                    processorPath   : pathsOf(testCompiles.collectMany { it.options.annotationProcessorPath?.files ?: [] }.unique()),
-                    compiler        : compilerOf(testCompiles[0]),
-                    capture         : [
-                        stamp: gradle.ext.nitpickerBuildStamp,
-                        logs : testCompiles.collect { project.ext.nitpickerLintCapture(it.name) },
+    tasks.register('nitpickerLint') {
+        group = 'nitpicker'
+        description = 'Runs the javac lint and reads the sealed permits from guards-plan.json.'
+        dependsOn tasks.named('classes')
+        dependsOn { project.ext.nitpickerTestSourceSets().collect { tasks.named(it.classesTaskName) } }
+        onlyIf {
+            def sets = [sourceSets.main] + project.ext.nitpickerTestSourceSets()
+            sets.any { !project.ext.nitpickerOutsideBuild(it.allJava).matching { include '**/*.java' }.isEmpty() } ||
+                sourceSets.main.output.classesDirs.files.any {
+                    it.exists() && !project.fileTree(it) { include '**/*.class' }.isEmpty()
+                }
+        }
+        doLast { task ->
+            def compile = tasks.named('compileJava').get()
+            def testSets = project.ext.nitpickerTestSourceSets().findAll { !project.ext.nitpickerOutsideBuild(it.allJava).isEmpty() }
+            def testCompiles = testSets.collect { tasks.named(it.compileJavaTaskName).get() }
+            def testClassDirs = testSets.collectMany { it.output.classesDirs.files }
+            def javac = compile.javaCompiler.orNull?.executablePath?.asFile ?: new File(javaHome, 'bin/javac')
+            def lintDirectory = layout.buildDirectory.dir('nitpicker-lint').get().asFile
+            def generated = compile.options.generatedSourceOutputDirectory.asFile.orNull
+            reportDir.get().asFile.mkdirs()
+            reportDir.get().file('guards-plan.json').asFile.text = groovy.json.JsonOutput.toJson([
+                classDirectories: pathsOf(sourceSets.main.output.classesDirs.files.findAll { it.exists() }),
+                lint            : [
+                    root            : analysisRoot.absolutePath,
+                    basedir         : projectDir.absolutePath,
+                    reportRoot      : analysisRoot.absolutePath,
+                    sources         : pathsOf(project.ext.nitpickerOutsideBuild(sourceSets.main.allJava).files),
+                    generatedSources: generated == null ? ([]) : [generated.absolutePath],
+                    classDirectory  : compile.destinationDirectory.get().asFile.absolutePath,
+                    classpath       : pathsOf(compile.classpath.files),
+                    processorPath   : pathsOf(compile.options.annotationProcessorPath?.files ?: []),
+                    javac           : javac.absolutePath,
+                    compiler        : compilerOf(compile),
+                    workDirectory   : new File(lintDirectory, 'work').absolutePath,
+                    cacheDirectory  : lintDirectory.absolutePath,
+                    capture         : [stamp: gradle.ext.nitpickerBuildStamp, logs: [project.ext.nitpickerLintCapture('compileJava')]],
+                ] + (testCompiles.isEmpty() ? ([:]) : [
+                    test            : [
+                        sources         : pathsOf(testSets.collectMany { project.ext.nitpickerOutsideBuild(it.allJava).files }.unique()),
+                        generatedSources: pathsOf(testCompiles.collect { it.options.generatedSourceOutputDirectory.asFile.orNull }
+                            .findAll { it != null }),
+                        classDirectory  : testCompiles[0].destinationDirectory.get().asFile.absolutePath,
+                        classpath       : pathsOf(testCompiles.collectMany { it.classpath.files }.unique()
+                            .findAll { !testClassDirs.contains(it) }),
+                        processorPath   : pathsOf(testCompiles.collectMany { it.options.annotationProcessorPath?.files ?: [] }.unique()),
+                        compiler        : compilerOf(testCompiles[0]),
+                        capture         : [
+                            stamp: gradle.ext.nitpickerBuildStamp,
+                            logs : testCompiles.collect { project.ext.nitpickerLintCapture(it.name) },
+                        ],
                     ],
-                ],
-            ]),
-        ])
-        // The javac runs go to a Gradle worker, so the project's other tool tasks run meanwhile.
-        def arguments = [reportDir.get().asFile.absolutePath] + (lintBaseline ? ([lintBaseline.toString()]) : [])
-        def environment = gradle.ext.nitpickerToolHost.environment(project)
-        gradle.ext.nitpickerToolHost.inWorker(task) {
-            runNode(guardsRunner, arguments, 'nitpicker could not run the javac lint', environment)
+                ]),
+            ])
+            // The javac runs go to a Gradle worker, so the project's other tool tasks run meanwhile.
+            def arguments = [reportDir.get().asFile.absolutePath] + (lintBaseline ? ([lintBaseline.toString()]) : [])
+            def environment = gradle.ext.nitpickerToolHost.environment(project)
+            gradle.ext.nitpickerToolHost.inWorker(task) {
+                runNode(guardsRunner, arguments, 'nitpicker could not run the javac lint', environment)
+            }
         }
     }
-}
 
-tasks.named('nitpickerJava') { dependsOn 'nitpickerForbiddenApis', 'nitpickerLint' }
+    tasks.named('nitpickerJava') { dependsOn 'nitpickerForbiddenApis', 'nitpickerLint' }
+}
