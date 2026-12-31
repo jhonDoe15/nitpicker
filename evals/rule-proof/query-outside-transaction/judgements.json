@@ -1,0 +1,230 @@
+{
+  "8f82e9b90b54": {
+    "verdict": "true",
+    "reason": "The write is on the module client inside an interactive transaction, so a rollback keeps it."
+  },
+  "03f7dfef34d7": {
+    "verdict": "true",
+    "reason": "The write is on the module client inside an interactive transaction, so a rollback keeps it."
+  },
+  "ed333c9d6f64": {
+    "verdict": "same",
+    "reason": "Reports the same write outside the transaction."
+  },
+  "f481d29e813d": {
+    "verdict": "same",
+    "reason": "Reports the same write outside the transaction."
+  },
+  "3139cd18b18c": {
+    "verdict": "true",
+    "reason": "The helper reads or writes through the injected repository while the transaction of the manager is still open."
+  },
+  "74af3f9cdfc8": {
+    "verdict": "true",
+    "reason": "The helper reads or writes through the injected repository while the transaction of the manager is still open."
+  },
+  "b1eecc4d006d": {
+    "verdict": "true",
+    "reason": "The helper reads or writes through the injected repository while the transaction of the manager is still open."
+  },
+  "f6bba461d206": {
+    "verdict": "true",
+    "reason": "The helper reads or writes through the injected repository while the transaction of the manager is still open."
+  },
+  "5b039bfed216": {
+    "verdict": "true",
+    "reason": "The helper reads or writes through the injected repository while the transaction of the manager is still open."
+  },
+  "3a6359f81f6f": {
+    "verdict": "true",
+    "reason": "The helper reads or writes through the injected repository while the transaction of the manager is still open."
+  },
+  "adbae306aeb5": {
+    "verdict": "unrelated",
+    "reason": "A style or typing report on the line, not the transaction problem."
+  },
+  "40d5106cdcd8": {
+    "verdict": "unrelated",
+    "reason": "A style or typing report on the line, not the transaction problem."
+  },
+  "879059f2cd8e": {
+    "verdict": "unrelated",
+    "reason": "A style or typing report on the line, not the transaction problem."
+  },
+  "57befacba05b": {
+    "verdict": "unrelated",
+    "reason": "A style or typing report on the line, not the transaction problem."
+  },
+  "6efc881fe541": {
+    "verdict": "unrelated",
+    "reason": "A style or typing report on the line, not the transaction problem."
+  },
+  "814a3d25a8f6": {
+    "verdict": "unrelated",
+    "reason": "A style or typing report on the line, not the transaction problem."
+  },
+  "a218634cb317": {
+    "verdict": "unrelated",
+    "reason": "A style or typing report on the line, not the transaction problem."
+  },
+  "d9e341ce0126": {
+    "verdict": "true",
+    "reason": "No transaction option reaches the query (absent, or nested inside where), and the project sets up no continuation-local storage."
+  },
+  "16c0bf88d5d3": {
+    "verdict": "true",
+    "reason": "No transaction option reaches the query (absent, or nested inside where), and the project sets up no continuation-local storage."
+  },
+  "d9d7bedfae3c": {
+    "verdict": "true",
+    "reason": "No transaction option reaches the query (absent, or nested inside where), and the project sets up no continuation-local storage."
+  },
+  "ae132dc5530c": {
+    "verdict": "true",
+    "reason": "No transaction option reaches the query (absent, or nested inside where), and the project sets up no continuation-local storage."
+  },
+  "5fbec82b55fa": {
+    "verdict": "true",
+    "reason": "No transaction option reaches the query (absent, or nested inside where), and the project sets up no continuation-local storage."
+  },
+  "a146954d8558": {
+    "verdict": "true",
+    "reason": "No transaction option reaches the query (absent, or nested inside where), and the project sets up no continuation-local storage."
+  },
+  "31c7eb318c03": {
+    "verdict": "true",
+    "reason": "No transaction option reaches the query (absent, or nested inside where), and the project sets up no continuation-local storage."
+  },
+  "0a4ce5daed68": {
+    "verdict": "true",
+    "reason": "No transaction option reaches the query (absent, or nested inside where), and the project sets up no continuation-local storage."
+  },
+  "cfb506136b7a": {
+    "verdict": "unrelated",
+    "reason": "A style or typing report on the line, not the transaction problem."
+  },
+  "39657bb74935": {
+    "verdict": "unrelated",
+    "reason": "A style or typing report on the line, not the transaction problem."
+  },
+  "2edf2ee9f5f6": {
+    "verdict": "unrelated",
+    "reason": "A style or typing report on the line, not the transaction problem."
+  },
+  "de6dfab7157a": {
+    "verdict": "true",
+    "reason": "The helper writes through the module client while the interactive transaction is open, so a rollback keeps the write."
+  },
+  "d91443a321b6": {
+    "verdict": "true",
+    "reason": "The helper writes through the module client while the interactive transaction is open, so a rollback keeps the write."
+  },
+  "3fca74a71b31": {
+    "verdict": "true",
+    "reason": "The helper writes through the module client while the interactive transaction is open, so a rollback keeps the write."
+  },
+  "7868e6001a70": {
+    "verdict": "true",
+    "reason": "The helper opens a transaction of its own on the same client, which commits whatever the outer one does."
+  },
+  "e78f962f9845": {
+    "verdict": "true",
+    "reason": "The read is on the module client inside an interactive transaction."
+  },
+  "d8f5e51b5d28": {
+    "verdict": "true",
+    "reason": "The write is on the module client inside an interactive transaction, so a rollback keeps it."
+  },
+  "bafbc912677f": {
+    "verdict": "true",
+    "reason": "The write is on the module client inside an interactive transaction, so a rollback keeps it."
+  },
+  "9a6475722aa8": {
+    "verdict": "true",
+    "reason": "The write is on the module client inside an interactive transaction, so a rollback keeps it."
+  },
+  "63d464917d68": {
+    "verdict": "true",
+    "reason": "The write is on the module client inside an interactive transaction, so a rollback keeps it."
+  },
+  "0087d80e5005": {
+    "verdict": "true",
+    "reason": "The helper opens its own transaction on the root client inside the outer one, so it commits on its own."
+  },
+  "18cc8af2e53a": {
+    "verdict": "true",
+    "reason": "The helper opens its own transaction on the root client inside the outer one, so it commits on its own."
+  },
+  "ac84fd98753d": {
+    "verdict": "true",
+    "reason": "The read is on the root client inside the transaction, not on tx."
+  },
+  "f7752aee2b89": {
+    "verdict": "true",
+    "reason": "The read is on the root client inside the transaction, not on tx."
+  },
+  "b89420584428": {
+    "verdict": "true",
+    "reason": "The read is on the root client inside the transaction, not on tx."
+  },
+  "575993bae908": {
+    "verdict": "true",
+    "reason": "The read is on the root client inside the transaction, not on tx."
+  },
+  "9703b3a15311": {
+    "verdict": "true",
+    "reason": "The read is on the root client inside the transaction, not on tx."
+  },
+  "7be09c83cd2d": {
+    "verdict": "true",
+    "reason": "The read is on the root client inside the transaction, not on tx."
+  },
+  "c1846278cd54": {
+    "verdict": "true",
+    "reason": "The read is on the root client inside the transaction, not on tx."
+  },
+  "c3195aff3ee0": {
+    "verdict": "true",
+    "reason": "The called method opens a second transaction on the data source, which commits on its own."
+  },
+  "66d3d9208ff5": {
+    "verdict": "true",
+    "reason": "The migration opens a managed transaction and runs the update without it."
+  },
+  "4d2154fbf66d": {
+    "verdict": "debatable",
+    "reason": "A test that reads while it holds a table lock; leaving the transaction off may be what it means to do."
+  },
+  "0b2fcf01c365": {
+    "verdict": "true",
+    "reason": "The read in the managed transaction passes no transaction, and no continuation-local storage is set up."
+  },
+  "10d282cb2b12": {
+    "verdict": "true",
+    "reason": "The read in the managed transaction passes no transaction, and no continuation-local storage is set up."
+  },
+  "8259fb06a1ec": {
+    "verdict": "true",
+    "reason": "The read in the managed transaction passes no transaction, and no continuation-local storage is set up."
+  },
+  "136bdcf21828": {
+    "verdict": "true",
+    "reason": "The read in the managed transaction passes no transaction, and no continuation-local storage is set up."
+  },
+  "e696709b4f6f": {
+    "verdict": "debatable",
+    "reason": "A progress update that is probably meant to be visible before the transaction commits."
+  },
+  "d199906d412e": {
+    "verdict": "true",
+    "reason": "The read is on the root client inside the transaction, not on trx."
+  },
+  "fab804f3f05f": {
+    "verdict": "true",
+    "reason": "getConnection().execute without the transaction context runs on a pool connection, so the advisory lock is not held by the transaction."
+  },
+  "b1f1335f3913": {
+    "verdict": "true",
+    "reason": "getConnection().execute without the transaction context runs on a pool connection, so the advisory lock is not held by the transaction."
+  }
+}
