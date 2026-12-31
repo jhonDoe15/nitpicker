@@ -192,6 +192,42 @@ describe('folders whose runner clears mocks between tests', () => {
       [],
     ],
     [
+      'only restoring where an imported package.json names sources whose comment clears',
+      {
+        'vitest.config.ts':
+          "import manifest from './package.json';\nexport default { test: { name: manifest.name, restoreMocks: true } };",
+        'package.json': JSON.stringify({ name: 'a', exports: './src/index.ts' }),
+        'src/index.ts': 'export const reset = (send) => send.mockClear();',
+      },
+      [{ scope: '.', clearing: 'restores' }],
+    ],
+    [
+      'a setup file under the jest key of a required package.json',
+      {
+        'jest.config.js': "module.exports = require('./package.json').jest;",
+        'package.json': JSON.stringify({ jest: { setupFiles: ['./clear.js'] } }),
+        'clear.js': 'beforeEach(() => jest.clearAllMocks());',
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
+      'nothing in comments',
+      {
+        'vitest.config.ts':
+          "// clearMocks: true\n/* import base from '@/vitest.shared'; */\nimport './setup';\nexport default {};",
+        'setup.ts': '/** Restore it with `mockRestore()` or `restoreAllMocks()`. */\nexport {};',
+      },
+      [],
+    ],
+    [
+      'a call after a string that opens a comment',
+      {
+        'vitest.config.ts': "import './setup';",
+        'setup.ts': "const files = ' /*';\nafterEach(() => vi.clearAllMocks()); // */",
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
       'tooling imports and ts-jest only',
       {
         'vitest.config.ts':

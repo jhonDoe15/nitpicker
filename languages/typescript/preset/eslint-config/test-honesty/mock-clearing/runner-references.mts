@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type TypeScript from 'typescript';
 import { childrenOf, typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
 import { firstCaptures } from '../../../../../../shared/values/text/captures.mts';
@@ -13,6 +14,7 @@ const SOURCE_KEY = new RegExp(
   ].join('|'),
   'iu',
 );
+export const MANIFEST = 'package.json';
 const PATH_STRING = /^(?:<rootDir>\/)?([^\s]+\.[cm]?[jt]sx?|\.{1,2}\/[^\s.]+)$/u;
 
 const QUOTED = /(?=['"`]([^'"`\n]+)['"`])/gu;
@@ -42,8 +44,34 @@ function mayNamePaths(text: string, specifiers: readonly string[]): boolean {
   );
 }
 
+function sourceOf(file: string, text: string): TypeScript.SourceFile {
+  return ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+}
+
+export function withoutComments(file: string, text: string): string {
+  return ts.createPrinter({ removeComments: true }).printFile(sourceOf(file, text));
+}
+
+function isJestKey(node: TypeScript.Node): boolean {
+  return (
+    ts.isPropertyAssignment(node) && ts.isStringLiteral(node.name) && node.name.text === 'jest'
+  );
+}
+
+function searchRoots(file: string, source: TypeScript.SourceFile): TypeScript.Node[] {
+  if (path.basename(file) !== MANIFEST) {
+    return [source];
+  }
+  const objects = source.statements.flatMap((statement) =>
+    ts.isExpressionStatement(statement) && ts.isObjectLiteralExpression(statement.expression)
+      ? [statement.expression]
+      : [],
+  );
+  return objects.flatMap(({ properties }) => properties.filter(isJestKey));
+}
+
 function pathsIn(file: string, text: string): string[] {
-  const nodes: TypeScript.Node[] = [ts.createSourceFile(file, text, ts.ScriptTarget.Latest)];
+  const nodes = searchRoots(file, sourceOf(file, text));
   const paths: string[] = [];
   for (const node of nodes) {
     const value = ts.isStringLiteralLike(node) && !node.text.includes('\0') ? node.text : '';

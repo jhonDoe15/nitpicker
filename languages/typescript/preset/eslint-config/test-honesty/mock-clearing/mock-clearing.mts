@@ -3,11 +3,16 @@ import path from 'node:path';
 import { projectFilePaths } from '../../../../../../shared/project-files/project-files.mts';
 import { isFile } from '../../../../../../shared/filesystem.mts';
 import { firstCaptures } from '../../../../../../shared/values/text/captures.mts';
-import { runnerReferences, type RunnerReferences, SPECIFIERS } from './runner-references.mts';
+import {
+  MANIFEST,
+  runnerReferences,
+  type RunnerReferences,
+  SPECIFIERS,
+  withoutComments,
+} from './runner-references.mts';
 
 const RUNNER_CONFIG =
   /^(?:vite(?:st)?(?:\.[\w-]+)?\.config|vitest\.(?:workspace|projects)|jest\.config(?:\.[\w-]+)?)\.[cm]?[jt]s(?:on)?$/u;
-const MANIFEST = 'package.json';
 const CLEARING_FLAG = /\b(?:clearMocks|resetMocks|mockReset)['"]?\s*:(?!\s*false\b)/u;
 const CLEARING_CALL =
   /\b(?:clearAllMocks|resetAllMocks|mockClear|mockReset|mockRestore|resetCalls)\b(?!['"]\s*:)/u;
@@ -72,20 +77,26 @@ function directlyRelated(
   ].flatMap((each) => (each === undefined ? [] : [each]));
 }
 
-function relatedTexts(configFile: string, projectRoot: string): string[] {
+type Source = { readonly file: string; readonly text: string };
+
+function relatedSources(configFile: string, projectRoot: string): Source[] {
   const seen = new Set([configFile]);
   const queue = [{ file: configFile, depth: 0 }];
-  const texts: string[] = [];
+  const sources: Source[] = [];
   for (const { file, depth } of queue) {
     const references = runnerReferences(file);
-    texts.push(references.text);
+    sources.push({ file, text: references.text });
     const next = depth < FOLLOWED_LEVELS ? directlyRelated(file, references, projectRoot) : [];
     for (const related of next.filter((each) => !seen.has(each))) {
       seen.add(related);
       queue.push({ file: related, depth: depth + 1 });
     }
   }
-  return texts;
+  return sources;
+}
+
+function holdsInCode({ file, text }: Source, test: (code: string) => boolean): boolean {
+  return test(text) && test(withoutComments(file, text));
 }
 
 function hasUnknownBase(text: string): boolean {
@@ -105,6 +116,10 @@ function clears(text: string): boolean {
   return CLEARING_FLAG.test(text) || CLEARING_CALL.test(text);
 }
 
+function restores(text: string): boolean {
+  return RESTORING.test(text);
+}
+
 function manifestClears(text: string): boolean {
   return SELF_CLEARING_RUNNERS.test(text) || (text.includes('"jest"') && CLEARING_FLAG.test(text));
 }
@@ -121,11 +136,14 @@ function clearingOf(file: string, projectRoot: string): Clearing | undefined {
   if (path.basename(file) === MANIFEST) {
     return manifestClearing(file);
   }
-  const texts = relatedTexts(file, projectRoot);
-  if (texts.slice(0, 1).some(hasUnknownBase) || texts.some(clears)) {
+  const sources = relatedSources(file, projectRoot);
+  if (
+    sources.slice(0, 1).some((config) => holdsInCode(config, hasUnknownBase)) ||
+    sources.some((each) => holdsInCode(each, clears))
+  ) {
     return 'clears';
   }
-  return texts.some((each) => RESTORING.test(each)) ? 'restores' : undefined;
+  return sources.some((each) => holdsInCode(each, restores)) ? 'restores' : undefined;
 }
 
 function isRunnerConfig(file: string): boolean {
