@@ -226,7 +226,9 @@ describe('a failed shared run', () => {
     ['`base` (lib test)', false],
     ['`base` (lib)', true],
     ['`base` (build script)', true],
-    ['`app` (test "t")', true],
+    ['`app` (test "t")', false],
+    ['`app` (bench "b")', false],
+    ['`app` (lib)', true],
   ])('with %s failing keeps app from using it: %s', (unit, blocked) => {
     const crate = { name: 'app', members, builtOn: new Set(['app', 'base']) };
     const blocks = blocksOf(crate);

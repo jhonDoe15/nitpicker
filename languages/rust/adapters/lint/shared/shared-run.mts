@@ -45,9 +45,8 @@ export function blocksOf({ name: mine, members, builtOn }: Crate): Blocks {
       errors.length === 0 ||
       errors.some((line) => {
         const [, name = '', target = ''] = FAILED_UNIT.exec(line) ?? [];
-        return (
-          !members.has(name) || name === mine || (builtOn.has(name) && LINKED_TARGETS.has(target))
-        );
+        const linked = (name === mine || builtOn.has(name)) && LINKED_TARGETS.has(target);
+        return !members.has(name) || linked;
       })
     );
   };
@@ -70,7 +69,10 @@ function canonical(folder: string): string {
 }
 
 function hasOwnSetup(folder: string, root: string): boolean {
-  const offset = path.relative(root, folder).split(path.sep);
+  const offset = path
+    .relative(root, folder)
+    .split(path.sep)
+    .filter((part) => part !== '');
   return offset.some((_part, depth) => {
     const between = insideFolder(root, offset.slice(0, depth + 1).join(path.sep), 'a crate');
     return OWN_SETUP.some((file) => existsSync(insideFolder(between, file, 'a setup file')));

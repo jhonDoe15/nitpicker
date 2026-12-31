@@ -57,10 +57,13 @@ its run selects, so the findings cache key of the `rust` analyzer holds the sele
 builds that per-crate feature sets would repeat cost more than these cases (#7034). One `cargo tree` of the
 selection says which workspace crates each crate builds on with those features. Features that cannot be united
 fail the shared run, and then the crates it blocks are checked alone. Clippy output, like that of `cargo tree`, is kept for the run in
-`<hash>/checks/nitpicker-shared-runs`. A crate is checked alone when it has its own `.cargo/config` or
+`<hash>/checks/nitpicker-shared-runs`. The full `cargo metadata`, which tells whether a package outside the
+workspace is built by path, is kept there too, one answer for all the crates of a run (#7366). `rust-dependencies`
+compiles nothing and does not ask. A crate is checked alone when it has its own `.cargo/config` or
 toolchain file or lies outside the workspace folder, or when the shared run did not say it finished all the crate
-needs: a unit of the crate, the library or build script of a workspace crate it builds on, or any package outside
-the workspace failed. A crate takes only the messages of its own build and of the libraries it builds on.
+needs: the library or build script of the crate or of a workspace crate it builds on, or any package outside
+the workspace failed. A test, bench, example or binary of the crate that fails needs no second run: `--keep-going`
+checks every other unit, and the shared run holds what that unit said. A crate takes only the messages of its own build and of the libraries it builds on.
 
 ## Clippy lints that are off (`languages/rust/catalog/clippy-lints.mts`)
 

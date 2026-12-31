@@ -49,7 +49,7 @@ describe('the packages of one workspace in one run', () => {
     let resolved = 0;
     for (const member of members) {
       const projectRoot = path.join(root, member);
-      mkdirSync(projectRoot);
+      mkdirSync(projectRoot, { recursive: true });
       if (member === setup) {
         writeFileSync(path.join(projectRoot, 'rust-toolchain'), 'stable');
       }
@@ -75,6 +75,10 @@ describe('the packages of one workspace in one run', () => {
 
   it('resolve its dependency graph once', () => {
     expect(resolves(['one', 'two', 'three'])).toBe(1);
+  });
+
+  it('and the package at the workspace root shares it too', () => {
+    expect(resolves(['.', 'one', 'two'])).toBe(1);
   });
 
   it('but for a package with its own toolchain, which resolves it itself', () => {
