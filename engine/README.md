@@ -1330,6 +1330,10 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
 | a higher-ranked bound behind a `+`: `impl A + for<'a> B<'a>`                     | `for<'a>`                                                   |
 | a function or macro named like a primitive type: `char::<_, E>('#')`, `str![..]` | the last letter becomes `_`; rules still read the real name |
 | `safe fn`, `safe static` and `unsafe static` in an `extern` block                | `safe`, `unsafe`                                            |
+| a lifetime as the first bound: `dyn 'static + Send`, `impl 'a + Trait`           | the lifetime and its `+`                                    |
+| a unit struct with a `where` clause: `struct A where T: B;`                      | the clause                                                  |
+| an attribute on a later element of a tuple: `(b, #[expect(x)] a.b())`            | every such attribute                                        |
+| an attribute on a closure's parameter: `\|#[a] y: u8\| y`                        | the attribute                                               |
 
 - `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above; `--depth` adds the code
   model's row of each module, the design facts and the repeated conditions, `--imports` one row per import from a
