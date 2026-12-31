@@ -175,13 +175,7 @@ describe('createHygieneAnalyzers', () => {
     expect(analyzer?.configurationHash).toMatch(/^[0-9a-f]{64}$/u);
     expect(analyzer?.createInvocation({ projectRoot: '/head', toolRoot: '/tool' })).toEqual({
       command: process.execPath,
-      args: [
-        '/tool/hosted.mjs',
-        '--check',
-        'repository-hygiene',
-        '--project-root',
-        '/head',
-      ],
+      args: ['/tool/hosted.mjs', '--check', 'repository-hygiene', '--project-root', '/head'],
       cwd: '/tool',
       launch: 'hosted',
     });

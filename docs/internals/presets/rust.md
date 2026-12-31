@@ -62,8 +62,9 @@ workspace is built by path, is kept there too, one answer for all the crates of 
 compiles nothing and does not ask. A crate is checked alone when it has its own `.cargo/config` or
 toolchain file or lies outside the workspace folder, or when the shared run did not say it finished all the crate
 needs: the library or build script of the crate or of a workspace crate it builds on, or any package outside
-the workspace failed. A test, bench, example or binary of the crate that fails needs no second run: `--keep-going`
-checks every other unit, and the shared run holds what that unit said. A crate takes only the messages of its own build and of the libraries it builds on.
+the workspace failed. A test, bench, example or binary of the crate that fails needs no second run when cargo
+reported why and every such error lies in the project: `--keep-going` checks every other unit. A unit that died
+without an error, or failed on a file outside the project, is checked alone. A crate takes only the messages of its own build and of the libraries it builds on.
 
 ## Clippy lints that are off (`languages/rust/catalog/clippy-lints.mts`)
 

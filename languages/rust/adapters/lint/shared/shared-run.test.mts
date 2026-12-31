@@ -218,6 +218,32 @@ describe('the dependencies of a crate', () => {
 
 const members = new Set(['app', 'base', 'other']);
 
+describe('a failed test of the crate itself', () => {
+  function runsAfter(spans: readonly { file: string; line: number }[]): number {
+    const error = compilerMessage({
+      level: 'error',
+      text: 'mismatched types',
+      spans,
+      kind: 'test',
+      name: 't',
+      manifestPath: path.join(folder('app'), 'Cargo.toml'),
+    });
+    const stopped = { ...failed('`app` (test "t")'), stdout: error };
+    const environment = runProjectsEnvironment(names.map(folder));
+    const app = contextOf('app', { environment, replies: { clippy: stopped, alone: passed } });
+    clippy(app.context, workspace);
+    return app.calls.filter(([command]) => command === 'clippy').length;
+  }
+
+  it.each([
+    ['whose error is in the project needs no second run', [{ file: 'app/tests/t.rs', line: 1 }], 1],
+    ['whose error is outside the project is checked alone', [{ file: 'common/x.rs', line: 1 }], 2],
+    ['that died without an error is checked alone', [], 2],
+  ])('%s', (_case, spans, runs) => {
+    expect(runsAfter(spans)).toBe(runs);
+  });
+});
+
 describe('a failed shared run', () => {
   it.each([
     ['`other` (lib)', false],
@@ -230,15 +256,23 @@ describe('a failed shared run', () => {
     ['`app` (bench "b")', false],
     ['`app` (lib)', true],
   ])('with %s failing keeps app from using it: %s', (unit, blocked) => {
-    const crate = { name: 'app', members, builtOn: new Set(['app', 'base']) };
+    const crate = {
+      name: 'app',
+      members,
+      builtOn: new Set(['app', 'base']),
+      explained: () => true,
+    };
     const blocks = blocksOf(crate);
 
-    expect(blocks(failed(unit).stderr)).toBe(blocked);
+    expect(blocks(failed(unit).stderr, '')).toBe(blocked);
   });
 
   it('is not used when cargo does not say which crate failed', () => {
-    const blocks = blocksOf({ name: 'app', members, builtOn: new Set(['app']) });
+    const crate = { name: 'app', members, builtOn: new Set(['app']), explained: () => true };
+    const blocks = blocksOf(crate);
 
-    expect(['', 'error: failed to run custom build command'].map(blocks)).toEqual([true, true]);
+    const said = ['', 'error: failed to run custom build command'].map((text) => blocks(text, ''));
+
+    expect(said).toEqual([true, true]);
   });
 });

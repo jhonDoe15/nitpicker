@@ -3,6 +3,7 @@ import path from 'node:path';
 import { insideFolder, isInsideDirectory } from '../../../../../shared/paths/contained-path.mts';
 import { runProjectsOf } from '../../../../../shared/processes/run-projects/run-projects.mts';
 import { attempt, valueOr } from '../../../../../shared/values/attempt/attempt.mts';
+import { reportedInside } from '../cargo-diagnostics.mts';
 import { membersUnder, treeArguments } from './built-on.mts';
 import { sharedCommand } from './run-cache.mts';
 import type {
@@ -26,27 +27,37 @@ export type SharedInvocation = Invocation & {
 };
 
 const FAILED_UNIT = /^error: could not compile `([^`]+)` \(([^)]*)\)/u;
+const UNIT_TARGET = /^(\S+)(?: "([^"]+)")?/u;
 const LINKED_TARGETS = new Set(['lib', 'build script']);
 const LINKED_KINDS = new Set(['lib', 'rlib', 'proc-macro', 'custom-build', 'cdylib', 'dylib']);
 
-type Blocks = (stderr: string) => boolean;
+type Blocks = (stderr: string, stdout: string) => boolean;
+type Unit = { readonly kind: string; readonly name: string };
+type Explained = (stdout: string, unit: Unit) => boolean;
 type Compiles = (manifestPath: string, targetKinds: readonly string[]) => boolean;
 
 type Crate = {
   readonly name: string;
   readonly members: ReadonlySet<string>;
   readonly builtOn: ReadonlySet<string>;
+  readonly explained: Explained;
 };
 
-export function blocksOf({ name: mine, members, builtOn }: Crate): Blocks {
-  return (stderr) => {
+export function blocksOf({ name: mine, members, builtOn, explained }: Crate): Blocks {
+  return (stderr, stdout) => {
     const errors = stderr.split(/\r?\n/u).filter((line) => line.startsWith('error:'));
     return (
       errors.length === 0 ||
       errors.some((line) => {
         const [, name = '', target = ''] = FAILED_UNIT.exec(line) ?? [];
-        const linked = (name === mine || builtOn.has(name)) && LINKED_TARGETS.has(target);
-        return !members.has(name) || linked;
+        if (!members.has(name)) {
+          return true;
+        }
+        if (LINKED_TARGETS.has(target)) {
+          return name === mine || builtOn.has(name);
+        }
+        const [, kind = '', unit = ''] = UNIT_TARGET.exec(target) ?? [];
+        return name === mine && !explained(stdout, { kind, name: unit });
       })
     );
   };
@@ -114,8 +125,18 @@ type Member = {
   readonly names: readonly string[];
 };
 
+function explainedIn(
+  { projectRoot }: RustContext,
+  { workspaceRoot, packages }: CargoWorkspace,
+  mine: string,
+): Explained {
+  const manifestPath = packages.find(({ name }) => name === mine)?.manifestPath ?? '';
+  return (stdout, unit) =>
+    reportedInside(stdout, { manifestPath, ...unit }, { workspaceRoot, projectRoot });
+}
+
 function sharedWith(
-  workspace: CargoWorkspace,
+  { context, workspace }: { context: RustContext; workspace: CargoWorkspace },
   { name, names }: Member,
   command: CommandOf,
 ): SharedInvocation {
@@ -124,7 +145,12 @@ function sharedWith(
   if (tree.status !== 0) {
     throw new Error(tree.stderr);
   }
-  const crate = { name, members, builtOn: membersUnder(tree.stdout, name, members) };
+  const crate = {
+    name,
+    members,
+    builtOn: membersUnder(tree.stdout, name, members),
+    explained: explainedIn(context, workspace, name),
+  };
   return {
     selection: names.flatMap((member) => ['-p', member]),
     execute: command,
@@ -146,7 +172,7 @@ function decided(context: RustContext, workspace: CargoWorkspace): SharedInvocat
   }
   const at = { runId: run.id, cwd: workspace.workspaceRoot };
   const names = members.map(({ name }) => name).toSorted();
-  return sharedWith(workspace, { name: mine.name, names }, (args) =>
+  return sharedWith({ context, workspace }, { name: mine.name, names }, (args) =>
     sharedCommand(context, args, at),
   );
 }
