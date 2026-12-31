@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { temporaryTrees } from '../../../test-support/temporary-trees.mts';
+import { withoutBackReferences } from './back-references.mts';
 import { droppedByEngine } from './engine-back-references.mts';
 
 const trees = temporaryTrees('nitpicker-back-references-');
@@ -45,5 +46,38 @@ describe('droppedByEngine', () => {
     const off = { environment: { NITPICKER_ENGINE: 'off' } };
 
     expect(droppedByEngine(files, [], off)).toBeUndefined();
+  });
+});
+
+describe('white space and escapes as JavaScript reads them', () => {
+  const files = (service: string): { root: string } => ({
+    root: trees.tree({ 'Rule.java': RULE, 'Owner.java': OWNER, 'Service.java': service }),
+  });
+
+  it.skipIf(engine === undefined).each([
+    ['a byte order mark after join', 'class S { String q = "join\uFEFFRule r"; }'],
+    ['a next line character after from', 'class S { String q = "select r from\u0085Rule r"; }'],
+    ['an escaped line separator', 'class S { String q = "a\\\u2028 from Rule r"; }'],
+  ])('agrees with Node on %s', (_name, service) => {
+    const { root } = files(service);
+    const sources = ['Rule.java', 'Owner.java', 'Service.java'].map((name) =>
+      path.join(root, name),
+    );
+    const finding = {
+      tool: 'pmd',
+      rule: 'JpaLazyFetching',
+      path: 'Rule.java',
+      location: { line: 2 },
+    };
+    const options = { projectRoot: root, sourceRoots: ['.'] };
+
+    const byNode = withoutBackReferences([finding], {
+      ...options,
+      engine: { environment: { NITPICKER_ENGINE: 'off' } },
+    });
+
+    expect(droppedByEngine(sources, [{ file: sources[0] ?? '', line: 2 }])).toEqual(
+      new Set(byNode.length === 0 ? [0] : []),
+    );
   });
 });
