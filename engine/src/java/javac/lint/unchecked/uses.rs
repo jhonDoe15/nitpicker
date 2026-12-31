@@ -1,6 +1,7 @@
 //! Where a value whose type holds a raw type is used. javac converts it without a warning to `Object`, to a raw or
 //! reifiable type, and in comparisons, string concatenation, tests and statements; it warns `unchecked conversion`
-//! where a raw class type meets a parameterized type it is a subtype of. The engine reports that in a declaration, an
+//! where a raw class type meets a parameterized type it is a subtype of, and takes it as it is where that type has the
+//! raw type in the same places (`Class<List>` into `Class<?>`). The engine reports a conversion in a declaration, an
 //! assignment, a `return` and an argument (`passed`), and leaves every other use it cannot place to javac.
 pub mod passed;
 

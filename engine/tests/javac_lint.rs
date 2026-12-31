@@ -15,6 +15,8 @@ type Row = (String, u64, String, String);
 
 /// The files whose answers depend on what the engine does not work out, and the categories they leave to javac.
 const HANDED_BACK: &[(&str, &str)] = &[
+    ("calls/c/KeptAround.java", "rawtypes"),
+    ("calls/c/KeptAround.java", "unchecked"),
     ("calls/c/KeptRaw.java", "rawtypes"),
     ("calls/c/KeptRaw.java", "unchecked"),
     ("calls/c/Open.java", "cast"),

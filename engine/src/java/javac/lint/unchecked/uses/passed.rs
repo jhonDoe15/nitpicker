@@ -61,7 +61,7 @@ pub fn raw_call(unchecked: &Unchecked, node: Node, call: &Call) -> Option<&'stat
 }
 
 /// An argument whose type holds a raw type: fine in a call through a raw type, where the parameter is a type without
-/// type arguments, and where it is a type variable that decides nothing else.
+/// type arguments, and where it is a type variable that takes the raw type without a conversion.
 pub fn argument_use<'t>(
     unchecked: &Unchecked,
     list: Node<'t>,
@@ -88,6 +88,9 @@ pub fn argument_use<'t>(
     let inferred = own_parameters(unchecked, call, &resolved);
     let own = |part: &Type| matches!(part, Type::Variable(name) if inferred.contains(name));
     if formal.contains(&own) {
+        if call.child_by_field_name("type_arguments").is_some() {
+            return Use::Unsure("a value of a raw type passed to a call with explicit type arguments");
+        }
         let taken = alone(method, &own) && free_variable(method, formal);
         return if taken || absorbed::absorbed(unchecked, (call, argument), &resolved, (formal, kind), &inferred) {
             Use::Fine

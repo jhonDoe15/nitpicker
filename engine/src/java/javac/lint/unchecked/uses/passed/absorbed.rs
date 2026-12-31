@@ -1,7 +1,7 @@
 //! A value of a raw type passed where no unchecked conversion is needed: the parameter takes the raw type as it is,
 //! as `Class<T>` takes `List.class` with `T` the raw `List`.
 use super::super::super::Unchecked;
-use super::super::super::varargs::{arguments, variables};
+use super::super::super::varargs::{arguments, in_scope, variables};
 use super::super::{Use, use_of};
 use crate::java::types::expr::{Call, unwrap};
 use crate::java::types::model::{Method, OBJECT, Type};
@@ -40,8 +40,8 @@ pub fn needs_conversion(unchecked: &Unchecked, formal: &Type, kind: &Type, infer
 }
 
 /// Whether a value of a raw type can be passed where the method's own type parameters are inferred from it without
-/// javac warning: nothing needs a conversion, no other parameter pins those variables inside type arguments, and a
-/// result that carries the raw type on is used where that is fine.
+/// javac warning: nothing needs a conversion, no other parameter pins those variables inside type arguments where the
+/// value is a bare variable, and a result that carries the raw type on is used where that is fine.
 pub fn absorbed<'t>(
     unchecked: &Unchecked,
     (call, argument): (Node<'t>, Node<'t>),
@@ -56,7 +56,7 @@ pub fn absorbed<'t>(
         .collect();
     let mentions = |other: &Type| variables(other).iter().any(|name| pinned.contains(name));
     let free = pinned.iter().all(|name| unbounded_variable(method, name));
-    let picked = raw_at_top(unchecked, kind) && rival(unchecked, resolved);
+    let picked = raw_at_top(unchecked, kind) && rival(unchecked, call, resolved);
     if !free || picked || needs_conversion(unchecked, formal, kind, inferred) {
         return false;
     }
@@ -92,9 +92,9 @@ fn raw_at_top(unchecked: &Unchecked, kind: &Type) -> bool {
 
 /// Whether another method of the name takes as many arguments: javac can pick it for a raw value, as
 /// `assertThat(Iterable<? extends E>)` over `assertThat(T)`, and then converts the value.
-fn rival(unchecked: &Unchecked, resolved: &Call) -> bool {
+fn rival(unchecked: &Unchecked, call: Node, resolved: &Call) -> bool {
     let method = &resolved.method;
-    let count = method.parameters.len();
+    let count = arguments(call).len();
     unchecked
         .lint
         .index
@@ -120,5 +120,9 @@ fn result_fine(unchecked: &Unchecked, call: Node, method: &Method, mentions: &dy
     let Some(result) = unchecked.resolver.type_of(call).filter(|result| unchecked.known(result)) else {
         return false;
     };
+    let scope = in_scope(unchecked, call);
+    if !variables(&result).iter().all(|name| scope.contains(name)) {
+        return false;
+    }
     !unchecked.holds_raw(&result) || matches!(use_of(unchecked, call, &result), Use::Fine)
 }
