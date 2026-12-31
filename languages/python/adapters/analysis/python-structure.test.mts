@@ -102,7 +102,9 @@ describe('the structure step', () => {
     });
 
     expect(fieldOf(failure, 'rule')).toBe('structure-failed');
-    expect(textOf(fieldOf(failure, 'message'))).toMatch(/src\/demo\/deep\.py is too deeply nested/);
+    expect(textOf(fieldOf(failure, 'message'))).toBe(
+      'src/demo/deep.py is too deeply nested, so its functions cannot be measured: split the very long expression or data literal into smaller parts',
+    );
   });
 
   it('fails with the structure-failed rule when the engine is unavailable', () => {

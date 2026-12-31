@@ -177,7 +177,7 @@ describe('the sample workflow', () => {
       .flatMap((step) => (step.uses === undefined ? [] : [step.uses]));
 
     expect(
-      used.filter((reference) => reference !== './' && !FULL_VERSION_TAG.test(reference)),
+      used.filter((reference) => !reference.startsWith('./') && !FULL_VERSION_TAG.test(reference)),
     ).toEqual([]);
   });
 });

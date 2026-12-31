@@ -39,7 +39,7 @@ impl<'a> Visitor<'a> for Body {
             Expr::If(_) => self.decisions += 1,
             _ => (),
         }
-        visitor::walk_expr(self, expr)
+        visitor::walk_expr(self, expr);
     }
 
     fn visit_except_handler(&mut self, h: &'a ast::ExceptHandler) {
@@ -55,19 +55,19 @@ impl<'a> Visitor<'a> for Body {
             self.decisions += 1;
             self.statements += 1;
         }
-        visitor::walk_elif_else_clause(self, c)
+        visitor::walk_elif_else_clause(self, c);
     }
 
     fn visit_comprehension(&mut self, c: &'a ast::Comprehension) {
         self.decisions += 1 + c.ifs.len();
-        visitor::walk_comprehension(self, c)
+        visitor::walk_comprehension(self, c);
     }
 
     fn visit_match_case(&mut self, c: &'a ast::MatchCase) {
         if c.guard.is_some() || !matches!(&c.pattern,ast::Pattern::MatchAs(p) if p.pattern.is_none()) {
             self.decisions += 1;
         }
-        visitor::walk_match_case(self, c)
+        visitor::walk_match_case(self, c);
     }
 }
 
@@ -92,19 +92,18 @@ impl Metrics<'_> {
             .join(".")
     }
 
+    fn omitted(&self, first: &Stmt) -> Option<usize> {
+        let doc = matches!(first,Stmt::Expr(e) if matches!(&*e.value,Expr::StringLiteral(_)));
+        doc.then(|| self.lines.line(first.end()) - self.lines.definition(first) + 1)
+    }
+
     fn function(&mut self, n: &ast::StmtFunctionDef) {
         let start = self.lines.line(n.start());
         let end = self.lines.line(n.end());
-        let first = &n.body[0];
-        let body_start = self.lines.definition(first);
-        let doc = matches!(first,Stmt::Expr(e) if matches!(&*e.value,Expr::StringLiteral(_)));
-        let omitted = if doc {
-            self.lines.line(first.end()) - body_start + 1
-        } else {
-            0
-        };
+        let body_start = self.lines.definition(&n.body[0]);
+        let omitted = self.omitted(&n.body[0]);
         let mut body = Body::default();
-        body.visit_body(&n.body[usize::from(doc)..]);
+        body.visit_body(&n.body[usize::from(omitted.is_some())..]);
         let args = &n.parameters;
         let receiver = self.method
             && !classes::decorated(&n.decorator_list, "staticmethod")
@@ -114,7 +113,7 @@ impl Metrics<'_> {
         let definition = self.lines.line(n.name.start());
         self.functions
             .push(json!({"file":self.file,"name":self.qualified(&n.name),"start":start,
-                "definition":definition,"bodyStart":body_start,"end":end,"lines":end-start+1-omitted,
+                "definition":definition,"bodyStart":body_start,"end":end,"lines":end-start+1-omitted.unwrap_or_default(),
                 "statements":body.statements,"maxControlNesting":body.deepest,"parameters":parameters,
                 "complexity":body.decisions+1,"overload":overload}));
     }
@@ -139,9 +138,63 @@ impl Metrics<'_> {
         );
         self.owners.push(name);
         if let Some(args) = &n.parameters {
-            self.visit_parameters(args)
+            self.visit_parameters(args);
         }
         self.visit_expr(&n.body);
+        self.owners.pop();
+    }
+}
+
+fn assigned(statement: &Stmt) -> Option<(ruff_text_size::TextRange, String)> {
+    match statement {
+        Stmt::Assign(n) if let [Expr::Name(target)] = n.targets.as_slice() => {
+            Some((n.value.range(), target.id.to_string()))
+        }
+        Stmt::AnnAssign(n) if let Expr::Name(target) = &*n.target => {
+            n.value.as_ref().map(|v| (v.range(), target.id.to_string()))
+        }
+        _ => None,
+    }
+}
+
+impl Metrics<'_> {
+    fn defined_function<'a>(&mut self, n: &'a ast::StmtFunctionDef)
+    where
+        Self: Visitor<'a>,
+    {
+        self.function(n);
+        self.visit_parameters(&n.parameters);
+        n.decorator_list.iter().for_each(|d| self.visit_decorator(d));
+        if let Some(expr) = &n.returns {
+            self.visit_expr(expr);
+        }
+        self.scope(&n.name, false, &n.body);
+    }
+
+    fn defined_class<'a>(&mut self, n: &'a ast::StmtClassDef)
+    where
+        Self: Visitor<'a>,
+    {
+        let site = classes::Site {
+            name: &self.qualified(&n.name),
+            file: self.file,
+            start: self.statement,
+        };
+        self.classes.push(classes::entry(n, &site));
+        if let Some(args) = &n.arguments {
+            self.visit_arguments(args);
+        }
+        n.decorator_list.iter().for_each(|d| self.visit_decorator(d));
+        self.scope(&n.name, true, &n.body);
+    }
+
+    fn scope<'a>(&mut self, name: &str, method: bool, body: &'a [Stmt])
+    where
+        Self: Visitor<'a>,
+    {
+        self.owners.push(name.to_string());
+        self.method = method;
+        self.visit_body(body);
         self.owners.pop();
     }
 }
@@ -152,45 +205,11 @@ impl<'a> Visitor<'a> for Metrics<'_> {
         self.statement = self.lines.line(stmt.start());
         let method = self.method;
         match stmt {
-            Stmt::FunctionDef(n) => {
-                self.function(n);
-                self.visit_parameters(&n.parameters);
-                for d in &n.decorator_list {
-                    self.visit_decorator(d)
-                }
-                if let Some(expr) = &n.returns {
-                    self.visit_expr(expr)
-                }
-                self.owners.push(n.name.to_string());
-                self.method = false;
-                self.visit_body(&n.body);
-                self.owners.pop();
-            }
-            Stmt::ClassDef(n) => {
-                let name = self.qualified(&n.name);
-                self.classes.push(classes::entry(n, &name, self.file, self.statement));
-                if let Some(args) = &n.arguments {
-                    self.visit_arguments(args)
-                }
-                for d in &n.decorator_list {
-                    self.visit_decorator(d)
-                }
-                self.owners.push(n.name.to_string());
-                self.method = true;
-                self.visit_body(&n.body);
-                self.owners.pop();
-            }
+            Stmt::FunctionDef(n) => self.defined_function(n),
+            Stmt::ClassDef(n) => self.defined_class(n),
             _ => {
-                self.assigned = match stmt {
-                    Stmt::Assign(n) if let [Expr::Name(target)] = n.targets.as_slice() => {
-                        Some((n.value.range(), target.id.to_string()))
-                    }
-                    Stmt::AnnAssign(n) if let Expr::Name(target) = &*n.target => {
-                        n.value.as_ref().map(|v| (v.range(), target.id.to_string()))
-                    }
-                    _ => None,
-                };
-                visitor::walk_stmt(self, stmt)
+                self.assigned = assigned(stmt);
+                visitor::walk_stmt(self, stmt);
             }
         }
         self.method = method;
@@ -208,9 +227,9 @@ impl<'a> Visitor<'a> for Metrics<'_> {
 
     fn visit_expr(&mut self, expr: &'a Expr) {
         if let Expr::Lambda(n) = expr {
-            self.lambda(n)
+            self.lambda(n);
         } else {
-            visitor::walk_expr(self, expr)
+            visitor::walk_expr(self, expr);
         }
     }
 }
