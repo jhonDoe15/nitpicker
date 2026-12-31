@@ -1252,7 +1252,8 @@ allprojects {
                 sarif.delete()
                 def sourcePath = mainSources.files.findAll { it.exists() }.join(File.pathSeparator)
                 def classDirs = analyzedClassDirs().findAll { it.exists() }
-                def auxiliary = (kotlinPreset ? sourceSets.main.runtimeClasspath.files
+                def kotlinModule = kotlinPreset && project.plugins.hasPlugin('org.jetbrains.kotlin.jvm')
+                def auxiliary = (kotlinModule ? sourceSets.main.runtimeClasspath.files
                         : sourceSets.main.compileClasspath.files.findAll {
                             it.toPath().toAbsolutePath().normalize().startsWith(buildRoot)
                         })
@@ -1283,7 +1284,7 @@ allprojects {
                 def spotbugsReadsAll = {
                     System.getenv('NITPICKER_SPOTBUGS_JVM')?.trim() || javaCompiledElsewhere()
                 }
-                def left = kotlinPreset ? [cause: 'kotlin']
+                def left = kotlinModule ? [cause: 'kotlin']
                     : nitpickerArgument('nitpicker.spotbugs.settings') != null ? [cause: 'settings']
                     : !classDirs.contains(javaClasses) || (otherClasses && spotbugsReadsAll())
                         ? [cause: 'classes', module: modulePath]
