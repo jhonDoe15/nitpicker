@@ -5,6 +5,7 @@ export type AnsweredSet = {
   readonly name: string;
   readonly test: boolean;
   readonly sources: readonly string[];
+  readonly excluded: readonly string[];
   readonly sourceRoots: readonly string[];
   readonly resourceRoots: readonly string[];
   readonly classFolders: readonly string[];
@@ -20,10 +21,14 @@ export type SourceFolders = {
   readonly sourceRoots: readonly string[];
   readonly resourceRoots: readonly string[];
 };
-type WithSets = { readonly sets?: readonly AnsweredSet[] | undefined };
+export type WithAnsweredSets = {
+  readonly answered?:
+    | { readonly sets: readonly AnsweredSet[]; readonly writtenFolders?: readonly string[] }
+    | undefined;
+};
 
-export function mainSet({ sets }: WithSets): AnsweredSet | undefined {
-  return sets?.find((set) => !set.test);
+export function mainSet({ answered }: WithAnsweredSets): AnsweredSet | undefined {
+  return answered?.sets.find((set) => !set.test);
 }
 
 export function answeredCompileSet(
@@ -48,4 +53,13 @@ export function answeredCompileSet(
     processorPath: set.processorPath,
     processorOutput: set.processorOutput,
   };
+}
+
+/** Drops the files that the project's source sets leave out of their own folders. */
+export function withoutExcluded(
+  { answered }: WithAnsweredSets,
+  files: readonly string[],
+): string[] {
+  const excluded = new Set(answered?.sets.flatMap((set) => set.excluded));
+  return files.filter((file) => !excluded.has(file));
 }

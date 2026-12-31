@@ -19,7 +19,8 @@ import type { PinnedTools } from '../../catalog/java-build.mts';
 import type { SourceModule } from '../compile-sets/compiler-types.mts';
 import { runJava } from '../programs/java-command.mts';
 import type { ToolClasspaths } from '../typed/kotlin-types.mts';
-import { javaFiles } from './java-files.mts';
+import { withoutExcluded } from '../compile-sets/answered-sets.mts';
+import { sourceFiles } from './java-files.mts';
 import { lintedRoots } from '../generated/walked-roots.mts';
 import { checkstyleSteps } from '../../builds/checkstyle/checkstyle-engine.mts';
 import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
@@ -56,6 +57,7 @@ type ReportRequest = Pick<
 > & {
   readonly setup: EngineSetup;
   readonly pinned: PinnedTools;
+  readonly configs: unknown;
   readonly roots: readonly string[];
   readonly report: string;
   readonly always: boolean;
@@ -158,9 +160,20 @@ function emptyReport(pinned: PinnedTools): string {
 }
 
 function* checkstyleReport(options: ReportRequest): EngineSteps<void> {
-  const { module, setup, tools, pinned, roots, report, always, spawn, timeoutMs, environment } =
-    options;
-  const files = javaFiles(roots);
+  const {
+    module,
+    configs,
+    setup,
+    tools,
+    pinned,
+    roots,
+    report,
+    always,
+    spawn,
+    timeoutMs,
+    environment,
+  } = options;
+  const files = withoutExcluded(module, sourceFiles(module, roots, configs));
   if (files.length === 0) {
     if (always) {
       writeFileSync(report, emptyReport(pinned));
@@ -248,6 +261,7 @@ function* checkstyleSetReport(options: CheckstyleOptions, test: boolean): Engine
     timeoutMs,
     environment,
     setup: checkstyleSetup(options, test),
+    configs: options.configs,
     roots: lintedRoots(module, roots, options.configs),
     report: path.join(reportDir, test ? 'checkstyle-test.xml' : CHECKSTYLE_XML),
     always: !test,

@@ -2,9 +2,12 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs
 import path from 'node:path';
 import { childrenAt, parseXml } from '../../../../shared/ingest/report-records.mts';
 import type { EngineEnvironment, EngineLaunch } from '../../../../shared/engine/engine-run.mts';
-import type { AnsweredSet } from '../../maven/compile-sets/answered-sets.mts';
 import { generatedRoots } from '../../maven/generated/generated-roots.mts';
-import { MAVEN_REPORT_DIRECTORY, type MavenModule } from '../../maven/typed/maven-values.mts';
+import {
+  type AnsweredParts,
+  MAVEN_REPORT_DIRECTORY,
+  type MavenModule,
+} from '../../maven/typed/maven-values.mts';
 import {
   INDEX_REPORT,
   startIndexBuild,
@@ -63,7 +66,7 @@ function profileModules(basedir: string): string[] {
 function inactiveModules(mavenRoot: string, reactor: readonly MavenModule[]): string[] {
   const active = new Set(reactor.map(({ basedir }) => path.resolve(basedir)));
   const listed = reactor
-    .filter(({ sets }) => sets === undefined)
+    .filter(({ answered }) => answered === undefined)
     .flatMap(({ basedir }) => profileModules(basedir));
   return [...new Set(listed)]
     .filter((directory) => !active.has(directory))
@@ -76,9 +79,8 @@ function rootsOf(module: MavenModule, name: 'sourceRoots' | 'testSourceRoots'): 
 
 function answeredModule(
   module: MavenModule,
-  sets: readonly AnsweredSet[],
+  { sets, otherSets: others }: AnsweredParts,
 ): Omit<IndexModule, keyof PlannedModule> {
-  const others = module.otherSets ?? [];
   return {
     published: module.published,
     sets: [
@@ -103,8 +105,8 @@ function answeredModule(
 }
 
 function moduleOf(module: MavenModule, planned: PlannedModule): IndexModule {
-  if (module.sets !== undefined) {
-    return { ...planned, ...answeredModule(module, module.sets) };
+  if (module.answered !== undefined) {
+    return { ...planned, ...answeredModule(module, module.answered) };
   }
   const mainGenerated = foldersIn(path.join(module.buildDirectory, 'generated-sources'));
   const testGenerated = foldersIn(path.join(module.buildDirectory, 'generated-test-sources'));

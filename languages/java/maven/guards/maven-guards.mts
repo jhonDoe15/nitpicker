@@ -53,6 +53,7 @@ function runForbiddenApis(run: GuardRun): void {
     signatures,
   });
   const result = runJava({
+    java: javaCommand('java', environment),
     tool: FORBIDDEN_APIS,
     classpath: run.tools[FORBIDDEN_APIS],
     mainClass: 'de.thetaphi.forbiddenapis.cli.CliMain',

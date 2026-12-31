@@ -56,11 +56,34 @@ def developmentClasspath = { Project project ->
     paths(['developmentOnly', 'testAndDevelopmentOnly'].collect { project.configurations.findByName(it) }
         .findAll { it != null && it.canBeResolved }.collectMany { it.files })
 }
+def namedProjects = [:]
+gradle.projectsEvaluated {
+    if (gradle.parent == null) {
+        gradle.rootProject.allprojects { project ->
+            namedProjects[project.path] = project.configurations.collectMany { it.dependencies.withType(ProjectDependency) }
+                .collect { it.respondsTo('getPath') ? it.path : it.dependencyProject.path } as Set
+        }
+    }
+}
+def builtBy = { File file ->
+    gradle.rootProject.allprojects.findAll {
+        file.toPath().startsWith(it.layout.buildDirectory.get().asFile.toPath())
+    }.max { it.layout.buildDirectory.get().asFile.absolutePath.length() }?.path
+}
+// Every project this one names in any configuration, tests included. One without Java code, such as a platform,
+// stands for the projects it names itself.
 def requiredProjects = { Project project ->
-    ['compileClasspath', 'runtimeClasspath'].collect { project.configurations.findByName(it) }.findAll { it != null }
-        .collectMany { it.allDependencies.withType(ProjectDependency) }
-        .collect { it.respondsTo('getPath') ? it.path : it.dependencyProject.path }
-        .findAll { it != project.path }.unique().sort()
+    def files = project.configurations.collectMany { it.dependencies.withType(FileCollectionDependency) }
+        .collectMany { it.files.files }.collect(builtBy).findAll { it != null }
+    def found = new LinkedHashSet(namedProjects[project.path] + files)
+    def pending = new ArrayDeque(found)
+    while (!pending.isEmpty()) {
+        def next = pending.removeFirst()
+        if (!gradle.rootProject.project(next).plugins.hasPlugin('java')) {
+            namedProjects[next].each { if (found.add(it)) { pending.add(it) } }
+        }
+    }
+    (found - project.path).sort()
 }
 def javaHomeOf = { JavaCompile compile ->
     (compile.javaCompiler.orNull?.metadata?.installationPath?.asFile ?: new File(System.getProperty('java.home')))
@@ -70,10 +93,13 @@ def answeredSet = { Project project, sourceSet ->
     def compile = project.tasks.named(sourceSet.compileJavaTaskName).get()
     def folders = sourceSet.allJava.srcDirs.findAll { it.exists() }
     def output = compile.options.generatedSourceOutputDirectory.asFile.orNull
+    def listed = sourceSet.allJava.files
     [
         name            : sourceSet.name,
         test            : sourceSet.name != 'main',
         sources         : paths(compile.source.files.findAll { it.name.endsWith('.java') }),
+        excluded        : paths(folders.collectMany { project.fileTree(it) { include '**/*.java' }.files }
+            .findAll { !listed.contains(it) }),
         sourceFolders   : paths(folders.findAll { insideAnalysisRoot(it) }),
         outsideFolders  : paths(folders.findAll { !insideAnalysisRoot(it) }),
         resourceFolders : paths(sourceSet.resources.srcDirs.findAll { insideAnalysisRoot(it) }),
@@ -117,6 +143,8 @@ def writeModule = { Project project ->
         otherSets     : otherSets(project).collect {
             [sourceFolders: paths(it.allJava.srcDirs), resourceFolders: paths(it.resources.srcDirs)]
         },
+        writtenFolders: paths(project.sourceSets.findAll { !isGeneratedSet(project, it) }
+            .collectMany { it.allJava.srcDirs }.findAll { it.exists() }),
         developmentClasspath: developmentClasspath(project),
         dependencies  : gradle.ext.nitpickerAnsweredDependencies.call(project),
     ]), 'UTF-8')

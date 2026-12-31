@@ -156,7 +156,7 @@ describe('spotbugsEnginePlan', () => {
     }));
 
     const plan = spotbugsEnginePlan({
-      module: { ...module, sets },
+      module: { ...module, answered: { sets } },
       reportDir: REPORTS,
       compiler: compilerOf({ release: '17' }),
       compileClasspath: ['/lib/a.jar'],

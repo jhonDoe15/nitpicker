@@ -94,7 +94,7 @@ function gradleProjectFindings(
       runMavenPreset: (root, preset) => runAnsweredPreset(root, { ...preset, answer }),
     });
   } finally {
-    removeAnsweredReports(answer.modules);
+    removeAnsweredReports(projectRoot, answer.modules);
   }
 }
 

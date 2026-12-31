@@ -44,6 +44,7 @@ describe('cache key', () => {
     ['legacy inventory path', { analyzer: { ...analyzer, legacyInventory: 'legacy.json' } }],
     ['engine being off or missing', { environment: { NITPICKER_ENGINE: 'off' } }],
     ['typed engine being off', { environment: { ...ENGINE, NITPICKER_TYPED_ENGINE: 'off' } }],
+    ['own Java runner', { environment: { ...ENGINE, NITPICKER_JAVA_RUNNER: 'own' } }],
     [
       'structure engine being off',
       { environment: { ...ENGINE, NITPICKER_STRUCTURE_ENGINE: 'off' } },

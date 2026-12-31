@@ -1,0 +1,72 @@
+import path from 'node:path';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { moduleOf } from '../../builds/gradle-answer/read-answer.mts';
+import { answeredModuleFields } from '../../builds/gradle-answer/test-support/gradle-files.mts';
+import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
+import { fieldOf } from '../../../../shared/values/readers.mts';
+import { withoutExcluded } from '../compile-sets/answered-sets.mts';
+import { answeredLint } from '../guards/answered-lint.mts';
+import { moduleManifest } from '../manifest/maven-manifest.mts';
+import { MAVEN_REPORT_DIRECTORY } from '../typed/maven-values.mts';
+import { answeredModules } from './answered-modules.mts';
+import { removeAnsweredReports } from './answered-preset.mts';
+
+const projectWith = useTempProjects('nitpicker-answered-layouts-');
+const AWAITILITY = '/jars/awaitility-4.2.2.jar';
+
+function analyzed(root: string, fields: Readonly<Record<string, unknown>>) {
+  const [only] = answeredModules({ projectRoot: root, modules: [moduleOf(fields)] }, {});
+  if (only === undefined) {
+    throw new Error('no module');
+  }
+  return only;
+}
+
+describe('an answered module', () => {
+  it('leaves out the files its source set excludes', () => {
+    const root = projectWith({ 'src/main/java/demo/A.java': '', 'src/main/java/demo/B.java': '' });
+    const excluded = path.join(root, 'src/main/java/demo/B.java');
+    const fields = answeredModuleFields(root, {
+      name: 'p',
+      sets: [{ name: 'main', excluded: [excluded] }],
+    });
+    const { module } = analyzed(root, fields);
+
+    expect(fieldOf(answeredLint(module), 'sources')).toEqual([
+      path.join(root, 'src/main/java/demo/A.java'),
+    ]);
+    expect(withoutExcluded({}, [excluded])).toEqual([excluded]);
+  });
+
+  it.each([
+    ['test', true],
+    ['integrationTest', false],
+  ])('offers Awaitility to its tests when it is on the class path of %s: %s', (name, offered) => {
+    const sets = [{ name: 'main' }, { name, classpath: [AWAITILITY] }];
+    const { module, classpaths } = analyzed('/p', answeredModuleFields('/p', { name: 'p', sets }));
+
+    expect(moduleManifest({ module, classpaths, pinned: {} })).toMatchObject({
+      testAwaitility: offered,
+    });
+  });
+});
+
+describe('removeAnsweredReports', () => {
+  it('removes the reports of the modules and of a root that is none, and keeps other files', () => {
+    const root = projectWith({ 'lib/target/own.txt': 'kept' });
+    const lib = path.join(root, 'lib');
+    for (const directory of [root, lib]) {
+      mkdirSync(path.join(directory, MAVEN_REPORT_DIRECTORY), { recursive: true });
+      writeFileSync(path.join(directory, MAVEN_REPORT_DIRECTORY, 'x.json'), '');
+    }
+
+    removeAnsweredReports(root, [moduleOf(answeredModuleFields(lib, { name: 'lib', sets: [] }))]);
+
+    expect(readdirSync(root, { recursive: true }).map(String).toSorted()).toEqual([
+      'lib',
+      path.join('lib', 'target'),
+      path.join('lib', 'target', 'own.txt'),
+    ]);
+  });
+});

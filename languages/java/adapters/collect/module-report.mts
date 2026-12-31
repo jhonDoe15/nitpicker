@@ -19,6 +19,7 @@ import {
   textsOf,
   optionalText,
 } from '../../../../shared/values/readers.mts';
+import { coveredByCpd } from '../../guards/cpd-duplicates.mts';
 import { joinedPart } from './after-build/joined-part.mts';
 import type { ReportPolicy } from '../reporting/typed/module-context.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
@@ -101,10 +102,14 @@ export function readModuleReport(
     policy: options,
     classUses: options.classUses,
   });
+  const moduleRoots = moduleDirs.map((dir) => ({
+    reportRoot: path.join(dir, options.reportDirectory),
+  }));
   joinedPart(options, 'awaitDuplicates');
   const duplicates = readProjectDuplicateFindings(path.join(projectRoot, options.reportDirectory), {
     preset: options.preset ?? 'java',
     projectRoot,
+    skip: coveredByCpd(moduleRoots, projectRoot),
   });
   return {
     findings: [

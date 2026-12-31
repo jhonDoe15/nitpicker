@@ -24,7 +24,7 @@ type Usage = {
   readonly names: ReadonlySet<string>;
 };
 type DependencyRun = {
-  readonly module: Pick<MavenModule, 'basedir' | 'pomFile' | 'outputDirectory' | 'declared'>;
+  readonly module: Pick<MavenModule, 'basedir' | 'pomFile' | 'outputDirectory' | 'answered'>;
   readonly resolved: readonly ResolvedJar[];
   readonly reactor: readonly string[];
 };
@@ -86,8 +86,8 @@ export function dependencyReport({
   reactor,
 }: DependencyRun): Record<string, unknown> {
   const { basedir, pomFile, outputDirectory } = module;
-  if (module.declared !== undefined) {
-    return answeredDependencies({ ...module, declared: module.declared });
+  if (module.answered !== undefined) {
+    return answeredDependencies({ ...module, declared: module.answered.dependencies });
   }
   const names = referencedNames([outputDirectory]);
   const declared = declaredDependencies(readFileSync(pomFile, 'utf8')).filter(

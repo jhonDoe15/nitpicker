@@ -52,9 +52,12 @@ function describeModule(answer: AnsweredModule): MavenModule {
     compiler: { ...main.compiler, test: test?.compiler },
     requires: answer.requires,
     kotlin: undefined,
-    sets: answer.sets,
-    otherSets: answer.otherSets,
-    declared: answer.dependencies,
+    answered: {
+      sets: answer.sets,
+      otherSets: answer.otherSets,
+      writtenFolders: answer.writtenFolders,
+      dependencies: answer.dependencies,
+    },
   };
 }
 

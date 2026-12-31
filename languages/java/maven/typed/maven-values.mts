@@ -29,6 +29,13 @@ export type AnsweredDependency = {
   readonly name: string;
   readonly archives: readonly string[];
 };
+/** What Gradle answered about a module, which a Maven module reads from its POM instead. */
+export type AnsweredParts = {
+  readonly sets: readonly AnsweredSet[];
+  readonly otherSets: readonly SourceFolders[];
+  readonly writtenFolders: readonly string[];
+  readonly dependencies: readonly AnsweredDependency[];
+};
 export type MavenModule = ModuleLayout &
   JacocoSettings & {
     readonly basedir: string;
@@ -48,9 +55,7 @@ export type MavenModule = ModuleLayout &
     readonly compiler: CompilerSettings | undefined;
     readonly requires: string[];
     readonly kotlin: KotlinRoots | undefined;
-    readonly sets?: readonly AnsweredSet[] | undefined;
-    readonly otherSets?: readonly SourceFolders[] | undefined;
-    readonly declared?: readonly AnsweredDependency[] | undefined;
+    readonly answered?: AnsweredParts | undefined;
   };
 export type Classpaths = ModuleClasspaths & {
   readonly runtimeModules?: readonly string[] | undefined;

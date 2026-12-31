@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { javaCommand } from '../maven-command.mts';
 import { runJava } from '../programs/java-command.mts';
@@ -8,6 +8,7 @@ import { STRUCTURE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.
 import { relativeTo } from '../paths/module-paths.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { writeJdepsReports } from '../../builds/classes/jdeps-reports.mts';
+import { javaFiles } from '../lint/java-files.mts';
 import { lintedRoots } from '../generated/walked-roots.mts';
 import type { JavaEnvironment } from '../../adapters/typed/java-values.mts';
 import type { GeneratedLocation } from '../generated/generated-roots.mts';
@@ -17,6 +18,8 @@ import { structureSteps } from '../../builds/structure/structure-engine.mts';
 import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 
 const STRUCTURE_TOOL = 'StructureMetrics';
+const STRUCTURE = 'structure.json';
+const CLASSES = 'classes.json';
 
 type MetricsOptions = SpawnSettings & {
   readonly module: Pick<MavenModule, 'basedir' | 'sourceRoots'> &
@@ -28,24 +31,28 @@ type MetricsOptions = SpawnSettings & {
 
 export function* structureTask(options: MetricsOptions): EngineSteps<void> {
   const { module, reportDir, configs, environment } = options;
-  const roots = lintedRoots(module, module.sourceRoots, configs)
-    .filter((root) => existsSync(root))
-    .map((root) => relativeTo(module.basedir, root));
+  const roots = lintedRoots(module, module.sourceRoots, configs).filter((root) => existsSync(root));
+  if (javaFiles(roots).length === 0) {
+    writeFileSync(path.join(reportDir, STRUCTURE), '[]');
+    writeFileSync(path.join(reportDir, CLASSES), '{"files":{},"classes":[]}');
+    return;
+  }
+  const relative = roots.map((root) => relativeTo(module.basedir, root));
   if (
     environment !== undefined &&
     (yield* structureSteps(
       {
-        structure: path.join(reportDir, 'structure.json'),
-        classes: path.join(reportDir, 'classes.json'),
+        structure: path.join(reportDir, STRUCTURE),
+        classes: path.join(reportDir, CLASSES),
         projectDir: module.basedir,
-        roots,
+        roots: relative,
       },
       environment,
     ))
   ) {
     return;
   }
-  runStructureWithJdk(options, roots);
+  runStructureWithJdk(options, relative);
 }
 
 export function runStructure(options: MetricsOptions): void {
@@ -80,8 +87,8 @@ function runStructureWithJdk(options: MetricsOptions, roots: readonly string[]):
       classpath: [classes],
       mainClass: 'StructureMetrics',
       args: [
-        path.join(reportDir, 'structure.json'),
-        path.join(reportDir, 'classes.json'),
+        path.join(reportDir, STRUCTURE),
+        path.join(reportDir, CLASSES),
         module.basedir,
         ...roots,
       ],
@@ -93,8 +100,12 @@ function runStructureWithJdk(options: MetricsOptions, roots: readonly string[]):
   });
 }
 
-function testClassFolders({ sets, testOutputDirectory }: MavenModule): readonly string[] {
-  return sets?.filter((set) => set.test).map((set) => set.classDirectory) ?? [testOutputDirectory];
+function testClassFolders({ answered, testOutputDirectory }: MavenModule): readonly string[] {
+  return (
+    answered?.sets.filter((set) => set.test).map((set) => set.classDirectory) ?? [
+      testOutputDirectory,
+    ]
+  );
 }
 
 export function runJdeps({

@@ -16,7 +16,7 @@ import { declaredProcessorKind } from '../../builds/spotbugs/spotbugs-lombok.mts
 import { declaredLombokVersion } from '../../builds/spotbugs/spotbugs-lombok-version.mts';
 import { levelOf } from '../../builds/spotbugs/processors/spotbugs-level.mts';
 import { entriesRunProcessors } from '../../builds/spotbugs/processors/processor-entries.mts';
-import { type AnsweredSet, mainSet } from '../compile-sets/answered-sets.mts';
+import { type WithAnsweredSets, mainSet, withoutExcluded } from '../compile-sets/answered-sets.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import { sourceFileOf } from '../kotlin/java-classes.mts';
 import {
@@ -35,12 +35,12 @@ export type SpotbugsEngineInput = {
   readonly environment: Readonly<Record<string, string | undefined>>;
 };
 
-type EngineModule = GeneratedLocation & {
-  readonly sourceRoots: readonly string[];
-  readonly outputDirectory: string;
-  readonly compiler: unknown;
-  readonly sets?: readonly AnsweredSet[] | undefined;
-};
+type EngineModule = GeneratedLocation &
+  WithAnsweredSets & {
+    readonly sourceRoots: readonly string[];
+    readonly outputDirectory: string;
+    readonly compiler: unknown;
+  };
 type PlanOptions = {
   readonly module: EngineModule;
   readonly reportDir: string;
@@ -176,7 +176,7 @@ export function spotbugsEnginePlan({
 }: PlanOptions): SpotbugsEnginePlan | undefined {
   const roots = module.sourceRoots.filter((root) => existsSync(root));
   const sources = roots.flatMap((root) =>
-    javaFiles(walkedRoots(module, [root])).map((file) => ({ root, file })),
+    withoutExcluded(module, javaFiles(walkedRoots(module, [root]))).map((file) => ({ root, file })),
   );
   const output = processorOutputOf(module);
   const generated = [...generatedRoots(module, module.sourceRoots), output].filter((root) =>
@@ -200,7 +200,7 @@ export function spotbugsEnginePlan({
     generatedRoots: generated,
     analyzeGenerated,
     ...processorsOf({ compiler, module }, compileClasspath),
-    ...levelOf(module.sets === undefined ? compiler : {}),
+    ...levelOf(module.answered === undefined ? compiler : {}),
     javaHome,
   };
 }

@@ -93,9 +93,9 @@ export function compileSets(
   modular: Modular,
 ): CompileSet[] {
   const { module, classpaths, files } = request;
-  if (module.sets !== undefined) {
+  if (module.answered !== undefined) {
     const main = mainSet(module);
-    return module.sets.map((set) => answeredSet(set, main, modular));
+    return module.answered.sets.map((set) => answeredSet(set, main, modular));
   }
   const testCompiler = { ...compiler, ...compiler.test };
   const testFiles = withoutDescriptor(files.test, false);

@@ -19,7 +19,7 @@ import { useTempProjects } from '../../../../shared/test-support/temp-projects.m
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn, SpawnResult } from '../../adapters/typed/java-values.mts';
-import { startMavenEffects } from './maven-effects-engine.mts';
+import { compiledBy, startMavenEffects } from './maven-effects-engine.mts';
 import { effectsJava } from './maven-effects.mts';
 
 type Call = { readonly command: string; readonly args: readonly string[] };
@@ -244,6 +244,19 @@ describe('startMavenEffects', () => {
 });
 
 describe('startMavenEffects with an engine session', () => {
+  it('finds a jar in any folder of an answered module, and beside the classes of a Maven one', () => {
+    const root = projectWith({});
+    const { module } = analyzedIn(root);
+    const jar = path.join(module.basedir, 'target/libs/app.jar');
+    const located = { ...module, buildDirectory: path.join(module.basedir, 'target') };
+    const answered = { sets: [], otherSets: [], writtenFolders: [], dependencies: [] };
+
+    expect(compiledBy(jar, located)).toBe(false);
+    expect(compiledBy(jar, { ...located, answered })).toBe(true);
+    expect(compiledBy(path.join(root, 'app.jar'), { ...located, answered })).toBe(false);
+    expect(compiledBy(path.join(module.basedir, 'target/app.jar'), located)).toBe(true);
+  });
+
   it('runs the modules itself when the session ends without their reports', () => {
     const root = projectWith({});
     const { module, classpaths } = analyzedIn(root);

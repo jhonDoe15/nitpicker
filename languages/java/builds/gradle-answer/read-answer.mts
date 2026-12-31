@@ -22,6 +22,7 @@ export type AnsweredModule = {
   readonly requires: string[];
   readonly sets: readonly GradleSet[];
   readonly otherSets: readonly SourceFolders[];
+  readonly writtenFolders: string[];
   readonly developmentClasspath: string[];
   readonly dependencies: readonly AnsweredDependency[];
 };
@@ -53,6 +54,7 @@ function setOf(value: unknown): GradleSet {
     name: textOf(fieldOf(value, 'name')),
     test: fieldOf(value, 'test') === true,
     sources: textsOf(fieldOf(value, 'sources')),
+    excluded: textsOf(fieldOf(value, 'excluded')),
     outsideFolders: textsOf(fieldOf(value, 'outsideFolders')),
     classFolders: textsOf(fieldOf(value, 'classFolders')),
     classDirectory: textOf(fieldOf(value, 'javaClasses')),
@@ -99,6 +101,7 @@ export function moduleOf(value: unknown): AnsweredModule {
     requires: textsOf(fieldOf(value, 'requires')),
     sets: listOf(fieldOf(value, 'sets')).map(setOf),
     otherSets: listOf(fieldOf(value, 'otherSets')).map(foldersOf),
+    writtenFolders: textsOf(fieldOf(value, 'writtenFolders')),
     developmentClasspath: textsOf(fieldOf(value, 'developmentClasspath')),
     dependencies: listOf(fieldOf(value, 'dependencies')).map(dependencyOf),
   };

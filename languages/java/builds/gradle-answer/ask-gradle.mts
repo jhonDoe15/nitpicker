@@ -12,7 +12,10 @@ import { type GradleAnswer, readAnswer } from './read-answer.mts';
 export const ANSWER_SCRIPT = path.join(GRADLE_DIRECTORY, 'answer/project-answer.gradle');
 const FLAGS = ['--console=plain', '--quiet', '--no-configuration-cache', '--continue'];
 
-type Question = Pick<JavaRunOptions, 'budget' | 'environment' | 'gradle' | 'policy' | 'spawn'> & {
+type Question = Pick<
+  JavaRunOptions,
+  'budget' | 'environment' | 'gradle' | 'policy' | 'spawn' | 'warn'
+> & {
   readonly tools: Readonly<Record<string, readonly string[]>>;
 };
 
@@ -32,6 +35,7 @@ function answerIn(folder: string, projectRoot: string, question: Question): Grad
     reportBase: folder,
     since: Date.now(),
     checkTests: false,
+    warn: question.warn,
     args: [
       ...FLAGS,
       ...gradleWorkerArguments(projectRoot, environment ?? {}),

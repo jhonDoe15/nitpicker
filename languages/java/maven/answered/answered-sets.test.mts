@@ -89,7 +89,7 @@ describe('the source sets of an answered module', () => {
   });
 
   it('change nothing in the lint of a Maven module', () => {
-    expect(answeredLint({ ...moduleIn('/p'), sets: undefined })).toEqual({});
+    expect(answeredLint({ ...moduleIn('/p'), answered: undefined })).toEqual({});
   });
 });
 

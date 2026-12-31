@@ -273,7 +273,9 @@ describe('startMavenIndex', () => {
       answeredModuleFields(at, { name: 'app', sets: [{ name: 'main' }, { name: 'test' }] }),
     );
     const otherSets = [{ sourceRoots: [path.join(at, 'src/jmh/java')], resourceRoots: [] }];
-    const app = moduleIn(root, 'app', { sets, otherSets });
+    const app = moduleIn(root, 'app', {
+      answered: { sets, otherSets, writtenFolders: [], dependencies: [] },
+    });
 
     startMavenIndex(
       { mavenRoot: root, reactor: [app], built: [app], checked: [app] },

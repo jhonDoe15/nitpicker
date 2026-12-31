@@ -34,8 +34,9 @@ function withEmptyReports(modules: readonly MavenModule[]): void {
 }
 
 /** Removes the report folders again: a Gradle project keeps its output in `build`, not in `target`. */
-export function removeAnsweredReports(modules: GradleAnswer['modules']): void {
-  for (const { directory } of modules) {
+export function removeAnsweredReports(projectRoot: string, modules: GradleAnswer['modules']): void {
+  const directories = new Set([projectRoot, ...modules.map(({ directory }) => directory)]);
+  for (const directory of directories) {
     const reports = path.join(directory, MAVEN_REPORT_DIRECTORY);
     removeQuietly(reports);
     removeIfEmpty(path.dirname(reports));
