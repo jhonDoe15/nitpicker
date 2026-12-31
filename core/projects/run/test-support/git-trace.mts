@@ -2,9 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { vi } from 'vitest';
 
-export function tracedWorktrees(
+export function tracedGit(
   temporaryRoot: (prefix: string) => string,
-  worktreeLine: RegExp,
+  wanted: RegExp,
 ): () => string[] {
   const file = path.join(temporaryRoot('nitpicker-git-trace-'), 'trace.txt');
   writeFileSync(file, '');
@@ -12,5 +12,5 @@ export function tracedWorktrees(
   return () =>
     readFileSync(file, 'utf8')
       .split(/\r?\n/u)
-      .filter((line) => worktreeLine.test(line));
+      .filter((line) => wanted.test(line));
 }

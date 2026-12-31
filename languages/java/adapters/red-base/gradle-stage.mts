@@ -8,7 +8,7 @@ import {
   gradleEnvironmentError,
   gradleSpawnFailure,
 } from '../gradle-wrapper/diagnostics/environment-failure.mts';
-import { shortRunEnvironment } from '../../maven/parallel/slots/tool-slots.mts';
+import { shortRunEnvironment, toolSlots } from '../../maven/parallel/slots/tool-slots.mts';
 import { memoryAdvice } from '../gradle-wrapper/memory/gradle-memory.mts';
 import { leanRerun } from '../gradle-wrapper/memory/lean-rerun.mts';
 import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
@@ -30,8 +30,9 @@ type StageCheck = {
   readonly command: string;
   readonly budget: JavaBudget;
   readonly failedTools?: FailedToolRecord | undefined;
+  readonly attempt?: 'first' | 'second' | undefined;
 };
-type StageRun = Omit<StageCheck, 'command'> & {
+type StageRun = Omit<StageCheck, 'command' | 'attempt'> & {
   readonly args: unknown;
   readonly projectRoot: string;
   readonly gradle: string | undefined;
@@ -45,7 +46,7 @@ type Attempt = {
 };
 type AttemptContext = Pick<StageRun, 'projectRoot' | 'gradle' | 'policy' | 'budget' | 'spawn'>;
 
-function attempt(
+function runOnce(
   run: Attempt,
   { projectRoot, gradle, policy, budget, spawn }: AttemptContext,
 ): { command: string; result: GradleResult } {
@@ -68,10 +69,14 @@ function attempt(
   );
   return { command, result };
 }
+const CLOCK_SLACK_MS = 1000;
+const SECOND = 'second';
 const RATE_LIMIT_ADVICE =
   'A package repository rate-limited the build (HTTP 429), so this is not a problem in the project: rerun later.';
 
-type FailureContext = Pick<StageCheck, 'command' | 'budget'> & { readonly policy: JavaPolicy };
+type FailureContext = Pick<StageCheck, 'command' | 'budget' | 'attempt'> & {
+  readonly policy: JavaPolicy;
+};
 
 function outputOf(result: GradleResult): string {
   return `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
@@ -80,7 +85,7 @@ function outputOf(result: GradleResult): string {
 function failedStage(
   result: GradleResult,
   projectRoot: string,
-  { policy, command, budget }: FailureContext,
+  { policy, command, budget, attempt }: FailureContext,
 ): Error {
   if (result.error !== undefined) {
     return gradleSpawnFailure(result.error, { command, budget, projectRoot });
@@ -94,9 +99,16 @@ function failedStage(
   const retry = isRateLimited(outputOf(result)) ? `\n${RATE_LIMIT_ADVICE}` : '';
   return new Error(
     `${textOf(presetLabel(policy.preset))} preset failed ${where}: ${detail}${retry}` +
-      memoryAdvice(outputOf(result)) +
+      memoryAdvice(outputOf(result), attempt === SECOND ? 1 : toolSlots()) +
+      (attempt === SECOND ? rerunAdvice(outputOf(result)) : '') +
       pathGradleAdvice(command, projectRoot),
   );
+}
+
+function rerunAdvice(output: string): string {
+  return memoryAdvice(output, 1) === ''
+    ? ''
+    : '\nThis was the second run, with one worker and without engine sessions.';
 }
 
 function pathGradleAdvice(command: string, projectRoot: string): string {
@@ -110,7 +122,7 @@ function pathGradleAdvice(command: string, projectRoot: string): string {
 export function assertGradleSucceeded(
   result: GradleResult,
   projectRoot: string,
-  { reportBase, since, checkTests, policy = {}, command, budget, failedTools }: StageCheck,
+  { reportBase, since, checkTests, policy = {}, command, budget, failedTools, attempt }: StageCheck,
 ): void {
   const succeeded = result.error === undefined && result.status === 0;
   const failures =
@@ -131,7 +143,8 @@ export function assertGradleSucceeded(
   if (succeeded) {
     return;
   }
-  noteOrThrowFailure(result, projectRoot, { policy, command, budget, failedTools });
+  const context = { policy, command, budget, attempt };
+  noteOrThrowFailure(result, projectRoot, { ...context, failedTools });
 }
 
 function noteOrThrowFailure(
@@ -176,25 +189,28 @@ export function runGradleStage({
     ...(policy === undefined ? {} : { policy }),
   };
   const first = { args: textsOf(args), environment };
-  let { command, result } = attempt(first, context);
+  let { command, result } = runOnce(first, context);
+  let freshSince = since;
   const lean =
-    result.status === 0
+    result.status === 0 || result.error !== undefined
       ? undefined
       : leanRerun(
           { args: first.args, environment: environment ?? runnerEnvironment() },
           outputOf(result),
-          warn,
+          { reportBase, budget, warn },
         );
   if (lean !== undefined) {
-    ({ command, result } = attempt(lean, context));
+    freshSince = Date.now() - CLOCK_SLACK_MS;
+    ({ command, result } = runOnce(lean, context));
   }
   assertGradleSucceeded(result, projectRoot, {
     reportBase,
-    since,
+    since: freshSince,
     checkTests,
     ...(policy === undefined ? {} : { policy }),
     command,
     budget,
     failedTools,
+    attempt: lean === undefined ? 'first' : SECOND,
   });
 }

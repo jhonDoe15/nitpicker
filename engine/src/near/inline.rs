@@ -16,10 +16,10 @@ pub struct Labelled<'u> {
 }
 
 #[derive(Debug, PartialEq)]
-struct Label<'l> {
-    owner: &'l str,
-    name: &'l str,
-    repeated: bool,
+pub struct Label<'l> {
+    pub owner: &'l str,
+    pub name: &'l str,
+    pub repeated: bool,
 }
 
 struct Helper<'u> {
@@ -44,7 +44,7 @@ struct Call<'n> {
     arguments: &'n [Tree],
 }
 
-fn is_word(text: &str) -> bool {
+pub fn is_word(text: &str) -> bool {
     !text.is_empty()
         && text
             .bytes()
@@ -59,7 +59,8 @@ fn without_repeat(label: &str) -> (&str, bool) {
     }
 }
 
-fn label_of(label: &str) -> Option<Label<'_>> {
+/// The owner and name a function's label opens with, or nothing for a label that is no plain name.
+pub fn label_of(label: &str) -> Option<Label<'_>> {
     let (label, repeated) = without_repeat(label);
     let base = match label.strip_suffix(')') {
         Some(open) => {

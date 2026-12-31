@@ -1,8 +1,6 @@
 import { foldTerm, isBooleanValued, key, term } from '../../logic/terms.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
-import { isDecided } from '../../logic/sync/ahead-answers.mts';
-import { engineAnswers } from '../../logic/sync/engine-answers.mts';
-import { PLAIN_OPTIONS } from '../../logic/sync/decide-sync.mts';
+import { engineAnswers, isDecided, PLAIN_OPTIONS } from '../../logic/sync/engine-answers.mts';
 import type { DecisionQuestion } from '../../logic/typed/solver-types.mts';
 import { THRESHOLDS } from '../thresholds/thresholds.mts';
 import { KEY_MODES, keyOf } from '../tree/keys.mts';

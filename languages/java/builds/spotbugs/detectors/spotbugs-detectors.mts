@@ -17,6 +17,7 @@ import {
   URL_PATTERNS,
 } from '../spotbugs-dumb-placed.mts';
 import { MUTABLE_STATIC_PATTERNS } from '../fields/spotbugs-fields-placed.mts';
+import { PRACTICE_DETECTORS } from '../practice/spotbugs-practice-placed.mts';
 import { RETURN_DETECTORS } from '../returns/spotbugs-returns-placed.mts';
 import { TAIL_DETECTORS } from '../tail/spotbugs-tail-placed.mts';
 import {
@@ -221,6 +222,13 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   InsecureSmtpSslDetector: ['INSECURE_SMTP_SSL'],
   ImproperHandlingUnicodeDetector: ['IMPROPER_UNICODE'],
   ErrorMessageExposureDetector: ['INFORMATION_EXPOSURE_THROUGH_AN_ERROR_MESSAGE'],
+  AnonymousLdapDetector: ['LDAP_ANONYMOUS'],
+  UnsafeJacksonDeserializationDetector: ['JACKSON_UNSAFE_DESERIALIZATION'],
+  PermissiveCORSDetector: ['PERMISSIVE_CORS'],
+  CorsRegistryCORSDetector: ['PERMISSIVE_CORS'],
+  XmlInjectionDetector: ['POTENTIAL_XML_INJECTION'],
+  TDesUsageDetector: ['TDES_USAGE'],
+  ...PRACTICE_DETECTORS,
   UnvalidatedRedirectDetector: ['UNVALIDATED_REDIRECT'],
   UrlRewritingDetector: ['URL_REWRITING'],
   FindPublicAttributes: [

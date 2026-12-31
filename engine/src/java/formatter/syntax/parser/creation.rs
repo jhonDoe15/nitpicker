@@ -82,11 +82,13 @@ impl<'t> Parser<'_, 't> {
     }
 
     fn lambda_parameter(&mut self) -> Option<Node<'t>> {
-        if self.parameter_kind() == ParameterKind::Name {
-            self.untyped_parameter()
-        } else {
-            self.parameter()
+        let kind = self.parameter_kind();
+        if kind == ParameterKind::Name {
+            return self.untyped_parameter();
         }
+        let parameter = self.parameter()?;
+        let is_array = kind == ParameterKind::Var && self.text_at(self.at - 1) == "]";
+        (!is_array).then_some(parameter)
     }
 
     pub fn creation(&mut self, start: usize, outer: Option<Child<'t>>) -> Option<Node<'t>> {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isSideEffectFree, pureCallKind } from './purity.mts';
 import { term } from './terms.mts';
-import { binary, call, member, name, not, number, text } from './test-support/build.mts';
+import { and, binary, call, member, name, not, number, text } from './test-support/build.mts';
 import type { Term } from './typed/term-types.mts';
 
 const math = (method: string, ...args: Term[]): Term => call(member(name('Math'), method), ...args);
@@ -16,6 +16,8 @@ describe('side-effect-free operands', () => {
     ['a field read', member(name('user'), 'name'), true],
     ['a pure library call', math('abs', name('a')), true],
     ['a string read', call(member(name('label'), 'startsWith'), text('x')), true],
+    ['a chain of locals', and(name('a'), name('b')), true],
+    ['a chain with a call to own code', and(name('a'), call(name('load'))), false],
     ['a random number', math('random'), false],
     ['a call to own code', call(name('load')), false],
     ['a division, which can throw on zero in Java', binary('/', name('a'), name('b')), false],

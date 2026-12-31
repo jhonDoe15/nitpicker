@@ -1,10 +1,10 @@
-use super::{Blank, Break, FORCED, Fill, Indent, Tag, ZERO};
+use super::{Blank, Break, FORCED, Fill, Indent, Opening, Tag, ZERO};
 use crate::java::formatter::input::{Input, Kind};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Op {
-    Open(Indent),
+    Open(Opening),
     Close,
     Token {
         token: usize,
@@ -24,17 +24,19 @@ pub struct Builder<'i, 't> {
     pub blanks: HashMap<usize, Blank>,
     pub tags: usize,
     pub has_failed: bool,
+    pub is_palantir: bool,
     ops: Vec<Op>,
     next: usize,
 }
 
 impl<'i, 't> Builder<'i, 't> {
-    pub fn new(input: &'i Input<'t>) -> Self {
+    pub fn new(input: &'i Input<'t>, is_palantir: bool) -> Self {
         Builder {
             input,
             blanks: HashMap::new(),
             tags: 0,
             has_failed: false,
+            is_palantir,
             ops: Vec::new(),
             next: 0,
         }
@@ -56,6 +58,17 @@ impl<'i, 't> Builder<'i, 't> {
         self.peek_at(0)
     }
 
+    /// Whether a line ends behind the last token.
+    pub fn is_at_line_end(&self) -> bool {
+        let last = self.next.checked_sub(1).map(|last| &self.input.tokens[last]);
+        last.is_some_and(|token| {
+            token
+                .after
+                .iter()
+                .any(|tok| self.input.toks[*tok].kind == Kind::Newline)
+        })
+    }
+
     /// The places of the next tokens for which `wanted` holds.
     pub fn upcoming(&self, wanted: impl Fn(usize) -> bool) -> Vec<usize> {
         let toks = self.input.tokens[self.next..].iter().map(|token| token.tok);
@@ -66,8 +79,8 @@ impl<'i, 't> Builder<'i, 't> {
         self.ops.push(op);
     }
 
-    pub fn open(&mut self, indent: Indent) {
-        self.add(Op::Open(indent));
+    pub fn open(&mut self, opening: impl Into<Opening>) {
+        self.add(Op::Open(opening.into()));
     }
 
     pub fn close(&mut self) {
@@ -83,7 +96,7 @@ impl<'i, 't> Builder<'i, 't> {
             fill,
             flat,
             indent,
-            tag: None,
+            ..FORCED
         }));
     }
 
@@ -91,8 +104,8 @@ impl<'i, 't> Builder<'i, 't> {
         self.add(Op::Break(Break {
             fill,
             flat,
-            indent: ZERO,
             tag: Some(tag),
+            ..FORCED
         }));
     }
 

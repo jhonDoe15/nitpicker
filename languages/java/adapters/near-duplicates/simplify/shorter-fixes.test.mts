@@ -1,4 +1,5 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { required } from '../../../../../shared/values/required.mts';
 import { jvmGrammars, type JvmGrammar } from '../test-support/parse-jvm.mts';
 import { shorterFixes } from './shorter-fixes.mts';
 
@@ -13,7 +14,7 @@ function fixed(text: string, file = 'src/main/java/shop/Rules.java') {
   if (grammar === undefined) {
     throw new Error('grammars are not loaded');
   }
-  const fixes = shorterFixes(grammar, { file, text });
+  const { fixes } = shorterFixes([{ grammar, file, text }]);
   const edits = fixes.flatMap(({ edits: list }) => list).toSorted((a, b) => b.start - a.start);
   return {
     lines: fixes.map(({ finding }) => finding.line),
@@ -103,5 +104,35 @@ describe('shorterFixes under an operator', () => {
     expect(fixed(text).after).toBe(
       inClass('  boolean other(int n, boolean f) { return (!(n > 5)) == f; }'),
     );
+  });
+});
+
+describe('shorterFixes on several sources', () => {
+  const source = (name: string, file = `${name}.java`) => ({
+    grammar: required(grammars.java, 'the Java grammar'),
+    file,
+    text: `class ${name} { boolean both(int n) { return n > 3 && n > 5; } }`,
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('asks the engine once and keeps the fixes with their files', () => {
+    const { fixes, notes } = shorterFixes([source('A'), source('B')]);
+
+    expect(fixes.map(({ finding }) => finding.path)).toEqual(['A.java', 'B.java']);
+    expect(notes).toEqual([]);
+  });
+
+  it('says so when the engine is off', () => {
+    vi.stubEnv('NITPICKER_ENGINE', 'off');
+
+    const { fixes, notes } = shorterFixes([source('A'), source('B')]);
+
+    expect(fixes).toEqual([]);
+    expect(notes).toEqual([
+      'The rules about conditions and calculations (shorter-condition) did not run: the engine is off (NITPICKER_ENGINE=off). nitpicker does not start another solver in their place; install or fix the engine to check them.',
+    ]);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { counterexampleSync, decideSync } from '../sync/decide-sync.mts';
+import { counterexample, decide } from '../test-support/decide.mts';
 import { term } from '../terms.mts';
 import { and, binary, name, not, or } from '../test-support/build.mts';
 import {
@@ -26,8 +26,8 @@ function long(value: number | string): Term {
   return constant(value, 'long');
 }
 
-function holds(claim: Term): string {
-  return decideSync([], claim);
+function holds(claim: Term): string | undefined {
+  return decide([], claim);
 }
 
 describe('int arithmetic follows Java', () => {
@@ -120,15 +120,15 @@ describe('narrow types are promoted to int and casts wrap', () => {
     const claim = binary('>', arithmetic('+', byteValue, int(1)), int(0));
     const facts = [equal(byteValue, int(127))];
 
-    expect(decideSync(facts, claim)).toBe('true');
-    expect(decideSync([], claim)).toBe('open');
+    expect(decide(facts, claim)).toBe('true');
+    expect(decide([], claim)).toBe('open');
   });
 
   it('keeps a char unsigned and a short signed', () => {
-    expect(decideSync([], binary('>=', charValue, int(0)))).toBe('true');
-    expect(decideSync([], binary('>=', shortValue, int(0)))).toBe('open');
-    expect(decideSync([], binary('<=', charValue, int(65535)))).toBe('true');
-    expect(decideSync([], binary('<=', byteValue, int(127)))).toBe('true');
+    expect(decide([], binary('>=', charValue, int(0)))).toBe('true');
+    expect(decide([], binary('>=', shortValue, int(0)))).toBe('open');
+    expect(decide([], binary('<=', charValue, int(65535)))).toBe('true');
+    expect(decide([], binary('<=', byteValue, int(127)))).toBe('true');
   });
 });
 
@@ -137,13 +137,13 @@ describe('deciding conditions that contain arithmetic', () => {
   const guard = and(binary('>', n, int(0)), binary('<', n, int(100)));
 
   it('proves a sum that cannot overflow in its guarded range', () => {
-    expect(decideSync([guard], binary('>', arithmetic('+', n, int(1)), int(0)))).toBe('true');
+    expect(decide([guard], binary('>', arithmetic('+', n, int(1)), int(0)))).toBe('true');
   });
 
   it('leaves the sum open when the range reaches MAX_VALUE', () => {
     const wide = binary('>', n, int(0));
 
-    expect(decideSync([wide], binary('>', arithmetic('+', n, int(1)), int(0)))).toBe('open');
+    expect(decide([wide], binary('>', arithmetic('+', n, int(1)), int(0)))).toBe('open');
   });
 
   it('decides a long product that cannot overflow in its guarded range', () => {
@@ -151,7 +151,7 @@ describe('deciding conditions that contain arithmetic', () => {
     const range = and(binary('>', big, long(0)), binary('<', big, long(1000000)));
     const query = binary('<', arithmetic('*', big, big, 'long'), long(1000000000000));
 
-    expect(decideSync([range], query)).toBe('true');
+    expect(decide([range], query)).toBe('true');
   });
 
   it('knows that x % 2 is -1 or 0 or 1 and never 2', () => {
@@ -199,10 +199,7 @@ describe('unsigned values and mixed operands', () => {
   });
 
   it('shows an unsigned counterexample without a sign', () => {
-    const found = counterexampleSync(
-      [equal(big, constant(65000, 'char'))],
-      binary('<', big, int(5)),
-    );
+    const found = counterexample([equal(big, constant(65000, 'char'))], binary('<', big, int(5)));
 
     expect(found).toBe('name:"u" = 65000');
   });
@@ -216,7 +213,7 @@ describe('counterexamples for fixed-width values', () => {
       and(binary('>', arithmetic('-', a, b), int(0)), binary('>', a, b)),
       and(not(binary('>', arithmetic('-', a, b), int(0))), not(binary('>', a, b))),
     );
-    const found = counterexampleSync([], same, { nonZeroDivisors: true });
+    const found = counterexample([], same, { nonZeroDivisors: true });
 
     expect(found).toMatch(/^name:"a" = -?\d+, name:"b" = -?\d+$/u);
   });
@@ -233,7 +230,7 @@ describe('counterexamples for fixed-width values', () => {
       and(not(binary('>', arithmetic('-', a, b), int(0))), not(binary('>', a, b))),
     );
 
-    expect(counterexampleSync([small], same)).toBeUndefined();
+    expect(counterexample([small], same)).toBeUndefined();
   });
 });
 
@@ -244,12 +241,12 @@ describe('one name read at two widths', () => {
     ['an int and a long', variable('x'), variable('x', 'long')],
   ])('is left open for %s', (_name, left, right) => {
     expect(holds(equal(left, right))).toBe('open');
-    expect(counterexampleSync([], equal(left, right))).toBeUndefined();
+    expect(counterexample([], equal(left, right))).toBeUndefined();
   });
 
   it('is left open for a fraction among whole numbers', () => {
     const claim = binary('>', name('x'), term('literal', '1.5'));
 
-    expect(decideSync([], claim, { integers: true })).toBe('open');
+    expect(decide([], claim, { integers: true })).toBe('open');
   });
 });

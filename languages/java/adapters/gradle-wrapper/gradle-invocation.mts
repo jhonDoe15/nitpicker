@@ -72,7 +72,7 @@ function jsonFileProperty(value: unknown, { target, property }: JsonFileTarget):
   return [`-Pnitpicker.${property}=${target}`];
 }
 
-function pitDeadlineProperties(budget: JavaBudget | undefined): string[] {
+export function pitDeadlineProperties(budget: JavaBudget | undefined): string[] {
   const deadline =
     budget === undefined
       ? Number.POSITIVE_INFINITY

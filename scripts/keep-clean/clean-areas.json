@@ -14,7 +14,7 @@
     "shared/near-duplicates/*",
     "shared/project-rules/design/*",
     "shared/project-rules/families/*",
-    "shared/rules/decided/",
+    "shared/rules/conditions/",
     "shared/rules/design/",
     "shared/rules/entry-points/*",
     "shared/rules/facts/*",
