@@ -136,17 +136,34 @@ impl<'a> Resolver<'a> {
     /// unchecked and erases the result of the call.
     fn may_be_raw(&self, at: Node, found: &Type, bound: &str) -> bool {
         match found {
-            Type::Variable(name) => type_parameter(self.file, at, name).is_none_or(|declared| {
-                let mut generic = false;
-                walk(declared, |node| generic |= node.kind() == "type_arguments");
-                !generic
-            }),
-            Type::Class(..) => self
-                .index
-                .declared_arguments_as(found, bound)
-                .is_none_or(|arguments| arguments.is_empty()),
+            Type::Variable(name) => {
+                type_parameter(self.file, at, name).is_none_or(|declared| !self.written_generic(declared, bound))
+            }
+            Type::Class(..) => {
+                self.raw(found)
+                    || self.index.seen_raw(found, bound)
+                    || self
+                        .index
+                        .declared_arguments_as(found, bound)
+                        .is_none_or(|arguments| arguments.is_empty())
+            }
             _ => true,
         }
+    }
+
+    /// Whether a type parameter is declared with `bound` and its type arguments, as `E extends Enum<E>`.
+    fn written_generic(&self, parameter: Node, bound: &str) -> bool {
+        let simple = bound.rsplit('.').next().unwrap_or(bound);
+        let mut written = false;
+        walk(parameter, |node| {
+            written |= node.kind() == "generic_type"
+                && node.parent().is_some_and(|holder| holder.kind() == "type_bound")
+                && node.named_child(0).is_some_and(|name| {
+                    let name = self.file.text_of(name);
+                    name.rsplit('.').next() == Some(simple)
+                });
+        });
+        written
     }
 
     /// The call a root is, when it has variables to solve: its result depends on them, or a lambda it takes does.
