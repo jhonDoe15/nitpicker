@@ -227,6 +227,16 @@ describe('idle hosts of one process', () => {
     expect([host.ended(), memory.asked]).toEqual([false, [200, 200, 200]]);
   });
 
+  it('ends a refused host at once when too much idle memory has no lease', async () => {
+    keepIdleHosts({ maxIdle: 4, lingerMs: 5_000, memory: ledger(100) });
+    const hosts = [250, 250, 250].map((size) => fakeHost('a', 1_000, size));
+    for (const host of hosts) {
+      shelveHost(host);
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    expect(hosts.map((host) => host.ended())).toEqual([false, false, true]);
+  });
+
   it('stops asking for a refused host that was taken', async () => {
     const memory = ledger(100);
     keepIdleHosts({ maxIdle: 4, lingerMs: 5_000, memory });

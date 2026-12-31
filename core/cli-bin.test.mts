@@ -23,6 +23,10 @@ afterEach(() => {
 
 function fakedNodeVersion(version: string): string {
   const script = `Object.defineProperty(process.versions, 'node', { value: ${JSON.stringify(version)} });`;
+  return imported(script);
+}
+
+function imported(script: string): string {
   return `--import=data:text/javascript,${encodeURIComponent(script)}`;
 }
 
@@ -63,10 +67,14 @@ describe('nitpicker bin', () => {
   });
 
   it('names the required Node.js version and exits 2 on an older Node.js', () => {
-    const result = spawnSync(process.execPath, [fakedNodeVersion('20.18.0'), binEntry, '--help'], {
-      encoding: 'utf8',
-      timeout: 30_000,
-    });
+    const withoutNewerApi = imported(
+      "import module from 'node:module'; delete module.enableCompileCache;",
+    );
+    const result = spawnSync(
+      process.execPath,
+      [fakedNodeVersion('20.18.0'), withoutNewerApi, binEntry, '--help'],
+      { encoding: 'utf8', timeout: 30_000 },
+    );
 
     expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toEqual({
       status: 2,

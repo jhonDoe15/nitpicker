@@ -149,6 +149,11 @@ export function leaseRequests(socket: LeaseSocket, ledger: Ledger): LeaseRequest
         fieldOf(message, 'now') === true
           ? admitNow(request, ledger, { weight, kept: fieldOf(message, 'kept') === true })
           : admit(request, ledger, weight);
+      void lease.granting.then(({ kind }) => {
+        if (kind === 'withdrawn') {
+          leases.delete(id);
+        }
+      });
       return;
     }
     endLease(leases.get(id));

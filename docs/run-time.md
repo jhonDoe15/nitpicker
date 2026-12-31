@@ -129,8 +129,8 @@ above did not replay. Medians, the first request a process serves against later 
 | entry points |                 0.27 |  0.08 |
 | lint planner |                 0.72 |  0.16 |
 
-The samples are small: the later type check median comes from 5 requests, and another run gave 0.14. Running the
-first two on long-lived hosts is #7069, the planner's repeated work is #7070.
+The samples are small: the later type check median comes from 5 requests, and another run gave 0.14. The
+first two run on long-lived hosts since #7069, the planner's repeated work is #7070.
 
 - **Longer-lived processes.** Parallel runs with more than 12 selected TypeScript or JavaScript projects share hosts
   for Prettier, type check, entry points, coding standards, coupling, test runtime, duplicates and dead code (#7052,

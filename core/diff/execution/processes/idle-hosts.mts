@@ -29,6 +29,7 @@ type Entry = {
 
 const UNLEASED_MS = 1_000;
 const ASK_AGAIN_MS = 50;
+const UNLEASED_MEGABYTES = 600;
 
 const shelf: Entry[] = [];
 const state: { keeping: Keeping | undefined; inJob: boolean } = {
@@ -97,11 +98,22 @@ async function holdResident(entry: Entry, memory: ImmediateLease): Promise<void>
   });
   if (!stillUnleased(entry)) {
     release?.();
-  } else if (release === undefined) {
-    askAgain(entry, memory);
-  } else {
+  } else if (release !== undefined) {
     entry.release = release;
+  } else if (unleasedMegabytes(memory) > UNLEASED_MEGABYTES) {
+    discard(entry);
+  } else {
+    askAgain(entry, memory);
   }
+}
+
+function unleasedMegabytes(memory: ImmediateLease): number {
+  return shelf
+    .filter(
+      ({ host, release }) =>
+        release === undefined && (host.pool ?? state.keeping)?.memory === memory,
+    )
+    .reduce((total, { host }) => total + host.residentMegabytes(), 0);
 }
 
 function askAgain(entry: Entry, memory: ImmediateLease): void {
