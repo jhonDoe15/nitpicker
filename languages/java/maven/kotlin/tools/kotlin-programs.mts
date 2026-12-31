@@ -1,13 +1,17 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { javaCommand } from '../../maven-command.mts';
 import { runJava } from '../../programs/java-command.mts';
 import { GRADLE_DIRECTORY, type PinnedTools } from '../../../catalog/java-build.mts';
 import { kotlinFiles, lintedRoots } from './kotlin-files.mts';
 import { relativeRoots } from '../../paths/module-paths.mts';
 import { type JavaSpawn } from '../../../adapters/typed/java-values.mts';
-import { succeeded } from '../../../adapters/design/producer/design-program.mts';
 import { type KotlinModule, type ToolClasspaths, resolvedTool } from '../../typed/kotlin-types.mts';
+
+function succeeded(result: unknown): boolean {
+  return fieldOf(result, 'status') === 0;
+}
 
 const PSI_DIRECTORY = path.join(GRADLE_DIRECTORY, 'kotlin-psi');
 const PSI_MAIN_CLASS = 'nitpicker.kotlinpsi.KotlinPsi';

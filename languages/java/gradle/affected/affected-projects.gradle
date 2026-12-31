@@ -21,7 +21,7 @@ gradle.projectsEvaluated {
     def byDepth = everyProject.sort { -it.projectDir.canonicalPath.length() }
     def extraRoots = analyzed.collectMany { project ->
         def sets = project.extensions.findByName('sourceSets')
-        def directories = sets == null ? [] : sets.collectMany { it.allSource.srcDirs }
+        def directories = sets == null ? ([]) : sets.collectMany { it.allSource.srcDirs }
         directories.findAll { !it.canonicalFile.toPath().startsWith(project.projectDir.canonicalFile.toPath()) }
             .collect { [dir: it.canonicalFile.toPath(), project: project] }
     }

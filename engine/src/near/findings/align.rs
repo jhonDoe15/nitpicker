@@ -8,6 +8,7 @@ use crate::near::tree::{Node, Text, Tree, make};
 use std::collections::HashMap;
 use std::sync::Arc;
 
+#[derive(Clone)]
 pub struct Hole {
     pub is_type: bool,
     pub left: Tree,

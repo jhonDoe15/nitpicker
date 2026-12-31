@@ -22,6 +22,29 @@ count as an answer.
 
 **The target of one minute is not reached.** It needs about 225 CPU seconds with all four threads busy to the end.
 
+### With a release build, truly cold
+
+Round 7 as of 8ea22428c5, with an engine built like a release (link-time optimization and profile recording):
+
+| Run                                                               | Wall time              | CPU seconds | Instructions |
+| ----------------------------------------------------------------- | ---------------------- | ----------- | ------------ |
+| Truly cold: no checkout, no Node compile cache, no file in memory | 1 min 32 s, 1 min 30 s | 251, 247    | 492, 493 G   |
+| Right after it, everything warm                                   | 1 min 14 s             | 233         | 478 G        |
+| For comparison: warm, engine without a release's optimizations    | 1 min 20 s, 1 min 22 s | 292         | 575 G        |
+
+- Another program compiled beside these runs and the machine was swapping, so their wall times are too high by an unknown
+  amount. The instructions are not affected. The runs will be repeated on a quiet machine.
+- The release build saves about 59 CPU seconds (20 %) but only 6 to 8 s of wall time.
+- A cold start costs 16 to 18 s. The checks start after 19 s instead of 9, because the copy of the repository is written
+  first. The lint engine then needs 4 to 7 s more to start and runs 10 s longer.
+- The lint engine alone takes 91 to 94 CPU seconds, more than a third of the run. In the cold runs it decides the end.
+- In the warm run it was done after 58 s, and the run went on for another 16 s. The unused code, duplicate and coding
+  standards checks started only after 55 s, when lint and structure gave back memory. In a cold run the unused code
+  check started with them. This wait is the cheapest thing left to look at.
+- No tool failed. Four enforceable findings of the earlier round 7 runs are gone and two are new, the lost ones all in
+  files that changed between the two.
+- Work merged after 8ea22428c5 is not in these numbers.
+
 How far these numbers can be trusted:
 
 - Rounds 1 to 6 are single runs, round 7 is two. All used an engine built without link-time optimization and profile
@@ -56,7 +79,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Let git write the checkout with four workers                                                                 | full run 42.3 to 40.7 s on 4 cores, four runs each, no earlier checkout, same findings                         |
 | Load the compute code of the JVM reuse helpers only where it computes                                        | each idle supervisor: 0.78 to 0.13 CPU s, 116 to 75 MB (#7175)                                                 |
 | Read each imported file once in `ignored-falsy-value`                                                        | that step: 0.79 to 0.56 CPU s here, 1.61 to 1.49 on Backstage (5 alternating runs, 4 cores); Spring Boot none  |
-| `request-without-route` walks the repository only for a package that may be in an app (#7186)                | Its own CPU s over every package: Backstage 123 to 6, Cal.com 15 to 3, nitpicker 43 to 2. Same output          |
+| `request-without-route` walks the repository only for a package that may be in an app (#7186)                | Step CPU s in full runs: Backstage 115 to 2 (about 3 % of the run, estimated), Cal.com 14 to 3, here 0.2 to 0  |
 
 ## What did not work or was dropped
 
@@ -82,6 +105,7 @@ The biggest savings came from work nobody needed, not from faster code.
 | Put the checkout into `/dev/shm`                                                  | Dropped. 40.8 s against 40.7 s with four workers on disk, about 300 MB more memory and some 600 lines                                                                             |
 | Keep Java syntax trees from one engine request to the next                        | Not done. Kafka: 7,264 files, 24,929 parses, about 28 of 1,740 CPU s to save, partial run. All trees would stay in memory                                                         |
 | Share parses between the steps of the import graph and structure checks           | Not done yet (#7189, #7190). Time spent reading files again here: about 0.25 s in the import graph and 0.7 s in the structure checks, besides `ignored-falsy-value`               |
+| Record real Java code for the release build (#7149)                               | Dropped. Adding a quarter of Spring Framework to the recording gave no gain on Kafka, commons-lang and commons-cli (202.8 against 206.8 CPU s)                                    |
 | Cut the encoding of file trees for type lookups                                   | Not done. Trees are already shared between the type checkers, 0.5 CPU s                                                                                                           |
 | Faster selector matching for `no-restricted-syntax`                               | Not done. All of it is 1.4 CPU s of the lint call, so a part of that would be saved                                                                                               |
 | Give the lint config the type check's root files, so both use one program (#7167) | Taken out again. A declaration in an added file changes the lint's types, so type-aware findings were lost and added. The saving stays open in the issue                          |
@@ -257,9 +281,13 @@ give that much.
   takes 9 s instead of 19 s on one, 53 s instead of 66 s on Backstage, and as long as before where many files are not
   formatted.
 - Follow-up: the engine now judges JSON too, so one command settles everything that does not go to Prettier.
+  Plain block-style YAML is settled there too: 33 of 53 YAML files on Backstage that used to reach Prettier.
+  Projected for a full run: Backstage about 13 s less wall time, about 1 % of an 1,152 s run, and no clear change in
+  CPU time (estimated: the formatting check measured on its own). Spring Boot: none, the Java run does not use
+  Prettier. JSON and YAML: under 1 s on both (guess; no timing of their own).
 - Run `--debug rule-gates=check` on real projects of other styles.
 - Run the full test suite, `npm run check:coverage`, `npm run check:engine` and two reviews.
 - Get the changed workflows green. Their first run in CI found four causes: the wait left over from the merge, Rust code
   that was not formatted, jobs that now need an engine and did not get one, and the Windows path limit. The jobs that
   start the check with the engine off (old C libraries, container samples) still need one.
-- Measure a truly cold run with a release build.
+- Measure the work merged after 8ea22428c5 the same way.

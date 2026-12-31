@@ -102,7 +102,7 @@ tasks.register('nitpickerLint') {
                 basedir         : projectDir.absolutePath,
                 reportRoot      : analysisRoot.absolutePath,
                 sources         : pathsOf(project.ext.nitpickerOutsideBuild(sourceSets.main.allJava).files),
-                generatedSources: generated == null ? [] : [generated.absolutePath],
+                generatedSources: generated == null ? ([]) : [generated.absolutePath],
                 classDirectory  : compile.destinationDirectory.get().asFile.absolutePath,
                 classpath       : pathsOf(compile.classpath.files),
                 processorPath   : pathsOf(compile.options.annotationProcessorPath?.files ?: []),
@@ -111,7 +111,7 @@ tasks.register('nitpickerLint') {
                 workDirectory   : new File(lintDirectory, 'work').absolutePath,
                 cacheDirectory  : lintDirectory.absolutePath,
                 capture         : [stamp: gradle.ext.nitpickerBuildStamp, logs: [project.ext.nitpickerLintCapture('compileJava')]],
-            ] + (testCompiles.isEmpty() ? [:] : [
+            ] + (testCompiles.isEmpty() ? ([:]) : [
                 test            : [
                     sources         : pathsOf(testSets.collectMany { project.ext.nitpickerOutsideBuild(it.allJava).files }.unique()),
                     generatedSources: pathsOf(testCompiles.collect { it.options.generatedSourceOutputDirectory.asFile.orNull }
@@ -129,7 +129,7 @@ tasks.register('nitpickerLint') {
             ]),
         ])
         // The javac runs go to a Gradle worker, so the project's other tool tasks run meanwhile.
-        def arguments = [reportDir.get().asFile.absolutePath] + (lintBaseline ? [lintBaseline.toString()] : [])
+        def arguments = [reportDir.get().asFile.absolutePath] + (lintBaseline ? ([lintBaseline.toString()]) : [])
         def environment = gradle.ext.nitpickerToolHost.environment(project)
         gradle.ext.nitpickerToolHost.inWorker(task) {
             runNode(guardsRunner, arguments, 'nitpicker could not run the javac lint', environment)

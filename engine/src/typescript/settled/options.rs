@@ -72,9 +72,11 @@ enum TrailingComma {
     None,
 }
 
-/// What of the options changes the layout of JSON: the line width, and whether the others are the defaults.
-pub struct JsonLayout {
+/// What of the options changes the layout of data files: the line width, the quotes of YAML, and whether the others
+/// are the defaults.
+pub struct DataLayout {
     pub width: usize,
+    pub single_quote: bool,
     pub is_plain: bool,
 }
 
@@ -88,14 +90,18 @@ fn quotes(is_single: bool) -> QuoteStyle {
 
 impl Options {
     /// Nothing when an option or a value is not one that the formatter has.
-    pub fn read(json: &str) -> Option<(JsFormatOptions, JsonLayout)> {
+    pub fn read(json: &str) -> Option<(JsFormatOptions, DataLayout)> {
         let options = serde_json::from_str::<Options>(json).ok()?;
-        Some((options.for_formatter()?, options.for_json()))
+        if options.tab_width == 0 {
+            return None;
+        }
+        Some((options.for_formatter()?, options.for_data()))
     }
 
-    fn for_json(&self) -> JsonLayout {
-        JsonLayout {
+    fn for_data(&self) -> DataLayout {
+        DataLayout {
             width: usize::from(self.print_width),
+            single_quote: self.single_quote,
             is_plain: self.bracket_spacing
                 && matches!(self.end_of_line, EndOfLine::Lf)
                 && matches!(self.object_wrap, ObjectWrap::Preserve)

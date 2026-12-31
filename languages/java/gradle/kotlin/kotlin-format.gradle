@@ -147,8 +147,8 @@ tasks.register('nitpickerKtfmt', JavaExec) {
         def argumentFile = new File(temporaryDir, 'ktfmt.args')
         def maxWidth = nitpickerArgument('nitpicker.kotlin.ktfmtMaxWidth')
         argumentFile.text = ([style, '--dry-run'] +
-            (maxWidth ? ["--max-width=${maxWidth}".toString()] : []) +
-            (nitpickerArgument('nitpicker.kotlin.ktfmtEditorconfig') == 'true' ? ['--enable-editorconfig'] : []) +
+            (maxWidth ? (["--max-width=${maxWidth}".toString()]) : []) +
+            (nitpickerArgument('nitpicker.kotlin.ktfmtEditorconfig') == 'true' ? (['--enable-editorconfig']) : []) +
             kotlinLintedFiles().collect { relative(it) }).collect { it + '\n' }.join('')
         args("@${argumentFile.absolutePath}".toString())
     }

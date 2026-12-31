@@ -105,7 +105,7 @@ describe.skipIf(process.platform === 'win32')('the Maven options of a run', () =
 
     expect([runMaven(run), runMaven({ ...run, length: 'short' })]).toEqual([
       '-Xmx1g\n',
-      '-XX:TieredStopAtLevel=1 -Xmx1g\n',
+      '-XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m -Xmx1g\n',
     ]);
   });
 });

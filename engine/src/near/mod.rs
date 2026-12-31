@@ -4,6 +4,7 @@ pub(crate) mod inline;
 pub(crate) mod judge;
 pub(crate) mod kept;
 pub(crate) mod keys;
+pub(crate) mod report;
 pub(crate) mod search;
 pub mod text;
 pub(crate) mod tree;
