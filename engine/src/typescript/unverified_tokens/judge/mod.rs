@@ -11,7 +11,8 @@ use std::rc::Rc;
 
 const CLAIMS: &str = "claims:";
 pub const VERIFIED: &str = "verified:";
-const IGNORED: [&str; 11] = [
+const IGNORED: [&str; 12] = [
+    "typ",
     "exp", "iat", "nbf", "jti", "kid", "header", "alg", "iss", "locale", "lang", "language",
 ];
 /// Written only by a proxy in front of the server, or kept by the server itself.
@@ -55,7 +56,8 @@ fn normalized(path: &str) -> String {
     let parts: Vec<&str> = path.split('.').filter(kept).collect();
     let mut kept: Vec<&str> = Vec::new();
     for part in parts {
-        if part != "req" || kept.is_empty() {
+        let hook = part == "event" && kept == ["req"];
+        if (part != "req" || kept.is_empty()) && !hook {
             kept.push(part);
         }
     }

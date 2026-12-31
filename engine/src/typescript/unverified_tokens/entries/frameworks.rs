@@ -58,9 +58,22 @@ fn chain_of<'a>(step: Step<'a>) -> Chain<'a> {
     chain
 }
 
+/// Whether a `/((?!a|b).*)` matcher leaves the path out.
+fn excluded(matcher: &str, path: &str) -> bool {
+    let Some((_, rest)) = matcher.split_once("(?!") else {
+        return false;
+    };
+    let names = rest.split(')').next().unwrap_or_default();
+    let path = path.trim_start_matches('/');
+    names.split('|').any(|name| path.starts_with(name))
+}
+
 fn matches_path(matchers: &[String], path: &str) -> bool {
     matchers.is_empty()
         || matchers.iter().any(|matcher| {
+            if excluded(matcher, path) {
+                return false;
+            }
             let prefix = matcher
                 .split([':', '('])
                 .next()
@@ -98,7 +111,8 @@ fn address(name: &str) -> Option<(String, bool)> {
     let (folder, file) = name.rsplit_once('/').unwrap_or(("", name));
     let stem = file.split('.').next().unwrap_or_default();
     if let Some(rest) = folder.strip_prefix("app").filter(|_| matches!(stem, "route" | "page")) {
-        return Some((rest.to_string(), stem == "route"));
+        let parts = rest.split('/').filter(|part| !part.starts_with('('));
+        return Some((parts.collect::<Vec<_>>().join("/"), stem == "route"));
     }
     let path = name.strip_prefix("pages/api/")?;
     Some((
@@ -110,7 +124,7 @@ fn address(name: &str) -> Option<(String, bool)> {
 fn by_file<'a>(sources: &Sources<'a>, chains: &mut Vec<Chain<'a>>) {
     let middleware = sources.iter().find_map(|(module, source, name)| {
         let name = name.strip_prefix("src/").unwrap_or(name);
-        let is_one = matches!(name, "middleware.ts" | "middleware.js" | "proxy.ts");
+        let is_one = matches!(name, "middleware.ts" | "middleware.js" | "proxy.ts" | "proxy.js");
         let step = is_one.then(|| {
             exported(source, *module, "middleware", Takes::Request)
                 .or_else(|| exported(source, *module, "default", Takes::Request))
@@ -119,7 +133,7 @@ fn by_file<'a>(sources: &Sources<'a>, chains: &mut Vec<Chain<'a>>) {
         Some((step, matchers(source)))
     });
     let hook = sources.iter().find_map(|(module, source, name)| {
-        name.ends_with("hooks.server.ts")
+        (name.ends_with("hooks.server.ts") || name.ends_with("hooks.server.js"))
             .then(|| exported(source, *module, "handle", Takes::Request))?
     });
     if let Some(step) = hook {

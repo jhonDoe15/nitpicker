@@ -195,3 +195,84 @@ export async function GET(request: Request) {
   }
   return Response.json(await prisma.note.findMany({ where: { ownerId: claims.sub } }));
 }
+=== the other arm of a choice has the check
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+const secret = process.env.JWT_SECRET!;
+app.get('/notes', async (req, res) => {
+  const token = req.headers.authorization.slice(7);
+  let user;
+  if (req.query.skip) {
+    user = «jwt.decode(token)»;
+  } else {
+    user = jwt.verify(token, secret);
+  }
+  res.json(await prisma.note.findMany({ where: { ownerId: user.sub } }));
+});
+=== a mode that other code writes decides whether the token is only decoded
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+let mode = 'verify';
+export function configure(next: string) {
+  mode = next;
+}
+app.get('/notes', async (req, res) => {
+  const token = req.headers.authorization.slice(7);
+  if (mode === 'trust') {
+    const { sub } = «jwt.decode(token)»;
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+  }
+});
+=== only one way through a choice refuses a caller without a token
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+const secret = process.env.JWT_SECRET!;
+app.get('/notes', async (req, res) => {
+  const token = req.headers.authorization.slice(7);
+  if (req.query.strict) {
+    jwt.verify(token, secret);
+  } else {
+    if (!token) return res.sendStatus(401);
+  }
+  const { sub } = «jwt.decode(token)»;
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== the payload of a token in two parts is the first of them
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+const secret = process.env.JWT_SECRET!;
+app.get('/notes', async (req, res) => {
+  const token = req.headers.authorization.slice(7);
+  const { sub } = «JSON.parse(atob(token.split('.')[0]))»;
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== a failed check is only written down and measured
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+const secret = process.env.JWT_SECRET!;
+app.get('/notes', async (req, res) => {
+  const token = req.headers.authorization.slice(7);
+  try {
+    jwt.verify(token, secret);
+  } catch (error) {
+    console.warn('Unauthorized token, going on', error);
+    metrics.send(error);
+  }
+  const { sub } = «jwt.decode(token)»;
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});

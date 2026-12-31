@@ -40,6 +40,7 @@ fn decode<'a>(
         tokens,
         checked,
         superseded: false,
+        header: false,
         trusts: Vec::new(),
     });
     claims(judge.candidates.len() - 1)
@@ -134,8 +135,16 @@ fn by_hand<'a>(judge: &mut Judge, site: &Call<'_, 'a>, name: &str) -> Option<Val
         return None;
     }
     let found = first?.reaching();
-    let parts = found.iter().any(|origin| origin.path.contains(".jwtpart") && !origin.path.contains(".jwtpart.0"));
-    parts.then(|| decode(judge, site, tokens_in(first.unwrap_or(&Value::plain())), true, JOSE))
+    if !found.iter().any(|origin| origin.path.contains(".jwtpart")) {
+        return None;
+    }
+    let header = found.iter().all(|origin| origin.path.contains(".jwtpart.0"));
+    let before = judge.candidates.len();
+    let decoded = decode(judge, site, tokens_in(first?), true, JOSE);
+    if let Some(candidate) = judge.candidates.get_mut(before) {
+        candidate.header = header;
+    }
+    Some(decoded)
 }
 
 pub fn call<'a>(judge: &mut Judge, site: &Call<'_, 'a>) -> Option<Value<'a>> {

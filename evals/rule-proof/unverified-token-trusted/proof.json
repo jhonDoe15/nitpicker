@@ -28,6 +28,34 @@
           "lines": [13, 13]
         }
       ]
+    },
+    {
+      "name": "progress-tracker-routes",
+      "kind": "sample",
+      "repo": "https://github.com/devsilasfreitas/progress-tracker-backend",
+      "commit": "4a655888d2478a0a7e5ac6d35ddb296747f5764c",
+      "files": ["src"]
+    },
+    {
+      "name": "commune-route-handlers",
+      "kind": "sample",
+      "repo": "https://github.com/davidmenc1/commune",
+      "commit": "e0bcb06196a8ff3a98b787cb8599ec79ba16340e",
+      "files": ["."]
+    },
+    {
+      "name": "fixhub-gateways",
+      "kind": "sample",
+      "repo": "https://github.com/Zansphere/fixhub",
+      "commit": "975d7612af1db2c55a10c91abbfdf8bbfd960db1",
+      "files": ["apps/backend/src"]
+    },
+    {
+      "name": "shoplist-services",
+      "kind": "sample",
+      "repo": "https://github.com/s0vit/shoplist-be",
+      "commit": "2c826164f2d7d878e342707abff50e1053596fff",
+      "files": ["src", "tsconfig.json"]
     }
   ]
 }

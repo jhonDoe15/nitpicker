@@ -165,3 +165,30 @@ app.use((req, res, next) => {
   next();
 });
 app.get('/notes', async (req, res) => res.json(await prisma.note.findMany()));
+=== a claim is logged with a stand-in when it is absent
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+const secret = process.env.JWT_SECRET!;
+app.get('/notes', async (req, res) => {
+  const token = req.headers.authorization.slice(7);
+  const claims = jwt.decode(token);
+  console.log(claims.email ? claims.email : 'anonymous');
+  res.json(await prisma.note.findMany({ where: { published: true } }));
+});
+=== an object that is only named like a session is logged
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+const secret = process.env.JWT_SECRET!;
+app.get('/notes', async (req, res) => {
+  const token = req.headers.authorization.slice(7);
+  const sessionInfo: any = {};
+  sessionInfo.user = jwt.decode(token).sub;
+  console.log(sessionInfo);
+  res.json(await prisma.note.findMany({ where: { published: true } }));
+});

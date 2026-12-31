@@ -2,7 +2,8 @@
 use super::fallback;
 use crate::typescript::value_flow::{Shape, Value};
 use crate::typescript::value_flow::machine::{Machine, Rules};
-use oxc_ast::ast::{ConditionalExpression, Expression, LogicalExpression, LogicalOperator};
+use oxc_ast::AstKind;
+use oxc_ast::ast::{ConditionalExpression, Expression, IdentifierReference, LogicalExpression, LogicalOperator};
 use oxc_syntax::operator::BinaryOperator;
 use oxc_span::GetSpan;
 
@@ -38,8 +39,10 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
     }
 
     fn written_out(&mut self, side: &'a Expression<'a>) -> Option<String> {
-        if !matches!(side, Expression::Identifier(_) | Expression::StringLiteral(_)) {
-            return None;
+        match side {
+            Expression::StringLiteral(_) => {}
+            Expression::Identifier(identifier) if self.stays(identifier) => {}
+            _ => return None,
         }
         match self.evaluate(side).shape {
             Shape::Literal(text) if !text.contains("{}") => Some(text.to_string()),
@@ -47,10 +50,35 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         }
     }
 
+    /// A parameter or a `const` text that nothing writes again, so no other branch changed it.
+    fn stays(&self, identifier: &IdentifierReference) -> bool {
+        let source = &self.project.modules[self.module];
+        let scoping = source.semantic.scoping();
+        let reference = identifier.reference_id.get();
+        let Some(symbol) = reference.and_then(|id| scoping.get_reference(id).symbol_id()) else {
+            return false;
+        };
+        if scoping.get_resolved_references(symbol).any(|one| one.is_write()) {
+            return false;
+        }
+        let nodes = source.semantic.nodes();
+        match nodes.kind(scoping.symbol_declaration(symbol)) {
+            AstKind::FormalParameter(_) => true,
+            AstKind::VariableDeclarator(one) => {
+                let parent = nodes.parent_kind(scoping.symbol_declaration(symbol));
+                let constant = matches!(parent, AstKind::VariableDeclaration(of) if of.kind.is_const());
+                constant && matches!(one.init, Some(Expression::StringLiteral(_)))
+            }
+            _ => false,
+        }
+    }
+
     pub(super) fn conditional(&mut self, found: &'a ConditionalExpression<'a>) -> Value<'a> {
         let test = self.evaluate(&found.test);
         let written = self.text(found.test.span());
-        self.rules.condition(&test, written, None);
+        if self.text(found.consequent.span()) != written {
+            self.rules.condition(&test, written, None);
+        }
         self.rules.open();
         let then = self.evaluate(&found.consequent);
         self.rules.close(false);

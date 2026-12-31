@@ -21,7 +21,8 @@ pub fn chains<'a>(project: &mut Project<'a>, chains: &[Chain<'a>]) -> Vec<Candid
         let open = judge
             .candidates
             .iter()
-            .filter(|one| !one.superseded && !one.checked && !one.trusts.is_empty() && !verified.covers(&one.tokens));
+            .filter(|one| !one.superseded && !one.checked && !verified.covers(&one.tokens))
+            .filter(|one| one.trusts.iter().any(|trust| !one.header || trust.claim.is_some()));
         found.extend(open.cloned());
     }
     found

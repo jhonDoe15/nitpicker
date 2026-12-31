@@ -90,7 +90,6 @@ fn global<'a>(module: usize, source: &Module<'a>, found: &mut Vec<Step<'a>>) {
     }
 }
 
-/// Whether the guard lets a handler pass that says it is open.
 /// The text of the class that a guard of the application is.
 fn guard_text<'a>(project: &mut Project<'a>, gate: &Step<'a>) -> Option<&'a str> {
     let Runs::Value(expression) = gate.runs else {

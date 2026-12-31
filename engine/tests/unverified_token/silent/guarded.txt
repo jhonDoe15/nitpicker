@@ -222,3 +222,37 @@ const signedIn = t.procedure.use(async ({ ctx, next }) => {
 export const appRouter = t.router({
   notes: signedIn.query(({ ctx }) => prisma.note.findMany({ where: { ownerId: decodeJwt(ctx.token).sub } })),
 });
+=== a SvelteKit hook has checked the cookie that the route reads
+--- src/hooks.server.ts
+import { jwtVerify } from 'jose';
+export async function handle({ event, resolve }) {
+  await jwtVerify(event.cookies.get('session'), new TextEncoder().encode(process.env.JWT_SECRET));
+  return resolve(event);
+}
+--- src/routes/api/notes/+server.ts
+import { decodeJwt } from 'jose';
+import { prisma } from '../../../db';
+export async function GET({ cookies }) {
+  const { sub } = decodeJwt(cookies.get('session'));
+  return new Response(JSON.stringify(await prisma.note.findMany({ where: { ownerId: sub } })));
+}
+=== the route stands in a group that its address does not name
+--- middleware.ts
+import { jwtVerify } from 'jose';
+import { NextResponse } from 'next/server';
+export async function middleware(request) {
+  try {
+    await jwtVerify(request.cookies.get('session').value, new TextEncoder().encode(process.env.JWT_SECRET));
+  } catch {
+    return new NextResponse(null, { status: 401 });
+  }
+  return NextResponse.next();
+}
+export const config = { matcher: '/api/:path*' };
+--- app/(main)/api/notes/route.ts
+import { decodeJwt } from 'jose';
+import { prisma } from '../../../../db';
+export async function GET(request) {
+  const { sub } = decodeJwt(request.cookies.get('session').value);
+  return Response.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+}

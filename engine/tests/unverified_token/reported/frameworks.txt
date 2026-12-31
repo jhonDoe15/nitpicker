@@ -271,3 +271,23 @@ export const handle: Handle = async ({ event, resolve }) => {
 import { json } from '@sveltejs/kit';
 import { prisma } from '$lib/db';
 export const GET = async ({ locals }) => json(await prisma.note.findMany({ where: { ownerId: locals.user.sub } }));
+=== a Next.js matcher that leaves the API out does not check it
+--- middleware.ts
+import { jwtVerify } from 'jose';
+import { NextResponse } from 'next/server';
+export async function middleware(request) {
+  try {
+    await jwtVerify(request.cookies.get('session').value, new TextEncoder().encode(process.env.JWT_SECRET));
+  } catch {
+    return new NextResponse(null, { status: 401 });
+  }
+  return NextResponse.next();
+}
+export const config = { matcher: ['/((?!api|_next).*)'] };
+--- app/api/notes/route.ts
+import { decodeJwt } from 'jose';
+import { prisma } from '../../../db';
+export async function GET(request) {
+  const { sub } = «decodeJwt(request.cookies.get('session').value)»;
+  return Response.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+}

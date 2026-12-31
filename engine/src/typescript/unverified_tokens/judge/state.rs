@@ -27,6 +27,8 @@ pub struct Candidate {
     /// Verified before it was decoded.
     pub checked: bool,
     pub superseded: bool,
+    /// Read from the part that is the header where a token has three of them.
+    pub header: bool,
     pub trusts: Vec<Trust>,
 }
 
@@ -58,7 +60,7 @@ pub struct Branch {
     /// The arm that runs answers the caller, so nothing goes on from it.
     refuses: bool,
     arms: usize,
-    /// How many tokens were decoded before it.
+    /// How many tokens were decoded before the arm that runs.
     first: usize,
 }
 
@@ -98,7 +100,9 @@ impl Judge {
         for decoded in self.candidates.iter_mut().skip(branch.first) {
             decoded.checked |= self.verified.covers(&decoded.tokens);
         }
-        if !(exits || std::mem::take(&mut branch.refuses)) {
+        branch.first = self.candidates.len();
+        let refuses = std::mem::take(&mut branch.refuses);
+        if !(exits || refuses) {
             branch.ends.push(self.verified.clone());
         }
         self.verified = branch.base.clone();
@@ -127,6 +131,13 @@ impl Judge {
 
     pub fn verify(&mut self, tokens: impl IntoIterator<Item = String>) {
         self.verified.tokens.extend(tokens);
+    }
+
+    /// What a token says goes out with the token itself, so whoever receives it can check the two.
+    pub fn sent_along(&mut self, id: usize, given: &[String]) {
+        if let Some(candidate) = self.candidates.get_mut(id) {
+            candidate.checked |= candidate.tokens.iter().any(|token| given.contains(token));
+        }
     }
 
     pub fn trust(&mut self, id: usize, kind: Kind, claim: Option<String>) {

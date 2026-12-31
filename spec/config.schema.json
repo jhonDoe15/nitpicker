@@ -612,6 +612,7 @@
                         "payment-amount-from-request",
                         "structure/payment-amount-from-request",
                         "unverified-token-trusted",
+                        "structure/unverified-token-trusted",
                         "lost-update",
                         "structure/lost-update",
                         "row-change-without-effect"
@@ -2400,6 +2401,7 @@
                           "payment-amount-from-request",
                           "structure/payment-amount-from-request",
                           "unverified-token-trusted",
+                          "structure/unverified-token-trusted",
                           "lost-update",
                           "structure/lost-update",
                           "row-change-without-effect"
@@ -2846,6 +2848,7 @@
                           "payment-amount-from-request",
                           "structure/payment-amount-from-request",
                           "unverified-token-trusted",
+                          "structure/unverified-token-trusted",
                           "lost-update",
                           "structure/lost-update",
                           "row-change-without-effect"
@@ -4445,6 +4448,7 @@
         "payment-amount-from-request",
         "structure/payment-amount-from-request",
         "unverified-token-trusted",
+        "structure/unverified-token-trusted",
         "lost-update",
         "structure/lost-update",
         "row-change-without-effect"

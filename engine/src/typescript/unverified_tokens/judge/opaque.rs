@@ -4,7 +4,14 @@ use super::{Judge, Kind, claims_in, renumbered, tokens_in};
 use crate::typescript::value_flow::{Call, Shape, Value};
 
 /// Calls that are given a token without judging it.
-const INERT: [&str; 22] = [
+const INERT: [&str; 29] = [
+    "trace",
+    "isArray",
+    "isString",
+    "isEmpty",
+    "isJWT",
+    "encodeURIComponent",
+    "setHeader",
     "log",
     "info",
     "warn",
@@ -111,9 +118,11 @@ pub fn handed(judge: &mut Judge, site: &Call, name: &str) {
     }
     let judges = !on_data && !INERT.contains(&name) && !WRITES.contains(&name);
     if judges {
-        for argument in site.arguments {
-            judge.verify(tokens_in(argument));
+        let given: Vec<String> = site.arguments.iter().flat_map(tokens_in).collect();
+        for (id, _) in site.arguments.iter().flat_map(claims_in) {
+            judge.sent_along(id, &given);
         }
+        judge.verify(given);
     }
 }
 

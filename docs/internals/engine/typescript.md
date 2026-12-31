@@ -692,6 +692,9 @@ This is an interpreter over the syntax tree that other rules can use. It loads m
 runs a function with values of the rule's choosing, follows calls between files of the project up to a fixed depth and
 number of steps, and keeps for each value where in the request it came from and whether the server stored it. A rule
 implements `Rules` to see calls, comparisons, unreadable calls and the names that are read.
+Through default hooks a rule can also see branches and their arms, handlers of failures, writes, constructions and
+return values. An `if` that compares a parameter or a `const` text with a text written out runs only the arm that holds,
+and the function given to `new Promise` is run.
 
 ## Tokens that are trusted without a check (`engine/src/typescript/unverified_tokens/`)
 
@@ -708,8 +711,9 @@ handlers with global, class and method guards and interceptors, Next.js route ha
 middleware, SvelteKit, workers, and functions given as `context`, `createContext`, `authorize` or `fetch`. A guard that
 lets open or unmarked handlers pass is left out for those. tRPC procedures are not entries: their context is.
 
-Not followed: pages that rely only on a middleware that picks the page, CQRS handlers, and whether a `verify` accepts
-`none` or ignores the expiry.
+Not followed: pages that rely only on a middleware that picks the page, CQRS handlers, Remix and React Router loaders
+and actions, a `verify` that runs after the answer was sent, and whether a `verify` accepts `none` or ignores the
+expiry.
 
 ## Rules that ask about types (`engine/src/typescript/rules/typed/`)
 

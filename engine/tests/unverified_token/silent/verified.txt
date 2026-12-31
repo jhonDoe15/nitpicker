@@ -297,3 +297,37 @@ app.use((req, res, next) => {
   }
 });
 app.get('/notes', (req, res) => res.send('ok'));
+=== a refusing arm that returns says nothing about the arm after it
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+const secret = process.env.JWT_SECRET!;
+app.get('/notes', async (req, res) => {
+  const token = req.headers.authorization.slice(7);
+  if (!req.query.a) {
+    return res.sendStatus(401);
+  } else {
+    jwt.verify(token, secret);
+  }
+  const { sub } = jwt.decode(token);
+  res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
+});
+=== the identity server is asked about the subject with the token itself
+--- src/server.ts
+import axios from 'axios';
+import express from 'express';
+import { jwtDecode } from 'jwt-decode';
+const app = express();
+app.use((req, res, next) => {
+  const token = req.headers.authorization.slice(7);
+  const claims = jwtDecode(token);
+  if (claims && claims.sub) {
+    axios
+      .get(`${process.env.PRINCIPALS}/${claims.sub}`, { headers: { authorization: `Bearer ${token}` } })
+      .then(() => next())
+      .catch((error) => next({ status: 401, message: error.message }));
+  }
+});
+app.get('/notes', (req, res) => res.send('ok'));

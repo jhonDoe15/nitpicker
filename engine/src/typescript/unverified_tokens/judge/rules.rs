@@ -27,8 +27,27 @@ fn turns_away(arm: &str) -> bool {
     let mut goes_on = arm.split("next(").skip(1);
     let carries_on = goes_on.any(|after| after.starts_with(')') || after.starts_with("null"));
     let hands_error = ["next({", "next(new ", "next(err"].iter().any(|word| arm.contains(word));
-    !carries_on && (hands_error || ANSWERS_NO.iter().any(|word| arm.contains(word)))
+    let chooses = arm.contains("if (") || arm.contains("if(");
+    !carries_on && !chooses && (hands_error || ANSWERS_NO.iter().any(|word| arm.contains(word)))
 }
+
+/// How the handler of a failed check says no. A word in a log line says nothing.
+const REFUSED: [&str; 14] = [
+    "throw ",
+    "401",
+    "403",
+    "redirect",
+    "return false",
+    "return null",
+    "return;",
+    "disconnect",
+    "next(new",
+    "next(err",
+    "status(4",
+    "res.send(",
+    "reply.send(",
+    ").send(",
+];
 
 /// Properties of a request that only a logger reads.
 const LOGGED: [&str; 5] = ["customProps", "log", "logContext", "logger", "logMeta"];
@@ -129,21 +148,23 @@ impl<'a> Rules<'a> for Judge {
     }
 
     fn caught(&mut self, handler: &'a str) {
-        if REFUSALS.iter().chain(&[".send("]).any(|word| handler.contains(word)) {
+        if REFUSED.iter().any(|word| handler.contains(word)) {
             self.refuses();
         }
-        if handler.contains("Expired") || handler.contains("ERR_JWT_EXPIRED") {
+        let expired = handler.contains("Expired") || handler.contains("ERR_JWT_EXPIRED");
+        if expired && (handler.contains("throw ") || REFUSED.iter().any(|word| handler.contains(word))) {
             self.keep_first_arm();
         }
     }
 
     fn stored(&mut self, base: &Value<'a>, object: &'a str, key: &str, value: &Value<'a>) -> bool {
         let of_request = matches!(base.shape, Shape::Caller) && claims_in(base).is_empty() && !LOGGED.contains(&key);
-        let kept = object.contains("locals") || object.contains("session");
+        let mut parts = object.split(['.', '?', '[']).skip(1);
+        let kept = parts.any(|part| part == "locals" || part == "session");
         if !(of_request || kept) || claims_in(value).is_empty() {
             return false;
         }
-        let kind = if object.contains("session") {
+        let kind = if object.contains(".session") {
             Kind::Token
         } else {
             Kind::User
