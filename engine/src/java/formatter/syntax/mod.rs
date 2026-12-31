@@ -128,7 +128,6 @@ pub enum NodeKind<'t> {
     New {
         outer: Option<Child<'t>>,
         types: Vec<Node<'t>>,
-        annotations: Vec<Node<'t>>,
         of_type: Child<'t>,
         arguments: Vec<Node<'t>>,
         body: Option<Vec<Node<'t>>>,

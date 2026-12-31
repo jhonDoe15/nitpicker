@@ -123,7 +123,6 @@ impl<'t> Visitor<'_, 't> {
         let NodeKind::New {
             outer,
             types,
-            annotations,
             of_type,
             arguments,
             body,
@@ -141,16 +140,6 @@ impl<'t> Visitor<'_, 't> {
         self.builder.space();
         let indent = self.plus(4);
         self.type_arguments(types, indent);
-        if body.is_some() {
-            let has_comment = |annotation: &Node| {
-                let text = &self.input.text[annotation.start..annotation.end];
-                text.contains("//") || text.contains("/*")
-            };
-            self.builder.has_failed |= annotations.iter().any(has_comment);
-            let split = self.split(annotations);
-            let on_type = self.split_modifiers(split, false, None);
-            self.annotations(on_type, true);
-        }
         self.scan(of_type);
         self.arguments(arguments, indent);
         self.builder.close();
@@ -225,5 +214,5 @@ fn is_flush_left(text: &str) -> bool {
     let lines = newlines::lines(text);
     lines[1..]
         .iter()
-        .any(|line| line.starts_with(|first: char| !first.is_whitespace()))
+        .any(|line| line.starts_with(|first| !newlines::is_strippable(first)))
 }

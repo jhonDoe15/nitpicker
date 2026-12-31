@@ -70,6 +70,12 @@ pub fn is_space(character: char) -> bool {
         | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
 }
 
+/// White space as `Character.isWhitespace` and `String.strip` have it.
+pub fn is_strippable(sign: char) -> bool {
+    let is_kept = matches!(sign, '\u{85}' | '\u{a0}' | '\u{2007}' | '\u{202f}');
+    matches!(sign, '\u{1c}'..='\u{1f}') || !is_kept && is_space(sign)
+}
+
 /// `String.trim()`: every character up to the space goes.
 pub fn trim(text: &str) -> &str {
     text.trim_matches(|character| character <= ' ')

@@ -100,11 +100,13 @@ impl<'c> Reader<'c> {
 
     fn reference(&mut self, kind: Kind) {
         static SHAPE: LazyLock<Regex> = LazyLock::new(|| {
+            let space = r"[ \t\n\x0B\x0C\r]";
             let name = r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*";
-            let of_type = format!(r"{name}(?:<\s*{name}(?:\s*,\s*{name})*\s*>)?(?:\[\])*");
-            let parameter = format!(r"{of_type}(?:\.\.\.)?(?:\s+[A-Za-z_$][\w$]*)?");
-            let member = format!(r"#[A-Za-z_$][\w$]*(?:\(\s*(?:{parameter}(?:\s*,\s*{parameter})*)?\s*\))?");
-            Regex::new(&format!(r"^(?:{of_type}(?:{member})?|{member})(?:$|[\s}}])")).expect("pattern")
+            let of_type = format!(r"{name}(?:<{space}*{name}(?:{space}*,{space}*{name})*{space}*>)?(?:\[\])*");
+            let parameter = format!(r"{of_type}(?:\.\.\.)?(?:{space}+[A-Za-z_$][\w$]*)?");
+            let parameters = format!(r"{parameter}(?:{space}*,{space}*{parameter})*");
+            let member = format!(r"#[A-Za-z_$][\w$]*(?:\({space}*(?:{parameters})?{space}*\))?");
+            Regex::new(&format!(r"^(?:{of_type}(?:{member})?|{member})(?:$|{space}|}})")).expect("pattern")
         });
         static FIRST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[.\w$]+|#\w+").expect("pattern"));
         self.skip_space();

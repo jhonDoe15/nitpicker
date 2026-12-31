@@ -62,19 +62,11 @@ fn expression<'n, 't>(node: &'n Node<'t>, found: &mut Found<'n, 't>) {
         NodeKind::New {
             outer,
             types,
-            annotations,
             of_type,
             arguments,
             body,
         } => {
-            found.extend(
-                outer
-                    .as_deref()
-                    .into_iter()
-                    .chain(types)
-                    .chain(annotations)
-                    .chain([&**of_type]),
-            );
+            found.extend(outer.as_deref().into_iter().chain(types).chain([&**of_type]));
             found.extend(arguments.iter().chain(body.iter().flatten()));
         }
         NodeKind::NewArray {

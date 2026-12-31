@@ -10,7 +10,13 @@ import type {
 import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
 import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
 import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
-import { fieldOf, messageOf, optionalText, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  messageOf,
+  optionalText,
+  textOf,
+  textsOf,
+} from '../../../../shared/values/readers.mts';
 import { JAVA_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
 
 export type JavaFormatPlan = {
@@ -113,18 +119,23 @@ function* engineAnswer(
   }
 }
 
+function isPorted({ style, version, files }: JavaFormatPlan, jdk: number | undefined): boolean {
+  return (
+    STYLES.includes(style) &&
+    version !== undefined &&
+    VERSIONS.includes(version) &&
+    (jdk === undefined || jdk >= OLDEST_JDK) &&
+    !files.some((file) => LINE_BREAK.test(file))
+  );
+}
+
 function* javaFormatSteps(
   plan: JavaFormatPlan,
   environment: EngineEnvironment,
   log: EngineLog | undefined,
 ): EngineSteps<JavaFormatAnswer> {
   const jdk = jdkFeature(plan.java);
-  const isPorted =
-    STYLES.includes(plan.style) &&
-    plan.version !== undefined &&
-    VERSIONS.includes(plan.version) &&
-    (jdk === undefined || jdk >= OLDEST_JDK);
-  if (!isPorted || plan.files.some((file) => LINE_BREAK.test(file))) {
+  if (!isPorted(plan, jdk)) {
     return { unformatted: [], left: plan.files };
   }
   try {

@@ -9,6 +9,14 @@ enum ParameterKind {
     Typed,
 }
 
+/// Whether a name behind a dot has annotations of its own.
+fn has_annotated_name(node: &Node) -> bool {
+    match &node.kind {
+        NodeKind::Select(on, _) | NodeKind::Generic(on, _) => has_annotated_name(on),
+        kind => matches!(kind, NodeKind::Annotated(..)),
+    }
+}
+
 impl<'t> Parser<'_, 't> {
     pub fn lambda(&mut self) -> Option<Node<'t>> {
         let start = self.start();
@@ -101,19 +109,17 @@ impl<'t> Parser<'_, 't> {
         if matches!(of_type.kind, NodeKind::Primitive(_)) {
             return None;
         }
+        if !annotations.is_empty() && has_annotated_name(&of_type) {
+            return None;
+        }
         let arguments = self.arguments()?;
         let body = if self.is("{") { Some(self.class_body()?) } else { None };
-        let (annotations, of_type) = match body {
-            Some(_) => (annotations, of_type),
-            None => (Vec::new(), annotated(of_type, annotations)),
-        };
         Some(self.node(
             start,
             NodeKind::New {
                 outer,
                 types,
-                annotations,
-                of_type,
+                of_type: annotated(of_type, annotations),
                 arguments,
                 body,
             },

@@ -1,4 +1,3 @@
 class A {
-  Key<P> k = new @B(C // why
-      ) Key<P>() {};
+  Object o = new @B a.b.@C Key<A>.C(1) {};
 }

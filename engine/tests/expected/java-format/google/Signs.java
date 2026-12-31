@@ -9,4 +9,11 @@ class Signs {
       "a no-break space is a place to break a line, as every other one is, lorem ipsum dolor sit"
           + " amet";
   String t = "a\ttab		counts up to the next stop			a			b			c";
+  String u =
+      f(1)
+          +
+"""
+    first
+ second
+""";
 }
