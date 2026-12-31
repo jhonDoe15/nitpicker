@@ -11,7 +11,7 @@ import { isFile } from '../../../../shared/filesystem.mts';
 import { readHeadPolicyFile } from '../../../../shared/head-policy.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { type Libc, libcOfProcess } from '../../../../core/tooling/native-binary/libc.mts';
+import { type Libc, libcOfProcess } from '../../../../core/tooling/native-binary/libc/libc.mts';
 import { fetchedBuild } from '../../../../core/tooling/native-binary/static-build.mts';
 import { noteTsrsReplacedByTsgo, resolveTsrs, tsrsPackages } from './tsrs/tsrs-build.mts';
 import type { TsrsResolution } from './tsrs/tsrs-build.mts';

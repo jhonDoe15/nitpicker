@@ -35,6 +35,17 @@ function buildsOutside({ absolute }: PlanProject): boolean {
   });
 }
 
+function inOwnRepository({ absolute, repoPath }: PlanProject): boolean {
+  const names = repoPath === '.' ? [] : repoPath.split('/');
+  return names.some((_name, above) =>
+    existsSync(path.join(path.resolve(absolute, ...names.slice(0, above).map(() => '..')), '.git')),
+  );
+}
+
+function sharesNoCheckout(project: PlanProject): boolean {
+  return insideEnclosingBuild(project) || buildsOutside(project) || inOwnRepository(project);
+}
+
 function changesDependencies(changed: readonly string[]): boolean {
   return changed.some((file) => dependencyManifests.has(path.posix.basename(file)));
 }
@@ -52,8 +63,7 @@ export function sharingProjects(
   }
   const selected = rows.filter(({ selection }) => selection.selected).map(({ project }) => project);
   const apart = selected.filter(
-    (project) =>
-      !(holdsAnother(project, selected) || insideEnclosingBuild(project) || buildsOutside(project)),
+    (project) => !(holdsAnother(project, selected) || sharesNoCheckout(project)),
   );
   return apart.length < 2 ? [] : apart;
 }

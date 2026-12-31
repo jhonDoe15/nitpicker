@@ -30,7 +30,6 @@ import { labeledRun } from './labels/analyzer-labels.mts';
 import { stagedCapture, withIndexFile } from './staged/capture-index.mts';
 import { ignoredRulesNotes } from '../shared/custom-rules/settings.mts';
 import { printedInformation } from './command/information/printed-information.mts';
-import type { MonorepoCli } from './projects/project-types.mts';
 import { runMonorepo } from './projects/run/monorepo.mts';
 import { checkCommandOf } from './command/checks/check-cli.mts';
 import { runScoped } from './projects/run/refusal.mts';
@@ -177,10 +176,10 @@ function runConfigured(configured: ConfiguredCli): ExitCode {
   return monorepo.exitCode ?? runSingle({ ...scoped, ...monorepo.extraCli }, currentProjectRoot);
 }
 
-function runSingle(cli: MonorepoCli, currentProjectRoot: string): ExitCode {
+function runSingle(cli: ConfiguredCli, currentProjectRoot: string): ExitCode {
   const config: NitpickerConfig = loadConfig(currentProjectRoot, { overlay: cli.configOverlay });
   return withRunLanguages([config.preset], () => {
-    if (cli.singleProject !== true) {
+    if (cli.sharedHeadWorktree === undefined) {
       typescriptRuntime.startSourceWords(currentProjectRoot, config.preset);
     }
     if (cli.analyzers === undefined && cli.options.analyzerNames.length === 0) {

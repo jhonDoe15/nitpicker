@@ -129,13 +129,12 @@ export async function runSnapshotCli(cli: SnapshotCli): Promise<number> {
 
   const captured = capturedRun(cli, selectedAnalyzers, ahead?.captured);
   const { repositoryRoot, relativeProjectPath, capturedSha, snapshot, resume } = captured;
-  const sharedHead = sharedHeadWorktree?.commitSha === capturedSha ? sharedHeadWorktree : undefined;
   const report = await headReport(
     {
       repositoryRoot,
       relativeProjectPath,
       snapshot,
-      sharedHead,
+      sharedHead: sharedHeadWorktree,
       prepared: ahead?.worktree,
       build: cli.build,
       environment: cli.environment,

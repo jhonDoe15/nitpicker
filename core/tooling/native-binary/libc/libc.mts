@@ -1,5 +1,5 @@
-import { once } from '../../../shared/values/caching/memoized.mts';
-import { fieldOf } from '../../../shared/values/readers.mts';
+import { once } from '../../../../shared/values/caching/memoized.mts';
+import { fieldOf } from '../../../../shared/values/readers.mts';
 
 export type Libc = 'glibc' | 'other';
 
