@@ -74,7 +74,7 @@ impl Machine<'_> {
     pub fn statement_of(&mut self, client: &Rc<Client>, text: &str, values: &[Value], at: u32) -> Value {
         let statement = numbered(text);
         let lower = statement.to_lowercase();
-        if lower.contains("pg_advisory") || lower.contains("get_lock(") {
+        if lower.contains("pg_advisory") || lower.contains("get_lock(") || lower.starts_with("lock table") {
             self.locked += 1;
             return Value::Unknown;
         }
@@ -86,6 +86,13 @@ impl Machine<'_> {
             };
             let tx = self.begin(level);
             self.open.insert(client.id, tx);
+            return Value::Unknown;
+        }
+        if lower.starts_with("set transaction") {
+            let level = lower.split_once("isolation level ").map(|(_, level)| level_named(level));
+            if let (Some(level), Some(tx)) = (level, self.tx_of(client)) {
+                self.transactions[tx].level = level;
+            }
             return Value::Unknown;
         }
         if lower.starts_with("commit") || lower.starts_with("rollback") {
@@ -117,6 +124,23 @@ impl Machine<'_> {
             self.lock(row);
         }
         Value::Rows(row)
+    }
+
+    /// Runs the SQL that is handed to a method of another library.
+    pub fn raw_statement(&mut self, client: &Rc<Client>, values: &[Value], at: u32) -> Value {
+        match values.first() {
+            Some(Value::Sql(text, holes)) => self.statement_of(client, text, holes, at),
+            Some(Value::Text(text)) => {
+                let given = values.get(1);
+                let given = given.map(|options| options.get("replacements").unwrap_or(options));
+                let parameters = match given {
+                    Some(Value::List(parameters)) => parameters.to_vec(),
+                    _ => Vec::new(),
+                };
+                self.statement_of(client, text, &parameters, at)
+            }
+            _ => Value::Unknown,
+        }
     }
 
     pub fn sql_client(&mut self, client: Rc<Client>, name: &str, values: Vec<Value>, at: u32) -> Value {

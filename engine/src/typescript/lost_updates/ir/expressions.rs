@@ -18,30 +18,48 @@ pub fn key_name(key: &PropertyKey) -> Option<String> {
     }
 }
 
-/// `.session(s)` after a Mongoose update is the session of that update.
+/// `.session(s)` and `.where(column, value)` after a Mongoose update belong to that update.
 fn called(callee: Box<Node>, mut arguments: Vec<Node>, at: u32) -> Kind {
-    if arguments.len() != 1 || !of_an_update(&callee) {
+    let Some(method) = after_an_update(&callee, &arguments) else {
         return Kind::Call(callee, arguments);
-    }
+    };
     let Kind::Member(inner, _) = callee.kind else {
         return Kind::Unknown;
     };
     let Kind::Call(update, mut given) = inner.kind else {
         return Kind::Unknown;
     };
-    let session = arguments.remove(0);
-    given.truncate(2);
-    let entry = Entry { at, key: Some("session".to_string()), value: session };
-    given.push(Node { at, kind: Kind::Object(vec![entry]) });
+    if method == "session" {
+        let session = arguments.remove(0);
+        given.truncate(2);
+        let entry = Entry { at, key: Some("session".to_string()), value: session };
+        given.push(Node { at, kind: Kind::Object(vec![entry]) });
+    } else {
+        let value = arguments.remove(1);
+        let Kind::Text(column) = arguments.remove(0).kind else {
+            return Kind::Call(update, given);
+        };
+        let filter = given.remove(0);
+        let spread = Entry { at, key: None, value: filter };
+        let entry = Entry { at, key: Some(column), value };
+        given.insert(0, Node { at, kind: Kind::Object(vec![spread, entry]) });
+    }
     Kind::Call(update, given)
 }
 
-fn of_an_update(callee: &Node) -> bool {
+fn after_an_update(callee: &Node, arguments: &[Node]) -> Option<&'static str> {
     const UPDATES: [&str; 4] = ["updateOne", "updateMany", "findOneAndUpdate", "findByIdAndUpdate"];
-    let Kind::Member(inner, method) = &callee.kind else { return false };
-    let Kind::Call(update, given) = &inner.kind else { return false };
-    let Kind::Member(_, name) = &update.kind else { return false };
-    method == "session" && UPDATES.contains(&name.as_str()) && given.len() >= 2
+    let Kind::Member(inner, method) = &callee.kind else { return None };
+    let Kind::Call(update, given) = &inner.kind else { return None };
+    let Kind::Member(_, name) = &update.kind else { return None };
+    if !UPDATES.contains(&name.as_str()) || given.len() < 2 {
+        return None;
+    }
+    match (method.as_str(), arguments) {
+        ("session", [_]) => Some("session"),
+        ("where", [column, _]) if matches!(column.kind, Kind::Text(_)) => Some("where"),
+        _ => None,
+    }
 }
 
 fn argument(argument: &Argument) -> Node {

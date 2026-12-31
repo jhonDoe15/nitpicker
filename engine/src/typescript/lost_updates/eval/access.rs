@@ -1,6 +1,7 @@
 //! Members, elements and patterns.
 use super::Machine;
 use crate::typescript::lost_updates::ir::{Function, Kind, Node, Pattern};
+use crate::typescript::lost_updates::project::databases::Database;
 use crate::typescript::lost_updates::value::rows::Row;
 use crate::typescript::lost_updates::value::{Client, Library, Table, Value};
 use std::rc::Rc;
@@ -114,36 +115,54 @@ impl Machine<'_> {
         }
     }
 
+    /// The database of the Prisma schema that stands nearest to the current file.
+    pub fn prisma_database(&self) -> Database {
+        self.project.settings.prisma_for(&self.project.sources[self.file].relative)
+    }
+
     /// The session that a call such as `auth()` loads before the handler.
     pub fn session(&mut self) -> Value {
         let client = Rc::new(Client {
             library: Library::Prisma,
-            database: self.project.settings.prisma,
+            database: self.prisma_database(),
             tx: None,
             level: Default::default(),
             id: 0,
             pooled: false,
+            versioned: false,
         });
         let mut row = Row::new(client);
         row.session = true;
         Value::Row(self.new_row(row))
     }
 
-    pub fn index(&mut self, value: Value, index: &Value, object: &Node) -> Value {
+    pub fn index(&mut self, value: Value, index: &Value, position: &str, object: &Node) -> Value {
         match value {
-            Value::Rows(row) | Value::Row(row) => match index {
+            Value::Row(row) => match index {
                 Value::Text(name) => self.field(row, name, shown(object, name)),
                 _ => Value::Row(row),
             },
-            Value::Field(..) => Value::Row(self.as_row(&value).unwrap_or_default()),
+            Value::Rows(row) => match index {
+                Value::Text(name) => self.field(row, name, shown(object, name)),
+                _ => Value::Row(self.at_position(row, position)),
+            },
+            Value::Field(..) => {
+                let row = self.as_row(&value).unwrap_or_default();
+                Value::Row(self.at_position(row, position))
+            }
             Value::List(items) => match index {
                 Value::Number(at) => items.get(*at as usize).cloned().unwrap_or_default(),
                 _ => Value::Unknown,
             },
             Value::Object(_) => index.text().and_then(|key| value.get(key).cloned()).unwrap_or_default(),
-            Value::Input(path) => Value::Input(format!("{path}[]").into()),
+            Value::Input(path) => Value::Input(format!("{path}[{position}]").into()),
             _ => Value::Unknown,
         }
+    }
+
+    /// The entry of a list at a position; the first one stands for the list.
+    fn at_position(&mut self, list: usize, position: &str) -> usize {
+        if position == "0" { list } else { self.child(list, &format!("[{position}]")) }
     }
 
     /// One element of what a loop or an array method goes over.

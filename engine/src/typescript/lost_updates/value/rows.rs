@@ -38,6 +38,8 @@ pub struct Row {
     pub replaced_list: bool,
     /// Columns the code compared with a limit.
     pub limited: HashSet<String>,
+    /// A lock was asked for, which the next read of the row takes.
+    pub lock_requested: bool,
     /// What a component was given to show.
     pub from_props: bool,
 }
@@ -60,6 +62,7 @@ impl Row {
             replaced_list: false,
             limited: HashSet::new(),
             from_props: false,
+            lock_requested: false,
         }
     }
 }

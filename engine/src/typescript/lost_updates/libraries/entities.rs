@@ -211,6 +211,30 @@ impl Machine<'_> {
         Value::Row(row)
     }
 
+    /// `row.reload({ lock })` reads the row again and keeps it.
+    pub fn reload_locked(&mut self, row: usize, options: Option<&Value>) -> Value {
+        if takes_lock(options) {
+            let client = self.rows[row].client.clone();
+            self.rows[row].tx = self.option_tx(&client, options);
+            self.lock(row);
+        }
+        Value::Row(row)
+    }
+
+    /// `em.lock(row, mode)` locks what `em.refresh(row)` then reads again.
+    fn mikro_lock(&mut self, name: &str, entity: &Value, options: Option<&Value>) -> Value {
+        if let Value::Row(row) = *entity {
+            if name == "lock" {
+                self.rows[row].lock_requested = true;
+            } else if self.rows[row].lock_requested || takes_lock(options) {
+                let client = self.rows[row].client.clone();
+                self.rows[row].tx = self.tx_of(&client);
+                self.lock(row);
+            }
+        }
+        Value::Unknown
+    }
+
     fn flush(&mut self, client: &Client) {
         let tx = self.tx_of(client);
         for row in 0..self.rows.len() {
@@ -226,6 +250,7 @@ impl Machine<'_> {
         let second = values.get(1).cloned().unwrap_or_default();
         match name {
             "fork" => self.client(Library::Mikro, client.database),
+            "lock" | "refresh" => self.mikro_lock(name, &first, values.get(1)),
             "findOne" | "findOneOrFail" | "find" => {
                 let Some(table) = self.entity_table(&first) else {
                     return Value::Unknown;

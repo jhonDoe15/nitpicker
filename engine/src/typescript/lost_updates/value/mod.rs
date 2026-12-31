@@ -44,6 +44,8 @@ pub struct Client {
     pub id: usize,
     /// A connection pool, whose statements may each take another connection.
     pub pooled: bool,
+    /// Every model of this connection counts and compares a version.
+    pub versioned: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -75,7 +77,7 @@ pub struct Old {
     pub down: bool,
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Derived {
     pub parts: Vec<Rc<Old>>,
     /// Where the finding stands, and whether a later place may replace it.
@@ -174,6 +176,7 @@ impl Value {
         match (self, other) {
             (Value::Input(left), Value::Input(right)) | (Value::Text(left), Value::Text(right)) => left == right,
             (Value::Number(left), Value::Number(right)) => left == right,
+            (Value::Bool(left), Value::Bool(right)) => left == right,
             (Value::Field(row, column, _), Value::Field(other, named, _)) => row == other && column == named,
             (Value::Document(_, left), Value::Document(_, right)) => {
                 left.len() == right.len() && left.iter().zip(right.iter()).all(|(left, right)| left.same(right))

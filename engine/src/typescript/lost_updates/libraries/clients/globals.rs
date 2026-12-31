@@ -1,5 +1,6 @@
 //! Calls of packages and of the language, classes, and what runs when a lazy query is awaited.
-use super::declare::{database_of_import, table_of_class};
+use super::classes::table_of_class;
+use super::declare::database_of_import;
 use crate::typescript::lost_updates::eval::Machine;
 use crate::typescript::lost_updates::ir::{Class, Kind, Node, Stmt};
 use crate::typescript::lost_updates::project::databases::Database;
@@ -60,16 +61,26 @@ impl Machine<'_> {
                 }
                 self.statement_of(&client, &texts.join("\u{1}"), &values, at)
             }
+            Value::Package(_, path) if name == "sql" || path.ends_with("sql") => {
+                Value::Sql(texts.join("\u{1}").into(), Rc::new(values))
+            }
             _ => Value::Unknown,
         }
     }
 
     /// Runs a query that is only built so far.
     pub fn settle(&mut self, value: Value) -> Value {
+        self.settle_within(value, 0)
+    }
+
+    /// Lists that hold one another over and over are followed only so far.
+    fn settle_within(&mut self, value: Value, depth: usize) -> Value {
         match value {
             Value::Builder(builder) => self.execute(&builder),
-            Value::List(items) if items.iter().any(|item| matches!(item, Value::Builder(_) | Value::List(_))) => {
-                let items = items.iter().map(|item| self.settle(item.clone())).collect();
+            Value::List(items)
+                if depth < 4 && items.iter().any(|item| matches!(item, Value::Builder(_) | Value::List(_))) =>
+            {
+                let items = items.iter().map(|item| self.settle_within(item.clone(), depth + 1)).collect();
                 Value::List(Rc::new(items))
             }
             other => other,
@@ -92,7 +103,7 @@ impl Machine<'_> {
         self.file = outer;
         match found {
             Value::Package(source, path) if &*path == "PrismaClient" || source.contains("prisma") => {
-                Some(self.client(Library::Prisma, self.project.settings.prisma))
+                Some(self.client(Library::Prisma, self.prisma_database()))
             }
             _ => None,
         }

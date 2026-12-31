@@ -24,7 +24,10 @@ pub enum Database {
 
 #[derive(Default)]
 pub struct Settings {
-    pub prisma: Database,
+    /// The folder of each Prisma schema and its database.
+    pub schemas: Vec<(String, Database)>,
+    /// Mongoose was told by a call to compare versions.
+    pub compares_versions: bool,
     /// The `Int`, `Float`, `Decimal` and `BigInt` fields of the schema.
     pub numbers: HashSet<String>,
     pub mariadb: bool,
@@ -34,6 +37,16 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// The database of the schema that shares the most folders with a file; unknown where two say otherwise.
+    pub fn prisma_for(&self, relative: &str) -> Database {
+        let shared =
+            |folder: &str| folder.split('/').zip(relative.split('/')).take_while(|(left, right)| left == right).count();
+        let best = self.schemas.iter().map(|(folder, _)| shared(folder)).max();
+        let mut found = self.schemas.iter().filter(|(folder, _)| Some(shared(folder)) == best);
+        let first = found.next().map_or(Database::Unknown, |(_, database)| *database);
+        if found.all(|(_, database)| *database == first) { first } else { Database::Unknown }
+    }
+
     /// What a client of `named` really talks to.
     pub fn database(&self, named: Database) -> Database {
         match named {
@@ -67,7 +80,7 @@ static NUMBER_FIELD: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^\s*(\w+)\s+(?:Int|Float|Decimal|BigInt)\b").expect("valid"));
 static IMAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"image:\s*["']?([\w./-]+)"#).expect("valid"));
 
-fn read_file(settings: &mut Settings, file: &Path) {
+fn read_file(settings: &mut Settings, root: &Path, file: &Path) {
     let name = file.file_name().and_then(|name| name.to_str()).unwrap_or_default();
     let is_compose = (name.starts_with("docker-compose") || name.starts_with("compose"))
         && (name.ends_with(".yml") || name.ends_with(".yaml"));
@@ -79,10 +92,13 @@ fn read_file(settings: &mut Settings, file: &Path) {
     };
     if name.ends_with(".prisma") {
         if let Some(found) = DATASOURCE.captures(&text) {
-            settings.prisma = match provider(&found[1]) {
+            let database = match provider(&found[1]) {
                 Database::MySql => Database::MySqlDriver,
                 other => other,
             };
+            let folder = file.parent().and_then(|folder| folder.strip_prefix(root).ok());
+            let folder = folder.map_or_default(|folder| folder.to_string_lossy().replace('\\', "/"));
+            settings.schemas.push((folder, database));
         }
         let fields = NUMBER_FIELD.captures_iter(&text);
         settings.numbers.extend(fields.map(|found| found[1].to_string()));
@@ -98,7 +114,7 @@ fn read_file(settings: &mut Settings, file: &Path) {
     }
 }
 
-fn walk(settings: &mut Settings, folder: &Path, depth: usize) {
+fn walk(settings: &mut Settings, root: &Path, folder: &Path, depth: usize) {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return;
     };
@@ -108,16 +124,16 @@ fn walk(settings: &mut Settings, folder: &Path, depth: usize) {
         let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
         if path.is_dir() {
             if depth < 4 && name != "node_modules" && !name.starts_with('.') {
-                walk(settings, &path, depth + 1);
+                walk(settings, root, &path, depth + 1);
             }
         } else {
-            read_file(settings, &path);
+            read_file(settings, root, &path);
         }
     }
 }
 
 pub fn settings(root: &Path) -> Settings {
     let mut settings = Settings::default();
-    walk(&mut settings, root, 0);
+    walk(&mut settings, root, root, 0);
     settings
 }

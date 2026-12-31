@@ -300,6 +300,8 @@ case_files! {
     a_shop_mixes_right_and_wrong_routes "realistic/shop"
     a_paid_app_mixes_right_and_wrong_actions "realistic/credits"
     shapes_that_public_projects_showed_to_be_safe "from_public_code/silent"
+    locks_and_versions_that_reviewers_wrote_another_way_are_silent "from_review/locks"
+    reads_and_values_that_reviewers_wrote_another_way_are_silent "from_review/reads"
 }
 
 /// The messages of the cases of a text file, in the order of the code.

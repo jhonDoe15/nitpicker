@@ -3,7 +3,22 @@ use crate::typescript::lost_updates::ir::{Entry, Kind, Node};
 use crate::typescript::lost_updates::value::{Item, Value};
 use std::rc::Rc;
 
+const MAX_ITEMS: usize = 256;
+
 impl Machine<'_> {
+    /// The items of an array, with those of a spread list among them and no more than a list is followed for.
+    fn listed(&mut self, items: &[Node]) -> Vec<Value> {
+        let mut found = Vec::new();
+        for item in items {
+            match (&item.kind, self.eval(item)) {
+                (Kind::Spread(_), Value::List(spread)) => found.extend(spread.iter().cloned()),
+                (_, value) => found.push(value),
+            }
+            found.truncate(MAX_ITEMS);
+        }
+        found
+    }
+
     pub fn eval(&mut self, node: &Node) -> Value {
         match &node.kind {
             Kind::Name(name) if name == "undefined" => Value::Unknown,
@@ -20,16 +35,13 @@ impl Machine<'_> {
             }
             Kind::Index(object, index) => {
                 let value = self.eval(object);
-                let index = self.eval(index);
-                self.index(value, &index, object)
+                let key = self.eval(index);
+                self.index(value, &key, &position(index), object)
             }
             Kind::Call(callee, arguments) => self.call(node.at, callee, arguments),
             Kind::New(callee, arguments) => self.construct(callee, arguments),
             Kind::Object(entries) => self.object(entries),
-            Kind::Array(items) => {
-                let items = items.iter().map(|item| self.eval(item)).collect();
-                Value::List(Rc::new(items))
-            }
+            Kind::Array(items) => Value::List(Rc::new(self.listed(items))),
             Kind::Spread(inner) => self.eval(inner),
             Kind::Binary(operator, left, right) => {
                 let left = self.eval(left);
@@ -116,5 +128,16 @@ impl Machine<'_> {
             Value::Row(row) | Value::Rows(row) => items.push(Item { key: "...".into(), value: Value::Row(row), at: 0 }),
             _ => {}
         }
+    }
+}
+
+/// How an index is written, to tell the entries of a list apart.
+fn position(node: &Node) -> String {
+    match &node.kind {
+        Kind::Number(number) => number.to_string(),
+        Kind::Name(name) | Kind::Text(name) => name.clone(),
+        Kind::Member(object, name) => format!("{}.{name}", position(object)),
+        Kind::Binary(operator, left, right) => format!("{}{operator}{}", position(left), position(right)),
+        _ => format!("?{}", node.at),
     }
 }

@@ -7,8 +7,13 @@ use crate::typescript::lines::LineTable;
 use crate::typescript::resolve::{Modules, with_side_parsed};
 use databases::Settings;
 use rayon::prelude::*;
+use regex::Regex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
+
+static COMPARES: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"\.set\(\s*['"]optimisticConcurrency['"]\s*,\s*true"#).expect("valid"));
 
 pub struct Source {
     pub relative: String,
@@ -62,7 +67,8 @@ impl Project {
             }
         }
         let index = sources.iter().enumerate().map(|(at, source)| (source.path.clone(), at)).collect();
-        let settings = databases::settings(root);
+        let mut settings = databases::settings(root);
+        settings.compares_versions = sources.iter().any(|source| COMPARES.is_match(&source.text));
         let project = Project { sources, modules, settings, index };
         (project, lost)
     }

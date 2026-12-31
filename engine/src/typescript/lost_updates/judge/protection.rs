@@ -1,12 +1,12 @@
 //! What keeps a second request from losing the change: transactions, locks, versions and conditions.
-use super::rows::share_key;
+use super::rows::{moves_state, share_key};
 use super::{Via, Write};
 use crate::behaviours::{Answer, for_source};
 use crate::typescript::lost_updates::eval::Machine;
 use crate::typescript::lost_updates::names::{is_queue, plain, same_table};
 use crate::typescript::lost_updates::project::databases::Database;
 use crate::typescript::lost_updates::value::rows::{Held, Lock};
-use crate::typescript::lost_updates::value::{Level, Library, Value, Version};
+use crate::typescript::lost_updates::value::{Level, Library, Version};
 
 /// Why the code does not help, or nothing when it has nothing to say.
 type Reason = Option<String>;
@@ -38,7 +38,9 @@ impl Machine<'_> {
     fn is_claimed(&self, write: &Write) -> bool {
         self.claimed.iter().any(|claim| {
             let table = claim.table.as_deref().zip(write.table.as_deref());
-            table.is_none_or(|(left, right)| same_table(left, right)) && share_key(&claim.key, &write.key)
+            let other_table = table.is_some_and(|(left, right)| !same_table(left, right));
+            share_key(&claim.key, &write.key)
+                || other_table && claim.key.iter().any(|(_, value)| write.key.iter().any(|(_, key)| key.same(value)))
         })
     }
 
@@ -50,14 +52,10 @@ impl Machine<'_> {
             let is_key = plain(column) == "id" || looked_up.iter().any(|(known, _)| known == column);
             let compares_old =
                 !is_key && self.parts(value).is_some_and(|old| old.parts.iter().any(|part| owners.contains(&part.row)));
-            let literal = |value: &Value| matches!(value, Value::Text(_) | Value::Bool(_) | Value::Number(_));
-            let leaves_state = literal(value)
-                && write.data.iter().any(|set| {
-                    plain(&set.name) == plain(column)
-                        && literal(&set.value)
-                        && !set.value.same(value)
-                        && !(set.value.is_true() && value.is_true())
-                });
+            let leaves_state = write.data.iter().any(|set| {
+                let summed = self.parts(&set.value).is_some_and(|new| new.parts.iter().any(|part| part.summed));
+                moves_state(column, value, &set.name, &set.value, summed)
+            });
             compares_old || leaves_state
         })
     }

@@ -9,6 +9,7 @@ use super::value::{Client, Derived, Old, Value};
 use std::rc::Rc;
 
 pub use message::Finding;
+pub use rows::moves_state;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Via {

@@ -154,7 +154,16 @@ impl<'p> Machine<'p> {
                 self.scopes.pop();
             }
             Stmt::Function(name, function) => {
-                let closure = self.closure(function.clone());
+                let closure = if self.root == 0 && self.scopes.len() == 1 {
+                    Value::Function(Rc::new(Closure {
+                        file: self.file,
+                        function: function.clone(),
+                        scopes: Vec::new(),
+                        this: Value::Unknown,
+                    }))
+                } else {
+                    self.closure(function.clone())
+                };
                 self.bind(&Pattern::Name(name.clone()), closure);
             }
             Stmt::Class(class) => {

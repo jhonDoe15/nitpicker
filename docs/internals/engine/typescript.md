@@ -796,4 +796,8 @@ The database comes from `schema.prisma`, `dialect` and `type` options, driver im
 
 It stays silent where the code does not show what decides: a database, a level from a variable, a row or a client from
 a caller that is not there, or a function of a package that gets the transaction. Names decide which numbers are left
-alone (`names.rs`): versions, positions, steps, levels, streaks and the rows of jobs and queues.
+alone (`names.rs`): versions, dates, prices, sort orders, positions, steps, levels, streaks, retries, turns, best results,
+attempts that are not against a person, and the rows of jobs, queues and imports.
+
+Two limits are known. A lock that was already released before the read still counts as held, and a queue processor that
+runs one job at a time is still reported.

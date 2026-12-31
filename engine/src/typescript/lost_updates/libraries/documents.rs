@@ -27,10 +27,11 @@ impl Machine<'_> {
         let first = values.first().cloned().unwrap_or_default();
         let second = values.get(1).cloned().unwrap_or_default();
         let by_id = |id: Value| Condition { key: vec![("_id".to_string(), id)], limits: Vec::new() };
+        let reader = self.session_client(&client, values.get(2));
         match name {
-            "findById" => Value::Row(self.read(&client, Some(table), by_id(first))),
-            "findOne" => Value::Row(self.read(&client, Some(table), Condition::of(&first))),
-            "find" => Value::Rows(self.read(&client, Some(table), Condition::of(&first))),
+            "findById" => Value::Row(self.read(&reader, Some(table), by_id(first))),
+            "findOne" => Value::Row(self.read(&reader, Some(table), Condition::of(&first))),
+            "find" => Value::Rows(self.read(&reader, Some(table), Condition::of(&first))),
             "create" | "insertOne" => self.fresh(&client, Some(table)),
             "updateOne" | "updateMany" | "findOneAndUpdate" | "findByIdAndUpdate" => {
                 let condition = if name == "findByIdAndUpdate" { by_id(first) } else { Condition::of(&first) };

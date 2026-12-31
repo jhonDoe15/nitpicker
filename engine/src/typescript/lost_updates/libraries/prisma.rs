@@ -18,6 +18,7 @@ impl Machine<'_> {
             },
             "$extends" if matches!(first, Value::Unknown | Value::Package(..)) => Value::Unknown,
             "$extends" => Value::Client(client),
+            "$queryRaw" | "$executeRaw" => self.raw_statement(&client, &values, at),
             "$queryRawUnsafe" | "$executeRawUnsafe" => {
                 let text = first.text().unwrap_or_default().to_string();
                 self.statement_of(&client, &text, values.get(1..).unwrap_or_default(), at)

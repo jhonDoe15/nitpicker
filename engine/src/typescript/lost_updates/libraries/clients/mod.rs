@@ -1,4 +1,5 @@
 //! What every library does: read a row, hold it, run work in a transaction, and read a condition.
+mod classes;
 mod declare;
 pub use declare::database_of_import;
 mod globals;
@@ -6,7 +7,7 @@ mod methods;
 pub mod transactions;
 
 use crate::typescript::lost_updates::eval::Machine;
-use crate::typescript::lost_updates::judge::{Column, Via, Write};
+use crate::typescript::lost_updates::judge::{Column, Via, Write, moves_state};
 use crate::typescript::lost_updates::value::rows::{Held, Lock, Row};
 use crate::typescript::lost_updates::value::{Client, Item, Table, Value};
 use std::rc::Rc;
@@ -145,12 +146,7 @@ impl Machine<'_> {
             .key
             .iter()
             .filter(|(column, value)| {
-                write.data.iter().any(|set| {
-                    set.name == *column
-                        && matches!(set.value, Value::Text(_) | Value::Bool(_))
-                        && !set.value.same(value)
-                        && !(set.value.is_true() && value.is_true())
-                })
+                write.data.iter().any(|set| moves_state(column, value, &set.name, &set.value, false))
             })
             .map(|(column, _)| column)
             .collect();

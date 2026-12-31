@@ -14,6 +14,9 @@ pub struct Finding {
 const BY_HAND: &str = "Read the row with `SELECT … FOR UPDATE` in the same transaction, or put the old value into the \
                        `where` of an `updateMany` and try again when its `count` is 0.";
 
+const LOCKED: &str = "Read the row with `SELECT … FOR UPDATE` in the same transaction, or put the old value into \
+                      the condition of the update and try again when it changed no row.";
+
 fn listed(items: &[String]) -> String {
     match items.split_last() {
         Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
@@ -31,7 +34,12 @@ impl Machine<'_> {
             return if document {
                 "Put the old value into the filter of the update, and try again when it changed no document.".into()
             } else {
-                BY_HAND.into()
+                match library {
+                    Library::Prisma => BY_HAND.into(),
+                    Library::Supabase => "Do it in a database function called with `rpc`.".into(),
+                    Library::Firestore => "Do it inside `runTransaction`.".into(),
+                    _ => LOCKED.into(),
+                }
             };
         }
         let step = |down: bool| if down { "decrement" } else { "increment" };

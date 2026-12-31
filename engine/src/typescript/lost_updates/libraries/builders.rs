@@ -102,6 +102,13 @@ impl Machine<'_> {
     pub fn builder_client(&mut self, client: Rc<Client>, name: &str, values: Vec<Value>, at: u32) -> Value {
         let first = values.first().cloned().unwrap_or_default();
         match (client.library, name) {
+            (Library::Drizzle, "execute") | (Library::Knex, "raw") => self.raw_statement(&client, &values, at),
+            (Library::Drizzle, "setTransaction") => {
+                if let (Some(tx), Some(level)) = (client.tx, level_in(values.first())) {
+                    self.transactions[tx].level = level;
+                }
+                Value::Unknown
+            }
             (Library::Kysely, "transaction") => self.builder(client, named_table(""), name, values, at),
             (_, "transaction") => {
                 let level = level_in(values.get(1)).unwrap_or(client.level);

@@ -24,7 +24,11 @@ impl Machine<'_> {
         };
         let values: Vec<Value> = arguments.iter().map(|argument| self.eval(argument)).collect();
         let values: Vec<Value> = values.into_iter().map(|value| self.placed(value, at, true)).collect();
-        let wraps = is_lock(name) && values.iter().any(|value| matches!(value, Value::Function(_)));
+        let owner = match &callee.kind {
+            Kind::Member(object, _) => called(object),
+            _ => "",
+        };
+        let wraps = (is_lock(name) || is_lock(owner)) && values.iter().any(|value| matches!(value, Value::Function(_)));
         self.locked += u32::from(wraps);
         let found = match (receiver, value) {
             (Some((receiver, object)), _) => self.method(receiver, object, name, values, at),

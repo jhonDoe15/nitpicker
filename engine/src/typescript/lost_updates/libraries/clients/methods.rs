@@ -45,6 +45,15 @@ impl Machine<'_> {
                 self.builder_client(client, name, values, at)
             }
             Library::TypeOrm => self.typeorm_client(client, name, values, at),
+            Library::Sequelize if name == "query" => {
+                let given = values.get(1).and_then(|options| options.get("transaction"));
+                let tx = match given {
+                    Some(Value::Client(transaction)) => transaction.tx,
+                    _ => self.tx_of(&client),
+                };
+                let client = Rc::new(Client { tx, ..(*client).clone() });
+                self.raw_statement(&client, &values, at)
+            }
             Library::Sequelize => self.sequelize_client(client, name, values),
             Library::Mikro => self.mikro_client(client, name, values),
             Library::Mongoose | Library::Mongo => self.document_client(client, name, values),
@@ -88,6 +97,7 @@ impl Machine<'_> {
         match (name, library) {
             ("save", _) => self.row_save(row, values.first()),
             ("update", Library::Sequelize) => self.instance_update(row, &values),
+            ("reload", Library::Sequelize) => self.reload_locked(row, values.first()),
             ("lean", _) => {
                 self.rows[row].saveable = false;
                 Value::Row(row)
@@ -172,6 +182,7 @@ impl Machine<'_> {
             level: Level::Default,
             id: self.connections,
             pooled: false,
+            versioned: false,
         }))
     }
 }

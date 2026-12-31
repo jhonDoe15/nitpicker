@@ -6,16 +6,14 @@ use crate::typescript::lost_updates::value::rows::Change;
 use crate::typescript::lost_updates::value::{Derived, Old, Value};
 use std::rc::Rc;
 
+/// A value made of itself over and over would grow without end.
+const MAX_PARTS: usize = 64;
+
 impl Machine<'_> {
     /// The old numbers a value is made of.
     pub fn parts(&self, value: &Value) -> Option<Derived> {
         match value {
-            Value::Derived(derived) => Some(Derived {
-                parts: derived.parts.clone(),
-                place: derived.place,
-                clamped: derived.clamped,
-                averaged: derived.averaged,
-            }),
+            Value::Derived(derived) => Some((**derived).clone()),
             Value::Field(row, column, shown) => Some(Derived {
                 parts: vec![Rc::new(Old {
                     row: *row,
@@ -67,7 +65,7 @@ impl Machine<'_> {
                     known.iter().any(found)
                 };
                 for part in other.parts {
-                    if !same(&part, &found.parts) {
+                    if found.parts.len() < MAX_PARTS && !same(&part, &found.parts) {
                         found.parts.push(part);
                     }
                 }
@@ -101,6 +99,10 @@ impl Machine<'_> {
                 .any(|part| right.parts.iter().any(|other| other.row == part.row && other.column == part.column))
         });
         let numeric = operator == "-"
+            || [&old_left, &old_right]
+                .into_iter()
+                .flatten()
+                .any(|old| old.parts.iter().any(|part| self.rows[part.row].limited.contains(&part.column)))
             || matches!(left, Value::Number(_) | Value::Derived(_))
             || matches!(right, Value::Number(_) | Value::Derived(_))
             || [&old_left, &old_right].into_iter().flatten().any(|old| {
@@ -116,12 +118,19 @@ impl Machine<'_> {
             found.place = found.place.or(old.place);
             for part in old.parts {
                 let summed = part.summed || (numeric && !is_switch && !shares);
+                let down = part.down || (operator == "-" && !is_right);
+                let known = |other: &Rc<Old>| {
+                    (other.row, &other.column, other.summed, other.down) == (part.row, &part.column, summed, down)
+                };
+                if found.parts.len() >= MAX_PARTS || found.parts.iter().any(known) {
+                    continue;
+                }
                 found.parts.push(Rc::new(Old {
                     row: part.row,
                     column: part.column.clone(),
                     shown: part.shown.clone(),
                     summed,
-                    down: part.down || (operator == "-" && !is_right),
+                    down,
                 }));
             }
         }

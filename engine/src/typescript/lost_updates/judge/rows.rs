@@ -5,14 +5,32 @@ use crate::typescript::lost_updates::names::{plain, same_table};
 use crate::typescript::lost_updates::value::Value;
 
 fn same_column(left: &str, right: &str) -> bool {
-    let id = |column: &str| matches!(plain(column).as_str(), "id");
-    plain(left) == plain(right) || (id(left) && id(right))
+    plain(left) == plain(right)
 }
 
-/// Whether two conditions name one row.
+/// Two values that the code shows side by side and that are not one.
+fn differ(left: &Value, right: &Value) -> bool {
+    let shown = |value: &Value| matches!(value, Value::Input(_) | Value::Text(_) | Value::Number(_) | Value::Bool(_));
+    shown(left) && shown(right) && !left.same(right)
+}
+
+/// Whether two conditions name one row: a column they share has one value, and none has two.
 pub fn share_key(left: &[(String, Value)], right: &[(String, Value)]) -> bool {
-    left.iter()
-        .any(|(column, value)| right.iter().any(|(other, known)| same_column(column, other) && value.same(known)))
+    let pairs = || {
+        left.iter().flat_map(|(column, value)| {
+            let other = right.iter().filter(move |(other, _)| same_column(column, other));
+            other.map(move |(_, known)| (value, known))
+        })
+    };
+    pairs().any(|(value, known)| value.same(known)) && !pairs().any(|(value, known)| differ(value, known))
+}
+
+/// Whether an update moves a column away from the value its own condition asks for.
+pub fn moves_state(column: &str, asked: &Value, set: &str, value: &Value, summed: bool) -> bool {
+    let literal = |value: &Value| matches!(value, Value::Text(_) | Value::Bool(_) | Value::Number(_));
+    plain(column) == plain(set)
+        && literal(asked)
+        && (summed || literal(value) && !value.same(asked) && !(value.is_true() && asked.is_true()))
 }
 
 impl Machine<'_> {
