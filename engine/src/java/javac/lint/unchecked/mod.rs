@@ -25,6 +25,8 @@ pub struct Unchecked<'a, 'r> {
     inherits: RefCell<HashMap<String, bool>>,
     /// The calls reported for an argument that needs an unchecked conversion.
     applied: RefCell<HashSet<usize>>,
+    /// The nodes reported for an unchecked conversion, which javac gives once each.
+    converted: RefCell<HashSet<usize>>,
 }
 
 pub fn check(lint: &Lint) {
@@ -34,6 +36,7 @@ pub fn check(lint: &Lint) {
         resolver: &resolver,
         inherits: RefCell::default(),
         applied: RefCell::default(),
+        converted: RefCell::default(),
     };
     varargs::declarations(&unchecked);
     casts::check(&unchecked);
@@ -45,6 +48,13 @@ pub fn check(lint: &Lint) {
 impl Unchecked<'_, '_> {
     pub fn hand_back(&self, node: Node, why: &str) {
         self.lint.hand_back(&[UNCHECKED], node, why);
+    }
+
+    pub fn conversion(&self, at: Node) {
+        if self.converted.borrow_mut().insert(at.id()) {
+            self.lint
+                .report(casts::line_at(at), UNCHECKED, "unchecked conversion".to_string());
+        }
     }
 
     pub fn handed(&self) -> bool {
