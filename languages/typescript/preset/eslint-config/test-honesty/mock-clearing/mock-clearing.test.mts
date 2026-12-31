@@ -254,6 +254,14 @@ describe('folders whose runner clears mocks between tests', () => {
       [],
     ],
     [
+      'a call after markup text that looks like a comment',
+      {
+        'vitest.config.ts': "import './setup';",
+        'setup.tsx': 'const a = <p>/*</p>;\nafterEach(() => vi.clearAllMocks());',
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
       'tooling imports and ts-jest only',
       {
         'vitest.config.ts':
