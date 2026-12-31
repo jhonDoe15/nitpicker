@@ -54,6 +54,8 @@ export type MavenPresetOptions = {
 };
 type ModulesListener = (modules: readonly MavenModule[]) => void;
 export type MavenPresetRun = {
+  /** The Gradle project path of each module folder, when Gradle answered for the modules. */
+  readonly gradlePaths?: Readonly<Record<string, string>> | undefined;
   readonly moduleDirs: string[];
   readonly testsFailures: unknown[];
   readonly formatAdvice: unknown;

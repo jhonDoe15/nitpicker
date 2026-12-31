@@ -34,8 +34,16 @@ export type AnsweredTests = {
     readonly name: string;
     readonly results: string;
     readonly execution: string | undefined;
+    readonly mutation?: MutationFacts | undefined;
   }[];
   readonly archunit: string[];
+};
+export type MutationFacts = {
+  readonly tests: string[];
+  readonly classpath: string[];
+  readonly jvmArgs: string[];
+  readonly launcher: string[];
+  readonly java: string | undefined;
 };
 export type GradleSet = AnsweredSet & {
   readonly runtimeClasspath: string[];
@@ -103,6 +111,19 @@ function dependencyOf(value: unknown): AnsweredDependency {
   };
 }
 
+function mutationOf(value: unknown): MutationFacts | undefined {
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+  return {
+    tests: textsOf(fieldOf(value, 'tests')),
+    classpath: textsOf(fieldOf(value, 'classpath')),
+    jvmArgs: textsOf(fieldOf(value, 'jvmArgs')),
+    launcher: textsOf(fieldOf(value, 'launcher')),
+    java: optionalText(fieldOf(value, 'java')),
+  };
+}
+
 function testsOf(value: unknown): AnsweredTests | undefined {
   if (value === null || value === undefined) {
     return undefined;
@@ -112,6 +133,7 @@ function testsOf(value: unknown): AnsweredTests | undefined {
       name: textOf(fieldOf(task, 'name')),
       results: textOf(fieldOf(task, 'results')),
       execution: optionalText(fieldOf(task, 'execution')),
+      mutation: mutationOf(fieldOf(task, 'mutation')),
     })),
     archunit: textsOf(fieldOf(value, 'archunit')),
   };

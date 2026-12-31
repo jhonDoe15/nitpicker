@@ -69,6 +69,9 @@ function describeModule(answer: AnsweredModule, quick: boolean): MavenModule {
       otherSets: answer.otherSets,
       writtenFolders: answer.writtenFolders,
       dependencies: answer.dependencies,
+      mutationRuns: (answer.tests?.tasks ?? []).flatMap(({ name, mutation }) =>
+        mutation === undefined ? [] : [{ name, ...mutation }],
+      ),
       unrunTestSets: quick ? [] : tests.filter((set) => !set.ran),
     },
   };

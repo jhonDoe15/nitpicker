@@ -1,5 +1,4 @@
 def context = project.ext.nitpickerPitContext
-def jacocoArgumentProvider = 'org.gradle.testing.jacoco.plugins.JacocoPluginExtension$JacocoAgent'
 
 project.ext.nitpickerPitConfigurations = { pinned ->
     configurations {
@@ -45,22 +44,7 @@ project.ext.nitpickerPitThreads = { List<String> jvmArgs ->
 project.ext.nitpickerSkippedByBuild = context.skippedByBuild
 
 project.ext.nitpickerPitTestClasses = { Test source, Object excluded ->
-    source.testClassesDirs.files.findAll { it.exists() }.collectMany { dir ->
-        def classes = fileTree(dir).matching { include '**/*.class' }
-        if (excluded != null) {
-            classes = classes.matching { exclude excluded }
-        }
-        if (!source.includes.isEmpty()) {
-            classes = classes.matching { include source.includes }
-        }
-        if (!source.excludes.isEmpty()) {
-            classes = classes.matching { exclude source.excludes }
-        }
-        classes.files.collect {
-            dir.toPath().relativize(it.toPath()).toString().replace('\\', '/')
-                .replaceAll(/\.class$/, '').replace('/', '.').replaceAll(/\$.*/, '')
-        }
-    }.unique()
+    gradle.ext.nitpickerTestSetup.pitTestClasses.call(source, excluded)
 }
 
 project.ext.nitpickerRegisterPit = { Map spec ->
@@ -173,13 +157,7 @@ project.ext.nitpickerRegisterPit = { Map spec ->
             if (recorded != null && recorded.isFile() && recorded.path.startsWith(baseRoot.path + File.separator)) {
                 args '--historyInputLocation', recorded.absolutePath
             }
-            def testJvmArgs = (source.jvmArgs ?: []) +
-                source.systemProperties.collect { key, value ->
-                    (value == null ? "-D${key}" : "-D${key}=${value}").toString() } +
-                [source.minHeapSize ? "-Xms${source.minHeapSize}" : null,
-                 source.maxHeapSize ? "-Xmx${source.maxHeapSize}" : null].findAll { it != null }*.toString() +
-                source.jvmArgumentProviders.findAll { it.getClass().name != jacocoArgumentProvider }
-                    .collectMany { provider -> provider.asArguments().collect { it.toString() } }
+            def testJvmArgs = gradle.ext.nitpickerTestSetup.testJvmArgs.call(source)
             if (!settings.contains('--threads')) {
                 def declared = settings.collectMany { it.toString().split(',').toList() }
                 args '--threads', project.ext.nitpickerPitThreads(declared + testJvmArgs).toString()

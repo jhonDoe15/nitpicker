@@ -114,7 +114,7 @@ export function runAnsweredPreset(
     timeoutMs: options.timeoutMs,
     pinned: readPinnedTools(),
     quick: policy.quick === true,
-    mutationOff: true,
+    mutationOff: policy['mutationOff'] === true,
   };
   const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-gradle-'));
   try {
@@ -125,6 +125,7 @@ export function runAnsweredPreset(
     );
     return {
       ...finished,
+      gradlePaths: Object.fromEntries(answer.modules.map((module) => [module.directory, module.path])),
       complete: finished.complete && isOneProjectBuild(projectRoot, answer.modules.length),
       unseenModules: finished.unseenModules || isPartOfLargerBuild(projectRoot),
     };

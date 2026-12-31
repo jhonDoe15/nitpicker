@@ -171,6 +171,11 @@ def writeBuildFacts = { Project project ->
         def jars = project.configurations.detachedConfiguration(
             *coordinates.collect { project.dependencies.create(it) })
         jars.resolutionStrategy.disableDependencyVerification()
+        if (name == 'pit-junit5') {
+            // The JUnit Platform comes from the project: a copy pinned here would clash with its Jupiter version.
+            ['org.junit.platform', 'org.junit.jupiter', 'org.opentest4j', 'org.apiguardian']
+                .each { jars.exclude(group: it) }
+        }
         [(name): paths(jars.files)]
     }
     answerFolder.mkdirs()

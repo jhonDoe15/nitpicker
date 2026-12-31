@@ -14,20 +14,19 @@ import { askGradle } from './ask-gradle.mts';
 import type { AnsweredModule, GradleAnswer } from './read-answer.mts';
 
 const RUNNER_VARIABLE = 'NITPICKER_JAVA_RUNNER';
-const MUTATION_OFF = { mutationOff: true };
 
 /** Whether this run's checks of a Gradle project start from nitpicker instead of from Gradle tasks. */
 export function usesOwnRunner({ policy, environment }: JavaRunOptions): boolean {
   const chosen = (environment ?? runnerEnvironment())[RUNNER_VARIABLE] === 'own';
-  const mutates = policy?.quick !== true && policy?.['mutationOff'] !== true;
-  return chosen && !mutates && (policy?.preset ?? 'java') === 'java';
+  return chosen && (policy?.preset ?? 'java') === 'java';
 }
 
 export function wantedTools(policy: JavaPolicy): Record<string, readonly string[]> {
   const pinned = readPinnedTools();
   const { version } = javaFormatterSettings(policy.conventions);
   const all = toolCoordinates(pinned);
-  const used = policy.quick === true ? withoutTestTools(all) : withoutPitTools(all, MUTATION_OFF);
+  const mutationOff = policy['mutationOff'] === true;
+  const used = policy.quick === true ? withoutTestTools(all) : withoutPitTools(all, { mutationOff });
   const tools = Object.entries(used).map(([name, { coordinates }]) => ({ name, coordinates }));
   return Object.fromEntries(
     [...tools, ...formatTool(policy.javaStyle, pinned, version), ...hostAsmTool(pinned)].map(

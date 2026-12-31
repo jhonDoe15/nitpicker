@@ -19,16 +19,43 @@ def declaredNames = { Project project, Test source ->
     def set = project.sourceSets.find { candidate ->
         candidate.output.classesDirs.files.any { source.testClassesDirs.files.contains(it) }
     }
-    set == null ? [] : project.configurations.getByName(set.runtimeClasspathConfigurationName).hierarchy
+    set == null ? ([]) : project.configurations.getByName(set.runtimeClasspathConfigurationName).hierarchy
         .collectMany { it.dependencies }*.name
 }
 
 def runsTests = { Project project -> !gradle.ext.nitpickerAffected.notAffected.contains(project.path) }
 def checked = { Project project -> runsTests(project) ? testSetup.checkedTests.call(project) : [] }
 
+// The launcher PIT needs next to the project's JUnit Platform engine; Gradle itself supplies one to `test`, so a
+// project may not declare it. Take the engine's version.
+def launcherJars = { Project project, List<String> runtime ->
+    def names = runtime.collect { new File(it).name }
+    def engineJar = names.find { it ==~ /junit-platform-engine-.+\.jar/ }
+    if (engineJar == null || names.any { it.startsWith('junit-platform-launcher-') }) {
+        return []
+    }
+    def version = engineJar.replaceAll(/^junit-platform-engine-|\.jar$/, '')
+    def launcher = project.configurations.detachedConfiguration(
+        project.dependencies.create("org.junit.platform:junit-platform-launcher:${version}"))
+    launcher.resolutionStrategy.disableDependencyVerification()
+    launcher.files.collect { it.absolutePath }
+}
+
+def mutationFacts = { Project project, Test task, Collection<String> includes ->
+    def runtime = task.classpath.files.findAll { it.exists() }.collect { it.absolutePath }.unique()
+    [
+        tests    : testSetup.pitTestClasses.call(task, includes),
+        classpath: runtime,
+        jvmArgs  : testSetup.testJvmArgs.call(task),
+        launcher : launcherJars(project, runtime),
+        java     : task.javaLauncher.orNull?.executablePath?.asFile?.absolutePath,
+    ]
+}
+
 gradle.ext.nitpickerAnsweredTests = { Project project ->
     def tasks = checked(project).findAll { it.enabled && !request.skipped }
     def runs = checked(project).collect { source -> project.tasks.getByName(archunitName(source)) }
+    def includes = testSetup.archunitIncludes.call(project)
     [
         tasks: tasks.collect { task ->
             def destination = task.extensions.findByType(org.gradle.testing.jacoco.plugins.JacocoTaskExtension)
@@ -37,9 +64,10 @@ gradle.ext.nitpickerAnsweredTests = { Project project ->
                 name     : task.name,
                 results  : task.reports.junitXml.outputLocation.get().asFile.absolutePath,
                 execution: (destination instanceof File ? destination : destination?.get())?.absolutePath,
+                mutation : request.mutation ? mutationFacts(project, task, includes) : null,
             ]
         },
-        archunit: request.skipped ? [] : runs.collect { archunitReports(project, it.name).absolutePath },
+        archunit: request.skipped ? ([]) : runs.collect { archunitReports(project, it.name).absolutePath },
     ]
 }
 
@@ -106,9 +134,9 @@ allprojects { project ->
                 task.ignoreFailures = true
             }
             tasks.named('nitpickerAnswer') {
-                dependsOn { request.skipped ? [] : checked(project) }
+                dependsOn { request.skipped ? ([]) : checked(project) }
                 dependsOn {
-                    request.skipped ? [] : checked(project).collect { tasks.named(archunitName(it)) }
+                    request.skipped ? ([]) : checked(project).collect { tasks.named(archunitName(it)) }
                 }
             }
         }

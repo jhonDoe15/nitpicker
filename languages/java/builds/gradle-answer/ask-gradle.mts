@@ -34,6 +34,7 @@ function testArguments(folder: string, projectRoot: string, question: Question):
     JSON.stringify({
       jacoco: readPinnedTools()['jacoco'],
       skipped: testsSkipped,
+      mutation: policy.quick !== true && policy['mutationOff'] !== true,
       changedFiles: policy.changedFiles === undefined ? null : changed,
     }),
   );

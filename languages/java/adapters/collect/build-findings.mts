@@ -156,6 +156,7 @@ function reportsAfterMavenExited(
   const read = steps.readModuleReport(projectRoot, moduleDirs, {
     ...readOptions(options.policy),
     ...joins,
+    gradlePaths: run.gradlePaths,
     formatAdvice: run.formatAdvice,
     reportDirectory: MAVEN_REPORT_DIRECTORY,
     completeBuild: run.complete,

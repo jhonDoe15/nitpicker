@@ -25,7 +25,7 @@ function answerOf(root: string, other: readonly string[] = []): GradleAnswer {
 }
 
 describe('usesOwnRunner', () => {
-  it('is on only when asked for, in a quick run of the Java preset', () => {
+  it('is on only when asked for, for the Java preset, in quick and full runs', () => {
     const quick = { quick: true } as const;
     expect(
       [
@@ -36,7 +36,7 @@ describe('usesOwnRunner', () => {
         { environment: OWN },
         { policy: quick, environment: {} },
       ].map((options) => usesOwnRunner(options)),
-    ).toEqual([true, true, false, false, false, false]);
+    ).toEqual([true, true, false, true, true, false]);
   });
 });
 

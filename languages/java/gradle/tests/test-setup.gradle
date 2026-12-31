@@ -51,7 +51,40 @@ def verifyArchunitRan = { Task task, Collection<File> classesDirs, Collection<St
     }
 }
 
+// The classes PIT runs as tests of a test task, after the task's own filters.
+def pitTestClasses = { Test source, Object excluded ->
+    source.testClassesDirs.files.findAll { it.exists() }.collectMany { dir ->
+        def classes = source.project.fileTree(dir).matching { include '**/*.class' }
+        if (excluded != null) {
+            classes = classes.matching { exclude excluded }
+        }
+        if (!source.includes.isEmpty()) {
+            classes = classes.matching { include source.includes }
+        }
+        if (!source.excludes.isEmpty()) {
+            classes = classes.matching { exclude source.excludes }
+        }
+        classes.files.collect {
+            dir.toPath().relativize(it.toPath()).toString().replace('\\', '/')
+                .replaceAll(/\.class$/, '').replace('/', '.').replaceAll(/\$.*/, '')
+        }
+    }.unique()
+}
+
+// The JVM arguments of a test task without the JaCoCo agent, for the JVMs PIT starts.
+def jacocoArgumentProvider = 'org.gradle.testing.jacoco.plugins.JacocoPluginExtension$JacocoAgent'
+def testJvmArgs = { Test source ->
+    (source.jvmArgs ?: []) +
+        source.systemProperties.collect { key, value ->
+            (value == null ? "-D${key}" : "-D${key}=${value}").toString() } +
+        [source.minHeapSize ? "-Xms${source.minHeapSize}" : null,
+         source.maxHeapSize ? "-Xmx${source.maxHeapSize}" : null].findAll { it != null }*.toString() +
+        source.jvmArgumentProviders.findAll { it.getClass().name != jacocoArgumentProvider }
+            .collectMany { provider -> provider.asArguments().collect { it.toString() } }
+}
+
 gradle.ext.nitpickerTestSetup = [
+    pitTestClasses: pitTestClasses, testJvmArgs: testJvmArgs,
     pinRetries: pinRetries, checkedTests: checkedTests, archunitOnJUnit4: archunitOnJUnit4,
     verifyArchunitRan: verifyArchunitRan,
     archunitIncludes: { Project project ->

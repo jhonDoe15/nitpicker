@@ -26,7 +26,21 @@ import type { JavaFinding } from '../typed/java-values.mts';
 
 type ModuleFindings = { readonly findings: JavaFinding[]; readonly imports: unknown };
 
-type ReportOptions = ReportPolicy & { readonly reportDirectory: string };
+type ReportOptions = ReportPolicy & {
+  readonly reportDirectory: string;
+  /** The Gradle project path of each module folder, when Gradle answered for the modules. */
+  readonly gradlePaths?: Readonly<Record<string, string>> | undefined;
+};
+
+/** A finding about a whole module, named as the Gradle tasks name it: by its project path, not its folder. */
+function inModule(finding: JavaFinding, prefix: string, gradlePath: string | undefined): JavaFinding {
+  if (gradlePath === undefined || finding.path !== '.') {
+    return prefixedFinding(finding, prefix);
+  }
+  return gradlePath === ':'
+    ? finding
+    : { ...finding, identity: `${textOf(finding.identity)}@${gradlePath}` };
+}
 
 export function prefixedFinding(finding: JavaFinding, prefix: string): JavaFinding {
   const findingPath = inModulePath(prefix, finding.path);
@@ -97,7 +111,7 @@ export function readModuleReport(
       modulePath: prefix,
       reactorRoot: projectRoot,
       startupFacts,
-    }).findings.map((finding) => prefixedFinding(finding, prefix));
+    }).findings.map((finding) => inModule(finding, prefix, options.gradlePaths?.[moduleDir]));
   });
   const wide = projectWideReport(projectRoot, {
     projects: mavenReportProjects(projectRoot, moduleDirs, options.reportDirectory),

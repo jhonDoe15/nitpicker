@@ -29,12 +29,22 @@ export type AnsweredDependency = {
   readonly name: string;
   readonly archives: readonly string[];
 };
+export type MutationRun = {
+  readonly name: string;
+  readonly tests: readonly string[];
+  readonly classpath: readonly string[];
+  readonly jvmArgs: readonly string[];
+  readonly launcher: readonly string[];
+  readonly java?: string | undefined;
+};
 /** What Gradle answered about a module, which a Maven module reads from its POM instead. */
 export type AnsweredParts = {
   readonly sets: readonly AnsweredSet[];
   readonly otherSets: readonly SourceFolders[];
   readonly writtenFolders: readonly string[];
   readonly dependencies: readonly AnsweredDependency[];
+  /** What PIT needs of each test task, in place of the module's one test class path. */
+  readonly mutationRuns?: readonly MutationRun[] | undefined;
   /** The test source sets no test task runs. */
   readonly unrunTestSets?: readonly { readonly name: string; readonly sourceRoots: readonly string[] }[];
 };
