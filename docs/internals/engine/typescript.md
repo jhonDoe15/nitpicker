@@ -887,5 +887,7 @@ The library behaviours `delete-keeps-field` and `unknown-field-dropped` of `mong
 `sequelize-core` (see library behaviours in `docs/internals.md`) say for which installed versions a finding holds.
 
 It stays silent when a query or the model leaves the field out, when the field is emptied as well, inside a `Mixed` or
-JSON field, for a model with a plugin it cannot read, for lean and raw rows, plain copies and other libraries, and
-whenever a query option, a helper or a caller cannot be read.
+JSON field, for a model or schema with any plugin, for lean and raw rows, plain copies and other libraries, and whenever
+a query option, a helper or a caller cannot be read. Where it cannot tell what a model does, it also stays silent: a
+`toJSON` that does more than delete and empty fields, a hook or method it cannot find, a column getter, and, for names
+ending in `id`, an association it cannot follow.
