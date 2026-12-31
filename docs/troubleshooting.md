@@ -425,9 +425,11 @@ tool error, so the run cannot exit 0.
 **Fix.** Read the message for the file and the error, fix the file by hand and run `--fix` again.
 Without `--fix`, the lint and format analyzers report the same files.
 
-A fix tool or build that ends because it was interrupted (Ctrl-C, SIGTERM or SIGHUP) is different: it
-stops the whole `--fix` run with `--fix stopped: <step> was interrupted`. No tool or write runs after
-it, and fixes that were still waiting to be verified are put back.
+Stopping `--fix` with Ctrl-C, SIGTERM or SIGHUP, or a fix tool or build that ends because of one of
+these, stops the whole fix step: the files `--fix` had changed are put back, unless you edited them
+while it ran. nitpicker says so (`--fix was stopped before it finished` or
+`--fix stopped: <step> was interrupted`). A signal that reaches only nitpicker takes effect when the
+running tool ends.
 
 ### A project tool config is missing or broken
 

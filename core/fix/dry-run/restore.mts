@@ -109,7 +109,7 @@ function removeEmptyDirectories(directory: string) {
 function restoreFile(journal: Journal, [file, original]: [string, Original], problems: string[]) {
   try {
     if (!restoreUnlessEdited(file, original, journal.fixed.get(file))) {
-      problems.push(`${file}: changed while the dry run ran, left as is`);
+      problems.push(`${file}: changed while --fix ran, left as is`);
     }
   } catch (error) {
     problems.push(`${file}: ${messageOf(error)}`);

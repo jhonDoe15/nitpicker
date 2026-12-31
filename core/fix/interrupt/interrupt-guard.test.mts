@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fixWorkingTree } from '../run-fix.mts';
 import { javaFixOptions } from '../../../languages/java/fix/test-support/fix-options.mts';
@@ -128,4 +130,27 @@ describe('--fix when a tool is interrupted', () => {
     expect(result.fixedFiles).toEqual([FILE]);
     expect(result.toolErrors).toHaveLength(1);
   });
+});
+
+const SIGNALLED_FIX = path.join(import.meta.dirname, 'test-support/signalled-fix.mts');
+
+describe.skipIf(process.platform === 'win32')('--fix when nitpicker itself is signalled', () => {
+  it.each(['java-format-fix', 'verification'])(
+    'puts the written files back when the signal arrives during %s',
+    (moment) => {
+      const created = repository();
+
+      const result = spawnSync(
+        process.execPath,
+        [SIGNALLED_FIX, created.root, fixCache(), moment],
+        { encoding: 'utf8' },
+      );
+
+      expect(result.status).toBe(130);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toContain('the files it had changed were put back');
+      expect(read(created, FILE)).toBe(UNFORMATTED);
+    },
+    60_000,
+  );
 });

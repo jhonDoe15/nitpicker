@@ -3,7 +3,11 @@ import { TOOL_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
 import { dryRun } from './dry-run/dry-run.mts';
 import { createJournal, journalWriter } from './dry-run/journal.mts';
 import { fixerError } from './tool-steps/commands/fix-command.mts';
-import { interruptGuard, type InterruptGuard } from './interrupt/interrupt-guard.mts';
+import {
+  interruptGuard,
+  puttingBackOnExit,
+  type InterruptGuard,
+} from './interrupt/interrupt-guard.mts';
 import { directWriter } from './engine/writer.mts';
 import { lowerBaseline } from './all-files/lower-baseline.mts';
 import { verifyFixes } from './verify/verify-fixes.mts';
@@ -246,7 +250,7 @@ async function fixInTree(options: RunOptions): Promise<FixOutcome> {
     }
   }
   if (!options.dryRun) {
-    return await run();
+    return await puttingBackOnExit(journal, run);
   }
   const { result, recovered, ...plan } = await dryRun({ repositoryRoot, journal, run });
   return { ...result, notes: [...recovered, ...textsOf(result.notes)], dryRun: plan };
