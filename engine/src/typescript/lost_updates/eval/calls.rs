@@ -15,16 +15,9 @@ const SESSIONS: [&str; 6] = [
     "useSession",
 ];
 
-fn called(callee: &Node) -> &str {
-    match &callee.kind {
-        Kind::Name(name) | Kind::Member(_, name) => name,
-        _ => "",
-    }
-}
-
 impl Machine<'_> {
     pub fn call(&mut self, at: u32, callee: &Node, arguments: &[Node]) -> Value {
-        let name = called(callee);
+        let name = callee.last_name();
         let (receiver, value) = match &callee.kind {
             Kind::Member(object, _) => (Some((self.eval(object), &**object)), None),
             _ => (None, Some(self.eval(callee))),
@@ -32,7 +25,7 @@ impl Machine<'_> {
         let values: Vec<Value> = arguments.iter().map(|argument| self.eval(argument)).collect();
         let values: Vec<Value> = values.into_iter().map(|value| self.placed(value, at, true)).collect();
         let owner = match &callee.kind {
-            Kind::Member(object, _) => called(object),
+            Kind::Member(object, _) => object.last_name(),
             _ => "",
         };
         let wraps = (is_lock(name) || is_lock(owner)) && values.iter().any(|value| matches!(value, Value::Function(_)));

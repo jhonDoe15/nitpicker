@@ -1,17 +1,13 @@
 //! Entity classes of TypeORM and what `class-transformer` marks on them.
 use super::{Column, Model, Relation};
 use crate::typescript::stored_secrets::value::Library;
-use crate::typescript::syntax::{Class, Kind, Node, Stmt};
+use crate::typescript::syntax::{Class, Kind, Node, Property, Stmt};
 
 /// The name of a decorator, and what it is called with.
 pub fn decorator(node: &Node) -> (&str, &[Node]) {
     match &node.kind {
         Kind::Name(name) => (name, &[]),
-        Kind::Call(callee, arguments) => match &callee.kind {
-            Kind::Name(name) => (name, arguments),
-            Kind::Member(_, name) => (name, arguments),
-            _ => ("", arguments),
-        },
+        Kind::Call(callee, arguments) => (callee.last_name(), arguments),
         _ => ("", &[]),
     }
 }
@@ -51,6 +47,34 @@ pub fn says(arguments: &[Node], key: &str, value: bool) -> bool {
     })
 }
 
+/// The relation that a decorator such as `@ManyToOne(() => User)` declares.
+fn relation(field: &str, decorator_of: &Node) -> Option<Relation> {
+    let (name, arguments) = decorator(decorator_of);
+    if !matches!(name, "ManyToOne" | "OneToOne" | "OneToMany" | "ManyToMany") {
+        return None;
+    }
+    Some(Relation {
+        field: field.to_string(),
+        target: arguments.first().and_then(target)?,
+        many: name.ends_with("ToMany"),
+    })
+}
+
+/// The column that a property with `@Column` or the like is.
+fn column(property: &Property, all_excluded: bool) -> Option<Column> {
+    let columns = property.decorators.iter().map(decorator);
+    let columns = columns.filter(|(name, _)| name.ends_with("Column"));
+    let hidden = columns
+        .map(|(_, arguments)| says(arguments, "select", false))
+        .next_back()?;
+    let exposed = has(&property.decorators, "Expose");
+    Some(Column {
+        name: property.name.clone(),
+        hidden,
+        excluded: hides(&property.decorators) || (all_excluded && !exposed),
+    })
+}
+
 /// The model of a class with `@Entity`.
 pub fn entity(class: &Class, decorators: &[Node]) -> Option<Model> {
     if !has(decorators, "Entity") {
@@ -59,33 +83,14 @@ pub fn entity(class: &Class, decorators: &[Node]) -> Option<Model> {
     let mut model = Model::new(&class.name, Library::TypeOrm);
     let all_excluded = has(decorators, "Exclude");
     for property in &class.properties {
-        let mut column = None;
-        for one in &property.decorators {
-            let (name, arguments) = decorator(one);
-            match name {
-                "ManyToOne" | "OneToOne" | "OneToMany" | "ManyToMany" => {
-                    if let Some(target) = arguments.first().and_then(target) {
-                        let many = name.ends_with("ToMany");
-                        model.relations.push(Relation {
-                            field: property.name.clone(),
-                            target,
-                            many,
-                        });
-                    }
-                }
-                _ if name.ends_with("Column") => column = Some(says(arguments, "select", false)),
-                _ => {}
-            }
+        for found in property
+            .decorators
+            .iter()
+            .filter_map(|one| relation(&property.name, one))
+        {
+            model.relate(found);
         }
-        if let Some(hidden) = column {
-            let exposed = has(&property.decorators, "Expose");
-            let excluded = hides(&property.decorators) || (all_excluded && !exposed);
-            model.columns.push(Column {
-                name: property.name.clone(),
-                hidden,
-                excluded,
-            });
-        }
+        model.columns.extend(column(property, all_excluded));
     }
     Some(model)
 }

@@ -5,6 +5,7 @@ pub mod prisma;
 pub mod tables;
 
 use super::value::Library;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Default)]
 pub struct Column {
@@ -27,7 +28,7 @@ pub struct Model {
     pub name: String,
     pub library: Library,
     pub columns: Vec<Column>,
-    pub relations: Vec<Relation>,
+    pub relations: HashMap<String, Relation>,
     /// What the `transform` of `toObject` leaves out.
     pub stripped: Vec<String>,
     /// What a `post('save')` hook empties in the row that was saved.
@@ -44,7 +45,7 @@ impl Model {
             name: name.to_string(),
             library,
             columns: Vec::new(),
-            relations: Vec::new(),
+            relations: HashMap::new(),
             stripped: Vec::new(),
             blanked: Vec::new(),
             unwritten: Vec::new(),
@@ -61,7 +62,12 @@ impl Model {
     }
 
     pub fn relation(&self, field: &str) -> Option<&Relation> {
-        self.relations.iter().find(|relation| relation.field == field)
+        self.relations.get(field)
+    }
+
+    /// Adds a relation, unless the field has one.
+    pub fn relate(&mut self, relation: Relation) {
+        self.relations.entry(relation.field.clone()).or_insert(relation);
     }
 }
 
@@ -82,9 +88,8 @@ impl Models {
             .iter()
             .find(|known| known.name == model.name && known.library == model.library);
         if let Some(known) = known.filter(|known| !known.columns.is_empty() && !model.columns.is_empty()) {
-            model
-                .columns
-                .retain(|column| known.columns.iter().any(|one| one.name == column.name));
+            let shared: HashSet<&str> = known.columns.iter().map(|column| column.name.as_str()).collect();
+            model.columns.retain(|column| shared.contains(column.name.as_str()));
         }
         self.all
             .retain(|known| known.name != model.name || known.library != model.library);

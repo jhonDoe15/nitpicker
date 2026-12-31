@@ -1,19 +1,28 @@
 //! What an aggregation pipeline of Mongoose returns.
 use crate::typescript::stored_secrets::eval::Machine;
-use crate::typescript::stored_secrets::libraries::Selection;
 use crate::typescript::stored_secrets::models::Model;
+use crate::typescript::stored_secrets::state::query::{Selection, Site};
 use crate::typescript::stored_secrets::value::{Object, Value};
 
 fn off(value: &Value) -> bool {
     matches!(value, Value::Flag(false) | Value::Empty)
 }
 
+/// A pipeline while its stages are read.
+struct Pipeline<'a> {
+    model: &'a Model,
+    site: &'a Site,
+    base: Value,
+    joined: Vec<(String, Value)>,
+}
+
 impl Machine<'_> {
     /// What the `$project` and `$unset` stages of a pipeline keep out of a row.
     fn staged(&mut self, row: &Value, model: &Model, stage: &Value) {
         if let Some(named) = self.entry(stage, "$unset") {
-            let named = self.texts(&named);
-            named.iter().for_each(|name| self.drop_column(row, name));
+            for name in self.texts(&named) {
+                self.drop_column(row, &name);
+            }
         }
         let Some(projection) = self.entry(stage, "$project") else {
             return;
@@ -28,18 +37,19 @@ impl Machine<'_> {
         }
     }
 
-    fn joined(&mut self, lookup: &Value, query: &str, module: usize) -> Option<(String, Value)> {
-        let text = |machine: &Self, key: &str| {
-            let found = machine.entry(lookup, key);
-            found.map(|value| machine.texts(&value).concat()).unwrap_or_default()
-        };
-        let (from, field) = (text(self, "from"), text(self, "as"));
+    fn lookup_text(&self, lookup: &Value, key: &str) -> String {
+        let found = self.entry(lookup, key);
+        found.map_or_else(String::new, |value| self.texts(&value).concat())
+    }
+
+    fn joined(&mut self, lookup: &Value, site: &Site) -> Option<(String, Value)> {
+        let (from, field) = (self.lookup_text(lookup, "from"), self.lookup_text(lookup, "as"));
         let found = self.models.all().iter().find(|model| {
             let name = model.name.to_lowercase();
             from == name || from == format!("{name}s")
         });
         let found = found.cloned()?;
-        let row = self.fetch(&found, &Selection::default(), query, module, 1);
+        let row = self.fetch_at(&found, &Selection::default(), (site, 1));
         if let Some(pipeline) = self.entry(lookup, "pipeline") {
             for stage in self.stages(&pipeline).unwrap_or_default() {
                 self.staged(&row, &found, &stage);
@@ -62,36 +72,46 @@ impl Machine<'_> {
         &mut self,
         model: &Model,
         stages: Option<&Value>,
-        query: &str,
-        module: usize,
+        site: &Site,
     ) -> Value {
-        let base = self.fetch(model, &Selection::default(), query, module, 0);
+        let base = self.fetch(model, &Selection::default(), site);
         let Some(stages) = stages.and_then(|stages| self.stages(stages)) else {
             return Value::Unknown;
         };
-        let mut joined = Vec::new();
+        let mut pipeline = Pipeline {
+            model,
+            site,
+            base,
+            joined: Vec::new(),
+        };
         for stage in &stages {
             let reshaped = ["$group", "$replaceRoot", "$replaceWith", "$count"];
             if reshaped.iter().any(|one| self.entry(stage, one).is_some()) {
                 return Value::Unknown;
             }
-            if let Some(lookup) = self.entry(stage, "$lookup") {
-                joined.extend(self.joined(&lookup, query, module));
-            }
-            self.staged(&base, model, stage);
-            if let Some(projection) = self.entry(stage, "$project") {
-                let kept = self.entries(&projection).unwrap_or_default();
-                let excluding = kept.iter().all(|(_, value)| off(value));
-                if !excluding {
-                    joined.retain(|(field, _)| kept.iter().any(|(name, _)| name == field));
-                }
-            }
+            self.stage(&mut pipeline, stage);
         }
-        if let Value::Ref(id) = base
+        if let Value::Ref(id) = pipeline.base
             && let Object::Row(row) = self.heap.get_mut(id)
         {
-            row.fields.extend(joined);
+            row.fields.extend(pipeline.joined);
         }
-        self.heap.list(base)
+        self.heap.list(pipeline.base)
+    }
+
+    fn stage(&mut self, pipeline: &mut Pipeline, stage: &Value) {
+        if let Some(lookup) = self.entry(stage, "$lookup") {
+            pipeline.joined.extend(self.joined(&lookup, pipeline.site));
+        }
+        self.staged(&pipeline.base, pipeline.model, stage);
+        let Some(projection) = self.entry(stage, "$project") else {
+            return;
+        };
+        let kept = self.entries(&projection).unwrap_or_default();
+        if !kept.iter().all(|(_, value)| off(value)) {
+            pipeline
+                .joined
+                .retain(|(field, _)| kept.iter().any(|(name, _)| name == field));
+        }
     }
 }

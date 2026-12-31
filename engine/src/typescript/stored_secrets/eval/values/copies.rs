@@ -1,5 +1,6 @@
 //! Which secrets a value holds, and copies of values.
 use crate::typescript::stored_secrets::eval::Machine;
+use crate::typescript::stored_secrets::names::is_secret;
 use crate::typescript::stored_secrets::value::{Flavour, Id, Object, Row, Value};
 use std::collections::HashSet;
 
@@ -13,12 +14,13 @@ pub struct Exposed {
 struct Walk {
     seen: HashSet<Id>,
     excluding: bool,
+    known: HashSet<(String, Id)>,
     found: Vec<Exposed>,
 }
 
 impl Walk {
     fn add(&mut self, column: &str, row: Id) {
-        if !self.found.iter().any(|one| one.column == column && one.row == row) {
+        if self.known.insert((column.to_string(), row)) {
             self.found.push(Exposed {
                 column: column.to_string(),
                 row,
@@ -27,75 +29,85 @@ impl Walk {
     }
 }
 
-impl Machine<'_> {
-    /// Whether a column of a row is still on it when the row is written.
-    pub fn holds(&self, row: &Row, column: &str, excluding: bool) -> bool {
-        let gone = |list: &[String]| list.iter().any(|name| name == column);
-        let secret = crate::typescript::stored_secrets::names::is_secret(
-            column,
-            &row.model,
-            row.others.iter().chain(&row.secrets).map(String::as_str),
-        );
-        secret
-            && !gone(&row.removed)
-            && !(row.flavour != Flavour::Plain && gone(&row.unwritten))
-            && !(excluding && row.flavour == Flavour::Entity && gone(&row.excluded))
-    }
+/// Whether a column of a row is still on it when the row is written.
+fn holds(row: &Row, column: &str, excluding: bool) -> bool {
+    let gone = |list: &[String]| list.iter().any(|name| name == column);
+    let secret = is_secret(
+        column,
+        &row.model,
+        row.others.iter().chain(&row.secrets).map(String::as_str),
+    );
+    secret
+        && !gone(&row.removed)
+        && !(row.flavour != Flavour::Plain && gone(&row.unwritten))
+        && !(excluding && row.flavour == Flavour::Entity && gone(&row.excluded))
+}
 
+/// Secrets copied by name count when the record copies other fields of the same row beside them.
+fn copied(fields: &[(String, Value)], walk: &mut Walk) {
+    let beside: HashSet<Id> = fields
+        .iter()
+        .filter_map(|(_, value)| match value {
+            Value::Copied(row) => Some(*row),
+            _ => None,
+        })
+        .collect();
+    for one in fields.iter().flat_map(|(_, value)| value.each()) {
+        if let Value::Secret(column, row) = one
+            && beside.contains(&row)
+        {
+            walk.add(&column, row);
+        }
+    }
+}
+
+impl Machine<'_> {
     fn walk(&self, value: &Value, walk: &mut Walk) {
         match value {
-            Value::Union(all) => all.iter().for_each(|one| self.walk(one, walk)),
-            Value::Ref(id) if walk.seen.insert(*id) => match self.heap.get(*id) {
-                Object::Row(row) => {
-                    for column in &row.secrets {
-                        if self.holds(row, column, walk.excluding) {
-                            walk.add(column, *id);
-                        }
-                    }
-                    for (name, value) in &row.fields {
-                        if !row.removed.contains(name) {
-                            self.walk(value, walk);
-                        }
-                    }
+            Value::Union(all) => {
+                for one in all.iter() {
+                    self.walk(one, walk);
                 }
-                Object::Record { fields, spreads, .. } => {
-                    for (_, value) in fields {
-                        self.walk(value, walk);
-                    }
-                    for value in spreads {
-                        self.walk(value, walk);
-                    }
-                    self.copied(fields, walk);
-                }
-                Object::List(items) => self.walk(items, walk),
-                Object::Tuple(items) => items.iter().for_each(|item| self.walk(item, walk)),
-                Object::Instance { fields, .. } => fields.iter().for_each(|(_, value)| self.walk(value, walk)),
-            },
+            }
+            Value::Ref(id) if walk.seen.insert(*id) => self.walk_object(*id, walk),
             _ => {}
         }
     }
 
-    /// Secrets copied by name count when the record copies other fields of the same row beside them.
-    fn copied(&self, fields: &[(String, Value)], walk: &mut Walk) {
-        for (_, value) in fields {
-            for one in value.each() {
-                let Value::Secret(column, row) = one else {
-                    continue;
-                };
-                let beside = fields
-                    .iter()
-                    .any(|(_, other)| matches!(other, Value::Copied(of) if *of == row));
-                if beside {
-                    walk.add(&column, row);
-                }
+    fn walk_all<'a>(&self, values: impl Iterator<Item = &'a Value>, walk: &mut Walk) {
+        for value in values {
+            self.walk(value, walk);
+        }
+    }
+
+    fn walk_object(&self, id: Id, walk: &mut Walk) {
+        match self.heap.get(id) {
+            Object::Row(row) => self.walk_row(id, row, walk),
+            Object::Record { fields, spreads, .. } => {
+                self.walk_all(fields.iter().map(|(_, value)| value).chain(spreads), walk);
+                copied(fields, walk);
+            }
+            Object::List(items) => self.walk(items, walk),
+            Object::Tuple(items) => self.walk_all(items.iter(), walk),
+            Object::Instance { fields, .. } => self.walk_all(fields.iter().map(|(_, value)| value), walk),
+        }
+    }
+
+    fn walk_row(&self, id: Id, row: &Row, walk: &mut Walk) {
+        for column in &row.secrets {
+            if holds(row, column, walk.excluding) {
+                walk.add(column, id);
             }
         }
+        let kept = row.fields.iter().filter(|(name, _)| !row.removed.contains(name));
+        self.walk_all(kept.map(|(_, value)| value), walk);
     }
 
     pub fn exposed(&self, value: &Value, excluding: bool) -> Vec<Exposed> {
         let mut walk = Walk {
             seen: HashSet::new(),
             excluding,
+            known: HashSet::new(),
             found: Vec::new(),
         };
         self.walk(value, &mut walk);
@@ -114,18 +126,7 @@ impl Machine<'_> {
                 copies.into_iter().fold(Value::Unknown, Value::union)
             }
             Value::Ref(id) => match self.heap.get(*id).clone() {
-                Object::Row(mut row) => {
-                    if written && row.flavour != Flavour::Plain {
-                        let unwritten = std::mem::take(&mut row.unwritten);
-                        unwritten.iter().for_each(|column| row.remove(column));
-                    }
-                    row.flavour = Flavour::Plain;
-                    row.failed_delete = false;
-                    for (_, value) in &mut row.fields {
-                        *value = self.copy(value, written, depth + 1);
-                    }
-                    self.heap.add(Object::Row(row))
-                }
+                Object::Row(row) => self.copy_row(*row, written, depth),
                 Object::Record { fields, spreads, open } => {
                     let spreads = spreads.iter().map(|one| self.copy(one, written, depth + 1)).collect();
                     self.heap.add(Object::Record { fields, spreads, open })
@@ -138,6 +139,20 @@ impl Machine<'_> {
             },
             _ => value.clone(),
         }
+    }
+
+    fn copy_row(&mut self, mut row: Row, written: bool, depth: usize) -> Value {
+        if written && row.flavour != Flavour::Plain {
+            for column in std::mem::take(&mut row.unwritten) {
+                row.remove(&column);
+            }
+        }
+        row.flavour = Flavour::Plain;
+        row.failed_delete = false;
+        for (_, value) in &mut row.fields {
+            *value = self.copy(value, written, depth + 1);
+        }
+        self.heap.add(Object::Row(Box::new(row)))
     }
 
     /// One of the things a list holds.
@@ -158,30 +173,31 @@ impl Machine<'_> {
         if depth > 4 {
             return;
         }
-        match value {
-            Value::Union(all) => all.iter().for_each(|one| self.blank(one, depth + 1)),
-            Value::Ref(id) => match self.heap.get_mut(*id) {
-                Object::Row(row) => {
-                    row.secrets.clear();
-                    row.open = false;
-                    let fields = row.fields.clone();
-                    fields.iter().for_each(|(_, value)| self.blank(value, depth + 1));
-                }
-                Object::Record { fields, spreads, .. } => {
-                    let all: Vec<Value> = fields.iter().map(|(_, v)| v.clone()).chain(spreads.clone()).collect();
-                    all.iter().for_each(|value| self.blank(value, depth + 1));
-                }
-                Object::List(items) => {
-                    let items = items.clone();
-                    self.blank(&items, depth + 1);
-                }
-                Object::Tuple(items) => {
-                    let items = items.clone();
-                    items.iter().for_each(|value| self.blank(value, depth + 1));
-                }
-                Object::Instance { .. } => {}
-            },
-            _ => {}
+        let held = match value {
+            Value::Union(all) => all.iter().cloned().collect(),
+            Value::Ref(id) => self.emptied(*id),
+            _ => Vec::new(),
+        };
+        for value in held {
+            self.blank(&value, depth + 1);
+        }
+    }
+
+    /// Takes the secrets off an object and gives what it holds.
+    fn emptied(&mut self, id: Id) -> Vec<Value> {
+        match self.heap.get_mut(id) {
+            Object::Row(row) => {
+                row.secrets.clear();
+                row.open = false;
+                row.fields.iter().map(|(_, value)| value.clone()).collect()
+            }
+            Object::Record { fields, spreads, .. } => {
+                let fields = fields.iter().map(|(_, value)| value.clone());
+                fields.chain(spreads.iter().cloned()).collect()
+            }
+            Object::List(items) => vec![items.clone()],
+            Object::Tuple(items) => items.clone(),
+            Object::Instance { .. } => Vec::new(),
         }
     }
 }

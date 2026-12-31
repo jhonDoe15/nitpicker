@@ -1,13 +1,6 @@
 //! What a finding says.
 use super::value::{Flavour, Library, Row};
-
-fn listed(names: &[String]) -> String {
-    let quoted: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
-    match quoted.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
-        _ => quoted.concat(),
-    }
-}
+use crate::wording::quoted_list;
 
 fn advice(library: Library, secrets: &[String]) -> String {
     let each = |shape: fn(&String) -> String| secrets.iter().map(shape).collect::<Vec<_>>().join(", ");
@@ -38,33 +31,53 @@ fn failed(row: &Row, excluding: bool, secrets: &[String]) -> Option<&'static str
     (excluded && !excluding).then_some("`@Exclude()` has no effect without `ClassSerializerInterceptor`. ")
 }
 
-/// The message for `secrets` of `row`, sent from the module `here`.
-pub fn message(row: &Row, secrets: &[String], query_file: Option<&str>, token: bool, excluding: bool) -> String {
-    let (them, removes) = match secrets.len() {
-        1 => ("it", "removes it"),
-        _ => ("them", "removes them"),
-    };
-    let returns = row.query.as_ref().map(|(query, _)| {
+/// Where a finding's secrets go.
+pub struct Told<'a> {
+    pub secrets: &'a [String],
+    pub query_file: Option<&'a str>,
+    pub token: bool,
+    pub excluding: bool,
+}
+
+fn returned(row: &Row, query_file: Option<&str>, them: &str) -> String {
+    let returns = row.query.as_ref().map(|site| {
         let place = query_file.map_or_else(String::new, |file| format!(" in `{file}`"));
-        format!("`{query}`{place} returns {them}")
+        format!("`{}`{place} returns {them}", site.query)
     });
-    let returns = returns.unwrap_or_else(|| format!("the row holds {them}"));
-    let goes = match (token, secrets.len()) {
-        (true, 1) => "goes into a signed token",
-        (true, _) => "go into a signed token",
-        (false, 1) => "is sent to the client",
-        (false, _) => "are sent to the client",
+    returns.unwrap_or_else(|| format!("the row holds {them}"))
+}
+
+fn destination(token: bool, one: bool) -> (&'static str, &'static str) {
+    let goes = match (token, one) {
+        (true, true) => "goes into a signed token",
+        (true, false) => "go into a signed token",
+        (false, true) => "is sent to the client",
+        (false, false) => "are sent to the client",
     };
-    let reader = match token {
-        true => "everyone who holds the token",
-        false => "everyone who can call this",
+    let reader = if token {
+        "everyone who holds the token"
+    } else {
+        "everyone who can call this"
     };
+    (goes, reader)
+}
+
+/// The message for the secrets of `row`, sent from the module being reported.
+pub fn message(row: &Row, told: &Told) -> String {
+    let one = told.secrets.len() == 1;
+    let (them, removes) = if one {
+        ("it", "removes it")
+    } else {
+        ("them", "removes them")
+    };
+    let returns = returned(row, told.query_file, them);
+    let (goes, reader) = destination(told.token, one);
     format!(
         "{} of `{}` {goes}: {returns} and nothing {removes} before the answer, so {reader} can read {them}. {}Leave \
          {them} out of the query {}, or send only the fields that the client needs.",
-        listed(secrets),
+        quoted_list(told.secrets),
         row.model,
-        failed(row, excluding, secrets).unwrap_or_default(),
-        advice(row.library, secrets)
+        failed(row, told.excluding, told.secrets).unwrap_or_default(),
+        advice(row.library, told.secrets)
     )
 }

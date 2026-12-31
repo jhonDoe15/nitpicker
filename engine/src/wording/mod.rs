@@ -33,6 +33,15 @@ pub fn capitalized(name: &str) -> String {
         .map_or_default(|first| first.to_uppercase().chain(letters).collect())
 }
 
+/// `` `a`, `b` and `c` ``.
+pub fn quoted_list(names: &[String]) -> String {
+    let quoted: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
+    match quoted.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => quoted.concat(),
+    }
+}
+
 pub fn decapitalized(name: &str) -> String {
     let mut letters = name.chars();
     letters

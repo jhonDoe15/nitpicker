@@ -1,99 +1,81 @@
 //! What the database libraries give back.
-pub mod data;
-pub mod drizzle;
-pub mod mongoose;
-pub mod orm;
-pub mod prisma;
+mod data;
+mod drizzle;
+mod mongoose;
+mod orm;
+mod prisma;
 
-use super::eval::{Frame, Machine};
+use super::eval::{Machine, Method};
 use super::models::Model;
+use super::state::query::{Selection, Site};
 use super::value::{Flavour, Library, Object, Row, Value};
-use crate::typescript::syntax::{Kind, Node};
+use crate::wording::capitalized;
+use std::collections::HashSet;
 
-/// The columns a query asks for.
-#[derive(Default, Clone)]
-pub struct Selection {
-    /// Only these, when the query names what it wants.
-    pub only: Option<Vec<String>>,
-    pub omit: Vec<String>,
-    /// Hidden columns that the query asks for.
-    pub added: Vec<String>,
-    pub relations: Vec<(String, Selection)>,
+fn flavour(library: Library) -> Flavour {
+    match library {
+        Library::Mongoose => Flavour::Document,
+        Library::Sequelize => Flavour::Instance,
+        Library::TypeOrm => Flavour::Entity,
+        _ => Flavour::Plain,
+    }
 }
 
-impl Selection {
-    fn takes(&self, column: &str, hidden: bool) -> bool {
-        let named = |list: &[String]| list.iter().any(|name| name == column);
-        match &self.only {
-            Some(only) => named(only),
-            None => !named(&self.omit) && (!hidden || named(&self.added)),
+/// Puts the columns that the query takes on the row.
+fn take_columns(row: &mut Row, model: &Model, selection: &Selection) {
+    let secrets: HashSet<&str> = model.secrets().into_iter().map(|column| column.name.as_str()).collect();
+    for column in &model.columns {
+        if !selection.takes(&column.name, column.hidden) {
+            continue;
+        }
+        if secrets.contains(column.name.as_str()) && !model.opaque {
+            row.secrets.push(column.name.clone());
+        } else {
+            row.others.push(column.name.clone());
+        }
+        if column.excluded {
+            row.excluded.push(column.name.clone());
         }
     }
-}
-
-/// How a query is written, such as `prisma.user.findMany`.
-pub fn written(node: &Node) -> String {
-    match &node.kind {
-        Kind::Name(name) => name.clone(),
-        Kind::This => "this".to_string(),
-        Kind::Member(object, name) => format!("{}.{name}", written(object)),
-        Kind::Call(callee, _) => format!("{}()", written(callee)),
-        _ => String::new(),
-    }
-}
-
-pub fn capitalized(name: &str) -> String {
-    let mut letters = name.chars();
-    letters
-        .next()
-        .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 
 impl Machine<'_> {
     /// A row of a model as a query with `selection` gives it.
-    pub fn fetch(&mut self, model: &Model, selection: &Selection, query: &str, module: usize, depth: usize) -> Value {
-        let flavour = match model.library {
-            Library::Mongoose => Flavour::Document,
-            Library::Sequelize => Flavour::Instance,
-            Library::TypeOrm => Flavour::Entity,
-            _ => Flavour::Plain,
-        };
-        let mut row = Row::new(&model.name, model.library, flavour);
-        row.query = Some((query.to_string(), module));
+    pub fn fetch(&mut self, model: &Model, selection: &Selection, site: &Site) -> Value {
+        self.fetch_at(model, selection, (site, 0))
+    }
+
+    pub fn fetch_at(&mut self, model: &Model, selection: &Selection, (site, depth): (&Site, usize)) -> Value {
+        let mut row = Row::new(&model.name, model.library, flavour(model.library));
+        row.query = Some(site.clone());
         row.unwritten.clone_from(&model.unwritten);
-        let secrets: Vec<&str> = model.secrets().into_iter().map(|column| column.name.as_str()).collect();
-        for column in &model.columns {
-            if !selection.takes(&column.name, column.hidden) {
-                continue;
-            }
-            if secrets.contains(&column.name.as_str()) && !model.opaque {
-                row.secrets.push(column.name.clone());
-            } else {
-                row.others.push(column.name.clone());
-            }
-            if column.excluded {
-                row.excluded.push(column.name.clone());
-            }
-        }
+        take_columns(&mut row, model, selection);
         for (field, inner) in &selection.relations {
-            let Some(relation) = model.relation(field).filter(|_| depth < 3) else {
-                continue;
-            };
-            let Some(target) = self.models.find(model.library, &relation.target).cloned() else {
-                continue;
-            };
-            let value = self.fetch(&target, inner, query, module, depth + 1);
-            let value = if relation.many { self.heap.list(value) } else { value };
-            row.fields.push((field.clone(), value));
+            if let Some(value) = self.relation_rows(model, (field, inner), (site, depth)) {
+                row.fields.push((field.clone(), value));
+            }
         }
         self.heap.row(row)
     }
 
+    /// The row or rows that a relation of the query brings along.
+    fn relation_rows(
+        &mut self,
+        model: &Model,
+        (field, selection): (&str, &Selection),
+        (site, depth): (&Site, usize),
+    ) -> Option<Value> {
+        let relation = model.relation(field).filter(|_| depth < 3)?;
+        let target = self.models.find(model.library, &relation.target)?.clone();
+        let value = self.fetch_at(&target, selection, (site, depth + 1));
+        Some(if relation.many { self.heap.list(value) } else { value })
+    }
+
     /// A row of a model that no schema of the project declares: its columns show in what the code does with it.
-    pub fn unknown_row(&mut self, name: &str, library: Library, query: &str, module: usize) -> Value {
+    pub fn unknown_row(&mut self, name: &str, library: Library, site: &Site) -> Value {
         let mut row = Row::new(&capitalized(name), library, Flavour::Plain);
         row.open = true;
-        row.query = Some((query.to_string(), module));
+        row.query = Some(site.clone());
         self.heap.row(row)
     }
 
@@ -136,26 +118,19 @@ impl Machine<'_> {
     }
 
     /// Calls a method that a database library gives to what it returned.
-    pub fn library_method(
-        &mut self,
-        frame: &mut Frame,
-        receiver: &Value,
-        name: &str,
-        arguments: &[Value],
-        query: &str,
-    ) -> Option<Value> {
-        match receiver {
-            Value::Model(model) if name == "post" => {
-                self.saved_hook(model, arguments);
+    pub fn library_method(&mut self, module: usize, method: &Method) -> Option<Value> {
+        match method.receiver {
+            Value::Model(model) if method.name == "post" => {
+                self.saved_hook(model, method.arguments);
                 Some(Value::Unknown)
             }
             Value::Model(model) => self
-                .mongoose_static(frame, model, name, arguments, query)
-                .or_else(|| self.orm_static(frame, model, name, arguments, query)),
-            Value::Client(client) => self.orm_repository(frame, client, name, arguments, query),
-            Value::Builder(builder) => self.drizzle_step(frame, builder, name, arguments),
-            Value::Schema(schema) => Some(self.schema_method(schema, name, arguments)),
-            Value::Ref(_) | Value::Union(_) => self.result_method(frame, receiver, name, arguments),
+                .mongoose_static(module, model, method)
+                .or_else(|| self.orm_static(module, model, method)),
+            Value::Client(client) => self.orm_repository(module, client, method),
+            Value::Builder(builder) => self.drizzle_step(module, builder, method),
+            Value::Schema(schema) => Some(self.schema_method(schema, method.name, method.arguments)),
+            Value::Ref(_) | Value::Union(_) => self.result_method(module, method),
             _ => None,
         }
     }

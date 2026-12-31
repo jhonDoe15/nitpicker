@@ -58,20 +58,27 @@ fn read(root: &Path, relative: &str) -> Option<(Source, Module)> {
     ))
 }
 
+fn is_searched(folder: &str) -> bool {
+    !folder.starts_with('.') && !matches!(folder, "node_modules" | "dist" | "build")
+}
+
 fn schemas(folder: &Path, depth: usize, found: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return;
     };
     for entry in entries.flatten() {
-        let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
-        if path.is_dir() {
-            if depth < 6 && !name.starts_with('.') && !matches!(name.as_str(), "node_modules" | "dist" | "build") {
-                schemas(&path, depth + 1, found);
-            }
-        } else if name.ends_with(".prisma") {
+        schema_entry(entry.path(), (&name, depth), found);
+    }
+}
+
+fn schema_entry(path: PathBuf, (name, depth): (&str, usize), found: &mut Vec<PathBuf>) {
+    if !path.is_dir() {
+        if name.ends_with(".prisma") {
             found.push(path);
         }
+    } else if depth < 6 && is_searched(name) {
+        schemas(&path, depth + 1, found);
     }
 }
 

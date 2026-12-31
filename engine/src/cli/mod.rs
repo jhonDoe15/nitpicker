@@ -3,6 +3,7 @@ pub mod args;
 pub mod help;
 pub mod java;
 pub mod rules;
+mod settings;
 pub mod typescript;
 
 pub use args::{Args, fail};

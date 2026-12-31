@@ -62,6 +62,41 @@ const SESSION_KINDS: engine::session::Kinds = &[
     &java::index::SESSION_UNITS,
 ];
 
+type Check = fn(&[String]);
+
+/// The TypeScript checks, each asked for by its own name.
+const TYPESCRIPT_CHECKS: &[(&str, Check)] = &[
+    ("list-item-fetch", typescript::row_fetches::run),
+    ("undefined-client-env", typescript::client_env::run),
+    ("work-outlives-timeout", typescript::outlived_timeout::run),
+    ("request-without-route", typescript::missing_routes::run),
+    ("server-action-without-auth", typescript::server_actions::run),
+    ("stale-prop-copy", typescript::stale_copy::run),
+    ("no-imported-state-change", typescript::imported_state::run),
+    ("lossy-json-type", typescript::lossy_json::run),
+    ("lost-update", typescript::lost_updates::run),
+    ("unchanged-search-in-loop", typescript::unchanged_search::run),
+    ("failed-read-as-empty", typescript::failures::reads::run),
+    ("rescanned-stream-text", typescript::rescanned_stream::run),
+    ("overwritten-merge", typescript::overwritten::merges::run),
+    ("overwritten-optional-spread", typescript::overwritten::halves::run),
+    ("ignored-falsy-value", typescript::ignored_falsy::run),
+    ("skipped-month", typescript::skipped_month::run),
+    ("unrounded-cents", typescript::unrounded_cents::run),
+    ("payment-amount-from-request", typescript::payment_amounts::run),
+    ("stored-secret-in-response", typescript::stored_secrets::run),
+    ("row-change-without-effect", typescript::row_changes::run),
+    ("unverified-token-trusted", typescript::unverified_tokens::run),
+    ("skipped-request-validation", typescript::request_rules::run),
+];
+
+fn typescript_check(command: &str, rest: &[String]) {
+    let Some((_, check)) = TYPESCRIPT_CHECKS.iter().find(|(name, _)| *name == command) else {
+        unreachable!("{command} is listed in cli::help but not run")
+    };
+    check(rest);
+}
+
 fn main() {
     let (command, rest) = cli::command(std::env::args().skip(1).collect());
     engine::guard::start().unwrap_or_else(|problem| cli::fail(&problem));
@@ -87,28 +122,6 @@ fn run(command: &str, rest: &[String]) {
         "rust-structure" => rust::cli::structure(rest),
         "rust-reuse" => rust::cli::reuse(rest),
         "stated-values" => stated::run(rest),
-        "list-item-fetch" => typescript::row_fetches::run(rest),
-        "undefined-client-env" => typescript::client_env::run(rest),
-        "work-outlives-timeout" => typescript::outlived_timeout::run(rest),
-        "request-without-route" => typescript::missing_routes::run(rest),
-        "server-action-without-auth" => typescript::server_actions::run(rest),
-        "stale-prop-copy" => typescript::stale_copy::run(rest),
-        "no-imported-state-change" => typescript::imported_state::run(rest),
-        "lossy-json-type" => typescript::lossy_json::run(rest),
-        "lost-update" => typescript::lost_updates::run(rest),
-        "unchanged-search-in-loop" => typescript::unchanged_search::run(rest),
-        "failed-read-as-empty" => typescript::failures::reads::run(rest),
-        "rescanned-stream-text" => typescript::rescanned_stream::run(rest),
-        "overwritten-merge" => typescript::overwritten::merges::run(rest),
-        "overwritten-optional-spread" => typescript::overwritten::halves::run(rest),
-        "ignored-falsy-value" => typescript::ignored_falsy::run(rest),
-        "skipped-month" => typescript::skipped_month::run(rest),
-        "unrounded-cents" => typescript::unrounded_cents::run(rest),
-        "payment-amount-from-request" => typescript::payment_amounts::run(rest),
-        "stored-secret-in-response" => typescript::stored_secrets::run(rest),
-        "row-change-without-effect" => typescript::row_changes::run(rest),
-        "unverified-token-trusted" => typescript::unverified_tokens::run(rest),
-        "skipped-request-validation" => typescript::request_rules::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
         "test-rules" => custom::examples::test_rules(rest),
@@ -149,6 +162,6 @@ fn run(command: &str, rest: &[String]) {
         "near-duplicate-search" => near::near_duplicate_search(rest),
         "logic-decide" => solver::cli::run(rest),
         "bytecode-dump" => java::bytecode::dump::run(rest),
-        other => unreachable!("{other} is listed in cli::help but not run"),
+        other => typescript_check(other, rest),
     }
 }
