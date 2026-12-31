@@ -89,7 +89,6 @@ describe('the history configuration hash', () => {
       'limits/generator-texts.json',
       'lists/items.mjs',
       'lists/lists.mts',
-      'logic/typed/term-types.mts',
       'messages/docs-url.mts',
       'messages/error-chain.mts',
       'messages/exception-sentence.mts',
