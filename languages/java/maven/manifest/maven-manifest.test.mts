@@ -15,25 +15,19 @@ it.each([
       name: 'app',
       sets: [{ name: 'main' }, { name: 'jmh' }],
     });
-    const [app] = answeredModules(
+    const modules = answeredModules(
       { projectRoot: '/p', modules: [moduleOf(fields)], others: [], run },
       {},
     );
-    if (app === undefined) {
-      throw new Error('no module');
-    }
     const pinned = readPinnedTools();
 
-    const manifest = moduleManifest({ module: app.module, classpaths: app.classpaths, pinned });
-    const maven = moduleManifest({
-      module: { ...app.module, answered: undefined },
-      classpaths: app.classpaths,
-      pinned,
-    });
+    const sets = modules.flatMap((app) =>
+      [app.module, { ...app.module, answered: undefined }].map(
+        (module) =>
+          moduleManifest({ module, classpaths: app.classpaths, pinned })['unrunTestSourceSets'],
+      ),
+    );
 
-    expect([manifest['unrunTestSourceSets'], maven['unrunTestSourceSets']]).toEqual([
-      unrun,
-      undefined,
-    ]);
+    expect(sets).toEqual([unrun, undefined]);
   },
 );
