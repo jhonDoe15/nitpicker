@@ -163,6 +163,39 @@ fn unsafe_wildcard_follows_declarations_of_other_files() {
 }
 
 #[test]
+fn unsafe_wildcard_answers_source_classes_without_bounds() {
+    check("source-open", None, &["w/Shadowed.java"]);
+    let unknown = [
+        ("Box.java", "class Box<T extends Missing> {}\n"),
+        (
+            "Use.java",
+            "class Use<U> { Box<? super U> get() { return null; } void use() { java.util.List.of(get()); }}\n",
+        ),
+    ];
+    let (rows, handed) = run_files("source-unknown-bound", &unknown);
+    assert_eq!((rows, handed), (Vec::new(), vec!["Use.java".to_string()]));
+    let ambiguous = [
+        (
+            "AB.java",
+            "package p; class A { static class Bound {} } class B { static class Bound {} }\n",
+        ),
+        (
+            "Box.java",
+            "package p; import static p.A.*; import static p.B.*; class Box<T extends Bound> {}\n",
+        ),
+        (
+            "Use.java",
+            concat!(
+                "package p; class Use<U> { Box<? super U> get() { return null; } ",
+                "void use() { java.util.List.of(get()); }}\n",
+            ),
+        ),
+    ];
+    let (rows, handed) = run_files("source-ambiguous-bound", &ambiguous);
+    assert_eq!((rows, handed), (Vec::new(), vec!["Use.java".to_string()]));
+}
+
+#[test]
 fn unsafe_wildcard_reports_nothing_when_every_site_keeps_its_bound() {
     check("safe", None, &[]);
 }

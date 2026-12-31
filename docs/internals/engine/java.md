@@ -101,3 +101,15 @@ A finding is placed on the line that changes the number, in the lowest method th
 - **Judge** (`judge/`): the pair of bounds is handed up to every caller, with the caller's arguments put in place of the parameters, at most 600 states for a range. The finding is placed where the day is converted: in the caller when a helper only converts its parameter. One caller that adds a day silences the place. So does a method that refuses a range of one day (`measured.rs` works out which way a test takes when both days are the same), a method that walks the days up to but without the last one or names the day before it (`walked.rs`), a start that is computed from the end, and a last day that is read by a range of its own. A range whose two ends are the same day is empty, or one moment, whatever that day is and however the end is compared, so it is reported (`SameDay`) before the questions about picked days, today and `<`.
 
 A module that another module of the build uses may have callers that are not seen, so a day that comes from the parameter of one of its public methods is unclear there and the rule is silent.
+
+## UnsafeWildcard source bounds (`engine/src/java/types/`)
+
+`ClassInfo.unbounded_parameters` records one boolean per source type parameter, in declaration order. Only a
+parameter without an explicit bound is cleared. The erased bound is insufficient: `Y extends X` can erase to
+`Object` while Error Prone still reports it. Explicit bounds, including `Object`, remain conservative, so an
+unresolved bound or a type variable named `Object` cannot be mistaken for an unbounded parameter.
+
+Both the class-file signature gate and written-site gate use this source metadata. Safe source declarations do not
+add their fields, methods or classes to the names that propagate unsafe wildcards between files. A local class can
+shadow an unbounded source class; the written-site gate checks the numbered local classes already in `FileScope.names`
+and keeps those simple names conservative within that file. Missing metadata or a parameter position stays unsafe.

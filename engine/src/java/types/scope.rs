@@ -8,6 +8,7 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use std::cell::{Cell, RefCell};
 use tree_sitter::Node;
 
+mod generic_bounds;
 mod members;
 
 const INCOMPATIBLE: &str = "com.google.errorprone.annotations.IncompatibleModifiers";
@@ -1256,6 +1257,7 @@ impl<'a> Resolver<'a> {
             generic_supers: parent.into_iter().chain(above).collect(),
             package: self.scope.package.clone(),
             type_parameters: self.declared_parameters(declaration),
+            unbounded_parameters: generic_bounds::unbounded_parameters(declaration),
             is_interface: matches!(kind, "interface_declaration" | "annotation_type_declaration"),
             enum_constants: (kind == "enum_declaration").then(|| constant_count(declaration)),
             permitted: self.permitted(declaration, &own_name, &self.listed(declaration, "permits")),
