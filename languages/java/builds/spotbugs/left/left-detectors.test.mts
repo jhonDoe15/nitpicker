@@ -19,7 +19,7 @@ function reportRoot({ onEngine }: { readonly onEngine: boolean }): string {
 }
 
 const COUNT = String(detectorsLeft(ON_ENGINE, {}).length);
-const FIRST = `SpotBugs detectors that did not run: ${COUNT}. The engine does not have them in full yet, and SpotBugs itself no longer starts. `;
+const FIRST = `SpotBugs detectors missing from this run: ${COUNT}. The engine does not have them in full yet, and SpotBugs itself no longer starts. `;
 const LAST = 'Set NITPICKER_SPOTBUGS_JVM=1 to run them.';
 
 describe('leftDetectorNotes', () => {

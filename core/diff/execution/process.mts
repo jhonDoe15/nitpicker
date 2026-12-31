@@ -72,7 +72,10 @@ function analyzerEnvironment(
   const base = withoutHostCiOutputs(withCompileCache(environment));
   return {
     ...(task.invocation.command === process.execPath
-      ? withNodeHeap(base, { admittedMegabytes: task.memoryMegabytes ?? 0 })
+      ? withNodeHeap(base, {
+          admittedMegabytes: task.memoryMegabytes ?? 0,
+          semiSpaceMegabytes: task.invocation.semiSpaceMegabytes,
+        })
       : base),
     ...taskLimitEnvironment(task, FITTED_ANALYZER_STDOUT_BYTES),
     ...crashes.environment,
