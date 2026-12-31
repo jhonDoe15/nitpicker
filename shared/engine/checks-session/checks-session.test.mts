@@ -37,6 +37,12 @@ function asked(command: string): Asked {
   return { call: ['project-checks', '--steps', steps, '--out', out], out, answer };
 }
 
+function ownAnswer(): string {
+  const { call, answer } = asked('overwritten-merge');
+  runEngineSync(call, { binary });
+  return readFileSync(answer, 'utf8');
+}
+
 describe.skipIf(binary === '')('a project-checks call of a monorepo run', () => {
   it('is answered by the session as an engine of its own would', () => {
     const own = asked('overwritten-merge');
@@ -59,7 +65,7 @@ describe.skipIf(binary === '')('a project-checks call of a monorepo run', () => 
     const { call, answer } = asked('overwritten-merge');
     const environment = { [CHECKS_SESSION_VARIABLE]: ended };
     expect(sharedOrOwnRun(call, { binary, environment }).status).toBe(0);
-    expect(readFileSync(answer, 'utf8')).toContain('"findings"');
+    expect(readFileSync(answer, 'utf8')).toBe(ownAnswer());
   });
 
   it('runs in a process of its own when the session was started from another engine', () => {
@@ -67,7 +73,7 @@ describe.skipIf(binary === '')('a project-checks call of a monorepo run', () => 
     const { call, answer } = asked('overwritten-merge');
     const environment = { [CHECKS_SESSION_VARIABLE]: other };
     expect(sharedOrOwnRun(call, { binary, environment }).status).toBe(0);
-    expect(readFileSync(answer, 'utf8')).toContain('"findings"');
+    expect(readFileSync(answer, 'utf8')).toBe(ownAnswer());
   });
 
   it('runs in a process of its own without a session that serves', () => {
@@ -75,9 +81,7 @@ describe.skipIf(binary === '')('a project-checks call of a monorepo run', () => 
     const { call, answer } = asked('overwritten-merge');
     const environment = { [CHECKS_SESSION_VARIABLE]: missing };
     expect(sharedOrOwnRun(call, { binary, environment }).status).toBe(0);
-    const own = asked('overwritten-merge');
-    runEngineSync(own.call, { binary });
-    expect(readFileSync(answer, 'utf8')).toBe(readFileSync(own.answer, 'utf8'));
+    expect(readFileSync(answer, 'utf8')).toBe(ownAnswer());
   });
 });
 

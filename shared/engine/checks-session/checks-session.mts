@@ -28,7 +28,7 @@ function presentEntries(environment: NodeJS.ProcessEnv): Record<string, string> 
 function finish(folder: string, child: ChildProcess): void {
   const wasServing = ready(folder);
   writeFileSync(path.join(folder, FINISH_FILE), '');
-  if (!wasServing || !waitUntil(() => !serving(folder), FINISH_WAIT_MS)) {
+  if (!(wasServing && waitUntil(() => !serving(folder), FINISH_WAIT_MS))) {
     child.kill('SIGKILL');
   }
   rmSync(folder, { recursive: true, force: true });

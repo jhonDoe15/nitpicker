@@ -1,7 +1,6 @@
 import { startChecksSession } from '../../../../../shared/engine/checks-session/checks-session.mts';
 import { startTypedServer } from '../../../../../shared/engine/typed-server/typed-server.mts';
 import { PROJECT_CORES_ENVIRONMENT } from '../../../../../shared/processes/machine-capacity.mts';
-import type { RunContext } from '../project-rows.mts';
 import { startRunHosts } from './run-hosts.mts';
 
 type Broker = Awaited<
@@ -14,26 +13,24 @@ export type RunServices = {
 };
 
 type Needs = {
-  readonly context: RunContext;
+  readonly environment: NodeJS.ProcessEnv;
+  readonly fix: boolean;
   readonly broker: Broker;
   readonly workers: number;
   readonly checks: NonNullable<Parameters<typeof startRunHosts>[1]>['checks'];
 };
 
 export async function startRunServices({
-  context,
+  environment,
+  fix,
   broker,
   workers,
   checks,
 }: Needs): Promise<RunServices> {
-  const { environment, options } = context.cli;
   const typedServer = await startTypedServer(environment, { memory: broker.resident });
   const hosted = { memory: broker.idle, workers, ...(checks === undefined ? {} : { checks }) };
   const runHosts = await startRunHosts(environment, hosted);
-  const session = startChecksSession(
-    { ...environment, ...PROJECT_CORES_ENVIRONMENT },
-    { fix: options.fix },
-  );
+  const session = startChecksSession({ ...environment, ...PROJECT_CORES_ENVIRONMENT }, { fix });
   return {
     environment: {
       ...PROJECT_CORES_ENVIRONMENT,
@@ -45,8 +42,11 @@ export async function startRunServices({
       try {
         await runHosts.close();
       } finally {
-        session.close();
-        await typedServer.close();
+        try {
+          session.close();
+        } finally {
+          await typedServer.close();
+        }
       }
     },
   };

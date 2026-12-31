@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { TOOL_RUN_CEILING_MS } from '../../processes/deadlines.mts';
@@ -10,7 +11,6 @@ const REQUEST_SUFFIX = 'project-checks.json';
 const LIVENESS_MS = 500;
 const RUST_COMMAND = 'rust';
 const LINE_END = /\r\n|\r|\n/;
-const sent = { requests: 0 };
 
 type Call = Parameters<EngineStart>[1];
 type Files = { readonly steps: string; readonly out: string };
@@ -62,8 +62,7 @@ function outcomeOf(answer: string, deadline: number): Outcome {
 }
 
 function served(folder: string, files: Files, call: Call): Outcome {
-  sent.requests += 1;
-  const id = `${String(process.pid)}-${String(sent.requests)}-${String(Date.now())}`;
+  const id = randomUUID();
   const request = path.join(folder, `${id}.${REQUEST_SUFFIX}`);
   const answer = path.join(folder, `${id}.answer.json`);
   const crashes = call.environment['NITPICKER_ENGINE_CRASHES'];
