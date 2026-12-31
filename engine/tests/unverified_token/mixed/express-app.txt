@@ -1,0 +1,83 @@
+=== an Express application with one token module that is used in the right and in the wrong way
+--- src/server.ts
+import cookieParser from 'cookie-parser';
+import express from 'express';
+import { authenticate, onlyAdmins } from './middlewares';
+import accounts from './routes/accounts';
+import admin from './routes/admin';
+import notes from './routes/notes';
+const app = express();
+app.use(express.json(), cookieParser());
+app.use('/accounts', accounts);
+app.use('/notes', authenticate, notes);
+app.use('/admin', onlyAdmins, admin);
+app.listen(3000);
+--- src/tokens.ts
+import jwt, { type JwtPayload } from 'jsonwebtoken';
+const secret = process.env.JWT_SECRET!;
+type Claims = JwtPayload & { sub: string; role: string };
+export const sign = (sub: string, role: string) => jwt.sign({ sub, role }, secret, { expiresIn: '1h' });
+export const peek = (token: string) => jwt.decode(token) as Claims;
+export const check = (token: string) => jwt.verify(token, secret) as Claims;
+--- src/middlewares.ts
+import type { NextFunction, Request, Response } from 'express';
+import { check, peek } from './tokens';
+const bearer = (req: Request) => req.headers.authorization?.split(' ')[1] ?? '';
+export function authenticate(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.locals.user = check(bearer(req));
+    next();
+  } catch {
+    res.status(401).json({ message: 'Sign in first' });
+  }
+}
+export function onlyAdmins(req: Request, res: Response, next: NextFunction) {
+  const claims = «peek(bearer(req))»;
+  if (claims?.role !== 'admin') {
+    return res.status(403).json({ message: 'For administrators' });
+  }
+  return next();
+}
+--- src/routes/accounts.ts
+import { Router } from 'express';
+import { prisma } from '../db';
+import { matches } from '../passwords';
+import { peek, sign } from '../tokens';
+const router = Router();
+router.post('/login', async (req, res) => {
+  const user = await prisma.user.findUnique({ where: { email: req.body.email } });
+  if (!user || !(await matches(req.body.password, user.hash))) {
+    return res.sendStatus(401);
+  }
+  const token = sign(user.id, user.role);
+  return res.cookie('token', token, { expires: new Date(peek(token).exp! * 1000), httpOnly: true }).json({ token });
+});
+router.get('/session', (req, res) => {
+  const left = req.cookies.token ? peek(req.cookies.token).exp! * 1000 - Date.now() : 0;
+  res.json({ left: Math.max(0, left) });
+});
+router.delete('/', async (req, res) => {
+  const { sub } = «peek(req.cookies.token)»;
+  await prisma.user.delete({ where: { id: sub } });
+  res.clearCookie('token').sendStatus(204);
+});
+export default router;
+--- src/routes/notes.ts
+import { Router } from 'express';
+import { prisma } from '../db';
+import { peek } from '../tokens';
+const router = Router();
+router.get('/', async (req, res) => {
+  res.json(await prisma.note.findMany({ where: { ownerId: res.locals.user.sub } }));
+});
+router.post('/', async (req, res) => {
+  const { sub } = peek(req.headers.authorization!.split(' ')[1]);
+  res.status(201).json(await prisma.note.create({ data: { ownerId: sub, text: req.body.text } }));
+});
+export default router;
+--- src/routes/admin.ts
+import { Router } from 'express';
+import { prisma } from '../db';
+const router = Router();
+router.get('/users', async (req, res) => res.json(await prisma.user.findMany()));
+export default router;

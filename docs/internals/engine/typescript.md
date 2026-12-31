@@ -697,6 +697,28 @@ This is an interpreter over the syntax tree that other rules can use. It loads m
 runs a function with values of the rule's choosing, follows calls between files of the project up to a fixed depth and
 number of steps, and keeps for each value where in the request it came from and whether the server stored it. A rule
 implements `Rules` to see calls, comparisons, unreadable calls and the names that are read.
+Through default hooks a rule can also see branches and their arms, handlers of failures, writes, constructions and
+return values. An `if` that compares a parameter or a `const` text with a text written out runs only the arm that holds,
+and the function given to `new Promise` is run.
+
+## Tokens that are trusted without a check (`engine/src/typescript/unverified_tokens/`)
+
+`nitpicker-engine unverified-token-trusted --out <file> --project <folder> --files <list>` reads nothing further unless a
+listed file that is not a test may decode a token. It finds every way into the project (`entries/`) with what runs
+before the handler, and runs each through the value flow that payment amounts use (`run.rs`): the gates first, then the
+handler. A decoding call hands out claims that are marked with its number, and a verifying call, a lookup of the token
+or a hand-over to unreadable code marks the token as checked (`judge/`). Claims that reach a refusal, a choice, a
+record query, a new token or the user of the request are a finding unless the token was checked on that way. A function
+that only hands back what it decoded of its argument is reported where it is called.
+
+Ways in: Express, Fastify and Hono routes with what is registered before them, mounted routers, socket servers, NestJS
+handlers with global, class and method guards and interceptors, Next.js route handlers, pages, server actions and
+middleware, SvelteKit, workers, and functions given as `context`, `createContext`, `authorize` or `fetch`. A guard that
+lets open or unmarked handlers pass is left out for those. tRPC procedures are not entries: their context is.
+
+Not followed: pages that rely only on a middleware that picks the page, CQRS handlers, Remix and React Router loaders
+and actions, a `verify` that runs after the answer was sent, and whether a `verify` accepts `none` or ignores the
+expiry.
 
 ## Rules that ask about types (`engine/src/typescript/rules/typed/`)
 
@@ -870,3 +892,29 @@ attempts that are not against a person, and the rows of jobs, queues and imports
 
 Two limits are known. A lock that was already released before the read still counts as held, and a queue processor that
 runs one job at a time is still reported.
+
+## Changes to stored rows that have no effect (`engine/src/typescript/row_changes/`)
+
+`nitpicker-engine row-change-without-effect --out <file> --project <folder> --files <list>` reads the listed files that
+are not tests, all of them when one names `mongoose`, `sequelize` or `typegoose`, and none otherwise. A Mongoose
+document and a Sequelize instance keep their data inside, so `delete` of a stored field and a value under a name the
+model does not have change nothing that is sent or saved.
+
+It works in three steps:
+
+- `models/` builds every model first (schemas, NestJS and Typegoose classes, `define`, `init`,
+  `sequelize-typescript`), then applies what else the files do to them (`add`, `virtual`, plugins, hooks,
+  associations, `toJSON`).
+- `flow/` says what an expression stands for: a row, a list of rows, a plain object or unknown. It follows variables,
+  imports, returns and the arguments of every caller. A place that may hold a row or something else is unknown.
+- `judge/` reports a `delete`, `Reflect.deleteProperty`, assignment, `Object.assign` or `set`. A value under an unknown
+  name is reported only when nothing reads it and the whole row is then sent, turned into JSON, copied or saved.
+
+The library behaviours `delete-keeps-field` and `unknown-field-dropped` of `mongoose`, `sequelize` and
+`sequelize-core` (see library behaviours in `docs/internals.md`) say for which installed versions a finding holds.
+
+It stays silent when a query or the model leaves the field out, when the field is emptied as well, inside a `Mixed` or
+JSON field, for a model or schema with any plugin, for lean and raw rows, plain copies and other libraries, and whenever
+a query option, a helper or a caller cannot be read. Where it cannot tell what a model does, it also stays silent: a
+`toJSON` that does more than delete and empty fields, a hook or method it cannot find, a column getter, and, for names
+ending in `id`, an association it cannot follow.

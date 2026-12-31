@@ -1,0 +1,490 @@
+=== save returns the row and the caller reads it
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findById(req.params.id);
+  user.token = sign(user);
+  const saved = await user.save();
+  res.json({ token: saved.token });
+}
+=== return save and caller reads
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+async function issue(id) {
+  const user = await User.findById(id);
+  user.token = sign(id);
+  return user.save();
+}
+export async function login(req, res) {
+  const user = await issue(req.params.id);
+  res.json({ token: user.token });
+}
+=== method returns this.save and caller reads
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ name: String });
+schema.methods.issue = function () {
+  this.token = sign(this.name);
+  return this.save();
+};
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  const saved = await user.issue();
+  res.json({ token: saved.token });
+};
+=== then after save reads
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findById(req.params.id);
+  user.token = sign(user);
+  user.save().then((saved) => res.json({ token: saved.token }));
+}
+=== populate returns the same row
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findById(req.params.id);
+  user.token = sign(user);
+  await user.save();
+  const full = await user.populate('team');
+  res.json({ token: full.token });
+}
+=== pre save hook from another file reads the value
+--- src/models/hooks.js
+module.exports.hash = async function () {
+  if (this.passwordConfirm !== this.password) throw new Error('no');
+};
+--- src/models/user.js
+const mongoose = require('mongoose');
+const { hash } = require('./hooks');
+const schema = new mongoose.Schema({ password: String });
+schema.pre('save', hash);
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  user.password = req.body.password;
+  user.passwordConfirm = req.body.confirm;
+  await user.save();
+  res.sendStatus(204);
+};
+=== sequelize hook from another file reads the value
+--- src/connection.ts < connection
+--- src/hooks.ts
+export async function hashPassword(user) {
+  if (user.plainPassword) user.passwordHash = await hash(user.plainPassword);
+}
+--- src/models/user.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+import { hashPassword } from '../hooks';
+export const User = sequelize.define('User', { passwordHash: DataTypes.STRING });
+User.beforeSave(hashPassword);
+--- src/users.ts
+import { User } from './models/user';
+export async function reset(req, res) {
+  const user = await User.findByPk(req.params.id);
+  user.plainPassword = req.body.password;
+  await user.save();
+  res.sendStatus(204);
+}
+=== method from another file reads the value
+--- src/models/methods.js
+module.exports = {
+  welcome() { return mail(this.email, this.tempPassword); },
+};
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ email: String });
+schema.methods = require('./methods');
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  user.tempPassword = random();
+  await user.save();
+  await user.welcome();
+  res.sendStatus(204);
+};
+=== hook in model file reads with get()
+--- src/connection.ts < connection
+--- src/models/user.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const User = sequelize.define('User', { passwordHash: DataTypes.STRING });
+User.beforeSave(async (user) => {
+  const plain = user.get('plainPassword');
+  if (plain) user.passwordHash = await hash(plain);
+});
+--- src/users.ts
+import { User } from './models/user';
+export async function reset(req, res) {
+  const user = await User.findByPk(req.params.id);
+  user.plainPassword = req.body.password;
+  await user.save();
+  res.sendStatus(204);
+}
+=== hook in model file reads with element access
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ password: String });
+schema.pre('save', function () { if (this['passwordConfirm'] !== this.password) throw new Error(); });
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  user.passwordConfirm = req.body.confirm;
+  await user.save();
+  res.sendStatus(204);
+};
+=== global strict false and set
+--- src/app.js
+const mongoose = require('mongoose');
+mongoose.set('strict', false);
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findById(req.params.id);
+  user.set('token', sign(user));
+  res.json(user);
+}
+=== virtuals option of the schema
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ first: String, last: String }, {
+  virtuals: { fullName: { set(v) { [this.first, this.last] = v.split(' '); } } },
+});
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  user.fullName = req.body.fullName;
+  await user.save();
+  res.json(user);
+};
+=== schema path adds a field
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ name: String });
+schema.path('role', String);
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  user.role = 'admin';
+  await user.save();
+  res.json(user);
+};
+=== virtuals in a loop
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ prefs: {} });
+['theme', 'locale'].forEach((name) => schema.virtual(name).set(function (v) { this.prefs = { ...this.prefs, [name]: v }; }));
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  user.theme = req.body.theme;
+  await user.save();
+  res.sendStatus(204);
+};
+=== schema alias method
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ em: String });
+schema.alias('em', 'email');
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  user.email = req.body.email;
+  await user.save();
+  res.json(user);
+};
+=== versionKey false
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ name: String }, { versionKey: false });
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  delete user.__v;
+  res.json(user);
+};
+=== updatedAt false
+--- src/connection.ts < connection
+--- src/models/log.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const Log = sequelize.define('Log', { text: DataTypes.STRING }, { updatedAt: false });
+--- src/logs.ts
+import { Log } from './models/log';
+export async function show(req, res) {
+  const log = await Log.findByPk(req.params.id);
+  delete log.updatedAt;
+  res.json(log);
+}
+=== global define timestamps false
+--- src/connection.ts
+import { Sequelize } from 'sequelize';
+export const sequelize = new Sequelize(process.env.DATABASE_URL, { define: { timestamps: false } });
+--- src/models/log.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const Log = sequelize.define('Log', { text: DataTypes.STRING });
+--- src/logs.ts
+import { Log } from './models/log';
+export async function show(req, res) {
+  const log = await Log.findByPk(req.params.id);
+  delete log.createdAt;
+  res.json(log);
+}
+=== own primary key so no id
+--- src/connection.ts < connection
+--- src/models/token.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const Token = sequelize.define('Token', { code: { type: DataTypes.STRING, primaryKey: true }, v: DataTypes.STRING });
+--- src/tokens.ts
+import { Token } from './models/token';
+export async function show(req, res) {
+  const token = await Token.findByPk(req.params.id);
+  delete token.id;
+  res.json(token);
+}
+=== toJSON with rest
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ name: String, password: String });
+schema.methods.toJSON = function () {
+  const { password, ...rest } = this.toObject();
+  return rest;
+};
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(user);
+};
+=== toJSON allow list
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ name: String, password: String });
+schema.methods.toJSON = function () {
+  return { id: this._id, name: this.name };
+};
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(user);
+};
+=== transform deletes with a computed key
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ name: String, password: String }, {
+  toJSON: { transform: (doc, ret) => { delete ret['password']; return ret; } },
+});
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(user);
+};
+=== transform loops over hidden names
+--- src/models/user.js
+const mongoose = require('mongoose');
+const schema = new mongoose.Schema({ name: String, password: String });
+schema.set('toJSON', { transform(doc, ret) { ['password', '__v'].forEach((key) => delete ret[key]); return ret; } });
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(user);
+};
+=== transform returns omit
+--- src/models/user.js
+const mongoose = require('mongoose');
+const _ = require('lodash');
+const schema = new mongoose.Schema({ name: String, password: String });
+schema.set('toJSON', { transform: (doc, ret) => _.omit(ret, ['password']) });
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(user);
+};
+=== sequelize getter hides the column
+--- src/connection.ts < connection
+--- src/models/user.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const User = sequelize.define('User', {
+  password: { type: DataTypes.STRING, get() { return undefined; } },
+});
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findByPk(req.params.id);
+  delete user.password;
+  res.json(user);
+}
+=== sequelize toJSON omit
+--- src/connection.ts < connection
+--- src/models/user.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+import omit from 'lodash/omit';
+export const User = sequelize.define('User', { password: DataTypes.STRING });
+User.prototype.toJSON = function () { return omit(this.get(), ['password']); };
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findByPk(req.params.id);
+  delete user.password;
+  res.json(user);
+}
+=== fk from static associate with hasMany
+--- src/models/index.js
+const { Sequelize, DataTypes } = require('sequelize');
+const sequelize = new Sequelize(process.env.DB);
+const db = {};
+db.User = require('./user')(sequelize, DataTypes);
+db.Post = require('./post')(sequelize, DataTypes);
+Object.keys(db).forEach((name) => { if (db[name].associate) db[name].associate(db); });
+module.exports = db;
+--- src/models/user.js
+const { Model } = require('sequelize');
+module.exports = (sequelize, DataTypes) => {
+  class User extends Model {
+    static associate(models) { this.hasMany(models.Post); }
+  }
+  User.init({ name: DataTypes.STRING }, { sequelize, modelName: 'User' });
+  return User;
+};
+--- src/models/post.js
+const { Model } = require('sequelize');
+module.exports = (sequelize, DataTypes) => {
+  class Post extends Model {}
+  Post.init({ title: DataTypes.STRING }, { sequelize, modelName: 'Post' });
+  return Post;
+};
+--- src/posts.js
+const { Post } = require('./models');
+module.exports = async (req, res) => {
+  const post = await Post.findByPk(req.params.id);
+  post.UserId = req.user.id;
+  await post.save();
+  res.json(post);
+};
+=== fk from a define associate function
+--- src/connection.ts < connection
+--- src/models/user.js
+const { DataTypes } = require('sequelize');
+const { sequelize } = require('../connection');
+const User = sequelize.define('User', { name: DataTypes.STRING });
+User.associate = (models) => { User.hasMany(models.Post, { foreignKey: 'ownerId' }); };
+module.exports = User;
+--- src/models/post.js
+const { DataTypes } = require('sequelize');
+const { sequelize } = require('../connection');
+module.exports = sequelize.define('Post', { title: DataTypes.STRING });
+--- src/posts.js
+const Post = require('./models/post');
+module.exports = async (req, res) => {
+  const post = await Post.findByPk(req.params.id);
+  post.ownerId = req.user.id;
+  await post.save();
+  res.json(post);
+};
+=== associations made in a loop
+--- src/connection.ts < connection
+--- src/models/index.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const User = sequelize.define('User', { name: DataTypes.STRING });
+export const Post = sequelize.define('Post', { title: DataTypes.STRING });
+export const Note = sequelize.define('Note', { title: DataTypes.STRING });
+for (const model of [Post, Note]) model.belongsTo(User);
+--- src/posts.ts
+import { Post } from './models';
+export async function take(req, res) {
+  const post = await Post.findByPk(req.params.id);
+  post.UserId = req.user.id;
+  await post.save();
+  res.json(post);
+}
+=== through model keys
+--- src/connection.ts < connection
+--- src/models/index.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const Student = sequelize.define('Student', { name: DataTypes.STRING });
+export const Course = sequelize.define('Course', { title: DataTypes.STRING });
+export const Enrollment = sequelize.define('Enrollment', { grade: DataTypes.STRING });
+Student.belongsToMany(Course, { through: Enrollment });
+Course.belongsToMany(Student, { through: Enrollment });
+--- src/enroll.ts
+import { Enrollment } from './models';
+export async function move(req, res) {
+  const enrollment = await Enrollment.findByPk(req.params.id);
+  enrollment.CourseId = req.body.course;
+  await enrollment.save();
+  res.json(enrollment);
+}
+=== query handed to a helper that makes it lean
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+const plainly = (q) => q.lean();
+export async function show(id) {
+  const query = User.findById(id);
+  plainly(query);
+  const user = await query;
+  delete user.password;
+  return user;
+}
+=== lean find hook from another file
+--- src/models/lean.js
+module.exports = function () { this.lean(); };
+--- src/models/user.js
+const mongoose = require('mongoose');
+const lean = require('./lean');
+const schema = new mongoose.Schema({ password: String });
+schema.pre(/^find/, lean);
+module.exports = mongoose.model('User', schema);
+--- src/users.js
+const User = require('./models/user');
+module.exports = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  delete user.password;
+  res.json(user);
+};

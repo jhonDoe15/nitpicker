@@ -31,6 +31,16 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Both requests start from the same number, so one of the two changes is lost: money, stock, a quota or a count of failed sign-ins. Tests send one request at a time and never show it.',
     'Let the database do the sum (`{ increment: n }`, `$inc`, `balance = balance - ?`), or lock the row in a transaction before reading it, or compare a version or the old number in the write.',
   ],
+  'row-change-without-effect': [
+    'A change to a Mongoose document or a Sequelize instance that the library drops: `delete user.password`, or `user.token = token` where the schema has no `token`.',
+    'The row is a wrapper that keeps the data inside, so the password is still sent and the token is neither sent nor saved, and nothing fails.',
+    'Change a plain copy, such as `user.toObject()` or `user.toJSON()`, or add the field to the schema.',
+  ],
+  'unverified-token-trusted': [
+    'A token the caller sends that is only decoded, never verified, and then says who the caller is or what they may do.',
+    'Decoding reads a token without looking at its signature, so anyone can write one with any user id or role. Everything works in tests, because real tokens decode too.',
+    'Verify the token with the key of whoever signed it, such as `verify` of `jsonwebtoken` or `jwtVerify` of `jose`, and use only what the check returns.',
+  ],
   'stale-prop-copy': [
     'A component that keeps the first value of a prop (in `useState`, a form library or `defaultValue`), rendered without a `key` where its parent can hand it another record while it stays on screen, such as an edit form beside a list of records.',
     'React and the form libraries read a starting value once, so the form goes on showing the first record, and saving it can write the first record over the second.',

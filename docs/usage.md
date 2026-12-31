@@ -2333,6 +2333,12 @@ remove it. The same rules run on every preset whose column in the
 - `request-without-route` (TypeScript and JavaScript): a request from a Next.js app to an address of its own that
   no route serves, or with a method that the route refuses. Forms, helper objects and `Request` objects are not
   followed.
+- `row-change-without-effect` (TypeScript and JavaScript): a change to a Mongoose document or a Sequelize instance
+  that the library drops, such as `delete user.password` before the user is sent, or `user.token = token` where the
+  model has no `token`. Plain copies, lean and raw rows, and code that does not show what it holds are left alone.
+- `unverified-token-trusted` (TypeScript and JavaScript): a token from the caller that is decoded, never verified,
+  and then decides who is let in, picks records, goes into a new token or session, or becomes the signed-in user, so
+  anyone can write one. Guards and middleware that verify before the handler are followed.
 - `stale-prop-copy` (TypeScript and JavaScript): a React component that keeps the first value of a prop, in its own
   state, a form library or an input's `defaultValue`, where the parent can pick another record while the component
   stays on screen without a `key` that changes, so an edit form goes on showing, and saving, the first record.

@@ -23,6 +23,10 @@ pub struct Call<'c, 'a> {
     pub receiver: Option<&'c Value<'a>>,
     pub arguments: &'c [Value<'a>],
     pub written: &'c [Option<Place>],
+    /// The text of the module that calls.
+    pub text: &'a str,
+    /// What the called name stands for, unless it is called on a receiver.
+    pub function: &'c Value<'a>,
 }
 
 pub trait Rules<'a> {
@@ -31,6 +35,27 @@ pub trait Rules<'a> {
     fn compare(&mut self, equality: bool, left: &Value<'a>, right: &Value<'a>);
     fn read(&mut self, key: &str, from_caller: bool);
     fn limit(&mut self);
+    /// What a comparison, a membership test or a negation says.
+    fn decided(&mut self, _inputs: &[&Value<'a>]) -> Value<'a> {
+        Value::plain()
+    }
+    /// A branch starts on `test`: `text` is the test, `arms` the statements it chooses from, unless it is a `?:`.
+    fn condition(&mut self, _test: &Value<'a>, _text: &'a str, _arms: Option<&'a str>) {}
+    /// The ends of the arms of a branch: `open`, then `close` for each arm, then `merge`.
+    fn open(&mut self) {}
+    fn arm(&mut self, _text: &'a str) {}
+    fn close(&mut self, _exits: bool) {}
+    fn merge(&mut self) {}
+    fn caught(&mut self, _handler: &'a str) {}
+    /// Whether `value`, written to `key` of `base` (written as `object`), is taken and forgotten.
+    fn stored(&mut self, _base: &Value<'a>, _object: &'a str, _key: &str, _value: &Value<'a>) -> bool {
+        false
+    }
+    fn constructed(&mut self, _function: &Value<'a>, _arguments: &[Value<'a>]) {}
+    /// What a call into the project answered.
+    fn returned(&mut self, _call: &Call<'_, 'a>, found: Value<'a>) -> Value<'a> {
+        found
+    }
 }
 
 const MAX_DEPTH: usize = 24;

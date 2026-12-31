@@ -1,0 +1,205 @@
+=== a user loaded by the decoded id is not a check, because the id is what the caller wrote
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.delete('/posts/:id', async (req, res) => {
+  const { id } = «jwt.decode(req.headers.authorization.split(' ')[1])» as { id: string };
+  const user = await prisma.user.findUnique({ where: { id } });
+  if (!user || user.role !== 'admin') {
+    return res.sendStatus(403);
+  }
+  await prisma.post.delete({ where: { id: req.params.id } });
+  res.sendStatus(204);
+});
+=== the decoded role only widens what is shown, and that shows drafts to everyone
+--- src/articles.controller.ts
+import { Controller, Get, Param, Req } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { prisma } from './db';
+@Controller('articles')
+export class ArticlesController {
+  constructor(private readonly tokens: JwtService) {}
+  @Get(':id')
+  async byId(@Req() request, @Param('id') id: string) {
+    const token = request.headers.authorization?.split(' ').pop();
+    let isAdmin = false;
+    try {
+      isAdmin = («this.tokens.decode(token)» as { role: string }).role === 'admin';
+    } catch {
+      isAdmin = false;
+    }
+    return prisma.article.findFirst({ where: isAdmin ? { id } : { id, status: 'published' } });
+  }
+}
+=== the decoded id is compared with the id in the request
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.put('/users/:id', async (req, res) => {
+  const caller = «jwt.decode(req.cookies.token)» as { id: string };
+  if (caller.id !== req.params.id) {
+    return res.status(403).json({ message: 'Not your account' });
+  }
+  res.json(await prisma.user.update({ where: { id: req.params.id }, data: { name: req.body.name } }));
+});
+=== a guard that only asks whether the token can be read and has not expired lets everyone in
+--- src/auth/token.guard.ts
+import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+@Injectable()
+export class TokenGuard implements CanActivate {
+  constructor(private readonly jwtService: JwtService) {}
+  canActivate(context: ExecutionContext): boolean {
+    const token = context.switchToHttp().getRequest().headers.authorization?.split(' ')[1];
+    const payload = «this.jwtService.decode(token)»;
+    if (!payload || payload.exp * 1000 < Date.now()) {
+      throw new UnauthorizedException('Expired');
+    }
+    return true;
+  }
+}
+--- src/reports.controller.ts
+import { Controller, Get, UseGuards } from '@nestjs/common';
+import { TokenGuard } from './auth/token.guard';
+import { prisma } from './db';
+@UseGuards(TokenGuard)
+@Controller('reports')
+export class ReportsController {
+  @Get()
+  list() {
+    return prisma.report.findMany();
+  }
+}
+=== the decoded id is signed into a new token, which is then a real one
+--- src/routes/refresh.ts
+import { Router } from 'express';
+import jwt from 'jsonwebtoken';
+const router = Router();
+router.post('/refresh', (req, res) => {
+  const { sub } = «jwt.decode(req.body.refreshToken)» as { sub: string };
+  res.json({ accessToken: jwt.sign({ sub }, process.env.JWT_SECRET!, { expiresIn: '15m' }) });
+});
+export default router;
+--- src/server.ts
+import express from 'express';
+import router from './routes/refresh';
+const app = express();
+app.use(express.json());
+app.use('/auth', router);
+app.listen(3000);
+=== the decoded user is put into the session
+--- src/routes/login.ts
+import { Router } from 'express';
+import { jwtDecode } from 'jwt-decode';
+const router = Router();
+router.post('/login', (req, res) => {
+  const profile = «jwtDecode<{ email: string }>(req.body.token)»;
+  req.session.user = { email: profile.email };
+  res.redirect('/');
+});
+export default router;
+--- src/server.ts
+import express from 'express';
+import router from './routes/login';
+const app = express();
+app.use(express.json());
+app.use('/auth', router);
+app.listen(3000);
+=== a password reset link names the account in a token that nobody checks
+--- app/api/reset/route.ts
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { prisma } from '@/lib/db';
+export async function POST(request: Request) {
+  const { token, password } = await request.json();
+  const payload = «jwt.decode(token)» as { email: string; exp: number };
+  if (payload.exp * 1000 < Date.now()) return Response.json({ error: 'The link has expired' }, { status: 400 });
+  const hash = await bcrypt.hash(password, 10);
+  await prisma.user.update({ where: { email: payload.email }, data: { password: hash } });
+  return Response.json({ ok: true });
+}
+=== signing out by a decoded id signs out anyone
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.post('/logout', async (req, res) => {
+  const { sub } = «jwt.decode(req.cookies.refresh)» as { sub: string };
+  await prisma.session.deleteMany({ where: { userId: sub } });
+  res.clearCookie('refresh').sendStatus(204);
+});
+=== the tenant of the decoded token picks the rows
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { pool } from './db';
+const app = express();
+app.get('/invoices', async (req, res) => {
+  const claims = «jwt.decode(req.headers.authorization.slice(7))» as { org_id: string };
+  const { rows } = await pool.query('select * from invoices where org_id = $1', [claims.org_id]);
+  res.json(rows);
+});
+=== the scopes of the decoded token decide
+--- src/server.ts
+import express from 'express';
+import { decodeJwt } from 'jose';
+import { prisma } from './db';
+const app = express();
+const needs = (scope: string) => (req, res, next) => {
+  const claims = «decodeJwt(req.headers.authorization.slice(7))»;
+  const scopes = String(claims.scope ?? '').split(' ');
+  return scopes.includes(scope) ? next() : res.status(403).end();
+};
+app.get('/payroll', needs('payroll:read'), async (req, res) => {
+  res.json(await prisma.salary.findMany());
+});
+=== a request header that the middleware fills from the decoded token is what the route trusts
+--- middleware.ts
+import { NextResponse, type NextRequest } from 'next/server';
+import { jwtDecode } from 'jwt-decode';
+export function middleware(request: NextRequest) {
+  const token = request.cookies.get('access_token')?.value;
+  if (!token) return NextResponse.redirect(new URL('/login', request.url));
+  const headers = new Headers(request.headers);
+  headers.set('x-user-id', «jwtDecode<{ sub: string }>(token)».sub);
+  return NextResponse.next({ request: { headers } });
+}
+--- app/api/notes/route.ts
+import { prisma } from '@/lib/db';
+export async function GET(request: Request) {
+  return Response.json(await prisma.note.findMany({ where: { ownerId: request.headers.get('x-user-id')! } }));
+}
+=== a middleware answers for the API routes by the role in the decoded cookie, and the route asks nothing
+--- middleware.ts
+import { NextResponse, type NextRequest } from 'next/server';
+import jwt from 'jsonwebtoken';
+export function middleware(request: NextRequest) {
+  const user = «jwt.decode(request.cookies.get('token')?.value ?? '')» as { role: string } | null;
+  if (user?.role !== 'admin') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+  return NextResponse.next();
+}
+export const config = { matcher: '/api/admin/:path*' };
+--- app/api/admin/users/route.ts
+import { prisma } from '@/lib/db';
+export async function GET() {
+  return Response.json(await prisma.user.findMany());
+}
+=== a page loads the data of everyone after asking the decoded cookie for the role
+--- app/admin/page.tsx
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { jwtDecode } from 'jwt-decode';
+import { prisma } from '@/lib/db';
+export default async function AdminPage() {
+  const token = (await cookies()).get('token')?.value;
+  if (!token || «jwtDecode<{ role: string }>(token)».role !== 'admin') redirect('/login');
+  const users = await prisma.user.findMany();
+  return <ul>{users.map((user) => <li key={user.id}>{user.email}</li>)}</ul>;
+}

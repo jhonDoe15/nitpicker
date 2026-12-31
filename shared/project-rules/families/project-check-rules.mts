@@ -20,6 +20,8 @@ export const PROJECT_CHECK_RULE_IDS = {
   paymentAmountFromRequest: 'payment-amount-from-request',
   skippedMonth: 'skipped-month',
   lostStoredUpdate: 'lost-update',
+  rowChangeWithoutEffect: 'row-change-without-effect',
+  unverifiedTokenTrusted: 'unverified-token-trusted',
 };
 
 const SCRIPTS = {
@@ -157,6 +159,24 @@ function lostUpdateRule(id: string): RuleEntry {
   };
 }
 
+function rowChangeRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a `delete` of a field that a Mongoose or Sequelize model stores, or a value given to a row under a name its model does not have and only sent or saved afterwards; plain copies and lean or raw rows, fields a query or the model leaves out, values that any code may read, models a plugin or unreadable code can extend, other libraries, library versions that were not tried, and test files are left alone',
+  };
+}
+
+function unverifiedTokenRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a token that the caller sends is only decoded, by a library or by hand, and what it says decides who is let in, picks records, goes into a new token or session, or becomes the user of the request; tokens verified in the same code or before the handler, tokens found in storage, expired tokens whose check failed only for that, reads of the expiry or an id, browser code, pages that pass the token on to an API, gateway headers, service messages, and code the rule cannot read are left alone',
+  };
+}
+
 export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
   return [
     {
@@ -201,6 +221,8 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
     },
     ...changedValueRules(ids),
     paymentAmountRule(ids.paymentAmountFromRequest),
+    unverifiedTokenRule(ids.unverifiedTokenTrusted),
     lostUpdateRule(ids.lostStoredUpdate),
+    rowChangeRule(ids.rowChangeWithoutEffect),
   ];
 }

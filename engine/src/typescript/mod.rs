@@ -21,6 +21,7 @@ pub mod payment_amounts;
 pub mod request_rules;
 pub mod rescanned_stream;
 pub mod resolve;
+pub mod row_changes;
 pub mod row_fetches;
 pub mod rules;
 pub mod server_actions;
@@ -37,6 +38,7 @@ pub mod types;
 pub mod unchanged_search;
 pub mod unicode;
 pub mod unrounded_cents;
+pub mod unverified_tokens;
 pub mod value_flow;
 
 use oxc_allocator::Allocator;

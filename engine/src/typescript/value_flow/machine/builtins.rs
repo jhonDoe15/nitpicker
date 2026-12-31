@@ -181,7 +181,8 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                     argument,
                 );
             }
-            return Value::plain();
+            let inputs: Vec<&Value<'a>> = arguments.iter().chain([receiver]).collect();
+            return self.rules.decided(&inputs);
         }
         if matches!(
             receiver.shape,
