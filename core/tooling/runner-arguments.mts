@@ -1,4 +1,3 @@
-import { realpathSync } from 'node:fs';
 import { fieldOf, isText, parseJson, textOf } from '../../shared/values/readers.mts';
 import {
   parseJsonArray,
@@ -6,6 +5,7 @@ import {
   parseJsonTexts,
   type JsonObject,
 } from './runner-options/json-options.mts';
+import { comparedRoots } from './runner-options/compared-roots.mts';
 
 type RunnerException = {
   readonly rule: string;
@@ -222,14 +222,6 @@ export function parseRunnerArguments(
   };
 }
 
-function comparedRoots(values: ReadonlyMap<string, string>) {
-  return {
-    policyRoot: realpathOptional(values.get('--policy-root')),
-    baselineRoot: realpathOptional(values.get('--baseline-root')),
-    liveRoot: realpathOptional(values.get('--live-root')),
-  };
-}
-
 function parseCrapLimit(values: ReadonlyMap<string, string>): number | undefined {
   const crapLimit = values.has(CRAP_LIMIT_OPTION)
     ? Number(values.get(CRAP_LIMIT_OPTION))
@@ -300,7 +292,3 @@ const RUNNER_OPTIONS = [
   MUTATION_SCOPE_OPTION,
   '--mode',
 ];
-
-function realpathOptional(directory: string | undefined): string | undefined {
-  return directory === undefined ? undefined : realpathSync(directory);
-}

@@ -26,7 +26,7 @@ export const SETS = [
   },
 ] as const;
 
-export type Copy = { readonly from: string; readonly to: string };
+type Copy = { readonly from: string; readonly to: string };
 export type Compiled = {
   readonly copies: Copy[];
   readonly folders: string[];
@@ -72,7 +72,11 @@ function oldestOutput(
   const listedAt = statSync(records.created).mtimeMs;
   let oldest = statSync(records.inputs).mtimeMs;
   for (const name of classes) {
-    const written = statSync(path.join(output, name)).mtimeMs;
+    const file = path.resolve(output, name);
+    if (!isStrictlyInside(output, file)) {
+      throw new Error(`${records.created} lists a class outside the output folder: ${name}`);
+    }
+    const written = statSync(file).mtimeMs;
     demand(written <= listedAt);
     oldest = Math.min(oldest, written);
   }

@@ -1,9 +1,9 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { realpathSync } from 'node:fs';
 import { rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { temporaryRootMaker } from '../../../../../core/test-support/temporary-roots.mts';
 import { mavenModule } from '../../test-support/maven-module.mts';
 import { placeBuiltOutputs } from './built-outputs.mts';
 
@@ -13,13 +13,7 @@ const STATUS = 'target/maven-status/maven-compiler-plugin';
 const SOURCE_TIME = 1000;
 const BUILD_TIME = 4_000_000_000;
 
-const roots: string[] = [];
-
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+const temporary = temporaryRootMaker('nitpicker-built-');
 
 function put(file: string, text: string, time = SOURCE_TIME): void {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -58,8 +52,7 @@ function mainCompile(live: string): CompileRecord {
 }
 
 function project() {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-built-')));
-  roots.push(root);
+  const root = realpathSync(temporary());
   const checkout = path.join(root, 'checkout');
   const live = path.join(root, 'live');
   for (const side of [checkout, live]) {
@@ -103,7 +96,7 @@ function project() {
 
 type Project = ReturnType<typeof project>;
 
-const PLACED = { discard: expect.any(Function) as unknown };
+const PLACED: Readonly<Record<string, unknown>> = { discard: expect.any(Function) };
 
 const STALE: readonly (readonly [string, (made: Project) => void])[] = [
   [
