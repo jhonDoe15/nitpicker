@@ -69,8 +69,12 @@ export function onlyFiles(files: readonly string[]): RulesetScope {
   return { exclude: [EVERY_FILE], include: files.map((file) => String.raw`\Q${file}\E`) };
 }
 
-export function isCrashed(row: Row): boolean {
-  return row.rule.startsWith(CRASHED_RULE);
+export function isCrashed({ rule }: Pick<Row, 'rule'>): boolean {
+  return rule.startsWith(CRASHED_RULE);
+}
+
+export function ruleNameOf(row: Pick<Row, 'rule'>): string {
+  return isCrashed(row) ? row.rule.slice(CRASHED_RULE.length) : row.rule;
 }
 
 export function sarifOf(rows: readonly Row[], levels: ReadonlyMap<string, string>): string {
@@ -96,8 +100,8 @@ export function sarifOf(rows: readonly Row[], levels: ReadonlyMap<string, string
 export function crashLog(rows: readonly Row[]): string {
   return rows
     .map(
-      ({ rule, file }) =>
-        `Exception applying rule ${rule.slice(CRASHED_RULE.length)} on file ${file}, continuing with next rule\n`,
+      (row) =>
+        `Exception applying rule ${ruleNameOf(row)} on file ${row.file}, continuing with next rule\n`,
     )
     .join('');
 }

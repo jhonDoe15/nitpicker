@@ -1,7 +1,7 @@
 const REPOSITORY = 'repositories { mavenCentral() }\n';
 
-function copied(name: string): string {
-  return `package demo;
+function copied(name: string, folder = 'demo'): string {
+  return `package ${folder};
 
 import java.util.ArrayList;
 import java.util.List;
@@ -68,4 +68,23 @@ export const UNUSUAL_BUILD = {
   'app/src/main/java/demo/skip/Skipped.java':
     'package demo.skip;\n\nclass Skipped {\n  Missing missing;\n}\n',
   'app/src/jmh/java/demo/Third.java': copied('Third'),
+};
+
+/** A root whose source folder holds the other projects, one of them with generated code, and a shared source folder. */
+export const NESTED_BUILD = {
+  'settings.gradle': "include 'made', 'user', 'other'\n",
+  'build.gradle':
+    `plugins { id 'java' }\n${REPOSITORY}` +
+    "sourceSets.main.java { srcDirs = ['.']; include 'demo/**' }\n",
+  'demo/First.java': copied('First'),
+  'made/build.gradle': `plugins { id 'java' }\n${REPOSITORY}sourceSets.main.java.srcDir 'build/generated/own'\n`,
+  'made/src/main/java/made/Second.java': copied('Second', 'made'),
+  'made/build/generated/own/made/gen/Third.java': copied('Third', 'made.gen'),
+  'user/build.gradle':
+    `plugins { id 'java' }\n${REPOSITORY}sourceSets.main.java.srcDir '../common/java'\n` +
+    "dependencies { implementation 'org.slf4j:slf4j-api:2.0.16' }\n",
+  'user/src/main/java/user/Fourth.java': copied('Fourth', 'user'),
+  'common/java/common/Fifth.java': copied('Fifth', 'common'),
+  'other/build.gradle': `plugins { id 'java' }\n${REPOSITORY}sourceSets.main.java.srcDir '../common/java'\n`,
+  'other/src/main/java/other/Sixth.java': copied('Sixth', 'other'),
 };

@@ -19,7 +19,7 @@ import {
   textsOf,
   optionalText,
 } from '../../../../shared/values/readers.mts';
-import { coveredByCpd } from '../../guards/cpd-duplicates.mts';
+import { coveredByCpd, cpdParser } from '../../guards/cpd-duplicates.mts';
 import { joinedPart } from './after-build/joined-part.mts';
 import type { ReportPolicy } from '../reporting/typed/module-context.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
@@ -88,6 +88,7 @@ export function readModuleReport(
     options['completeBuild'] === true
       ? lazyStartupFacts({ projectRoot, sourceRoots: [...new Set(sourceRoots)] })
       : undefined;
+  const parseCpd = cpdParser();
   const moduleFindings = moduleDirs.flatMap((moduleDir) => {
     const prefix = prefixOf(projectRoot, moduleDir);
     return readModule(moduleDir, {
@@ -97,6 +98,7 @@ export function readModuleReport(
       modulePath: prefix,
       reactorRoot: projectRoot,
       startupFacts,
+      cpdParser: parseCpd,
     }).findings.map((finding) => prefixedFinding(finding, prefix));
   });
   const wide = projectWideReport(projectRoot, {
@@ -111,7 +113,7 @@ export function readModuleReport(
   const duplicates = readProjectDuplicateFindings(path.join(projectRoot, options.reportDirectory), {
     preset: options.preset ?? 'java',
     projectRoot,
-    skip: coveredByCpd(reportRootsOf(moduleDirs, options), projectRoot),
+    skip: coveredByCpd(reportRootsOf(moduleDirs, options), projectRoot, parseCpd),
   });
   return {
     findings: [
