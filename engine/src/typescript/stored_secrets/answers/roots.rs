@@ -166,7 +166,7 @@ impl Machine<'_> {
             }
         }
         self.strategies();
-        if self.facts.assigns_user {
+        if self.facts.assigns_user && self.facts.deserialized {
             self.facts.user = None;
         }
         let mut roots = Vec::new();

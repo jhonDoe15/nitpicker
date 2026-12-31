@@ -55,6 +55,7 @@ impl Machine<'_> {
             }
             Kind::Member(object, name) if name == "deserializeUser" && root(object) == "passport" => {
                 if let Value::Function(closure) = self.eval(frame, nodes.first()?) {
+                    self.facts.deserialized = true;
                     self.invoke(&closure, &[Value::Unknown, Value::Done], false);
                 }
                 Some(Value::Unknown)

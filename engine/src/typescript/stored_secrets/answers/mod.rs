@@ -34,6 +34,8 @@ pub struct Entry {
 pub struct Facts {
     /// What the sign-in of the app puts on the request.
     pub user: Option<Value>,
+    /// Passport loads the user from the session.
+    pub deserialized: bool,
     /// Some code of the app puts its own user on the request.
     pub assigns_user: bool,
     pub unreadable_middleware: bool,

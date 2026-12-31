@@ -220,3 +220,16 @@ app.get('/users/:id', one);
 app.get('/users', all);
 app.get('/masked/:id', masked);
 app.get('/stripped/:id', stripped);
+=== a middleware of the router puts its own user over the one of the session
+--- prisma/schema.prisma < user.prisma
+--- src/app.ts
+import express from 'express';
+import passport from 'passport';
+import { prisma } from './db';
+const app = express();
+passport.deserializeUser(async (id, done) => done(null, await prisma.user.findUnique({ where: { id } })));
+app.use(async (req, res, next) => {
+  req.user = await prisma.user.findUnique({ where: { id: req.session.id }, select: { id: true } });
+  next();
+});
+app.get('/me', (req, res) => res.json(req.user));
