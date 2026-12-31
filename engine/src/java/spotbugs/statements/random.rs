@@ -7,6 +7,7 @@
 //! call that builds one, and every `next*` method called on its module, `Random$.MODULE$.nextInt()`. A method called
 //! on another `scala.util.Random` and the static forwarders of the companion class are quiet.
 use super::super::Context;
+use crate::java::helpers::constructor_call;
 use std::sync::PoisonError;
 mod names;
 mod spread;
@@ -431,10 +432,7 @@ pub fn super_calls<'a>(context: &Context, class: Node<'a>, superclass: &str) -> 
         found.push((keyword, label(class)));
     }
     for constructor in constructors {
-        let first = constructor
-            .child_by_field_name("body")
-            .and_then(|body| body.named_child(0));
-        match first.filter(|first| first.kind() == "explicit_constructor_invocation") {
+        match constructor.child_by_field_name("body").and_then(constructor_call) {
             Some(call) => {
                 let target = call.child_by_field_name("constructor");
                 if target.is_some_and(|target| target.kind() == "super") {

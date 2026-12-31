@@ -4,8 +4,8 @@
 pub mod catches;
 mod code;
 pub(crate) mod escapes;
-mod java25;
 pub mod literals;
+pub mod modules;
 pub mod names;
 mod numbers;
 mod whens;
@@ -14,17 +14,6 @@ use super::annotations_run::before_spread;
 use code::Code;
 use regex::Regex;
 use std::sync::LazyLock;
-
-/// The text with the two Java 25 forms masked too, for a file the grammar rejects otherwise. Only the design facts
-/// read it: the rules of the other passes look for the constructor call and the imports these masks hide, so those
-/// passes keep handing such a file back.
-pub(crate) fn masked_java_25(text: &str) -> Option<String> {
-    let older = masked(text);
-    let text = older.as_deref().unwrap_or(text);
-    let mut bytes = None;
-    java25::mask(text, &Code::of(text), &mut bytes);
-    String::from_utf8(bytes?).ok()
-}
 
 /// The grammar rejects an annotation between a type and `...`, and reads a record pattern with a qualified type
 /// (`case Shape.Box(var inside) ->`, `value instanceof Shape.Box(var inside)`) as a method call. The first is blanked out; in the second the dots of the

@@ -69,9 +69,22 @@ impl FileScope {
                 _ => {}
             }
         }
+        scope.add_imported_modules(file);
         let package = scope.package.clone();
         crate::java::javac::classes::number(file, &package, &mut scope.names);
         scope
+    }
+
+    /// The packages of `import module` come after the `*` imports, which shadow them.
+    fn add_imported_modules(&mut self, file: &SourceFile) {
+        use crate::java::grammar::modules;
+        let imports_base = children(file.tree.root_node())
+            .into_iter()
+            .any(|node| node.kind() == "module_import_declaration" && modules::name(file, node) == "java.base");
+        if imports_base {
+            self.on_demand
+                .extend(modules::JAVA_BASE.iter().map(|package| (*package).to_string()));
+        }
     }
 }
 

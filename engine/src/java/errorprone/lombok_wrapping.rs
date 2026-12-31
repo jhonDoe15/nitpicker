@@ -57,17 +57,17 @@ pub fn body_owner(block: Node) -> Option<Node> {
     .then_some(owner)
 }
 
-/// The statements of a body `@SneakyThrows` wraps: all of them after a leading `this(...)` or `super(...)` call.
+/// The statements of a body `@SneakyThrows` wraps: all of them after the `this(...)` or `super(...)` call.
 /// Empty when Lombok leaves the body as written.
 pub fn sneaky_wrapped(block: Node) -> Vec<Node> {
     let statements: Vec<Node> = children(block)
         .into_iter()
         .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
         .collect();
-    match statements.split_first() {
-        Some((first, rest)) if first.kind() == "explicit_constructor_invocation" => rest.to_vec(),
-        _ => statements,
-    }
+    let call = statements
+        .iter()
+        .position(|part| part.kind() == "explicit_constructor_invocation");
+    statements[call.map_or(0, |at| at + 1)..].to_vec()
 }
 
 /// The method or constructor body whose `@SneakyThrows` try holds `node` directly, with no `try`, lambda or class

@@ -4,6 +4,7 @@
 use super::handlers::{Guard, UNKNOWN, catch_types, caught, closing, declares};
 use super::{Context, lombok, names, place};
 use crate::engine::source::{children, named_children, parent};
+use crate::java::helpers::constructor_call;
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::flag;
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -206,14 +207,13 @@ impl<'t> Scan<'_, '_, 't> {
         );
         let mut inside = Vec::new();
         self.walk(body, &Guard::Open, false, &mut inside);
-        let delegated = named_children(body)
-            .into_iter()
-            .find(|part| part.kind() == "explicit_constructor_invocation");
+        let delegated = constructor_call(body);
         if lombok::annotated(self.context, target, "SneakyThrows") {
             inside.retain(|site| within(delegated, site.0));
         }
-        let (early, late): (Vec<Site<'t>>, Vec<Site<'t>>) =
-            inside.into_iter().partition(|site| site.2 || within(delegated, site.0));
+        let (early, late): (Vec<Site<'t>>, Vec<Site<'t>>) = inside
+            .into_iter()
+            .partition(|site| site.2 || delegated.is_some_and(|call| site.0.start_byte() < call.end_byte()));
         early.into_iter().chain(sites).chain(late).collect()
     }
 
@@ -513,13 +513,9 @@ fn within(outer: Option<Node>, node: Node) -> bool {
     outer.is_some_and(|outer| outer.start_byte() <= node.start_byte() && node.end_byte() <= outer.end_byte())
 }
 
-/// `this` or `super` when a constructor body starts by calling another constructor.
+/// `this` or `super` when a constructor body calls another constructor.
 fn delegation(body: Node<'_>) -> Option<&'static str> {
-    let first = named_children(body)
-        .into_iter()
-        .find(|part| !part.kind().ends_with("comment"))
-        .filter(|first| first.kind() == "explicit_constructor_invocation")?;
-    match first.child_by_field_name("constructor")?.kind() {
+    match constructor_call(body)?.child_by_field_name("constructor")?.kind() {
         "this" => Some("this"),
         _ => Some("super"),
     }

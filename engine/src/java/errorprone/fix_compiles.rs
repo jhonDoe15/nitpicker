@@ -7,6 +7,7 @@ use super::guice::has_annotation;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{named_children, parent};
+use crate::java::helpers::{constructor_call, is_this_call};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::field_uses::{OUTSIDE_WRITE, STATIC_USE, UNKNOWN};
 use tree_sitter::Node;
@@ -163,10 +164,7 @@ impl Writes<'_, '_> {
         use super::fix_compiles_writes::{mentioned_directly, writes};
         let (context, name) = (self.context, self.name);
         let parts = code_children(body);
-        let calls_other = parts.first().is_some_and(|first| {
-            first.kind() == "explicit_constructor_invocation" && context.text(*first).starts_with("this")
-        });
-        if calls_other {
+        if constructor_call(body).is_some_and(is_this_call) {
             return (self.mentions(body) == 0).then_some(Given::Elsewhere);
         }
         let Some(first) = parts.iter().position(|statement| self.is_assignment(*statement)) else {

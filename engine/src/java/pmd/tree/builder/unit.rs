@@ -42,6 +42,7 @@ impl<'t> Builder<'_, 't> {
             }
             "package_declaration" => self.package(unit, node),
             "import_declaration" => self.import(unit, node),
+            "module_import_declaration" => {}
             kind if TYPE_DECLARATIONS.contains(&kind) && implicit.is_none() => {
                 self.type_declaration(unit, node, Place::Top);
             }
