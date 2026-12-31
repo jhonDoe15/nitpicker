@@ -98,6 +98,13 @@ function rowOf(line: unknown): ReviewRow {
   };
 }
 
+/** The rows `java-review` wrote to the file `out`. */
+export function readReviewRows(out: string): readonly ReviewRow[] {
+  return [...readEngineLinesSync(out, parseJson)]
+    .filter((line) => fieldOf(line, 'rule') !== undefined)
+    .map(rowOf);
+}
+
 export function reviewRows(
   projectRoot: string,
   options: MainSourceOptions,
@@ -110,10 +117,7 @@ export function reviewRows(
   const rows = engineStepLines(
     COMMAND,
     { lines: [{ checks: rules }, ...files], environment: engineEnvironment(), step: STEP },
-    (out) =>
-      [...readEngineLinesSync(out, parseJson)]
-        .filter((line) => fieldOf(line, 'rule') !== undefined)
-        .map(rowOf),
+    readReviewRows,
   );
   return isUnanswered(rows) || rows === undefined ? [] : rows;
 }

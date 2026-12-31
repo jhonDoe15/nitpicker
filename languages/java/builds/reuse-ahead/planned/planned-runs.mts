@@ -49,15 +49,15 @@ function launchPlanned(
 
 function engineRun(
   folder: string,
-  planned: PlannedReuse & { readonly planFile: string },
+  planned: PlannedReuse & { readonly planFile: string; readonly part: string },
 ): Started | undefined {
   const child = launchPlannedEngineReuse(folder, planned);
   if (child === undefined) {
     return undefined;
   }
   child.unref();
-  const { planFile } = planned;
-  return { folder, child, since: Date.now(), part: REUSE_PART, planFile, kind: 'engine' };
+  const { planFile, part } = planned;
+  return { folder, child, since: Date.now(), part, planFile, kind: 'engine' };
 }
 
 function plannedFolder(part: string): string {
@@ -69,14 +69,14 @@ function plannedFolder(part: string): string {
  * request from it (`planned.json` holds the other inputs). It is used only once
  * `claimPlannedReview` finds that request equal to the one read from Gradle's report.
  */
-export function startPlannedReview(
-  planned: Planned,
-  launch: Launch = (folder) => launchReuseProcess(folder),
-): PlannedReview {
+export function startPlannedReview(planned: PlannedReuse, launch?: Launch): PlannedReview {
   const folder = plannedFolder(REVIEW_PART);
   const planFile = path.join(folder, GRADLE_PLAN_FILE);
   const key = `planned:${folder}`;
-  started.add(key, launchPlanned(folder, { ...planned, part: REVIEW_PART, planFile }, launch));
+  const inputs = { ...planned, part: REVIEW_PART, planFile };
+  const own = launch === undefined ? engineRun(folder, inputs) : undefined;
+  const run = own ?? launchPlanned(folder, inputs, launch ?? ((at) => launchReuseProcess(at)));
+  started.add(key, run);
   return { key, planFile };
 }
 

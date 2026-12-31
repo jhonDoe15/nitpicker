@@ -1,4 +1,5 @@
 use crate::java::sources::{self, Module};
+use crate::project::glob::Globs;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -20,6 +21,8 @@ pub struct Request {
     #[serde(default)]
     baseline: Value,
     /// The modules of the build, absent while Gradle has yet to write them to `plan_file`.
+    /// The rules of `java-review`, for a run of the source rules instead of the reuse rules.
+    pub review: Option<Vec<String>>,
     #[serde(default)]
     projects: Vec<Module>,
     plan_file: Option<String>,
@@ -42,22 +45,24 @@ struct Planned {
     manifest: Value,
 }
 
-fn module_of(planned: Planned) -> Result<Module, String> {
+fn module_of(planned: Planned, is_review: bool) -> Result<Module, String> {
     let mut manifest = planned.manifest;
     let qualifier = if planned.key == "root" { "" } else { &planned.dir };
     let listed = manifest.as_object_mut().ok_or("a module of the plan has no manifest")?;
     listed.insert("qualifier".to_string(), json!(qualifier));
-    // The request the run is checked against has no test roots, so a plan's must not leave files out.
-    listed.remove("testSourceRoots");
-    listed.remove("kotlinTestSourceRoots");
+    // The request a reuse run is checked against has no test roots, so a plan's must not leave files out.
+    if !is_review {
+        listed.remove("testSourceRoots");
+        listed.remove("kotlinTestSourceRoots");
+    }
     serde_json::from_value(manifest).map_err(|problem| format!("a module of the plan: {problem}"))
 }
 
 /// The modules of the plan, in the order Gradle's report lists them.
-fn planned(plan: &str) -> Result<Vec<Module>, String> {
+fn planned(plan: &str, is_review: bool) -> Result<Vec<Module>, String> {
     let mut entries: Vec<Planned> = serde_json::from_str(plan).map_err(|problem| format!("the plan: {problem}"))?;
     entries.sort_by(|left, right| crate::engine::collation::locale_compare(&left.key, &right.key));
-    entries.into_iter().map(module_of).collect()
+    entries.into_iter().map(|entry| module_of(entry, is_review)).collect()
 }
 
 /// The request of the folder, once the plan it waits for is written.
@@ -75,7 +80,7 @@ pub fn awaited(folder: &Path) -> Result<Request, String> {
         std::thread::sleep(POLL);
     }
     let text = std::fs::read_to_string(&plan).map_err(|problem| format!("cannot read the plan: {problem}"))?;
-    request.projects = planned(&text)?;
+    request.projects = planned(&text, request.review.is_some())?;
     Ok(request)
 }
 
@@ -86,13 +91,27 @@ pub fn write_whole<T: Serialize>(file: &Path, value: &T) -> Result<(), String> {
 }
 
 impl Request {
+    /// The files the run reads, with the module of each for the reuse rules and the part for the source rules.
+    fn files(&self) -> Result<Vec<(String, String)>, String> {
+        if self.review.is_none() {
+            return sources::select(&sources::Request {
+                root: self.project_root.clone(),
+                projects: self.projects.clone(),
+                exclude: self.exclude.clone(),
+                analyze_generated: self.analyze_generated,
+            });
+        }
+        let listing = sources::Listing::of(Path::new(&self.project_root))?;
+        let listed = sources::listed(&listing, &self.projects, &Globs::new(&self.exclude)?)?;
+        let part = |listed: sources::Listed| {
+            let module = listed.module.map_or_else(String::new, |at| format!(":{at}"));
+            (listed.file, format!("{}{module}", listed.part))
+        };
+        Ok(listed.into_iter().map(part).collect())
+    }
+
     pub fn selection(&self) -> Result<Selection, String> {
-        let files = sources::select(&sources::Request {
-            root: self.project_root.clone(),
-            projects: self.projects.clone(),
-            exclude: self.exclude.clone(),
-            analyze_generated: self.analyze_generated,
-        })?;
+        let files = self.files()?;
         let hashes = files
             .iter()
             .map(|(file, _)| {
@@ -108,6 +127,23 @@ impl Request {
             baseline: self.baseline.clone(),
             hashes,
         })
+    }
+
+    /// The input of `java-review`.
+    pub fn review_lines(&self, rules: &[String], selection: &Selection) -> String {
+        let mut lines = format!("{}\n", json!({"checks": rules}));
+        for (file, part) in &selection.files {
+            let (part, module) = part
+                .split_once(':')
+                .map_or((part.as_str(), None), |(part, at)| (part, at.parse::<usize>().ok()));
+            let path = Path::new(&self.project_root).join(file);
+            let mut line = json!({"path": path, "display": file, "part": part});
+            if let Some(module) = module {
+                line["module"] = json!(module);
+            }
+            lines.push_str(&format!("{line}\n"));
+        }
+        lines
     }
 
     /// The input of `java-reuse-rules`.

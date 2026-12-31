@@ -123,7 +123,7 @@ describe('the review rules started before Gradle from its module plan', () => {
     const root = largeProject();
     const reportBase = mkdtempSync(path.join(tmpdir(), 'nitpicker-report-'));
     const planned = planGradleReview(root, reportBase, POLICY);
-    writePlan(planned?.planFile ?? '', { ...ROOTS, testSourceRoots: [] });
+    writePlan(planned?.planFile ?? '', { ...ROOTS, sourceRoots: [] });
     const report = gradleReport(reportBase);
     const calls: Inputs[] = [];
 

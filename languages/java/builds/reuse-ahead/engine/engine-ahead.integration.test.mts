@@ -15,10 +15,12 @@ import {
   startReuseAhead,
   stopReuseAhead,
   takeReuseAhead,
+  reviewRulesAhead,
 } from '../reuse-ahead.mts';
 import { claimPlannedReuse, startPlannedReuse } from '../planned/planned-runs.mts';
 import { pollsWhile, started, STATUS_FILE } from '../reuse-files.mts';
-import { reuseRequest } from '../reuse-request.mts';
+import { reuseRequest, reviewRequest } from '../reuse-request.mts';
+import { reviewRuleFindings } from '../../typed/source-rules.mts';
 
 const { project } = createReuseProjects();
 
@@ -112,6 +114,72 @@ describe('the reuse step run by the engine', () => {
     startReuseAhead(request);
 
     expect(takeReuseAhead(request)).toBeUndefined();
+  });
+});
+
+describe('the source rules run by the engine', () => {
+  const TEST = `package shop;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+
+@SpringBootTest
+class RulesTest {
+  private static final String PREFIX = "shop-";
+
+  @Test
+  void first() { new Rules().label(PREFIX + "a"); }
+
+  @Test
+  void second() { new Rules().label(PREFIX + "a"); }
+}
+`;
+  const RULES = `package shop;
+
+public class Rules {
+  static final String PREFIX = "shop-";
+
+  int sum(int count) { return count == 0 ? 0 : count + sum(count - 1); }
+
+  String label(String value) {
+    if (value.startsWith("x")) { return value.substring(1); }
+    return value;
+  }
+}
+`;
+
+  it('gives the findings the run in-process gives', () => {
+    const root = project({
+      [`${JAVA_ROOT}/shop/Rules.java`]: RULES,
+      'src/test/java/shop/RulesTest.java': TEST,
+      'src/test/java/shop/OtherTest.java': TEST.replace('RulesTest', 'OtherTest'),
+    });
+    const inputs = {
+      projects: [
+        {
+          reportRoot: path.join(root, 'report'),
+          qualifier: '',
+          sourceRoots: [JAVA_ROOT],
+          testSourceRoots: ['src/test/java'],
+        },
+      ],
+      kotlin: false,
+      policy: {},
+    };
+    const request = reviewRequest(root, inputs) ?? '';
+    const computed: unknown[] = [];
+
+    startReuseAhead(request);
+    const ahead = reviewRulesAhead(root, inputs, () => {
+      computed.push(root);
+      return [];
+    });
+
+    expect({ computed, ahead }).toEqual({
+      computed: [],
+      ahead: reviewRuleFindings(root, inputs),
+    });
+    expect(ahead.length).toBeGreaterThan(0);
   });
 });
 

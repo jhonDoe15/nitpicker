@@ -42,11 +42,12 @@ import {
   requestOf,
   REUSE_PART,
   reuseRequest,
+  REVIEW_PART,
   reviewPolicy,
   reviewRequest,
   sourceStamps,
 } from './reuse-request.mts';
-import { engineReusePart, launchEngineReuse } from './engine/engine-ahead.mts';
+import { engineReusePart, engineReviewFindings, launchEngineRun } from './engine/engine-ahead.mts';
 
 type Result = {
   readonly part: unknown;
@@ -88,7 +89,9 @@ export function startReuseAhead(request: string, launch?: Launch): void {
   writeFileSync(path.join(folder, REQUEST_FILE), request);
   const part = partOf(request);
   const own =
-    launch === undefined && part === REUSE_PART ? launchEngineReuse(folder, request) : undefined;
+    launch === undefined && (part === REUSE_PART || part === REVIEW_PART)
+      ? launchEngineRun(folder, request)
+      : undefined;
   const child = own ?? launchIn(folder, launch ?? ((inFolder) => launchReuseProcess(inFolder)));
   own?.unref();
   started.add(request, {
@@ -150,21 +153,33 @@ export function takeAhead(request: string, waitMs = WAIT_LIMIT_MS): unknown {
   }
 }
 
-export function takeReuseAhead(request: string): ReusePart | undefined {
-  const run = started.get(request);
-  if (run?.kind !== 'engine') {
-    return reusePartOf(takeAhead(request));
-  }
+function takeEngineRun<Value>(
+  run: Started,
+  request: string,
+  read: (run: Started, request: string) => Value | undefined,
+): Value | undefined {
   started.take(request);
-  stopReuseAhead(REUSE_PART);
+  stopReuseAhead(partOf(request));
   try {
-    const part = attempt(() =>
-      awaitStatus(run, WAIT_LIMIT_MS) ? engineReusePart(run, request) : undefined,
-    );
-    return part.ok ? part.value : undefined;
+    const value = attempt(() => (awaitStatus(run, WAIT_LIMIT_MS) ? read(run, request) : undefined));
+    return value.ok ? value.value : undefined;
   } finally {
     stop(run);
   }
+}
+
+export function takeReuseAhead(request: string): ReusePart | undefined {
+  const run = started.get(request);
+  return run?.kind === 'engine'
+    ? takeEngineRun(run, request, engineReusePart)
+    : reusePartOf(takeAhead(request));
+}
+
+function takeReviewAhead(request: string): JavaFinding[] | undefined {
+  const run = started.get(request);
+  return run?.kind === 'engine'
+    ? takeEngineRun(run, request, engineReviewFindings)
+    : reviewFindingsOf(takeAhead(request));
 }
 
 function settled(run: Started, request: string, waitMs: number): Settled {
@@ -219,6 +234,6 @@ export function reviewRulesAhead<Project extends SourceProject>(
 ): JavaFinding[] {
   const inputs = { projects, kotlin, policy: reviewPolicy(policy) };
   const request = reviewRequest(projectRoot, inputs);
-  const ahead = request === undefined ? undefined : reviewFindingsOf(takeAhead(request));
+  const ahead = request === undefined ? undefined : takeReviewAhead(request);
   return ahead ?? compute(projectRoot, inputs);
 }

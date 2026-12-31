@@ -22,12 +22,27 @@ import {
 } from '../../../adapters/reuse/units/engine-reuse.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
 import { runnerEnvironment } from '../../../maven/parallel/calls/call-environment.config.mts';
-import { REQUEST_FILE, STAMPS_FILE, type Started } from '../reuse-files.mts';
-import { requestOf } from '../reuse-request.mts';
+import {
+  isRunning,
+  pollsWhile,
+  REQUEST_FILE,
+  STAMPS_FILE,
+  STATUS_FILE,
+  type Started,
+} from '../reuse-files.mts';
+import { pause } from '../../../../../shared/engine/module/session/session-launch.mts';
+import { requestOf, REVIEW_PART, reviewInputsOf } from '../reuse-request.mts';
+import {
+  ENGINE_REVIEW_RULES,
+  readReviewRows,
+} from '../../../adapters/review-rules/engine-rows/review-rows.mts';
+import { wordedReviewFindings } from '../../typed/source-rules.mts';
+import type { JavaFinding } from '../../../adapters/typed/java-values.mts';
 
 const COMMAND = 'java-reuse-ahead';
 const IGNORED = 'ignore';
 const CHECK_LIMIT_MS = 120_000;
+const POLL_MS = 50;
 
 type Engine = { readonly binary: string; readonly environment: NodeJS.ProcessEnv };
 
@@ -62,15 +77,29 @@ function launch(folder: string, { binary, environment }: Engine, request: unknow
   return child;
 }
 
-/** Starts the engine on a reuse request, or does nothing when only Node can compute it. */
-export function launchEngineReuse(folder: string, request: string): ChildProcess | undefined {
-  const { projectRoot, kotlin, projects, policy } = requestOf(request);
+type Asked = {
+  readonly projectRoot: string;
+  readonly kotlin: boolean;
+  readonly policy: JavaPolicy;
+  readonly asked: Readonly<Record<string, unknown>>;
+};
+
+/** What the engine is asked about a reuse or review request. */
+function askedOf(request: string): Asked {
+  const review = reviewInputsOf(request);
+  const { projectRoot, kotlin, policy, projects } = review ?? requestOf(request);
+  const settings =
+    review === undefined
+      ? engineSettings(policy)
+      : { exclude: textsOf(policy.exclude), review: ENGINE_REVIEW_RULES };
+  return { projectRoot, kotlin, policy, asked: { projectRoot, projects, ...settings } };
+}
+
+/** Starts the engine on a reuse or review request, or does nothing when only Node can compute it. */
+export function launchEngineRun(folder: string, request: string): ChildProcess | undefined {
+  const { kotlin, policy, asked } = askedOf(request);
   const engine = engineFor(kotlin, policy);
-  if (engine === undefined) {
-    return undefined;
-  }
-  const asked = { projectRoot, projects, ...engineSettings(policy) };
-  return launch(folder, engine, asked);
+  return engine === undefined ? undefined : launch(folder, engine, asked);
 }
 
 type Planned = {
@@ -78,6 +107,7 @@ type Planned = {
   readonly kotlin: boolean;
   readonly policy: JavaPolicy;
   readonly planFile: string;
+  readonly part: string;
 };
 
 /** The same for a run planned before Gradle, which waits for the module plan Gradle writes. */
@@ -85,23 +115,28 @@ export function launchPlannedEngineReuse(
   folder: string,
   planned: Planned,
 ): ChildProcess | undefined {
-  const { projectRoot, kotlin, policy, planFile } = planned;
+  const { projectRoot, kotlin, policy, planFile, part } = planned;
   const engine = engineFor(kotlin, policy);
   return engine === undefined
     ? undefined
-    : launch(folder, engine, { projectRoot, planFile, ...engineSettings(policy) });
+    : launch(folder, engine, {
+        projectRoot,
+        planFile,
+        ...(part === REVIEW_PART
+          ? { exclude: textsOf(policy.exclude), review: ENGINE_REVIEW_RULES }
+          : engineSettings(policy)),
+      });
 }
 
 function isCurrent(folder: string, request: string, engine: Engine): boolean {
-  const { projectRoot, projects, policy } = requestOf(request);
   const asked = path.join(folder, 'actual.json');
   const answer = path.join(folder, 'same.json');
-  writeFileSync(asked, JSON.stringify({ projectRoot, projects, ...engineSettings(policy) }));
+  writeFileSync(asked, JSON.stringify(askedOf(request).asked));
   const run = spawnSync(engine.binary, [COMMAND, folder, '--check', asked, '--out', answer], {
     env: engine.environment,
     stdio: IGNORED,
-    timeout: CHECK_LIMIT_MS,
     windowsHide: true,
+    timeout: CHECK_LIMIT_MS,
   });
   return run.status === 0 && readFileSync(answer, 'utf8') === 'true';
 }
@@ -115,16 +150,29 @@ function selectedIn(folder: string): ListedSource[] {
 }
 
 function isStillCurrent(folder: string, request: string): boolean {
-  const { kotlin, policy } = requestOf(request);
+  const { kotlin, policy } = askedOf(request);
   const engine = engineFor(kotlin, policy);
   return engine !== undefined && isCurrent(folder, request, engine);
 }
 
-/** Whether the run has read its sources and they are no longer the ones of `request`. */
-export function isEngineRunOutdated({ folder }: Started, request: string): boolean {
-  if (!existsSync(path.join(folder, STAMPS_FILE))) {
+function awaitStamps(run: Started): boolean {
+  const stamps = path.join(run.folder, STAMPS_FILE);
+  const status = path.join(run.folder, STATUS_FILE);
+  for (const milliseconds of pollsWhile(
+    () => !existsSync(stamps) && !existsSync(status) && isRunning(run),
+    POLL_MS,
+  )) {
+    pause(milliseconds);
+  }
+  return existsSync(stamps);
+}
+
+/** Whether the run has read its sources and they are not the ones of `request`. Waits until it has read them. */
+export function isEngineRunOutdated(run: Started, request: string): boolean {
+  if (!awaitStamps(run)) {
     return false;
   }
+  const { folder } = run;
   const current = attempt(() => isStillCurrent(folder, request));
   return !(current.ok && current.value);
 }
@@ -144,4 +192,25 @@ export function engineReusePart({ folder }: Started, request: string): ReusePart
     sources,
     reuse: () => (sources.length === 0 ? NOTHING_REUSED : answeredReuse(answer)),
   });
+}
+
+/** The findings of the source rules from a finished engine run of `request`, worded here. */
+export function engineReviewFindings(
+  { folder }: Started,
+  request: string,
+): JavaFinding[] | undefined {
+  const inputs = reviewInputsOf(request);
+  if (inputs === undefined || !isStillCurrent(folder, request)) {
+    return undefined;
+  }
+  const { projectRoot, ...options } = inputs;
+  const answer = path.join(folder, 'reuse.jsonl');
+  const listed = listOf(
+    fieldOf(parseJson(readFileSync(path.join(folder, STAMPS_FILE), 'utf8')), 'files'),
+  );
+  return wordedReviewFindings(
+    projectRoot,
+    options,
+    listed.length === 0 ? [] : readReviewRows(answer),
+  );
 }

@@ -3,8 +3,10 @@
 //! which picks its own.
 mod configs;
 mod generated;
+mod listed;
 mod selection;
 #[cfg(test)]
 mod tests;
 
-pub use selection::{Module, Request, select};
+pub use listed::{Listed, listed};
+pub use selection::{Listing, Module, Request, select};

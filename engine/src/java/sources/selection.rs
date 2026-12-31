@@ -19,6 +19,14 @@ pub struct Module {
 }
 
 impl Module {
+    pub fn sources(&self, test: bool) -> &[String] {
+        if test {
+            &self.test_source_roots
+        } else {
+            &self.source_roots
+        }
+    }
+
     /// The folder of the module as a package, and whether it is published.
     pub fn package(&self) -> (String, bool) {
         (self.qualifier.clone().unwrap_or_default(), self.published)
@@ -57,7 +65,7 @@ fn normalized(root: &str) -> String {
 }
 
 /// The roots that lie inside the project and outside its build outputs.
-fn roots(listed: &[String]) -> Vec<String> {
+pub fn roots(listed: &[String]) -> Vec<String> {
     let outside =
         |root: &str| root == ".." || root.starts_with("../") || root.split('/').any(|segment| segment == "build");
     let mut roots: Vec<String> = Vec::new();
@@ -69,7 +77,7 @@ fn roots(listed: &[String]) -> Vec<String> {
     roots
 }
 
-fn path_inside(project: &Path, relative: &str) -> Result<PathBuf, String> {
+pub fn path_inside(project: &Path, relative: &str) -> Result<PathBuf, String> {
     let full = lexical(&project.join(relative));
     full.starts_with(project)
         .then_some(full)
@@ -77,7 +85,7 @@ fn path_inside(project: &Path, relative: &str) -> Result<PathBuf, String> {
 }
 
 /// The folders below `root` whose files belong elsewhere: its build outputs and the roots of the other kind.
-fn apart(project: &Path, folder: &Path, root: &str, others: &[String]) -> Vec<PathBuf> {
+pub fn apart(project: &Path, folder: &Path, root: &str, others: &[String]) -> Vec<PathBuf> {
     let whole = matches!(root, "" | ".");
     let is_module = whole || BUILD_FILES.iter().any(|name| folder.join(name).exists());
     let mut apart: Vec<PathBuf> = BUILD_OUTPUTS
@@ -90,16 +98,24 @@ fn apart(project: &Path, folder: &Path, root: &str, others: &[String]) -> Vec<Pa
     apart
 }
 
-struct Listing {
-    root: PathBuf,
+pub struct Listing {
+    pub root: PathBuf,
     /// The files of the whole project, in the order JavaScript sorts them.
     all: Vec<String>,
 }
 
 impl Listing {
+    pub fn of(project: &Path) -> Result<Listing, String> {
+        let root = lexical(project);
+        Ok(Listing {
+            all: crate::listing::files(&root)?,
+            root,
+        })
+    }
+
     /// The files below `folder`, relative to the project. A folder of a repository of its own, or one reached through
     /// a link, is listed by itself.
-    fn below(&self, folder: &Path) -> Result<Vec<String>, String> {
+    pub fn below(&self, folder: &Path) -> Result<Vec<String>, String> {
         let prefix: String = folder
             .strip_prefix(&self.root)
             .unwrap_or(folder)
@@ -122,22 +138,26 @@ impl Listing {
     }
 }
 
-/// The selected files, relative to the project root, with the qualifier of the module each belongs to.
-pub fn select(request: &Request) -> Result<Vec<(String, String)>, String> {
-    let project_root = lexical(Path::new(&request.root));
-    let listing = Listing {
-        all: crate::listing::files(&project_root)?,
-        root: project_root.clone(),
-    };
-    let excluded = Globs::new(&request.exclude)?;
+/// The files of the modules' source roots, or of their test roots, with the qualifier of the module each belongs to.
+/// A file of several modules is the first one's, and they are listed last module first.
+pub fn module_files(
+    listing: &Listing,
+    modules: &[Module],
+    excluded: &Globs,
+    test: bool,
+) -> Result<Vec<(String, String)>, String> {
+    let project_root = &listing.root;
     let mut found: Vec<(String, &str)> = Vec::new();
-    for project in &request.projects {
+    for project in modules {
         let qualifier = project.qualifier.as_deref().unwrap_or("");
-        let own = roots(&project.source_roots);
-        let tests = roots(&project.test_source_roots);
+        let mut own = roots(&project.source_roots);
+        let mut others = roots(&project.test_source_roots);
+        if test {
+            std::mem::swap(&mut own, &mut others);
+        }
         for root in &own {
-            let folder = path_inside(&project_root, root)?;
-            let apart = apart(&project_root, &folder, root, &tests);
+            let folder = path_inside(project_root, root)?;
+            let apart = apart(project_root, &folder, root, &others);
             let files = listing.below(&folder)?.into_iter().filter(|file| {
                 file.ends_with(".java")
                     && !apart.iter().any(|inner| project_root.join(file).starts_with(inner))
@@ -146,7 +166,6 @@ pub fn select(request: &Request) -> Result<Vec<(String, String)>, String> {
             found.extend(files.map(|file| (file, qualifier)));
         }
     }
-    let generated = Generated::of(&project_root)?;
     let mut at: HashMap<String, usize> = HashMap::new();
     let mut selected: Vec<(String, String)> = Vec::new();
     for (file, qualifier) in found.into_iter().rev() {
@@ -161,6 +180,15 @@ pub fn select(request: &Request) -> Result<Vec<(String, String)>, String> {
             }
         }
     }
+    Ok(selected)
+}
+
+/// The selected files, relative to the project root, with the qualifier of the module each belongs to.
+pub fn select(request: &Request) -> Result<Vec<(String, String)>, String> {
+    let listing = Listing::of(Path::new(&request.root))?;
+    let excluded = Globs::new(&request.exclude)?;
+    let selected = module_files(&listing, &request.projects, &excluded, false)?;
+    let generated = Generated::of(&listing.root)?;
     let mut kept = Vec::with_capacity(selected.len());
     for (file, qualifier) in selected {
         if request.analyze_generated || !generated.holds(&file)? {

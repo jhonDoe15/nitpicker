@@ -51,10 +51,19 @@ const SOURCE_RULES: readonly SourceRules[] = [
   readHiddenFieldFindings,
 ];
 
+/** The findings of the source rules, worded from rows the engine already wrote when they are given. */
+export function wordedReviewFindings(
+  projectRoot: string,
+  options: WideSources,
+  rows: readonly ReviewRow[],
+): JavaFinding[] {
+  return SOURCE_RULES.flatMap((read) => read(projectRoot, options, rows));
+}
+
 export function reviewRuleFindings(projectRoot: string, options: WideSources): JavaFinding[] {
   const environment = withEngineSetting(engineEnvironment(), options.policy.engineSetting);
   const rows = withEngineEnvironment(environment, () =>
     reviewRows(projectRoot, options, ENGINE_REVIEW_RULES),
   );
-  return SOURCE_RULES.flatMap((read) => read(projectRoot, options, rows));
+  return wordedReviewFindings(projectRoot, options, rows);
 }
