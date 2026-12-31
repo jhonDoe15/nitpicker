@@ -16,7 +16,6 @@ pub fn needs_conversion(unchecked: &Unchecked, formal: &Type, kind: &Type, infer
     match formal {
         Type::Variable(name) => !inferred.contains(name),
         Type::Wildcard => false,
-        // `? super C<X>` contains a raw `C`: `C<X>` is a subtype of it with no conversion.
         Type::Bounded(true, bound) if above_raw(unchecked, bound, kind) => false,
         Type::Bounded(_, bound) => needs_conversion(unchecked, bound, kind, inferred),
         Type::Array(element) => match kind {
