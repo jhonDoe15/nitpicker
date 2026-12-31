@@ -99,7 +99,7 @@ impl Resolver<'_> {
         if !lower.is_empty() {
             return self.least_upper(&lower);
         }
-        if variable.vague {
+        if variable.vague.is_some() {
             return None;
         }
         let upper: Vec<&Type> = variable.upper.iter().filter(|kind| proper(kind)).collect();

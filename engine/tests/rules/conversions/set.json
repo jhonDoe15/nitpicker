@@ -1,0 +1,17 @@
+[
+  {
+    "name": "LawOfDemeter",
+    "xpath": "",
+    "port": "net.sourceforge.pmd.lang.java.rule.design.LawOfDemeterRule",
+    "message": "Potential violation of the law of Demeter ({0})",
+    "suppress": "",
+    "properties": {
+      "trustRadius": {
+        "type": "",
+        "value": "2"
+      }
+    },
+    "include": [],
+    "exclude": []
+  }
+]
