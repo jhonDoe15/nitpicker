@@ -162,6 +162,13 @@ fn unsafe_wildcard_follows_declarations_of_other_files() {
     check("flows", None, &handed.iter().map(String::as_str).collect::<Vec<_>>());
 }
 
+/// A source class whose parameter has no bound but `Object` can take any `? super` argument, so the generic calls and
+/// `null`s around it are answered; a bounded one is still checked.
+#[test]
+fn unsafe_wildcard_answers_source_classes_without_bounds() {
+    check("source-open", None, &[]);
+}
+
 #[test]
 fn unsafe_wildcard_reports_nothing_when_every_site_keeps_its_bound() {
     check("safe", None, &[]);

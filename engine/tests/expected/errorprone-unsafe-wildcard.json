@@ -51,6 +51,7 @@
 ["places/w/P32.java", 2, 69, "Cast to wildcard type unsafe: w.Box<? super U> because of type argument 0 with implicit upper bound java.lang.Number"],
 ["places/w/P32.java", 2, 75, "Cast to wildcard type unsafe: w.Box<? super U> because of type argument 0 with implicit upper bound java.lang.Number"],
 ["places/w/P32.java", 2, 103, "Cast to wildcard type unsafe: w.Box<? super U> because of type argument 0 with implicit upper bound java.lang.Number"],
+["source-open/w/Field.java", 4, 23, "Uninitialized field with unsafe wildcard type: w.Capped<? super U> because of type argument 0 with implicit upper bound java.lang.Number"],
 ["unsafe/w/ArrayField.java", 2, 40, "Uninitialized field with unsafe wildcard type: w.Box<? super U> because of type argument 0 with implicit upper bound java.lang.Number"],
 ["unsafe/w/CallNullArg.java", 2, 71, "Cast to wildcard type unsafe: w.Box<? super U> because of type argument 0 with implicit upper bound java.lang.Number"],
 ["unsafe/w/Cast.java", 2, 54, "Cast to wildcard type unsafe: w.Box<? super U> because of type argument 0 with implicit upper bound java.lang.Number"],

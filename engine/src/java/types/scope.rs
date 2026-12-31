@@ -1256,6 +1256,7 @@ impl<'a> Resolver<'a> {
             generic_supers: parent.into_iter().chain(above).collect(),
             package: self.scope.package.clone(),
             type_parameters: self.declared_parameters(declaration),
+            unbounded_parameters: self.unbounded_parameters(declaration),
             is_interface: matches!(kind, "interface_declaration" | "annotation_type_declaration"),
             enum_constants: (kind == "enum_declaration").then(|| constant_count(declaration)),
             permitted: self.permitted(declaration, &own_name, &self.listed(declaration, "permits")),
@@ -1341,6 +1342,24 @@ impl<'a> Resolver<'a> {
                     .into_iter()
                     .find(|c| matches!(c.kind(), "type_identifier" | "identifier"))?;
                 Some((self.file.text_of(named).to_string(), self.bound(parameter)))
+            })
+            .collect()
+    }
+
+    fn unbounded_parameters(&self, declaration: Node) -> Vec<bool> {
+        children(declaration)
+            .into_iter()
+            .filter(|child| child.kind() == "type_parameters")
+            .flat_map(children)
+            .filter(|child| child.kind() == "type_parameter")
+            .map(|parameter| {
+                children(parameter)
+                    .into_iter()
+                    .filter(|part| part.kind() == "type_bound")
+                    .all(|bound| {
+                        named_children(bound).len() == 1
+                            && matches!(self.bound(parameter), Type::Class(name, _) if name == "java.lang.Object")
+                    })
             })
             .collect()
     }
