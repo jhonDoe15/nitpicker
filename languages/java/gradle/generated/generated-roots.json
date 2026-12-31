@@ -1,5 +1,7 @@
 {
   "buildOutput": "(?:^|/)(?:build/generated|target/generated-(?:test-)?sources|(?:build|target)/delombok)/",
+  "generatedLooking": "(?:^|/)(?:generated|generated-sources|generated-test-sources|gen)/|(?:^|/)src/[^/]+/generated/",
+  "vendoredFolders": ["json-shade", "shaded", "vendored", "third_party", "thirdparty"],
   "probeFile": "Sample.java",
   "processorOutput": "generated-sources/annotations"
 }
