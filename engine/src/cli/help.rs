@@ -126,7 +126,7 @@ nitpicker-engine java-structure --structure <out> --classes <out> --project <fol
 nitpicker-engine java-reuse --files <list> [--out <file>]"),
     public("java-review", "the source rules of Java and Kotlin that need no build, as JSON lines", "\
 nitpicker-engine java-review --in <file> [--out <file>]
-  {checks: [<rule>, ...]} on the first line of the input, then one line per file: {path, display, test}"),
+  {checks: [<rule>, ...]} on the first line of the input, then one line per file: {path, display, part}"),
     public("java-module", "every rule family of one Java source set in one process", "\
 nitpicker-engine [settings] java-module [--session <inbox>] <request.json>
   {handBack: <file>, families: [{name, command: java|cpd|java-structure|java-reuse|java-design-facts|spring-arch,
@@ -249,8 +249,6 @@ nitpicker-engine typescript-typed-serve < calls"),
 nitpicker-engine files-with-words --request <file> [--out <file>]"),
     internal("near-duplicate-search", "nitpicker's near-duplicate search", "\
 nitpicker-engine near-duplicate-search --in <file> --out <file>"),
-    internal("near-duplicate-findings", "the near-duplicate findings of some functions", "\
-nitpicker-engine near-duplicate-findings --in <file> --out <file>"),
     internal("near-duplicate-report", "the findings of the near-duplicate rule", "\
 nitpicker-engine near-duplicate-report --in <file> --out <file>"),
     internal("logic-decide", "answer shared/logic questions with the engine solver, one JSON line each", "\

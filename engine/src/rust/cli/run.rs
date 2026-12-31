@@ -118,8 +118,19 @@ fn read(given: &Given, rules: &Rules) -> Read {
     let mut options = engine::Options::default();
     options.language_mut::<Settings>().tests = tests.clone();
     let only = rules.only();
-    let result = engine::runner::run_read(&paths, &Rust, only, duplicates, &options, |at| files[at].file());
+    let mut result = engine::runner::run_read(&paths, &Rust, only, duplicates, &options, |at| files[at].file());
+    withhold_partial(&mut result);
     Read { files, tests, result }
+}
+
+/// With a file unread, a rule that concludes from all files together may miss the fact that would have kept it
+/// quiet, so what it concluded does not stand. Marks (`_` names) stay, as each only hides another tool's finding,
+/// and so does the unused-item rule, which looks for uses in the text of every file.
+fn withhold_partial(result: &mut RunResult) {
+    let concluded = &result.concluded;
+    result.findings.retain(|found| {
+        found.rule.starts_with('_') || found.rule == "no-unused-public-item" || !concluded.contains(found)
+    });
 }
 
 /// `rust <folder or file>... [--files <list>] [--custom-rules <path>]... [--rules <id>|custom/<id>,...] [--duplicates

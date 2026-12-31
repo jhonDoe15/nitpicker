@@ -269,11 +269,6 @@
       "reason": "Both sides are repository paths taken from the same project list, under different property names, so their casing cannot differ."
     },
     {
-      "rule": "nitpicker/no-filtered-positional-pairing",
-      "paths": ["languages/java/adapters/review-rules/string-calls/html/markup.mts"],
-      "reason": "The filter drops only %% and %n, which take no argument. Format strings with argument indexes are the known gap of issue #5153."
-    },
-    {
       "rule": "nitpicker/no-internal-module-mocks",
       "paths": ["languages/java/builds/reuse-ahead/frozen-listing.test.mts"],
       "reason": "The review process module runs on import and takes no parameters, so its computation cannot be injected."
