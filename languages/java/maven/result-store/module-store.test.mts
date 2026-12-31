@@ -64,7 +64,7 @@ function checked(root: string, stored: StoredModule, output = 'out.txt', option 
     options: { reportDir: stored.reportDir, option, tool: path.join(root, 'libs/tool.jar') },
     run: () => undefined,
   };
-  const reused = reuseStored([{ tasks: [task], stored }], { write: () => undefined });
+  const reused = reuseStored([{ tasks: [task], stored }]);
   const pending = reused.tasks[0];
   if (pending !== undefined) {
     const folder = String(pending.options['reportDir']);

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import { chainOf } from '../../../../shared/traversal.mts';
-import { parseJson } from '../../../../shared/values/readers.mts';
+import { listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { isFile } from '../../../../shared/filesystem.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import type { ToolTask } from '../parallel/concurrent-tools.mts';
@@ -56,17 +56,16 @@ function variables(environment: JavaEnvironment): [string, string | undefined][]
       if (value === undefined || !isRunLocal(value)) {
         return [[name, value]];
       }
-      return isFile(value) ? [[name, contentOf(value, '/')]] : [];
+      return isFile(value) ? [[name, contentOf(value)]] : [];
     })
     .sort(([left], [right]) => left.localeCompare(right));
 }
 
-function contentOf(file: string | undefined, basedir: string): string | undefined {
+function contentOf(file: string | undefined): string | undefined {
   if (file === undefined) {
     return undefined;
   }
-  const full = path.resolve(basedir, file);
-  return isFile(full) ? readFileSync(full, 'utf8') : 'unreadable';
+  return isFile(file) ? readFileSync(file, 'utf8') : 'unreadable';
 }
 
 function namedFiles(value: unknown): string[] {
@@ -76,7 +75,9 @@ function namedFiles(value: unknown): string[] {
     if (typeof next === 'string' && path.isAbsolute(next) && isFile(next)) {
       found.push(next);
     } else if (typeof next === 'object' && next !== null) {
-      pending.push(...Object.values(next));
+      for (const nested of listOf(Object.values(next))) {
+        pending.push(nested);
+      }
     }
   }
   return found;
@@ -149,8 +150,8 @@ export function checkInputs(task: ToolTask, inputs: ModuleInputs, code: string):
       task: task.name,
       options: values,
       variables: variables(environment),
-      springRoles: contentOf(springRoles, module.basedir),
-      springRules: contentOf(springRules, module.basedir),
+      springRoles: contentOf(springRoles),
+      springRules: contentOf(springRules),
     },
     paths: [...new Set([...modulePaths(inputs), ...namedFiles(values)])].sort(),
   };

@@ -76,8 +76,6 @@ function apart(check: Check): ToolTask {
   };
 }
 
-type Log = { readonly write: (text: string) => unknown };
-
 function keysOf(checks: readonly Check[], binary: string, log: Log): ReadonlyMap<string, string> {
   const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-check-keys-'));
   const request = path.join(work, 'request.json');
@@ -92,7 +90,7 @@ function keysOf(checks: readonly Check[], binary: string, log: Log): ReadonlyMap
     );
     const run = runEngineSync(['check-keys', '--request', request, '--out', out], { binary });
     if (run.status !== 0) {
-      log.write(`nitpicker: no stored Java results are used: ${run.stderr.trim()}\n`);
+      process.emitWarning(`nitpicker: no stored Java results are used: ${run.stderr.trim()}`);
       return new Map();
     }
     const keys = fieldOf(parseJson(readFileSync(out, 'utf8')), 'keys');
@@ -150,14 +148,14 @@ function restored(check: Check, key: string | undefined, store: ResultStore): bo
   return true;
 }
 
-export function reuseStored(modules: readonly CheckedModule[], log: Log): Reused {
+export function reuseStored(modules: readonly CheckedModule[]): Reused {
   const every = modules.flatMap(({ tasks }) => tasks);
   const open = storeOf(modules);
   if (open === undefined) {
     return { tasks: every, keep: () => undefined };
   }
   const checks = checksOf(modules);
-  const keys = keysOf(checks, open.binary, log);
+  const keys = keysOf(checks, open.binary);
   const store = resultStore(open.directory);
   pruneEntries(open.directory);
   const missed = new Set(checks.filter((check) => !restored(check, keys.get(check.id), store)));
