@@ -1,3 +1,4 @@
+const GUIDE_LINK = /^[ \t]*guide: ['"](?:docs|spec)\/[\w./-]+\.md['"],?$/gmu;
 const STRING_LITERAL = /'([^'\\\n]*)'|"([^"\\\n]*)"|`([^`\\$\n]*)`/gu;
 const ARGUMENT_GAP = /^\s*,\s*$/u;
 const PLAUSIBLE_PATH = /^[\w@.\-/]+$/u;
@@ -35,6 +36,7 @@ function plausibleJoins(run: readonly string[]): string[] {
  * String literals that can name a path, and the joins of adjacent literal arguments:
  * `path.join(dir, 'fixtures', 'a.json')` yields `fixtures`, `a.json` and `fixtures/a.json`.
  */
-export function pathLiterals(text: string): string[] {
-  return [...new Set(literalRuns(text).flatMap(plausibleJoins))];
+export function pathLiterals(file: string, text: string): string[] {
+  const source = file === 'shared/reference/pages.mts' ? text.replace(GUIDE_LINK, '') : text;
+  return [...new Set(literalRuns(source).flatMap(plausibleJoins))];
 }

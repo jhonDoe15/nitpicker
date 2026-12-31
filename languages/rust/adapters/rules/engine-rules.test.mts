@@ -302,6 +302,36 @@ describe('rustRuleFindings', () => {
     ]);
     expect(rustRuleFindings(given, [LIB], { run, policy: { exceptions } })).toEqual([]);
   });
+
+  it('drops rule findings on generated files', () => {
+    const pbjson: RustSource = {
+      path: 'src/generated/pbjson.rs',
+      text: 'pub fn a() {\n    b().unwrap();\n}\n',
+      test: false,
+      testLines: [],
+    };
+    const found = [
+      {
+        file: pbjson.path,
+        rule: 'no-unused-public-item',
+        line: 1,
+        column: 8,
+        message: 'Unused.',
+      },
+      {
+        file: pbjson.path,
+        rule: CERTAIN_RESULT,
+        line: 2,
+        column: 5,
+        message: 'Certain.',
+      },
+    ];
+    const rows = rustRuleFindings(context(process.execPath), [pbjson], {
+      run: reporting(found, []),
+    });
+
+    expect(rows).toEqual([]);
+  });
 });
 
 describe('the rules the preset runs', () => {

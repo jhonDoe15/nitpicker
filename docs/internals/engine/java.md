@@ -305,3 +305,5 @@ parameter as one of its own type variables, as `Consumer` does.
 The index reads the bound of `T` in `<T extends B> T`, with `B` a variable of the class, as `Object`. Every resolver
 types such a call as the receiver's type in one case: a method of a class `C<B extends C<B>>` returning some `C`, in a
 chain that starts at a method declared to return `C<?>`, whose result is only called on.
+
+- **Back references** (`adapters/jpa/back-references/`, `engine/src/java/back_references/`). The engine command `java-back-references --request <list> --out <json>` judges the `JpaLazyFetching` findings of a module (#7367): the list has `source\t<file>` lines, the entity model's files in Node's order, then `finding\t<line>\t<file>` lines, and the answer is `{ "dropped": [finding index] }`, or `{}` where Node has to judge them (a source that is not UTF-8, a pattern that gives up). Java and Kotlin text is read with JavaScript's idea of white space (U+FEFF is one, U+0085 is not) and of what an escape in a string may cover, so both versions answer alike. Node's version stays for that and for `NITPICKER_ENGINE=off`; `back-references.test.mts` runs both.

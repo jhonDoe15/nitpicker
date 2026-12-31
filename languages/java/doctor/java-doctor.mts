@@ -36,7 +36,7 @@ type BuildTool = keyof typeof BUILD_TOOLS;
 
 function errorProneCheck(environment: DoctorProject['environment']): DoctorCheck {
   return checked('JDK for Error Prone', 'JAVA_HOME', () => {
-    const project = projectJava(spawnSync);
+    const project = projectJava({ spawn: spawnSync, environment });
     const floor = Number(floorOf('jdkForErrorProne'));
     const able = [project, ...featureJdks(installedJdks({ spawn: spawnSync, environment }))].filter(
       ({ feature }) => feature >= floor,
@@ -56,9 +56,9 @@ function errorProneCheck(environment: DoctorProject['environment']): DoctorCheck
   });
 }
 
-function jdkCheck(): DoctorCheck {
+function jdkCheck(environment: DoctorProject['environment']): DoctorCheck {
   return checked('JDK', 'JAVA_HOME', () => {
-    const { java, feature } = projectJava(spawnSync);
+    const { java, feature } = projectJava({ spawn: spawnSync, environment });
     return versionFound('jdk', { version: String(feature), at: java });
   });
 }
@@ -86,5 +86,5 @@ function buildCheck(project: DoctorProject): DoctorCheck {
 }
 
 export function javaDoctor(project: DoctorProject): readonly DoctorCheck[] {
-  return [jdkCheck(), buildCheck(project), errorProneCheck(project.environment)];
+  return [jdkCheck(project.environment), buildCheck(project), errorProneCheck(project.environment)];
 }
