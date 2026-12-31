@@ -4,6 +4,7 @@ use crate::java::spring_arch::{Classes, world};
 use crate::java::types::compiled::{Call, CompiledClass, CompiledMethod, Value};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 const CLIENTS: [&str; 7] = [
     "org.springframework.web.client.RestOperations",
@@ -85,7 +86,7 @@ fn build_superclasses<'c>(classes: &'c Classes, name: &'c str) -> Vec<(&'c str, 
 }
 
 /// Whether a method calls one that a superclass of the build declares and that sends there.
-fn sends_above(classes: &Classes, name: &str, method: &CompiledMethod, kind: Sends) -> bool {
+fn sends_above(known: &Outbound, classes: &Classes, name: &str, method: &CompiledMethod, kind: Sends) -> bool {
     let above = classes.main.get(name).and_then(|class| class.superclass.as_deref());
     let mut calls: Vec<&Call> = targets(method)
         .filter(|call| call.owner == name || Some(call.owner.as_str()) == above)
@@ -96,9 +97,11 @@ fn sends_above(classes: &Classes, name: &str, method: &CompiledMethod, kind: Sen
     if calls.is_empty() {
         return false;
     }
-    build_superclasses(classes, name).into_iter().any(|(owner, class)| {
-        let sent = outbound(classes, owner, class, kind);
-        calls.iter().any(|call| sent.iter().any(|found| is_target(call, found)))
+    build_superclasses(classes, name).into_iter().any(|(owner, _)| {
+        let sent = known.senders(classes, owner, kind);
+        calls
+            .iter()
+            .any(|call| sent.contains(&(call.name.clone(), call.descriptor.clone())))
     })
 }
 
@@ -140,12 +143,18 @@ fn passes_entity(method: &CompiledMethod) -> bool {
 
 /// The methods of the class that send, those that get an entity from them, those all of these call and what stands in
 /// when one fails.
-pub fn outbound<'c>(classes: &Classes, name: &str, class: &'c CompiledClass, kind: Sends) -> Vec<&'c CompiledMethod> {
+fn sending<'c>(
+    known: &Outbound,
+    classes: &Classes,
+    name: &str,
+    class: &'c CompiledClass,
+    kind: Sends,
+) -> Vec<&'c CompiledMethod> {
     let methods: Vec<&CompiledMethod> = world::code_units(class).collect();
     let starts = |method: &CompiledMethod| {
         sends(classes, method, kind)
             || hands_over(classes, name, method, kind)
-            || sends_above(classes, name, method, kind)
+            || sends_above(known, classes, name, method, kind)
     };
     let senders: HashSet<usize> = (0..methods.len()).filter(|at| starts(methods[*at])).collect();
     if senders.is_empty() {
@@ -164,22 +173,39 @@ pub fn outbound<'c>(classes: &Classes, name: &str, class: &'c CompiledClass, kin
         .collect()
 }
 
-/// What `outbound` answers, kept for each class since every method of a contract asks.
+/// `sending` for a single question.
+pub fn outbound<'c>(classes: &Classes, name: &str, class: &'c CompiledClass, kind: Sends) -> Vec<&'c CompiledMethod> {
+    sending(&Outbound::default(), classes, name, class, kind)
+}
+
+/// A method by its name and descriptor.
+type Signature = (String, String);
+
+/// What `sending` answers, kept for each class since every method of a contract and every subclass asks.
 #[derive(Default)]
-pub struct Outbound(RefCell<HashMap<(String, Sends), HashSet<(String, String)>>>);
+pub struct Outbound(RefCell<HashMap<(String, Sends), Rc<HashSet<Signature>>>>);
 
 impl Outbound {
     pub fn has(&self, classes: &Classes, name: &str, method: &CompiledMethod, kind: Sends) -> bool {
-        let mut known = self.0.borrow_mut();
-        let found = known.entry((name.to_string(), kind)).or_insert_with(|| {
-            let sent = classes
-                .main
-                .get(name)
-                .map_or_default(|class| outbound(classes, name, class, kind));
+        self.senders(classes, name, kind)
+            .contains(&(method.name.clone(), method.descriptor.clone()))
+    }
+
+    fn senders(&self, classes: &Classes, name: &str, kind: Sends) -> Rc<HashSet<Signature>> {
+        let key = (name.to_string(), kind);
+        if let Some(found) = self.0.borrow().get(&key) {
+            return Rc::clone(found);
+        }
+        let sent = classes
+            .main
+            .get(name)
+            .map_or_default(|class| sending(self, classes, name, class, kind));
+        let found: Rc<HashSet<Signature>> = Rc::new(
             sent.into_iter()
                 .map(|method| (method.name.clone(), method.descriptor.clone()))
-                .collect()
-        });
-        found.contains(&(method.name.clone(), method.descriptor.clone()))
+                .collect(),
+        );
+        self.0.borrow_mut().insert(key, Rc::clone(&found));
+        found
     }
 }
