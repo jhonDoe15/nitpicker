@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
-import { readErrorProneFindings } from './java-errorprone.mts';
+import { errorProneFindings, readErrorProneFindings } from './java-errorprone.mts';
 
 type DiagnosticsOf = (root: string) => readonly unknown[];
 
@@ -495,5 +495,18 @@ describe('readErrorProneFindings', () => {
 
     expect(read('spring')).toEqual(['DeadException']);
     expect(read('google')).toEqual(['AnnotationPosition', 'DeadException']);
+  });
+});
+
+describe('errorProneFindings', () => {
+  it('takes what was read ahead for the report folder and reads the report when nothing was', () => {
+    const { projectRoot, reportRoot } = reportRootWith((root: string) => [
+      diagnostic(path.join(root, 'demo/A.java')),
+    ]);
+    const context = { reportRoot, roots: [projectRoot], lintedRoots: [''] };
+
+    expect(errorProneFindings({ [reportRoot]: [] }, context)).toEqual([]);
+    expect(errorProneFindings({}, context)).toEqual(readErrorProneFindings(context));
+    expect(errorProneFindings(undefined, context)).toHaveLength(1);
   });
 });
