@@ -36,7 +36,6 @@ describe('readWorkspace', () => {
       packages: [
         {
           name: 'a',
-          dependencyFree: false,
           manifestPath: '/work/a/Cargo.toml',
           edition: '2015',
           targets: [],

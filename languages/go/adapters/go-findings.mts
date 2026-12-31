@@ -70,7 +70,7 @@ function deadCodeFindings(
 }
 
 function testReports(context: GoContext, report: InspectReport, policy: GoPolicy) {
-  if (context.quick === true) {
+  if (context.quick) {
     return { facts: {}, findings: [], coverage: [] };
   }
   const testRun = readTestRun(context.reportRoot);

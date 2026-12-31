@@ -65,6 +65,7 @@ fn a_page_of_rows_needs_an_order_in_mongodb_mybatis_and_built_texts() {
         "BuiltPages.java:12",
         "BuiltPages.java:26",
         "BuiltPages.java:45",
+        "BuiltPages.java:69",
     ];
     assert_eq!(locations("UnorderedQuery", "row-pages"), expected);
 }

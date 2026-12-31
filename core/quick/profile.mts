@@ -12,13 +12,16 @@ type Profile = {
   readonly analyzerNames?: readonly string[];
 };
 
-const QUICK_SKIPPED_ANALYZERS = ['coverage', 'crap', 'mutation', 'rust-tests', 'test-console'];
+const COVERAGE = 'coverage';
+const TESTS = 'tests';
 
-const JVM_SKIPPED_TOOLS = ['tests', 'jacoco', 'crap', 'pit', 'test-runtime'];
+const QUICK_SKIPPED_ANALYZERS = [COVERAGE, 'crap', 'mutation', 'rust-tests', 'test-console'];
+
+const JVM_SKIPPED_TOOLS = [TESTS, 'jacoco', 'crap', 'pit', 'test-runtime'];
 
 const QUICK_SKIPPED_TOOLS: ReadonlyMap<string, readonly string[]> = new Map([
-  ['go', ['tests', 'race', 'slow-test', 'test-console', 'coverage', 'crap']],
-  ['python', ['tests', 'coverage', 'crap', 'test-runtime']],
+  ['go', [TESTS, 'race', 'slow-test', 'test-console', COVERAGE, 'crap']],
+  ['python', [TESTS, COVERAGE, 'crap', 'test-runtime']],
   ['java', JVM_SKIPPED_TOOLS],
   ['kotlin', JVM_SKIPPED_TOOLS],
 ]);

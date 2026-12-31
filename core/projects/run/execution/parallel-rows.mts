@@ -172,7 +172,7 @@ async function runRowsInParallel(
   rows: readonly ProjectRow[],
   { context, capacity, stop }: Parallel,
 ): Promise<readonly ProjectRow[]> {
-  const checks = packageChecksOf(rows, capacity, context.cli);
+  const checks = packageChecksOf(rows, { capacity, cli: context.cli });
   const semaphore = createWeightedSemaphore(capacity.slots);
   const resultsRoot = await mkdtemp(path.join(tmpdir(), 'nitpicker-projects-'));
   const broker = await startMemoryBroker(runMemoryMegabytes());

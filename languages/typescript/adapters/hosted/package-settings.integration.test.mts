@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fieldOf } from '../../../../shared/values/readers.mts';
+import { isDeepStrictEqual } from 'node:util';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'node:fs';
 import { startRunHosts } from '../../../../core/projects/run/execution/run-hosts/run-hosts.mts';
 import { executeAnalyzerTask } from '../../../../core/diff/execution/process.mts';
@@ -102,27 +104,39 @@ async function findings(root: string, kind: string, environment: NodeJS.ProcessE
   return report.findings;
 }
 
+const REPORTED_RULES = {
+  prettier: ['prettier/prettier'],
+  'coding-standards': ['baseline-expansion'],
+  duplicates: ['duplicate-clone', 'duplicate-clone-size'],
+  'test-runtime': ['test-runtime', 'category-count'],
+  coupling: ['coupling', 'module-coupling', 'package-coupling'],
+  'dead-code': ['files'],
+};
+
 it('reads each package layout and exclusions again for all six shared checks', async () => {
   const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-diff-')));
   const hosts = await startRunHosts({}, { checks: 'parallel' });
   try {
-    expect(hosts.environment['NITPICKER_RUN_HOSTS']).toBeTruthy();
+    expect(hosts.environment['NITPICKER_RUN_HOSTS']).toEqual(expect.any(String));
     const base = path.join(directory, 'head');
     const checked = fixture(base, 'src');
     const excluded = fixture(base, 'other');
-    for (const kind of [
-      'prettier',
-      'coding-standards',
-      'duplicates',
-      'test-runtime',
-      'coupling',
-      'dead-code',
-    ]) {
+    const outcomes: unknown[] = [];
+    for (const kind of Object.keys(REPORTED_RULES)) {
       const first = await findings(checked, kind, hosts.environment);
-      expect(first.length, kind).toBeGreaterThan(0);
-      expect(await findings(excluded, kind, hosts.environment), kind).toEqual([]);
-      expect(await findings(checked, kind, hosts.environment), kind).toEqual(first);
+      const elsewhere = await findings(excluded, kind, hosts.environment);
+      const again = await findings(checked, kind, hosts.environment);
+      const rules = [...new Set(first.map((finding) => fieldOf(finding, 'rule')))];
+      outcomes.push({ kind, rules, elsewhere, unchanged: isDeepStrictEqual(again, first) });
     }
+    expect(outcomes).toEqual(
+      Object.entries(REPORTED_RULES).map(([kind, rules]) => ({
+        kind,
+        rules,
+        elsewhere: [],
+        unchanged: true,
+      })),
+    );
   } finally {
     await hosts.close();
     rmSync(directory, { recursive: true, force: true });

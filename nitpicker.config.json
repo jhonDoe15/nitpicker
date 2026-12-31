@@ -614,7 +614,10 @@
     },
     {
       "rule": "nitpicker/no-null",
-      "paths": ["languages/typescript/preset/unused-api/engine/project-inputs.mts"],
+      "paths": [
+        "languages/typescript/adapters/typecheck/removed-options/typescript7-config.mts",
+        "languages/typescript/preset/unused-api/engine/project-inputs.mts"
+      ],
       "reason": "A tsconfig unsets an option it inherits through extends only with null; this object is written as the engine's tsconfig JSON."
     },
     {
@@ -849,6 +852,11 @@
         "core/diff/execution/processes/idle-hosts.mts"
       ],
       "reason": "Deliberate per-process registries of the analyzer scheduler: the running child processes, which a scheduler run stops when it gets SIGINT or SIGTERM, and the idle analyzer hosts, which tasks of the same command, folder and Node options reuse, also across the packages one nitpicker process or project worker runs in turn, with how a project worker keeps them between its jobs. They live as long as that process."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": ["core/diff/git/head-checkout/checkout-folders.mts"],
+      "reason": "Deliberate per-process registry of the checkout slot locks this process holds: a lock file that names the process's own id reads as stale to acquireFileLock, so a second checkout of the same process would take over the slot without it."
     },
     {
       "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",

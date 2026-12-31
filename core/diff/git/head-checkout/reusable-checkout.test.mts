@@ -14,7 +14,10 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { temporaryRootMaker } from '../../../test-support/temporary-roots.mts';
 import { removeTrackedTemporaryPaths } from '../../../tooling/temporary-files.mts';
-import { REUSABLE_HEAD_PREFIX } from '../../../tooling/cache-folder/snapshot-worktree.mts';
+import {
+  HEAD_CHECKOUTS_FOLDER,
+  REUSABLE_HEAD_PREFIX,
+} from '../../../tooling/cache-folder/snapshot-worktree.mts';
 import { commit, useGitFixtures } from '../test-support/git-repository.mts';
 import { writeFiles } from '../test-support/fixture-files.mts';
 import { runGit } from '../repository/command.mts';
@@ -263,10 +266,10 @@ describe('reusable head checkout', () => {
     const repository = createGitRepository({ 'a.txt': 'a\n', 'sub/b.txt': 'b\n' });
     const blockedCache = temporaryRoot();
     mkdirSync(path.join(blockedCache, 'nitpicker'), { recursive: true });
-    writeFileSync(path.join(blockedCache, 'nitpicker', 'head-checkouts'), 'blocked');
+    writeFileSync(path.join(blockedCache, 'nitpicker', HEAD_CHECKOUTS_FOLDER), 'blocked');
 
     const lockBlockedCache = temporaryRoot();
-    mkdirSync(path.join(lockBlockedCache, 'nitpicker', 'head-checkouts', 'folders.lock'), {
+    mkdirSync(path.join(lockBlockedCache, 'nitpicker', HEAD_CHECKOUTS_FOLDER, 'folders.lock'), {
       recursive: true,
     });
 
@@ -301,7 +304,7 @@ describe('reusable head checkout', () => {
     const projectFolder = path.dirname(firstExhausted.temporaryRoot);
     firstExhausted.remove();
     mkdirSync(path.join(projectFolder, `${REUSABLE_HEAD_PREFIX}.lock`), { recursive: true });
-    for (let slot = 2; slot <= 32; slot += 1) {
+    for (const slot of Array.from({ length: 31 }, (_, index) => index + 2)) {
       mkdirSync(path.join(projectFolder, `${REUSABLE_HEAD_PREFIX}-${String(slot)}.lock`), {
         recursive: true,
       });
@@ -314,13 +317,20 @@ describe('reusable head checkout', () => {
 
     expect(path.basename(base.worktreeRoot)).toBe('base');
     expect(isSparseWorktree(sparse.worktreeRoot)).toBe(true);
-    expect(blocked.worktreeRoot).not.toContain('head-checkouts');
-    expect(lockBlocked.worktreeRoot).not.toContain('head-checkouts');
-    expect(exhausted.worktreeRoot).not.toContain('head-checkouts');
-    for (const worktree of [base, sparse, blocked, lockBlocked, exhausted]) {
+    expect(blocked.worktreeRoot).not.toContain(HEAD_CHECKOUTS_FOLDER);
+    expect(lockBlocked.worktreeRoot).not.toContain(HEAD_CHECKOUTS_FOLDER);
+    expect(exhausted.worktreeRoot).not.toContain(HEAD_CHECKOUTS_FOLDER);
+    const fallbacks = [base, sparse, blocked, lockBlocked, exhausted];
+    for (const worktree of fallbacks) {
       worktree.remove();
-      expect(existsSync(worktree.worktreeRoot)).toBe(false);
     }
+    expect(fallbacks.map(({ worktreeRoot }) => existsSync(worktreeRoot))).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
 
     expect(() =>
       addReusableHeadWorktree(path.join(temporaryRoot(), 'missing-repo'), {
@@ -328,7 +338,7 @@ describe('reusable head checkout', () => {
         directoryName: 'head',
         environment: { XDG_CACHE_HOME: temporaryRoot() },
       }),
-    ).toThrow();
+    ).toThrow('ENOENT');
   });
 
   it('is left untouched by stale-worktrees cleanup and releases its lock on signal cleanup', () => {

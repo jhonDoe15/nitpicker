@@ -1,9 +1,8 @@
-import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
-import { environmentWithoutGit } from '../../../../../../../shared/test-support/environment/git-free-environment.mts';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { useTemplateRepository } from '../../../../../../../shared/test-support/environment/template-repository.mts';
 import { writeFileTree } from '../../../../test-support/file-tree.mts';
 import { siblingImportEntries } from '../sibling-entries.mts';
 
@@ -18,23 +17,7 @@ const WORKSPACE = {
   'packages/app/package.json': '{"name":"@acme/app"}',
 };
 
-const template = mkdtempSync(path.join(tmpdir(), 'entering-imports-template-'));
-
-function git(cwd: string, arguments_: string[]): void {
-  execFileSync('git', arguments_, {
-    cwd,
-    env: { ...environmentWithoutGit(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
-    timeout: 10_000,
-  });
-}
-
-beforeAll(() => {
-  git(template, ['init', '-q']);
-});
-
-afterAll(() => {
-  rmSync(template, { recursive: true, force: true });
-});
+const asRepository = useTemplateRepository('entering-imports-template-');
 
 function paths(mapping: Readonly<Record<string, readonly string[]>>): string {
   return JSON.stringify({ compilerOptions: { lib: ['ES2022'], types: [], paths: mapping } });
@@ -47,8 +30,7 @@ function entered(files: Readonly<Record<string, string>>, isRepository: boolean)
   });
   writeFileTree(root, { ...WORKSPACE, ...files });
   if (isRepository) {
-    cpSync(template, root, { recursive: true });
-    git(root, ['add', '.']);
+    asRepository(root);
   }
   return siblingImportEntries(path.join(root, 'packages/lib'), LAYOUT);
 }

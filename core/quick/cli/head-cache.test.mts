@@ -104,7 +104,7 @@ describe('the head side of a quick run in the findings cache', () => {
 
     expect(first.calls).toBeGreaterThan(0);
     expect(repeated.calls).toBe(0);
-    expect(repeated.progress).toContain('nitpicker: head 1 analyzer cached');
+    expect(repeated.progress).toEqual(['nitpicker: head 1 analyzer cached']);
     expect([repeated.exitCode, repeated.newFindings]).toEqual([1, ['added-finding']]);
     expect((await run([...flags, '--no-cache'])).calls).toBeGreaterThan(0);
     expect((await run(['--all'])).calls).toBeGreaterThan(0);

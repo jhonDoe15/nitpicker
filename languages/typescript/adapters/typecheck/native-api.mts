@@ -57,7 +57,7 @@ type NativeSnapshotUpdate = {
     readonly kind: 'layer';
     readonly files: Readonly<Record<string, string>>;
   };
-  readonly ensurePrograms?: boolean;
+  readonly ensurePrograms?: true;
 };
 
 export type NativeSnapshot = {

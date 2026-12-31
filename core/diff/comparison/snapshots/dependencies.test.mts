@@ -5,6 +5,10 @@ import { PACKAGE_ROOT } from '../../../tooling/tool-resolution.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { temporaryRootMaker } from '../../../test-support/temporary-roots.mts';
 import { useGitFixtures } from '../../git/test-support/git-repository.mts';
+import {
+  headCheckoutsRoot,
+  REUSABLE_HEAD_PREFIX,
+} from '../../../tooling/cache-folder/snapshot-worktree.mts';
 import { prepareShared } from './dependencies.mts';
 import { readSnapshotLayout, withSnapshotRoots } from './layout.mts';
 
@@ -53,8 +57,13 @@ describe('withSnapshotRoots', () => {
 
     expect(roots.sharedBase).toBeUndefined();
     expect(roots.sharedHead).toBeUndefined();
-    expect(roots.headSnapshotRoot).toContain('head-checkouts');
-    expect(roots.headSnapshotRoot.endsWith(path.join('head', 'app'))).toBe(true);
+    const checkouts = headCheckoutsRoot({ XDG_CACHE_HOME: cache }) ?? '';
+    expect(path.relative(checkouts, roots.headSnapshotRoot).split(path.sep)).toEqual([
+      expect.stringMatching(/^[0-9a-f]{16}$/u),
+      REUSABLE_HEAD_PREFIX,
+      'head',
+      'app',
+    ]);
     expect(existsSync(roots.baseProjectRoot)).toBe(false);
   });
 

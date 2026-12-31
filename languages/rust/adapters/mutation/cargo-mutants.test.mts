@@ -318,10 +318,10 @@ describe('runMutants', () => {
       expect(spawn).toHaveBeenCalledExactlyOnceWith(
         'cargo',
         expect.not.arrayContaining(['--list']),
-        expect.objectContaining({
-          env: expect.objectContaining({ CARGO_TARGET_DIR: build, CARGO_BUILD_BUILD_DIR: build }),
-        }),
+        expect.anything(),
       );
+      const env = vi.mocked(spawn).mock.calls[0]?.[2].env;
+      expect([env?.['CARGO_TARGET_DIR'], env?.['CARGO_BUILD_BUILD_DIR']]).toEqual([build, build]);
     },
   );
 
@@ -335,7 +335,15 @@ describe('runMutants', () => {
     expect(runMutants({ ...context, spawn }, workspace(WORK))).toEqual(SKIPPED_RUN);
 
     expect(spawn).toHaveBeenCalledTimes(2);
-    expect(spawn.mock.calls[0]?.[1]).toEqual(expect.arrayContaining(['--workspace', '--list']));
+    expect(spawn.mock.calls[0]?.[1]).toEqual([
+      'mutants',
+      '--output',
+      expect.any(String),
+      '--no-shuffle',
+      '--cap-lints=true',
+      '--workspace',
+      '--list',
+    ]);
     expect(spawn.mock.calls[1]?.[2].env?.['CARGO_TARGET_DIR']).toBe(
       path.join(target, 'mutants-target'),
     );

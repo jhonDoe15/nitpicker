@@ -1,10 +1,10 @@
 import { readdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import type { Mutant, MutationReport } from '../../quality-areas/typed/mutation.mts';
 import { testOptions } from '../../test-runners/test-support/test-options.mts';
 import { strictProjects } from '../test-support/strict-project.mts';
+import { statusesOf, tsconfigPathOf } from '../test-support/survivor-check.mts';
 import { checkSurvivingMutants } from './check-survivors.mts';
 
 const projects = strictProjects('nitpicker-survivor-check-');
@@ -36,7 +36,7 @@ function mutantFor(
 }
 
 function tsconfigFor(root: string, relaxed?: object) {
-  const tsconfigPath = path.join(root, 'tsconfig.json');
+  const tsconfigPath = tsconfigPathOf(root);
   return {
     tsconfigPath,
     writeRelaxed: () => {
@@ -46,10 +46,6 @@ function tsconfigFor(root: string, relaxed?: object) {
       return Promise.resolve();
     },
   };
-}
-
-function statusesOf(report: MutationReport, file = 'src/main.ts'): string[] {
-  return (report.files?.[file]?.mutants ?? []).map(({ status }) => status);
 }
 
 describe.each(['native', 'project'] as const)(

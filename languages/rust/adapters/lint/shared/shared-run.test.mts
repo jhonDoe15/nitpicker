@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import * as locks from '../../../../../core/tooling/file-lock.mts';
+import { acquireFileLock } from '../../../../../core/tooling/file-lock.mts';
 import { runProjectsEnvironment } from '../../../../../shared/processes/run-projects/run-projects.mts';
 import { clippy } from '../clippy-run.mts';
 import { compilerMessage } from '../../test-support/cargo-messages.mts';
@@ -226,15 +226,15 @@ describe('the features of the crates', () => {
         : result;
     };
     const { context } = contextOf('cli', { environment, replies: { clippy: passed, tree } });
-    const lock = vi
-      .spyOn(locks, 'acquireFileLock')
-      .mockReturnValueOnce({ acquired: false, holder: 1 });
-    try {
-      expect(sharedInvocation(context, wider)?.selection).toEqual(['-p', 'app', '-p', 'cli']);
-      expect(selected).toEqual([['base'], ['cli'], ['app'], ['app', 'base'], ['app', 'cli']]);
-    } finally {
-      lock.mockRestore();
-    }
+    const acquireLock = vi.fn(acquireFileLock).mockReturnValueOnce({ acquired: false, holder: 1 });
+
+    expect(sharedInvocation({ ...context, acquireLock }, wider)?.selection).toEqual([
+      '-p',
+      'app',
+      '-p',
+      'cli',
+    ]);
+    expect(selected).toEqual([['base'], ['cli'], ['app'], ['app', 'base'], ['app', 'cli']]);
   });
 
   it('are asked again when cargo did not finish the first time', () => {

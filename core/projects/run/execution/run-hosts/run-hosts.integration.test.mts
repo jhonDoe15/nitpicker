@@ -96,7 +96,7 @@ describe("the run's shared hosts", () => {
     await Promise.resolve();
     expect(launch).not.toHaveBeenCalled();
     const free = await slots.tryAcquireKept(1);
-    expect(free).toBeDefined();
+    expect(free).toBeTypeOf('function');
     free?.();
   });
 

@@ -73,7 +73,7 @@ describe('how many projects run at once', () => {
 
 function checks(rows: readonly ProjectRow[], cpus: number, jobs?: number) {
   const cli = jobs === undefined ? monorepoCli() : monorepoCli({ jobs });
-  return packageChecksOf(rows, capacityOf(rows, cli, cpus), cli, cpus);
+  return packageChecksOf(rows, { capacity: capacityOf(rows, cli, cpus), cli }, cpus);
 }
 
 it('counts only selected TypeScript projects for the shared package checks', () => {

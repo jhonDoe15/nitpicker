@@ -64,4 +64,12 @@ public class BuiltPages {
         query.setFirstResult(page * 20);
         return query.getResultList();
     }
+
+    interface Splits {
+        @Select({"select id from customer", "limit #{size}"})
+        List<String> page(int size);
+
+        @Select({"select id from customer", "order by id limit #{size}"})
+        List<String> sortedPage(int size);
+    }
 }

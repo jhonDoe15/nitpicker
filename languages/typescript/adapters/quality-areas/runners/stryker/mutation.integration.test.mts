@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
 import { PACKAGE_ROOT } from '../../../../../../core/tooling/tool-resolution.mts';
-import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
+import { fieldOf, listOf, parseJson } from '../../../../../../shared/values/readers.mts';
 import { testOptions } from '../../../test-runners/test-support/test-options.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import { MUTATION_REPORT_PATH } from '../scope/mutation-scope.mts';
@@ -160,7 +160,8 @@ describe('the Stryker run of a change', () => {
     const fake = stryker([], report);
 
     const headOutcome = await mutationReport(project, undefined, fake.run);
-    expect(fake.configs[0]).toContain('"checkers": []');
+    const config = (fake.configs[0] ?? '').replaceAll(/^export default |;\n$/gu, '');
+    expect(fieldOf(parseJson(config), 'checkers')).toEqual([]);
     expect(headOutcome.report?.files?.['src/a.ts']?.mutants?.map(({ status }) => status)).toEqual([
       'CompileError',
       'Survived',
