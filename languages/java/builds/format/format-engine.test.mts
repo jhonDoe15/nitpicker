@@ -55,7 +55,13 @@ describe('javaFormatOnEngine', () => {
       unformatted: ['/p/A.java'],
       left: ['/p/C.java'],
     });
-    expect(calls).toEqual([['java-format', '--files', '--out', '--left', '--formatter-jdk', '25']]);
+    expect(calls).toEqual([
+      [
+        'java-format',
+        ...['--files', '--out', '--left', '--formatter-version', '1.35.0'],
+        ...['--formatter-jdk', '25'],
+      ],
+    ]);
   });
 
   it('passes the flags of the style and the project, and names no JDK it cannot tell', () => {
@@ -66,7 +72,11 @@ describe('javaFormatOnEngine', () => {
     });
 
     expect(calls).toEqual([
-      ['java-format', '--files', '--out', '--left', '--aosp', ...flags, '--replace'],
+      [
+        'java-format',
+        ...['--files', '--out', '--left', '--formatter-version', '1.35.0'],
+        ...['--aosp', ...flags, '--replace'],
+      ],
     ]);
   });
 
@@ -79,13 +89,31 @@ describe('javaFormatOnEngine', () => {
     const version = formatterVersion(style, readPinnedTools(), undefined);
     javaFormatOnEngine({ ...plan, style, version }, environment, { run: answering });
 
-    expect(calls).toEqual([['java-format', '--files', '--out', '--left', ...flags]]);
+    expect(calls).toEqual([
+      [
+        'java-format',
+        ...['--files', '--out', '--left', '--formatter-version', String(version)],
+        ...flags,
+      ],
+    ]);
+  });
+
+  it.each(['2.89.0', '2.98.0', '2.99.0', '2.103.0'])('names the palantir release %s', (version) => {
+    const { plan, calls, answering, environment } = setup();
+    javaFormatOnEngine({ ...plan, style: 'palantir', version }, environment, { run: answering });
+
+    expect(calls).toEqual([
+      [
+        'java-format',
+        ...['--files', '--out', '--left', '--formatter-version', version, '--palantir'],
+      ],
+    ]);
   });
 
   it.each([
     ['another formatter', { style: 'spring' }],
     ['a version that formats in another way', { version: '1.36.0' }],
-    ['a palantir version that formats in another way', { style: 'palantir', version: '2.91.0' }],
+    ['a palantir version that formats in another way', { style: 'palantir', version: '2.88.0' }],
     ['an unknown version', { version: undefined }],
     ['a file name that a list cannot hold', { files: ['/p/A\nB.java'] }],
   ])('does not call the engine for %s', (_, change) => {
@@ -167,14 +195,21 @@ describe('javaFormatOnEngine without an answer', () => {
 
 describe('writeJavaFormatAnswer', () => {
   it('writes the answer that the Gradle task reads', () => {
-    const { root, plan, answering, environment } = setup();
+    const { root, plan, calls, answering, environment } = setup();
     const answer = path.join(root, 'work/answer.json');
     mkdirSync(path.dirname(answer));
-    writeJavaFormatAnswer({ ...plan, answer }, environment, { run: answering });
+    const palantir = { ...plan, style: 'palantir', version: '2.99.0', answer };
+    writeJavaFormatAnswer(palantir, environment, { run: answering });
 
     expect(JSON.parse(readFileSync(answer, 'utf8'))).toEqual({
       unformatted: ['/p/A.java'],
       left: ['/p/C.java'],
     });
+    expect(calls).toEqual([
+      [
+        'java-format',
+        ...['--files', '--out', '--left', '--formatter-version', '2.99.0', '--palantir'],
+      ],
+    ]);
   });
 });

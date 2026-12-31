@@ -1,7 +1,10 @@
 use crate::java::formatter::input::{Input, Kind, newlines};
-use crate::java::formatter::{Options, javadoc};
+use crate::java::formatter::{Options, Release, javadoc};
 use regex::Regex;
 use std::sync::LazyLock;
+
+/// The palantir-java-format release that repeats all slashes of a comment on the lines it is broken into.
+const KEPT_SLASHES: Release = (2, 91);
 
 /// `/*name=*/` for a comment that names a parameter and has white space inside.
 fn parameter(input: &Input, tok: usize) -> Option<String> {
@@ -36,7 +39,7 @@ pub fn flat(input: &Input, tok: usize, options: &Options) -> String {
 pub fn rewritten(input: &Input, tok: usize, column: usize, options: &Options) -> String {
     let text = input.of(tok);
     match input.toks[tok].kind {
-        Kind::LineComment => line_comment(newlines::lines(text)[0], column, options.width),
+        Kind::LineComment => line_comment(newlines::lines(text)[0], column, options),
         Kind::BlockComment => {
             let own = (options.javadoc && input.is_javadoc(tok)).then(|| javadoc::formatted(text, column));
             let text = own.as_deref().unwrap_or(text);
@@ -66,20 +69,28 @@ fn spaced(line: &str) -> String {
     }
 }
 
-fn line_comment(line: &str, column: usize, width: usize) -> String {
+fn line_comment(line: &str, column: usize, options: &Options) -> String {
     let mut line = spaced(line.trim_matches(newlines::is_space));
     if line.starts_with("// MOE:") {
         return line;
     }
+    let width = options.width;
+    let slashes = match options.release >= KEPT_SLASHES {
+        true => line.len() - line.trim_start_matches('/').len(),
+        false => 2,
+    };
     let mut lines = Vec::new();
     while newlines::width(&line) + column > width {
         let units: Vec<u16> = line.encode_utf16().collect();
         let is_blank = |unit: u16| char::from_u32(u32::from(unit)).is_some_and(newlines::is_space);
-        let Some(at) = (3..=width.saturating_sub(column)).rev().find(|at| is_blank(units[*at])) else {
+        let Some(at) = (slashes + 1..=width.saturating_sub(column))
+            .rev()
+            .find(|at| is_blank(units[*at]))
+        else {
             break;
         };
         lines.push(String::from_utf16_lossy(&units[..at]));
-        line = format!("//{}", String::from_utf16_lossy(&units[at..]));
+        line = format!("{}{}", "/".repeat(slashes), String::from_utf16_lossy(&units[at..]));
     }
     lines.push(line);
     let trimmed: Vec<&str> = lines.iter().map(|line| newlines::trim(line)).collect();

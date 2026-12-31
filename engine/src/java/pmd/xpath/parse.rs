@@ -6,12 +6,12 @@ mod shape;
 mod steps;
 mod syntax;
 
-pub use shape::gives_a_flag;
+pub use shape::{gives_a_flag, unfocused};
 pub use syntax::{Axis, Cmp, Expr, Key, Lambda, Math, Order, Sets, Test};
 
 use super::value::{Item, Literals, Own, Seq};
 use lexer::{Tok, lex};
-use shape::{Reads, several, unfocused};
+use shape::{Reads, several};
 use std::collections::HashSet;
 use std::sync::Arc;
 

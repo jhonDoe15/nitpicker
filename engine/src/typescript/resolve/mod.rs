@@ -10,6 +10,7 @@ pub use builtin::is_builtin;
 pub use side::{Side, note_unread, recorded, side_parsed_in, take_unread, with_named_parsed, with_side_parsed};
 
 use compiler::config::{self, Options};
+pub use compiler::circles::extends_in_a_circle;
 pub use compiler::json::{Json, object as json_object};
 pub use compiler::paths::normalize as normalized;
 use rustc_hash::FxHashSet;

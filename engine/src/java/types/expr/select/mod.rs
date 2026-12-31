@@ -3,6 +3,8 @@ use super::{Call, Shape, boxed};
 use crate::java::types::model::{ClassInfo, Method, Type};
 use crate::java::types::scope::Resolver;
 
+mod unknown;
+
 type Candidate<'c> = (&'c ClassInfo, &'c Method);
 
 /// The arguments of a call in one of the phases of the search: exact, with boxing, with a variable number of arguments.
@@ -148,12 +150,12 @@ impl Resolver<'_> {
         if phase.number != 2 || !all.all(|(_, method)| method.varargs && !method.parameters.is_empty()) {
             return None;
         }
-        self.unbeaten(applicable, phase)
+        self.unbeaten(applicable, phase).first().copied()
     }
 
     /// The candidates are added in order: one that a kept candidate beats is dropped, one that beats kept candidates
-    /// drops them, and the first one left is taken.
-    pub(super) fn unbeaten<'c>(&self, applicable: &[Candidate<'c>], phase: Phase) -> Option<Candidate<'c>> {
+    /// drops them. PMD takes the first one left.
+    pub(super) fn unbeaten<'c>(&self, applicable: &[Candidate<'c>], phase: Phase) -> Vec<Candidate<'c>> {
         let beats = |first: &Method, second: &Method| {
             self.more_specific(first, second, phase) && !self.more_specific(second, first, phase)
         };
@@ -164,7 +166,7 @@ impl Resolver<'_> {
                 kept.push(*candidate);
             }
         }
-        kept.first().copied()
+        kept
     }
 
     fn narrower(&self, method: &Method, other: &Method, shapes: &[Shape]) -> bool {

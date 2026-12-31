@@ -11,7 +11,7 @@ fn own(node: &Node) -> String {
 
 fn true_literal() -> Tree {
     let mut node = make("literal", Vec::new());
-    node.literal = Some("boolean".into());
+    node.literal = Some("boolean");
     node.value = Some("true".into());
     Arc::new(node)
 }
@@ -122,7 +122,7 @@ fn branches_of(statement: &Tree) -> Vec<Tree> {
 }
 
 fn expanded(statement: &Tree) -> Vec<Tree> {
-    match &*statement.kind {
+    match statement.kind {
         "for" => loop_as_while(statement),
         "if" => branches_of(statement),
         "block" => statement.children.clone(),

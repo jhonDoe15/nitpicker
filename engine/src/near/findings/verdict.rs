@@ -33,7 +33,7 @@ pub struct Run<'t> {
 }
 
 fn is_loop(node: &Node) -> bool {
-    matches!(&*node.kind, "for" | "while" | "do" | "foreach")
+    matches!(node.kind, "for" | "while" | "do" | "foreach")
 }
 
 #[derive(Default)]
@@ -66,7 +66,7 @@ impl<'t> Around<'_, 't> {
         }
         let is_late = is_late || node.is("lambda");
         for (slot, child) in node.children.iter().enumerate() {
-            let is_target = (matches!(&*node.kind, "declare" | "foreach" | "parameter") && slot == 1)
+            let is_target = (matches!(node.kind, "declare" | "foreach" | "parameter") && slot == 1)
                 || (node.is("assign") && node.value_is("=") && slot == 0);
             if !(is_target && child.is_bound()) {
                 self.visit(child, is_late);

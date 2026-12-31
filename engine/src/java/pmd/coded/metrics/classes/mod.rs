@@ -140,7 +140,7 @@ fn logic_share(ctx: &Ctx, methods: &[u32]) -> f64 {
 }
 
 /// A number as `java.text.MessageFormat` writes it.
-fn grouped(count: i64) -> String {
+pub fn grouped(count: i64) -> String {
     let digits = count.to_string();
     let mut out = String::new();
     for (at, digit) in digits.chars().enumerate() {

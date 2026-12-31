@@ -6,7 +6,9 @@ mod shown;
 pub use printer::TypePrinter;
 pub use shown::shown_parameters;
 
+use super::bestpractices::MAXIMUM_ASSERTS;
 use super::ctx::Ctx;
+use super::properties::limit;
 use std::fmt::Write as _;
 
 pub(super) const EXPRESSIONS: &[&str] = &[
@@ -68,6 +70,14 @@ pub fn formatted(pattern: &str, args: &[String]) -> String {
     out
 }
 
+/// A property as PMD prints it: a number as it reads it.
+fn property_text(ctx: &Ctx, name: &str) -> Option<String> {
+    if name == MAXIMUM_ASSERTS.0 {
+        return Some(limit(ctx, MAXIMUM_ASSERTS).to_string());
+    }
+    ctx.property(name).map(str::to_string)
+}
+
 pub fn expanded(ctx: &Ctx, message: String, node: u32) -> String {
     if !message.contains("${") {
         return message;
@@ -82,7 +92,7 @@ pub fn expanded(ctx: &Ctx, message: String, node: u32) -> String {
         let value = if name == "variableName" {
             variable_name(ctx, node)
         } else {
-            ctx.property(&name).map(str::to_string)
+            property_text(ctx, &name)
         };
         match value {
             Some(value) => {

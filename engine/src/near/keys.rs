@@ -72,7 +72,7 @@ impl Keyer<'_> {
 
     fn label(&mut self, node: &Node) {
         if node.is("name") {
-            if node.binding.as_deref() == Some("bound") {
+            if node.binding == Some("bound") {
                 self.bound_label(node);
             } else if self.mode.values {
                 self.out.push_str("f=");
@@ -84,14 +84,14 @@ impl Keyer<'_> {
         }
         if node.is("literal") {
             self.out.push_str("l:");
-            self.out.push_str(node.literal.as_deref().unwrap_or(""));
+            self.out.push_str(node.literal.unwrap_or(""));
             if self.mode.values {
                 self.out.push('=');
                 json_text(&mut self.out, node.value.as_deref());
             }
             return;
         }
-        self.out.push_str(&node.kind);
+        self.out.push_str(node.kind);
         if let Some(value) = &node.value {
             self.out.push('=');
             json_text(&mut self.out, Some(value));
