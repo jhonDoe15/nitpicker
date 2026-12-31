@@ -242,10 +242,13 @@ describe('the functions the engine measures', () => {
       const report = pythonEngine({ projectRoot: directory }, ['deep.py']);
 
       expect(report.findings).toEqual([
-        expect.objectContaining({
+        {
           file: 'deep.py',
-          message: expect.stringContaining('too deeply nested'),
-        }),
+          rule: 'rules-skipped',
+          line: 1,
+          column: 1,
+          message: 'Cannot analyze Python source. too deeply nested',
+        },
       ]);
     });
 

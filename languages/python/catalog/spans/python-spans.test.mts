@@ -8,11 +8,15 @@ const { temporaryRoot } = useGitFixtures();
 const CART =
   '@cached\ndef total():\n    return 1\n\nclass Cart:\n    def add(self):\n        pass\n';
 
-function spansOf(files: Readonly<Record<string, string>>, listed: readonly string[]) {
+function spansOf(
+  files: Readonly<Record<string, string>>,
+  listed: readonly string[],
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+) {
   const root = temporaryRoot('nitpicker-python-spans-');
   writeFiles(root, files);
   const commands = [{ extensions: ['.py'], read: pythonSpans }];
-  return Object.fromEntries(functionSpans(listed, { root, environment: {}, commands }));
+  return Object.fromEntries(functionSpans(listed, { root, environment, commands }));
 }
 
 describe('pythonSpans', () => {
@@ -43,8 +47,8 @@ describe('pythonSpans', () => {
   });
 
   it('finds none without the engine', () => {
-    vi.stubEnv('NITPICKER_ENGINE', 'off');
+    const environment = { NITPICKER_ENGINE: 'off' };
 
-    expect(spansOf({ 'cart.py': CART }, ['cart.py'])).toEqual({});
+    expect(spansOf({ 'cart.py': CART }, ['cart.py'], environment)).toEqual({});
   });
 });

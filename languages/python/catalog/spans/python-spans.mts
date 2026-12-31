@@ -1,6 +1,7 @@
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
-import { pythonEngine } from '../../adapters/analysis/engine/python-engine.mts';
+import type { Environment } from '../../../../shared/processes/environment.mts';
+import { runPythonEngine } from '../engine/python-engine-run.mts';
 
 function spanOf(entry: unknown): unknown {
   return Object.fromEntries(
@@ -11,7 +12,11 @@ function spanOf(entry: unknown): unknown {
 export function pythonSpans(request: {
   readonly root: string;
   readonly files: readonly string[];
+  readonly environment: Environment;
 }): readonly unknown[] {
-  const measured = attempt(() => pythonEngine({ projectRoot: request.root }, request.files));
-  return measured.ok ? listOf(measured.value.functions).map((entry) => spanOf(entry)) : [];
+  const { root, files, environment } = request;
+  const measured = attempt(() => runPythonEngine(root, files, environment));
+  return measured.ok
+    ? listOf(fieldOf(measured.value, 'functions')).map((entry) => spanOf(entry))
+    : [];
 }

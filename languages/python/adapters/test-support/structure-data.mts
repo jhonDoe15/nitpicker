@@ -1,27 +1,7 @@
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
-import type { Finding, StructureFunction } from './typed/structure-types.mts';
+import type { Finding } from './typed/structure-types.mts';
 
 const BODY_LINE = 5;
-
-export function fn(
-  name: string,
-  parameters: number,
-  { complexity = 1, file = 'src/demo/a.py' }: { complexity?: number; file?: string } = {},
-): StructureFunction {
-  return {
-    file,
-    name,
-    start: 4,
-    definition: 4,
-    bodyStart: 5,
-    end: 5,
-    lines: 2,
-    statements: 1,
-    maxControlNesting: 0,
-    parameters,
-    complexity,
-  };
-}
 
 export function coverageOf(...names: readonly string[]): string {
   return JSON.stringify({

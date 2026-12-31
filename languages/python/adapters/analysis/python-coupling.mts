@@ -40,7 +40,7 @@ function importsOf(context: ScanContext, files: readonly string[]): ImportsByFil
   try {
     return scanFiles(context, files);
   } catch (error) {
-    throw Object.assign(new Error(String(error)), { rule: 'coupling-failed' });
+    throw Object.assign(new Error(String(error), { cause: error }), { rule: 'coupling-failed' });
   }
 }
 

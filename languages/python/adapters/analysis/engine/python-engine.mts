@@ -1,9 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
-import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
-import { isPlainObject, parseJson } from '../../../../../shared/values/readers.mts';
+import { isPlainObject } from '../../../../../shared/values/readers.mts';
+import { memo } from '../../../../../shared/rules/decided/typed/memo.mts';
+import { runPythonEngine } from '../../../catalog/engine/python-engine-run.mts';
 import { processEnvironment } from '../../execution/process-environment.config.mts';
 import { isImportsByFile } from '../typed/coupling-types.mts';
 import type { ImportsByFile } from '../typed/python-graph-types.mts';
@@ -22,7 +19,7 @@ export type EngineContext = {
 
 type Scanned = { readonly files: ReadonlySet<string>; readonly imports: ImportsByFile };
 
-const scans = new WeakMap<EngineContext, Scanned>();
+const scans = memo<EngineContext, Scanned>();
 const NOTHING: EngineReport = {
   functions: [],
   classes: {},
@@ -49,28 +46,13 @@ export function pythonEngine(context: EngineContext, files: readonly string[]): 
   if (files.length === 0) {
     return NOTHING;
   }
-  const binary = findEngine({ ...processEnvironment(), ...context.env });
-  const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-python-'));
-  try {
-    const listing = path.join(folder, 'files.txt');
-    const output = path.join(folder, 'report.json');
-    writeFileSync(listing, files.join('\n'));
-    const result = runEngineSync(
-      ['python', '--root', context.projectRoot, '--files', listing, '--out', output],
-      { binary },
-    );
-    if (result.status !== 0) {
-      throw new Error(`The Python engine failed: ${result.stderr}`);
-    }
-    return reportOf(parseJson(readFileSync(output, 'utf8')));
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  const environment = { ...processEnvironment(), ...context.env };
+  return reportOf(runPythonEngine(context.projectRoot, files, environment));
 }
 
 export function measure(context: EngineContext, files: readonly string[]): EngineReport {
   const report = pythonEngine(context, files);
-  scans.set(context, { files: new Set(files), imports: report.imports });
+  scans.remember(context, { files: new Set(files), imports: report.imports });
   return report;
 }
 

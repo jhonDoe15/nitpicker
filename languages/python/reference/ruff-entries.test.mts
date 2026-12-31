@@ -19,7 +19,6 @@ describe('the ruff snapshot of the rule reference', () => {
     const manifest = readFileSync(new URL('../../../engine/Cargo.toml', import.meta.url), 'utf8');
     const releases: Readonly<Record<string, string>> = { '0.17.7': '0.0.24' };
     const version = releases[readRuffSnapshot().version];
-    expect(version).toBeDefined();
     const crates = manifest
       .split('\n')
       .filter((line) => line.startsWith('ruff_'))

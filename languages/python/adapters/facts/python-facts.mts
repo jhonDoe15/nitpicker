@@ -110,20 +110,16 @@ function factsFiles(
   };
 }
 
-function writeScanRequest(
-  request: string,
+function scannedImports(
   context: ScanContext,
   files: readonly string[],
   root: string,
-): void {
-  const imports = (() => {
-    try {
-      return scanFiles(context, files, root);
-    } catch (error) {
-      throw Object.assign(new Error(String(error)), { rule: FACTS_FAILED_RULE });
-    }
-  })();
-  writeLines(request, [{ root }, ...Object.entries(imports)], (entry) => JSON.stringify(entry));
+): ReturnType<typeof scanFiles> {
+  try {
+    return scanFiles(context, files, root);
+  } catch (error) {
+    throw Object.assign(new Error(String(error), { cause: error }), { rule: FACTS_FAILED_RULE });
+  }
 }
 
 function scanFacts<Context extends ScanContext>(
@@ -134,7 +130,8 @@ function scanFacts<Context extends ScanContext>(
   const isTest = testFileMatcher(root);
   const { modules, files, referenceFiles } = factsFiles(root, context.project.sourceRoots, isTest);
   const request = path.join(context.reportRoot, FACTS_REQUEST);
-  writeScanRequest(request, context, files, root);
+  const imports = Object.entries(scannedImports(context, files, root));
+  writeLines(request, [{ root }, ...imports], (entry) => JSON.stringify(entry));
   const scanned =
     files.length === 0
       ? {}
