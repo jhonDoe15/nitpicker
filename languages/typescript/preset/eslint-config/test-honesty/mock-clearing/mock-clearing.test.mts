@@ -5,6 +5,7 @@ import { lintFixture } from '../../../failure-messages/test-support/harness.mts'
 import { policyPart } from '../../../test-support/policy-part.mts';
 import { useTemporaryProjects } from '../../../test-support/temporary-projects.mts';
 import { mockClearingScopes } from './mock-clearing.mts';
+import { runnerReferences } from './runner-references.mts';
 
 const { projectWith } = useTemporaryProjects('nitpicker-mock-clearing-');
 const CLEARS = 'export default { test: { clearMocks: true } };';
@@ -178,6 +179,18 @@ describe('folders whose runner clears mocks between tests', () => {
       },
       [{ scope: '.', clearing: 'clears' }],
     ],
+    ['nothing for a setup file that is missing', { 'vitest.config.ts': "setup('./gone.ts');" }, []],
+    [
+      'nothing four files away from the config',
+      {
+        'vitest.config.ts': "import './a';",
+        'a.ts': "import './b';",
+        'b.ts': "import './c';",
+        'c.ts': "import './d';",
+        'd.ts': 'mock.mockClear();',
+      },
+      [],
+    ],
     [
       'tooling imports and ts-jest only',
       {
@@ -189,6 +202,12 @@ describe('folders whose runner clears mocks between tests', () => {
     ],
   ])('finds %s', (_name, files, expected) => {
     expect(mockClearingScopes(projectWith(files))).toEqual(expected);
+  });
+
+  it('reads nothing from a file that is gone', () => {
+    const file = `${projectWith({})}/gone.ts`;
+
+    expect(runnerReferences(file)).toEqual({ text: '', specifiers: [], paths: [] });
   });
 
   it('turn the shared mock check off in those folders only', async () => {

@@ -123,7 +123,7 @@ function clearingOf(file: string, projectRoot: string): Clearing | undefined {
     return manifestClearing(file);
   }
   const texts = relatedTexts(file, projectRoot);
-  if (hasUnknownBase(texts[0] ?? '') || texts.some(clears)) {
+  if (texts.slice(0, 1).some(hasUnknownBase) || texts.some(clears)) {
     return 'clears';
   }
   return texts.some((each) => RESTORING.test(each)) ? 'restores' : undefined;
