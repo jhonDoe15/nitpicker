@@ -1,22 +1,22 @@
 import {
   type ExecuteFixCommand,
   failureText,
-} from '../../../../core/fix/tool-steps/commands/fix-command.mts';
-import path from 'node:path';
-import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
-import { engineEnvironment } from '../../../../shared/engine/engine-environment.config.mts';
-import { JAVA_FORMATTERS, type JavaFormatter } from '../../adapters/style/jvm-formatters.mts';
-import { JAVAC_EXPORTS } from '../../maven/maven-lint.mts';
-import type { Environment } from '../../../../shared/processes/environment.mts';
-import { javaFormatOnEngine, type JavaFormatPlan } from '../../builds/format/format-engine.mts';
-import type { PinnedTools } from '../../catalog/java-build.mts';
+} from "../../../../core/fix/tool-steps/commands/fix-command.mts";
+import path from "node:path";
+import { containedPath } from "../../../../core/fix/tool-steps/paths/contained-path.mts";
+import { engineEnvironment } from "../../../../shared/engine/engine-environment.config.mts";
+import { JAVA_FORMATTERS, type JavaFormatter } from "../../adapters/style/jvm-formatters.mts";
+import { JAVAC_EXPORTS } from "../../maven/maven-lint.mts";
+import type { Environment } from "../../../../shared/processes/environment.mts";
+import { javaFormatOnEngine, type JavaFormatPlan } from "../../builds/format/format-engine.mts";
+import type { PinnedTools } from "../../catalog/java-build.mts";
 import {
   type FormatterPlan,
   readWorkspaceFile,
   runFormatterJar,
   withWorkspace,
   writeWorkspaceFile,
-} from './formatter-run.mts';
+} from "./formatter-run.mts";
 
 type JavaFormatRequest = {
   readonly style: string;
@@ -43,7 +43,7 @@ type Workspace = {
   readonly environment: Environment;
 };
 
-const OPERATION = 'java-format-fix';
+const OPERATION = "java-format-fix";
 
 export function javaFormatterPlan(
   style: string,
@@ -57,7 +57,7 @@ export function javaFormatterPlan(
         label: formatter.label,
         operation: OPERATION,
         tools: {
-          'java-format': {
+          "java-format": {
             coordinates: formatter.coordinates(pinned, version),
             transitive: true,
           },
@@ -87,17 +87,20 @@ function readEntries(directory: string, entries: readonly Entry[]): Map<string, 
 }
 
 function leftByEngine(
-  formatter: Pick<JavaFormatPlan, 'style' | 'version' | 'flags' | 'java'>,
+  formatter: Pick<JavaFormatPlan, "style" | "version" | "flags" | "java">,
   { directory, entries, environment }: Workspace,
 ): Entry[] {
-  const pathOf = ({ relative }: Entry): string => containedPath(directory, relative);
   const { left } = javaFormatOnEngine(
-    { ...formatter, files: entries.map(pathOf), task: 'replace' },
+    {
+      ...formatter,
+      files: entries.map(({ relative }) => containedPath(directory, relative)),
+      task: "replace",
+    },
     environment,
     { log: process.stderr },
   );
   const leftFiles = new Set(left);
-  return entries.filter((entry) => leftFiles.has(pathOf(entry)));
+  return entries.filter((entry) => leftFiles.has(containedPath(directory, entry.relative)));
 }
 
 function writtenAgain(directory: string, left: readonly Entry[]): string[] {
@@ -107,7 +110,7 @@ function writtenAgain(directory: string, left: readonly Entry[]): string[] {
 function formatWithJar(
   { classpath, java, flags = [], executeFixCommand }: JavaFormatRequest,
   formatter: JavaFormatter,
-  { directory, entries }: Pick<Workspace, 'directory' | 'entries'>,
+  { directory, entries }: Pick<Workspace, "directory" | "entries">,
 ): string[] {
   const { label, mainClass } = formatter;
   const files = writtenAgain(directory, entries);
@@ -118,7 +121,7 @@ function formatWithJar(
     classpath,
     mainClass,
     jvmArgs: JAVAC_EXPORTS,
-    args: [...formatter.flags, ...flags, '--replace', ...files],
+    args: [...formatter.flags, ...flags, "--replace", ...files],
     cwd: directory,
     acceptedStatuses: [0, 1],
     executeFixCommand,
@@ -155,12 +158,12 @@ export function javaFormat(
 const LINE_BREAK = /\r\n?/gu;
 
 function sourceText(text: string | Uint8Array): string {
-  return typeof text === 'string' ? text : Buffer.from(text).toString('utf8');
+  return typeof text === "string" ? text : Buffer.from(text).toString("utf8");
 }
 
 function sameText(formatted: string | undefined, source: string | Uint8Array): boolean {
   return (
-    formatted?.replaceAll(LINE_BREAK, '\n') === sourceText(source).replaceAll(LINE_BREAK, '\n')
+    formatted?.replaceAll(LINE_BREAK, "\n") === sourceText(source).replaceAll(LINE_BREAK, "\n")
   );
 }
 
