@@ -2,6 +2,21 @@ export const UNUSED_SUPPRESSION_RULE =
   'net.sourceforge.pmd.lang.rule.impl.UnnecessaryPmdSuppressionRule';
 const RULE_PACKAGE = 'net.sourceforge.pmd.lang.java.rule';
 
+/** Ported rules that read every property PMD gives them, so that a project's own limits stay on the engine. */
+export const TUNED_RULES: ReadonlySet<string> = new Set(
+  [
+    'design.AvoidDeeplyNestedIfStmtsRule',
+    'design.CognitiveComplexityRule',
+    'design.CyclomaticComplexityRule',
+    'design.ExcessiveImportsRule',
+    'design.ExcessiveParameterListRule',
+    'design.ExcessivePublicCountRule',
+    'design.NPathComplexityRule',
+    'design.NcssCountRule',
+    'design.SwitchDensityRule',
+  ].map((rule) => `${RULE_PACKAGE}.${rule}`),
+);
+
 export const PORTED_RULES: ReadonlySet<string> = new Set(
   [
     'bestpractices.AbstractClassWithoutAbstractMethodRule',
@@ -99,5 +114,5 @@ export const PORTED_RULES: ReadonlySet<string> = new Set(
     'security.InsecureCryptoIvRule',
   ]
     .map((rule) => `${RULE_PACKAGE}.${rule}`)
-    .concat(UNUSED_SUPPRESSION_RULE),
+    .concat(UNUSED_SUPPRESSION_RULE, ...TUNED_RULES),
 );

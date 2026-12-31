@@ -3,7 +3,7 @@ mod java_regex;
 mod members;
 mod types;
 
-pub use types::has_supertypes;
+pub use types::{has_supertypes, printable_kind};
 
 use super::Port;
 use crate::java::pmd::coded::ctx::{Ctx, Hit};

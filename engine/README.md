@@ -7,7 +7,8 @@ time, and one shared picture of the project, so that a rule can see more than on
 
 For Java it needs no JVM: tree-sitter parses the sources, a type index reads class files, and an XPath 3.1
 evaluator runs the PMD XPath rules of the Java rulesets unchanged. A Java run of nitpicker sends the XPath
-rules of a module to the engine and leaves PMD the rules it implements in Java (see "In a Java run").
+rules of a module and the ported ones to the engine and leaves PMD the other rules it implements in Java (see
+"In a Java run").
 
 ## Layout
 
@@ -581,7 +582,7 @@ engine is found.
 
 | Tool                                                                         | On the engine                                                                                                                                                                       | The tool still starts when                                                                                                                                                                                                                                                  | Why                                                                                 |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| PMD                                                                          | XPath rules of every ruleset and the Java rules ported to Rust (`PORTED_RULES` in `languages/java/builds/rulesets/engine/pmd-rule-parts.mts`), vouched for a project's own rulesets | a rule is neither, a project rule uses what the engine does not vouch for, a ruleset fails to load or the engine hands a rule back; with `UnnecessaryPmdSuppression` on, one rule left to PMD sends them all                                                                | PMD is skipped when every rule of the module runs on the engine                     |
+| PMD | XPath rules of every ruleset and the Java rules ported to Rust (`PORTED_RULES` in `languages/java/builds/rulesets/engine/ported/pmd-ported-rules.mts`), vouched for a project's own rulesets | a rule is neither, a project rule uses what the engine does not vouch for, a project changes the message of a ported rule or the properties of one outside `TUNED_RULES`, a ruleset fails to load or the engine hands a rule back; with `UnnecessaryPmdSuppression` on, one rule left to PMD sends them all | PMD is skipped when every rule of the module runs on the engine |
 | CPD                                                                          | the whole duplicate search (`cpd.xml`)                                                                                                                                              | the engine hands the module back (exit status 3)                                                                                                                                                                                                                            | none left                                                                           |
 | Checkstyle                                                                   | the bundled configuration with the guard checks                                                                                                                                     | the project adds its own configuration, or for the files the engine cannot parse (only those files)                                                                                                                                                                         | Checkstyle is skipped when the engine answers every file                            |
 | StructureMetrics                                                             | `structure.json` and `classes.json`                                                                                                                                                 | the engine declines the module                                                                                                                                                                                                                                              | none left                                                                           |
@@ -594,6 +595,7 @@ engine is found.
 | forbiddenapis                                                                | the whole check of the signature file (`forbidden-apis.txt`), read from the class files                                                                                             | the engine is off, has no binary or no JDK it can read, hands the module back (exit status 3: a glob class pattern, `@includeBundled`, or a signature class or member it cannot find) or fails; the reason is written to `forbidden-apis-engine-log.txt`                    | none left                                                                           |
 | jdeps (class dependency graph)                                               | `java-class-edges`: the edges of `jdeps -verbose:class -filter:none`, read from the class files                                                                                     | the engine is off, has no binary, hands a class file or a missing folder back (exit status 3) or fails; the reason goes to stderr                                                                                                                                           | none left                                                                           |
 | nitpicker's source rules for Java and Kotlin                                 | `java-review`: the ten rules listed in `ENGINE_REVIEW_RULES` (`languages/java/adapters/review-rules/engine-rows/review-rows.mts`)                                                   | never: no other tool has them; with the engine off they leave a notice                                                                                                                                                                                                      |
+| repeated definitions, colliding names and copied neighbours in Java and Kotlin | `java-reuse-rules`: `duplicate-definition`, `exported-name-collision`, `sibling-copy-edit` and what `shared-used-by-one-feature` and `public-alternative-bypass` read | never: no other tool has them; with the engine off they leave a notice |  |
 | the annotations that silence PMD, SpotBugs or Error Prone                    | `java-suppressions`: reported as `InlineSuppression`                                                                                                                                | never: with the engine off they leave a notice                                                                                                                                                                                                                              |
 | `decided-condition` and `shorter-condition` for Java, Kotlin, Python, Go and Rust, `integer-slip` for Java, Kotlin and Go, `result-slip` and `duplicate-branch` for every language but Rust | `condition-rules`: conditions that are decided or have a shorter form, numbers that are misread and branches that do the same                                                                                                              | never: no other tool has it; with the engine off it leaves a notice                                                                                                                                                                                                         |
 | annotation facts of class path jars (test-only classes, unbound Spring keys) | `java-jar-annotations`: meta-annotations and the Spring property keys, read from the class files                                                                                    | the engine is off, has no binary, leaves a jar out (it cannot read the archive or a class) or fails                                                                                                                                                                         | none left                                                                           |
@@ -603,8 +605,8 @@ engine is found.
 
 The PMD step of a module (Gradle or Maven) resolves its rulesets the way PMD does and splits them
 (`languages/java/builds/rulesets/engine/`): each rule whose class is `XPathRule` goes to the engine with the
-include and exclude patterns of the ruleset it runs in, and the rules PMD implements in Java go to PMD in
-generated rulesets. The engine reads the same source folders and class path file as PMD and the JDK PMD runs
+include and exclude patterns of the ruleset it runs in, as does each rule PMD implements in Java that is ported
+(`PORTED_RULES`), and the rest go to PMD in generated rulesets. The engine reads the same source folders and class path file as PMD and the JDK PMD runs
 on (`--jdk`), and takes PMD's `--suppress-marker` as its own `--suppress-marker`. Its findings are written
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
@@ -642,8 +644,8 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   (node, attribute) pair and `{0}` message node type the parity-tested rules use. A rule that uses anything outside
   it (an unreadable query, suppress query or path pattern; a function or element name; at run time an attribute
   pair or `@*`, or a `{0}` message on another node type; a regular expression using XPath-only syntax (`-[` subtraction, `\i` `\c`, `\p{Is…}`) or one the engine cannot read) is handed back (`not-answered`) in each file of its scope
-  and gives no findings, so the caller runs it on PMD. Rules without `vouch` and ported rules
-  behave as before. Regenerate the set with `NP_UPDATE_VOUCHED=1 cargo test --release --test pmd_vouched` after a
+  and gives no findings, so the caller runs it on PMD. A vouched rule with a port (`port`) is handed back only for a
+  property the port cannot read. Rules without `vouch` behave as before. Regenerate the set with `NP_UPDATE_VOUCHED=1 cargo test --release --test pmd_vouched` after a
   parity case changes; `--debug xpath-vouched-out=<file>` writes what one run's rules used. Parity compares file, rule,
   line and column only; message text is not compared.
 - A file the grammar cannot read in full (an `unparsed` hand-back) goes back to PMD with the XPath
@@ -1288,9 +1290,9 @@ There is no JavaScript copy: a command that stops, or an engine that is missing,
 `java-reuse` writes the near-duplicate units of each listed Java file (`nearDuplicateUnits`: methods, constructors and
 lambda fields as language-neutral trees, in the shape the Java analyzer builds with web-tree-sitter), and its reuse
 definitions and imports (`packageName`, `imports`, `tokens`, `headerEnd`, `declaredTypes`, `memberNames`,
-`definitions`: what `readJvmDefinitions` returns for Java, from `src/java/reuse/definitions/`, on the tokenizer in `src/java/tokens/`).
-Nitpicker reads Kotlin files, files the engine hands back and every file when the engine is off or fails with
-web-tree-sitter and the TypeScript scanner as before.
+`definitions`), read in `src/java/reuse/definitions/` on the tokenizer in `src/java/tokens/`. Nitpicker itself asks
+`java-reuse-rules` (`src/java/reuse/whole/`, docs/internals/engine/java.md), which reads the Java and Kotlin files of a
+project once, runs the rules over their definitions and gives the same units. There is no JavaScript copy of it.
 
 ### Unused code reports (`src/typescript/knip/`)
 
