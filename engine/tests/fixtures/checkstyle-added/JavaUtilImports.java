@@ -1,0 +1,21 @@
+package java.util;
+import module sun.x;
+import module java.lang;
+import module java.util.x;
+import module a.b;
+import a.b;
+import static a.b;
+import static java.util.List;
+import static java.util.List.of;
+import static java.lang.Math.*;
+import java.lang.String;
+import java.lang.String;
+import java.util.List;
+import java.util.List;
+import java.util.List.Entry;
+import java.lang;
+import sun.a.B;
+import sun.a.B;
+import /* c */ java.lang./* d */Object;
+  import java.lang.Integer;
+class JavaUtilImports { }

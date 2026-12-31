@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { FORMAT_ERRORS } from '../../adapters/reporting/format-findings.mts';
 import { FORMAT_FILES } from '../../adapters/reporting/skips/refuted-formatter.mts';
-import { fakeFormatEngine } from '../../builds/format/test-support/fake-format-engine.mts';
+import {
+  engineFlags,
+  fakeFormatEngine,
+} from '../../builds/format/test-support/fake-format-engine.mts';
 import { runFormat } from './maven-format.mts';
 
 const projectWith = useTempProjects('nitpicker-maven-format-engine-');
@@ -13,7 +16,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function formatted(sources: readonly string[], run: string) {
+const GOOGLE = { javaStyle: 'google', formatterVersion: '1.35.0' };
+
+function formatted(sources: readonly string[], run: string, style = GOOGLE) {
   const root = projectWith({
     'report/.keep': '',
     'jdk/bin/java': `#!/bin/sh\n[ "$1" = -version ] && echo 'openjdk version "21.0.1"' >&2 && exit 0\n${run}\n`,
@@ -25,15 +30,14 @@ function formatted(sources: readonly string[], run: string) {
   runFormat({
     module: { basedir: root, sourceRoots: [path.join(root, 'src')], testSourceRoots: [] },
     reportDir,
-    tools: { format: ['google.jar'] },
+    tools: { format: ['google.jar'], 'format-palantir': ['palantir.jar'] },
     environment: fakeFormatEngine(root),
-    javaStyle: 'google',
-    formatterVersion: '1.35.0',
+    ...style,
   });
   function report(name: string) {
     return readFileSync(path.join(reportDir, name), 'utf8').replaceAll(`${root}/src/`, '');
   }
-  return { report };
+  return { report, root };
 }
 
 describe('runFormat with the engine', () => {
@@ -52,6 +56,14 @@ describe('runFormat with the engine', () => {
 
     expect(report('format.txt')).toBe('A.java\nB.java\n');
     expect(report(FORMAT_ERRORS)).toBe('');
+  });
+
+  it('asks the engine for the style of palantir', () => {
+    const palantir = { javaStyle: 'palantir', formatterVersion: '2.90.0' };
+    const { report, root } = formatted(['A.java'], 'echo started; exit 3', palantir);
+
+    expect(report('format.txt')).toBe('A.java\n');
+    expect(engineFlags(root)).toEqual(['--files', '--out', '--left', '--palantir']);
   });
 
   it('keeps the files that the formatter could not read beside what the engine found', () => {

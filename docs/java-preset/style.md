@@ -90,8 +90,8 @@ guard. A
 `java.formatter` pin in `nitpicker.config.json` ignores the build file's version and options. `--fix`
 formats with the same release and flags. The Kotlin preset's Java sources are handled the same way.
 
-nitpicker's engine formats like google-java-format 1.28.0 to 1.35.0 itself, for the check and for `--fix`. The few
-files it does not read for certain, and every file with another version or with palantir-java-format, go to the
+nitpicker's engine formats like google-java-format 1.28.0 to 1.35.0 and palantir-java-format 2.89.0 and 2.90.0 itself,
+for the check and for `--fix`. The few files it does not read for certain, and every file with another version, go to the
 formatter's own release, so the findings and the written files are the formatter's in both cases.
 
 The build files are read from the same snapshot as the measured conventions, the formatter version and
@@ -188,8 +188,8 @@ unused-import rule in the ruleset. The init script (`nitpicker.init.gradle`, rea
 `-Pnitpicker.java.style` and `-Pnitpicker.java.indentation`) and `unformatted-checks.mjs` (Maven)
 make the same edits, and these findings say to fix the layout by hand. With nitpicker's own configuration the
 engine runs all of these checks and reports what Checkstyle does (#4745), so Checkstyle starts only for a file the
-engine cannot parse; when the engine is off or fails, a notice says that they were not checked. A project's own
-Checkstyle configuration still runs them in Checkstyle (#5862). The Java sources of a kotlin-preset project get the
+engine cannot parse; when the engine is off or fails, a notice says that they were not checked. With a project's own
+Checkstyle configuration the engine runs them too, unless the project set them otherwise (#5862). The Java sources of a kotlin-preset project get the
 same checks.
 
 The style reaches Gradle as the command-line property `-Pnitpicker.java.style=aosp`, never through

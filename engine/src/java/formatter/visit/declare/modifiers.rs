@@ -1,4 +1,4 @@
-use crate::java::formatter::doc::{Break, Fill, Op, Tag, ZERO};
+use crate::java::formatter::doc::{Break, FORCED, Fill, Op, Tag, ZERO};
 use crate::java::formatter::syntax::{Modifiers, Node, NodeKind};
 use crate::java::formatter::visit::Visitor;
 use std::collections::VecDeque;
@@ -14,6 +14,8 @@ pub enum Item<'n, 't> {
 pub struct Split<'n, 't> {
     pub declaration: Vec<Item<'n, 't>>,
     pub on_type: Vec<&'n Node<'t>>,
+    /// Whether they belong to a component of a record.
+    pub is_component: bool,
 }
 
 impl Split<'_, '_> {
@@ -69,7 +71,7 @@ impl<'t> Visitor<'_, 't> {
         items.sort_by_key(|(start, _)| *start);
         let mut split = Split {
             declaration: items.into_iter().map(|(_, item)| item).collect(),
-            on_type: Vec::new(),
+            ..Split::default()
         };
         while let Some(Item::Annotation(node)) = split.declaration.last().copied().filter(|item| self.is_on_type(*item))
         {
@@ -103,24 +105,28 @@ impl<'t> Visitor<'_, 't> {
         }
         let fill = if is_vertical { Fill::Forced } else { Fill::Unified };
         let flat = if is_vertical { "" } else { " " };
-        let trailing = Op::Break(Break {
+        let between = Break {
             fill,
             flat,
-            indent: ZERO,
             tag,
-        });
+            ..FORCED
+        };
+        let trailing = Break {
+            is_limited: split.is_component,
+            ..between
+        };
         self.builder.open(ZERO);
         let mut has_annotation = false;
         while let Some(Item::Annotation(_)) = items.front() {
             if has_annotation {
-                self.builder.add(trailing);
+                self.builder.add(Op::Break(between));
             }
             self.item(&mut items);
             has_annotation = true;
         }
         self.builder.close();
         if has_annotation {
-            self.builder.add(trailing);
+            self.builder.add(Op::Break(trailing));
         }
         if items.is_empty() {
             return split.on_type;

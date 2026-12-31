@@ -969,7 +969,7 @@ SIGKILL`, with the same remedy.
 `The kotlin preset needs a Gradle build, and this project builds with Maven`. Compile errors on `head`
 are `build/compile-error` findings instead, as for Gradle.
 
-**Cause.** The same as for Gradle: the Maven build failed on that snapshot, one module at a time. A
+**Cause.** The same as for Gradle: the Maven build failed on that snapshot. A
 surefire or Failsafe configuration with `<testFailureIgnore>false</testFailureIgnore>`, or a
 `jacoco:check` with `<haltOnFailure>true</haltOnFailure>`, makes a violated rule stop the build. A
 multi-module build that depends on a `test-jar` of another module cannot resolve it in the `test` phase.
