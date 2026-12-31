@@ -78,8 +78,7 @@ fn replace_argument(context: &Context, pattern: Node, replacement: &str) -> Fix 
     let Some((declaring, field)) = field_of(context, pattern) else {
         return Fix::new();
     };
-    let root = context.file.tree.root_node();
-    let Some((_, declarator)) = field_declarator(context, root, &declaring.name, &field.name) else {
+    let Some((_, declarator)) = field_declarator(context, &declaring.name, &field.name) else {
         return Fix::new();
     };
     match declarator

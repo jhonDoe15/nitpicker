@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectorFor } from '../test-support/detect-files.mts';
 import { ROUTE_AUTH_CONVENTION, routeAuthEntries } from './route-auth.mts';
-import { authEvidence } from './route-evidence.mts';
+import { evidenceIn } from '../test-support/evidence-in.mts';
 
 const detect = detectorFor(ROUTE_AUTH_CONVENTION);
 
@@ -116,7 +116,7 @@ describe('the route auth evidence of a file', () => {
     ['without a route', 'export const a = 1;\n'],
     ['that cannot be parsed', '@Controller( class'],
   ])('is empty for text %s', (_name, text) => {
-    expect(authEvidence(text, 'a.ts')).toEqual([]);
+    expect(evidenceIn('route-auth', text, 'a.ts')).toEqual([]);
   });
 
   it('counts the handlers, their shapes and the public ones', () => {
@@ -128,7 +128,7 @@ describe('the route auth evidence of a file', () => {
       "  @Get('c') three() {} }",
     ].join('\n');
 
-    expect(authEvidence(text, 'a.ts')).toEqual([
+    expect(evidenceIn('route-auth', text, 'a.ts')).toEqual([
       'h:nest#1',
       'a:nest#1',
       's:nest:UseGuards#1',
@@ -145,7 +145,7 @@ describe('the route auth evidence of a file', () => {
     const text =
       "import { APP_GUARD } from '@nestjs/core';\nexport const p = { provide: APP_GUARD };\n";
 
-    expect(authEvidence(text, 'a.ts')).toEqual(['g:nest']);
+    expect(evidenceIn('route-auth', text, 'a.ts')).toEqual(['g:nest']);
   });
 });
 

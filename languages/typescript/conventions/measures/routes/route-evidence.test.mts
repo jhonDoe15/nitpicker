@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { authEvidence } from './route-evidence.mts';
+import { evidenceIn } from '../test-support/evidence-in.mts';
 
 const EXPRESS = "import express, { Router } from 'express';\nimport * as f from 'fastify';\n";
 
-function routes(code: string): string[] {
-  return authEvidence(`${EXPRESS}${code}`, 'routes.ts');
+function routes(code: string): readonly string[] {
+  return evidenceIn('route-auth', `${EXPRESS}${code}`, 'routes.ts');
 }
 
-function handlerWith(decorators: string): string[] {
+function handlerWith(decorators: string): readonly string[] {
   const text = `import { Get } from '@nestjs/common';
     import * as nest from '@nestjs/common';
     import { Controller } from '@nestjs/common';
     @Controller() class A { @Get() ${decorators} list() {} }`;
-  return authEvidence(text, 'a.controller.ts').filter((entry) => entry !== 'h:nest#1');
+  return evidenceIn('route-auth', text, 'a.controller.ts').filter((entry) => entry !== 'h:nest#1');
 }
 
 describe('the routers a file registers routes on', () => {
@@ -67,10 +67,12 @@ describe('the routers a file registers routes on', () => {
   it('are not looked for without a web framework import', () => {
     const add = "function add(app: Router) { app.get('/a', handler); }";
 
-    expect(authEvidence(`import { Router } from 'express';\n${add}`, 'a.ts')).toEqual([
+    expect(evidenceIn('route-auth', `import { Router } from 'express';\n${add}`, 'a.ts')).toEqual([
       'h:route#1',
     ]);
-    expect(authEvidence(`import { Router } from 'hono-like';\n${add}`, 'a.ts')).toEqual([]);
+    expect(evidenceIn('route-auth', `import { Router } from 'hono-like';\n${add}`, 'a.ts')).toEqual(
+      [],
+    );
   });
 });
 
@@ -155,11 +157,11 @@ describe('the decorators of a Nest handler', () => {
   it('count only on a class with the controller decorator of Nest', () => {
     const get = "import { Controller, Get } from '@nestjs/common';\n";
 
-    expect(authEvidence(`${get}@Controller class A { @Get list() {} }`, 'a.ts')).toEqual([
-      'h:nest#1',
-    ]);
-    expect(authEvidence(`${get}@nest.Controller() class A { @Get() list() {} }`, 'a.ts')).toEqual(
-      [],
-    );
+    expect(
+      evidenceIn('route-auth', `${get}@Controller class A { @Get list() {} }`, 'a.ts'),
+    ).toEqual(['h:nest#1']);
+    expect(
+      evidenceIn('route-auth', `${get}@nest.Controller() class A { @Get() list() {} }`, 'a.ts'),
+    ).toEqual([]);
   });
 });

@@ -87,26 +87,19 @@ fn uses_parameter(context: &Context, call: Node, expression: Node) -> bool {
 
 /// `qualifyStaticImport` for a `Preconditions` method: the simple name unless the file uses another method of that name.
 fn static_name(context: &Context, call: Node, replacement: &str) -> String {
-    let mut conflict = false;
-    walk(context.file.tree.root_node(), |part| match part.kind() {
-        "method_declaration" => {
-            conflict |= part
-                .child_by_field_name("name")
-                .is_some_and(|name| context.text(name) == replacement);
-        }
-        "method_invocation"
-            if part.child_by_field_name("object").is_none()
-                && part
-                    .child_by_field_name("name")
-                    .is_some_and(|name| context.text(name) == replacement) =>
-        {
-            conflict |= context
-                .resolver
-                .resolve_call(part)
-                .is_none_or(|found| found.declaring != "com.google.common.base.Preconditions");
-        }
-        _ => {}
-    });
+    let scopes = context.scopes();
+    let conflict = !scopes.methods(replacement).is_empty()
+        || scopes.uses(replacement).iter().any(|name| {
+            parent(*name).is_some_and(|call| {
+                call.kind() == "method_invocation"
+                    && call.child_by_field_name("object").is_none()
+                    && call.child_by_field_name("name") == Some(*name)
+                    && context
+                        .resolver
+                        .resolve_call(call)
+                        .is_none_or(|found| found.declaring != "com.google.common.base.Preconditions")
+            })
+        });
     if conflict {
         let mut imports = false;
         return format!(

@@ -777,7 +777,6 @@
   "languages/typescript/conventions/measures/assertion-functions.test.mts": 2,
   "languages/typescript/conventions/measures/database/soft-delete-filters.test.mts": 3,
   "languages/typescript/conventions/measures/jsx-conventions.test.mts": 2,
-  "languages/typescript/conventions/measures/parsing/estree-program.test.mts": 2,
   "languages/typescript/conventions/measures/routes/route-auth.test.mts": 2,
   "languages/typescript/conventions/prettier-conventions.test.mts": 2,
   "languages/typescript/fix/code-fixes/plan-code-fixes.test.mts": 28,

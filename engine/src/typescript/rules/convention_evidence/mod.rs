@@ -3,6 +3,7 @@
 //! because the texts of a base revision are in no folder. The answer has one JSON line per request, in order: an
 //! object with the evidence of each measure asked for. A file that does not parse gives none.
 mod assertions;
+mod jsx;
 mod table_reads;
 #[cfg(test)]
 mod tests;
@@ -23,6 +24,9 @@ const PADDED_SHARE: f64 = 0.9;
 enum Measure {
     AssertionHelpers,
     BlankLines,
+    JsxBrackets,
+    JsxQuotes,
+    RouteAuth,
     TableReads,
 }
 
@@ -54,6 +58,9 @@ fn evidence(request: &Request) -> HashMap<Measure, Vec<String>> {
             let found = match measure {
                 Measure::AssertionHelpers => assertions::evidence(&view),
                 Measure::BlankLines => blank_lines(file, &view),
+                Measure::JsxBrackets => jsx::brackets(&view, text),
+                Measure::JsxQuotes => jsx::quotes(&view, text),
+                Measure::RouteAuth => super::route_auth::evidence::evidence(&view),
                 Measure::TableReads => table_reads::evidence(&view),
             };
             (*measure, found)
