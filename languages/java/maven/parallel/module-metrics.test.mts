@@ -1,10 +1,11 @@
 import { chmodSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import { javaCommand } from '../maven-command.mts';
-import { runStructure } from './module-metrics.mts';
+import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
+import { runJdeps, runStructure } from './module-metrics.mts';
 
 const projectWith = useTempProjects('nitpicker-module-metrics-');
 
@@ -116,5 +117,45 @@ describe('runStructure', () => {
         'in JAVA_HOME, the JAVA_HOME_<N>_X64 variables, ~/.m2/toolchains.xml, SDKMAN, /usr/lib/jvm ' +
         'or /Library/Java/JavaVirtualMachines. Install one there\n',
     );
+  });
+});
+
+describe('runJdeps', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('splits the edges by the class folders of a Maven module', () => {
+    vi.stubEnv('NITPICKER_ENGINE', 'off');
+    const root = projectWith({
+      'classes/A.class': '',
+      'tests/ATest.class': '',
+      'reports/keep': '',
+    });
+    const module = {
+      ...moduleProject().module,
+      outputDirectory: path.join(root, 'classes'),
+      testOutputDirectory: path.join(root, 'tests'),
+      testSourceRoots: [],
+      resourceRoots: [],
+      outsideSourceRoots: [],
+    };
+    const reportDir = path.join(root, 'reports');
+    const edges = ['   A -> java.lang.Object java.base\n', '   ATest -> A classes\n'];
+
+    runJdeps({
+      module,
+      reportDir,
+      spawn: (_command, _args, options) => {
+        writeFileSync(textOf(fieldOf(options, 'stdoutFile')), edges.join(''));
+        return spawnResult({ status: 0, stdout: '', stderr: '' });
+      },
+    });
+
+    expect(
+      ['jdeps.txt', 'jdeps-test.txt'].map((name) =>
+        readFileSync(path.join(reportDir, name), 'utf8'),
+      ),
+    ).toEqual(edges);
   });
 });

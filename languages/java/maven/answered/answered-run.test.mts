@@ -40,14 +40,18 @@ function gradleAnswering(files: Readonly<Record<string, string>>): JavaSpawn {
   };
 }
 
-function checked(root: string, modules: Readonly<Record<string, unknown>>) {
+function checked(
+  root: string,
+  modules: Readonly<Record<string, unknown>>,
+  policy: Readonly<Record<string, unknown>> = {},
+) {
   const jar = path.join(root, `checkstyle-${textOf(readPinnedTools()['checkstyle'])}.jar`);
   writeFileSync(jar, zipOf({ 'google_checks.xml': GOOGLE_CHECKS }));
   const tools = Object.fromEntries(Object.keys(wantedTools({})).map((name) => [name, [jar]]));
   return buildFindings(root, {
     gradle: 'gradle',
     environment: { NITPICKER_JAVA_RUNNER: 'own', NITPICKER_ENGINE: 'off' },
-    policy: { preset: 'java', quick: true },
+    policy: { preset: 'java', quick: true, ...policy },
     spawn: gradleAnswering(answerFiles(modules, tools)),
   });
 }
@@ -63,6 +67,14 @@ describe('a Gradle project checked by the own runner', () => {
     expect(report.testsFailures).toEqual([]);
     expect(report.notAffected).toEqual([]);
     expect(['.', 'a', 'b'].filter((at) => existsSync(path.join(root, at, 'target')))).toEqual([]);
+  });
+
+  it('checks the head of a comparison too', () => {
+    const root = projectWith({ 'settings.gradle': '' });
+    const fields = answeredModuleFields(root, { name: 'root', sets: SETS });
+    const policy = { snapshot: 'head', baselineRoot: root };
+
+    expect(checked(root, { root: fields }, policy).testsFailures).toEqual([]);
   });
 
   it('goes to the Gradle tasks when the answer cannot be used', () => {

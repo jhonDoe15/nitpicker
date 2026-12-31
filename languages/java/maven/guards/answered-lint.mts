@@ -24,6 +24,6 @@ export function answeredLint(module: LintedModule): Readonly<Record<string, unkn
     ? {}
     : {
         ...lintedSet(main),
-        tests: (module.answered?.sets ?? []).filter((set) => set.test).map(lintedSet),
+        tests: module.answered?.sets.filter((set) => set.test).map(lintedSet),
       };
 }
