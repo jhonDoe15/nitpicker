@@ -57,18 +57,26 @@ function requireEntry(walk: Walk, file: string, entry: Dirent): void {
   demand(entry.isDirectory() || readFileSync(live).equals(readFileSync(file)));
 }
 
+function requireFolder(walk: Walk, folder: string): string[] {
+  const inner: string[] = [];
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    const file = path.join(folder, entry.name);
+    if (walk.skipped.has(file) || entry.name === '.git') {
+      continue;
+    }
+    requireEntry(walk, file, entry);
+    if (entry.isDirectory()) {
+      inner.push(file);
+    }
+  }
+  return inner;
+}
+
 function requireTree(walk: Walk, root: string): void {
   const folders = [root];
   for (const folder of folders) {
-    for (const entry of readdirSync(folder, { withFileTypes: true })) {
-      const file = path.join(folder, entry.name);
-      if (walk.skipped.has(file) || entry.name === '.git') {
-        continue;
-      }
-      requireEntry(walk, file, entry);
-      if (entry.isDirectory()) {
-        folders.push(file);
-      }
+    for (const inner of requireFolder(walk, folder)) {
+      folders.push(inner);
     }
   }
 }

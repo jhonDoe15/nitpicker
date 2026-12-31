@@ -1,6 +1,12 @@
 import { realpathSync } from 'node:fs';
 
-export function comparedRoots(values: ReadonlyMap<string, string>) {
+type ComparedRoots = {
+  readonly policyRoot: string | undefined;
+  readonly baselineRoot: string | undefined;
+  readonly liveRoot: string | undefined;
+};
+
+export function comparedRoots(values: ReadonlyMap<string, string>): ComparedRoots {
   return {
     policyRoot: realpathOptional(values.get('--policy-root')),
     baselineRoot: realpathOptional(values.get('--baseline-root')),

@@ -73,7 +73,7 @@ function oldestOutput(
   let oldest = statSync(records.inputs).mtimeMs;
   for (const name of classes) {
     const file = path.resolve(output, name);
-    if (!isStrictlyInside(output, file)) {
+    if (!file.startsWith(`${output}${path.sep}`)) {
       throw new Error(`${records.created} lists a class outside the output folder: ${name}`);
     }
     const written = statSync(file).mtimeMs;
