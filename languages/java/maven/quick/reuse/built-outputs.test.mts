@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -154,6 +155,27 @@ const STALE: readonly (readonly [string, (made: Project) => void])[] = [
       }
     },
   ],
+  [
+    'an input made by another generator',
+    ({ live }) => {
+      const compile = mainCompile(live);
+      const made = path.join(live, 'target/filtered/shop/Price.java');
+      record(live, { ...compile, inputs: [...compile.inputs, made] });
+    },
+  ],
+  [
+    'a class changed after the record',
+    ({ live }) => put(path.join(live, 'target/classes/shop/Shop.class'), 'other', BUILD_TIME + 1),
+  ],
+  [
+    'a folder that lost a file since the compile',
+    ({ checkout, live }) => {
+      for (const side of [checkout, live]) {
+        put(path.join(side, 'config/kept.txt'), '');
+      }
+      utimesSync(path.join(live, 'config'), BUILD_TIME + 1, BUILD_TIME + 1);
+    },
+  ],
   ['a file only in the checkout', ({ checkout }) => put(path.join(checkout, 'lombok.config'), '')],
   [
     'a source without a listed class',
@@ -271,6 +293,53 @@ describe('placeBuiltOutputs', () => {
     placeBuiltOutputs(made);
 
     expect(existsSync(path.join(made.checkout, empty))).toBe(true);
+  });
+
+  it('reuses a build folder of another name beside the report folder', () => {
+    const made = project();
+    const [, module] = made.reactor;
+    put(path.join(made.checkout, 'target/nitpicker/notes.txt'), '');
+    const built = path.join(made.live, 'out');
+    cpSync(path.join(made.live, 'target'), built, { recursive: true, preserveTimestamps: true });
+    const inputs = path.join(built, 'maven-status/maven-compiler-plugin/compile');
+    const list = path.join(inputs, 'default-compile/inputFiles.lst');
+    put(list, readFileSync(list, 'utf8').replace('target/generated', 'out/generated'), BUILD_TIME);
+    const out = path.join(made.checkout, 'out');
+    const moved = mavenModule({
+      ...module,
+      buildDirectory: out,
+      outputDirectory: path.join(out, 'classes'),
+      testOutputDirectory: path.join(out, 'test-classes'),
+    });
+
+    expect(placeBuiltOutputs({ ...made, reactor: [moved] })).toBeDefined();
+  });
+
+  it('reuses a module whose own folder changed after an earlier module was compiled', () => {
+    const made = project();
+    const [, module] = made.reactor;
+    const nested = path.join(made.checkout, 'later');
+    for (const side of [made.checkout, made.live]) {
+      put(path.join(side, 'later', MAIN, 'Later.java'), 'class Later {}');
+    }
+    record(
+      path.join(made.live, 'later'),
+      {
+        set: 'compile/default-compile',
+        output: 'target/classes',
+        inputs: [path.join(made.live, 'later', MAIN, 'Later.java')],
+        classes: ['shop/Later.class'],
+      },
+      BUILD_TIME + 10,
+    );
+    utimesSync(path.join(made.live, 'later'), BUILD_TIME + 5, BUILD_TIME + 5);
+    const later = mavenModule({
+      basedir: nested,
+      coordinates: 'demo:later:1',
+      sourceRoots: [path.join(nested, 'src/main/java')],
+    });
+
+    expect(placeBuiltOutputs({ ...made, reactor: [mavenModule(module), later] })).toBeDefined();
   });
 
   it('takes out a copy that could not be finished', () => {

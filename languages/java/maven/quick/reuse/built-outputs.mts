@@ -97,10 +97,12 @@ function compiled(request: BuiltRequest, module: Module, set: CompileSet): Compi
   const status = statusOf(request, module, set);
   const inputs = path.join(status, 'inputFiles.lst');
   const build = liveOf(request, module.buildDirectory);
-  const recorded =
-    sources.length === 0 && !existsSync(inputs)
-      ? []
-      : listed(inputs).filter((file) => !isStrictlyInside(build, file));
+  const all = sources.length === 0 && !existsSync(inputs) ? [] : listed(inputs);
+  const annotations = path.join(build, set.annotations);
+  const recorded = all.filter((file) => !isStrictlyInside(build, file));
+  demand(
+    all.every((file) => !isStrictlyInside(build, file) || isStrictlyInside(annotations, file)),
+  );
   demand(recorded.length === sources.length);
   const classes = sources.length === 0 ? [] : listed(path.join(status, 'createdFiles.lst'));
   const produced = new Set(classes);
@@ -111,6 +113,11 @@ function compiled(request: BuiltRequest, module: Module, set: CompileSet): Compi
   }
   const output = liveOf(request, module[set.output]);
   const written = classes.map((name) => statSync(path.join(output, name)).mtimeMs);
+  if (classes.length > 0) {
+    const listedAt = statSync(path.join(status, 'createdFiles.lst')).mtimeMs;
+    demand(written.every((time) => time <= listedAt));
+    written.push(statSync(inputs).mtimeMs);
+  }
   const metadata = classes.length > 0 && existsSync(path.join(output, METADATA)) ? [METADATA] : [];
   const copies = [...classes, ...metadata].map((name) => ({
     from: path.join(output, name),

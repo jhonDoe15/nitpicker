@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { isStrictlyInside } from '../../../../../shared/filesystem.mts';
-import type { MavenModule } from '../../typed/maven-values.mts';
+import { MAVEN_REPORT_DIRECTORY, type MavenModule } from '../../typed/maven-values.mts';
 
 export type Module = Pick<
   MavenModule,
@@ -13,7 +13,6 @@ export type Module = Pick<
   | 'kotlin'
   | 'sourceRoots'
   | 'testSourceRoots'
-  | 'resourceRoots'
   | 'outputDirectory'
   | 'testOutputDirectory'
 >;
@@ -63,19 +62,8 @@ function requireBuiltAfterUpstream(
 
 function ownerOf(reactor: readonly Module[], file: string): Module | undefined {
   return reactor
-    .filter(({ basedir }) => isStrictlyInside(basedir, file))
+    .filter(({ basedir }) => file === basedir || isStrictlyInside(basedir, file))
     .toSorted((left, right) => right.basedir.length - left.basedir.length)[0];
-}
-
-function tracksRemovals({ checkout, reactor }: BuiltRequest, directory: string): boolean {
-  const roots = reactor.flatMap((module) => [
-    ...module.sourceRoots,
-    ...module.testSourceRoots,
-    ...module.resourceRoots,
-  ]);
-  return [...roots, path.join(checkout, '.mvn')].some(
-    (root) => directory === root || isStrictlyInside(root, directory),
-  );
 }
 
 export function requireUnchangedSince(
@@ -87,7 +75,11 @@ export function requireUnchangedSince(
   demand(times.length > 0);
   requireBuiltAfterUpstream(reactor, builtAt);
   const oldest = Math.min(...times);
-  const skipped = reactor.map(({ buildDirectory }) => buildDirectory);
+  const reports = path.dirname(MAVEN_REPORT_DIRECTORY);
+  const skipped = reactor.flatMap(({ basedir, buildDirectory }) => [
+    buildDirectory,
+    path.join(basedir, reports),
+  ]);
   const pending = [checkout];
   for (let folder = pending.pop(); folder !== undefined; folder = pending.pop()) {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
@@ -102,7 +94,7 @@ export function requireUnchangedSince(
       const status = statSync(live);
       if (entry.isDirectory()) {
         pending.push(file);
-        demand(!tracksRemovals(request, file) || status.mtimeMs <= limit);
+        demand(status.mtimeMs <= limit);
       } else {
         demand(Math.max(status.mtimeMs, status.ctimeMs) <= limit);
         demand(readFileSync(live).equals(readFileSync(file)));
