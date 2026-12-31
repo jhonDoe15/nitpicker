@@ -118,7 +118,7 @@ pub fn argument_use<'t>(
         return Use::Unsure("an unchecked call whose result javac erases");
     }
     applied(unchecked, call, &resolved);
-    Use::Converted(value)
+    Use::Converted(vec![value])
 }
 
 fn called(unchecked: &Unchecked, call: Node) -> Option<Call> {

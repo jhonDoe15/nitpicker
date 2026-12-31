@@ -87,6 +87,8 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("release8/b/User.java", "removal"),
     ("release8/b/User2.java", "deprecation"),
     ("release8/b/User2.java", "removal"),
+    ("unchecked/p/Kept.java", "unchecked"),
+    ("unchecked/p/Raw.java", "unchecked"),
     ("unchecked/r/Handed.java", "unchecked"),
     ("unchecked/u/Handed.java", "unchecked"),
 ];
