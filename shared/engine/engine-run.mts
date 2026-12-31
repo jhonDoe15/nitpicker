@@ -9,6 +9,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import path from 'node:path';
 import { runTemporaryFolder } from '../processes/run-folder/run-folder.mts';
 import { TOOL_RUN_CEILING_MS } from '../processes/deadlines.mts';
+import { hasEnded } from '../processes/alive/process-alive.mts';
 
 export type EngineRun = {
   readonly status: number | undefined;
@@ -101,7 +102,7 @@ export const NOT_FINISHED = 'the engine did not finish';
 const HELPER_SOURCE = [
   "const { spawnSync } = require('node:child_process');",
   "const { renameSync, writeFileSync } = require('node:fs');",
-  'const [done, deadline, binary, ...args] = process.argv.slice(1);',
+  'const [done, deadline, binary, ...args] = process.argv.slice(process.versions.deno === undefined ? 1 : 2);',
   'const timeout = Math.max(1, Number(deadline) - Date.now());',
   "const run = spawnSync(binary, args, { encoding: 'utf8', maxBuffer: 200 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout, killSignal: 'SIGKILL' });",
   "const late = run.error !== undefined && run.error.code === 'ETIMEDOUT';",
@@ -111,6 +112,7 @@ const HELPER_SOURCE = [
 ].join('\n');
 const POLL_MS = 25;
 const HELPER_GRACE_MS = 2000;
+const LIVENESS_MS = 500;
 
 const NO_STATUS = 'null';
 
@@ -134,6 +136,17 @@ function pollsUntil(isDone: () => boolean, deadline: number): Iterable<number> {
   };
 }
 
+function endedCheck(child: ChildProcess): () => boolean {
+  let next = Date.now() + LIVENESS_MS;
+  return () => {
+    if (Date.now() < next) {
+      return false;
+    }
+    next = Date.now() + LIVENESS_MS;
+    return child.pid === undefined || hasEnded(child.pid);
+  };
+}
+
 function recorded(done: string): EngineRun {
   const text = readFileSync(done, 'utf8');
   const end = text.indexOf(' ');
@@ -148,7 +161,8 @@ function recorded(done: string): EngineRun {
 /**
  * Starts the engine in a helper and returns the wait for it. The deadline counts from this call:
  * the helper's spawnSync kills an engine still running then, even after the caller has died. Both
- * stay in the caller's process group, so what kills that group ends them. A helper silent past the
+ * stay in the caller's process group, so what kills that group ends them. A helper that ends without
+ * a result ends the wait. A helper silent past the
  * grace dies through its ChildProcess, which signals nothing once reaped, so no reused pid is hit.
  */
 export function startEngine(
@@ -181,10 +195,10 @@ export function startEngine(
   });
   child.on('error', () => undefined);
   child.unref();
-  const started = child.pid !== undefined;
+  const ended = endedCheck(child);
   return () => {
     const giveUp = deadline + HELPER_GRACE_MS;
-    for (const pause of pollsUntil(() => !started || existsSync(done), giveUp)) {
+    for (const pause of pollsUntil(() => existsSync(done) || ended(), giveUp)) {
       sleep(pause);
     }
     try {

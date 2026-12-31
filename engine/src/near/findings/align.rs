@@ -30,7 +30,7 @@ pub struct State {
     pub shared: usize,
 }
 
-fn leaf(kind: &str, value: Option<Text>) -> Tree {
+fn leaf(kind: &'static str, value: Option<Text>) -> Tree {
     let mut node = make(kind, Vec::new());
     node.value = value;
     Arc::new(node)
@@ -45,12 +45,12 @@ fn same_head(left: &Node, right: &Node) -> bool {
 
 fn template_of(node: &Node, children: Vec<Tree>) -> Tree {
     Arc::new(Node {
-        kind: node.kind.clone(),
+        kind: node.kind,
         children,
         value: node.value.clone(),
         item: node.item.clone(),
-        binding: node.binding.clone(),
-        literal: node.literal.clone(),
+        binding: node.binding,
+        literal: node.literal,
         commutes: node.commutes,
         ..Node::default()
     })
@@ -71,7 +71,7 @@ impl State {
         self.shared += 1;
         let number = self.numbers.get(&left.value).copied().unwrap_or_default();
         let mut node = make("name", Vec::new());
-        node.binding = Some("bound".into());
+        node.binding = Some("bound");
         node.value = Some(number.to_string().into());
         Arc::new(node)
     }

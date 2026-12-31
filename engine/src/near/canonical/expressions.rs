@@ -137,7 +137,7 @@ fn condition_position(kind: &str) -> Option<usize> {
 }
 
 pub fn with_conditions(node: &Tree, children: Vec<Tree>) -> Tree {
-    let Some(position) = condition_position(&node.kind) else {
+    let Some(position) = condition_position(node.kind) else {
         return rebuilt(node, children);
     };
     let children = children

@@ -70,12 +70,13 @@ export function sharedCheckout(
 
 export function sharedWorktreeOf(
   added: Added,
-  commitSha: string,
+  { repositoryRoot, commitSha }: Pick<Checkout, 'repositoryRoot' | 'commitSha'>,
   sharers: readonly PlanProject[],
 ): SharedBase {
   return {
     worktree: {
       root: added.worktreeRoot,
+      repositoryRoot,
       commitSha,
       lockPath: path.join(added.temporaryRoot, 'dependencies.lock'),
     },
@@ -105,7 +106,11 @@ export function withSharedHead(
     { repositoryRoot, commitSha, directoryName: 'head', cone },
     { ...context, add },
     (added) => {
-      const { worktree, ...shared } = sharedWorktreeOf(added, commitSha, sharers);
+      const { worktree, ...shared } = sharedWorktreeOf(
+        added,
+        { repositoryRoot, commitSha },
+        sharers,
+      );
       return run({ ...context, sharedHead: { ...shared, worktree: { ...worktree, workingTree } } });
     },
   );

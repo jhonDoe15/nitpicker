@@ -75,7 +75,7 @@ fn argument_member<'n>(node: &'n Node, contract: &Contract) -> Option<&'n str> {
 
 fn plain_name(node: &Node) -> Option<&str> {
     let value = node.value.as_deref()?;
-    (node.is("name") && node.binding.as_deref() == Some("free") && PLAIN.is_match(value)).then_some(value)
+    (node.is("name") && node.binding == Some("free") && PLAIN.is_match(value)).then_some(value)
 }
 
 fn own_name<'n>(node: &'n Node, contract: &Contract) -> Option<&'n str> {
@@ -146,7 +146,7 @@ fn is_name_hole(hole: &Hole, sides: &Sides) -> bool {
     {
         return true;
     }
-    let is_string = |node: &Node| node.is("literal") && node.literal.as_deref() == Some("string");
+    let is_string = |node: &Node| node.is("literal") && node.literal == Some("string");
     is_string(a) && is_string(b) && without_names(a, &sides.left_names) == without_names(b, &sides.right_names)
 }
 

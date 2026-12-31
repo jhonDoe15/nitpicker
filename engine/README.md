@@ -988,6 +988,10 @@ x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating,
   the long way (`predicates.rs`), and so does a rule whose reads are recorded (`vouched.rs`), so the record stays
   complete. A query that would fail on a node after its first hit no longer fails, and of two predicates that both
   fail another one may be named.
+- A step to named children that starts with `[@Name = <value>]` (`eval/by_attribute.rs`) takes them from a map, kept for
+  the file, when the node has 16 children or more. That holds for every text attribute the tree keeps and a value that
+  does not read the node, so a rule may ask for a method of the class by name at every call. The map only narrows: the
+  predicates are still asked of each child it gives.
 - Answer a question about all files of a run before the first file is checked, in `FileRule::prepare`, with all
   threads. Asked inside the check of one file, it reads every file on one thread while the others wait. What SpotBugs
   asks about stores into fields is one such pass (`src/java/spotbugs/stored_anywhere.rs`); a question about one other
@@ -1506,9 +1510,11 @@ compiler each loads it. Each takes the next 32 files of the list until none is l
 `n`. One that does not open leaves its files to the others; when the shared project does not load, none opens. When a compiler stops part way, the file it
 was on and the rest of its 32 get a `no-types` hand-back; the other compilers lint what is left, and when there is none, those
 files get it too. nitpicker asks for one per 500 files, at most `NITPICKER_MAX_PARALLEL`, and only as many as fit
-in the memory the lint step was admitted with, plus what is free in the run's memory ledger. A further one counts as
-400 MB with the linked checker, whose sessions share one program, and as 1,536 MB with any other compiler
-(`languages/typescript/adapters/oxlint/run/typed-sessions/`).
+in the memory the lint step was admitted with, plus what is free in the run's memory ledger. With the linked checker,
+whose sessions share one program, the first one counts as 1,300 MB plus 30 MB for each MB of the project's TypeScript
+source (at least 0.13 MB for each file) and a further one as 400 MB; with any other compiler each counts as 1,536 MB or
+more. What the first one needs beyond the step's memory is taken from the ledger before any further one, so a very
+large project on a small machine gets one (`languages/typescript/adapters/oxlint/run/typed-sessions/`).
 
 `--type-check <job> --type-check-out <file>` gives such a call a `typescript-typecheck` job, the line that
 `typescript-typed-serve` takes, and the file for the answer that it would give (`src/typescript/rules/typed/type_check/`).
@@ -3463,6 +3469,68 @@ engine with `--spotbugs-exact` on the sources, same / missed / extra: `CI_CONFUS
 build of hibernate-core adds to its class files (853 and 1,168 findings), which its sources do not hold. The hardened
 engine reports 629 of the 650.
 
+#### Number puzzlers, static fields and unusual `equals` (#2520, #4583)
+
+Eighteen patterns, measured on lab code; the module comments give the rules.
+
+- `puzzlers/` (fixtures `puzzlers_*`): `IM_BAD_CHECK_FOR_ODD`, `IM_AVERAGE_COMPUTATION_COULD_OVERFLOW`,
+  `ICAST_QUESTIONABLE_UNSIGNED_RIGHT_SHIFT`, `RV_NEGATING_RESULT_OF_COMPARETO` and
+  `RV_CHECK_COMPARETO_FOR_SPECIFIC_RETURN_VALUE` (priority 2), `BSHIFT_WRONG_ADD_PRIORITY` and `DMI_BAD_MONTH` (1 or 2)
+  and `DLS_OVERWRITTEN_INCREMENT` (1). FindPuzzlers and MethodReturnCheck have more patterns, so they stay in
+  `spotbugs-left.json`. So does `UnreadFields`, which reports `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD`.
+- `static_fields/` (fixtures `static_*`): `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` (1 or 2),
+  `SSD_DO_NOT_USE_INSTANCE_LOCK_ON_SHARED_STATIC_DATA` (2), `LI_LAZY_INIT_STATIC` (2) and `LI_LAZY_INIT_UPDATE_STATIC`
+  (1 or 2). `events.rs` lists what a method does in the order of its instructions, `held.rs` what a field is known to
+  hold and `always.rs` whether every way to a write passes a test.
+- `equality/unusual.rs` and `equality/asked.rs` (fixture `equality_unusual`): `EQ_OVERRIDING_EQUALS_NOT_SYMMETRIC`,
+  `EQ_UNUSUAL`, `EQ_COMPARING_CLASS_NAMES` and `EQ_GETCLASS_AND_CLASS_CONSTANT` (2), `EQ_ALWAYS_TRUE` and
+  `EQ_ALWAYS_FALSE` (1). `testing.txt` lists the JDK classes whose `equals` tests `instanceof` the class, found by
+  subclassing each one.
+
+Known differences, also with `--spotbugs-exact`:
+
+- A counter SpotBugs folds to a constant (`int c = 0; c++; c % 2 == 1`), `"abc".length() % 2` and a loop on a local
+  copied from a parameter (`int i = n; while (i > 0)`) count as odd checks of an unknown value.
+- A test for `null` of a value that cannot be `null` (`if (x.self() == null)` where `self` returns `this`) makes
+  SpotBugs forget what a static field holds, so the write after it gets another priority; the engine keeps it. The same
+  goes for a `finally` whose `try` cannot throw.
+- A lazy start in the handler of a `try` that returns (`try { return load(); } catch (E e) { X = other(); }`) is
+  reported.
+- A superclass read only from a class file outside the JDK is not known to test `instanceof` itself.
+- SpotBugs keeps quiet about an `equals` whose code takes 9 or 11 bytes, as the one of `Object` does. The engine knows
+  the shapes that make sense (`return this == o`, `return field.test(o)`) and calls the others unusual, such as
+  `if (o == null) { seen = true; } return false;`.
+- `INT_BAD_COMPARISON_WITH_NONNEGATIVE_VALUE` is also reported for a local that holds a constant on one way and a
+  parameter on the other (`term = found ? given : -1`, once `term >= 0` is known); SpotBugs loses such a value.
+- `DMI_BAD_MONTH` names the class the variable is declared with; SpotBugs names the one of the object
+  (`Date d = new java.sql.Timestamp(now)`). A line that shifts by several sums keeps one `BSHIFT_WRONG_ADD_PRIORITY`.
+- Known upstream bug: once a method locked `X.class` or `getClass()`, SpotBugs says nothing about a later
+  `synchronized (this.lock)` on an instance field in the same class. The engine reports it
+  (`SSD_DO_NOT_USE_INSTANCE_LOCK_ON_SHARED_STATIC_DATA`, fixture `static_locks/leaked`).
+- Before Java 11 javac reads a `private static` field of a nested class through a method. SpotBugs counts that call for
+  `LI_LAZY_INIT_STATIC` (`if (X == null) { X = Holder.X; }`); the engine does not.
+
+`tests/expected/spotbugs-differences.json` lists the few lab lines where the engine differs, also from other patterns.
+
+The hardened engine also leaves out an odd check of a value the code shows is never negative, a shift of a value that
+was never a `byte` or `short`, a shift by a sum in parentheses, an average of two `char`, `short` or `byte` values, a
+minus before the `compareTo` of a JDK class, the end of an object (`if (X != null) { X.close(); X = null; }`), an
+`equals` beside a `canEqual`, a constant `equals` that also returns something else (`try { ... } catch
+(ClassCastException e) { return false; }`), and an unusual `equals` that asks `Class.isInstance` or hands its argument
+to a method of the project or to one that cannot be resolved (`tests/spotbugs_puzzlers_false_positives.rs`).
+
+The same 42 libraries, findings that are shown (priority 1 and 2), same / missed / extra: 85 / 1 / 1. That is
+`ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` 23, `EQ_UNUSUAL` 15, `RV_CHECK_COMPARETO_FOR_SPECIFIC_RETURN_VALUE` 9,
+`EQ_OVERRIDING_EQUALS_NOT_SYMMETRIC` 8, `SSD_DO_NOT_USE_INSTANCE_LOCK_ON_SHARED_STATIC_DATA` 7, `IM_BAD_CHECK_FOR_ODD`
+and `RV_NEGATING_RESULT_OF_COMPARETO` 6 each, `LI_LAZY_INIT_STATIC` 3, `LI_LAZY_INIT_UPDATE_STATIC` and
+`EQ_GETCLASS_AND_CLASS_CONSTANT` 2 each, and `EQ_ALWAYS_TRUE`, `EQ_ALWAYS_FALSE`,
+`ICAST_QUESTIONABLE_UNSIGNED_RIGHT_SHIFT` and `BSHIFT_WRONG_ADD_PRIORITY` 1 each. The missed one is a `private` field
+read before Java 11 and the extra one a local with a constant on one way, both listed above. The other four patterns
+find nothing there. Class files whose sources are not in the source jar are not counted.
+
+The eighteen patterns cost 1.2 of 49.9 CPU seconds on solr-core (349,000 lines) and 0.5 of 26.1 on hadoop-common
+(309,000 lines), SpotBugs rules alone on the quicker engine build.
+
 ### Untrusted input patterns (FindSecBugs)
 
 `OBJECT_DESERIALIZATION` (#2990, `src/java/spotbugs/serial/deserialization.rs`), `REDOS` (#2991,
@@ -5046,9 +5114,8 @@ with `-low` and `low-priority.xml`:
   call is reported, identical rows merged; the string may be a constant, a final local, a sum of constants that is
   a `String`, an `int`, `char` or `boolean` literal in such a sum, or `.trim()` of one of these.
 
-Not ported, still on SpotBugs with `NITPICKER_SPOTBUGS_JVM`: `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` (#4583) and
-`DE_MIGHT_IGNORE` (#4584), whose priorities in lab code follow rules not yet pinned down. `MF_CLASS_MASKS_FIELD` is dropped
-(#3024).
+Not ported, still on SpotBugs with `NITPICKER_SPOTBUGS_JVM`: `DE_MIGHT_IGNORE` (#4584), whose priority in lab code follows
+a rule not yet pinned down. `MF_CLASS_MASKS_FIELD` is dropped (#3024).
 
 Compared with SpotBugs 4.9.8 on the `spring-boot` 3.4.1 release jar and its sources jar (782 files), the engine
 reports the same 69 findings of these patterns (35 `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION`, 23

@@ -34,8 +34,14 @@ tester.run('no-send-without-return', {
     'function f(x, callback) { if (callback) callback(); work(); }',
     'function f(x, callback) { if (done) { callback(1); } return () => {}; }',
     'function f(x, callback) { if (done) { callback(1); } return unsubscribe; }',
+    'function f(req, res) { if (!req.body.name) { res.send(1); } body = 2; if (req.body.name) { res.send(2); } }',
+    'function f(req, res) { if (!req.body.name) { res.send(1); } name = other(); if (req.body.name) { res.send(2); } }',
   ],
   invalid: [
+    {
+      code: 'function f(req, res) { if (!this.ok) { res.send(1); } [this.ok] = other(); if (this.ok) { res.send(2); } }',
+      errors: FALLS,
+    },
     {
       code: 'const casTicket = function (req, token, callback) { if (!enabled) { logger.error("off"); callback(); } const ticket = parse(req); validate(ticket); };',
       errors: FALLS,

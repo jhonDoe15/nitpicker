@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseXml } from '../../../../shared/ingest/report-records.mts';
+import { readCpdXml } from './xml/cpd-xml.mts';
 import { coveredByCpd, cpdClones, readCpdFindings } from '../cpd-duplicates.mts';
 
 const roots: string[] = [];
@@ -47,7 +47,7 @@ describe('a CPD report', () => {
     (files) => {
       const xml = `<pmd-cpd><duplication lines="1" tokens="1">${files}</duplication></pmd-cpd>`;
 
-      expect(cpdClones(parseXml(xml), '.')).toEqual([]);
+      expect(cpdClones(readCpdXml(xml, String), '.')).toEqual([]);
     },
   );
 

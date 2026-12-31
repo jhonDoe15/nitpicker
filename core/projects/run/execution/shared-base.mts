@@ -35,6 +35,19 @@ function buildsOutside({ absolute }: PlanProject): boolean {
   });
 }
 
+function inOwnRepository({ absolute, repoPath }: PlanProject): boolean {
+  let folder = absolute;
+  return repoPath.split('/').some(() => {
+    const isOwn = existsSync(path.join(folder, '.git'));
+    folder = path.dirname(folder);
+    return isOwn;
+  });
+}
+
+function sharesNoCheckout(project: PlanProject): boolean {
+  return insideEnclosingBuild(project) || buildsOutside(project) || inOwnRepository(project);
+}
+
 function changesDependencies(changed: readonly string[]): boolean {
   return changed.some((file) => dependencyManifests.has(path.posix.basename(file)));
 }
@@ -52,8 +65,7 @@ export function sharingProjects(
   }
   const selected = rows.filter(({ selection }) => selection.selected).map(({ project }) => project);
   const apart = selected.filter(
-    (project) =>
-      !(holdsAnother(project, selected) || insideEnclosingBuild(project) || buildsOutside(project)),
+    (project) => !(holdsAnother(project, selected) || sharesNoCheckout(project)),
   );
   return apart.length < 2 ? [] : apart;
 }
@@ -69,7 +81,10 @@ function withSharedBase(
     return runRows(rows, context);
   }
   return sharedCheckout({ repositoryRoot, commitSha, directoryName: 'base' }, context, (added) =>
-    runRows(rows, { ...context, sharedBase: sharedWorktreeOf(added, commitSha, sharers) }),
+    runRows(rows, {
+      ...context,
+      sharedBase: sharedWorktreeOf(added, { repositoryRoot, commitSha }, sharers),
+    }),
   );
 }
 

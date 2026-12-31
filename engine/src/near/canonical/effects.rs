@@ -35,7 +35,7 @@ fn is_static_callee(callee: &Node) -> bool {
 }
 
 fn locally_pure(node: &Node) -> bool {
-    match &*node.kind {
+    match node.kind {
         "binary" => node.value.as_deref().is_some_and(|value| PURE_BINARY.contains(&value)),
         "unary" => node.value.as_deref().is_some_and(|value| PURE_UNARY.contains(&value)),
         kind => matches!(kind, "name" | "literal" | "this" | "conditional"),
@@ -101,7 +101,7 @@ fn target_role(node: &Node, index: usize, role: Role) -> Role {
     if node.is("expression") && role != Role::Read {
         return role;
     }
-    if matches!(&*node.kind, "declare" | "foreach" | "parameter") && index == 1 {
+    if matches!(node.kind, "declare" | "foreach" | "parameter") && index == 1 {
         return Role::Write;
     }
     if node.is("assign") && index == 0 {
@@ -141,7 +141,7 @@ fn leaves(node: &Node, loops: usize, switches: usize, exits: &dyn Fn(&Node, usiz
     if node.is("lambda") {
         return false;
     }
-    let loops = loops + usize::from(matches!(&*node.kind, "for" | "while" | "do" | "foreach"));
+    let loops = loops + usize::from(matches!(node.kind, "for" | "while" | "do" | "foreach"));
     let switches = switches + usize::from(node.is("statement") && node.value_is("switch"));
     node.children.iter().any(|child| leaves(child, loops, switches, exits))
 }
@@ -154,7 +154,7 @@ pub fn continues_loop(body: &Node) -> bool {
 
 /// Whether the statement leaves the list it is in: it returns, or breaks or continues something around it.
 pub fn leaves_run(statement: &Node) -> bool {
-    leaves(statement, 0, 0, &|node, loops, switches| match &*node.kind {
+    leaves(statement, 0, 0, &|node, loops, switches| match node.kind {
         "return" => true,
         "break" => node.value.is_some() || loops + switches == 0,
         "continue" => node.value.is_some() || loops == 0,

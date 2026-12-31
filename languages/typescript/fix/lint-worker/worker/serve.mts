@@ -8,7 +8,6 @@ import type { Environment } from '../../../../../shared/processes/environment.mt
 import { type FixReplay, fixReplay } from '../fix-replay.mts';
 import {
   exists,
-  isAlive,
   type LintReply,
   type LintRequest,
   pollUntil,
@@ -18,6 +17,7 @@ import {
   requestPath,
   writeAtomically,
 } from '../worker-files.mts';
+import { isAlive } from '../../../../../shared/processes/alive/process-alive.mts';
 
 const CONFIG_PROBE = 'nitpicker-fix-pass.ts';
 

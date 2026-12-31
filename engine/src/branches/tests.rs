@@ -6,14 +6,14 @@ use crate::near::tree::{Node, Tree, make, none};
 use std::collections::HashSet;
 use std::sync::Arc;
 
-fn valued(kind: &str, value: &str, children: Vec<Tree>) -> Tree {
+fn valued(kind: &'static str, value: &str, children: Vec<Tree>) -> Tree {
     Arc::new(Node {
         value: Some(value.into()),
         ..make(kind, children)
     })
 }
 
-fn written(kind: &str, value: &str, text: &str) -> Tree {
+fn written(kind: &'static str, value: &str, text: &str) -> Tree {
     let node = valued(kind, value, Vec::new());
     Arc::new(Node {
         text: Some(text.into()),
@@ -37,7 +37,7 @@ fn number(value: &str) -> Tree {
     })
 }
 
-fn of(kind: &str, children: &[&Tree]) -> Tree {
+fn of(kind: &'static str, children: &[&Tree]) -> Tree {
     Arc::new(make(kind, children.iter().copied().cloned().collect()))
 }
 

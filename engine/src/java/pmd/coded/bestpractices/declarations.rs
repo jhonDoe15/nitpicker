@@ -1,7 +1,10 @@
 //! Best practices rules about declarations and the variables they declare.
+mod functional;
+
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::message::signature;
 use crate::java::pmd::coded::{hit, hit_with};
+use functional::is_functional;
 
 pub fn missing_override(ctx: &Ctx, out: &mut Vec<Hit>) {
     for &method in ctx.all("MethodDeclaration") {
@@ -91,6 +94,22 @@ pub fn unused_local_variable(ctx: &Ctx, out: &mut Vec<Hit>) {
             if never_used(ctx, variable) && !explicitly_unused(&name) {
                 out.push(hit_with(variable, &[&name]));
             }
+        }
+    }
+}
+
+pub fn implicit_functional_interface(ctx: &Ctx, out: &mut Vec<Hit>) {
+    let index = ctx.machine.resolver.index;
+    for &interface in ctx.all("ClassDeclaration") {
+        let is_candidate = ctx.flag(interface, "RegularInterface")
+            && !ctx.annotation_present(interface, "java.lang.FunctionalInterface")
+            && !ctx.has_modifier(interface, "sealed");
+        if is_candidate
+            && ctx
+                .class_name(interface)
+                .is_some_and(|name| is_functional(index, &name))
+        {
+            out.push(hit(interface));
         }
     }
 }

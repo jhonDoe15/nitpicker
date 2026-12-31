@@ -11,7 +11,7 @@ import { isFile } from '../../../../shared/filesystem.mts';
 import { readHeadPolicyFile } from '../../../../shared/head-policy.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { runningLibc } from '../../../../core/tooling/native-binary/libc.mts';
+import { type Libc, libcOfProcess } from '../../../../core/tooling/native-binary/libc/libc.mts';
 import { fetchedBuild } from '../../../../core/tooling/native-binary/static-build.mts';
 import { noteTsrsReplacedByTsgo, resolveTsrs, tsrsPackages } from './tsrs/tsrs-build.mts';
 import type { TsrsResolution } from './tsrs/tsrs-build.mts';
@@ -68,8 +68,11 @@ function installedIn(searchFrom: string, name: string, file: string): string | u
     .find(isFile);
 }
 
-export function tsrsPlatformPackage(platform: string = process.platform): string {
-  return tsrsPackages(platform, process.arch, runningLibc())[0];
+export function tsrsPlatformPackage(
+  platform: string = process.platform,
+  libc: Libc = libcOfProcess(),
+): string {
+  return tsrsPackages(platform, process.arch, libc)[0];
 }
 
 function overrideOf(environment: Environment): string | undefined {
@@ -88,7 +91,7 @@ export function tsrsResolution(searchFrom: string, environment: Environment): Ts
   }
   const packageRoot = path.dirname(realpathSync(manifest));
   return resolveTsrs(
-    tsrsPackages(process.platform, process.arch, runningLibc()),
+    tsrsPackages(process.platform, process.arch, libcOfProcess()),
     locatedTsrs(packageRoot, environment),
   );
 }

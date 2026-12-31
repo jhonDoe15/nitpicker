@@ -23,7 +23,7 @@ fn place<'t>(node: &'t Tree, parent: Option<usize>, nodes: &mut Vec<Placed<'t>>)
 }
 
 fn declared_name(node: &Node) -> Option<&Tree> {
-    if matches!(&*node.kind, "declare" | "foreach" | "parameter") {
+    if matches!(node.kind, "declare" | "foreach" | "parameter") {
         return node.children.get(1);
     }
     let catches = node.is("statement") && node.value_is("catch");
@@ -34,7 +34,7 @@ fn declared_name(node: &Node) -> Option<&Tree> {
 
 /// The place of the node that a declaration's name lives in.
 fn scope_of(at: usize, nodes: &[Placed]) -> usize {
-    let holds: fn(&Node) -> bool = match &*nodes[at].node.kind {
+    let holds: fn(&Node) -> bool = match nodes[at].node.kind {
         "declare" => |node| node.is("block") || node.is("lambda"),
         "parameter" => |node| node.is("lambda"),
         _ => return at,
@@ -97,7 +97,7 @@ fn with_outer_names(node: &Tree, local: &HashSet<Text>) -> Tree {
     }
     Arc::new(Node {
         children,
-        binding: Some("free".into()),
+        binding: Some("free"),
         value: Some(format!("outer:{}", node.value.as_deref().unwrap_or("undefined")).into()),
         ..Node::clone(node)
     })

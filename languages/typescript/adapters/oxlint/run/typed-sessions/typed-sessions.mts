@@ -1,3 +1,5 @@
+import { lstatSync } from 'node:fs';
+import path from 'node:path';
 import { resolveMaxParallel } from '../../../../../../shared/processes/machine-capacity.mts';
 import {
   type KeptLease,
@@ -13,20 +15,33 @@ import { configuredCompiler } from '../../../typed-engine/compiler-binary.mts';
 import { isTypeScriptFile } from '../../plan/early/early-types.mts';
 
 const FILES_PER_SESSION = 500;
+const BYTES_PER_MEGABYTE = 1024 * 1024;
 
 type SessionSizes = {
   readonly first: number;
   readonly lintPerFile: number;
+  readonly lintPerSourceMegabyte: number;
   readonly further: number;
 };
 
-export const OWN_PROGRAM: SessionSizes = { first: 1536, lintPerFile: 0.4, further: 1536 };
-export const SHARED_FILES: SessionSizes = { first: 1300, lintPerFile: 0.13, further: 400 };
+export const OWN_PROGRAM: SessionSizes = {
+  first: 1536,
+  lintPerFile: 0.4,
+  lintPerSourceMegabyte: 0,
+  further: 1536,
+};
+export const SHARED_FILES: SessionSizes = {
+  first: 1300,
+  lintPerFile: 0.13,
+  lintPerSourceMegabyte: 30,
+  further: 400,
+};
+
+export type Linted = { readonly fileCount: number; readonly sourceMegabytes: number };
 
 type Sessions = { readonly count: number; readonly release: Release };
 
-type Asked = {
-  readonly fileCount: number;
+type Asked = Linted & {
   readonly memory: KeptLease | undefined;
   readonly atMost: number;
   readonly admitted: number;
@@ -40,22 +55,27 @@ function sessionSizes(environment: Environment): SessionSizes {
 /**
  * How many compilers the engine may put on the typed rules of one project. The memory the step was
  * admitted with covers what the runner and the engine do not need of it, since the step's other tools do not run
- * meanwhile, and at least one compiler. Each further one takes memory that is free in the ledger right now, and
- * none waits for it.
+ * meanwhile, and at least one compiler. Each further one, after what the first one needs beyond the step's memory,
+ * takes memory that is free in the ledger right now, and none waits for it.
  */
 export async function leasedSessions({
   fileCount,
+  sourceMegabytes,
   memory,
   atMost,
   admitted,
   sizes,
 }: Asked): Promise<Sessions> {
-  const wanted = Math.min(atMost, Math.floor(fileCount / FILES_PER_SESSION));
-  const spare = admitted - sizes.first - fileCount * sizes.lintPerFile;
+  const wanted = Math.max(1, Math.min(atMost, Math.floor(fileCount / FILES_PER_SESSION)));
+  const first =
+    sizes.first +
+    Math.max(fileCount * sizes.lintPerFile, sourceMegabytes * sizes.lintPerSourceMegabyte);
+  const spare = admitted - first;
   const covered = Math.max(1, Math.min(wanted, 1 + Math.floor(spare / sizes.further)));
+  const missing = Array.from({ length: wanted - covered }, () => sizes.further);
+  const shortfall = wanted > 1 && spare < 0 && admitted > 0 ? [Math.ceil(-spare)] : [];
   const leases: Release[] = [];
-  const missing = Array.from({ length: Math.max(0, wanted - covered) }, () => sizes.further);
-  for (const megabytes of missing) {
+  for (const megabytes of [...shortfall, ...missing]) {
     const lease = await memory?.tryAcquireKept(megabytes);
     if (lease === undefined) {
       break;
@@ -63,7 +83,7 @@ export async function leasedSessions({
     leases.push(lease);
   }
   return {
-    count: covered + leases.length,
+    count: covered + Math.max(0, leases.length - shortfall.length),
     release: () => {
       for (const lease of leases) {
         lease();
@@ -72,28 +92,33 @@ export async function leasedSessions({
   };
 }
 
+function bytesOf(file: string): number {
+  return lstatSync(file, { throwIfNoEntry: false })?.size ?? 0;
+}
+
 /**
  * The TypeScript files of a project that its policy does not exclude, as the memory estimate of the lint step
  * counts them, for an engine that starts before the lint knows its files.
  */
-export function typescriptFileCount(projectRoot: string, environment: Environment): number {
+export function typescriptFiles(projectRoot: string, environment: Environment): Linted {
   const { isExcluded } = readLayout(environment);
-  return (
-    countListedFiles(
-      projectRoot,
-      (name, relative) => isTypeScriptFile(name) && !isExcluded(relative),
-    ) ?? 0
-  );
+  let bytes = 0;
+  const count = countListedFiles(projectRoot, (name, relative) => {
+    const isLinted = isTypeScriptFile(name) && !isExcluded(relative);
+    bytes += isLinted ? bytesOf(path.resolve(projectRoot, relative)) : 0;
+    return isLinted;
+  });
+  return { fileCount: count ?? 0, sourceMegabytes: bytes / BYTES_PER_MEGABYTE };
 }
 
-type Lint = { readonly environment: Environment; readonly fileCount: number };
+type Lint = { readonly environment: Environment; readonly linted: () => Linted };
 
 /**
  * Runs the engine with the arguments that say which compilers answer its typed rules: the typed server that the
  * packages of one run share, or the engine's own, whose memory stays leased until the engine ends.
  */
 export async function withTypedSessions<Result>(
-  { environment, fileCount }: Lint,
+  { environment, linted }: Lint,
   run: (compilers: readonly string[]) => Result | Promise<Result>,
 ): Promise<Result> {
   const server = sharedTypedServer(environment);
@@ -101,7 +126,7 @@ export async function withTypedSessions<Result>(
     return run(['--server', server]);
   }
   const { count, release } = await leasedSessions({
-    fileCount,
+    ...linted(),
     memory: sharedMemoryOf(environment),
     atMost: resolveMaxParallel(environment),
     admitted: taskMemoryMegabytes(environment),
