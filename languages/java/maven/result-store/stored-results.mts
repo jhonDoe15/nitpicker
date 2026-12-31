@@ -1,0 +1,118 @@
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
+import path from 'node:path';
+import {
+  createDirectoryStore,
+  type CacheStore,
+} from '../../../../core/diff/cache/cache-stores.mts';
+import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
+import { storedNoticeOf } from '../../../../shared/engine/notices/engine-notices.mts';
+
+const KEPT_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WORK_FOLDERS = new Set(['errorprone']);
+const INCOMPLETE = /-(?:skipped|failed)\b/u;
+const NOTICE = /^engine-notice-.*\.json$/u;
+
+type Output = { readonly name: string; readonly content: Buffer };
+
+function outputsIn(folder: string): Output[] {
+  return existsSync(folder)
+    ? readdirSync(folder, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)))
+        .filter((name) => !WORK_FOLDERS.has(name.split(path.sep)[0] ?? ''))
+        .sort()
+        .map((name) => ({ name, content: readFileSync(path.join(folder, name)) }))
+    : [];
+}
+
+function written(folder: string, outputs: readonly Output[]): void {
+  for (const { name, content } of outputs) {
+    const target = path.join(folder, name);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
+}
+
+function isIncomplete({ name, content }: Output): boolean {
+  if (INCOMPLETE.test(name)) {
+    return true;
+  }
+  return (
+    NOTICE.test(path.basename(name)) &&
+    storedNoticeOf(parseJson(content.toString('utf8')))?.failed !== false
+  );
+}
+
+export type ResultStore = {
+  readonly restore: (key: string, reportDir: string) => boolean;
+  readonly keep: (key: string | undefined, from: string, reportDir: string) => void;
+};
+
+function entryOutputs(store: CacheStore, key: string): Output[] | undefined {
+  const text = store.get(key);
+  if (text === undefined) {
+    return undefined;
+  }
+  try {
+    const entry = parseJson(text);
+    const files = fieldOf(entry, 'files');
+    return fieldOf(entry, 'key') === key && typeof files === 'object' && files !== null
+      ? Object.entries(files).map(([name, content]) => ({
+          name,
+          content: Buffer.from(String(content), 'base64'),
+        }))
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function pruneEntries(directory: string, now: number = Date.now()): void {
+  if (!existsSync(directory)) {
+    return;
+  }
+  for (const name of readdirSync(directory)) {
+    const file = path.join(directory, name);
+    const found = statSync(file, { throwIfNoEntry: false });
+    if (found?.isFile() === true && now - found.mtimeMs > KEPT_DAYS * DAY_MS) {
+      rmSync(file, { force: true });
+    }
+  }
+}
+
+export function resultStore(directory: string): ResultStore {
+  const store = createDirectoryStore(directory);
+  return {
+    restore(key, reportDir) {
+      const outputs = entryOutputs(store, key);
+      if (outputs === undefined) {
+        return false;
+      }
+      written(reportDir, outputs);
+      const now = new Date();
+      utimesSync(path.join(directory, `${key}.json`), now, now);
+      return true;
+    },
+    keep(key, from, reportDir) {
+      const outputs = outputsIn(from);
+      written(reportDir, outputs);
+      if (key !== undefined && !outputs.some((output) => isIncomplete(output))) {
+        const files = Object.fromEntries(
+          outputs.map(({ name, content }) => [name, content.toString('base64')]),
+        );
+        store.put(key, JSON.stringify({ key, files }));
+      }
+      rmSync(from, { recursive: true, force: true });
+    },
+  };
+}

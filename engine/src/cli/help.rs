@@ -233,6 +233,8 @@ read unfiltered", "\
 nitpicker-engine java-back-references --request <list> --out <file>"),
     internal("java-class-usage", "which declared dependencies the classes of each report use", "\
 nitpicker-engine java-class-usage --reports <list> --out <file>"),
+    internal("check-keys", "one key per check, over its values and the content of its paths", "\
+nitpicker-engine check-keys --request <file> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\
 nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] \
 [--release <n>]"),
