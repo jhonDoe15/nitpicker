@@ -54,7 +54,7 @@ fn now_ms() -> u128 {
 }
 
 /// Writes `text` to `path` whole: to `<path>.part` first, then renamed.
-fn write_whole(path: &Path, text: &str) -> std::io::Result<()> {
+pub fn write_whole(path: &Path, text: &str) -> std::io::Result<()> {
     let part = PathBuf::from(format!("{}.part", path.display()));
     std::fs::write(&part, text)?;
     std::fs::rename(&part, path)

@@ -2,6 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
+import { mainClassFolders, type WithAnsweredSets } from '../compile-sets/answered-sets.mts';
 import { runJava } from '../programs/java-command.mts';
 import { compiledProgram } from '../programs/helper-programs.mts';
 import {
@@ -14,10 +15,11 @@ import {
 
 export type SpotbugsTargets = { readonly list: string; readonly empty: boolean };
 
-type ClassModule = GeneratedLocation & {
-  readonly sourceRoots: readonly string[];
-  readonly outputDirectory: string;
-};
+type ClassModule = GeneratedLocation &
+  WithAnsweredSets & {
+    readonly sourceRoots: readonly string[];
+    readonly outputDirectory: string;
+  };
 
 type ListOptions = {
   readonly module: ClassModule;
@@ -60,13 +62,16 @@ export function handWrittenClasses({
     spawn,
     timeoutMs,
   });
+  const folders = mainClassFolders(module);
+  const classFolders =
+    folders.length > 1 ? folders.filter((folder) => existsSync(folder)) : folders;
   runJava({
     tool: GENERATED_CLASSES,
     classpath: [classes],
     mainClass: GENERATED_CLASSES,
     args: [
       list,
-      ...['--classes', module.outputDirectory],
+      ...rootArguments('--classes', classFolders),
       ...rootArguments('--generated', generated),
       ...rootArguments('--written', handWrittenRoots(module, module.sourceRoots, undefined)),
     ],
