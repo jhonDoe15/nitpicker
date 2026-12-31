@@ -153,7 +153,12 @@ describe.skipIf(process.platform === 'win32')('the Gradle daemon pre-start', () 
     const [quick] = realInvocations(root, environment, true);
     const [full] = realInvocations(root, environment);
     expect(quick).toMatchObject({
-      options: { env: { JAVA_TOOL_OPTIONS: '-XX:TieredStopAtLevel=1 -XX:TieredStopAtLevel=4' } },
+      options: {
+        env: {
+          JAVA_TOOL_OPTIONS:
+            '-XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m -XX:TieredStopAtLevel=4',
+        },
+      },
     });
     expect(full).toMatchObject({
       options: { env: { JAVA_TOOL_OPTIONS: '-XX:TieredStopAtLevel=4' } },
@@ -303,7 +308,7 @@ describe.skipIf(process.platform === 'win32')('the Gradle daemon pre-start', () 
     expect(facts).toEqual({});
     expect(blocked.status).toBe(0);
     expect(readFileSync(path.join(userHome, 'jit'), 'utf8').trim()).toBe(
-      quick ? '-XX:TieredStopAtLevel=1' : '',
+      quick ? '-XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m' : '',
     );
     expect(path.basename(readFileSync(written, 'utf8').trim())).toMatch(STUB_FOLDER);
   });

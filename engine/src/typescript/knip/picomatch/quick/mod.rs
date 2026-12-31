@@ -1,16 +1,17 @@
 //! The regular expressions picomatch builds, matched without backtracking: a workspace's files are matched against
 //! hundreds of ignore globs, which took most of a knip answer on the JavaScript matcher. Whether an expression without
 //! captures matches does not depend on the order JavaScript tries things in, so this follows the set of positions a
-//! match may have reached, as the bits of a number, piece by piece (see `steps`). It takes only the pieces picomatch
+//! match may have reached, as bits (see `places`), piece by piece (see `steps`). It takes only the pieces picomatch
 //! writes, for ASCII paths of one line; anything else stays with the JavaScript matcher.
+mod places;
 mod reader;
 mod steps;
 
 use memchr::memmem::Finder;
+use places::{Places, Wide};
 use reader::Reader;
 use steps::Line;
 
-type Places = u128;
 type Choices = Vec<Vec<Piece>>;
 
 #[derive(Debug)]
@@ -62,15 +63,24 @@ impl Quick {
         })
     }
 
-    /// Whether `path` matches, `None` for a path that JavaScript may read otherwise or that is too long for `Places`.
+    /// Whether `path` matches, `None` for a path that JavaScript may read otherwise or that has more characters than
+    /// the widest set of places holds.
     pub(super) fn is_match(&self, path: &str) -> Option<bool> {
         if !path.starts_with(&self.prefix) || self.needed.find(path.as_bytes()).is_none() {
             return Some(false);
         }
-        if !path.is_ascii() || path.contains(['\n', '\r']) || path.len() >= Places::BITS as usize {
+        if !path.is_ascii() || path.contains(['\n', '\r']) {
             return None;
         }
-        Some(Line::new(path.as_bytes()).all(&self.pieces, 1) != 0)
+        match path.len() {
+            length if length < <u128 as Places>::BITS => Some(self.ends::<u128>(path)),
+            length if length < <Wide as Places>::BITS => Some(self.ends::<Wide>(path)),
+            _ => None,
+        }
+    }
+
+    fn ends<P: Places>(&self, path: &str) -> bool {
+        Line::<P>::new(path.as_bytes()).all(&self.pieces, P::at(0)) != P::NONE
     }
 }
 

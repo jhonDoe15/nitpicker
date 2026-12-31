@@ -181,7 +181,7 @@ gradle.ext.nitpickerNodeCalls = [
         environment.each { key, value -> variables[key.toString()] = value?.toString() }
         def request = [id: id, url: script.toPath().toUri().toString(), name: name, arguments: arguments,
             environment: variables, replaceEnvironment: true] +
-            (stderr == null ? [:] : [stderr: stderr.absolutePath])
+            (stderr == null ? ([:]) : [stderr: stderr.absolutePath])
         for (int attempt = 0; attempt < 2; attempt++) {
             def server
             try {

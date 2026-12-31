@@ -25,12 +25,7 @@ fn is_entered(entry: &DirEntry) -> bool {
 
 impl Package {
     pub fn depends(&self, name: &str, sections: &[&str]) -> bool {
-        sections.iter().any(|section| {
-            self.manifest
-                .get(section)
-                .and_then(|entries| entries.get(name))
-                .is_some()
-        })
+        lists(&self.manifest, name, sections)
     }
 
     fn runs_next(&self) -> bool {
@@ -46,23 +41,31 @@ fn repository_of(project: &Path) -> &Path {
 
 pub fn may_be_in_app(project: &Path, names: &[String]) -> bool {
     let root = repository_of(project);
-    let folders: BTreeSet<PathBuf> = names.iter().map(|name| project.join(name)).collect();
+    let files: BTreeSet<PathBuf> = names.iter().map(|name| project.join(name)).collect();
     let mut seen = BTreeSet::new();
-    folders.iter().any(|file| {
+    files.iter().any(|file| {
         let above = file.ancestors().skip(1).take_while(|folder| folder.starts_with(root));
         let new: Vec<&Path> = above.take_while(|folder| !seen.contains(*folder)).collect();
         seen.extend(new.iter().copied());
-        new.iter().any(|folder| depends_on_next(folder))
+        new.iter().any(|folder| holds_next_manifest(folder))
     })
 }
 
-fn depends_on_next(folder: &Path) -> bool {
-    let manifest = std::fs::read_to_string(folder.join("package.json")).ok();
-    let manifest = manifest.and_then(|text| serde_json::from_str(&text).ok());
-    manifest.is_some_and(|manifest| {
-        let folder = String::new();
-        Package { folder, manifest }.depends("next", &["dependencies", "devDependencies"])
-    })
+fn holds_next_manifest(folder: &Path) -> bool {
+    let manifest = Some(folder.join("package.json")).filter(|file| file.is_file());
+    let text = manifest.and_then(|file| std::fs::read_to_string(file).ok());
+    let manifest = text.and_then(|text| serde_json::from_str(&text).ok());
+    manifest.is_some_and(|manifest| needs_next(&manifest))
+}
+
+fn needs_next(manifest: &Value) -> bool {
+    lists(manifest, "next", &["dependencies", "devDependencies"])
+}
+
+fn lists(manifest: &Value, name: &str, sections: &[&str]) -> bool {
+    sections
+        .iter()
+        .any(|section| manifest.get(section).and_then(|entries| entries.get(name)).is_some())
 }
 
 impl Disk {
@@ -147,7 +150,7 @@ impl Disk {
                 .iter()
                 .any(|name| self.has_under(&format!("{folder}{name}")))
         };
-        package.depends("next", &["dependencies", "devDependencies"])
+        needs_next(&package.manifest)
             && (package.runs_next() || self.config_of(folder, "next.config").is_some() || has_folder())
     }
 }
