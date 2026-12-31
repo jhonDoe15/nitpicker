@@ -135,9 +135,7 @@ pub(super) fn rival(unchecked: &Unchecked, call: Node, resolved: &Call) -> bool 
         .index
         .methods(&resolved.declaring, &method.name)
         .iter()
-        .any(|(_, other)| {
-            other.parameters != method.parameters && (other.parameters.len() == count || other.varargs)
-        })
+        .any(|(_, other)| other.parameters != method.parameters && (other.parameters.len() == count || other.varargs))
 }
 
 fn unbounded_variable(method: &Method, name: &str) -> bool {
@@ -150,12 +148,16 @@ fn unbounded_variable(method: &Method, name: &str) -> bool {
 /// parameter of a method that returns `T`, javac fixes `T` to the raw class, so a result used as a parameterized type
 /// is converted there.
 pub(super) fn result_fine(unchecked: &Unchecked, call: Node, carries: bool, token: bool) -> bool {
-    let created = call.kind() == "object_creation_expression"
-        && crate::java::javac::classes::diamond(unchecked.lint.file, call);
+    let created =
+        call.kind() == "object_creation_expression" && crate::java::javac::classes::diamond(unchecked.lint.file, call);
     if !created && !carries {
         return true;
     }
-    let Some(result) = unchecked.resolver.type_of(call).filter(|result| unchecked.known(result)) else {
+    let Some(result) = unchecked
+        .resolver
+        .type_of(call)
+        .filter(|result| unchecked.known(result))
+    else {
         return false;
     };
     let scope = in_scope(unchecked, call);

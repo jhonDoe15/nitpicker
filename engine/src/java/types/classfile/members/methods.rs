@@ -38,7 +38,9 @@ impl Types {
             outer_arguments = Some(reader.outer_arguments);
             Some(read)
         });
-        let fits = generic.as_ref().is_none_or(|(_, generic, _)| generic.len() == parameters.len());
+        let fits = generic
+            .as_ref()
+            .is_none_or(|(_, generic, _)| generic.len() == parameters.len());
         if found.signature.is_some() && (generic.is_none() || !fits) {
             outer_arguments = None;
         }
