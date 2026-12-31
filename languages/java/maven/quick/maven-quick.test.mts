@@ -116,7 +116,7 @@ describe('the Maven build in a quick run', () => {
     { where: 'a folder without a compile', live: (root: string) => path.join(root, 'src') },
   ])('compiles as before when the project itself is $where', ({ live }) => {
     const { root, spawn, buildCalls } = projectWithFakeMaven();
-    const policy = { quick: true, liveRoot: live(root) };
+    const policy = { quick: true as const, liveRoot: live(root) };
 
     expect(() => runMavenPreset(root, { maven: 'mvn', spawn, policy })).toThrow(
       'stop after the build goals',
