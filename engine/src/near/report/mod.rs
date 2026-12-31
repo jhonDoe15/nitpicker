@@ -12,7 +12,6 @@ use crate::near::findings::{Finding, Prepared, RawUnit, found_in, input_problem,
 use crate::near::judge::meaning::same_meaning;
 use crate::near::text::{list_names, mapped_surrogates};
 use crate::near::tree::{Tree, compare_text, json_text, make, text as text_of};
-use crate::near::walk::nodes;
 use rayon::prelude::*;
 use serde::Deserialize;
 use std::collections::HashMap;

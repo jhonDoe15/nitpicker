@@ -59,7 +59,9 @@ fn holds_call(value: &Tree) -> bool {
 }
 
 fn only_calls(tree: &Tree) -> bool {
-    only_statement(tree.children.get(2)?)
+    tree.children
+        .get(2)
+        .and_then(only_statement)
         .and_then(guarded)
         .is_some_and(|passed| is_plain_statement(passed) && passed.children.iter().any(holds_call))
 }

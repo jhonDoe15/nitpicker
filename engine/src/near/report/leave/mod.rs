@@ -8,6 +8,7 @@ mod rust;
 
 use super::Match;
 use crate::near::keys::{OWN, key_of};
+use crate::near::walk::nodes;
 use regex::Regex;
 use std::sync::LazyLock;
 
