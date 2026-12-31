@@ -3,13 +3,14 @@ import { PROJECT, useTempProjects } from './temp-projects.mts';
 
 type Variant = { readonly file: string; readonly wrap: (body: string) => string };
 type Runner<Result> = (body: string) => Result[];
+type Runners<Result> = { readonly java: Runner<Result>; readonly kotlin: Runner<Result> };
 
 export function sourceRunners<Result = unknown>(options: {
   readonly rule: string;
   readonly pick: (data: ReviewRow['data']) => Result;
   readonly java: Variant;
   readonly kotlin: Variant;
-}): { readonly java: Runner<Result>; readonly kotlin: Runner<Result> } {
+}): Runners<Result> {
   const projectWith = useTempProjects('nitpicker-review-source-');
   function runner({ file, wrap }: Variant, folder: string): Runner<Result> {
     return (body) => {
@@ -21,7 +22,7 @@ export function sourceRunners<Result = unknown>(options: {
   return { java: runner(options.java, 'java'), kotlin: runner(options.kotlin, 'kotlin') };
 }
 
-export function wholeFileRunners(rule: string, className: string) {
+export function wholeFileRunners(rule: string, className: string): Runners<unknown> {
   return sourceRunners({
     rule,
     pick: (data) => data['kind'],

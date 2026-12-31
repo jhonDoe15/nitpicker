@@ -41,14 +41,17 @@ type TestText = { readonly kotlin: boolean; readonly text: string };
 const projectWith = useTempProjects('nitpicker-round-trips-');
 
 function findings(main: readonly Source[], tests: readonly TestText[]) {
-  const files = [
-    ...main.map(({ file, text }) => [file, text]),
-    ...tests.map(({ kotlin, text }, index) => [
-      `src/test/${kotlin ? 'kotlin' : 'java'}/T${String(index)}.${kotlin ? 'kt' : 'java'}`,
-      text,
-    ]),
+  const files: (readonly [string, string])[] = [
+    ...main.map(({ file, text }) => [file, text] as const),
+    ...tests.map(
+      ({ kotlin, text }, index) =>
+        [
+          `src/test/${kotlin ? 'kotlin' : 'java'}/T${String(index)}.${kotlin ? 'kt' : 'java'}`,
+          text,
+        ] as const,
+    ),
   ];
-  return readRoundTripFindings(projectWith(Object.fromEntries(files)), {
+  return readRoundTripFindings(projectWith(Object.fromEntries<string>(files)), {
     projects: [PROJECT],
     kotlin: true,
   });
