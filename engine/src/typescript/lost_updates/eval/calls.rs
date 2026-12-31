@@ -60,8 +60,7 @@ impl Machine<'_> {
         let mut called_back = false;
         for value in &values {
             if let Value::Function(closure) = value {
-                let inputs = self.inputs(&closure.function, name);
-                let result = self.invoke(closure, inputs);
+                let result = self.handled(closure, name);
                 self.settle(result);
                 called_back = true;
             }
@@ -74,8 +73,7 @@ impl Machine<'_> {
                     })
                     .collect();
                 for closure in handlers {
-                    let inputs = self.inputs(&closure.function, name);
-                    self.invoke(&closure, inputs);
+                    self.handled(&closure, name);
                 }
             }
         }
@@ -86,6 +84,19 @@ impl Machine<'_> {
             }
         }
         Value::Unknown
+    }
+
+    /// Runs a function that is handed over. One that takes arguments answers its own events, so what it claims
+    /// or locks says nothing about the next one.
+    fn handled(&mut self, closure: &Closure, name: &str) -> Value {
+        let inputs = self.inputs(&closure.function, name);
+        let (claimed, held) = (self.claimed.len(), self.held.len());
+        let result = self.invoke(closure, inputs);
+        if !closure.function.params.is_empty() {
+            self.claimed.truncate(claimed);
+            self.held.truncate(held);
+        }
+        result
     }
 
     /// A function that is not shown and gets the transaction may lock anything.

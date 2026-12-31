@@ -198,7 +198,8 @@ impl<'p> Machine<'p> {
         }))
     }
 
-    /// Calls a function of the project with these arguments.
+    /// Calls a function of the project with these arguments. A walk that ran out of steps saw only a part of the
+    /// function, which is then still walked on its own.
     pub fn invoke(&mut self, closure: &Closure, arguments: Vec<Value>) -> Value {
         let function = &closure.function;
         if self.depth >= MAX_DEPTH || self.steps > MAX_STEPS {
@@ -209,9 +210,6 @@ impl<'p> Machine<'p> {
         let saved_file = std::mem::replace(&mut self.file, closure.file);
         let saved_returns = std::mem::take(&mut self.returns);
         let id = identity(&**function);
-        if id != self.root {
-            self.called.insert(id);
-        }
         let saved_locked = self.locked;
         self.depth += 1;
         self.scopes.push(HashMap::new());
@@ -224,6 +222,9 @@ impl<'p> Machine<'p> {
         let saved = self.decorated(&function.decorators);
         self.block(&function.body);
         self.undecorate(saved);
+        if id != self.root && self.steps <= MAX_STEPS {
+            self.called.insert(id);
+        }
         self.locked = saved_locked;
         self.depth -= 1;
         let returns = std::mem::replace(&mut self.returns, saved_returns);

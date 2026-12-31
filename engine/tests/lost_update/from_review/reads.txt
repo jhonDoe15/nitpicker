@@ -113,3 +113,14 @@ export async function buy(id) {
   x.free -= 1;
   await x.save();
 }
+=== what_one_route_claims_does_not_protect_the_next @prisma
+import { Router } from 'express';
+const router = Router();
+router.post('/enter', async (req) => {
+  await prisma.wallet.updateMany({ where: { id: req.body.id, entered: false }, data: { entered: true } });
+});
+router.post('/pay', async (req) => {
+  const w = await prisma.wallet.findUniqueOrThrow({ where: { id: req.body.id } });
+  await prisma.wallet.update({ where: { id: req.body.id }, data: { «balance: w.balance - 1 } });
+});
+export default router;
