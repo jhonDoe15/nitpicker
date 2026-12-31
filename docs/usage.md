@@ -2336,9 +2336,12 @@ remove it. The same rules run on every preset whose column in the
 - `row-change-without-effect` (TypeScript and JavaScript): a change to a Mongoose document or a Sequelize instance
   that the library drops, such as `delete user.password` before the user is sent, or `user.token = token` where the
   model has no `token`. Plain copies, lean and raw rows, and code that does not show what it holds are left alone.
-- `stale-prop-copy` (TypeScript and JavaScript): a React component that copies a prop into its own state, where
-  the parent can pick another value while the component stays on screen without a `key`, so an edit form goes on
-  showing, and saving, the first record.
+- `unverified-token-trusted` (TypeScript and JavaScript): a token from the caller that is decoded, never verified,
+  and then decides who is let in, picks records, goes into a new token or session, or becomes the signed-in user, so
+  anyone can write one. Guards and middleware that verify before the handler are followed.
+- `stale-prop-copy` (TypeScript and JavaScript): a React component that keeps the first value of a prop, in its own
+  state, a form library or an input's `defaultValue`, where the parent can pick another record while the component
+  stays on screen without a `key` that changes, so an edit form goes on showing, and saving, the first record.
 - `overwritten-optional-spread` (TypeScript and JavaScript): two optional spreads in one object that set the same
   key to two halves of one condition, such as the start and the end of a period, so only the last one is left.
 - `overwritten-merge` (TypeScript and JavaScript): a value made from `options.headers` or `props.className` that
@@ -2370,6 +2373,11 @@ remove it. The same rules run on every preset whose column in the
   such as `data: { credits: user.credits - 1 }`, where nothing in the code or the settings stops a second request from
   reading the same number, so one of the two changes is lost. The rule reads which database, library and version are
   in use, and says why a transaction, lock or version that is there does not help.
+- `stored-secret-in-response` (TypeScript and JavaScript): a stored record that goes to the client with its password
+  hash, reset token, second-factor secret or refresh token, as in `res.json(await prisma.user.findUnique(...))`. It
+  reads which columns the models of Prisma, Drizzle, TypeORM, Mongoose and Sequelize hold, follows the record through
+  services, spreads and helpers, and knows the ways of hiding a column that do not work, such as `delete` on a
+  Mongoose document.
 - `ignored-falsy-value` (TypeScript and JavaScript): a `0`, `false` or empty text that a caller can mean and
   that is treated as not given, as in `if (body.stock)` or `body.price || row.price`, so the request succeeds
   and the old value or a default stays.

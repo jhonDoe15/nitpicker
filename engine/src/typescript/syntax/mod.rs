@@ -1,16 +1,20 @@
+//! An owned, small syntax tree of a module, for the checks that follow values across files.
 mod declarations;
 mod expressions;
+mod markup;
 mod statements;
 
 use std::sync::Arc;
 
 pub use declarations::module;
 
+#[derive(Clone)]
 pub struct Node {
     pub at: u32,
     pub kind: Kind,
 }
 
+#[derive(Clone)]
 pub enum Kind {
     Name(String),
     This,
@@ -21,6 +25,7 @@ pub enum Kind {
     Number(f64),
     Text(String),
     Bool(bool),
+    Null,
     Template(Vec<String>, Vec<Node>),
     Tagged(Box<Node>, Vec<String>, Vec<Node>),
     Object(Vec<Entry>),
@@ -30,6 +35,8 @@ pub enum Kind {
     Logical(Box<Node>, Box<Node>),
     Choice(Box<Node>, Box<Node>, Box<Node>),
     Negated(Box<Node>),
+    Delete(Box<Node>),
+    Element(Box<Element>),
     Await(Box<Node>),
     Function(Arc<Function>),
     Assign(Box<Node>, &'static str, Box<Node>),
@@ -38,6 +45,7 @@ pub enum Kind {
     Unknown,
 }
 
+#[derive(Clone)]
 pub struct Entry {
     pub at: u32,
     pub key: Option<String>,
@@ -76,6 +84,8 @@ pub struct Param {
 
 pub struct Function {
     pub name: String,
+    /// Declared with `'use server'` as its first statement.
+    pub is_action: bool,
     pub params: Vec<Param>,
     pub body: Vec<Stmt>,
     pub decorators: Vec<Node>,
@@ -90,6 +100,7 @@ pub struct Property {
 
 pub struct Class {
     pub name: String,
+    pub decorators: Vec<Node>,
     pub parent: Option<String>,
     pub properties: Vec<Property>,
     pub methods: Vec<Arc<Function>>,
@@ -110,4 +121,12 @@ pub struct Module {
     pub exports: Vec<(String, String)>,
     /// Exported name (none for `*`), imported name, source.
     pub re_exports: Vec<(Option<String>, Option<String>, String)>,
+}
+
+/// A piece of markup: the tag, what it is given by name, and what stands inside it.
+#[derive(Clone)]
+pub struct Element {
+    pub tag: Option<String>,
+    pub attributes: Vec<(Option<String>, Node)>,
+    pub children: Vec<Node>,
 }

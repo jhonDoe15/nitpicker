@@ -1,0 +1,154 @@
+=== a Google ID token that the browser sends signs in whoever it names
+--- src/routes/google.ts
+import { Router } from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from '../db';
+const router = Router();
+router.post('/google', async (req, res) => {
+  const { credential } = req.body;
+  const { email, name } = «jwt.decode(credential)» as { email: string; name: string };
+  const user = await prisma.user.upsert({ where: { email }, update: {}, create: { email, name } });
+  res.json({ token: jwt.sign({ id: user.id }, process.env.JWT_SECRET!) });
+});
+export default router;
+--- src/server.ts
+import express from 'express';
+import google from './routes/google';
+const app = express();
+app.use(express.json());
+app.use('/auth', google);
+app.listen(3000);
+=== an Apple identity token from a phone, decoded in the service that signs the user in
+--- src/auth/auth.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { AuthService } from './auth.service';
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+  @Post('apple')
+  apple(@Body() body: { identityToken: string }) {
+    return this.auth.withApple(body.identityToken);
+  }
+}
+--- src/auth/auth.service.ts
+import { Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { prisma } from '../db';
+@Injectable()
+export class AuthService {
+  constructor(private readonly jwt: JwtService) {}
+  async withApple(identityToken: string) {
+    const { email } = «this.jwt.decode(identityToken)» as { email: string };
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    return { accessToken: await this.jwt.signAsync({ sub: user.id }) };
+  }
+}
+=== Auth.js: a credentials provider takes the user out of a token the browser sends
+--- auth.ts
+import NextAuth from 'next-auth';
+import Credentials from 'next-auth/providers/credentials';
+import { jwtDecode } from 'jwt-decode';
+export const { handlers, auth } = NextAuth({
+  providers: [
+    Credentials({
+      credentials: { token: {} },
+      async authorize(credentials) {
+        const user = «jwtDecode<{ sub: string; email: string }>(credentials.token as string)»;
+        return { id: user.sub, email: user.email };
+      },
+    }),
+  ],
+});
+=== a callback that the provider posts through the browser can be posted by anyone
+--- app/api/auth/callback/route.ts
+import { decodeJwt } from 'jose';
+import { cookies } from 'next/headers';
+import { seal } from '@/lib/session';
+export async function POST(request: Request) {
+  const form = await request.formData();
+  const { sub, email } = «decodeJwt(String(form.get('id_token')))»;
+  (await cookies()).set('session', await seal({ sub, email }));
+  return Response.redirect(new URL('/', request.url));
+}
+--- lib/session.ts
+import { SignJWT } from 'jose';
+const key = new TextEncoder().encode(process.env.SESSION_SECRET);
+export const seal = (user: object) => new SignJWT({ user }).setProtectedHeader({ alg: 'HS256' }).sign(key);
+=== a socket is given the user of the token from its handshake
+--- src/chat.gateway.ts
+import { JwtService } from '@nestjs/jwt';
+import { OnGatewayConnection, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
+import type { Socket } from 'socket.io';
+import { prisma } from './db';
+@WebSocketGateway()
+export class ChatGateway implements OnGatewayConnection {
+  constructor(private readonly jwtService: JwtService) {}
+  handleConnection(client: Socket) {
+    const user = «this.jwtService.decode(client.handshake.auth.token)»;
+    if (!user) return client.disconnect();
+    client.data.userId = user.sub;
+  }
+  @SubscribeMessage('message')
+  async message(client: Socket, text: string) {
+    await prisma.message.create({ data: { authorId: client.data.userId, text } });
+  }
+}
+=== a socket.io middleware reads the token from the query
+--- src/socket.ts
+import { Server } from 'socket.io';
+import jwt from 'jsonwebtoken';
+const io = new Server(3001);
+io.use((socket, next) => {
+  const decoded = «jwt.decode(socket.handshake.query.token as string)» as { id: string } | null;
+  if (!decoded) return next(new Error('unauthorized'));
+  socket.data.userId = decoded.id;
+  next();
+});
+io.on('connection', (socket) => socket.join(`user:${socket.data.userId}`));
+=== a plain web socket takes the token from its address
+--- src/ws.ts
+import { WebSocketServer } from 'ws';
+import { decodeJwt } from 'jose';
+import { prisma } from './db';
+const server = new WebSocketServer({ port: 8080 });
+server.on('connection', async (socket, request) => {
+  const token = new URL(request.url!, 'http://localhost').searchParams.get('token')!;
+  const { sub } = «decodeJwt(token)»;
+  socket.send(JSON.stringify(await prisma.notification.findMany({ where: { userId: sub } })));
+});
+=== a GraphQL subscription takes the user from its connection parameters
+--- src/subscriptions.ts
+import { useServer } from 'graphql-ws/lib/use/ws';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+import { schema } from './schema';
+import { sockets } from './sockets';
+useServer({
+  schema,
+  context: async ({ connectionParams }) => {
+    const claims = «jwt.decode(connectionParams?.token as string)» as { id: string };
+    return { user: await prisma.user.findUnique({ where: { id: claims.id } }) };
+  },
+}, sockets);
+=== an unsubscribe link changes the settings of whoever its token names
+--- app/api/unsubscribe/route.ts
+import jwt from 'jsonwebtoken';
+import type { NextRequest } from 'next/server';
+import { prisma } from '@/lib/db';
+export async function GET(request: NextRequest) {
+  const payload = «jwt.decode(request.nextUrl.searchParams.get('token') ?? '')» as { email: string };
+  await prisma.user.update({ where: { email: payload.email }, data: { newsletter: false } });
+  return new Response('You will get no more mail');
+}
+=== an exported function of a server action module can be called by anyone with any token
+--- app/actions/session.ts
+'use server';
+import { cookies } from 'next/headers';
+import { SignJWT } from 'jose';
+import { jwtDecode } from 'jwt-decode';
+const key = new TextEncoder().encode(process.env.SESSION_SECRET);
+export async function createSession(token: string) {
+  const { id, email } = «jwtDecode<{ id: string; email: string }>(token)»;
+  const session = await new SignJWT({ id, email }).setProtectedHeader({ alg: 'HS256' }).sign(key);
+  (await cookies()).set('session', session, { httpOnly: true });
+}

@@ -31,14 +31,24 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Both requests start from the same number, so one of the two changes is lost: money, stock, a quota or a count of failed sign-ins. Tests send one request at a time and never show it.',
     'Let the database do the sum (`{ increment: n }`, `$inc`, `balance = balance - ?`), or lock the row in a transaction before reading it, or compare a version or the old number in the write.',
   ],
+  'stored-secret-in-response': [
+    'A stored record that goes to the client with its password hash, reset token, second-factor secret or refresh token still in it: the query did not leave the column out, and nothing on the way to the answer removes it.',
+    'The page shows only the name, so nobody notices, but everyone who opens the network tab can read the rest. A hash can be cracked and a reset token takes over the account.',
+    'Leave the column out of the query (`omit`, `columns`, `select`, `attributes`), or send only the fields that the client needs.',
+  ],
   'row-change-without-effect': [
     'A change to a Mongoose document or a Sequelize instance that the library drops: `delete user.password`, or `user.token = token` where the schema has no `token`.',
     'The row is a wrapper that keeps the data inside, so the password is still sent and the token is neither sent nor saved, and nothing fails.',
     'Change a plain copy, such as `user.toObject()` or `user.toJSON()`, or add the field to the schema.',
   ],
+  'unverified-token-trusted': [
+    'A token the caller sends that is only decoded, never verified, and then says who the caller is or what they may do.',
+    'Decoding reads a token without looking at its signature, so anyone can write one with any user id or role. Everything works in tests, because real tokens decode too.',
+    'Verify the token with the key of whoever signed it, such as `verify` of `jsonwebtoken` or `jwtVerify` of `jose`, and use only what the check returns.',
+  ],
   'stale-prop-copy': [
-    'A component that copies a prop into `useState`, rendered without a `key` where its parent can hand it another value while it stays on screen, such as an edit form beside a list of records.',
-    'React reads the starting value of a state once, so the form goes on showing the first record, and saving it can write the first record over the second.',
+    'A component that keeps the first value of a prop (in `useState`, a form library or `defaultValue`), rendered without a `key` where its parent can hand it another record while it stays on screen, such as an edit form beside a list of records.',
+    'React and the form libraries read a starting value once, so the form goes on showing the first record, and saving it can write the first record over the second.',
     'Give the component a `key` that changes with the record, such as its id, or read the prop instead of a copy.',
   ],
   'no-imported-state-change': [

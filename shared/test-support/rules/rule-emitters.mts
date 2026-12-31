@@ -90,6 +90,7 @@ const RULES_BUILT_FROM = new Map<string, string>([
   [PROJECT_CHECK_RULE_IDS.paymentAmountFromRequest, 'paymentAmountFromRequest'],
   [PROJECT_CHECK_RULE_IDS.skippedMonth, 'skippedMonth'],
   [PROJECT_CHECK_RULE_IDS.lostStoredUpdate, 'lostStoredUpdate'],
+  [PROJECT_CHECK_RULE_IDS.storedSecretInResponse, 'storedSecretInResponse'],
   [STATED_RULE_IDS.conflictingDefault, STATED_TABLE],
   [STATED_RULE_IDS.unreadSetting, STATED_TABLE],
   [STATED_RULE_IDS.libraryCopy, STATED_TABLE],

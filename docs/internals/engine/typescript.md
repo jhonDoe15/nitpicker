@@ -149,35 +149,40 @@ the configured source roots only.
 ## Props kept in state (`engine/src/typescript/stale_copy/`)
 
 `nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>` reads the `.tsx` and `.jsx` files and
-reports, at the element, a child component that keeps the first value of a prop. Both sides must hold:
+reports a copy that does not follow its source where a pick hands over another record while the copy stays mounted.
+The finding is at the element in the parent that gets the record, or at the call or element that copies when the pick is
+in the same component. `data.subject` is `Child.prop`, or the copy and the state (`name.picked`), so other names and
+lines can change without a new finding.
 
-- The child copies the prop, a member of it, or an object or choice built from it into `useState`, reads that state, and
-  never sets it from the prop again: not in an effect, while rendering, in a handler, or through a hook that gets the
-  setter.
-- The parent passes a value from its own state (also through a plain variable or an entry looked up by it), without a
-  `key` on the child or on an element around it or a `ref` on the child, and picks another entry for that state from an
-  event or an effect while the child stays where it is. Another entry is one that comes from a list (`users.map((user) =>
-... setPicked(user))`, `users[1]`, `users.find(...)`), a new key of a looked-up entry, or what a component hands to
-  `onSelect={setPicked}`. The setter of a state that starts empty also counts when it is handed on as a setter
-  (`setEditing={setEditing}`) and the child is always on screen.
-- When the child is shown only for some values, the control that picks must be on screen beside it: conditions that read
-  different things count as independent, unless what they read was taken from one value.
+The copy (`child/`):
 
-It stays silent for:
+- `useState` or `useReducer` that starts with the prop or something built from it: a template, a method, a helper, a
+  function with a body, a variable or `useMemo` in between, and a hook of the project that does so (`handed.rs`);
+- react-hook-form `defaultValues`, Formik and Mantine `initialValues`, Ant Design `initialValues` and `initialValue`,
+  `defaultValue` and `defaultChecked` of an `input`, `select`, `textarea` or a package component with a `name`
+  (`forms.rs`);
+- the same in a component further down that gets the value handed on;
+- not a copy: a flag worked out from the record, a ref, a draft kept per id, a hook that cannot be read,
+  react-final-form and TanStack Form, and a prop named as a starting value that holds no record.
 
-- props named as a starting value (`initialName`, `defaultTab`), state about how the component looks (`isOpen`, `tab`,
-  `step`), and inputs that take both a value and a starting value;
-- a dialog, drawer or other cover that is shown only while the value is there, because nothing beside it can be
-  clicked. Covers are known by the names of components, classes, styles and roles, and a component of a package counts
-  as one when it is the root of the child;
-- children inside tabs, menus, routes and other wrappers that may unmount them, children in a list, and JSX that is kept
-  in a variable, a table or a property;
-- controls that are disabled or hidden by the state, and handlers that return while it is set;
-- a state that is only emptied, or replaced by a new version of the same entry.
+It follows when the value is set from the prop in an effect (not one with `[]`), while rendering, in a handler or by
+`dispatch`; or when the library's `reset`, `setValue`, `setValues` or `setFieldsValue` gets the prop, `values` or
+`enableReinitialize` is set, or Ant Design's `resetFields` is called.
 
-It does not see a prop that is handed on through a component in between, state held in a store, a context or the URL,
-an entry that arrives from a request with no list in sight, a copy through a template text or a method such as
-`user.name.trim()`, and class components.
+The pick (`parent/`, and `own.rs` for one component): a row of a list or a table, a column's `row.original` or `render`,
+a callback that a project hook runs with a row, the next or previous entry, or what a component hands to
+`onSelect={setPicked}`. A record from the address, a store, a context or a query is not judged.
+
+The copy stays mounted (`mount.rs`, `parent/shown.rs`) unless a `key` changes with the record. A literal key renews
+nothing, and neither does `editing ? 'edit' : 'new'` for two records. The same component on both sides of a choice or in
+two returns is one element. When another state shows the child, it stays when the pick leaves that state on. A dialog
+drops its content on closing, so it must be closed before the next pick, except Ant Design's `Modal` and `Drawer`
+without `destroyOnHidden` or `destroyOnClose`, `keepMounted`, `forceMount` (on Radix also on the portal) and `<dialog>`.
+
+It stays silent for state about how a component looks (`isOpen`, `tab`, `step`), inputs that take both a value and a
+starting value, inputs that report what is typed to the state they start from, children in a list, controls that are
+disabled or hidden by the state, and handlers that return while it is set. A dialog of the project itself is trusted to
+drop its content. It does not see records loaded late by a request, and class components.
 
 ## Spreads that replace each other (`engine/src/typescript/overwritten/halves/`)
 
@@ -692,6 +697,28 @@ This is an interpreter over the syntax tree that other rules can use. It loads m
 runs a function with values of the rule's choosing, follows calls between files of the project up to a fixed depth and
 number of steps, and keeps for each value where in the request it came from and whether the server stored it. A rule
 implements `Rules` to see calls, comparisons, unreadable calls and the names that are read.
+Through default hooks a rule can also see branches and their arms, handlers of failures, writes, constructions and
+return values. An `if` that compares a parameter or a `const` text with a text written out runs only the arm that holds,
+and the function given to `new Promise` is run.
+
+## Tokens that are trusted without a check (`engine/src/typescript/unverified_tokens/`)
+
+`nitpicker-engine unverified-token-trusted --out <file> --project <folder> --files <list>` reads nothing further unless a
+listed file that is not a test may decode a token. It finds every way into the project (`entries/`) with what runs
+before the handler, and runs each through the value flow that payment amounts use (`run.rs`): the gates first, then the
+handler. A decoding call hands out claims that are marked with its number, and a verifying call, a lookup of the token
+or a hand-over to unreadable code marks the token as checked (`judge/`). Claims that reach a refusal, a choice, a
+record query, a new token or the user of the request are a finding unless the token was checked on that way. A function
+that only hands back what it decoded of its argument is reported where it is called.
+
+Ways in: Express, Fastify and Hono routes with what is registered before them, mounted routers, socket servers, NestJS
+handlers with global, class and method guards and interceptors, Next.js route handlers, pages, server actions and
+middleware, SvelteKit, workers, and functions given as `context`, `createContext`, `authorize` or `fetch`. A guard that
+lets open or unmarked handlers pass is left out for those. tRPC procedures are not entries: their context is.
+
+Not followed: pages that rely only on a middleware that picks the page, CQRS handlers, Remix and React Router loaders
+and actions, a `verify` that runs after the answer was sent, and whether a `verify` accepts `none` or ignores the
+expiry.
 
 ## Rules that ask about types (`engine/src/typescript/rules/typed/`)
 
@@ -866,6 +893,28 @@ attempts that are not against a person, and the rows of jobs, queues and imports
 Two limits are known. A lock that was already released before the read still counts as held, and a queue processor that
 runs one job at a time is still reported.
 
+## Stored secrets in answers (`engine/src/typescript/stored_secrets/`)
+
+`nitpicker-engine stored-secret-in-response --out <file> --project <folder> --files <list>` runs every function, method
+and module of a project with a small interpreter over the owned tree of `engine/src/typescript/syntax/`, which the lost
+update check reads too. Objects live in a heap, so that `delete`, an assignment and a spread act as they do when the
+code runs (`value.rs`, `eval/`). A query of a database library gives a row that holds the secret columns of its model:
+`models/` reads `*.prisma` files, Drizzle tables, TypeORM entities and Mongoose and Sequelize definitions, and
+`libraries/` applies what each query selects, omits or joins. Where no model is declared, a column counts once the code
+writes it into the row, reads it off it or names it in a query.
+
+`answers/` finds what is sent: route handlers, procedures, controllers, server actions, loaders, props of client
+components, the NextAuth session, signed tokens, cookies and sockets. Which names are secrets is in `names.rs`; a plain
+`password` counts only for a record that signs somebody in. A finding is placed on the part of the written expression
+that holds the row, and where a helper sends what it is given, on the argument of the caller.
+
+The rule is silent where the code does not show what is sent: options of a query from elsewhere, a function, middleware
+or interceptor that cannot be read and gets the row, keys that are worked out, a schema from a package, a branch that
+only runs outside production, a folder named `internal`, and tests. Some things silence more than one answer: code that
+replaces `res.json`, `res.send` or the `json replacer` silences every answer of the project, though not its tokens; a
+global hook, setting or middleware of a library that may strip columns silences that library; and a sign-in of the app
+that writes `req.user` itself hides what Passport loaded.
+
 ## Changes to stored rows that have no effect (`engine/src/typescript/row_changes/`)
 
 `nitpicker-engine row-change-without-effect --out <file> --project <folder> --files <list>` reads the listed files that
@@ -905,14 +954,14 @@ receiver comes from, also through a written type such as `private channel: Chann
 `aws-lambda` types and the `queue` method of a Cloudflare Worker's default export. Lambda, Cloudflare and NestJS
 `@EventPattern` consumers are found through written types, so JavaScript files have none of them.
 
-| Library                                                           | The message is settled when the consumer                     |
-| ----------------------------------------------------------------- | ------------------------------------------------------------ |
-| Bull, BullMQ, pg-boss, Bee-Queue, Agenda, `@RabbitSubscribe`      | returns (Bull with `done`: calls `done()` without an error)  |
-| KafkaJS                                                           | returns; with `autoCommit: false` or `eachBatchAutoResolve`  |
-|                                                                   | off, calls `commitOffsets` or `resolveOffset`                |
-| Lambda with SQS, Cloudflare Queues                                | returns                                                      |
-| amqplib, Pub/Sub, NestJS `@EventPattern` with a broker context    | calls `ack` or `commitOffsets` after the failure             |
-| sqs-consumer                                                      | returns the message, or `alwaysAcknowledge` is set           |
+| Library                                                        | The message is settled when the consumer                    |
+| -------------------------------------------------------------- | ----------------------------------------------------------- |
+| Bull, BullMQ, pg-boss, Bee-Queue, Agenda, `@RabbitSubscribe`   | returns (Bull with `done`: calls `done()` without an error) |
+| KafkaJS                                                        | returns; with `autoCommit: false` or `eachBatchAutoResolve` |
+|                                                                | off, calls `commitOffsets` or `resolveOffset`               |
+| Lambda with SQS, Cloudflare Queues                             | returns                                                     |
+| amqplib, Pub/Sub, NestJS `@EventPattern` with a broker context | calls `ack` or `commitOffsets` after the failure            |
+| sqs-consumer                                                   | returns the message, or `alwaysAcknowledge` is set          |
 
 A `catch` or `.catch` hides the failure when every statement in it only logs, formats, notes something on the job,
 settles the message, or keeps a value that ends only in a log or in the result, also a list that the `catch` fills.

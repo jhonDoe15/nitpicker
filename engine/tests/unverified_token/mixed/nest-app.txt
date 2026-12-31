@@ -1,0 +1,157 @@
+=== a NestJS application where the global guard verifies, but some ways lead around it
+--- src/main.ts
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+async function start() {
+  const app = await NestFactory.create(AppModule);
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
+  await app.listen(process.env.PORT ?? 3000);
+}
+void start();
+--- src/app.module.ts
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtModule } from '@nestjs/jwt';
+import { AuthController } from './auth/auth.controller';
+import { AuthService } from './auth/auth.service';
+import { SignedInGuard } from './auth/signed-in.guard';
+import { ChatGateway } from './chat/chat.gateway';
+import { NotesController } from './notes/notes.controller';
+@Module({
+  imports: [JwtModule.registerAsync({ useFactory: () => ({ secret: process.env.JWT_SECRET }) })],
+  controllers: [AuthController, NotesController],
+  providers: [AuthService, ChatGateway, { provide: APP_GUARD, useClass: SignedInGuard }],
+})
+export class AppModule {}
+--- src/auth/public.decorator.ts
+import { SetMetadata } from '@nestjs/common';
+export const IS_PUBLIC = 'isPublic';
+export const Public = () => SetMetadata(IS_PUBLIC, true);
+--- src/auth/signed-in.guard.ts
+import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
+import { IS_PUBLIC } from './public.decorator';
+import { tokenOf } from './token-of';
+@Injectable()
+export class SignedInGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector, private readonly jwt: JwtService) {}
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [context.getHandler(), context.getClass()])) {
+      return true;
+    }
+    if (context.getType() !== 'http') return true;
+    const request = context.switchToHttp().getRequest();
+    try {
+      request.user = await this.jwt.verifyAsync(tokenOf(request));
+    } catch {
+      throw new UnauthorizedException();
+    }
+    return true;
+  }
+}
+--- src/auth/token-of.ts
+import type { Request } from 'express';
+export function tokenOf(request: Request): string {
+  const [type, token] = request.headers.authorization?.split(' ') ?? [];
+  return type === 'Bearer' ? token : '';
+}
+--- src/auth/auth.controller.ts
+import { Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
+import { AuthService } from './auth.service';
+import { Public } from './public.decorator';
+import { tokenOf } from './token-of';
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+  @Public()
+  @Post('refresh')
+  refresh(@Body() body: { refreshToken: string }) {
+    return this.auth.refresh(body.refreshToken);
+  }
+  @Public()
+  @Post('google')
+  google(@Body() body: { idToken: string }) {
+    return this.auth.google(body.idToken);
+  }
+  @Post('logout')
+  @HttpCode(204)
+  logout(@Req() request) {
+    return this.auth.logout(tokenOf(request));
+  }
+}
+--- src/auth/auth.service.ts
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import * as argon2 from 'argon2';
+import { prisma } from '../db';
+@Injectable()
+export class AuthService {
+  constructor(private readonly jwt: JwtService) {}
+  async refresh(refreshToken: string) {
+    const { sub } = this.jwt.decode<{ sub: string }>(refreshToken);
+    const user = await prisma.user.findUnique({ where: { id: sub } });
+    if (!user?.refreshHash || !(await argon2.verify(user.refreshHash, refreshToken))) {
+      throw new UnauthorizedException();
+    }
+    return this.issue(user.id);
+  }
+  async google(idToken: string) {
+    const profile = «this.jwt.decode<{ email: string; name: string }>(idToken)»;
+    const { email, name } = profile;
+    const user = await prisma.user.upsert({ where: { email }, update: { name }, create: { email, name } });
+    return this.issue(user.id);
+  }
+  async logout(token: string) {
+    const { jti, exp } = this.jwt.decode(token);
+    await prisma.revoked.create({ data: { jti, until: new Date(exp * 1000) } });
+  }
+  private async issue(sub: string) {
+    return { accessToken: await this.jwt.signAsync({ sub }, { expiresIn: '15m' }) };
+  }
+}
+--- src/notes/notes.controller.ts
+import { Controller, Get, Param, Req } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Public } from '../auth/public.decorator';
+import { tokenOf } from '../auth/token-of';
+import { prisma } from '../db';
+@Controller('notes')
+export class NotesController {
+  constructor(private readonly jwt: JwtService) {}
+  @Get()
+  list(@Req() request) {
+    const { sub } = this.jwt.decode(tokenOf(request));
+    return prisma.note.findMany({ where: { ownerId: sub } });
+  }
+  @Public()
+  @Get(':id')
+  async byId(@Req() request, @Param('id') id: string) {
+    const reader = «this.jwt.decode(tokenOf(request))»;
+    const note = await prisma.note.findUnique({ where: { id } });
+    return note?.isPublic || note?.ownerId === reader?.sub ? note : null;
+  }
+}
+--- src/chat/chat.gateway.ts
+import { JwtService } from '@nestjs/jwt';
+import { OnGatewayConnection, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
+import type { Socket } from 'socket.io';
+import { prisma } from '../db';
+@WebSocketGateway({ cors: true })
+export class ChatGateway implements OnGatewayConnection {
+  constructor(private readonly jwt: JwtService) {}
+  async handleConnection(client: Socket) {
+    const claims = «this.jwt.decode(client.handshake.auth.token)»;
+    if (!claims) {
+      client.disconnect();
+      return;
+    }
+    client.data.userId = claims.sub;
+    await client.join(claims.sub);
+  }
+  @SubscribeMessage('send')
+  send(client: Socket, message: { to: string; text: string }) {
+    return prisma.message.create({ data: { from: client.data.userId, ...message } });
+  }
+}

@@ -20,8 +20,10 @@ export const PROJECT_CHECK_RULE_IDS = {
   paymentAmountFromRequest: 'payment-amount-from-request',
   skippedMonth: 'skipped-month',
   lostStoredUpdate: 'lost-update',
+  storedSecretInResponse: 'stored-secret-in-response',
   rowChangeWithoutEffect: 'row-change-without-effect',
   hiddenJobFailure: 'hidden-job-failure',
+  unverifiedTokenTrusted: 'unverified-token-trusted',
 };
 
 const SCRIPTS = {
@@ -169,12 +171,30 @@ function lostUpdateRule(id: string): RuleEntry {
   };
 }
 
+function storedSecretRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a stored record that is sent to the client, in an answer, page props, a signed token, a cookie or a socket message, with its password hash, reset token, second-factor secret or refresh token still in it, for Prisma, Drizzle, TypeORM, Mongoose, Sequelize and SQL drivers; records whose secret the query leaves out, code removes or something strips while the answer is written, and code that does not show the columns or cannot be read on the way are left alone',
+  };
+}
+
 function rowChangeRule(id: string): RuleEntry {
   return {
     id,
     ...IN_SCRIPTS,
     limit:
       'report-only: a `delete` of a field that a Mongoose or Sequelize model stores, or a value given to a row under a name its model does not have and only sent or saved afterwards; plain copies and lean or raw rows, fields a query or the model leaves out, values that any code may read, models a plugin or unreadable code can extend, other libraries, library versions that were not tried, and test files are left alone',
+  };
+}
+
+function unverifiedTokenRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a token that the caller sends is only decoded, by a library or by hand, and what it says decides who is let in, picks records, goes into a new token or session, or becomes the user of the request; tokens verified in the same code or before the handler, tokens found in storage, expired tokens whose check failed only for that, reads of the expiry or an id, browser code, pages that pass the token on to an API, gateway headers, service messages, and code the rule cannot read are left alone',
   };
 }
 
@@ -203,7 +223,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       id: ids.stalePropCopy,
       ...IN_SCRIPTS,
       limit:
-        'report-only: a component that copies a prop into `useState` and never sets it from the prop again, rendered without a `key` where its parent can put another value from its own state in that prop while the component stays on screen; props named as a starting value, state about how it looks, dialogs that close before another value is picked, and lists are left alone',
+        'report-only: a component that keeps the first value of a prop (`useState`, `useReducer`, a form library or `defaultValue`), rendered without a `key` that changes where its parent can put another record from its own state in that prop, or a component that picks and keeps such a copy itself, while it stays on screen; state about how it looks, dialogs that drop their content before another record is picked, and lists are left alone',
     },
     {
       id: ids.lossyJsonType,
@@ -222,7 +242,9 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
     },
     ...changedValueRules(ids),
     paymentAmountRule(ids.paymentAmountFromRequest),
+    unverifiedTokenRule(ids.unverifiedTokenTrusted),
     lostUpdateRule(ids.lostStoredUpdate),
+    storedSecretRule(ids.storedSecretInResponse),
     rowChangeRule(ids.rowChangeWithoutEffect),
   ];
 }

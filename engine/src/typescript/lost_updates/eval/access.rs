@@ -1,9 +1,9 @@
 //! Members, elements and patterns.
 use super::Machine;
-use crate::typescript::lost_updates::ir::{Function, Kind, Node, Pattern};
 use crate::typescript::lost_updates::project::databases::Database;
 use crate::typescript::lost_updates::value::rows::Row;
 use crate::typescript::lost_updates::value::{Client, Library, Table, Value};
+use crate::typescript::syntax::{Function, Kind, Node, Pattern};
 use std::rc::Rc;
 
 pub fn named_table(name: &str) -> Rc<Table> {

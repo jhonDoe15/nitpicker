@@ -42,8 +42,10 @@ describe('scriptCheckFindings', () => {
     'request-without-route',
     'skipped-month',
     'lost-update',
+    'stored-secret-in-response',
     'row-change-without-effect',
     'hidden-job-failure',
+    'unverified-token-trusted',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
@@ -58,6 +60,26 @@ describe('scriptCheckFindings', () => {
       data: { subject },
     });
     const rows = [rowOf('API_URL', 'a.tsx'), rowOf('API_URL', 'b.tsx'), rowOf('KEY', 'a.tsx')];
+    const [first, renamed, other] = rows.map(
+      (row) => scriptCheckFindings(REQUEST, answering({ findings: [row] }))[0]?.identity,
+    );
+    expect(renamed).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
+  it('knows a kept prop again by its component, whatever the names around it', () => {
+    const rowOf = (subject: string, setter: string) => ({
+      rule: 'stale-prop-copy',
+      file: 'src/list.tsx',
+      line: 8,
+      message: `keeps the first value when ${setter} picks another one`,
+      data: { subject },
+    });
+    const rows = [
+      rowOf('Form.user', 'setPicked'),
+      rowOf('Form.user', 'setChosen'),
+      rowOf('Card.user', 'setPicked'),
+    ];
     const [first, renamed, other] = rows.map(
       (row) => scriptCheckFindings(REQUEST, answering({ findings: [row] }))[0]?.identity,
     );
@@ -133,8 +155,10 @@ describe('scriptCheckFindings', () => {
         'request-without-route',
         'skipped-month',
         'lost-update',
+        'stored-secret-in-response',
         'row-change-without-effect',
         'hidden-job-failure',
+        'unverified-token-trusted',
       ],
     ],
     [
@@ -156,8 +180,10 @@ describe('scriptCheckFindings', () => {
         'request-without-route',
         'skipped-month',
         'lost-update',
+        'stored-secret-in-response',
         'row-change-without-effect',
         'hidden-job-failure',
+        'unverified-token-trusted',
       ],
     ],
     [
@@ -180,8 +206,10 @@ describe('scriptCheckFindings', () => {
         'request-without-route',
         'skipped-month',
         'lost-update',
+        'stored-secret-in-response',
         'row-change-without-effect',
         'hidden-job-failure',
+        'unverified-token-trusted',
       ],
     ],
   ])('starts the engine for %j only with the checks that read them', (files, commands) => {

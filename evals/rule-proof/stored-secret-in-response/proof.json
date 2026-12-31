@@ -1,0 +1,100 @@
+{
+  "issue": 5980,
+  "language": "typescript",
+  "rules": ["stored-secret-in-response"],
+  "runner": "command",
+  "command": [
+    "stored-secret-in-response",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ],
+  "expect": "Reports a password hash or another stored secret that an answer sends to the client: real fixes that leave it out, reported before and silent after. No wrong reports.",
+  "cases": [
+    {
+      "name": "register",
+      "kind": "fix",
+      "repo": "https://github.com/krityankashyap/HAQMS",
+      "commit": "b7659ec88a3278d1d303d94a7b32fe6b936bb06d",
+      "fixed": "a22450cd43c4f76cc2198a2ce2446625fa0ec188",
+      "at": [
+        {
+          "file": "backend/src/routes/auth.js",
+          "lines": [41, 41]
+        }
+      ],
+      "files": ["backend/package.json", "backend/prisma/schema.prisma", "backend/src"]
+    },
+    {
+      "name": "signup",
+      "kind": "fix",
+      "repo": "https://github.com/SohnJustin/AI-storyteller-generator",
+      "commit": "2acaa87bd56f699be187d5ef3b8add67ad0a5cfe",
+      "fixed": "b66284e91b31cc6c231b15967dea3aaa844dcc94",
+      "at": [
+        {
+          "file": "src/app/api/signup/route.ts",
+          "lines": [38, 38]
+        }
+      ],
+      "files": ["package.json", "prisma", "src"]
+    },
+    {
+      "name": "accounts",
+      "kind": "fix",
+      "repo": "https://github.com/Aaron-CtrlC/Commi-Ecommerce-Api",
+      "commit": "1db5fd5fc92f70157acf482ac973972273a66309",
+      "fixed": "498af1368f3762064bb571eb6aa93c0670309b92",
+      "at": [
+        {
+          "file": "src/modules/user/user.controller.ts",
+          "lines": [18, 18]
+        },
+        {
+          "file": "src/modules/user/user.controller.ts",
+          "lines": [33, 33]
+        },
+        {
+          "file": "src/modules/user/user.controller.ts",
+          "lines": [39, 39]
+        },
+        {
+          "file": "src/modules/user/user.controller.ts",
+          "lines": [47, 47]
+        }
+      ],
+      "files": ["package.json", "prisma/schema.prisma", "src"]
+    },
+    {
+      "name": "express-prisma",
+      "kind": "sample",
+      "repo": "https://github.com/vision03111/Express_Basic_Auth_MySQL_Prisma",
+      "commit": "539357f879533aba77c5a7eaacf55955a8633ecf",
+      "files": ["package.json", "prisma", "src"]
+    },
+    {
+      "name": "nest-typeorm",
+      "kind": "sample",
+      "repo": "https://github.com/mattlehrer/nest-starter-pg-auth",
+      "commit": "4dabb6f6b30451b17fae0e1fcff4e5dc7789a072",
+      "files": ["package.json", "src"]
+    },
+    {
+      "name": "express-mongoose",
+      "kind": "sample",
+      "repo": "https://github.com/DrDead0/Nodejs-Express_SocialMedia_Backend",
+      "commit": "953fed458deab6069d17048d50512901c17a897b",
+      "files": ["package.json", "src"]
+    },
+    {
+      "name": "save-hook",
+      "kind": "sample",
+      "repo": "https://github.com/Hasan-Mahadi/Blogs-Platform-A3",
+      "commit": "f6f922530246ec83be9f264f441546c6e831cf6f",
+      "files": ["package.json", "src"]
+    }
+  ]
+}

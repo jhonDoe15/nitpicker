@@ -1,9 +1,9 @@
 //! The tables and clients that classes, decorators and injected types declare.
 use crate::typescript::lost_updates::eval::Machine;
 use crate::typescript::lost_updates::eval::access::named_table;
-use crate::typescript::lost_updates::ir::{Class, Kind, Node, Stmt, TypeName};
 use crate::typescript::lost_updates::project::databases::Database;
 use crate::typescript::lost_updates::value::{Client, Library, Table, Value, Version};
+use crate::typescript::syntax::{Class, Kind, Node, Stmt, TypeName};
 use std::rc::Rc;
 use std::sync::Arc;
 

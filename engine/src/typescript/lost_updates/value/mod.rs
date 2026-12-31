@@ -1,8 +1,8 @@
 //! What the code holds while it runs: clients, tables, rows and the numbers taken from them.
 pub mod rows;
 
-use super::ir::{Class, Function};
 use super::project::databases::Database;
+use crate::typescript::syntax::{Class, Function};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
