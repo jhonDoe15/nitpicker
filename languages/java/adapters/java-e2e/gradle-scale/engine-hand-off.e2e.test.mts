@@ -179,6 +179,13 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
       expect(noticeIn(root, 'joint')).toEqual(
         ranInstead('in module joint, SpotBugs reads class folders that compileJava does not write'),
       );
+
+      const joint = noticeIn(root, 'joint');
+      runTask(root, {
+        task: 'nitpickerSpotbugs',
+        properties: ['-Pnitpicker.kotlin=true', '--rerun-tasks'],
+      });
+      expect(noticeIn(root, 'joint')).toEqual(joint);
     },
     TEST_TIMEOUT_MS,
   );

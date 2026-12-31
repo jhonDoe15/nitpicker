@@ -1074,7 +1074,7 @@ allprojects {
             [tasks.named('classes')] + testSourceSets().collect { tasks.named(it.classesTaskName) }
         }
         def analyzedClassDirs = {
-            kotlinPreset ? ([tasks.named('compileJava').get().destinationDirectory.get().asFile])
+            kotlinPreset && pluginManager.hasPlugin('org.jetbrains.kotlin.jvm') ? ([tasks.named('compileJava').get().destinationDirectory.get().asFile])
                 : sourceSets.main.output.classesDirs.files
         }
         def mutatedClassDirs = { sourceSets.main.output.classesDirs.files }

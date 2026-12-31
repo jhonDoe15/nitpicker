@@ -33,7 +33,8 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   another module see it: `EQ_DOESNT_OVERRIDE_EQUALS` reports a subclass that adds fields to a value
   class of another module and inherits its `equals`. Library jars stay off it, as before: with them,
   `EI_EXPOSE_REP2` would report every injected framework object (an `EntityManager`, a `JdbcTemplate`)
-  as stored mutable state. The Kotlin preset passes the whole classpath.
+  as stored mutable state. The Kotlin preset passes the whole classpath in modules that apply the Kotlin
+  plugin.
 - **Multi-project builds.** Every project that applies the `java` plugin is analyzed, the root
   included when it applies it; paths in findings are relative to the directory Gradle runs in, so a
   subproject's findings carry its folder (`lib/src/main/java/...`). A build where no project applies
