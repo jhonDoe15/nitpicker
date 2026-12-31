@@ -84,6 +84,7 @@ export function extrasOf(
     ({ path: folder }) => folder === project.path,
   );
   const names = analyzers.get(project.path);
+  const sharedHeadWorktree = worktreeSharedWith(sharedHead, project);
   return {
     options: names === undefined ? {} : { analyzerNames: names },
     cli: {
@@ -94,7 +95,8 @@ export function extrasOf(
       baseConfigOverlay: baseProject?.overlay,
       projectKey: project.folder === project.path ? undefined : project.path,
       sharedBaseWorktree: worktreeSharedWith(sharedBase, project),
-      sharedHeadWorktree: worktreeSharedWith(sharedHead, project),
+      sharedHeadWorktree,
+      sharedComparison: sharedHeadWorktree === undefined ? undefined : comparison.resolved,
     },
   };
 }
