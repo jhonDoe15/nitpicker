@@ -205,12 +205,13 @@ impl<'v> Node<'v> {
         std::iter::successors(self.parent(), Node::parent)
     }
 
-    #[inline(always)]
+    #[inline]
     pub fn get(&self, key: &str) -> Value {
-        let table = &self.view.table;
-        table
-            .slot(self.index, key)
-            .map_or(Value::Null, |slot| table.fields[slot].value)
+        let (start, end) = self.data().fields;
+        self.view.table.fields[start as usize..end as usize]
+            .iter()
+            .find(|field| field.key == key)
+            .map_or(Value::Null, |field| field.value)
     }
 
     /// `node.value === null` on a typescript-estree `Literal`: the `null` literal, or a regular expression literal
@@ -230,9 +231,12 @@ impl<'v> Node<'v> {
         )
     }
 
-    #[inline(always)]
+    #[inline]
     pub fn has(&self, key: &str) -> bool {
-        self.view.table.slot(self.index, key).is_some()
+        let (start, end) = self.data().fields;
+        self.view.table.fields[start as usize..end as usize]
+            .iter()
+            .any(|field| field.key == key)
     }
 
     /// The field when it is a node with a type.
@@ -320,12 +324,6 @@ impl<'v> Node<'v> {
         (self.index + 1..self.data().last)
             .map(move |index| view.at(index))
             .filter(|node| !node.kind().is_empty())
-    }
-
-    /// Whether the node or a node inside it is one of `places`, the numbers of nodes in order.
-    pub fn spans_one_of(&self, places: &[u32]) -> bool {
-        let from = places.partition_point(|place| *place < self.index);
-        places.get(from).is_some_and(|place| *place < self.data().last)
     }
 
     /// `nameOf` of the ESLint helpers: the `name` of any node that has one as a string.
