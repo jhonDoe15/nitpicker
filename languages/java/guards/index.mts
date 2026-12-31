@@ -5,6 +5,7 @@ import { readLintFindings } from './javac-lint.mts';
 import { liesInProject, type GuardModule } from '../builds/paths/module-path.mts';
 import type { JavaManifest } from '../builds/typed/java-manifest.mts';
 import { textsOf } from '../../../shared/values/readers.mts';
+import { memoized } from '../../../shared/values/caching/memoized.mts';
 import type { JavaFinding } from '../adapters/typed/java-values.mts';
 
 type GuardReports = {
@@ -39,5 +40,6 @@ export function readGuardFindings({
     }),
     ...readDependencyFindings(reportRoot),
   ];
-  return findings.filter((finding) => liesInProject(finding.path, module));
+  const inProject = memoized((file: string) => liesInProject(file, module));
+  return findings.filter((finding) => inProject(finding.path));
 }
