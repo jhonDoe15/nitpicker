@@ -1,17 +1,17 @@
 import { format } from 'prettier';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
-import { settledFiles } from './unsettled-files.mts';
+import { settledFiles } from './settled-files.mts';
 
 const WIDTH = 30;
 const FILE = 'values.json';
 const project = scratchTrees('nitpicker-prettier-json-');
 
-function isKept(file: string, text: string): boolean {
+function isKept(file: string, text: string, options: object = { printWidth: WIDTH }): boolean {
   const settled = settledFiles({
     projectRoot: project({ [file]: text }),
     environment: process.env,
-    files: [{ file, prettierConfig: JSON.stringify({ printWidth: WIDTH }) }],
+    files: [{ file, prettierConfig: JSON.stringify(options) }],
   });
   return settled?.has(file) === true;
 }
@@ -71,4 +71,35 @@ describe('JSON that Prettier keeps', () => {
 
     expect(isKept(file, text)).toBe(formatted === text && !text.includes('"2"'));
   });
+});
+
+const YAML_TEXTS = [
+  'a: 1\n',
+  'a:\n  - b\n  - c: d\n    e: f\n',
+  '# head\n\na: 1\n',
+  "a: 'b'\n",
+  'a: "b"\n',
+  'a:  1\n',
+  'a:\n- b\n',
+  'a: 1 # note\n',
+  'a: |\n  b\n\n  c\n',
+  'a: word word word word word word word word\n',
+  'a: { b: 1 }\n',
+  'a: 1\n\n\nb: 2\n',
+];
+
+describe('YAML that Prettier keeps', () => {
+  it.each([true, false])(
+    'is never passed when Prettier changes it, single quotes %j',
+    async (single) => {
+      const options = { printWidth: WIDTH, singleQuote: single };
+      const kept = YAML_TEXTS.filter((text) => isKept('values.yaml', text, options));
+      const changed = await Promise.all(
+        kept.map(async (text) => (await format(text, { ...options, filepath: 'a.yaml' })) !== text),
+      );
+
+      expect(changed).not.toContain(true);
+      expect(kept).toHaveLength(5);
+    },
+  );
 });

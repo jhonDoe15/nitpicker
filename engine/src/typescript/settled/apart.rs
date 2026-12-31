@@ -9,7 +9,7 @@ const DECLARING: [&str; 4] = ["const", "let", "var", "export"];
 /// Constraints on inferred types, long names of base types, commented parts of intersections and a comment between
 /// `=` and an expression in parentheses.
 static OTHER_FORM: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)\(infer |^\s*> extends \w+\.|&\n\s*/[*/]|=\r?\n\s*(//.*|/\*.*\*/)\r?\n\s*\(").expect("a pattern")
+    Regex::new(r"(?m)\(infer |^\s*> extends \w+\.|&\n\s*/[*/]|=\n\s*(//.*|/\*.*\*/)\n\s*\(").expect("a pattern")
 });
 
 /// The length a line of text has for Prettier's own line limit check in a union: its UTF-16 units.
@@ -75,7 +75,8 @@ fn is_word(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_'
 }
 
-pub fn is_printed_apart(file: &str, text: &str, width: usize) -> bool {
+pub fn is_printed_apart(file: &str, written: &str, width: usize) -> bool {
+    let text = &written.replace("\r\n", "\n").replace('\r', "\n");
     text.contains(OWN_DIRECTIVE)
         || has_short_union(text, width)
         || OTHER_FORM.is_match(text)
@@ -88,13 +89,24 @@ mod tests {
 
     #[test]
     fn a_split_union_before_a_broken_value_is_apart() {
-        let text = "  let groups:\n    | Iterable<Group>\n    | AsyncIterable<Group> = client.getGroups(\n      top,\n    );\n";
+        let text = "  let groups:\n    | Iterable<Group>\n    | AsyncIterable<Group> = client.getGroups(\n      \
+                    top,\n    );\n";
         assert!(is_printed_apart("a.ts", text, 80));
         assert!(!is_printed_apart(
             "a.ts",
             "type A =\n  | {\n      a: 1;\n    }\n  | {\n      b: 2;\n    };\n",
             80
         ));
+    }
+
+    #[test]
+    fn the_forms_are_found_with_any_line_end() {
+        for end in ["\r\n", "\r"] {
+            let text = format!("let a:{end}  | string{end}  | null;{end}");
+            assert!(is_printed_apart("a.ts", &text, 20), "{text:?}");
+            let text = format!("type A = B &{end}  // c{end}  C;{end}");
+            assert!(is_printed_apart("a.ts", &text, 80), "{text:?}");
+        }
     }
 
     #[test]
