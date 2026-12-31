@@ -1,7 +1,7 @@
 //! What the analysis asks of a type variable: its bounds and whether it is marked `@ImmutableTypeParameter`.
 use super::super::Context;
 use super::written::{Decl, Written, erased_bound, from_type, written};
-use crate::engine::source::{children, named_children, parent, walk};
+use crate::engine::source::{children, named_children, parent};
 use crate::java::types::model::{OBJECT, Type, flag};
 use tree_sitter::Node;
 
@@ -18,19 +18,8 @@ fn parameter_at<'t>(context: &'t Context, start: usize) -> Option<Node<'t>> {
 
 /// The declaration node of a class the file holds, by its full name.
 pub fn class_node<'t>(context: &'t Context, name: &str) -> Option<Node<'t>> {
-    let (id, _) = context
-        .resolver
-        .scope
-        .names
-        .iter()
-        .find(|(_, class)| class.as_str() == name)?;
-    let mut found = None;
-    walk(context.file.tree.root_node(), |node| {
-        if found.is_none() && node.id() == *id {
-            found = Some(node);
-        }
-    });
-    found
+    let root = context.file.tree.root_node();
+    context.resolver.scope.declaration_of(root, name)
 }
 
 fn class_parameter<'t>(context: &'t Context, class: &str, name: &str) -> Option<Node<'t>> {

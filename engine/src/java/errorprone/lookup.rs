@@ -5,31 +5,16 @@ use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 /// The field declaration and declarator of `name` in the class `declaring`, when the file declares it.
-pub fn field_declarator<'t>(
-    context: &Context,
-    root: Node<'t>,
-    declaring: &str,
-    name: &str,
-) -> Option<(Node<'t>, Node<'t>)> {
-    let mut found = None;
-    crate::engine::source::walk(root, |node| {
-        if found.is_some() || !matches!(node.kind(), "field_declaration" | "constant_declaration") {
-            return;
-        }
-        let owner = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node);
-        if owner.as_deref() != Some(declaring) {
-            return;
-        }
-        found = crate::java::helpers::declarators(node)
-            .into_iter()
-            .find(|declarator| {
-                declarator
-                    .child_by_field_name("name")
-                    .is_some_and(|part| context.text(part) == name)
-            })
-            .map(|declarator| (node, declarator));
-    });
-    found
+pub fn field_declarator<'t>(context: &Context<'t>, declaring: &str, name: &str) -> Option<(Node<'t>, Node<'t>)> {
+    context
+        .scopes()
+        .fields_named(name)
+        .iter()
+        .copied()
+        .find(|(declaration, _)| {
+            let owner = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, *declaration);
+            owner.as_deref() == Some(declaring)
+        })
 }
 
 /// The field a name or field access stands for: its declaring class and the field.
