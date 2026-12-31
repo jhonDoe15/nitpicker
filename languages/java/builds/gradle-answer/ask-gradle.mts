@@ -3,6 +3,7 @@ import path from 'node:path';
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { GRADLE_DIRECTORY, readPinnedTools } from '../../catalog/java-build.mts';
+import { jsonFileProperty } from '../../adapters/gradle-wrapper/gradle-invocation.mts';
 import { toolConfigProperties } from '../../adapters/tool-config/tool-config-choices.mts';
 import { gradleBudget } from '../../adapters/gradle-wrapper/gradle-budget.mts';
 import { gradleWorkerArguments } from '../../adapters/gradle-wrapper/memory/gradle-memory.mts';
@@ -18,29 +19,27 @@ type Question = Pick<
   'budget' | 'environment' | 'gradle' | 'policy' | 'spawn' | 'warn'
 > & {
   readonly tools: Readonly<Record<string, readonly string[]>>;
-  /** Whether to leave the test tasks out; the ArchUnit classes run either way. */
-  readonly testsSkipped?: boolean;
+  readonly tests?: 'skipped';
 };
 
 function testArguments(folder: string, projectRoot: string, question: Question): string[] {
-  const { policy = {}, testsSkipped = false } = question;
+  const { policy = {}, tests } = question;
   const request = path.join(folder, 'tests.json');
-  const changed = path.join(folder, 'changed-files.json');
-  if (policy.changedFiles !== undefined) {
-    writeFileSync(changed, JSON.stringify(policy.changedFiles));
-  }
   writeFileSync(
     request,
     JSON.stringify({
       jacoco: readPinnedTools()['jacoco'],
-      skipped: testsSkipped,
+      skipped: tests === 'skipped',
       quick: policy.quick === true,
       mutation: policy.quick !== true && policy['mutationOff'] !== true,
-      changedFiles: policy.changedFiles === undefined ? null : changed,
     }),
   );
   return [
     `-Pnitpicker.tests=${request}`,
+    ...jsonFileProperty(policy['changedFiles'], {
+      target: path.join(folder, 'changed-files.json'),
+      property: 'changedFiles',
+    }),
     ...toolConfigProperties(projectRoot, policy, { directory: path.join(folder, 'tool-config') }),
   ];
 }

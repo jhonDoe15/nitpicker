@@ -4,7 +4,7 @@ apply(from: new File(buildscript.sourceFile.parentFile, '../tests/test-setup.gra
 def testSetup = gradle.ext.nitpickerTestSetup
 def analysisRoot = gradle.startParameter.currentDir.toPath().toAbsolutePath().normalize()
 
-gradle.ext.nitpickerAffected = [argument: request.changedFiles, task: 'nitpickerAnswer',
+gradle.ext.nitpickerAffected = [argument: gradle.startParameter.projectProperties['nitpicker.changedFiles'], task: 'nitpickerAnswer',
     analysisRoot: gradle.startParameter.currentDir, javaModules: [], notAffected: [] as Set, reportBase: null]
 apply(from: new File(buildscript.sourceFile.parentFile, '../affected/affected-projects.gradle'))
 

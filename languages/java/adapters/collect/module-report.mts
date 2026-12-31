@@ -28,11 +28,9 @@ type ModuleFindings = { readonly findings: JavaFinding[]; readonly imports: unkn
 
 type ReportOptions = ReportPolicy & {
   readonly reportDirectory: string;
-  /** The Gradle project path of each module folder, when Gradle answered for the modules. */
   readonly gradlePaths?: Readonly<Record<string, string>> | undefined;
 };
 
-/** A finding about a whole module, named as the Gradle tasks name it: by its project path, not its folder. */
 function inModule(
   finding: JavaFinding,
   prefix: string,

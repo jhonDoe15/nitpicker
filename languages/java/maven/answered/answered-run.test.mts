@@ -111,6 +111,13 @@ describe('a Gradle project checked by the own runner', () => {
 
     const report = checked(root, { root: fields }, { quick: false, mutationOff: true });
 
-    expect(report.testsFailures).toMatchObject([{ module: '.', tests: ['demo.ATest.fails: no'] }]);
+    expect(report.testsFailures).toEqual([
+      {
+        module: '.',
+        tests: ['demo.ATest.fails: no'],
+        details: expect.any(Array),
+        roots: expect.any(Array),
+      },
+    ]);
   });
 });

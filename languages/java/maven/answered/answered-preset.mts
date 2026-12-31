@@ -57,7 +57,7 @@ function prepared(
 ): Prepared {
   const { policy = {}, environment = runnerEnvironment() } = options;
   const everything = answeredModules(
-    { projectRoot, modules: answer.modules, quick: policy.quick === true },
+    { projectRoot, modules: answer.modules, run: policy.quick === true ? 'quick' : 'full' },
     environment,
   );
   const reactor = everything.map(({ module }) => module);
@@ -68,7 +68,7 @@ function prepared(
     changedFiles: policy.changedFiles,
   });
   const unaffected = new Set(
-    answer.modules.filter((module) => module.unaffected === true).map(({ path }) => path),
+    answer.modules.filter((module) => module.change === 'unaffected').map(({ path }) => path),
   );
   const modules = reactor.filter(
     (module) => scope.reported.includes(module) && !unaffected.has(module.coordinates),

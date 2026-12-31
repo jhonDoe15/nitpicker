@@ -8,7 +8,7 @@ import type { MavenModule, ResolvedClasspaths } from '../typed/maven-values.mts'
 type Answered = {
   readonly projectRoot: string;
   readonly modules: readonly AnsweredModule[];
-  readonly quick?: boolean;
+  readonly run?: 'quick' | 'full';
 };
 type Sets = { readonly main: GradleSet; readonly tests: readonly GradleSet[] };
 
@@ -33,7 +33,7 @@ function reportFolders({ tests }: AnsweredModule): [string, string][] {
   ].toSorted((left, right) => left[1].localeCompare(right[1]));
 }
 
-function describeModule(answer: AnsweredModule, quick: boolean): MavenModule {
+function describeModule(answer: AnsweredModule, run: Answered['run']): MavenModule {
   const { directory, buildDirectory } = answer;
   const { main, tests } = setsOf(answer);
   const test = tests.find((set) => set.name === 'test') ?? tests[0];
@@ -72,7 +72,7 @@ function describeModule(answer: AnsweredModule, quick: boolean): MavenModule {
       mutationRuns: (answer.tests?.tasks ?? []).flatMap(({ name, mutation }) =>
         mutation === undefined ? [] : [{ name, ...mutation }],
       ),
-      unrunTestSets: quick ? [] : tests.filter((set) => !set.ran),
+      unrunTestSets: run === 'quick' ? [] : tests.filter((set) => !set.ran),
     },
   };
 }
@@ -119,7 +119,7 @@ export function answeredModules(
   environment: JavaEnvironment,
 ): (AnalyzedModule & { readonly environment: JavaEnvironment })[] {
   return answered.modules.map((module) => ({
-    module: describeModule(module, answered.quick === true),
+    module: describeModule(module, answered.run),
     classpaths: classpathsOf(answered, module),
     environment: { ...environment, JAVA_HOME: module.javaHome },
   }));

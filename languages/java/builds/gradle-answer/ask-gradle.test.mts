@@ -62,6 +62,7 @@ it.each<[string, JavaPolicy, Record<string, boolean>]>([
 ])('says what the tests of %s need', (_name, policy, expected) => {
   const root = projectWith({ 'settings.gradle': '' });
   let request: unknown;
+  let passed: string[] = [];
 
   askGradle(root, {
     gradle: 'gradle',
@@ -69,6 +70,7 @@ it.each<[string, JavaPolicy, Record<string, boolean>]>([
     tools: {},
     spawn: (_command, _args, options) => {
       const args = textsOf(fieldOf(parseJson(textOf(fieldOf(options, 'input'))), 'args'));
+      passed = args;
       request = parseJson(readFileSync(valueOf(args, 'tests'), 'utf8'));
       writeTree(
         valueOf(args, 'answer'),
@@ -88,6 +90,6 @@ it.each<[string, JavaPolicy, Record<string, boolean>]>([
   expect({
     quick: fieldOf(request, 'quick'),
     mutation: fieldOf(request, 'mutation'),
-    changedFiles: typeof fieldOf(request, 'changedFiles') === 'string',
+    changedFiles: passed.some((argument) => argument.startsWith('-Pnitpicker.changedFiles=')),
   }).toEqual(expected);
 });

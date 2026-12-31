@@ -32,16 +32,13 @@ type PitOptions = SpawnSettings & {
   readonly history?: PitHistory | undefined;
   readonly scope?: PitScope | undefined;
   readonly deadline?: number | undefined;
-  /** One test task of several, or of a Gradle build: its test classes, history file and report subfolder. */
   readonly task?: PitTask | undefined;
 };
 type PitTask = {
   readonly tests: readonly string[];
   readonly history: string;
-  readonly part: string;
-  /** The JVM the test task runs on, when it is not the one on the PATH. */
+  readonly directory: string;
   readonly java?: string | undefined;
-  /** More PIT options that the task's own settings ask for, such as the tags it runs. */
   readonly options?: readonly string[] | undefined;
 };
 type PitRun = { readonly pitDir: string; readonly targets: readonly string[] };
@@ -195,7 +192,7 @@ function retriedWithoutFailingTests(
 
 export function runPit(options: PitOptions): void {
   const { module, scope } = options;
-  const pitDir = path.join(options.reportDir, 'pit', options.task?.part ?? '');
+  const pitDir = options.task?.directory ?? path.join(options.reportDir, 'pit');
   rmSync(pitDir, { recursive: true, force: true });
   mkdirSync(pitDir, { recursive: true });
   const report = path.join(pitDir, 'mutations.xml');

@@ -77,12 +77,12 @@ function asked(
 ): { readonly answer: GradleAnswer; readonly timedOut?: readonly unknown[] } {
   const question = { ...options, tools: wantedTools(options.policy ?? {}) };
   try {
-    return { answer: ask(projectRoot, { ...question, testsSkipped: false }) };
+    return { answer: ask(projectRoot, question) };
   } catch (error) {
     if (!isTestsTimeout(error, options.policy)) {
       throw error;
     }
-    const answer = ask(projectRoot, { ...question, testsSkipped: true });
+    const answer = ask(projectRoot, { ...question, tests: 'skipped' });
     return { answer, timedOut: [timedOutTests(fieldOf(error, 'timedOut'))] };
   }
 }

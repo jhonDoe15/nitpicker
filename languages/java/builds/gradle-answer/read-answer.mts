@@ -26,7 +26,7 @@ export type AnsweredModule = {
   readonly developmentClasspath: string[];
   readonly dependencies: readonly AnsweredDependency[];
   /** Whether the change leaves the module alone, so that its tests did not run. */
-  readonly unaffected?: boolean;
+  readonly change?: 'unaffected' | undefined;
   readonly tests?: AnsweredTests | undefined;
 };
 type AnsweredTests = {
@@ -162,7 +162,7 @@ export function moduleOf(value: unknown): AnsweredModule {
     writtenFolders: textsOf(fieldOf(value, 'writtenFolders')),
     developmentClasspath: textsOf(fieldOf(value, 'developmentClasspath')),
     dependencies: listOf(fieldOf(value, 'dependencies')).map(dependencyOf),
-    unaffected: fieldOf(value, 'unaffected') === true,
+    change: fieldOf(value, 'unaffected') === true ? 'unaffected' : undefined,
     tests: testsOf(fieldOf(value, 'tests')),
   };
 }

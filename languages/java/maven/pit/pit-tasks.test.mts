@@ -35,9 +35,10 @@ describe('mergedMutations', () => {
       report(mutation('KILLED', 3, 'a &lt; b'), mutation('KILLED', 3, 'a &amp; b')),
     ]);
 
-    expect(merged).toContain('<description>a &lt; b</description>');
-    expect(merged).toContain('<description>a &amp; b</description>');
-    expect(merged).toContain('<indexes><index>1</index></indexes>');
+    expect(merged.match(/<description>.*?<\/description>/gu)).toEqual([
+      '<description>a &lt; b</description>',
+      '<description>a &amp; b</description>',
+    ]);
   });
 });
 

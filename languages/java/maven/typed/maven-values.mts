@@ -63,7 +63,6 @@ export type MavenModule = ModuleLayout &
     readonly buildDirectory: string;
     readonly surefireReports: string;
     readonly failsafeReports: string;
-    /** The result folders Gradle named, by test task, in place of the Surefire and Failsafe ones. */
     readonly testReportFolders?: readonly (readonly [string, string])[] | undefined;
     readonly runsFailsafe: boolean;
     readonly testJvmArgs: string[];

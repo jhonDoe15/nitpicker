@@ -110,21 +110,23 @@ describe('coveredAnswer', () => {
   });
 
   it('asks a full run that ran out of time again without its tests, and reports the timeout', () => {
-    const skipped: (boolean | undefined)[] = [];
+    const tests: (string | undefined)[] = [];
     const late = Object.assign(new Error('too late'), {
       timedOut: { build: 'Gradle', minutes: 1 },
     });
+    const answer = answerOf('/p/app');
 
     const covered = coveredAnswer('/p', {}, (_root, question) => {
-      skipped.push(question.testsSkipped);
-      if (question.testsSkipped !== true) {
+      tests.push(question.tests);
+      if (question.tests !== 'skipped') {
         throw late;
       }
-      return answerOf('/p/app');
+      return answer;
     });
 
-    expect(skipped).toEqual([false, true]);
-    expect(covered).toMatchObject({
+    expect(tests).toEqual([undefined, 'skipped']);
+    expect(covered).toEqual({
+      answer,
       timedOut: [{ module: '.', tests: [], timedOut: { build: 'Gradle', minutes: 1 } }],
     });
   });

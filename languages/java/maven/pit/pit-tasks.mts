@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path';
 import { childrenNamed, parseXml } from '../../../../shared/ingest/report-records.mts';
 import type { XmlElement } from '../../../../shared/ingest/typed/xml-types.mts';
-import { escapeXml } from '../../../../shared/xml/xml-write.mts';
+import { renderXml } from '../../../../shared/xml/xml-write.mts';
 import { junitLauncherVersion } from '../maven-tests.mts';
 import type { MutationRun } from '../typed/maven-values.mts';
 import { runPit } from './maven-pit.mts';
@@ -31,21 +31,12 @@ const MUTATION_KEY = [
   'description',
 ];
 
-function content(element: XmlElement): string {
-  return element.children.length === 0
-    ? escapeXml(element.text ?? '')
-    : element.children.map(written).join('');
-}
-
-function written(element: XmlElement): string {
-  const attributes = Object.entries(element.attrs)
-    .map(([name, value]) => ` ${name}="${escapeXml(value ?? '')}"`)
-    .join('');
-  return `<${element.name}${attributes}>${content(element)}</${element.name}>`;
-}
-
 function keyOf(mutation: XmlElement): string {
-  return MUTATION_KEY.map((name) => childrenNamed(mutation, name).map(content).join('')).join('|');
+  return MUTATION_KEY.map((name) =>
+    childrenNamed(mutation, name)
+      .map((part) => renderXml(part))
+      .join(''),
+  ).join('|');
 }
 
 function rankOf(mutation: XmlElement): number {
@@ -64,13 +55,22 @@ export function mergedMutations(reports: readonly string[]): string {
       best.set(key, mutation);
     }
   }
-  const body = [...best.values()].map(written).join('');
+  const body = [...best.values()].map((mutation) => renderXml(mutation)).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<mutations>${body}</mutations>\n`;
 }
 
 function withLauncher(tools: PitRequest['tools'], run: MutationRun): PitRequest['tools'] {
   const version = junitLauncherVersion(run.classpath);
   return version === undefined ? tools : { ...tools, [`launcher-${version}`]: [...run.launcher] };
+}
+
+function partOf(pitRoot: string, name: string): string {
+  const root = path.resolve(pitRoot);
+  const part = path.resolve(root, name);
+  if (!part.startsWith(`${root}${path.sep}`)) {
+    throw new Error(`The test task ${name} cannot name a report folder`);
+  }
+  return part;
 }
 
 /** Runs PIT once per test task of a Gradle module, as the Gradle tasks do, into one report. */
@@ -87,7 +87,10 @@ export function runPitTasks(request: PitRequest, runs: readonly MutationRun[]): 
       tools: withLauncher(request.tools, run),
       task: {
         ...{ tests: run.tests, java: run.java, options: run.options },
-        ...{ history: `${run.name}.history`, part: several ? run.name : '' },
+        ...{
+          history: `${run.name}.history`,
+          directory: several ? partOf(pitRoot, run.name) : pitRoot,
+        },
       },
     });
   }

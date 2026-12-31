@@ -119,7 +119,6 @@ export function readTestRuns({
     moduleName: moduleName(relativeTo(projectRoot, run.module.basedir)),
   });
   requireTestngRun({ ...run, testRuntime });
-  // The Gradle tasks copy no results of a module with a failing test: they run it again with its tests off.
   if (run.module.testReportFolders === undefined || results.failure === undefined) {
     copyTestResults(run);
   }
