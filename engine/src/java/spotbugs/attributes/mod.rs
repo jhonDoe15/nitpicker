@@ -1,13 +1,19 @@
 //! Patterns about fields other code can reach: PA_PUBLIC_PRIMITIVE_ATTRIBUTE (a public field the class itself
 //! sets outside its constructors), the ten MS_* patterns of SpotBugs' MutableStaticFields (a public or protected
 //! static field that code could change or that exposes a mutable array or collection), and SS_SHOULD_BE_STATIC (a
-//! final instance field set to a constant). The field patterns hang on what every class of the run stores into and
+//! final instance field set to a constant), URF_* (`unread`), UWF_* with NP_UNWRITTEN_* (`unset`), and
+//! MF_CLASS_MASKS_FIELD (`masked`). The field patterns hang on what every class of the run stores into and
 //! reads from the field, so each file notes that and the run decides.
 mod constants;
 mod dropped;
 mod elements;
+mod filled;
+mod masked;
 mod settle;
 mod unread;
+mod unset;
+mod unset_held;
+mod unset_reads;
 mod writes;
 
 pub use constants::should_be_static;
@@ -16,8 +22,11 @@ pub use writes::line as line_of;
 
 use super::Context;
 use super::fields::field_key;
+use crate::engine::finding::Finding;
 use crate::engine::source::{parent, walk};
 use crate::java::helpers::has_modifier;
+use crate::java::types::expr::unwrap;
+use crate::java::types::model::flag;
 use std::collections::HashSet;
 use tree_sitter::Node;
 use writes::Order;
@@ -38,10 +47,16 @@ pub const PATTERNS: &[&str] = &[
     "MS_MUTABLE_COLLECTION_PKGPROTECT",
     unread::UNREAD,
     unread::UNREAD_OPEN,
+    unset::UNWRITTEN,
+    unset::UNWRITTEN_OPEN,
+    unset::NULL,
+    unset_reads::READ,
+    unset_reads::READ_OPEN,
+    masked::PATTERN,
 ];
 
-#[derive(Clone)]
 /// One load or store of a field of the run.
+#[derive(Clone)]
 pub struct Write {
     pub store: bool,
     /// The package of the class that makes it.
@@ -54,7 +69,6 @@ pub struct Write {
     pub code: writes::Code,
     /// A load or store that only copies the field into itself on the same object, `this.f = this.f`.
     pub copy: bool,
-    /// A double assignment of the same field, `f = f = expr`.
     pub file: String,
     pub line: usize,
     /// The stored value is an array with no elements.
@@ -63,6 +77,17 @@ pub struct Write {
     pub collection: bool,
     /// The store sits in a method named `init` or `initialize`, which SpotBugs takes for part of construction.
     pub setup: bool,
+    /// A store in code SpotBugs does not take for part of construction.
+    pub late: bool,
+    /// The stored value is a written `null`.
+    pub null: bool,
+}
+
+impl Write {
+    /// Whether the access gives the field a value: a store that isn't a copy the field's own class makes of it.
+    pub fn gives(&self) -> bool {
+        self.store && !(self.copy && self.by == self.key.0)
+    }
 }
 
 /// What one file tells about the fields of the run.
@@ -73,6 +98,14 @@ pub struct Notes {
     pub quiet: Vec<((String, String), (String, Vec<&'static str>))>,
     /// Stores into an element of a field's array, `f[i] = v`, by the field they load the array from.
     pub elements: Vec<Write>,
+    /// Dereferences of fields the file gives no value, reported when nothing else of the run does either.
+    pub unset: Vec<((String, String), Option<Finding>)>,
+    /// Names of fields the file stores into on an object of a type the engine cannot tell.
+    pub unsure: HashSet<String>,
+    /// Classes of the file whose objects a framework fills.
+    pub annotated: Vec<String>,
+    /// The `transient` fields the file declares.
+    pub transient: Vec<(String, String)>,
 }
 
 fn quiet(context: &Context, declaration: Node) -> Vec<&'static str> {
@@ -87,8 +120,26 @@ fn quiet(context: &Context, declaration: Node) -> Vec<&'static str> {
         .collect()
 }
 
+/// Whether the code goes on with the value a store leaves behind (`a = b = null`).
+fn passed_on(node: Node) -> bool {
+    let mut store = Some(node);
+    while let Some(part) = store.filter(|part| part.kind() != "assignment_expression") {
+        store = if matches!(part.kind(), "identifier" | "field_access" | "parenthesized_expression") {
+            parent(part)
+        } else {
+            None
+        };
+    }
+    store.and_then(parent).is_some_and(|above| {
+        !matches!(
+            above.kind(),
+            "expression_statement" | "for_statement" | "lambda_expression"
+        )
+    })
+}
+
 /// Whether a use of a field reads it: anything but the left side of a plain `=`.
-fn reads(usage: Node) -> bool {
+pub(super) fn reads(usage: Node) -> bool {
     let Some(above) = parent(usage) else {
         return true;
     };
@@ -103,7 +154,7 @@ fn reads(usage: Node) -> bool {
 }
 
 /// Whether a name stands for a value the code loads, not for a declaration, a label, a method or a type.
-fn used_name(usage: Node) -> bool {
+pub(super) fn loaded(usage: Node) -> bool {
     if usage.kind() != "identifier" {
         return usage.kind() == "field_access";
     }
@@ -147,6 +198,7 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
     let path = context.file.path.clone();
     let known = std::cell::RefCell::new(writes::Constructors::new());
     let seen = std::cell::RefCell::new(std::collections::HashMap::new());
+    let setups = std::cell::RefCell::new(masked::Setups::new());
     let access = |key: (String, String), node: Node, value: Option<Node>, store: bool| {
         let (Some(by), Some(mut order)) = (
             writes::writer(context, node),
@@ -167,6 +219,7 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
         } else {
             writes::copies_itself(context, node)
         };
+        let late = store && masked::late(context, node, order.0, setup, &mut setups.borrow_mut());
         Some(Write {
             store,
             package: context.resolver.scope.package.clone(),
@@ -180,6 +233,8 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
             empty,
             collection,
             setup,
+            late,
+            null: value.is_some_and(|value| unwrap(value).kind() == "null_literal") && !passed_on(node),
         })
     };
     walk(context.file.tree.root_node(), |node| match node.kind() {
@@ -198,6 +253,9 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                 off.extend([unread::UNREAD, unread::UNREAD_OPEN]);
             }
             notes.quiet.push((key.clone(), (path.clone(), off)));
+            if has_modifier(declaration, "transient") {
+                notes.transient.push(key.clone());
+            }
             let constant = has_modifier(declaration, "final")
                 && context
                     .resolver
@@ -217,13 +275,16 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                     .extend(access(key, node, node.child_by_field_name("right"), true));
             } else if let Some(key) = elements::target(context, left) {
                 notes.elements.extend(access(key, node, None, true));
+            } else {
+                notes.unsure.extend(unsure(context, unwrap(left)));
             }
         }
+        "method_invocation" if super::hardened() => notes.unsure.extend(filled::looked_up(context, node)),
         "update_expression" => {
             let operand = crate::engine::source::named_children(node)
                 .into_iter()
                 .find(|part| !part.kind().ends_with("comment"));
-            let operand = operand.map(crate::java::types::expr::unwrap);
+            let operand = operand.map(unwrap);
             if let Some(key) = operand.and_then(|operand| field_key(context, operand)) {
                 notes.writes.extend(access(key, node, None, true));
             } else if let Some(key) = operand.and_then(|operand| elements::target(context, operand)) {
@@ -238,7 +299,7 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
             };
             let wanted = name.is_some_and(|name| names.contains(context.text(name)));
             if wanted
-                && used_name(node)
+                && loaded(node)
                 && reads(node)
                 && !dropped::dropped(context, node, &mut seen.borrow_mut())
                 && let Some(key) = field_key(context, node)
@@ -248,8 +309,52 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
         }
         _ => {}
     });
+    let finals = null_finals(context, names, &notes);
+    if !finals.is_empty() {
+        walk(context.file.tree.root_node(), |node| {
+            let name = node.child_by_field_name("field").unwrap_or(node);
+            if matches!(node.kind(), "identifier" | "field_access")
+                && finals.contains(context.text(name))
+                && loaded(node)
+                && reads(node)
+                && let Some(key) = field_key(context, node)
+            {
+                notes.writes.extend(access(key, node, None, false));
+            }
+        });
+    }
     written_accesses(context, names, &mut notes);
+    if super::hardened() {
+        notes.annotated = filled::annotated(context);
+    }
+    notes.unset = unset_reads::gather(context, &notes);
     notes
+}
+
+/// The name of the field in `object.field` when the type of the object is not known.
+fn unsure(context: &Context, target: Node) -> Option<String> {
+    let object = target
+        .child_by_field_name("object")
+        .filter(|_| target.kind() == "field_access")?;
+    let known = object.kind() == "this" || context.resolver.receiver(object).is_some();
+    let name = target.child_by_field_name("field")?;
+    (!known).then(|| context.text(name).to_string())
+}
+
+/// The final fields the file stores a written `null` into, whose loads the first pass left out.
+fn null_finals(context: &Context, names: &HashSet<String>, notes: &Notes) -> HashSet<String> {
+    let index = context.resolver.index;
+    let left_out = |write: &&Write| {
+        let (class, name) = &write.key;
+        write.store
+            && write.null
+            && !names.contains(name)
+            && index
+                .field(class, name)
+                .is_some_and(|(_, field)| field.flags & flag::FINAL != 0)
+    };
+    let stored = notes.writes.iter().filter(left_out);
+    stored.map(|write| write.key.1.clone()).collect()
 }
 
 /// A field the source declares without `static` that the class file has static: `@UtilityClass` makes it so.
@@ -305,6 +410,8 @@ fn written_accesses(context: &Context, names: &HashSet<String>, notes: &mut Note
                     empty: false,
                     collection: false,
                     setup: false,
+                    late: method.name != "<init>",
+                    null: false,
                 });
             }
             made += usize::from(method.name == "<init>");

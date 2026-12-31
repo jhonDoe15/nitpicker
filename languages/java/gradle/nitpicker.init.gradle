@@ -1016,8 +1016,9 @@ allprojects {
         def lintedClassesTasks = {
             [tasks.named('classes')] + testSourceSets().collect { tasks.named(it.classesTaskName) }
         }
+        def isKotlinModule = { kotlinPreset && pluginManager.hasPlugin('org.jetbrains.kotlin.jvm') }
         def analyzedClassDirs = {
-            kotlinPreset ? ([tasks.named('compileJava').get().destinationDirectory.get().asFile])
+            isKotlinModule() ? ([tasks.named('compileJava').get().destinationDirectory.get().asFile])
                 : sourceSets.main.output.classesDirs.files
         }
         def mutatedClassDirs = { sourceSets.main.output.classesDirs.files }
@@ -1211,7 +1212,8 @@ allprojects {
                 sarif.delete()
                 def sourcePath = mainSources.files.findAll { it.exists() }.join(File.pathSeparator)
                 def classDirs = analyzedClassDirs().findAll { it.exists() }
-                def auxiliary = (kotlinPreset ? sourceSets.main.runtimeClasspath.files
+                def kotlinModule = isKotlinModule()
+                def auxiliary = (kotlinModule ? sourceSets.main.runtimeClasspath.files
                         : sourceSets.main.compileClasspath.files.findAll {
                             it.toPath().toAbsolutePath().normalize().startsWith(buildRoot)
                         })
@@ -1242,7 +1244,7 @@ allprojects {
                 def spotbugsReadsAll = {
                     System.getenv('NITPICKER_SPOTBUGS_JVM')?.trim() || javaCompiledElsewhere()
                 }
-                def left = kotlinPreset ? ([cause: 'kotlin'])
+                def left = kotlinModule ? ([cause: 'kotlin', module: modulePath])
                     : nitpickerArgument('nitpicker.spotbugs.settings') != null ? ([cause: 'settings'])
                     : !classDirs.contains(javaClasses) || (otherClasses && spotbugsReadsAll())
                         ? ([cause: 'classes', module: modulePath])
@@ -1267,6 +1269,8 @@ allprojects {
                             .findAll { it != null }*.absolutePath,
                         generatedRoots: generatedRoots*.absolutePath,
                         analyzeGenerated: analyzeGenerated,
+                        release      : compileTask.options.release.orNull?.toString(),
+                        source       : compileTask.sourceCompatibility,
                         javaHome     : projectJava.absolutePath,
                     ])
                 }

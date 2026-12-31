@@ -3,6 +3,7 @@
 //! and UC_USELESS_OBJECT, UC_USELESS_OBJECT_STACK and UC_USELESS_VOID_METHOD (FindUselessObjects, see `useless`).
 mod assign;
 pub(super) mod lambdas;
+mod nothing;
 mod useless;
 
 use super::Context;

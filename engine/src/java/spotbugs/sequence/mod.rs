@@ -1,15 +1,19 @@
 //! Patterns that follow the code of one compiled method in the order it runs: DMI_RANDOM_USED_ONLY_ONCE (of
-//! DumbMethods) and IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION (of FindPuzzlers, see `initialization`).
+//! DumbMethods), IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION (of FindPuzzlers, see `initialization`) and
+//! IC_INIT_CIRCULARITY and SI_INSTANCE_BEFORE_FINALS_ASSIGNED (of InitializationChain, see `circular`, `unready`).
 //! Measured for DMI_RANDOM_USED_ONLY_ONCE: once a method has run `new java.util.Random(...)` or
 //! `new java.security.SecureRandom(...)` (the constructor itself, not a subclass), every later call that javac writes
 //! against one of those two classes is reported, whatever object it is made on, until the method runs any other
 //! constructor or a `super.` call (another `invokespecial`); methods of `Object` and the stream methods `ints`,
 //! `longs` and `doubles` do not count. One finding per method and called method, at its first call
 //! in code order, priority 1. The SARIF place is the called method.
+pub mod circular;
 mod initialization;
+mod unready;
 
+use super::classes::lines::class_first;
 use super::idioms::{Compiled, called, compiled};
-use super::{Context, names};
+use super::{Context, names, place};
 use crate::engine::source::{ancestor, children, parent};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
@@ -236,14 +240,14 @@ fn random_once(context: &Context, methods: &[Compiled]) {
             let shown = class.as_deref().map_or_default(|class| names::binary(context, class));
             let package = names::package_of(&shown).to_string();
             let message = format!("Random object created and used only once in {}", method.label);
-            let place = format!("function:{target}|{package}@{shown}");
-            context.report_listed(RANDOM_ONCE, *node, line, message, place, 1, vec![method.label.clone()]);
+            let at = format!("function:{target}|{package}@{shown}");
+            context.report_listed(RANDOM_ONCE, *node, line, message, at, 1, vec![method.label.clone()]);
         }
     }
 }
 
 pub fn sequence<'a>(context: &Context<'a>, class: Node<'a>) {
-    if !context.wants(&[RANDOM_ONCE, SUBCLASS_IN_INIT]) {
+    if !context.wants(&[RANDOM_ONCE, SUBCLASS_IN_INIT, circular::PATTERN, unready::PATTERN]) {
         return;
     }
     let body = class
@@ -261,5 +265,14 @@ pub fn sequence<'a>(context: &Context<'a>, class: Node<'a>) {
     }
     if context.wants(&[SUBCLASS_IN_INIT]) && TYPE_DECLARATIONS.contains(&class.kind()) {
         initialization::check(context, &own, &methods);
+    }
+    if context.wants(&[unready::PATTERN]) && TYPE_DECLARATIONS.contains(&class.kind()) {
+        unready::check(context, &own, &methods);
+    }
+    if context.wants(&[circular::PATTERN]) && TYPE_DECLARATIONS.contains(&class.kind()) {
+        let members = body.map_or_default(place::members);
+        let line = class_first(context, &own, class, &members).unwrap_or(0);
+        let start = circular::gather(context, &own, class, line, &methods);
+        context.starts.borrow_mut().extend(start);
     }
 }

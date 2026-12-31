@@ -26,6 +26,12 @@ import { COVARIANT_PATTERNS, UNHASHABLE_PATTERNS } from './equality/spotbugs-cov
 import { EQUALS_PATTERNS } from './equality/spotbugs-equals-placed.mts';
 import { PUZZLER_PATTERNS } from './puzzlers/spotbugs-puzzlers-placed.mts';
 import { STATIC_PATTERNS } from './statics/spotbugs-statics-placed.mts';
+import {
+  HIDDEN_CODE_PATTERNS,
+  NAME_PATTERNS,
+  START_ORDER_PATTERNS,
+  UNSET_PATTERNS,
+} from './unset/spotbugs-unset-placed.mts';
 import { TLS_PATTERNS } from './tls/spotbugs-tls-placed.mts';
 import {
   DIVISION_PATTERNS,
@@ -232,6 +238,10 @@ export const ON_ENGINE: readonly string[] = [
   ...COLLECTION_PATTERNS,
   ...COVARIANT_PATTERNS,
   ...UNHASHABLE_PATTERNS,
+  ...NAME_PATTERNS,
+  ...START_ORDER_PATTERNS,
+  ...UNSET_PATTERNS,
+  ...HIDDEN_CODE_PATTERNS,
   ...COOKIE_PATTERNS,
   ...XML_PATTERNS,
   ...UNTRUSTED_INPUT_PATTERNS,
@@ -264,6 +274,8 @@ export const LOMBOK_WRITES: readonly string[] = [
   'TLW_',
   'MWN_',
   'URF_',
+  'UWF_',
+  'NP_UNWRITTEN_',
   'UR_',
   'UC_',
   'NM_METHOD_NAMING_CONVENTION',

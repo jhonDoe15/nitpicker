@@ -1,4 +1,5 @@
 //! One file of the pass. What the checks need of it is worked out for the first one that asks.
+use crate::engine::files;
 use crate::engine::source::text_of;
 use crate::stated::facts::is_generated;
 use crate::typescript::resolve::Side;
@@ -6,11 +7,12 @@ use crate::typescript::{SharedFile, tokens_in};
 use oxc_allocator::Allocator;
 use std::cell::OnceCell;
 use std::path::Path;
+use std::sync::Arc;
 
 /// What an opened file borrows from.
 struct Held {
     path: String,
-    bytes: std::io::Result<Vec<u8>>,
+    bytes: std::io::Result<Arc<Vec<u8>>>,
     text: OnceCell<String>,
     allocator: Allocator,
 }
@@ -19,7 +21,7 @@ impl Held {
     fn of(path: &Path) -> Held {
         Held {
             path: path.to_string_lossy().into_owned(),
-            bytes: std::fs::read(path),
+            bytes: files::read(path),
             text: OnceCell::new(),
             allocator: Allocator::default(),
         }
@@ -54,7 +56,7 @@ impl<'a> Opened<'a> {
     }
 
     pub fn bytes(&self) -> Result<&'a [u8], &'a std::io::Error> {
-        self.held.bytes.as_deref()
+        self.held.bytes.as_ref().map(|bytes| bytes.as_slice())
     }
 
     /// The text as `engine::source::read_text` gives it.

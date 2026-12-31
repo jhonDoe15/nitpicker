@@ -1,8 +1,8 @@
 //! `project-checks` calls as units of a run's session: `<id>.project-checks.json` in the inbox names the steps file,
 //! and the file that says how each step ended.
 use crate::cli::{args, fail};
-use crate::engine::guard;
 use crate::engine::session::{Estimate, Served, Units};
+use crate::engine::{files, guard};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -112,6 +112,7 @@ impl Units for ProjectChecks {
         let request = request(path).unwrap_or_else(|problem| failed(problem));
         served(&request.steps).unwrap_or_else(|problem| failed(problem));
         let arguments = ["--steps", &request.steps, "--out", &request.out].map(String::from);
+        files::keep();
         rayon::broadcast(|_| guard::log_crashes_to(request.crashes.clone()));
         super::run(&arguments);
         Served::default()
@@ -119,16 +120,22 @@ impl Units for ProjectChecks {
 
     fn keep(&self) {}
 
-    fn evict(&self, _named: &HashSet<PathBuf>, _free: u64) -> (usize, u64) {
-        (0, 0)
+    fn evict(&self, _named: &HashSet<PathBuf>, free: u64) -> (usize, u64) {
+        files::evict(free)
     }
 
     fn store(&self) -> Value {
-        Value::Null
+        let (reads, reused, held) = files::totals();
+        serde_json::json!({ "filesRead": reads, "filesReused": reused, "fileMbHeld": held >> 20 })
     }
 
     fn store_line(&self) -> String {
-        String::new()
+        let (reads, reused, _) = files::totals();
+        if reads == 0 {
+            String::new()
+        } else {
+            format!("files read {reads}, used again {reused}")
+        }
     }
 
     fn classes_read(&self) -> u64 {

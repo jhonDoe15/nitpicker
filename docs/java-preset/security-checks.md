@@ -108,6 +108,11 @@ More shapes that no one can act on are left out, each a known difference from th
   from a literal, a `System` property, a boxed `valueOf`/`parse*` of one, or a `get`, `getString`, `getInt`,
   `getLong`, `getBoolean` or `getProperty` with literal keys on a `Properties`, `PropertyResolver` or a type named
   `..Config`, `..Settings` or `..Properties`.
+- `UWF_*` and `NP_UNWRITTEN_*`: dropped for a field whose name the code hands to a lookup by name, such as
+  `AtomicReferenceFieldUpdater.newUpdater` or `getDeclaredField`, that generated code or a class of another language in
+  the module stores into, or that is stored into on an object whose type the sources do not show. Dropped too in a
+  class a framework fills: one with an annotation of JPA, JAXB, Jackson, Spring Data, picocli or
+  `@ConfigurationProperties`, or one a Gson or Jackson mapper reads.
 - `DP_DO_INSIDE_DO_PRIVILEGED` and `DP_CREATE_CLASSLOADER_INSIDE_DO_PRIVILEGED`: dropped when the module compiles
   for Java 17 or later, where the security manager is deprecated for removal.
 - `PREDICTABLE_RANDOM`: also not reported when every number only picks a server (an index into a collection whose
@@ -123,7 +128,7 @@ exactly one `SQL_INJECTION_JPA` for a Jakarta `createQuery` built from a paramet
 parameter, nothing for the bound query, and no servlet cookie marker.
 
 **Limits.** SpotBugs sees the project's classes without the dependency jars (the Kotlin preset
-passes them), because giving SpotBugs the classpath adds core `EI_EXPOSE_REP` reports on every
+passes them in modules that apply the Kotlin plugin), because giving SpotBugs the classpath adds core `EI_EXPOSE_REP` reports on every
 injected bean. Taint through Spring and Jakarta types is therefore tracked by method signature
 only, and find-sec-bugs 1.14.0 knows the `javax.persistence` sinks but not `jakarta.persistence`,
 so `languages/java/gradle/security/jakarta-sinks.txt` adds the Jakarta `EntityManager` query
