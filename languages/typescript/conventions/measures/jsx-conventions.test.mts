@@ -126,6 +126,10 @@ describe('detecting the JSX conventions of a project', () => {
     expect(detected(id, tag)).toBe(expected);
   });
 
+  it('does not ask the engine about a file without markup', () => {
+    expect(detected('prettier.jsxQuotes', 'export const value = 1;\n')).toBe('double');
+  });
+
   it.each(cases)('reads %s with the engine switched off', (id, expected) => {
     vi.stubEnv('NITPICKER_ENGINE', 'off');
 
