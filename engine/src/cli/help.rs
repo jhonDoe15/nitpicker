@@ -235,6 +235,8 @@ read unfiltered", "\
 nitpicker-engine java-back-references --request <list> --out <file>"),
     internal("java-class-usage", "which declared dependencies the classes of each report use", "\
 nitpicker-engine java-class-usage --reports <list> --out <file>"),
+    internal("check-keys", "one key per check, over its values and the content of its paths", "\
+nitpicker-engine check-keys --request <file> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\
 nitpicker-engine java-repeats --out <file> --project <folder> --files <list> [--lombok] [--classpath <path>] \
 [--release <n>]"),
@@ -261,6 +263,8 @@ nitpicker-engine token-copies --in <settings, one scan per line> [--out <file>]"
 nitpicker-engine typescript-convention-evidence --requests <file> [--out <file>]"),
     internal("typescript-knip-report", "knip's report of a workspace, one per knip config", "\
 nitpicker-engine typescript-knip-report --dir <workspace> --config <file>... [--loaded <file>] [--values <file>]"),
+    internal("typescript-module-links", "what each module imports, re-exports and reads, for the test-only export scan", "\
+nitpicker-engine typescript-module-links --request <file> --out <file>"),
     internal("typescript-loaded-folders", "the files that production code loads by a path it makes", "\
 nitpicker-engine typescript-loaded-folders --out <file> --project <folder> --files <list>"),
     internal("typescript-loaded-packages", "the packages that code loads by a name it makes", "\

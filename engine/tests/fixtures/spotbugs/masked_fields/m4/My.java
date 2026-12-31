@@ -1,0 +1,1 @@
+package m4; class My extends java.util.ArrayList<String> { }

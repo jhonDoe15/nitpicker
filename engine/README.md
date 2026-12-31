@@ -594,28 +594,28 @@ error. The PMD, SpotBugs and Spring architecture steps also need a JDK with a `j
 `lib/modules`; without one they give the same notice. Error Prone is not covered yet. Each row below assumes the
 engine is found.
 
-| Tool                                                                                                                                                                                        | On the engine                                                                                                                                                                                                           | The tool still starts when                                                                                                                                                                                                                                                                                  | Why                                                                                 |
+| Tool                                                                         | On the engine                                                                                                                                                                       | The tool still starts when                                                                                                                                                                                                                                                  | Why                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| PMD                                                                                                                                                                                         | XPath rules of every ruleset and the Java rules ported to Rust (`PORTED_RULES` in `languages/java/builds/rulesets/engine/ported/pmd-ported-rules.mts`), vouched for a project's own rulesets                            | a rule is neither, a project rule uses what the engine does not vouch for, a project changes the message of a ported rule or the properties of one outside `TUNED_RULES`, a ruleset fails to load or the engine hands a rule back; with `UnnecessaryPmdSuppression` on, one rule left to PMD sends them all | PMD is skipped when every rule of the module runs on the engine                     |
-| CPD                                                                                                                                                                                         | the whole duplicate search (`cpd.xml`)                                                                                                                                                                                  | the engine hands the module back (exit status 3)                                                                                                                                                                                                                                                            | none left                                                                           |
-| Checkstyle                                                                                                                                                                                  | the bundled configuration with the guard checks                                                                                                                                                                         | the project adds its own configuration, or for the files the engine cannot parse (only those files)                                                                                                                                                                                                         | Checkstyle is skipped when the engine answers every file                            |
-| StructureMetrics                                                                                                                                                                            | `structure.json` and `classes.json`                                                                                                                                                                                     | the engine declines the module                                                                                                                                                                                                                                                                              | none left                                                                           |
-| Error Prone and NullAway                                                                                                                                                                    | the checks in `languages/java/gradle/errorprone/engine-checks.json`, NullAway on main sources                                                                                                                           | a source set still has a check that may report in one of its files: a check the engine lacks or hands back, a check plugin other than NullAway; or the whole source set when an option, a processor setup or Lombok version is outside what the engine follows                                              | no compile starts when no remaining check may report                                |
-| SpotBugs and FindSecBugs                                                                                                                                                                    | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted                                                                                                       | with `NITPICKER_SPOTBUGS_JVM` set, for the detectors not yet ported (#4499); always, without the omissions, for a module outside the engine's plan (Kotlin, processors, project SpotBugs settings, a Java file `compileJava` does not compile) or one the engine hands back                                 | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
-| oxlint and ESLint (JS-plugin rules)                                                                                                                                                         | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed                                                                                                    | always: the native oxlint rules and the rules not ported run there, and a ported third-party rule runs there for a file the engine hands back; never nitpicker's own rules, which only the engine has                                                                                                       | rules left to port                                                                  |
-| typed lint (tsgolint, or the linter inside tsrs)                                                                                                                                            | typed rules on the engine, through TypeScript 7's compiler                                                                                                                                                              | for the rules and files the engine does not cover, and with no native `tsc`; the typed rules the engine would run do not start there when it is off, missing or fails                                                                                                                                       | rules left to port                                                                  |
-| coding-standards (ESLint)                                                                                                                                                                   | the whole policy                                                                                                                                                                                                        | `tools.eslint.engine = "eslint"`, a policy rule the engine lacks, or a file the engine cannot parse but the parser accepts (only those files); oxlint no longer runs it                                                                                                                                     | none left                                                                           |
-| effects (Java bytecode: scopes, locks, retries, async, jobs, data rules)                                                                                                                    | every rule of the tool, read from the class files                                                                                                                                                                       | never: with the engine off, no binary for the platform or no JDK it can read, each module gets one `effects/effects-unavailable` notice and nothing else runs; an engine that crashes or writes no report is a tool error                                                                                   | none left                                                                           |
-| forbiddenapis                                                                                                                                                                               | the whole check of the signature file (`forbidden-apis.txt`), read from the class files                                                                                                                                 | the engine is off, has no binary or no JDK it can read, hands the module back (exit status 3: a glob class pattern, `@includeBundled`, or a signature class or member it cannot find) or fails; the reason is written to `forbidden-apis-engine-log.txt`                                                    | none left                                                                           |
-| jdeps (class dependency graph)                                                                                                                                                              | `java-class-edges`: the edges of `jdeps -verbose:class -filter:none`, read from the class files                                                                                                                         | the engine is off, has no binary, hands a class file or a missing folder back (exit status 3) or fails; the reason goes to stderr                                                                                                                                                                           | none left                                                                           |
-| nitpicker's source rules for Java and Kotlin                                                                                                                                                | `java-review`: the ten rules listed in `ENGINE_REVIEW_RULES` (`languages/java/adapters/review-rules/engine-rows/review-rows.mts`)                                                                                       | never: no other tool has them; with the engine off they leave a notice                                                                                                                                                                                                                                      |
-| repeated definitions, colliding names, copied neighbours and near duplicates in Java and Kotlin                                                                                             | `java-reuse-rules`: `duplicate-definition`, `exported-name-collision`, `sibling-copy-edit`, `near-duplicate`, the rules of `condition-rules` and what `shared-used-by-one-feature` and `public-alternative-bypass` read | never: no other tool has them; with the engine off they leave a notice                                                                                                                                                                                                                                      |                                                                                     |
-| the annotations that silence PMD, SpotBugs or Error Prone                                                                                                                                   | `java-suppressions`: reported as `InlineSuppression`                                                                                                                                                                    | never: with the engine off they leave a notice                                                                                                                                                                                                                                                              |
-| `decided-condition` and `shorter-condition` for Java, Kotlin, Python, Go and Rust, `integer-slip` for Java, Kotlin and Go, `result-slip` and `duplicate-branch` for every language but Rust | `condition-rules` (for Java and Kotlin inside `java-reuse-rules`): conditions that are decided or have a shorter form, numbers that are misread and branches that do the same                                           | never: no other tool has it; with the engine off it leaves a notice                                                                                                                                                                                                                                         |
+| PMD | XPath rules of every ruleset and the Java rules ported to Rust (`PORTED_RULES` in `languages/java/builds/rulesets/engine/ported/pmd-ported-rules.mts`), vouched for a project's own rulesets | a rule is neither, a project rule uses what the engine does not vouch for, a project changes the message of a ported rule or the properties of one outside `TUNED_RULES`, a ruleset fails to load or the engine hands a rule back; with `UnnecessaryPmdSuppression` on, one rule left to PMD sends them all | PMD is skipped when every rule of the module runs on the engine |
+| CPD                                                                          | the whole duplicate search (`cpd.xml`)                                                                                                                                              | the engine hands the module back (exit status 3)                                                                                                                                                                                                                            | none left                                                                           |
+| Checkstyle                                                                   | the bundled configuration with the guard checks                                                                                                                                     | the project adds its own configuration, or for the files the engine cannot parse (only those files)                                                                                                                                                                         | Checkstyle is skipped when the engine answers every file                            |
+| StructureMetrics                                                             | `structure.json` and `classes.json`                                                                                                                                                 | the engine declines the module                                                                                                                                                                                                                                              | none left                                                                           |
+| Error Prone and NullAway                                                     | the checks in `languages/java/gradle/errorprone/engine-checks.json`, NullAway on main sources                                                                                       | a source set still has a check that may report in one of its files: a check the engine lacks or hands back, a check plugin other than NullAway; or the whole source set when an option, a processor setup or Lombok version is outside what the engine follows              | no compile starts when no remaining check may report                                |
+| SpotBugs and FindSecBugs                                                     | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted                                                                   | with `NITPICKER_SPOTBUGS_JVM` set, for the detectors not yet ported (#4499); always, without the omissions, for a module outside the engine's plan (Kotlin, processors, project SpotBugs settings, a Java file `compileJava` does not compile) or one the engine hands back | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
+| oxlint and ESLint (JS-plugin rules)                                          | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed                                                                | always: the native oxlint rules and the rules not ported run there, and a ported third-party rule runs there for a file the engine hands back; never nitpicker's own rules, which only the engine has                                                                       | rules left to port                                                                  |
+| typed lint (tsgolint, or the linter inside tsrs)                             | typed rules on the engine, through TypeScript 7's compiler                                                                                                                          | for the rules and files the engine does not cover, and with no native `tsc`; the typed rules the engine would run do not start there when it is off, missing or fails                                                                                                       | rules left to port                                                                  |
+| coding-standards (ESLint)                                                    | the whole policy                                                                                                                                                                    | `tools.eslint.engine = "eslint"`, a policy rule the engine lacks, or a file the engine cannot parse but the parser accepts (only those files); oxlint no longer runs it                                                                                                     | none left                                                                           |
+| effects (Java bytecode: scopes, locks, retries, async, jobs, data rules)     | every rule of the tool, read from the class files                                                                                                                                   | never: with the engine off, no binary for the platform or no JDK it can read, each module gets one `effects/effects-unavailable` notice and nothing else runs; an engine that crashes or writes no report is a tool error                                                   | none left                                                                           |
+| forbiddenapis                                                                | the whole check of the signature file (`forbidden-apis.txt`), read from the class files                                                                                             | the engine is off, has no binary or no JDK it can read, hands the module back (exit status 3: a glob class pattern, `@includeBundled`, or a signature class or member it cannot find) or fails; the reason is written to `forbidden-apis-engine-log.txt`                    | none left                                                                           |
+| jdeps (class dependency graph)                                               | `java-class-edges`: the edges of `jdeps -verbose:class -filter:none`, read from the class files                                                                                     | the engine is off, has no binary, hands a class file or a missing folder back (exit status 3) or fails; the reason goes to stderr                                                                                                                                           | none left                                                                           |
+| nitpicker's source rules for Java and Kotlin                                 | `java-review`: the ten rules listed in `ENGINE_REVIEW_RULES` (`languages/java/adapters/review-rules/engine-rows/review-rows.mts`)                                                   | never: no other tool has them; with the engine off they leave a notice                                                                                                                                                                                                      |
+| repeated definitions, colliding names, copied neighbours and near duplicates in Java and Kotlin | `java-reuse-rules`: `duplicate-definition`, `exported-name-collision`, `sibling-copy-edit`, `near-duplicate`, the rules of `condition-rules` and what `shared-used-by-one-feature` and `public-alternative-bypass` read | never: no other tool has them; with the engine off they leave a notice |  |
+| the annotations that silence PMD, SpotBugs or Error Prone                    | `java-suppressions`: reported as `InlineSuppression`                                                                                                                                | never: with the engine off they leave a notice                                                                                                                                                                                                                              |
+| `decided-condition` and `shorter-condition` for Java, Kotlin, Python, Go and Rust, `integer-slip` for Java, Kotlin and Go, `result-slip` and `duplicate-branch` for every language but Rust | `condition-rules` (for Java and Kotlin inside `java-reuse-rules`): conditions that are decided or have a shorter form, numbers that are misread and branches that do the same                                                                                                              | never: no other tool has it; with the engine off it leaves a notice                                                                                                                                                                                                         |
 | lazy to-one relations that only mirror a collection (`JpaLazyFetching`)                                                                                                                     | `java-back-references`: PMD findings that only guard a back reference are dropped                                                                                                                                       | the engine is off or has no binary, a source is not UTF-8, a pattern gives up, or the command fails                                                                                                                                                                                                         | the same check stays for those cases                                                |
 | which declared dependencies a module's classes use                                                                                                                                          | `java-class-usage`: the names in the class files against the entries of each dependency's archives, for every module in one call                                                                                        | the engine is off, has no binary, cannot read a class folder or report, or fails                                                                                                                                                                                                                            | none left                                                                           |
-| annotation facts of class path jars (test-only classes, unbound Spring keys)                                                                                                                | `java-jar-annotations`: meta-annotations and the Spring property keys, read from the class files                                                                                                                        | the engine is off, has no binary, leaves a jar out (it cannot read the archive or a class) or fails                                                                                                                                                                                                         | none left                                                                           |
-| the formatter, detekt, Kotlin PSI                                                                                                                                                           | nothing                                                                                                                                                                                                                 | always                                                                                                                                                                                                                                                                                                      | not moved                                                                           |
+| annotation facts of class path jars (test-only classes, unbound Spring keys) | `java-jar-annotations`: meta-annotations and the Spring property keys, read from the class files                                                                                    | the engine is off, has no binary, leaves a jar out (it cannot read the archive or a class) or fails                                                                                                                                                                         | none left                                                                           |
+| the formatter, detekt, Kotlin PSI                                            | nothing                                                                                                                                                                             | always                                                                                                                                                                                                                                                                      | not moved                                                                           |
 
 ## In a Java run
 
@@ -2120,6 +2120,12 @@ fixture and a still-reported twin for each.
 
 - `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION` and `_THROWABLE` (#4198): not reported for an `@Override` method,
   Spring Retry's `@Recover`, or an `@Around` advice that calls `proceed()` (`tests/spotbugs_contract_throws.rs`).
+- `UWF_*` and `NP_UNWRITTEN_*` (`src/java/spotbugs/attributes/filled.rs`): a field counts as set when its name, as a
+  literal or a constant, is handed to a lookup by name (`newUpdater`, `findVarHandle`, `getDeclaredField`, a call that
+  also gets a class literal, a static `writeField` or `setField`); when generated code (`--spotbugs-context-roots`) or
+  a class file in a folder on the class path, such as Kotlin's, stores into it; and when its class has an annotation of
+  JPA, JAXB, Jackson, Spring Data, picocli or `@ConfigurationProperties`, or is read by a Gson or Jackson mapper
+  (`tests/spotbugs_unset_fields.rs`).
 - `DM_DEFAULT_ENCODING` (#5139): `getBytes()` on a 7-bit ASCII compile-time constant, and a `String` built straight
   from those bytes, are not reported, as by `errorprone/DefaultCharset` (`tests/spotbugs_default_encoding.rs`).
 - `REDOS` (#4047): a pattern is dropped only on closed evidence that it runs in linear time, all four of: it is
@@ -2261,8 +2267,8 @@ rebuilt yet (#4499): the engine's patterns are the SpotBugs findings, and the pa
 `languages/java/builds/spotbugs/detectors/spotbugs-left.json` are no longer reported. On Spring Boot that JVM was
 about 2,270 of 5,970 CPU seconds (38%) for 541 of 1,505 findings, most of them `CRLF_INJECTION_LOGS` and
 `IMPROPER_UNICODE` after #4498; the engine reports both itself since #2520. `NITPICKER_SPOTBUGS_JVM=1` (any non-blank
-value) keeps SpotBugs running beside the engine for those detectors, as before. A module outside the engine's plan (Kotlin, annotation processors other than
-Lombok, project SpotBugs settings, no classes of `compileJava`, Java files another language's compiler compiled)
+value) keeps SpotBugs running beside the engine for those detectors, as before. A module outside the engine's plan (one that applies the Kotlin plugin
+under the Kotlin preset (#7348), annotation processors other than Lombok, project SpotBugs settings, no classes of `compileJava`, Java files another language's compiler compiled)
 still runs SpotBugs, with a run note that says why, and so does a module the engine hands back; an engine that is off or fails leaves a notice and starts no SpotBugs (#4501). A Lombok module runs fewer patterns on the
 engine, so by default it loses the ones the engine leaves to SpotBugs there too.
 
@@ -2303,7 +2309,7 @@ engine failure, still runs them, as for every omission): Android (`AndroidSqlInj
 `ReflectionIncreaseAccessibility`, `StdXmlTransformDetector`, `XSSRequestWrapperDetector`), and serialization
 declarations and style (`CheckImmutableAnnotation`, `CheckTypeQualifiers`, `DontCatchIllegalMonitorStateException`,
 `DontUseFloatsAsLoopCounters`, `DuplicateBranches`, `FinalizerNullsFields`, `FindEmptySynchronizedBlock`,
-`FindFinalizeInvocations`, `FindMaskedFields`, `FindRoughConstants`, `FindUncalledPrivateMethods`,
+`FindFinalizeInvocations`, `FindRoughConstants`, `FindUncalledPrivateMethods`,
 `OverridingMethodsMustInvokeSuperDetector`, `SerializableIdiom`, `SuspiciousThreadInterrupted`,
 `UncallableMethodOfAnonymousClass`, `UnnecessaryEnvUsage`, `UselessSuppressionDetector`, `XMLFactoryBypass`).
 The same list holds the detectors #3041 drops because they cannot fire on what nitpicker analyses: precompiled
@@ -2838,13 +2844,14 @@ longer runs the detector. Measured with SpotBugs 4.9.3 on compiled fixtures (`te
   stop the finding. `StringBuffer`, `LinkedHashMap` and the `java.util.concurrent` classes are not followed.
 - The same objects made and changed in one statement, `new ArrayList<String>().add(x);`, are
   `UC_USELESS_OBJECT_STACK`, on the statement's line; a longer chain is not.
-- A `void` method holding nothing but such objects (plain collections and `StringBuilder`, no arrays or
-  `LinkedList`), the calls changing them with call-free arguments, and `if` and counting `for` statements around
-  them is `UC_USELESS_VOID_METHOD`, on the line of its closing brace (SpotBugs' SARIF line). SpotBugs gives other
-  priorities for the shapes left out; they are not learned yet.
+- A `void` method that only makes and changes such objects and its own locals, with conditions, loops and `try`
+  statements around that, is `UC_USELESS_VOID_METHOD` (`locals/nothing.rs`, fixture `useless_methods`), on the line of
+  its closing brace (SpotBugs' SARIF line). It is priority 1 above 40 bytes of code, 2 from 16 bytes and 3, not
+  shown, below.
 - Not covered yet, so SpotBugs reports more: objects of other classes that are only configured (`SearchControls`
-  setters, a `+=` on an element), aliases, an object reassigned, and `void` methods that only call methods that do
-  nothing (recursion, empty helpers).
+  setters, a `+=` on an element), aliases, an object reassigned, and `void` methods without any such object or that
+  call methods of the run that do nothing (recursion, empty helpers, constructors without side effects). SpotBugs shows
+  eight such methods in 41 libraries, six of them generated (#7437).
 
 ### Unreleased locks
 
@@ -2911,7 +2918,8 @@ stay in the pattern lists so the detector can be dropped. Measured on SpotBugs 4
 - A stream made around a stream the method opened takes it over: only a close of the outermost one counts, and the
   leak is reported at its `new`. A stream (or connection) that is returned, stored into a field or array, handed to
   a call or to a class that is no stream, or closed under `if (s != null)`, in `finally` or by try-with-resources, is
-  not leaked; `getChannel()` hands a stream over too. A lambda that uses it takes nothing.
+  not leaked; `getChannel()` hands a stream over too. A stream handed to the `load`, `store` or `save` methods of
+  `Properties` and `KeyStore` stays open. A lambda that uses it takes nothing.
 - One finding per method and kind of the outermost stream, on the first leaking site in the order SpotBugs builds
   its blocks (the jump target of a branch before the code after it, handlers last). Initializer blocks and field
   initializers are not followed.
@@ -3585,6 +3593,57 @@ find nothing there. Class files whose sources are not in the source jar are not 
 The eighteen patterns cost 1.2 of 49.9 CPU seconds on solr-core (349,000 lines) and 0.5 of 26.1 on hadoop-common
 (309,000 lines), SpotBugs rules alone on the quicker engine build.
 
+#### Names, start order, unset fields and ignored exceptions (#2520, #4583, #4584)
+
+Nineteen patterns, measured on lab code; the module comments give the rules.
+
+- `naming/` (fixtures `names_*`): `NM_WRONG_PACKAGE`, `NM_VERY_CONFUSING` and their `_INTENTIONAL` twins,
+  `NM_LCASE_HASHCODE`, `NM_LCASE_TOSTRING`, `NM_BAD_EQUAL`, `NM_METHOD_CONSTRUCTOR_CONFUSION` and
+  `NM_CLASS_NAMING_CONVENTION`.
+- `sequence/` (fixture `start_order`): `IC_INIT_CIRCULARITY` and `SI_INSTANCE_BEFORE_FINALS_ASSIGNED`.
+- `attributes/` (fixtures `unset_fields`, `masked_fields`): `UWF_UNWRITTEN_FIELD`, `UWF_NULL_FIELD`,
+  `NP_UNWRITTEN_FIELD`, the two `_PUBLIC_OR_PROTECTED_FIELD` twins, and `MF_CLASS_MASKS_FIELD`. Its detector was on
+  the list of dropped ones (#3024); it is ported because Spring Boot lost findings of it when its modules stopped
+  starting SpotBugs (#7348).
+- `catches/ignored/` (fixtures `ignored_exceptions*`): `DE_MIGHT_IGNORE`.
+- `puzzlers/entries.rs` (fixture `reused_entries`): `DMI_ENTRY_SETS_MAY_REUSE_ENTRY_OBJECTS`.
+
+The other patterns of these detectors are always priority 3, so they are on `HIDDEN_AT_MEDIUM`: `NM_CONFUSING` (91
+findings in the 42 libraries below and 14 in the fixtures `names_*`), `DE_MIGHT_DROP` and `MF_METHOD_MASKS_FIELD`
+(none at `-low` in the libraries, and none for the shapes their descriptions name, fixture `hidden_shapes`).
+
+A field is unset only when the run never stores into it. A store into a field of that name on an object whose type is
+not known counts, also with `--spotbugs-exact`. What the hardened engine takes for a store beside that is under [Known
+differences from SpotBugs](#known-differences-from-spotbugs).
+
+Known differences, also with `--spotbugs-exact`:
+
+- SpotBugs does not take a load or store of a `long[]` or `double[]` element for a dereference of the array; the engine
+  does (`NP_UNWRITTEN_FIELD`).
+- A field set to `null` only, where the `null` comes from a choice with two `null` arms, and one that a constructor may
+  leave before the store, can get another priority or be missed.
+- A field that only another file dereferences is `UWF_NULL_FIELD` at priority 2 in some orders of the files, 1 in
+  SpotBugs.
+- `DE_MIGHT_IGNORE` misses a `catch` of a try-with-resources with a `return` inside a `null` test, one in a `finally`
+  right before a returned value, and one in a handler after a `switch` that always returns. It has one extra finding
+  for a handler that throws its exception again after a `try` that ends with a `throw`. A `try` that ends with a
+  `break` to a label around it is missed too.
+- A `switch` whose other groups leave the method, and the `finally` copy javac writes before the `catch`, can move the
+  end of the range `DE_MIGHT_IGNORE` reads.
+- The bridge methods javac adds for generic and covariant overrides are not looked at for `NM_VERY_CONFUSING`, and a
+  class of the run called `Object` is not told from `java.lang.Object` for `NM_BAD_EQUAL`.
+- SpotBugs reports `OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE` for a lambda made while a stream is open, which cannot
+  throw. The engine does not.
+
+Compared with SpotBugs on 42 libraries, counting the findings that are shown: 93 match, 16 are missed (8 of them
+`UC_USELESS_VOID_METHOD`, #7437) and 9 are extra. Of the misses, 3 are in classes older versions of javac compiled.
+
+The patterns cost 4 to 9 of 65 CPU seconds on solr-core (349,000 lines) and about 1 of 31 on hadoop-common (309,000
+lines), SpotBugs rules alone on the quicker engine build, with a few seconds between two runs of the same rules. On
+Spring Boot (784,000 lines of Java with its tests) that is about 9 to 20 CPU seconds and 3 to 5 s of wall time on 4
+cores, 1 to 2 % of a quick run on a project that is already compiled (an estimate, scaled by lines from solr-core).
+Backstage: none, it has no Java.
+
 ### Untrusted input patterns (FindSecBugs)
 
 `OBJECT_DESERIALIZATION` (#2990, `src/java/spotbugs/serial/deserialization.rs`), `REDOS` (#2991,
@@ -4131,7 +4190,8 @@ field (one type only; stores of different types say nothing; a public field or o
 type), a cast's value when it fits the cast, nothing for a conditional of two types, and the class itself for
 `this`, `super.m()` and `super(...)` (`new p.E$PS1(OutputStream)`; not when the class declares a constructor with
 the same parameters). A class that overrides the method is not reported. A call that names a subclass counts only
-in a class whose own code calls a listed JDK member directly (a nested class has its own code). One finding per
+in a class whose own code names a method of a listed JDK class that takes or gives an object, which a string `+`
+from Java 9 on and a `switch` on a string do too (a nested class has its own code). One finding per
 method and called method, priority 1, arguments the calling method and the called one; the SARIF place is the
 called one, without the package when it is the class's own. Enum constant arguments belong to the static
 initializer.
@@ -4435,7 +4495,9 @@ priority 3, except when a part of the package name is a single character. A meth
 (a record's implicit accessor on the `record` line), a field on no line. NM_CLASS_NOT_EXCEPTION: a class whose
 binary name ends in `Exception` and that does not extend `java.lang.Exception`, again unless a package part is a
 single character. NM_SAME_SIMPLE_NAME_AS_SUPERCLASS (priority 1) and NM_SAME_SIMPLE_NAME_AS_INTERFACE (priority 2):
-the name without the package equals that of the direct superclass or of a directly implemented interface.
+the name without the package equals that of the direct superclass or of a directly implemented interface. The names
+that look like an override are under [Names, start order, unset fields and ignored
+exceptions](#names-start-order-unset-fields-and-ignored-exceptions-2520-4583-4584).
 
 URF_UNREAD_FIELD and URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD (`attributes/unread.rs`): an instance field that is not
 final, that the run stores into and never loads (`this.f = this.f` is no load, nor a load in code javac drops behind
@@ -4500,7 +4562,8 @@ method covers code all on the call's line, and a finding at priority 3 is not re
 
 BX_UNBOXING_IMMEDIATELY_REBOXED (`src/java/spotbugs/returns/boxes.rs`): a boxed value unboxed and boxed again into
 the same box type, at a store, an argument, a return or a conditional. A conditional is a box only when both
-branches are that box, else the (wider) primitive; a cast to the box type counts as boxing.
+branches are that box, else the (wider) primitive; a cast to the box type counts as boxing. A cast from a wider type
+to the primitive unboxes too (`(int) object`), and a lambda's result is boxed when its method returns the box.
 
 REC_CATCH_EXCEPTION (`src/java/spotbugs/catches/`): a `catch (Exception e)` of a `try` whose code throws no
 checked exception that `Exception` stands for. The exceptions are those declared by the calls and constructors of
@@ -4511,7 +4574,7 @@ exception table that covers the `try` is judged alone: a range ends at a `return
 that leaves the `try`, and its size in bytes is worked out from the source as javac 21 writes it
 (`catches/size.rs`, `code.rs`, `resources.rs`, `slots.rs`). Priority is 4, plus 1 when the handler reads the
 exception and 1 when the `try` has another `catch`, minus 1 when the range throws two or more exception types,
-minus 1 at 30 bytes and minus 1 more at 300 bytes; one finding per method and priority, on the `catch` line, at
+minus 1 at 30 bytes and minus 1 more above 300 bytes; one finding per method and priority, on the `catch` line, at
 priority 1 or 2.
 
 On the six comparison code bases, SARIF results, same / missed / extra: MyBatis 4 / 0 / 0, Nacos 23 / 0 / 0,
@@ -4526,8 +4589,7 @@ labs (`no_side_effect` and the lab notes):
   without the instance around them.
 - Methods of the classpath are not judged; a call of one has an effect.
 - The table is for JDK 21; another JDK can differ.
-- Byte sizes leave out `ldc_w` for big constant pools, the outer-instance hop of an inner class reading a field
-  of its outer class, the captured values of a lambda, and the copies javac makes of a nested `finally`.
+- Byte sizes leave out `ldc_w` for big constant pools and the copies javac makes of a nested `finally`.
   `switch` statements on `int`-like, boxed and enum selectors with constant labels are modelled (table or lookup
   switch with its padding, `$SwitchMap` for enums of other classes, the slots of earlier `case` groups); `switch`
   expressions and `String`, pattern, `null`-label and qualified-enum switches still count as large (`assert`, the `goto` after an `if` whose then part cannot complete, and the sizes of hex, negative and `2f`-style literals are modelled). A size next to 30 or 300 bytes can be
@@ -5180,9 +5242,6 @@ with `-low` and `low-priority.xml`:
   outside quotes, `h` or `K` without `a`, `H` or `k` with `a`, or week year `Y` without `w` beside `M` or `d`. Every such
   call is reported, identical rows merged; the string may be a constant, a final local, a sum of constants that is
   a `String`, an `int`, `char` or `boolean` literal in such a sum, or `.trim()` of one of these.
-
-Not ported, still on SpotBugs with `NITPICKER_SPOTBUGS_JVM`: `DE_MIGHT_IGNORE` (#4584), whose priority in lab code follows
-a rule not yet pinned down. `MF_CLASS_MASKS_FIELD` is dropped (#3024).
 
 Compared with SpotBugs 4.9.8 on the `spring-boot` 3.4.1 release jar and its sources jar (782 files), the engine
 reports the same 69 findings of these patterns (35 `THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION`, 23

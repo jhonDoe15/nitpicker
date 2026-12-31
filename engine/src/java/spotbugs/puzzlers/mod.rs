@@ -1,9 +1,10 @@
 //! SpotBugs' FindPuzzlers and the comparison rule of its MethodReturnCheck, measured on test code: numbers computed
 //! another way than the line reads. `odd` holds the oddness check, `shifts` the shift patterns, `average` the
-//! average used as an index, `compared` what a `compareTo` returns and `slips` an increment or a month lost.
-//! Each is reported once per method and message.
+//! average used as an index, `compared` what a `compareTo` returns, `slips` an increment or a month lost and
+//! `entries` map entries that are kept. Each is reported once per method and message, `entries` once per line too.
 mod average;
 mod compared;
+mod entries;
 mod odd;
 mod shifts;
 mod signs;
@@ -22,6 +23,7 @@ pub const PATTERNS: &[&str] = &[
     average::PATTERN,
     compared::NEGATED,
     compared::SPECIFIC,
+    entries::PATTERN,
     odd::PATTERN,
     shifts::ADDED,
     shifts::NARROWED,
@@ -120,6 +122,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&[shifts::ADDED, shifts::NARROWED], shifts::check),
     (&[average::PATTERN], average::check),
     (&[compared::NEGATED, compared::SPECIFIC], compared::check),
+    (&[entries::PATTERN], entries::check),
     (&[slips::INCREMENT, slips::MONTH], slips::check),
 ];
 
@@ -139,7 +142,12 @@ pub fn check<'a>(method: &Method<'_, 'a>, node: Node<'a>, found: &mut Findings<'
     }
     for (_, check) in CHECKS.iter().filter(|(patterns, _)| context.wants(patterns)) {
         if let Some(one) = check(method, node).filter(|one| context.wants(&[one.pattern])) {
-            found.add(one);
+            let line = if one.pattern == entries::PATTERN {
+                one.line.to_string()
+            } else {
+                String::new()
+            };
+            found.add_keyed(one, line);
         }
     }
 }

@@ -1,4 +1,5 @@
-//! Decides the field patterns once every file is read. Measured on test code:
+//! Decides the field patterns once every file is read; `unset`, `unread` and `masked` describe theirs. Measured on test
+//! code:
 //! - PA_PUBLIC_PRIMITIVE_ATTRIBUTE: a public non-final field of a top-level class (not an enum or interface) that
 //!   a method of the class itself stores into (a lambda counts; a constructor, the static initializer, a method
 //!   named `init` or `initialize` or a nested class does not). Any type. Priority 2. It sits on the first load or
@@ -26,21 +27,28 @@ use super::{Notes, Write, initializes};
 use crate::engine::finding::Finding;
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{ClassInfo, Field, Type, flag};
+use crate::java::types::project::JavaProject;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
-type Key = (String, String);
+pub type Key = (String, String);
 
 #[derive(Default)]
 pub struct Attributes {
     writes: Mutex<HashMap<Key, Vec<Write>>>,
     elements: Mutex<HashMap<Key, Vec<Write>>>,
     quiet: Mutex<HashMap<Key, (String, Vec<&'static str>)>>,
+    unset: Mutex<HashMap<Key, Vec<Option<Finding>>>>,
+    /// The fields generated code gives a value.
+    given: Mutex<HashSet<Key>>,
+    unsure: Mutex<HashSet<String>>,
+    annotated: Mutex<HashSet<String>>,
+    transient: Mutex<HashSet<Key>>,
     names: OnceLock<HashSet<String>>,
 }
 
 /// The binary name and file of a class of the run.
-fn binary(index: &TypeIndex, class: &str) -> String {
+pub fn binary(index: &TypeIndex, class: &str) -> String {
     super::super::names::binary_in(index, class)
 }
 
@@ -98,8 +106,8 @@ fn finding(
 }
 
 impl Attributes {
-    /// The names of the fields of the run's classes whose loads count: public or protected static fields, and
-    /// public non-final fields of top-level classes.
+    /// The names of the fields of the run's classes whose loads count: every field that is not final, and public or
+    /// protected static fields.
     pub fn names(&self, index: &TypeIndex, classes: &HashMap<String, String>) -> &HashSet<String> {
         self.names.get_or_init(|| {
             let mut found = HashSet::new();
@@ -111,9 +119,10 @@ impl Attributes {
                     (is(flag::STATIC) && is(flag::PUBLIC | flag::PROTECTED))
                         || (plain && is(flag::PUBLIC) && !is(flag::FINAL))
                         || (open && is(flag::PUBLIC))
-                        || !is(flag::STATIC | flag::FINAL)
+                        || !is(flag::FINAL)
                 };
                 found.extend(info.fields.iter().filter(counts).map(|field| field.name.clone()));
+                found.extend(super::masked::hiding(index, info).cloned());
             }
             found
         })
@@ -133,21 +142,54 @@ impl Attributes {
             }
         }
         self.quiet.lock().expect("quiet").extend(notes.quiet);
+        self.unsure.lock().expect("unsure").extend(notes.unsure);
+        self.annotated.lock().expect("annotated").extend(notes.annotated);
+        self.transient.lock().expect("transient").extend(notes.transient);
+        if !notes.unset.is_empty() {
+            let mut all = self.unset.lock().expect("unset");
+            for (key, finding) in notes.unset {
+                all.entry(key).or_default().push(finding);
+            }
+        }
     }
 
-    pub fn settle(
-        &self,
-        index: &TypeIndex,
-        literals: &HashSet<String>,
-        visits: impl FnOnce() -> Visits,
-        out: &mut Vec<Finding>,
-    ) {
+    /// Notes the fields a file gives a value that SpotBugs does not read, such as generated code.
+    pub fn note_given(&self, notes: Notes) {
+        let stores = notes.writes.into_iter().filter(|write| write.gives() && !write.null);
+        self.given.lock().expect("given").extend(stores.map(|write| write.key));
+        self.unsure.lock().expect("unsure").extend(notes.unsure);
+    }
+
+    pub fn settle(&self, project: &JavaProject, visits: impl FnOnce() -> Visits, out: &mut Vec<Finding>) {
+        let (index, literals) = (&project.index, &project.literals);
         let quiet = self.quiet.lock().expect("quiet");
         if quiet.is_empty() {
             return;
         }
         let writes = self.writes.lock().expect("writes");
         let elements = self.elements.lock().expect("elements");
+        let mut derefs = self.unset.lock().expect("unset");
+        let unsure = self.unsure.lock().expect("unsure");
+        let given = self.given.lock().expect("given");
+        let unset = super::unset::few(
+            index,
+            quiet
+                .keys()
+                .filter(|key| !unsure.contains(&key.1) && !given.contains(key))
+                .filter_map(|key| {
+                    let (_, declared) = field(index, key)?;
+                    let accesses: &[Write] = writes.get(key).map_or(&[], Vec::as_slice);
+                    Some((key.clone(), super::unset::unset(index, declared, accesses)?))
+                })
+                .collect(),
+        );
+        let unset = super::filled::left_unset(project, &self.annotated.lock().expect("annotated"), unset);
+        let transient = self.transient.lock().expect("transient");
+        let masked = super::masked::Run {
+            index,
+            writes: &writes,
+            transient: &transient,
+        };
         let mut visits = Some(visits);
         let mut ranked: Option<Visits> = None;
         let mut keys: Vec<&Key> = quiet.keys().collect();
@@ -160,6 +202,9 @@ impl Attributes {
             let stores: &[Write] = writes.get(key).map_or(&[], Vec::as_slice);
             let name = format!("{}.{}", binary(index, &info.name), key.1);
             let place = format!("member:{name}");
+            if !off.contains(&super::masked::PATTERN) {
+                out.extend(masked.masks(info, declared, |key| quiet.get(key).map(|(file, _)| file)));
+            }
             let is = |bit: u32| declared.flags & bit != 0;
             let mut first_of = |accesses: &mut dyn Iterator<Item = &Write>| {
                 let visits = ranked.get_or_insert_with(|| (visits.take().expect("visits once"))());
@@ -230,6 +275,27 @@ impl Attributes {
                     name.clone(),
                     &info.package,
                 ));
+            }
+            if let Some(kind) = unset.get(key) {
+                let found = derefs.remove(key).unwrap_or_default();
+                let readers = found.len();
+                out.extend(super::unset::reported(index, info, declared, found));
+                if let Some((rule, priority)) =
+                    super::unset::shown(index, literals, info, declared, *kind, readers, stores)
+                        .filter(|(rule, _)| !off.contains(rule))
+                {
+                    let visits = ranked.get_or_insert_with(|| (visits.take().expect("visits once"))());
+                    let first = super::unread::first(stores.iter(), visits);
+                    out.push(finding(
+                        rule,
+                        super::unset::message(rule, &name),
+                        first.as_ref().ok_or(declared_in),
+                        place.clone(),
+                        priority,
+                        name.clone(),
+                        &info.package,
+                    ));
+                }
             }
             if let Some(rule) =
                 super::unread::unread(index, literals, info, declared, stores).filter(|rule| !off.contains(rule))

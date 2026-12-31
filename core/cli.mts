@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { runAggregateCli } from './diff/sharding/aggregate-shards.mts';
-import { withCliDefaults } from './cli-defaults.mts';
+import { turnOffStores, withCliDefaults } from './cli-defaults.mts';
 import { selectAnalyzers } from './diff/execution/run-analyzers.mts';
 import { runChangelogCommand } from './command/changelog/changelog.mts';
 import { missingPathHint, parseArguments } from './command/arguments.mts';
@@ -88,6 +88,7 @@ export function runCli(options: CliInput = {}): ExitCode {
       ),
     );
   }
+  turnOffStores(cli.arguments_, cli.environment);
   try {
     if (name !== 'changelog') {
       Object.assign(

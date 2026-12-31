@@ -80,6 +80,12 @@ fn beside(project: JavaProject, mut index: TypeIndex, declared: &Declared, optio
             .filter_map(|name| index.get(name)?.superclass.clone())
             .collect(),
         field_uses: field_uses(&paths, options.encoding, &index, &targets),
+        class_folders: Settings::of(options)
+            .classpath
+            .iter()
+            .filter(|entry| entry.is_dir())
+            .cloned()
+            .collect(),
         audit_classes: Settings::of(options).audit_calls.clone(),
         request: options.request.clone(),
         run: crate::engine::request::cache::next_number(),

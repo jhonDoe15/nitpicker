@@ -1,0 +1,1 @@
+package m5; class My extends java.util.ArrayList<String> { }

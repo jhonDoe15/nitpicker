@@ -23,7 +23,7 @@ type FixedSearchRequest = {
 };
 
 export function isInside(inner: string, outer: string): boolean {
-  return inner === outer || inner.startsWith(`${outer}${path.sep}`);
+  return inner === outer || (inner.charAt(outer.length) === path.sep && inner.startsWith(outer));
 }
 
 export function topDirectories(directories: readonly string[]): string[] {
