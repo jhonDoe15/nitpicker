@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { isGeneratedJvm } from '../../generated/generated-sources.mts';
 import { type EngineHooks, NOT_FOUND } from '../../../../../shared/engine/engine-run.mts';
@@ -37,6 +37,7 @@ const DESIGN_STEP = {
   tool: 'design',
   label: 'Design',
   unchecked: 'The design rules',
+  advice: 'Install or fix the engine to check them.',
 };
 
 function javaFilesUnder(projectRoot: string, sourceRoot: string): string[] {
@@ -124,6 +125,9 @@ export function produceDesignFacts({
   environment,
   engine,
 }: FactsRequest): Readonly<Record<string, unknown>> {
+  if (output !== undefined) {
+    rmSync(output, { force: true });
+  }
   const files = designSourceFiles(projectRoot, modules);
   const facts = engineFacts({
     projectRoot,

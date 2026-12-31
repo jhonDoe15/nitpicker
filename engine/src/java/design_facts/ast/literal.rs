@@ -35,10 +35,33 @@ pub(super) fn floating(written: &str) -> String {
         Some(value) if single => java_form(
             value as f32 == 0.0,
             f64::from(value as f32),
-            &format!("{:e}", value as f32),
+            &shortest_single(value as f32),
         ),
-        Some(value) => java_form(value == 0.0, value, &format!("{value:e}")),
+        Some(value) => java_form(value == 0.0, value, &shortest(value)),
         None => written.to_string(),
+    }
+}
+
+/// The shortest digits that read back as the value; where one digit would do, `toString` takes the closest two.
+fn shortest(value: f64) -> String {
+    let found = format!("{value:e}");
+    let two = format!("{value:.1e}");
+    let one_digit = found.find('e') == Some(1);
+    if one_digit && two.parse() == Ok(value) {
+        two
+    } else {
+        found
+    }
+}
+
+fn shortest_single(value: f32) -> String {
+    let found = format!("{value:e}");
+    let two = format!("{value:.1e}");
+    let one_digit = found.find('e') == Some(1);
+    if one_digit && two.parse() == Ok(value) {
+        two
+    } else {
+        found
     }
 }
 
@@ -60,7 +83,11 @@ fn java_form(zero: bool, value: f64, scientific: &str) -> String {
     }
     let (mantissa, exponent) = scientific.split_once('e').unwrap_or((scientific, "0"));
     let exponent: i32 = exponent.parse().unwrap_or(0);
-    let digits = mantissa.replace('.', "");
+    let all = mantissa.replace('.', "");
+    let digits = match all.trim_end_matches('0') {
+        "" => "0",
+        trimmed => trimmed,
+    };
     if !(-3..7).contains(&exponent) {
         let rest = if digits.len() > 1 { &digits[1..] } else { "0" };
         return format!("{}.{rest}E{exponent}", &digits[..1]);
@@ -78,6 +105,7 @@ fn java_form(zero: bool, value: f64, scientific: &str) -> String {
 
 /// The value of a character literal, a string literal or a text block.
 pub(super) fn quoted(written: &str) -> String {
+    let written = translated(written);
     if let Some(block) = written
         .strip_prefix("\"\"\"")
         .and_then(|rest| rest.strip_suffix("\"\"\""))
@@ -88,12 +116,33 @@ pub(super) fn quoted(written: &str) -> String {
     unescape(inner)
 }
 
+/// The text after `\uXXXX` escapes are replaced, which the compiler does before it reads anything else.
+fn translated(written: &str) -> String {
+    let (mut units, mut chars, mut slashes) = (Vec::new(), written.chars().peekable(), 0);
+    while let Some(c) = chars.next() {
+        if c == '\\' && slashes % 2 == 0 && chars.next_if_eq(&'u').is_some() {
+            while chars.next_if_eq(&'u').is_some() {}
+            let code: String = chars.by_ref().take(4).collect();
+            units.push(u16::from_str_radix(&code, 16).unwrap_or(0xfffd));
+            continue;
+        }
+        slashes = if c == '\\' { slashes + 1 } else { 0 };
+        units.extend_from_slice(c.encode_utf16(&mut [0; 2]));
+    }
+    String::from_utf16_lossy(&units)
+}
+
+/// `Character.isWhitespace`, which leaves out the non-breaking spaces.
+fn is_blank(c: char) -> bool {
+    c.is_whitespace() && !matches!(c, '\u{85}' | '\u{a0}' | '\u{2007}' | '\u{202f}')
+}
+
 /// `String.stripIndent` on the lines of a text block, the opening delimiter's line dropped.
 fn stripped(block: &str) -> String {
     let block = block.replace("\r\n", "\n");
     let lines: Vec<&str> = block.split('\n').skip(1).collect();
-    let blank = |line: &str| line.chars().all(char::is_whitespace);
-    let indent = |line: &str| line.len() - line.trim_start().len();
+    let blank = |line: &str| line.chars().all(is_blank);
+    let indent = |line: &str| line.chars().take_while(|c| is_blank(*c)).count();
     let last = lines.len().saturating_sub(1);
     let margin = lines
         .iter()
@@ -102,7 +151,10 @@ fn stripped(block: &str) -> String {
         .map(|(_, line)| indent(line))
         .min()
         .unwrap_or(0);
-    let cut = |line: &&str| line.get(margin..).unwrap_or("").trim_end().to_string();
+    let cut = |line: &&str| {
+        let kept: String = line.chars().skip(margin).collect();
+        kept.trim_end_matches(is_blank).to_string()
+    };
     lines.iter().map(cut).collect::<Vec<_>>().join("\n")
 }
 
@@ -122,12 +174,6 @@ fn unescape(text: &str) -> String {
             Some('r') => out.push('\r'),
             Some('s') => out.push(' '),
             Some('\n') => {}
-            Some('u') => {
-                while chars.next_if_eq(&'u').is_some() {}
-                let code: String = chars.by_ref().take(4).collect();
-                let value = u32::from_str_radix(&code, 16).ok().and_then(char::from_u32);
-                out.push(value.unwrap_or(char::REPLACEMENT_CHARACTER));
-            }
             Some(first @ '0'..='7') => {
                 let mut value = first.to_digit(8).unwrap_or(0);
                 for _ in 0..if first <= '3' { 2 } else { 1 } {

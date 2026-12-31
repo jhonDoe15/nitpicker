@@ -78,6 +78,49 @@ fn collect(folder: &Path, prefix: &str, found: &mut Vec<String>) {
     }
 }
 
+/// Forms where the grammar's tree and javac's differ; the sources are under `fixtures/design-facts-edge`.
+#[test]
+fn rare_forms_read_as_javac_reads_them() {
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let out = scratch("design-facts-edge");
+    let list = out.join("files.txt");
+    std::fs::write(&list, "src/main/java/edge/Edge.java\nsrc/main/java/edge/Holder.java\n").expect("list");
+    let facts = out.join("facts.json");
+    let run = engine(&tests.join("fixtures/design-facts-edge"), &list, &facts);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let (got, expected) = (json(&facts), json(&tests.join("fixtures/design-facts/edge.json")));
+    for key in ["modules", "types", "callables"] {
+        assert_eq!(got[key], expected[key], "{key}");
+    }
+    let _ = std::fs::remove_dir_all(out);
+}
+
+/// Known upstream bugs of the javac program, which looked for `...` in the source text with a regular expression: it
+/// missed a parameter named in other than ASCII letters, and the parameters of a record with a compact constructor.
+#[test]
+fn varargs_are_found_however_they_are_written() {
+    let project = scratch("design-facts-varargs");
+    std::fs::create_dir_all(project.join("src")).expect("folder");
+    let source = "record Rec(int a, String... rest) {\n  Rec {}\n  void f(String... \u{e9}) {}\n}\n";
+    std::fs::write(project.join("src/Rec.java"), source).expect("source");
+    let list = project.join("files.txt");
+    std::fs::write(&list, "src/Rec.java\n").expect("list");
+    let facts = project.join("facts.json");
+    assert!(engine(&project, &list, &facts).status.success());
+    let variadic: Vec<bool> = json(&facts)["callables"]
+        .as_array()
+        .expect("callables")
+        .iter()
+        .filter_map(|callable| callable["params"].as_array()?.last())
+        .map(|parameter| parameter["variadic"] == Value::from(true))
+        .collect();
+    assert!(
+        !variadic.is_empty() && variadic.iter().all(|found| *found),
+        "{variadic:?}"
+    );
+    let _ = std::fs::remove_dir_all(project);
+}
+
 #[test]
 fn the_facts_match_the_javac_program_on_every_design_fixture() {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
@@ -143,7 +186,7 @@ fn a_syntax_error_ends_the_run_without_facts() {
     let facts = project.join("facts.json");
     let run = engine(&project, &list, &facts);
     assert_eq!(run.status.code(), Some(3));
-    assert!(String::from_utf8_lossy(&run.stderr).contains("src/Broken.java: syntax error"));
+    assert!(String::from_utf8_lossy(&run.stderr).contains("src/Broken.java: syntax error at line "));
     assert!(!facts.exists());
     let _ = std::fs::remove_dir_all(project);
 }

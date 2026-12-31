@@ -96,9 +96,13 @@ fn apply_lombok(project: &mut Project, index: usize) {
 fn getter_name(field: &str, boolean: bool) -> String {
     let capitalized = || {
         let mut chars = field.chars();
-        chars
-            .next()
-            .map_or_default(|first| first.to_uppercase().chain(chars).collect::<String>())
+        chars.next().map_or_default(|first| {
+            let mut upper = first.to_uppercase();
+            let single = if upper.len() == 1 { upper.next() } else { None };
+            std::iter::once(single.unwrap_or(first))
+                .chain(chars)
+                .collect::<String>()
+        })
     };
     if !boolean {
         return format!("get{}", capitalized());

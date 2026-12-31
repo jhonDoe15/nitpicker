@@ -1,12 +1,55 @@
 //! How a written type or name reads.
-use super::{Ast, Id, Kind};
+use super::{Ast, Id, Kind, literal};
+use crate::engine::source::{SourceFile, children};
 use crate::java::structure::compact;
+use tree_sitter::Node;
 
 /// `toString` without blanks.
 pub(crate) fn source_text(ast: &Ast, id: Id) -> String {
     let node = ast.at(id);
+    if let Kind::ArrayType(element) = ast.kind(id)
+        && ast.at(*element).node == node.node
+    {
+        return format!("{}[]", source_text(ast, *element));
+    }
     let found = compact(&ast.sources[node.unit], node.node);
     found.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
+/// An expression as `toString` writes it, without blanks: comments are left out, a literal is written by its value and
+/// joined string literals are one.
+pub(crate) fn value_text(ast: &Ast, id: Id) -> String {
+    let node = ast.at(id);
+    let written = printed(&ast.sources[node.unit], node.node);
+    written.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
+fn printed(source: &SourceFile, node: Node) -> String {
+    match node.kind() {
+        "line_comment" | "block_comment" => String::new(),
+        "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => {
+            literal::integer(source.text_of(node), false)
+        }
+        "decimal_floating_point_literal" | "hex_floating_point_literal" => literal::floating(source.text_of(node)),
+        "string_literal" | "character_literal" => format!("{:?}", literal::quoted(source.text_of(node))),
+        _ => match joined(source, node) {
+            Some(text) => format!("{text:?}"),
+            None if node.child_count() == 0 => source.text_of(node).to_string(),
+            None => children(node).into_iter().map(|child| printed(source, child)).collect(),
+        },
+    }
+}
+
+/// The value of string literals joined by `+`.
+fn joined(source: &SourceFile, node: Node) -> Option<String> {
+    match node.kind() {
+        "string_literal" => Some(literal::quoted(source.text_of(node))),
+        "binary_expression" if node.child_by_field_name("operator")?.kind() == "+" => {
+            let left = joined(source, node.child_by_field_name("left")?)?;
+            Some(left + &joined(source, node.child_by_field_name("right")?)?)
+        }
+        _ => None,
+    }
 }
 
 /// A type without its type arguments and annotations, and without its package when written in full.

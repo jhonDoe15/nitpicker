@@ -44,7 +44,7 @@ impl Decisions<'_, '_> {
         if matches!(ast.kind(e), Kind::Literal(_)) {
             return None;
         }
-        let compact = || text::source_text(ast, e).replace("this.", "");
+        let compact = || text::value_text(ast, e).replace("this.", "");
         if let Some(ty) = self.project.type_of(Some(e), self.ctx).project()
             && self.project.types[ty].flavor == Flavor::Enum
         {

@@ -70,7 +70,10 @@ impl<'t> Lower<'_, 't> {
             "try_statement" | "try_with_resources_statement" => return self.try_statement(node),
             kind if flavor(kind).is_some() => return self.class(node),
             "synchronized_statement" | "assert_statement" | "labeled_statement" | "continue_statement" => {
-                let inner = parts(node).into_iter().filter(|part| part.kind() != "identifier");
+                let mut label = matches!(node.kind(), "labeled_statement" | "continue_statement");
+                let inner = parts(node)
+                    .into_iter()
+                    .filter(|part| !(part.kind() == "identifier" && std::mem::take(&mut label)));
                 Kind::Other(inner.map(|part| self.statement(part)).collect())
             }
             _ => return self.expression(node),

@@ -131,15 +131,28 @@ fn all_or_leave<Read, Reason: std::fmt::Display>(
     all
 }
 
-fn source(path: &std::path::PathBuf) -> Result<SourceFile, &'static str> {
+fn source(path: &std::path::PathBuf) -> Result<SourceFile, String> {
     let file = crate::engine::runner::parse(path, &Java).ok_or("cannot read or parse")?;
     if Java.broken(&file) {
-        Err("syntax error")
+        Err(match first_error_line(&file) {
+            Some(line) => format!("syntax error at line {line}"),
+            None => "syntax error".to_string(),
+        })
     } else if !crate::engine::guard::within_limit(&file.tree) {
-        Err(crate::engine::guard::TOO_DEEP)
+        Err(crate::engine::guard::TOO_DEEP.to_string())
     } else {
         Ok(file)
     }
+}
+
+fn first_error_line(file: &SourceFile) -> Option<usize> {
+    let mut node = file.tree.root_node();
+    while !node.is_error() && !node.is_missing() {
+        node = crate::engine::source::children(node)
+            .into_iter()
+            .find(|child| child.has_error())?;
+    }
+    Some(node.start_position().row + 1)
 }
 
 fn leave_with(errors: &[String]) -> ! {

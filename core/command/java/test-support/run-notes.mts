@@ -13,7 +13,7 @@ const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label?:
     'The structure metrics (method size, nesting, complexity and the CRAP check)',
     'StructureMetrics',
   ],
-  ['design', 'The design rules', 'Design'],
+  ['design', 'The design rules'],
   [
     STRUCTURE,
     'One condition on a Java type, or one conversion between two types, written again',
