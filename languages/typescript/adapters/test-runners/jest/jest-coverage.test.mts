@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rebaseGlobs, shownConfig } from './jest-coverage.mts';
+import { hasMeasurableCode } from './runtime-code.mts';
 
 const GLOBS = ['src/**/*.ts', '!src/**/*.spec.*', '!**/dist/**'];
 
@@ -75,5 +76,40 @@ describe('the config Jest prints for --showConfig', () => {
           'Validation Error: rootDir not found',
       ),
     );
+  });
+});
+
+describe('the source files Jest may leave out of its coverage report', () => {
+  it.each([
+    ['nothing at all', ''],
+    ['a comment', '// later\n'],
+    ['types', 'export type A = string;\nexport interface B { a: A }\n'],
+    ['types after a directive', "'use strict';\nexport type A = 1;\n"],
+    ['imported types', "import type { A } from './a';\nexport type B = A[];\n"],
+    ['re-exports', "export * from './a';\nexport { b } from './b';\n"],
+    ['declarations', 'declare const g: number;\nexport declare function h(): void;\n'],
+    ['a variable with no value', 'export let x: number;\n'],
+    ['a const enum', 'export const enum E { a }\n'],
+    ['a namespace of types', 'export namespace N.M { export interface I { a: 1 } }\n'],
+    ['a class with no body to run', 'export class E extends Error {}\n'],
+    ['a plain default value', 'export default { a: 1 };\n'],
+    ['an ignored file, which lint reports', '/* istanbul ignore file */\nexport const a = 1;\n'],
+  ])('include a file of %s', (_, text) => {
+    expect(hasMeasurableCode('a.ts', text)).toBe(false);
+  });
+
+  it.each([
+    ['a value', 'a.ts', 'export const one = 1;\n'],
+    [
+      'a function beside types',
+      'a.ts',
+      'export type A = 1;\nexport function f(): A { return 1; }\n',
+    ],
+    ['a method', 'a.ts', 'export class K { run(): void {} }\n'],
+    ['a decorated class with a field', 'a.ts', '@sealed\nexport class K { a = 1; }\n'],
+    ['a type assertion', 'a.ts', 'export const a = <number>b;\n'],
+    ['an element', 'a.tsx', 'export const a = <p />;\n'],
+  ])('exclude a file with %s', (_, file, text) => {
+    expect(hasMeasurableCode(file, text)).toBe(true);
   });
 });
