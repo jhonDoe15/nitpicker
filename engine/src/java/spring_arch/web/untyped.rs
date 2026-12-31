@@ -119,6 +119,7 @@ impl Untyped<'_> {
         supertypes.extend(superclass);
         supertypes
             .iter()
+            .filter(|supertype| !self.classes.assignable(&self.classes.erasure(supertype), raw))
             .any(|supertype| self.untyped(supertype, &Rc::default(), depth + 1))
     }
 
