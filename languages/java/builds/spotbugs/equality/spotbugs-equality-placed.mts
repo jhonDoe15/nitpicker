@@ -1,7 +1,15 @@
-import { COLLECTION_PATTERNS, EQUALS_CALL_PATTERNS } from './spotbugs-calls-placed.mts';
-import { COVARIANT_PATTERNS, UNHASHABLE_PATTERNS } from './spotbugs-covariant-placed.mts';
-import { EQUALS_DETECTORS } from './spotbugs-equals-placed.mts';
-import { HIDDEN_MISMATCHES } from '../detectors/spotbugs-dropped.mts';
+import {
+  COLLECTION_PATTERNS,
+  EQUALS_CALL_PATTERNS,
+  EQUALS_CALL_PLACED,
+} from './spotbugs-calls-placed.mts';
+import {
+  COVARIANT_PATTERNS,
+  COVARIANT_PLACED,
+  HIDDEN_MISMATCHES,
+  UNHASHABLE_PATTERNS,
+} from './spotbugs-covariant-placed.mts';
+import { EQUALS_DETECTORS, EQUALS_PLACED } from './spotbugs-equals-placed.mts';
 import type { Placed } from '../typed/placement.mts';
 
 const NOTE = 'note';
@@ -57,6 +65,9 @@ export const COMPARATOR_DETECTORS: Readonly<Record<string, readonly string[]>> =
 };
 
 export const EQUALITY_PLACED: Readonly<Record<string, Placed>> = {
+  ...EQUALS_PLACED,
+  ...EQUALS_CALL_PLACED,
+  ...COVARIANT_PLACED,
   EQ_COMPARETO_USE_OBJECT_EQUALS: {
     text: 'Class defines compareTo(...) and uses Object.equals()',
     levels: { 2: NOTE },

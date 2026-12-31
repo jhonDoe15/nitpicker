@@ -18,6 +18,13 @@ export const UNHASHABLE_PATTERNS: readonly string[] = [
   'HE_SIGNATURE_DECLARES_HASHING_OF_UNHASHABLE_CLASS',
 ];
 
+export const HIDDEN_MISMATCHES: readonly string[] = [
+  'EQ_ABSTRACT_SELF',
+  'CO_ABSTRACT_SELF',
+  'HE_HASHCODE_USE_OBJECT_EQUALS',
+  'HE_HASHCODE_NO_EQUALS',
+];
+
 export const COVARIANT_PLACED: Readonly<Record<string, Placed>> = {
   EQ_SELF_USE_OBJECT: {
     text: 'Covariant equals() method defined, Object.equals(Object) inherited',

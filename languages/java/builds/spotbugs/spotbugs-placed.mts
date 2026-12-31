@@ -10,10 +10,7 @@ import { TAIL_PLACED } from './tail/spotbugs-tail-placed.mts';
 import { DECLARED_PLACED } from './declared/spotbugs-declared-placed.mts';
 import { TAINT_PLACED } from './taint/spotbugs-taint-placed.mts';
 import { THREADS_PLACED } from './threads/spotbugs-threads-placed.mts';
-import { EQUALS_CALL_PLACED } from './equality/spotbugs-calls-placed.mts';
-import { COVARIANT_PLACED } from './equality/spotbugs-covariant-placed.mts';
 import { HANDLED_PLACED } from './handled/spotbugs-handled-placed.mts';
-import { EQUALS_PLACED } from './equality/spotbugs-equals-placed.mts';
 import { PUZZLER_PLACED } from './puzzlers/spotbugs-puzzlers-placed.mts';
 import { STATIC_PLACED } from './statics/spotbugs-statics-placed.mts';
 import { PRACTICE_PLACED } from './practice/spotbugs-practice-placed.mts';
@@ -291,9 +288,6 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...PRACTICE_PLACED,
   ...PUZZLER_PLACED,
   ...STATIC_PLACED,
-  ...EQUALS_PLACED,
-  ...EQUALS_CALL_PLACED,
-  ...COVARIANT_PLACED,
   ...COOKIE_PLACED,
   ...XML_PLACED,
   ...FIELD_PLACED,

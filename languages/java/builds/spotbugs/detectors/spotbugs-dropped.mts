@@ -1,9 +1,4 @@
-export const HIDDEN_MISMATCHES: readonly string[] = [
-  'EQ_ABSTRACT_SELF',
-  'CO_ABSTRACT_SELF',
-  'HE_HASHCODE_USE_OBJECT_EQUALS',
-  'HE_HASHCODE_NO_EQUALS',
-];
+import { HIDDEN_MISMATCHES } from '../equality/spotbugs-covariant-placed.mts';
 
 const ANDROID: readonly string[] = [
   'AndroidSqlInjectionDetector',
@@ -133,11 +128,17 @@ export const FILTERED_PATTERNS: readonly string[] = [
  * Patterns a `-medium` run never shows, because SpotBugs gives them priority 3 in every documented
  * shape. They count as covered. An entry needs a fixture per documented shape (engine/README.md).
  */
-export const HIDDEN_AT_MEDIUM: readonly string[] = [
+const HIDDEN_AT_MEDIUM: readonly string[] = [
   'PA_PUBLIC_MUTABLE_OBJECT_ATTRIBUTE',
   'DM_FP_NUMBER_CTOR',
   ...HIDDEN_MISMATCHES,
 ];
 
 /** Patterns that SpotBugs lists and that no fixture and no real library ever showed at any priority. */
-export const NEVER_SEEN: readonly string[] = ['GC_UNCHECKED_TYPE_IN_GENERIC_CALL'];
+const NEVER_SEEN: readonly string[] = ['GC_UNCHECKED_TYPE_IN_GENERIC_CALL'];
+
+export const NEVER_SHOWN: readonly string[] = [
+  ...FILTERED_PATTERNS,
+  ...HIDDEN_AT_MEDIUM,
+  ...NEVER_SEEN,
+];

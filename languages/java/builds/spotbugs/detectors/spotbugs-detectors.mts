@@ -46,13 +46,7 @@ import {
 } from '../spotbugs-patterns.mts';
 import { VALUE_DETECTORS } from '../values/spotbugs-values-placed.mts';
 import { DECLARED_DETECTORS } from '../declared/spotbugs-declared-placed.mts';
-import {
-  DROPPED_DETECTORS,
-  DROPPED_PATTERNS,
-  FILTERED_PATTERNS,
-  HIDDEN_AT_MEDIUM,
-  NEVER_SEEN,
-} from './spotbugs-dropped.mts';
+import { DROPPED_DETECTORS, DROPPED_PATTERNS, NEVER_SHOWN } from './spotbugs-dropped.mts';
 
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
 const DROPPED_EXCLUDE_FILE = 'spotbugs-dropped-exclude.xml';
@@ -257,13 +251,7 @@ export function omittedDetectorNames(patterns: readonly string[]): string[] {
 }
 
 function omittedDetectors(patterns: readonly string[]): [string, readonly string[]][] {
-  const covered = new Set([
-    ...patterns,
-    ...DROPPED_PATTERNS,
-    ...FILTERED_PATTERNS,
-    ...HIDDEN_AT_MEDIUM,
-    ...NEVER_SEEN,
-  ]);
+  const covered = new Set([...patterns, ...DROPPED_PATTERNS, ...NEVER_SHOWN]);
   return Object.entries(DETECTORS).filter(([, reported]) =>
     reported.every((pattern) => covered.has(pattern)),
   );
