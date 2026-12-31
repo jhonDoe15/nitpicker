@@ -20,10 +20,7 @@ UNREADABLE = (SyntaxError, ValueError, RecursionError, OSError, tokenize.TokenEr
 def facts_in(root: Path, relative: str, imports: object) -> object:
     facts = importlib.import_module("python_facts")
     try:
-        path = (root / relative).resolve()
-        if not path.is_relative_to(root.resolve()):
-            return ValueError("outside the project")
-        source = path.read_bytes()
+        source = (root / relative).read_bytes()
         tree = ast.parse(source, relative)
         return facts.facts_of(relative, tree, facts.decoded(source), imports)
     except UNREADABLE as error:

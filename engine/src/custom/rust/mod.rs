@@ -184,7 +184,6 @@ pub fn run(file: &SourceFile, out: &mut Vec<Finding>) {
     subject.evaluate(wanted, out);
 }
 
-/// One parsed file as a custom rule reads it.
 pub(crate) struct Subject<'a> {
     pub tree: &'a RustTree,
     pub text: &'a str,

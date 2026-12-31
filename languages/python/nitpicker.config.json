@@ -2,6 +2,15 @@
   "preset": "python",
   "disable": ["mutation"],
   "exclude": ["**/fixtures/**"],
-  "python": { "sourceRoots": ["."] },
+  "python": {
+    "sourceRoots": ["."],
+    "exceptions": [
+      {
+        "rule": "unsafe-path-join",
+        "paths": ["adapters/definition-facts.py"],
+        "reason": "The paths are nitpicker's own listing of the project, which follows a source root that links to a folder outside it."
+      }
+    ]
+  },
   "tools": { "mypy": { "precedence": ["project", "nitpicker"] } }
 }

@@ -118,7 +118,6 @@ impl Scan<'_> {
         }
     }
 
-    /// Reads one `if` chain and returns the `if` that its `else` holds alone.
     fn chain<'a>(&mut self, current: &'a StmtIf, found: &mut Branches) -> Option<&'a StmtIf> {
         for (index, (test, body)) in clauses(current).enumerate() {
             self.state.depth += usize::from(test.is_some() && index > 0);
