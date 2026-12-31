@@ -1,7 +1,7 @@
 use super::{Listed, TestModules, model};
 use crate::context::depth::{Depth, depths};
 use crate::context::{FileUnits, Shape, Type, TypeKind, Visibility};
-use crate::rust::crates::listed::parsed;
+use crate::rust::crates::listed::{keeping, parsed};
 use std::path::PathBuf;
 
 const MANIFEST: &str = "[package]\nname = \"shop-app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
@@ -333,6 +333,25 @@ fn a_file_the_run_holds_is_parsed_once_for_everyone_who_reads_it() {
     std::fs::write(&path, "pub fn second() {}").expect("source");
     assert_eq!(text().as_deref(), Some("pub fn first() {}"));
     drop(listed);
+    assert_eq!(text().as_deref(), Some("pub fn second() {}"));
+}
+
+#[test]
+fn a_kept_file_is_parsed_once_across_runs() {
+    let project = Project(std::env::temp_dir().join(format!("nitpicker-kept-{}", std::process::id())));
+    std::fs::create_dir_all(&project.0).expect("folder");
+    let path = crate::rust::crates::normal(&project.0.join("lib.rs"));
+    std::fs::write(&path, "pub fn first() {}").expect("source");
+    let keeping = keeping();
+    assert!(parsed(&path, |file| file.text.len()).is_some());
+    std::fs::write(&path, "pub fn second() {}").expect("source");
+    let text = || {
+        Listed::new(path.clone(), "lib.rs".to_string())
+            .file()
+            .map(|file| file.text.clone())
+    };
+    assert_eq!(text().as_deref(), Some("pub fn first() {}"));
+    drop(keeping);
     assert_eq!(text().as_deref(), Some("pub fn second() {}"));
 }
 
