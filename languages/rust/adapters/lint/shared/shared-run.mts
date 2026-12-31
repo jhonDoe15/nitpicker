@@ -3,14 +3,8 @@ import path from 'node:path';
 import { insideFolder, isInsideDirectory } from '../../../../../shared/paths/contained-path.mts';
 import { runProjectsOf } from '../../../../../shared/processes/run-projects/run-projects.mts';
 import { attempt, valueOr } from '../../../../../shared/values/attempt/attempt.mts';
-import {
-  featureArguments,
-  featuresIn,
-  groupOf,
-  type Alone,
-  type Features,
-} from './feature-groups.mts';
-import { sharedCommand, type SharedCommand } from './run-cache.mts';
+import { membersUnder, treeArguments } from './built-on.mts';
+import { sharedCommand } from './run-cache.mts';
 import type {
   CargoPackage,
   CargoWorkspace,
@@ -107,55 +101,27 @@ function selectedMembers(
   });
 }
 
+type CommandOf = (command: readonly string[]) => ProcessResult;
+
 type Member = {
   readonly name: string;
   readonly names: readonly string[];
 };
 
-type CommandOf = (command: readonly string[]) => SharedCommand;
-
-function checkedFeatures(tree: ProcessResult, members: ReadonlySet<string>): Features {
-  if (tree.status !== 0) {
-    throw new Error(tree.stderr);
-  }
-  return featuresIn(tree.stdout, members);
-}
-
-function individualFeatures(
-  names: readonly string[],
-  members: ReadonlySet<string>,
-  command: CommandOf,
-): Alone[] {
-  const pending = names.map((name) => {
-    const tree = command(featureArguments([name]));
-    const result = tree.tryNow();
-    const features = result === undefined ? undefined : checkedFeatures(result, members);
-    return { name, tree, features };
-  });
-  return pending.map(({ name, tree, features }) => ({
-    name,
-    features: features ?? checkedFeatures(tree.wait(), members),
-  }));
-}
-
-function groupFor(
+function sharedWith(
   workspace: CargoWorkspace,
   { name, names }: Member,
   command: CommandOf,
-): SharedInvocation | undefined {
+): SharedInvocation {
   const members = new Set(workspace.packages.map((member) => member.name));
-  const alone = individualFeatures(names, members, command);
-  const group = groupOf(name, alone, (selection) =>
-    checkedFeatures(command(featureArguments(selection)).wait(), members),
-  );
-  const mine = alone.find((crate) => crate.name === name);
-  if (group.length < 2 || mine === undefined) {
-    return undefined;
+  const tree = command(treeArguments(names));
+  if (tree.status !== 0) {
+    throw new Error(tree.stderr);
   }
-  const crate = { name, members, builtOn: new Set(mine.features.keys()) };
+  const crate = { name, members, builtOn: membersUnder(tree.stdout, name, members) };
   return {
-    selection: group.flatMap((member) => ['-p', member]),
-    execute: (args) => command(args).wait(),
+    selection: names.flatMap((member) => ['-p', member]),
+    execute: command,
     blocks: blocksOf(crate),
     compiles: compiledFor(workspace, crate),
   };
@@ -174,7 +140,7 @@ function decided(context: RustContext, workspace: CargoWorkspace): SharedInvocat
   }
   const at = { runId: run.id, cwd: workspace.workspaceRoot };
   const names = members.map(({ name }) => name).toSorted();
-  return groupFor(workspace, { name: mine.name, names }, (args) =>
+  return sharedWith(workspace, { name: mine.name, names }, (args) =>
     sharedCommand(context, args, at),
   );
 }

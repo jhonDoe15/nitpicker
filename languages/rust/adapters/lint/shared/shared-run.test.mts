@@ -1,8 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import * as locks from '../../../../../core/tooling/file-lock.mts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runProjectsEnvironment } from '../../../../../shared/processes/run-projects/run-projects.mts';
 import { clippy } from '../clippy-run.mts';
 import { compilerMessage } from '../../test-support/cargo-messages.mts';
@@ -40,7 +39,7 @@ type Replies = {
 };
 
 function listed(selected: readonly string[]): ProcessResult {
-  const stdout = selected.map((member) => `0${member} v0.1.0\t`).join('\n');
+  const stdout = selected.map((member) => `0${member} v0.1.0`).join('\n');
   return { status: 0, stdout, stderr: '' };
 }
 
@@ -155,7 +154,7 @@ describe('what a shared run leaves out', () => {
     const environment = runProjectsEnvironment(names.map(folder));
     const tree = (selected: readonly string[]) => {
       const { stdout: listing } = listed(selected);
-      const below = selected.includes('app') ? '\n1base v0.1.0 (/work/base)\t' : '';
+      const below = selected.includes('app') ? '\n0app v0.1.0\n1base v0.1.0 (/work/base)' : '';
       return { status: 0, stdout: `${listing}${below}`, stderr: '' };
     };
     const replies = { clippy: { status: 0, stdout, stderr: '' }, tree };
@@ -190,51 +189,13 @@ describe('what a shared run leaves out', () => {
   });
 });
 
-describe('the features of the crates', () => {
-  it.each([
-    ['cargo cannot list them', () => ({ status: 101, stdout: '', stderr: 'no lock file' })],
-    [
-      'no other crate builds them alike',
-      (selected: readonly string[]) => ({
-        status: 0,
-        stdout: selected.map((member) => `0${member} v0.1.0\t${selected.join(',')}`).join('\n'),
-        stderr: '',
-      }),
-    ],
-  ])('leave a crate to its own run when %s', (_case, tree) => {
+describe('the dependencies of a crate', () => {
+  it('leave it to its own run when cargo cannot list them', () => {
     const environment = runProjectsEnvironment(names.map(folder));
+    const tree = () => ({ status: 101, stdout: '', stderr: 'no lock file' });
     const { context } = contextOf('app', { environment, replies: { clippy: passed, tree } });
 
     expect(sharedInvocation(context, workspace)).toBeUndefined();
-  });
-
-  it('checks the next crate before waiting for a busy one and preserves tie order', () => {
-    const cli = {
-      name: 'cli',
-      manifestPath: path.join(folder('cli'), 'Cargo.toml'),
-      edition: '2021',
-      targets: [],
-    };
-    const wider = { ...workspace, packages: [...workspace.packages, cli] };
-    const environment = runProjectsEnvironment([...names, 'cli'].map(folder));
-    const selected: string[][] = [];
-    const tree = (selection: readonly string[]) => {
-      selected.push([...selection]);
-      const result = listed(selection);
-      return selection.includes('app') && selection.includes('base')
-        ? { ...result, stdout: result.stdout.replace('app v0.1.0\t', 'app v0.1.0\textra') }
-        : result;
-    };
-    const { context } = contextOf('cli', { environment, replies: { clippy: passed, tree } });
-    const lock = vi
-      .spyOn(locks, 'acquireFileLock')
-      .mockReturnValueOnce({ acquired: false, holder: 1 });
-    try {
-      expect(sharedInvocation(context, wider)?.selection).toEqual(['-p', 'app', '-p', 'cli']);
-      expect(selected).toEqual([['base'], ['cli'], ['app'], ['app', 'base'], ['app', 'cli']]);
-    } finally {
-      lock.mockRestore();
-    }
   });
 
   it('are asked again when cargo did not finish the first time', () => {
