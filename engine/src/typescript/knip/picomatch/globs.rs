@@ -10,11 +10,12 @@ pub struct Globs {
     len: usize,
 }
 
-/// The first folder of every path that the glob matches, when the glob spells it out.
+/// The first folder of every path that the glob matches, when the glob spells it out. A dot after the first character
+/// does not count as spelled out: picomatch leaves it matching any character in some globs.
 fn folder_of(glob: &str) -> Option<&str> {
     let (folder, _) = glob.split_once('/')?;
     let is_plain = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-');
-    let is_name = !matches!(folder, "" | "." | "..") && folder.bytes().all(is_plain);
+    let is_name = !matches!(folder, "" | ".") && folder.bytes().all(is_plain) && !folder[1..].contains('.');
     (is_name && !glob.contains('|')).then_some(folder)
 }
 

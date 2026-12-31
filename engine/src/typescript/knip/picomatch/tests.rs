@@ -188,6 +188,8 @@ fn globs_indexed_by_folder_answer_as_one_by_one() {
         "f/g|h/i",
         "j.k/*",
         "src/?(x)/y",
+        ".a./****",
+        "a.b/***",
     ];
     let paths = [
         "core",
@@ -208,6 +210,8 @@ fn globs_indexed_by_folder_answer_as_one_by_one() {
         "jxk/l",
         "src/y",
         "src/x/y",
+        ".ax/f.ts",
+        "axb/c",
     ];
     let opts = Options::new(true, true);
     let matchers: Vec<Matcher> = globs.iter().map(|glob| Matcher::new(glob, opts).unwrap()).collect();
