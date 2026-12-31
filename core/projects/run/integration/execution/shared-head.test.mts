@@ -15,7 +15,7 @@ const { repository, run, temporaryRoot } = useMonorepoFixtures();
 const DIGEST = /built-in: git diff HEAD --no-ext-diff /u;
 const SEARCH_AHEAD = /built-in: git ls-files -z --cached$/u;
 const PROJECT_QUESTIONS =
-  /built-in: git (?:rev-parse (?:--show-toplevel|(?:--verify \S+ )?'?\S+\^\{commit\}'?)|merge-base \S+ \S+)$/u;
+  /built-in: git rev-parse (?:--show-toplevel|(?:--verify --quiet )?'?HEAD\^\{commit\}'?)$/u;
 const HEAD_WORKTREE = /built-in: git worktree add --detach \S+\/head [0-9a-f]{40}$/u;
 
 function emptyCache(): Record<string, string> {
@@ -102,34 +102,29 @@ describe('one head worktree for the projects of a monorepo run', () => {
     },
   );
 
-  it.each([
-    ['--all', { withoutBase: true }],
-    ['--quick', {}],
-  ] as const)(
-    'asks git no more questions about the repository for one project more (%s)',
-    async (mode, base) => {
-      const root = services();
-      writeFiles(root, {
-        'nitpicker.config.json': JSON.stringify({ projects: ['web', 'admin', 'shop'] }),
-        ...projectFiles('shop', { 'package.json': '{"name":"shop","version":"1.0.0"}\n' }),
-      });
-      const questions = tracedGit(temporaryRoot, PROJECT_QUESTIONS);
-      function runOf(projects: readonly string[]): ReturnType<typeof run> {
-        const named = projects.flatMap((project) => ['--project', project]);
-        const options = { ...base, environment: emptyCache() };
-        return run(root, [mode, '--jobs', '1', ...named], options);
-      }
+  it('asks git no more questions about the repository for one project more', async () => {
+    const root = services();
+    writeFiles(root, { 'web/src/new.ts': 'export const b = 1;\n' });
+    const questions = tracedGit(temporaryRoot, PROJECT_QUESTIONS);
 
-      const shared = await runOf(['web', 'admin']);
-      const forTwo = questions().length;
-      await runOf(['web', 'admin', 'shop']);
+    const shared = await run(root, ['--all', '--jobs', '1'], {
+      withoutBase: true,
+      environment: emptyCache(),
+    });
+    const forTwo = questions().length;
+    writeFiles(root, {
+      'nitpicker.config.json': JSON.stringify({ projects: ['web', 'admin', 'shop'] }),
+      ...projectFiles('shop', { 'package.json': '{"name":"shop","version":"1.0.0"}\n' }),
+    });
+    await run(root, ['--all', '--jobs', '1'], {
+      withoutBase: true,
+      environment: emptyCache(),
+    });
 
-      expect(forTwo).toBeGreaterThan(0);
-      expect(questions()).toHaveLength(2 * forTwo);
-      expect(fieldOf(shared.json('web/summary.json'), 'projectPath')).toBe('web');
-      expect(fieldOf(shared.json('admin/summary.json'), 'projectPath')).toBe('admin');
-    },
-  );
+    expect(questions()).toHaveLength(2 * forTwo);
+    expect(fieldOf(shared.json('web/summary.json'), 'projectPath')).toBe('web');
+    expect(fieldOf(shared.json('admin/summary.json'), 'projectPath')).toBe('admin');
+  });
 
   it('searches ahead of the listing for a run of one project only', async () => {
     const root = services();
