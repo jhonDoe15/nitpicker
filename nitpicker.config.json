@@ -23,6 +23,7 @@
       "scripts/test-engine/global-setup.mts",
       "scripts/issues/score-cli.mts",
       "scripts/platforms/native-tools.mts",
+      "scripts/platforms/probes/config-load.mts",
       "scripts/process-log/summarize-cli.mts",
       "scripts/release/engine-recording/cli.mts",
       "scripts/release/fixed-on-integration/cli.mts",

@@ -16,6 +16,7 @@ pub fn needs_conversion(unchecked: &Unchecked, formal: &Type, kind: &Type, infer
     match formal {
         Type::Variable(name) => !inferred.contains(name),
         Type::Wildcard => false,
+        Type::Bounded(true, bound) if above_raw(unchecked, bound, kind) => false,
         Type::Bounded(_, bound) => needs_conversion(unchecked, bound, kind, inferred),
         Type::Array(element) => match kind {
             Type::Array(given) => needs_conversion(unchecked, element, given, inferred),
@@ -39,6 +40,12 @@ pub fn needs_conversion(unchecked: &Unchecked, formal: &Type, kind: &Type, infer
         }
         Type::Primitive(_) | Type::Null => true,
     }
+}
+
+/// Whether `kind` is a class without type arguments that `bound` extends or is.
+fn above_raw(unchecked: &Unchecked, bound: &Type, kind: &Type) -> bool {
+    matches!((bound, kind), (Type::Class(from, _), Type::Class(to, given))
+        if given.is_empty() && (from == to || unchecked.lint.index.is_subtype(from, to)))
 }
 
 /// Whether a value of a raw type can be passed where the method's own type parameters are inferred from it without

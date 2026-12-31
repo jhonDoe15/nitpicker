@@ -1,12 +1,37 @@
 //! Best practices rules about test methods.
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::hit;
+use crate::java::pmd::coded::properties::limit;
+use crate::java::types::model::{Method, Type};
 
 const EXPECTED_EXCEPTION: &str = "org.junit.rules.ExpectedException";
 const SOFT_ASSERTIONS: &[&str] = &[
     "org.assertj.core.api.StandardSoftAssertionsProvider",
     "org.assertj.core.api.Java6StandardSoftAssertionsProvider",
     "org.assertj.core.api.AbstractSoftAssertions",
+];
+/// The property that limits the asserts of a test, and its default.
+pub const MAXIMUM_ASSERTS: (&str, i64) = ("maximumAsserts", 1);
+const ASSERTION_CONTAINERS: &[&str] = &[
+    "org.junit.Assert",
+    "org.junit.jupiter.api.Assertions",
+    "org.hamcrest.MatcherAssert",
+    "org.testng.Assert",
+    "junit.framework.Assert",
+    "junit.framework.TestCase",
+];
+/// Assertions, each with how many parameters it has without a message.
+const WITHOUT_MESSAGE: &[(&str, usize)] = &[
+    ("assertEquals", 2),
+    ("assertTrue", 1),
+    ("assertFalse", 1),
+    ("assertSame", 2),
+    ("assertNotSame", 2),
+    ("assertNull", 1),
+    ("assertNotNull", 1),
+    ("assertArrayEquals", 2),
+    ("assertThat", 2),
+    ("fail", 0),
 ];
 
 fn fail_statement(ctx: &Ctx, statement: u32) -> bool {
@@ -124,6 +149,58 @@ pub fn unit_test_should_include_assert(ctx: &Ctx, out: &mut Vec<Hit>) {
         });
         if !asserts {
             out.push(hit(method));
+        }
+    }
+}
+
+pub fn unit_test_contains_too_many_asserts(ctx: &Ctx, out: &mut Vec<Hit>) {
+    let extra = ctx.property_list("extraAssertMethodNames", &[]);
+    let most = limit(ctx, MAXIMUM_ASSERTS);
+    for &method in ctx.all("MethodDeclaration") {
+        let Some(body) = ctx.kid(method, "Block") else { continue };
+        if !ctx.is_test_method(method) {
+            continue;
+        }
+        let calls = ctx.descendants(body).into_iter().filter(|at| ctx.is(*at, "MethodCall"));
+        let asserts = calls.filter(|call| probable_assert(ctx, *call) || extra.contains(&ctx.method_name(*call)));
+        if asserts.count() as i64 > most {
+            out.push(hit(method));
+        }
+    }
+}
+
+/// PMD's `TestFrameworksUtil.isCallOnAssertionContainer`.
+fn assertion_container(ctx: &Ctx, declaring: &str) -> bool {
+    ASSERTION_CONTAINERS.contains(&declaring)
+        || ctx
+            .machine
+            .resolver
+            .index
+            .is_subtype(declaring, "junit.framework.Assert")
+}
+
+/// Whether an assertion compares two numbers up to a third one, without a message.
+fn compares_numbers(method: &Method) -> bool {
+    let is_all =
+        |kind| method.parameters.len() == 3 && method.parameters.iter().all(|own| *own == Type::Primitive(kind));
+    method.name == "assertEquals" && (is_all("float") || is_all("double"))
+}
+
+pub fn unit_test_assertions_should_include_message(ctx: &Ctx, out: &mut Vec<Hit>) {
+    for &call in ctx.all("MethodCall") {
+        let name = ctx.method_name(call);
+        if !WITHOUT_MESSAGE.iter().any(|(known, _)| *known == name) {
+            continue;
+        }
+        let source = ctx.tree.nodes[call as usize].source;
+        let Some(resolved) = source.and_then(|source| ctx.machine.resolver.resolve_call_surely(source)) else {
+            continue;
+        };
+        let (declaring, method) = (resolved.declaring, resolved.method);
+        let (given, taken) = (ctx.arguments(call).len(), method.parameters.len());
+        let is_bare = WITHOUT_MESSAGE.contains(&(method.name.as_str(), taken)) || compares_numbers(&method);
+        if given == taken && is_bare && assertion_container(ctx, &declaring) {
+            out.push(hit(call));
         }
     }
 }

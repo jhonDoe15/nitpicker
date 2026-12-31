@@ -1,4 +1,4 @@
-import { type Libc } from '../../../../../core/tooling/native-binary/libc.mts';
+import { type Libc } from '../../../../../core/tooling/native-binary/libc/libc.mts';
 import { firstUsableBinary } from '../../../../../core/tooling/native-binary/probe.mts';
 import { noteReplacedTool } from '../../../../../core/tooling/native-binary/replaced-tool-notice.mts';
 

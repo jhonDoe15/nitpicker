@@ -4,7 +4,7 @@ import type {
   HelpedFinding,
   ReferenceLinks,
 } from '../../../shared/reference/typed/entry-types.mts';
-import { referenceLinks, withHelpUris } from '../../../shared/reference/store.mts';
+import { SHARED_REFERENCE, withHelpUris } from '../../../shared/reference/store.mts';
 import { type MetadataMap, metadataValue } from '../execution/report/analyzer-metadata.mts';
 import { fieldOf, listOf } from '../../../shared/values/readers.mts';
 import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
@@ -22,7 +22,7 @@ function isHelped(entry: ReportEntry): entry is ReportEntry & HelpedFinding {
 
 export function* helpLinkedEntries(
   entries: Iterable<ReportEntry>,
-  reference: ReferenceLinks = referenceLinks(),
+  reference: ReferenceLinks = SHARED_REFERENCE,
 ): Generator<ReportEntry> {
   for (const entry of entries) {
     yield isHelped(entry) ? present(withHelpUris([entry], reference)[0]) : entry;
@@ -31,7 +31,7 @@ export function* helpLinkedEntries(
 
 export function withHelpLinks(
   entries: readonly ReportEntry[],
-  reference: ReferenceLinks = referenceLinks(),
+  reference: ReferenceLinks = SHARED_REFERENCE,
 ): ReportEntry[] {
   return [...helpLinkedEntries(entries, reference)];
 }

@@ -3,7 +3,12 @@ import { headAfterFixes } from './fixed-head.mts';
 
 const shared = {
   captureHead: () => 'shared',
-  sharedHeadWorktree: { root: '/head', commitSha: 'shared', lockPath: '/head.lock' },
+  sharedHeadWorktree: {
+    root: '/head',
+    repositoryRoot: '/repository',
+    commitSha: 'shared',
+    lockPath: '/head.lock',
+  },
 };
 const NOTHING = { fixedFiles: [], toolErrors: [] };
 

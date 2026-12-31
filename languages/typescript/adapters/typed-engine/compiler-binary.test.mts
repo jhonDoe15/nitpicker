@@ -126,12 +126,7 @@ describe('the tsrs compiler binary', () => {
   });
 
   it('names the musl build when the C library is not glibc', () => {
-    const report = vi.spyOn(process.report, 'getReport').mockReturnValue({});
-    try {
-      expect(tsrsPlatformPackage('linux')).toBe(`@tsrs/linux-${process.arch}-musl`);
-    } finally {
-      report.mockRestore();
-    }
+    expect(tsrsPlatformPackage('linux', 'other')).toBe(`@tsrs/linux-${process.arch}-musl`);
   });
 
   it('is the version nitpicker is tested with', () => {
