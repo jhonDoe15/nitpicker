@@ -301,3 +301,7 @@ checks those arguments for deprecated classes, unless the lambda is an argument 
 type that the functional interface hands to the parameter, and none of the dropped arguments it records
 (`Detail::outer_arguments`) is deprecated or a type variable. The interface must extend nothing and declare that
 parameter as one of its own type variables, as `Consumer` does.
+
+The index reads the bound of `T` in `<T extends B> T`, with `B` a variable of the class, as `Object`. Every resolver
+types such a call as the receiver's type in one case: a method of a class `C` returning some `C`, called on a `C<?>`,
+whose result is only called on, as in a builder chain.
