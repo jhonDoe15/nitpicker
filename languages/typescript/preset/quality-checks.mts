@@ -150,6 +150,7 @@ function prettierCheckFor(layout: ResolvedLayout, exclusions: CheckExclusions): 
       'languages/typescript/adapters/prettier/prettier-layers.mjs',
       'languages/typescript/conventions/prettier-conventions.mjs',
       'languages/typescript/conventions/measures/jsx-conventions.mjs',
+      'languages/typescript/conventions/measures/typescript-syntax.mjs',
       'languages/typescript/conventions/measures/data-conventions.mjs',
       LAYOUT_FILE,
       HEAD_POLICY_FILE,

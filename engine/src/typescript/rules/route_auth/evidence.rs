@@ -1,6 +1,7 @@
-//! What the routes of a file declare about auth, for the convention that `no-route-without-auth` follows: `h:<framework>`
-//! for a handler, `a:` when it asks for auth, `p:` when it is public, `s:<framework>:<shape>` for each shape and `sp:` for
-//! the shape of a public one, each with `#<n>` for the handler. `g:nest` says that the file guards the whole application.
+//! What the routes of a file declare about auth, for the convention that `no-route-without-auth` follows:
+//! `h:<framework>` for a handler, `a:` when it asks for auth, `p:` when it is public, `s:<framework>:<shape>` for each
+//! shape and `sp:` for the shape of a public one, each with `#<n>` for the handler. `g:nest` says that the file guards
+//! the whole application.
 use super::nest::nest_handlers;
 use super::routes::{middleware_name, routes};
 use super::shapes::is_auth_name;

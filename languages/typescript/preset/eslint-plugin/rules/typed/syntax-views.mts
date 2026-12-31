@@ -22,7 +22,7 @@ export const TYPE_ASSERTIONS = [
   AST_NODE_TYPES.TSTypeAssertion,
 ];
 const ASSERTION_WRAPPERS = [...TYPE_ASSERTIONS, AST_NODE_TYPES.TSNonNullExpression];
-export const TYPE_WRAPPERS = [...ASSERTION_WRAPPERS, AST_NODE_TYPES.ChainExpression];
+const TYPE_WRAPPERS = [...ASSERTION_WRAPPERS, AST_NODE_TYPES.ChainExpression];
 
 function isWrapper(node: TSESTree.Node): node is Wrapper {
   return (

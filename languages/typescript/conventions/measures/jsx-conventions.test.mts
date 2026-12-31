@@ -1,7 +1,9 @@
 import * as prettier from 'prettier';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JSX_CONVENTIONS } from './jsx-conventions.mts';
 import { prettierConventionOptions } from '../prettier-conventions.mts';
+import { measureOf } from './test-support/convention-lookup.mts';
+import { detectorFor } from './test-support/detect-files.mts';
 import { evidenceIn } from './test-support/evidence-in.mts';
 
 const MEASURES: Readonly<Record<string, string>> = {
@@ -98,7 +100,35 @@ describe('JSX conventions', () => {
     ],
     ['prettier.bracketSameLine', 'f(\n  a=1,\n  b,\n);\nx = y =>\n  y;\n', undefined],
     ['prettier.bracketSameLine', '<A\n  b="1"\n  onClick={() => run()}>\n  x\n</A>;\n', 'sameLine'],
-  ])('%s on %j', (id, text, expected) => {
+  ])('%s on %j, in the engine and in Node', (id, text, expected) => {
     expect(followed(id, text, 'a.tsx')).toBe(expected);
+    expect(measureOf(JSX_CONVENTIONS, id)(text, 'a.tsx')).toBe(expected);
+  });
+});
+
+describe('JSX conventions of files the engine gives no answer for', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const tag = "<A\n  b='1'\n  c={2}>\n  x\n</A>;\n";
+  const cases = [
+    ['prettier.jsxQuotes', 'single'],
+    ['prettier.bracketSameLine', 'sameLine'],
+  ] as const;
+
+  function detected(id: string, text: string): unknown {
+    const convention = JSX_CONVENTIONS.find((found) => found.id === id);
+    return convention === undefined ? undefined : detectorFor(convention)({ 'a.tsx': text }).choice;
+  }
+
+  it.each(cases)('reads %s with the engine switched off', (id, expected) => {
+    vi.stubEnv('NITPICKER_ENGINE', 'off');
+
+    expect(detected(id, tag)).toBe(expected);
+  });
+
+  it.each(cases)('reads %s from a file with a syntax error', (id, expected) => {
+    expect(detected(id, `${tag}const = ;\n`)).toBe(expected);
   });
 });

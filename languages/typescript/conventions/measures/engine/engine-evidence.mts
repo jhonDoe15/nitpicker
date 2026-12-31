@@ -22,7 +22,7 @@ const STEP = {
   tool: 'conventions',
   label: 'a JavaScript parser',
   unchecked:
-    "The search for the project's assertion helpers, blank lines, soft-delete filters, route auth and JSX formatting",
+    "The search for the project's assertion helpers, blank lines, soft-delete filters and route auth",
 };
 
 function evidenceOf(line: string): Evidence {
