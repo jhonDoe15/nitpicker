@@ -71,7 +71,10 @@ describe('the files a config includes', () => {
     const root = temporaryRoot('nitpicker-included-files-');
     const include = ['src', '.*.mjs'];
     writeFiles(root, {
-      'tsconfig.json': JSON.stringify({ compilerOptions: { allowJs: true }, include }),
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: { allowJs: true, types: [], lib: ['ES2022'] },
+        include,
+      }),
       'src/a.ts': '',
       '.own.config.mjs': '',
       '.nitpicker-diff-graph-1.config.mjs': '',
