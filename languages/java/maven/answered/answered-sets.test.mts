@@ -107,7 +107,7 @@ describe('answeredDependencies', () => {
         declared: [{ configuration: 'api', group: 'g', name: 'n', archives: ['/jars/n.jar'] }],
       }),
     ).toEqual({
-      buildFile: 'build.gradle.kts',
+      buildFile: 'build.gradle',
       analyzed: true,
       classDirectories: [path.join(root, 'classes')],
       declared: [
