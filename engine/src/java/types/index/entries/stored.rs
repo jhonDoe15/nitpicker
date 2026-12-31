@@ -79,7 +79,7 @@ mod tests {
     fn a_class_is_kept_once_for_each_way_its_parameters_are_named() {
         let file = concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/errorprone-lombok-members-classes/crew/Audit.class"
+            "/tests/fixtures/errorprone-processors-classes/shapes/Point.class"
         );
         let stored = Stored::new(Origin::File(file.into()));
         let read = || std::fs::read(file).ok();
