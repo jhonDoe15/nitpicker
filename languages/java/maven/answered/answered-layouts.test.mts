@@ -6,6 +6,7 @@ import { answeredModuleFields } from '../../builds/gradle-answer/test-support/gr
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { listedFiles } from '../compile-sets/answered-sets.mts';
+import { dependencyReport } from '../guards/maven-dependencies.mts';
 import { answeredLint } from '../guards/answered-lint.mts';
 import { moduleManifest } from '../manifest/maven-manifest.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../typed/maven-values.mts';
@@ -13,6 +14,7 @@ import { answeredModules } from './answered-modules.mts';
 import { removeAnsweredReports } from './answered-preset.mts';
 
 const projectWith = useTempProjects('nitpicker-answered-layouts-');
+const SETS = [{ name: 'main' }];
 const AWAITILITY = '/jars/awaitility-4.2.2.jar';
 
 function analyzed(root: string, fields: Readonly<Record<string, unknown>>) {
@@ -37,6 +39,23 @@ describe('an answered module', () => {
     expect(listedFiles(module, { test: true, roots })).toEqual(['/p/src/ATest.java']);
     expect(listedFiles(module, { test: true, roots: ['/p/other'] })).toEqual([]);
     expect(listedFiles({}, { test: true, roots })).toBeUndefined();
+  });
+
+  it('takes its dependencies from the answer, not from a build file', () => {
+    const { module } = analyzed('/p', answeredModuleFields('/p', { name: 'p', sets: SETS }));
+
+    expect(dependencyReport({ module, resolved: [], reactor: [] })).toMatchObject({
+      buildFile: 'build.gradle.kts',
+      analyzed: false,
+      declared: [],
+    });
+  });
+
+  it('names no generated folder for a source set without processor output', () => {
+    const sets = [{ name: 'main', processorOutput: null }];
+    const { module } = analyzed('/p', answeredModuleFields('/p', { name: 'p', sets }));
+
+    expect(fieldOf(answeredLint(module), 'generatedSources')).toEqual([]);
   });
 
   it.each([
