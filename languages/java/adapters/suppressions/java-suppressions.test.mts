@@ -5,7 +5,7 @@ import {
   nestedCheckout,
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fileFindings } from './test-support/file-findings.mts';
 import {
   ERROR_PRONE_MESSAGE,
@@ -13,6 +13,7 @@ import {
   INLINE_SUPPRESSION_RULE,
   readInlineSuppressionFindings,
 } from './java-suppressions.mts';
+import { withEngineNoticesSync } from '../../../../shared/engine/notices/notice-scope.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { type JavaFinding } from '../typed/java-values.mts';
 
@@ -423,5 +424,25 @@ describe('suppressions under a source root that holds the test folder', () => {
     });
     const found = readInlineSuppressionFindings(root, ['mod', 'mod/tests']);
     expect(found.map(({ path: file }) => file)).toEqual(['mod/demo/A.java', 'mod/tests/A.java']);
+  });
+});
+
+describe('suppressions without the engine', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['is off', 'off', { notes: 1, failures: 0 }],
+    ['fails', process.execPath, { notes: 0, failures: 1 }],
+  ])('are not reported, and the run says so, when the engine %s', (_case, engine, counts) => {
+    vi.stubEnv('NITPICKER_ENGINE', engine);
+
+    const run = withEngineNoticesSync(() =>
+      fileFindings('@SuppressWarnings("PMD")\nclass A {}\n', 'A.java'),
+    );
+
+    expect(run.value).toEqual([]);
+    expect({ notes: run.runNotes.length, failures: run.failures.length }).toEqual(counts);
   });
 });

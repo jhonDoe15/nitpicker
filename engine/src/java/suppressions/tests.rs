@@ -1,10 +1,14 @@
+use super::Names;
 use super::found::suppressions;
 use super::views::{unescaped, views};
 use std::collections::HashSet;
 
 fn found(source: &str) -> Vec<(&'static str, usize, String)> {
-    let suppressible = HashSet::from(["DeadException".to_string()]);
-    suppressions(source, &suppressible)
+    let names = Names {
+        suppressible: HashSet::from(["DeadException".to_string()]),
+        accepted: HashSet::from(["PMD.SpringDataNativeQuery".to_string()]),
+    };
+    suppressions(source, &names)
         .into_iter()
         .map(|suppression| (suppression.tool, suppression.line, suppression.found))
         .collect()
@@ -59,4 +63,18 @@ fn an_unclosed_annotation_reads_without_its_last_utf16_unit() {
     assert_eq!(found("@SuppressWarnings(x"), []);
     assert_eq!(found("@SuppressWarnings(x1")[0].2, "a constant expression");
     assert_eq!(found("@SuppressWarnings(\u{1f600}")[0].2, "a constant expression");
+}
+
+#[test]
+fn a_line_is_trimmed_as_javascript_trims_it() {
+    let key = |line: &str| {
+        let names = Names {
+            suppressible: HashSet::new(),
+            accepted: HashSet::new(),
+        };
+        suppressions(line, &names)[0].key.clone()
+    };
+    let bare = "@SuppressWarnings(\"PMD\")";
+    assert_eq!(key(&format!("\u{a0}\u{feff}{bare}")), key(bare));
+    assert_ne!(key(&format!("\u{85}{bare}")), key(bare));
 }

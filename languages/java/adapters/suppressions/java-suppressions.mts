@@ -74,7 +74,11 @@ function rowsOf(files: readonly Listed[]): readonly Row[] {
   const suppressible = textsOf(fieldOf(parseJson(readFileSync(CHECKS, 'utf8')), 'suppressible'));
   const rows = engineStepLines(
     COMMAND,
-    { lines: [{ suppressible }, ...files], environment: engineEnvironment(), step: STEP },
+    {
+      lines: [{ suppressible, accepted: INLINE_SUPPRESSIBLE_RULES }, ...files],
+      environment: engineEnvironment(),
+      step: STEP,
+    },
     (out) =>
       [...readEngineLinesSync(out, parseJson)]
         .filter((line) => fieldOf(line, 'tool') !== undefined)
@@ -84,10 +88,11 @@ function rowsOf(files: readonly Listed[]): readonly Row[] {
 }
 
 export function suppressionFindings(files: readonly Listed[]): InlineFinding[] {
-  const counters = new Map<string, ReturnType<typeof occurrenceCounter>>();
+  let listing = { file: '', nextOccurrence: occurrenceCounter() };
   return rowsOf(files).map(({ file, tool, line, found, key }) => {
-    const nextOccurrence = counters.get(file) ?? occurrenceCounter();
-    counters.set(file, nextOccurrence);
+    if (file !== listing.file) {
+      listing = { file, nextOccurrence: occurrenceCounter() };
+    }
     const route = exceptionRoute({
       rule: `${tool}/${INLINE_SUPPRESSION_RULE}`,
       path: file,
@@ -95,7 +100,7 @@ export function suppressionFindings(files: readonly Listed[]): InlineFinding[] {
       name: undefined,
       key: undefined,
     });
-    const occurrence = nextOccurrence(`${tool}\0${key}`);
+    const occurrence = listing.nextOccurrence(`${tool}\0${key}`);
     return {
       tool,
       rule: INLINE_SUPPRESSION_RULE,

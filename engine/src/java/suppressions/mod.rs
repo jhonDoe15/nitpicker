@@ -12,10 +12,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::io::Write;
 
+/// The first line of the request: what `@SuppressWarnings` may name.
 #[derive(Deserialize)]
-struct Request {
-    /// The check names Error Prone accepts in `@SuppressWarnings`.
-    suppressible: HashSet<String>,
+pub struct Names {
+    /// The check names Error Prone accepts.
+    pub suppressible: HashSet<String>,
+    /// The PMD markers a method declaration may carry.
+    pub accepted: HashSet<String>,
 }
 
 #[derive(Deserialize)]
@@ -60,13 +63,13 @@ pub fn run(rest: &[String]) {
     let Some((first, listed)) = lines.split_first() else {
         args::fail("java-suppressions: the input is empty")
     };
-    let Request { suppressible } = read_line(first);
+    let names: Names = read_line(first);
     let files: Vec<(Listed, Vec<Suppression>)> = listed
         .par_iter()
         .map(|line| {
             let listed: Listed = read_line(line);
             let bytes = args::read_bytes(&listed.path);
-            let found = found::suppressions(&String::from_utf8_lossy(&bytes), &suppressible);
+            let found = found::suppressions(&String::from_utf8_lossy(&bytes), &names);
             (listed, found)
         })
         .collect();

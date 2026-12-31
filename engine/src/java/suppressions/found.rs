@@ -1,12 +1,11 @@
-use super::Suppression;
 use super::views::{FILLER, SPACE, Views, unescaped, views};
+use super::{Names, Suppression};
 use regex::{Match, Regex};
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
 const SPOTBUGS_PACKAGE: &str = r"eduS*\.S*umdS*\.S*csS*\.S*findbugsS*\.S*annotationsS*\.S*";
 const PMD_WARNING_NAMES: [&str; 4] = ["all", "unused", "serial", "fallthrough"];
-const ACCEPTED: [&str; 1] = ["PMD.SpringDataNativeQuery"];
 const ERROR_PRONE_ANNOTATIONS: &str = "com.google.errorprone.annotations.";
 
 /// A pattern written for JavaScript, where `S` stands for its `\s` and `\w` and `\b` read ASCII alone.
@@ -37,7 +36,7 @@ patterns! {
     TYPE_KEYWORD = r"\b(?:class|interface|record|enum)\b";
     NULL_UNMARKED = r"@S*(?:\w+S*\.S*)*NullUnmarked\b";
     CAN_IGNORE = r"@S*((?:\w+S*\.S*)*)CanIgnoreReturnValue\b";
-    ERROR_PRONE_IMPORT = r"\bimportS+comS*\.S*googleS*\.S*errorproneS*\.S*annotationsS*\.S*(?:CanIgnoreReturnValue|\*)S*;";
+    ERROR_PRONE_IMPORT = concat!(r"\bimportS+comS*\.S*googleS*\.S*errorproneS*\.S*annotationsS*\.S*", r"(?:CanIgnoreReturnValue|\*)S*;");
     LITERAL_ARGUMENTS = r#"^(?:S*valueS*=)?(?:S*[{},"])*S*$"#;
 }
 
@@ -126,7 +125,7 @@ fn is_method_declaration(declaration: &str) -> bool {
     })
 }
 
-fn pmd(views: &Views, values: &[Values]) -> Vec<Found> {
+fn pmd(views: &Views, values: &[Values], accepted_markers: &HashSet<String>) -> Vec<Found> {
     let mut all = Vec::new();
     for annotation in values {
         if !annotation.literal {
@@ -143,7 +142,7 @@ fn pmd(views: &Views, values: &[Values]) -> Vec<Found> {
             .map(String::as_str)
             .filter(|value| PMD_WARNING_NAMES.contains(value) || *value == "PMD" || value.starts_with("PMD."))
             .collect();
-        let accepted = silences.iter().all(|value| ACCEPTED.contains(value))
+        let accepted = silences.iter().all(|value| accepted_markers.contains(*value))
             && is_method_declaration(&declaration_after(&views.code, annotation.after));
         if !silences.is_empty() && !accepted {
             all.push(Found {
@@ -239,14 +238,17 @@ fn spotbugs(views: &Views, include_suppress_warnings: bool) -> Vec<Found> {
         .collect()
 }
 
+fn is_trimmed_by_javascript(character: char) -> bool {
+    (character.is_whitespace() && character != '\u{85}') || character == '\u{feff}' || character == FILLER
+}
+
 fn line_text(code: &str, offset: usize) -> &str {
     let start = code[..offset].rfind('\n').map_or(0, |at| at + 1);
     let end = code[offset..].find('\n').map_or(code.len(), |at| offset + at);
-    code[start..end]
-        .trim_matches(|character: char| character.is_whitespace() || character == '\u{feff}' || character == FILLER)
+    code[start..end].trim_matches(is_trimmed_by_javascript)
 }
 
-pub fn suppressions(source: &str, suppressible: &HashSet<String>) -> Vec<Suppression> {
+pub fn suppressions(source: &str, names: &Names) -> Vec<Suppression> {
     if !source.contains('@') && !source.contains("\\u") {
         return Vec::new();
     }
@@ -259,8 +261,8 @@ pub fn suppressions(source: &str, suppressible: &HashSet<String>) -> Vec<Suppres
         &SUPPRESS_WARNINGS
     };
     let values = warning_values(&views, annotations);
-    let mut all = pmd(&views, &values);
-    all.extend(error_prone(&views, &values, suppressible));
+    let mut all = pmd(&views, &values, &names.accepted);
+    all.extend(error_prone(&views, &values, &names.suppressible));
     all.extend(spotbugs(&views, spotbugs_owns));
     all.sort_by_key(|found| found.offset);
     let clean = |text: &str| text.replace(FILLER, "");

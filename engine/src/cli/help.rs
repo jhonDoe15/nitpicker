@@ -129,7 +129,7 @@ nitpicker-engine java-review --in <file> [--out <file>]
   {checks: [<rule>, ...]} on the first line of the input, then one line per file: {path, display, part}"),
     public("java-suppressions", "the annotations that silence PMD, SpotBugs or Error Prone, as JSON lines", "\
 nitpicker-engine java-suppressions --in <file> [--out <file>]
-  {suppressible: [<check>, ...]} on the first line of the input, then one line per file: {path, display}"),
+  {suppressible: [<check>, ...], accepted: [<marker>, ...]} on the first line of the input, then one line per file: {path, display}"),
     public("java-module", "every rule family of one Java source set in one process", "\
 nitpicker-engine [settings] java-module [--session <inbox>] <request.json>
   {handBack: <file>, families: [{name, command: java|cpd|java-structure|java-reuse|java-design-facts|spring-arch,
