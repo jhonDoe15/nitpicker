@@ -6,6 +6,7 @@ import { resolveComparison } from '../../diff/git/repository/git.mts';
 import { clearDiffReports, outputRootFor } from '../../diff/reporting/reporters.mts';
 import { runQualityDiff } from '../../diff/comparison/run-diff.mts';
 import { comparisonPolicy } from '../../conventions/resolve.mts';
+import { once } from '../../../shared/values/caching/memoized.mts';
 import { selectComparisonAnalyzers } from '../comparison/analyzers.mts';
 import { fixIfRequested } from '../fix-request.mts';
 import { headAfterFixes } from '../fix/fixed-head.mts';
@@ -21,15 +22,18 @@ import {
 
 export async function runComparisonCli(cli: ComparisonCli): Promise<unknown> {
   const { options, currentProjectRoot, config } = cli;
-  const repositoryRoot = await realpath(
-    runGit(currentProjectRoot, ['rev-parse', '--show-toplevel']).trim(),
-  );
+  const repositoryRoot =
+    cli.sharedHeadWorktree?.repositoryRoot ??
+    (await realpath(runGit(currentProjectRoot, ['rev-parse', '--show-toplevel']).trim()));
   const base = comparisonBaseOf(cli, repositoryRoot);
+  const compared = once(
+    () => cli.sharedComparison ?? resolveComparison(repositoryRoot, base.baseRef),
+  );
   const outputRoot = outputRootFor(currentProjectRoot, options.outputRoot, 'diff');
   const selection = selectComparisonAnalyzers(cli);
   const { analyzers } = selection;
   clearDiffReports(outputRoot);
-  const headPolicy = comparisonPolicy({ ...cli, repositoryRoot, base }, resolveComparison);
+  const headPolicy = comparisonPolicy({ ...cli, repositoryRoot }, compared);
   const fixResult = await fixIfRequested({ ...cli, headPolicy, outputRoot }, repositoryRoot, base);
   const cacheStore = resolveRunCacheStore(cli);
   const requestedBaseRef = base.baseRef;
@@ -38,6 +42,7 @@ export async function runComparisonCli(cli: ComparisonCli): Promise<unknown> {
     projectRelativePath: path.relative(repositoryRoot, currentProjectRoot) || '.',
     headProjectRoot: currentProjectRoot,
     requestedBaseRef,
+    resolvedComparison: compared(),
     outputRoot,
     analyzers,
     ...selection.runFields,

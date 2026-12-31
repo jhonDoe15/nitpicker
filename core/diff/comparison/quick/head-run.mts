@@ -1,4 +1,4 @@
-import { runGit } from '../../git/repository/command.mts';
+import { treeOfCommit } from '../../git/repository/git.mts';
 import { createFindingsCache } from '../../cache/findings-cache.mts';
 import { runBaseWithCache } from '../../cache/entries/run-with-cache.mts';
 import { cachedLine, resumedLine } from '../../execution/progress.mts';
@@ -9,7 +9,7 @@ import {
   runAnalyzers,
 } from '../../execution/run-analyzers.mts';
 import { PACKAGE_ROOT } from '../../../tooling/tool-resolution.mts';
-import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import { scopeToTouchedFiles } from './scope.mts';
 import { runUnlessSkipped } from '../../skipping/apply.mts';
 import { baselineOf } from '../snapshots/new-project/new-project.mts';
@@ -72,9 +72,7 @@ export function runCached({
 }
 
 function headTree(settings: RunSettings, comparison: HeadContext['comparison']): string {
-  return textOf(
-    runGit(settings.repositoryRoot, ['rev-parse', `${comparison.headSha}^{tree}`]),
-  ).trim();
+  return treeOfCommit(settings.repositoryRoot, comparison.headSha);
 }
 
 export function headResumePlace(
