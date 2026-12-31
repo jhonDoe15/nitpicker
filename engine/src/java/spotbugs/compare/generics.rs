@@ -1,12 +1,12 @@
 //! The few calls whose result SpotBugs types from the receiver's type arguments rather than from the erased return
 //! type: `get` of the common maps, `getKey` and `getValue` of `Map.Entry`, `next` of `Iterator`. The receiver must
-//! be a local, parameter or field declared with its type arguments, or a view (`iterator`, `values`, `keySet`,
-//! `entrySet`) of one; other results (`m.get(k).get(i)`, `Iterable.iterator()`) keep the erased type.
+//! be a local, parameter or field declared with its type arguments, a view (`iterator`, `values`, `keySet`,
+//! `entrySet`) of one, or a value whose type arguments are known (`calls/known.rs`); other results (`m.get(k).get(i)`, `Iterable.iterator()`) keep the erased type.
 use super::values::Walk;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
-const MAPS: &[&str] = &[
+pub const MAPS: &[&str] = &[
     "java.util.Map",
     "java.util.HashMap",
     "java.util.TreeMap",
@@ -22,10 +22,10 @@ const MAPS: &[&str] = &[
 ];
 const VIEWS: &[&str] = &["iterator", "values", "keySet", "entrySet"];
 
-impl Walk<'_, '_> {
+impl<'a> Walk<'_, 'a> {
     /// The type SpotBugs gives a call's result when it is one of the calls above on a receiver it knows the type
     /// arguments of.
-    pub fn generic_result(&self, node: Node) -> Option<Type> {
+    pub fn generic_result(&self, node: Node<'a>) -> Option<Type> {
         let object = crate::java::types::expr::unwrap(node.child_by_field_name("object")?);
         let name = self.context.text(node.child_by_field_name("name")?);
         let arguments = node
@@ -38,7 +38,14 @@ impl Walk<'_, '_> {
             ("next", 0) => receiver == "java.util.Iterator",
             _ => false,
         };
-        if !typed || !self.declared_arguments(object) {
+        if !typed {
+            return None;
+        }
+        let found = self.context.resolver.resolve_call(node)?;
+        if let Some(taken) = self.taken(node, &found) {
+            return Some(taken.erased());
+        }
+        if !self.declared_arguments(object) {
             return None;
         }
         self.kind_of(node).filter(Type::is_class_or_array)

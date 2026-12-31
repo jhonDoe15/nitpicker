@@ -86,10 +86,7 @@ pub fn numeric_conditional(first: Option<&Type>, second: Option<&Type>) -> Optio
     let rank = |kind: Option<&Type>| -> Option<u8> {
         let name = match kind {
             Some(Type::Primitive(name)) => *name,
-            Some(Type::Class(name, _)) => BOXES
-                .iter()
-                .position(|boxed| boxed == name)
-                .map(|at| UNBOXED[at])?,
+            Some(Type::Class(name, _)) => BOXES.iter().position(|boxed| boxed == name).map(|at| UNBOXED[at])?,
             _ => return None,
         };
         Some(match name {

@@ -93,6 +93,9 @@ More shapes that no one can act on are left out, each a known difference from th
 - `RV_NEGATING_RESULT_OF_COMPARETO`: dropped for a class of the JDK, whose result is never the smallest `int`, unless it is
   handed a comparator.
 - `EQ_OVERRIDING_EQUALS_NOT_SYMMETRIC`: dropped for a class with a `canEqual` method, the usual way to keep it symmetric.
+- `EC_UNRELATED_TYPES` and the other `equals` between unrelated types: dropped where a test expects it to be false.
+- `GC_UNRELATED_TYPES`: dropped for a collection of `? super X`, which may hold anything above `X`.
+- `HE_USE_OF_UNHASHABLE_CLASS`: dropped for an `IdentityHashMap`, which does not call `hashCode`.
 - `EQ_ALWAYS_TRUE` and `EQ_ALWAYS_FALSE`: dropped when `equals` also returns something else, such as one that returns
   `false` only from a `catch`.
 - `EQ_UNUSUAL`: dropped when `equals` hands its argument to a method of the project or an unknown one, which may test the

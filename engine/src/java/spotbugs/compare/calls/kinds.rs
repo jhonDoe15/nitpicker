@@ -1,7 +1,7 @@
 //! The types with type arguments SpotBugs knows of a value: from the declared type of a local, parameter or field,
 //! laid over the type of the object it holds; from the declared result of a method, its type variables left open; and
 //! from the views (`keySet`, `values`, `entrySet`, `iterator`) of a collection known that way. A cast, a `new`, a
-//! captured local or a lambda's parameter has none.
+//! captured local or a lambda's parameter has none. `known.rs` follows them from one variable to the next.
 use super::super::values::Walk;
 use crate::engine::source::named_children;
 use crate::java::spotbugs::names;
@@ -18,13 +18,28 @@ impl<'a> Walk<'_, 'a> {
             return erased;
         }
         let declared = match node.kind() {
-            "identifier" if self.hidden_local(node) => None,
-            "identifier" | "field_access" => self.context.resolver.linting().type_of(node),
-            "method_invocation" => self.result(node),
-            "ternary_expression" => {
-                let side = |name: &str| self.given(node.child_by_field_name(name)?, None);
-                side("consequence").filter(|one| side("alternative").as_ref() == Some(one))
+            "cast_expression" => {
+                let inner = unwrap(node.child_by_field_name("value")?);
+                return if self.same_value(node, inner) {
+                    self.given(inner, kind)
+                } else {
+                    erased
+                };
             }
+            "assignment_expression" => return self.given(node.child_by_field_name("right")?, kind),
+            "identifier" if self.hidden_local(node) => None,
+            "identifier" | "field_access" => {
+                let declared = self.context.resolver.linting().type_of(node);
+                if let Some(followed) = self.followed(node, declared.as_ref()) {
+                    return Some(followed);
+                }
+                declared
+            }
+            "method_invocation" => self.result(node),
+            "ternary_expression" => match self.known(node, &(0, None), None) {
+                super::known::Known::Typed(kind) => return Some((*kind).clone()),
+                _ => None,
+            },
             _ => None,
         };
         let (written, arguments) = match declared {
@@ -77,6 +92,9 @@ impl<'a> Walk<'_, 'a> {
                 _ => return None,
             };
             return Some(Type::Class(found.method.returns.erased().name(), vec![held]));
+        }
+        if let Some(taken) = self.taken(node, &found) {
+            return Some(taken);
         }
         if found.declaring == "java.util.Arrays" && found.method.name == "asList" {
             return Some(Type::class("java.util.Arrays.ArrayList"));

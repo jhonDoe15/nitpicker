@@ -3,6 +3,7 @@
 //! entered, and values that meet after branches become a new one. Each value remembers where it came from and the
 //! type SpotBugs sees for it.
 use super::super::Context;
+use super::calls::known::Known;
 use super::kinds::{self, Kind};
 use crate::java::types::model::Type;
 use std::rc::Rc;
@@ -53,6 +54,8 @@ pub struct Local {
     pub declared: Option<Rc<Type>>,
     /// Its type arguments are lost: a parameter javac adds or writes for a lambda.
     pub bare: bool,
+    /// The type arguments that came with its value.
+    pub known: Known,
 }
 
 #[derive(Clone, Default)]
@@ -127,12 +130,23 @@ impl Walk<'_, '_> {
             kind: value.1.map(Rc::new),
             declared: declared.map(Rc::new),
             bare: false,
+            known: Known::Nothing,
         });
+    }
+
+    /// Says what is known of the type arguments of the value a local was just given.
+    pub fn holds(&mut self, name: &str, known: Known) {
+        if let Some(local) = self.env.locals.iter_mut().rev().find(|local| &*local.name == name) {
+            local.known = known;
+        }
     }
 
     pub fn set_local(&mut self, name: &str, value: Value) {
         match self.env.locals.iter_mut().rev().find(|local| &*local.name == name) {
-            Some(local) => (local.value, local.kind) = (value.0, value.1.map(Rc::new)),
+            Some(local) => {
+                (local.value, local.kind) = (value.0, value.1.map(Rc::new));
+                local.known = Known::Nothing;
+            }
             None => self.declare(name, value, None),
         }
     }
@@ -155,6 +169,7 @@ impl Walk<'_, '_> {
             let kind = self.met(mine.value, theirs.value);
             let held = |local: &Local| (local.value, local.kind.as_deref().cloned());
             mine.value = self.met_field(&held(mine), &held(&theirs));
+            mine.known = std::mem::take(&mut mine.known).met(theirs.known);
             if let Some(kind) = kind {
                 self.kinds.insert(mine.value, kind);
             }
@@ -306,6 +321,7 @@ impl Walk<'_, '_> {
                         kind: shared.clone(),
                         declared: shared,
                         bare: true,
+                        known: Known::Nothing,
                     },
                 );
                 self.frame = Frame::Lambda(at + 1);

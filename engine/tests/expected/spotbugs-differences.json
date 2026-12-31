@@ -28,8 +28,13 @@
 ["unrelated_contains2/s/H.java", "SA_LOCAL_SELF_COMPARISON", 58, "Self comparison of s.H$Ig.contains(Object) with itself s.H$Ig.q(Q)"],
 ["unrelated_contains2/s/H.java", "SA_LOCAL_SELF_COMPARISON", 58, "Self comparison of this with itself s.H$Ig.q(Q)"],
 ["unrelated_contains2/s/H.java", "SA_LOCAL_SELF_COMPARISON", 75, "Self comparison of s.H$Os.contains(Object) with itself s.H.d7(H$Os)"],
-["unrelated_equals_generics/s/D.java", "EC_UNRELATED_TYPES", 84, "Call to java.util.List<java.lang.String>.equals(s.P) in s.D.c22(P)"],
-["unrelated_equals_mixed/s/M.java", "EC_NULL_ARG", 70, "Call to equals(null) in s.M.d2(P)"]
+["unrelated_equals_mixed/s/M.java", "EC_NULL_ARG", 70, "Call to equals(null) in s.M.d2(P)"],
+["unrelated_contains_raw2/s/E.java", "GC_UNRELATED_TYPES", 20, "Integer is incompatible with expected argument type String in s.E.c13()"],
+["unrelated_contains_raw2/s/E.java", "GC_UNRELATED_TYPES", 37, "Integer is incompatible with expected argument type String in s.E.c30(Object)"],
+["unrelated_contains_raw2/s/E.java", "GC_UNRELATED_TYPES", 39, "Integer is incompatible with expected argument type String in s.E.c32()"],
+["unrelated_contains_raw2/s/E.java", "GC_UNRELATED_TYPES", 44, "Integer is incompatible with expected argument type String in s.E.c37(List[])"],
+["unrelated_contains_raw2/s/E.java", "NP_NULL_ON_SOME_PATH_EXCEPTION", 20, "Possible null pointer dereference of l in s.E.c13() on exception path"],
+["unrelated_contains_raw2/s/E.java", "NP_NULL_ON_SOME_PATH_EXCEPTION", 21, "Possible null pointer dereference of l in s.E.c14() on exception path"]
 ],
 "added": [
 ["equality_unusual/bindings/M.java", "DLS_DEAD_LOCAL_STORE", 65, "Dead store to s in bindings.Bare.equals(Object)"],
@@ -67,7 +72,6 @@
 ["comparison_order/s/Os.java", "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", 70, "Return value of f(int) ignored, but method has no side effect"],
 ["covariant_equals/s/Z.java", "EQ_COMPARETO_USE_OBJECT_EQUALS", 42, "s.Z$N59 defines compareTo(Object) and uses Object.equals()"],
 ["covariant_equals2/s/W.java", "HE_EQUALS_USE_HASHCODE", 15, "s.W$A11 defines equals and uses Object.hashCode()"],
-["unrelated_contains2/s/H.java", "SA_LOCAL_SELF_COMPARISON", 75, "Self comparison of java.util.HashSet.contains(Object) with itself s.H.d7(H$Os)"],
-["unrelated_equals_generics/s/D.java", "EC_UNRELATED_TYPES", 84, "Call to java.util.List.equals(s.P) in s.D.c22(P)"]
+["unrelated_contains2/s/H.java", "SA_LOCAL_SELF_COMPARISON", 75, "Self comparison of java.util.HashSet.contains(Object) with itself s.H.d7(H$Os)"]
 ]
 }

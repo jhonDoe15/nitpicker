@@ -1,8 +1,10 @@
 //! Loops: what a loop stores holds, at its head, a value met from each pass.
+use super::calls::known::{Known, open};
 use super::kinds::Kind;
 use super::values::Walk;
 use crate::engine::source::named_children;
 use std::collections::HashSet;
+use std::rc::Rc;
 use tree_sitter::Node;
 
 /// Names of the locals and fields a loop stores to, and whether it enters a monitor.
@@ -40,21 +42,42 @@ fn stored(context: &super::super::Context, node: Node, names: &mut HashSet<Strin
     }
 }
 
+/// A local that is stored in a loop, where what is known of its value depends on each pass.
+pub struct Head {
+    pub name: Rc<str>,
+    /// Its value before the loop and at the head.
+    entry: u32,
+    fresh: u32,
+    /// What was known of the type arguments of its value before the loop.
+    pub known: Known,
+}
+
 impl Walk<'_, '_> {
     /// At the head of a loop everything the loop stores holds a value merged from each pass. Returns the locals
-    /// that came in with a string kind: their name, value before the loop and value at the head.
-    pub fn loop_head(&mut self, node: Node) -> Vec<(std::rc::Rc<str>, u32, u32)> {
+    /// that came in with a string kind or with type arguments their type does not name.
+    pub fn loop_head(&mut self, node: Node) -> Vec<Head> {
         let (mut names, mut monitor) = (HashSet::new(), false);
         stored(self.context, node, &mut names, &mut monitor);
         let mut locals = std::mem::take(&mut self.env.locals);
-        let mut kinded = Vec::new();
+        let mut heads = Vec::new();
         for local in locals.iter_mut().filter(|local| names.contains(&*local.name)) {
             let entry = local.value;
             local.value = self.fresh(super::values::Origin::Plain);
             local.kind = local.declared.clone().or(local.kind.take());
-            if let Some(kind) = self.kinds.get(&entry).copied() {
+            let kind = self.kinds.get(&entry).copied();
+            if let Some(kind) = kind {
                 self.kinds.insert(local.value, kind);
-                kinded.push((local.name.clone(), entry, local.value));
+            }
+            if !open(self.context, local.declared.as_deref()) {
+                local.known = Known::Nothing;
+            }
+            if kind.is_some() || local.known != Known::Nothing {
+                heads.push(Head {
+                    name: local.name.clone(),
+                    entry,
+                    fresh: local.value,
+                    known: local.known.clone(),
+                });
             }
         }
         self.env.locals = locals;
@@ -62,13 +85,13 @@ impl Walk<'_, '_> {
             self.env.loads.clear();
         }
         self.env.loads.retain(|load| !names.contains(&load.2));
-        kinded
+        heads
     }
 
     /// The kinds at a loop's head: what came in met with what one pass leaves, except that a literal, static or
     /// dynamic string that came in stays one unless a parameter meets it. The pass is walked once without reporting.
-    pub fn settle(&mut self, kinded: &[(std::rc::Rc<str>, u32, u32)], pass: impl FnOnce(&mut Self)) {
-        if kinded.is_empty() {
+    pub fn settle(&mut self, heads: &[Head], pass: impl FnOnce(&mut Self)) {
+        if heads.is_empty() {
             return;
         }
         let (head, mark, frame) = (self.env.clone(), self.found.len(), self.frame);
@@ -79,14 +102,24 @@ impl Walk<'_, '_> {
         self.equals.truncate(equals);
         self.calls.truncate(calls);
         self.frame = frame;
-        for (name, entry, fresh) in kinded {
-            let left = end
-                .locals
-                .iter()
-                .rev()
-                .find(|local| local.name == *name)
-                .map_or(*fresh, |local| local.value);
+        for Head {
+            name,
+            entry,
+            fresh,
+            known,
+        } in heads
+        {
+            let left = end.locals.iter().rev().find(|local| local.name == *name);
+            if let (Some(left), Some(local)) =
+                (left, self.env.locals.iter_mut().rev().find(|local| local.name == *name))
+            {
+                local.known = known.clone().met(left.known.clone());
+            }
+            let left = left.map_or(*fresh, |local| local.value);
             let came = self.kinds.get(entry).copied();
+            if came.is_none() {
+                continue;
+            }
             let kept = matches!(came, Some(Kind::Literal | Kind::Dynamic | Kind::Static))
                 && !matches!(self.kinds.get(&left), Some(Kind::Parameter | Kind::Blocked));
             let kind = if left == *fresh || kept {

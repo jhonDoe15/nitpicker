@@ -131,6 +131,15 @@ impl<'a> Walk<'_, 'a> {
                 self.class_body(node);
                 self.plain(None)
             }
+            "array_access" => {
+                let mut parts = named_children(node).into_iter().map(|part| self.eval(part));
+                let held = parts.next().and_then(|array| array.1);
+                parts.for_each(drop);
+                match held {
+                    Some(Type::Array(element)) if element.is_class_or_array() => self.plain(Some(*element)),
+                    _ => self.plain(self.kind_of(node)),
+                }
+            }
             _ => {
                 for part in named_children(node) {
                     self.eval(part);
@@ -256,6 +265,7 @@ impl<'a> Walk<'_, 'a> {
         }
         let value = self.eval(right);
         let target = self.kind_of(left);
+        let known = self.known(right, &value, target.as_ref());
         let value = if plain {
             self.boxed(value, target.as_ref())
         } else {
@@ -263,7 +273,10 @@ impl<'a> Walk<'_, 'a> {
         };
         match left.kind() {
             "identifier" => match context.resolver.binding(left, context.text(left)) {
-                Some(Binding::Local(_)) => self.set_local(context.text(left), value.clone()),
+                Some(Binding::Local(_)) => {
+                    self.set_local(context.text(left), value.clone());
+                    self.holds(context.text(left), known);
+                }
                 Some(Binding::Field(_, declaring, field)) => self.forget(&declaring.name, &field.name),
                 None => {}
             },

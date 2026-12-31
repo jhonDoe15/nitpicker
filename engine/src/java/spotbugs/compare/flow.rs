@@ -1,4 +1,5 @@
 //! Statements: values that meet after branches and loops, and the members of classes declared inside a method.
+use super::calls::known::Known;
 use super::values::Walk;
 use crate::engine::source::{children, named_children};
 use tree_sitter::Node;
@@ -55,9 +56,13 @@ impl<'a> Walk<'_, 'a> {
                     let Some(name) = declarator.child_by_field_name("name") else {
                         continue;
                     };
-                    let value = match declarator.child_by_field_name("value") {
+                    let written = declarator.child_by_field_name("value");
+                    let mut known = Known::Null;
+                    let value = match written {
                         Some(value) => {
                             let found = self.eval(value);
+                            let target = declared.clone().or_else(|| self.kind_of(value));
+                            known = self.known(value, &found, target.as_ref());
                             self.boxed(found, declared.as_ref())
                         }
                         None => self.plain(declared.clone()),
@@ -68,6 +73,7 @@ impl<'a> Walk<'_, 'a> {
                         value
                     };
                     self.declare(context.text(name), value, declared.clone());
+                    self.holds(context.text(name), known);
                 }
                 true
             }
@@ -117,9 +123,8 @@ impl<'a> Walk<'_, 'a> {
                 {
                     self.statement(init);
                 }
-                if let Some(value) = part("value") {
-                    self.eval(value);
-                }
+                let over = part("value").map(|value| (value, self.eval(value)));
+                let over = over.as_ref().map(|(node, value)| (*node, value));
                 let kinded = self.loop_head(node);
                 let updates: Vec<Node> = children(node)
                     .into_iter()
@@ -136,8 +141,9 @@ impl<'a> Walk<'_, 'a> {
                         walk.eval(condition);
                     }
                     if let Some(name) = each() {
-                        let value = walk.plain(declared.clone());
+                        let (value, known) = walk.each(over, declared.as_ref());
                         walk.declare(context.text(name), value, declared.clone());
+                        walk.holds(context.text(name), known);
                     }
                     if let Some(body) = part("body") {
                         walk.statement(body);
@@ -147,8 +153,9 @@ impl<'a> Walk<'_, 'a> {
                     }
                 });
                 if let Some(name) = each() {
-                    let value = self.plain(declared.clone());
+                    let (value, known) = self.each(over, declared.as_ref());
                     self.declare(context.text(name), value, declared);
+                    self.holds(context.text(name), known);
                 }
                 let after = self.env.clone();
                 if let Some(condition) = part("condition") {
@@ -261,8 +268,16 @@ impl<'a> Walk<'_, 'a> {
         let tried = self.branch(body);
         let before = std::mem::replace(&mut self.env, entry.clone());
         if let Some(body) = body {
-            self.loop_head(body);
+            let heads = self.loop_head(body);
             entry = std::mem::replace(&mut self.env, before);
+            for head in heads {
+                let left = tried.1.locals.iter().rev().find(|local| local.name == head.name);
+                let known = left.map_or_default(|local| local.known.clone());
+                let caught = entry.locals.iter_mut().rev().find(|local| local.name == head.name);
+                if let Some(local) = caught {
+                    local.known = head.known.met(known);
+                }
+            }
         }
         let mut paths = vec![tried];
         let mut finally = None;

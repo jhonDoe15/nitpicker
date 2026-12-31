@@ -1,6 +1,7 @@
 //! Calls and lambdas: the value a call gives, as javac boxes and unboxes, and a lambda body as its own method.
 pub mod collections;
 pub mod kinds;
+pub mod known;
 pub mod relate;
 pub mod report;
 

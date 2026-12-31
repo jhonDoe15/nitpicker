@@ -3548,6 +3548,48 @@ find nothing there. Class files whose sources are not in the source jar are not 
 The eighteen patterns cost 1.2 of 49.9 CPU seconds on solr-core (349,000 lines) and 0.5 of 26.1 on hadoop-common
 (309,000 lines), SpotBugs rules alone on the quicker engine build.
 
+#### Unrelated types, constants and classes that cannot be hashed (#3473, #7399)
+
+Nineteen patterns, which take `FindRefComparison`, `FindHEmismatch` and `FindUnrelatedTypesInGenericContainer` off
+`spotbugs-left.json`. The module comments give the rules.
+
+- `compare/calls/` (fixtures `unrelated_equals*`): `equals` between types that are never equal.
+  `EC_UNRELATED_TYPES` (1 or 2), `EC_UNRELATED_CLASS_AND_INTERFACE` and `EC_UNRELATED_INTERFACES` (1 or 2),
+  `EC_ARRAY_AND_NONARRAY`, `EC_BAD_ARRAY_COMPARE` and `EC_INCOMPATIBLE_ARRAY_COMPARE`.
+- `compare/calls/collections.rs` (fixtures `unrelated_contains*`): `GC_UNRELATED_TYPES` (1 or 2),
+  `DMI_COLLECTIONS_SHOULD_NOT_CONTAIN_THEMSELVES` (1), `DMI_USING_REMOVEALL_TO_CLEAR_COLLECTION` and
+  `DMI_VACUOUS_SELF_COLLECTION_CALL` (2). `calls/known.rs` follows type arguments with a value, so
+  `List names = names()` still holds strings (fixtures `unrelated_contains_raw*`).
+- `RC_REF_COMPARISON_BAD_PRACTICE` (2, fixtures `constant_references*`): `==` between a boxed value and a constant.
+- `equality/covariant.rs` (fixtures `covariant_equals*`): `EQ_SELF_USE_OBJECT`, `EQ_SELF_NO_OBJECT`,
+  `EQ_OTHER_USE_OBJECT`, `EQ_OTHER_NO_OBJECT`, `EQ_DONT_DEFINE_EQUALS_FOR_ENUM` and `CO_SELF_NO_OBJECT`.
+- `equality/unhashable.rs` (fixtures `unhashable*`): `HE_USE_OF_UNHASHABLE_CLASS` and
+  `HE_SIGNATURE_DECLARES_HASHING_OF_UNHASHABLE_CLASS`.
+
+Equal findings of one method are one, on the line SpotBugs meets first. `compare/visits.rs` walks the method in that
+order: blocks breadth first, the failing way of a test before the other.
+
+`EQ_ABSTRACT_SELF`, `CO_ABSTRACT_SELF`, `HE_HASHCODE_USE_OBJECT_EQUALS` and `HE_HASHCODE_NO_EQUALS` only ever get
+priority 3, which is not shown, and `GC_UNCHECKED_TYPE_IN_GENERIC_CALL` was never seen.
+
+Known differences, also with `--spotbugs-exact`:
+
+- For a value declared as an interface SpotBugs places the finding at the `equals` of some class that implements it;
+  the engine places it at the interface's.
+- Of several equal findings around a `synchronized` block or a `try`, the engine may name another line than SpotBugs.
+- `EC_NULL_ARG` is found for `equals(null)`, not yet for a variable known to be `null` (#2982).
+- The type arguments a value came with are lost when it comes out of a `switch` expression or an array, is stored in
+  the variable of an `instanceof` pattern, or was stored in the middle of a `try` that its handler reads it after.
+- Known upstream bug: SpotBugs fails on a whole class in which a collection of arrays of a primitive is asked for
+  another array. The engine reports nothing for that call and goes on.
+
+The hardened engine also leaves out an `equals` the code expects to be false (`assertFalse(a.equals(b), "text")`), a
+collection of `? super X`, which may hold anything above `X`, and a class without `hashCode` in an `IdentityHashMap`,
+which does not call it (`tests/spotbugs_equality_false_positives.rs`).
+
+On 41 of the libraries above SpotBugs shows five findings of the nineteen patterns: `RC_REF_COMPARISON_BAD_PRACTICE` 4,
+all reported, and `GC_UNRELATED_TYPES` 1, missed because of the raw local above. The engine reports nothing else there.
+
 ### Untrusted input patterns (FindSecBugs)
 
 `OBJECT_DESERIALIZATION` (#2990, `src/java/spotbugs/serial/deserialization.rs`), `REDOS` (#2991,
@@ -3947,8 +3989,7 @@ a `?:` over several lines were not modelled.
 On the six comparison code bases built here, SARIF results, same / missed / extra:
 commons-lang 1 / 0 / 0, MyBatis 1 / 0 / 0, Guava 5 / 0 / 0, jackson-databind 9 / 0 / 0, javaparser-core 1 / 0 / 0,
 Nacos 13 / 0 / 0 (Elasticsearch not built). The jackson-databind results are the seven BC findings, one
-EQ_COMPARETO and one EQ_DOESNT. Real runs give the three patterns to the engine; `FindHEmismatch` still runs in
-SpotBugs for its other patterns.
+EQ_COMPARETO and one EQ_DOESNT.
 
 Serialization patterns (#2261, `src/java/spotbugs/serial/`, labs in `tests/fixtures/spotbugs/serial_*`). Both look at
 a class that is `Serializable`, not `Externalizable`, not abstract, not an interface, enum or record:
@@ -4254,9 +4295,8 @@ their first common superclass, and `c ? a : b` of two different number types unb
 
 Comparisons of one method with the same pattern, priority and notes are one finding, on the first one's line. The
 SARIF place follows the notes as for the Boolean pattern. On the five comparison code bases, same / missed / extra:
-commons-lang 6 / 0 / 0, jackson-databind 6 / 0 / 0, the other three 0 / 0 / 0. `FindRefComparison` still runs in
-SpotBugs for its `equals`-call patterns (EC_UNRELATED_TYPES and the rest of that family, RC_REF_COMPARISON_BAD_PRACTICE,
-DMI_DOH), tracked in #3473.
+commons-lang 6 / 0 / 0, jackson-databind 6 / 0 / 0, the other three 0 / 0 / 0. The `equals`-call patterns of `FindRefComparison`
+are under "Unrelated types, constants and classes that cannot be hashed".
 
 ### Thread patterns
 
@@ -4816,8 +4856,7 @@ these DumbMethods no longer runs in SpotBugs.
   and it is not constant, else D'oh. `assertNotNull` written against `org.junit.Assert` or
   `junit.framework.Assert` (not `TestCase`): one constant argument is D'oh; of two with the second constant, D'oh
   when the first is constant too, else wrong order, placed where the first comes from (a boxed primitive at its
-  `valueOf`). Every call is reported. `FindRefComparison` also reports DMI_DOH and still runs in
-  SpotBugs.
+  `valueOf`). Every call is reported.
 - DMI_VACUOUS_CALL_TO_EASYMOCK_METHOD: `EasyMock.verify`, `replay`, `reset`, `resetToDefault`, `resetToNice` or
   `resetToStrict` with no mocks or `new Object[0]` written in the call; priority 2.
 - SW_SWING_METHODS_INVOKED_IN_SWING_THREAD is priority 3 only, which `-medium` hides.
@@ -5049,8 +5088,7 @@ javaparser 1, Nacos 1, commons-lang and jackson 0.
 
 ### equals without hashCode
 
-Three of the patterns of FindHEmismatch (#3003, `src/java/spotbugs/equality/hashcode/`); the detector still runs
-in SpotBugs for its other patterns. Labs in `tests/fixtures/spotbugs/hashcode_equals`, `hashcode_bridges` and
+Three of the patterns of FindHEmismatch (#3003, `src/java/spotbugs/equality/hashcode/`). Labs in `tests/fixtures/spotbugs/hashcode_equals`, `hashcode_bridges` and
 `hashcode_folds`, and the class path view case `spotbugs-visible/hash_lib`. Each looks at a class (also nested, inner, local or anonymous)
 that is not an interface, enum or record, does not declare `hashCode()` (abstract counts), gets no bridge
 `hashCode()` from javac and has no `equals` or `hashCode` that Lombok wrote. `hashCode()` comes from the nearest
