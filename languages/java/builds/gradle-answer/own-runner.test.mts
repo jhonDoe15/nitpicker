@@ -11,6 +11,7 @@ function answerOf(root: string, other: readonly string[] = []): GradleAnswer {
   const module = moduleOf(answeredModuleFields(root, { name: 'p', sets: [{ name: 'main' }] }));
   return {
     others: [],
+    unread: [],
     tools: {},
     modules: [
       {
@@ -71,15 +72,12 @@ describe('coveredAnswer', () => {
     });
   });
 
-  it('leaves a build that shares a source folder between projects to the Gradle tasks', () => {
+  it('leaves two projects in one folder to the Gradle tasks', () => {
     const { modules, ...answer } = answerOf('/p/app');
-    const sharing = modules.map((module) => ({
-      ...module,
-      sets: module.sets.map((set) => ({ ...set, sourceRoots: ['/p/shared/java'] })),
-    }));
+    const twice = modules.flatMap((module) => [module, { ...module, path: ':second' }]);
 
-    expect(coveredAnswer('/p', {}, () => ({ ...answer, modules: sharing }))).toEqual({
-      left: ':p compiles a source folder outside its own folder',
+    expect(coveredAnswer('/p', {}, () => ({ ...answer, modules: twice }))).toEqual({
+      left: ':second shares its folder with another project',
     });
   });
 

@@ -15,7 +15,7 @@ function modulesOf(
   ...fields: readonly Record<string, unknown>[]
 ): ReturnType<typeof answeredModules> {
   return answeredModules(
-    { projectRoot: '/p', modules: fields.map(moduleOf) },
+    { projectRoot: '/p', modules: fields.map(moduleOf), others: [] },
     { PATH: '/bin', JAVA_HOME: '/jdks/other' },
   );
 }
