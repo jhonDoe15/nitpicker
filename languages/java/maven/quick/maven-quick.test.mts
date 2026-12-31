@@ -111,6 +111,19 @@ describe('a full Maven build that times out', () => {
 });
 
 describe('the Maven build in a quick run', () => {
+  it.each([
+    { where: 'the folder it builds', live: (root: string) => root },
+    { where: 'a folder without a compile', live: (root: string) => path.join(root, 'src') },
+  ])('compiles as before when the project itself is $where', ({ live }) => {
+    const { root, spawn, buildCalls } = projectWithFakeMaven();
+    const policy = { quick: true, liveRoot: live(root) };
+
+    expect(() => runMavenPreset(root, { maven: 'mvn', spawn, policy })).toThrow(
+      'stop after the build goals',
+    );
+    expect(buildCalls.flat()).toContain('-Dmaven.test.skip=false');
+  });
+
   it('runs only the ArchUnit test classes, without the JaCoCo agent', () => {
     const args = buildArguments(true);
 

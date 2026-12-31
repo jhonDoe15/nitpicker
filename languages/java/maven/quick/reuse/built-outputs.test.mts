@@ -222,6 +222,13 @@ const STALE: readonly (readonly [string, (made: Project) => void])[] = [
     },
   ],
   [
+    'a class listed outside the output folder',
+    ({ live }) => {
+      const compile = mainCompile(live);
+      record(live, { ...compile, classes: [...compile.classes, '../Elsewhere.class'] });
+    },
+  ],
+  [
     'a source without a listed class',
     ({ live }) => {
       put(path.join(live, STATUS, 'compile/default-compile/createdFiles.lst'), '');
@@ -392,6 +399,26 @@ describe('placeBuiltOutputs', () => {
     });
 
     expect(placeBuiltOutputs({ ...made, reactor: [mavenModule(module), later] })).toEqual(PLACED);
+  });
+
+  it('judges files that belong to no module by the oldest compile', () => {
+    const made = project();
+    const nested = path.join(made.checkout, 'later');
+    for (const side of [made.checkout, made.live]) {
+      put(path.join(side, 'later', MAIN, 'Later.java'), 'class Later {}');
+    }
+    record(path.join(made.live, 'later'), {
+      set: 'compile/default-compile',
+      output: 'target/classes',
+      inputs: [path.join(made.live, 'later', MAIN, 'Later.java')],
+      classes: ['shop/Later.class'],
+    });
+    const later = mavenModule({
+      basedir: nested,
+      sourceRoots: [path.join(nested, 'src/main/java')],
+    });
+
+    expect(placeBuiltOutputs({ ...made, reactor: [later] })).toEqual(PLACED);
   });
 
   it('takes out a copy that could not be finished', () => {
