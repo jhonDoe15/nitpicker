@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { linesOf } from '../../test-support/check-runner.mts';
-import { NAN_GUARD_CHECK } from './nan-guard.mts';
+import { valueCheckMessage } from '../value-checks.mts';
+import { NAN_GUARD_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 
-const lines = linesOf(NAN_GUARD_CHECK);
+const lines = linesOf(NAN_GUARD_RULE);
+
+function message(kotlin: boolean) {
+  const row = { rule: NAN_GUARD_RULE, file: 'A.java', line: 1, data: { name: 'rate' } };
+  return valueCheckMessage({ ...row, kotlin });
+}
 
 describe('NanOnlyGuard in Java', () => {
   it('reports isNaN as the only check on a parsed double', () => {
@@ -79,13 +85,12 @@ describe('NanOnlyGuard odd forms and message', () => {
   });
 
   it('suggests the finiteness check of the language', () => {
-    const found = { line: 1, name: 'rate', method: 'read' };
-    expect(NAN_GUARD_CHECK.message(found, false)).toBe(
+    expect(message(false)).toBe(
       '`rate.isNaN()` is the only check on a parsed number, but `Infinity` and `-Infinity` ' +
         'pass it (`"Infinity"` and `"1e999"` parse to them), so the value goes on as a limit ' +
         'or amount; check `Double.isFinite(rate)` instead.',
     );
-    expect(NAN_GUARD_CHECK.message(found, true)).toBe(
+    expect(message(true)).toBe(
       '`rate.isNaN()` is the only check on a parsed number, but `Infinity` and `-Infinity` ' +
         'pass it (`"Infinity"` and `"1e999"` parse to them), so the value goes on as a limit ' +
         'or amount; check `rate.isFinite()` instead.',

@@ -16,8 +16,22 @@ import { readMutatingMethodFindings } from '../../adapters/review-rules/mutating
 import { delegateSkipsDefaultIn } from '../../adapters/review-rules/delegate-defaults/delegate-skips-default.mts';
 import { hiddenInheritedFieldsIn } from '../../adapters/review-rules/hidden-fields/hidden-inherited-field.mts';
 import { mainSourceTypes } from '../../adapters/review-rules/type-declarations/declarations.mts';
+import {
+  ENGINE_REVIEW_RULES,
+  type ReviewRow,
+  reviewRows,
+} from '../../adapters/review-rules/engine-rows/review-rows.mts';
+import {
+  engineEnvironment,
+  withEngineEnvironment,
+} from '../../../../shared/engine/engine-environment.config.mts';
+import { withEngineSetting } from '../../../../shared/engine/setting/engine-setting.mts';
 
-type SourceRules = (projectRoot: string, options: WideSources) => readonly JavaFinding[];
+type SourceRules = (
+  projectRoot: string,
+  options: WideSources,
+  rows: readonly ReviewRow[],
+) => readonly JavaFinding[];
 export type WideSources = Pick<WideRun, 'projects' | 'kotlin' | 'policy'>;
 
 const SOURCE_RULES: readonly SourceRules[] = [
@@ -37,9 +51,13 @@ const SOURCE_RULES: readonly SourceRules[] = [
 ];
 
 export function reviewRuleFindings(projectRoot: string, options: WideSources): JavaFinding[] {
+  const environment = withEngineSetting(engineEnvironment(), options.policy.engineSetting);
+  const rows = withEngineEnvironment(environment, () =>
+    reviewRows(projectRoot, options, ENGINE_REVIEW_RULES),
+  );
   const parsed = mainSourceTypes(projectRoot, options);
   return [
-    ...SOURCE_RULES.flatMap((read) => read(projectRoot, options)),
+    ...SOURCE_RULES.flatMap((read) => read(projectRoot, options, rows)),
     ...delegateSkipsDefaultIn(parsed),
     ...hiddenInheritedFieldsIn(parsed),
   ];

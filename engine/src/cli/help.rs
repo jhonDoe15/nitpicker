@@ -124,6 +124,9 @@ nitpicker-engine cpd <folder>... --report <file> [--tokens <n>]"),
 nitpicker-engine java-structure --structure <out> --classes <out> --project <folder> <folder>..."),
     public("java-reuse", "near-duplicate units, definitions and imports per listed Java file, as JSON lines", "\
 nitpicker-engine java-reuse --files <list> [--out <file>]"),
+    public("java-review", "the source rules of Java and Kotlin that need no build, as JSON lines", "\
+nitpicker-engine java-review --in <file> [--out <file>]
+  {checks: [<rule>, ...]} on the first line of the input, then one line per file: {path, display, test}"),
     public("java-module", "every rule family of one Java source set in one process", "\
 nitpicker-engine [settings] java-module [--session <inbox>] <request.json>
   {handBack: <file>, families: [{name, command: java|cpd|java-structure|java-reuse|java-design-facts|spring-arch,
@@ -248,6 +251,8 @@ nitpicker-engine files-with-words --request <file> [--out <file>]"),
 nitpicker-engine near-duplicate-search --in <file> --out <file>"),
     internal("near-duplicate-findings", "the near-duplicate findings of some functions", "\
 nitpicker-engine near-duplicate-findings --in <file> --out <file>"),
+    internal("near-duplicate-report", "the findings of the near-duplicate rule", "\
+nitpicker-engine near-duplicate-report --in <file> --out <file>"),
     internal("logic-decide", "answer shared/logic questions with the engine solver, one JSON line each", "\
 nitpicker-engine logic-decide --in <jsonl> --out <jsonl>"),
     internal("bytecode-dump", "class files as ASM's tree API shows them", "\

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { Socket } from 'node:net';
 import path from 'node:path';
@@ -8,6 +8,7 @@ import {
   RUN_HOSTS_VARIABLE,
   runOnRunHost,
 } from '../../../../../shared/processes/run-hosts/run-host-client.mts';
+import { parseJson } from '../../../../../shared/values/readers.mts';
 import { createWeightedSemaphore } from '../../../../diff/execution/capacity.mts';
 import { startRunHosts, withPackageSlot } from './run-hosts.mts';
 
@@ -98,6 +99,64 @@ describe("the run's shared hosts", () => {
     const free = await slots.tryAcquireKept(1);
     expect(free).toBeDefined();
     free?.();
+  });
+
+  it('closes cleanly when a client ends without sending a request', async () => {
+    await withHosts(async (address) => {
+      const failedClose = await new Promise<boolean>((resolve, reject) => {
+        const socket = new Socket();
+        socket.on('error', reject);
+        socket.on('close', resolve);
+        socket.on('connect', () => {
+          socket.end();
+        });
+        socket.connect(address);
+      });
+      expect(failedClose).toBe(false);
+    });
+  });
+
+  it('escalates from SIGTERM to SIGKILL after half-close when a host ignores SIGTERM', async () => {
+    const stubborn = script(
+      'stubborn.mjs',
+      `import { writeFileSync } from 'node:fs';
+export async function hostedRun(args) {
+  process.on('SIGTERM', () => {});
+  writeFileSync(args[0], String(process.pid));
+  await new Promise(() => setInterval(() => {}, 1000));
+}`,
+    );
+    const ready = path.join(directory, 'stubborn.pid');
+    const stdoutFile = path.join(directory, 'stubborn.out');
+    writeFileSync(stdoutFile, '');
+    await withHosts(async (address) => {
+      const received: string[] = [];
+      const socket = new Socket();
+      const closed = new Promise((resolve) => {
+        socket.on('close', resolve);
+      });
+      socket.setEncoding('utf8');
+      socket.on('data', (chunk: string) => received.push(chunk));
+      socket.on('connect', () => {
+        socket.write(
+          `${JSON.stringify({ script: stubborn, args: [ready], cwd: one, stdoutFile })}\n`,
+        );
+      });
+      socket.connect(address);
+      await vi.waitFor(
+        () => {
+          expect(existsSync(ready)).toBe(true);
+        },
+        { timeout: 10_000 },
+      );
+      socket.end();
+      await closed;
+      expect(parseJson(received.join(''))).toEqual({
+        stderr: '',
+        signal: 'SIGKILL',
+        status: undefined,
+      });
+    });
   });
 
   it('answer a request that names no script or output file without starting a host', async () => {

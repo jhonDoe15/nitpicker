@@ -3,6 +3,8 @@ import {
   ROUND_TRIP_EXCEPTION_RULE,
   COPIED_CONSTANT_RULE,
   COPIED_CONSTANT_EXCEPTION_RULE,
+  COPY_PASTED_TEST_EXCEPTION_RULE,
+  COPY_PASTED_TEST_RULE,
   UNRUN_TEST_EXCEPTION_RULE,
 } from '../catalog/rules/review-rule-names.mts';
 import { adviceOf } from '../../../shared/reference/build/messages.mts';
@@ -20,11 +22,7 @@ import { javaFormatMessage } from '../adapters/reporting/format-findings.mts';
 import { INLINE_SUPPRESSION_MESSAGES } from '../adapters/suppressions/java-suppressions.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from './catalog-rules.mts';
 import { COPIED_CONSTANT_PIN } from '../adapters/review-rules/copied-constants/copied-constants.mts';
-import {
-  COPY_PASTED_TEST_EXCEPTION_RULE,
-  COPY_PASTED_TEST_RULE,
-  copyPastedTestMessage,
-} from '../adapters/review-rules/copy-pasted-tests/copy-pasted-tests.mts';
+import { copyPastedTestMessage } from '../adapters/review-rules/copy-pasted-tests/copy-pasted-tests.mts';
 import { copiedConstantMessage } from '../../../shared/rules/copied-constants/copied-constants.mts';
 import { maxValueEntry } from './review-entries/max-value.mts';
 import { stringCallEntries } from './review-entries/mined/string-calls.mts';

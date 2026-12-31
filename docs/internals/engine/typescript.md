@@ -92,11 +92,6 @@ that are on, and drops what a function that serves several rules still reports f
 turns on (`typed::PROBES`) and rows that start with `!` or `_` are not touched. A file without the setting gets every
 rule of the call. Settings are shared strings (`Setting`), because thousands of files have the same lines.
 
-`--files`, `--settings`, `--rules` and `--out` after `--beside` belong to a second lint of the same call
-(`rules/beside.rs`), which takes no compiler and no custom rules and whose rules need no types. Its report is the one a
-call of its own would give, but a file of both lints is read and parsed once. A file that the first lint does not get
-through, or does not list, is linted at the end. A process answers one such question at most.
-
 ## What a rule is told about a file (`engine/src/typescript/lint_facts/`)
 
 Some rules need more than the text of a file: its place in the layout, the manifests and libraries around it, or the
@@ -394,7 +389,8 @@ Nuxt, Wasp and similar) have their own rules for names and are not read.
 `nitpicker-engine request-without-route --out <file> --project <folder> --files <list>` reads the requests of the
 listed files and the routes of the repository's Next.js apps. It reads the folders from the disk, from the nearest
 folder above `--project` that holds `.git`, because the list leaves out folders such as `build`, in which routes can
-live.
+live. It reads them only when a `package.json` at or above a listed file, inside that folder, lists `next`: without
+one, no listed file belongs to an app, so it reports nothing and reads no listed file either.
 
 An app is a package that depends on `next` and has a `next.config.*`, a script that runs Next.js, or an `app` or
 `pages` folder. Only requests in the files of an app are judged, and calls there to a function that hands its argument
