@@ -1,0 +1,15 @@
+--- a/functions/api.js
++++ b/functions/api.js
+@@ -62,6 +62,12 @@
+             socket.to(sendUserSocket).emit("msg-recieve", data.msg);
+         }
+     });
++});
++
++router.get('/me/:id', async (req, res) => {
++    const me = await User.findById(req.params.id);
++    delete me.password;
++    res.json(me);
+ });
+ 
+ router.post("/add-contacts", async (req, res) => {

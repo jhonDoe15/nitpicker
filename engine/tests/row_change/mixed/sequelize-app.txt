@@ -1,0 +1,68 @@
+=== a Sequelize service with right and wrong changes to its instances
+--- src/database.ts
+import { Sequelize } from 'sequelize';
+export const sequelize = new Sequelize(process.env.DATABASE_URL, { logging: false });
+--- src/models.ts
+import { CreationOptional, DataTypes, InferAttributes, InferCreationAttributes, Model } from 'sequelize';
+import { sequelize } from './database';
+export class Employee extends Model<InferAttributes<Employee>, InferCreationAttributes<Employee>> {
+  declare id: CreationOptional<number>;
+  declare name: string;
+  declare salary: number;
+  declare managerId: number | null;
+  forColleagues() {
+    const employee = this.toJSON();
+    delete employee.salary;
+    return employee;
+  }
+}
+Employee.init(
+  {
+    id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+    name: DataTypes.STRING,
+    salary: DataTypes.INTEGER,
+    managerId: DataTypes.INTEGER,
+  },
+  { sequelize, modelName: 'employee' },
+);
+Employee.belongsTo(Employee, { as: 'manager', foreignKey: 'managerId' });
+--- src/employees.ts
+import { Op } from 'sequelize';
+import { Employee } from './models';
+export async function show(req, res) {
+  const employee = await Employee.findByPk(req.params.id, { include: 'manager' });
+  if (!employee) return res.status(404).end();
+  if (req.user.role !== 'hr') {
+    «delete employee.salary»;
+    «delete employee.manager.salary»;
+  }
+  return res.json(employee);
+}
+export async function colleagues(req, res) {
+  const employees = await Employee.findAll({ where: { id: { [Op.ne]: req.user.id } } });
+  res.json(employees.map((employee) => employee.forColleagues()));
+}
+export async function exported(_req, res) {
+  const employees = await Employee.findAll({ raw: true });
+  for (const employee of employees) {
+    delete employee.managerId;
+    employee.exported = true;
+  }
+  res.json(employees);
+}
+export async function raise(req, res) {
+  const employee = await Employee.findByPk(req.params.id);
+  employee.salary = Math.round(employee.salary * 1.05);
+  «employee.raisedBy = req.user.id»;
+  await employee.save();
+  res.json(employee);
+}
+export async function ranked(_req, res) {
+  const employees = await Employee.findAll({ attributes: { exclude: ['salary'] } });
+  employees.forEach((employee) => {
+    delete employee.salary;
+    employee.rank = rank(employee);
+  });
+  employees.sort((left, right) => left.rank - right.rank);
+  res.json(employees.map((employee) => ({ id: employee.id, rank: employee.rank })));
+}

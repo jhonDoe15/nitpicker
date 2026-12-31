@@ -113,7 +113,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `server-action-without-auth`, `request-without-route`, `stale-prop-copy`, `lossy-json-type`, `failed-read-as-empty`, `rescanned-stream-text`,
   `work-outlives-timeout`, `unchanged-search-in-loop`, `overwritten-optional-spread`,
   `overwritten-merge`, `no-imported-state-change`, `skipped-request-validation`, `unrounded-cents`,
-  `ignored-falsy-value`, `payment-amount-from-request`, `skipped-month`, `lost-update`, the unused-API rules and `component-story-missing`, which come from the `coupling` and
+  `ignored-falsy-value`, `payment-amount-from-request`, `skipped-month`, `lost-update`, `row-change-without-effect`, the unused-API rules and `component-story-missing`, which come from the `coupling` and
   `structure` checks, not from ESLint; the JavaScript preset runs them too, except
   `restated-schema`, `lossy-json-type` and `skipped-request-validation`, which need written types. The structure, CRAP
   and coverage rules take an optional `function` (required for `changed-branch-coverage`) that limits the entry to one
@@ -162,7 +162,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `undefined-client-env`, `server-action-without-auth`, `request-without-route`, `stale-prop-copy`, `lossy-json-type`,
   `failed-read-as-empty`, `rescanned-stream-text`, `work-outlives-timeout`, `unchanged-search-in-loop`,
   `overwritten-optional-spread`, `overwritten-merge`, `no-imported-state-change`, `skipped-request-validation`,
-  `unrounded-cents`, `ignored-falsy-value`, `payment-amount-from-request`, `skipped-month` and `lost-update` come from the `coupling` and `structure` checks, not from ESLint, and
+  `unrounded-cents`, `ignored-falsy-value`, `payment-amount-from-request`, `skipped-month`, `lost-update` and `row-change-without-effect` come from the `coupling` and `structure` checks, not from ESLint, and
   take exceptions the same way; the JavaScript preset runs them too, except `restated-schema`, `lossy-json-type` and
   `skipped-request-validation`.
 - `layout.sharedRoots` and `layout.featureRoots` (folder globs, default `<sourceRoot>/main/shared` and

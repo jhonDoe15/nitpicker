@@ -1,0 +1,134 @@
+=== every way to write the delete
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id: string) {
+  const user = await User.findById(id);
+  «delete user['password']»;
+  «delete user!.name»;
+  «delete user?.email»;
+  «delete (user as any).password»;
+  «delete (user as { password?: string }).password»;
+  «Reflect.deleteProperty(user, 'password')»;
+  return user;
+}
+=== the names stand in a list that the code spells out
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+const HIDDEN = ['password', 'email'];
+export async function looped(id) {
+  const user = await User.findById(id);
+  for (const field of ['password', 'email']) {
+    «delete user[field]»;
+  }
+  return user;
+}
+export async function each(id) {
+  const user = await User.findById(id);
+  HIDDEN.forEach((field) => «delete user[field]»);
+  return user;
+}
+=== the row has a second name
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function renamed(id) {
+  const user = await User.findById(id);
+  const answer = user;
+  «delete answer.password»;
+  return answer;
+}
+export async function held(id) {
+  const data = { user: await User.findById(id) };
+  «delete data.user.password»;
+  return data;
+}
+export async function assigned(id) {
+  let user;
+  try {
+    user = await User.findById(id);
+  } catch {
+    return null;
+  }
+  «delete user.password»;
+  return user;
+}
+export async function cast(id) {
+  const user = (await User.findById(id)) as any;
+  «delete user.password»;
+  return user;
+}
+=== the copy is not the object that loses the field
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findById(req.params.id);
+  const answer = user.toObject();
+  «delete user.password»;
+  res.json(answer);
+}
+export async function late(id) {
+  const user = await User.findById(id);
+  «delete user.password»;
+  return user.toObject();
+}
+=== the delete does nothing even when the row is not sent whole
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function login(req, res) {
+  const user = await User.findOne({ email: req.body.email });
+  «delete user.password»;
+  res.json({ id: user._id, name: user.name });
+}
+=== the fields that Mongoose adds itself stay too
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.findById(id);
+  «delete user._id»;
+  «delete user.__v»;
+  «delete user.createdAt»;
+  return user;
+}
+=== the columns that Sequelize adds itself stay too
+--- src/connection.ts < connection
+--- src/models/user.ts < sequelize
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.findByPk(id);
+  «delete user.id»;
+  «delete user.updatedAt»;
+  return user;
+}
+=== a function of the project is handed a row by every caller
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+function hidePassword(user) {
+  «delete user.password»;
+  return user;
+}
+export async function show(req, res) {
+  const user = await User.findById(req.params.id);
+  res.json(hidePassword(user));
+}
+export async function create(req, res) {
+  res.json(hidePassword(await User.create(req.body)));
+}
+=== a transform for toObject does not change what is sent
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const options = { toObject: { transform: (_doc, ret) => void delete ret.password } };
+export const User = model('User', new Schema({ email: String, password: String }, options));
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const user = await User.findById(req.params.id);
+  «delete user.password»;
+  res.json(user);
+}

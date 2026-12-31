@@ -57,6 +57,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A handler never charges an amount the request sends for something that is bought: read the price from storage or
   from a constant table by the item's id, or compare the two before the payment is created
   (`structure/payment-amount-from-request`, report-only).
+- A Mongoose document or Sequelize instance keeps its data inside: change `user.toObject()` or `user.toJSON()`, not the
+  row, to leave a field out or to add one to an answer (`structure/row-change-without-effect`, report-only).
 - Run programs with `execFile(command, [args])`, never a command string.
 - In an `async` function or a request handler, use the promise APIs (`readFile` from
   `node:fs/promises`, `access` or `stat` instead of `existsSync`, `promisify(execFile)`,

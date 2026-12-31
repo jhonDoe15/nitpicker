@@ -1,0 +1,262 @@
+=== a plain copy of a document loses the field
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function copied(id) {
+  const user = (await User.findById(id)).toObject();
+  delete user.password;
+  return user;
+}
+export async function json(id) {
+  const user = await User.findById(id);
+  const answer = user.toJSON();
+  delete answer.password;
+  answer.token = sign(id);
+  return answer;
+}
+export async function reassigned(req, res) {
+  let user = await User.findOne({ email: req.body.email });
+  user = user.toObject();
+  delete user.password;
+  user.token = req.token;
+  res.json(user);
+}
+export async function parsed(id) {
+  const user = JSON.parse(JSON.stringify(await User.findById(id)));
+  delete user.password;
+  return user;
+}
+export async function list() {
+  const users = await User.find();
+  return users.map((row) => {
+    const user = row.toObject({ virtuals: true });
+    delete user.password;
+    return user;
+  });
+}
+=== lean gives plain objects
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function chained(id) {
+  const user = await User.findById(id).populate('team').lean().exec();
+  delete user.password;
+  delete user.team.secret;
+  return user;
+}
+export async function early() {
+  const users = await User.find().lean<UserFields[]>().sort('name');
+  users.forEach((user) => delete user.password);
+  return users;
+}
+export async function option(id) {
+  const user = await User.findById(id, null, { lean: true });
+  delete user.password;
+  return user;
+}
+export async function stepped(id, withTeam) {
+  const query = User.findById(id);
+  if (withTeam) query.populate('team');
+  query.lean();
+  const user = await query;
+  delete user.password;
+  return user;
+}
+export async function streamed(send) {
+  for await (const user of User.find().lean().cursor()) {
+    delete user.password;
+    send(user);
+  }
+}
+export async function inserted(rows) {
+  const users = await User.insertMany(rows, { lean: true });
+  users.forEach((user) => delete user.password);
+  return users;
+}
+=== the object inside the document is a plain one
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function inner(id) {
+  const user = await User.findById(id);
+  delete user._doc.password;
+  user._doc.token = sign(id);
+  return user;
+}
+export async function spread(id) {
+  const user = await User.findById(id);
+  const answer = { ...user._doc };
+  delete answer.password;
+  return answer;
+}
+export async function joined(id) {
+  const user = await User.findById(id);
+  const answer = Object.assign({}, user.toObject(), { token: sign(id) });
+  delete answer.password;
+  return answer;
+}
+=== an aggregation and the driver itself give plain objects
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import mongoose from 'mongoose';
+import { User } from './models/user';
+export async function grouped() {
+  const users = await User.aggregate([{ $match: { name: 'Ada' } }]);
+  users.forEach((user) => delete user.password);
+  return users;
+}
+export async function native(name) {
+  const user = await User.collection.findOne({ name });
+  delete user.password;
+  const other = await mongoose.connection.db.collection('users').findOne({ name });
+  delete other.password;
+  return [user, other];
+}
+=== raw rows and plain copies of Sequelize lose the field
+--- src/connection.ts < connection
+--- src/models/user.ts < sequelize
+--- src/users.ts
+import { sequelize } from './connection';
+import { User } from './models/user';
+export async function raw(id) {
+  const user = await User.findByPk(id, { raw: true });
+  delete user.password;
+  return user;
+}
+export async function rawList() {
+  const users = await User.findAll({ raw: true, nest: true });
+  for (const user of users) delete user.password;
+  return users;
+}
+export async function json(id) {
+  const user = (await User.findByPk(id)).toJSON();
+  delete user.password;
+  user.token = sign(id);
+  return user;
+}
+export async function plain(id) {
+  const user = await User.findByPk(id);
+  const answer = user.get({ plain: true });
+  delete answer.password;
+  return answer;
+}
+export async function values(id) {
+  const user = await User.findByPk(id);
+  delete user.dataValues.password;
+  user.dataValues.token = sign(id);
+  user.setDataValue('online', true);
+  return user;
+}
+export async function sql() {
+  const [users] = await sequelize.query('SELECT * FROM users');
+  users.forEach((user) => delete user.password);
+  return users;
+}
+=== every query of the connection is raw
+--- src/connection.ts
+import { Sequelize } from 'sequelize';
+export const sequelize = new Sequelize(process.env.DATABASE_URL, { query: { raw: true } });
+--- src/models/user.ts < sequelize
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.findByPk(id);
+  delete user.password;
+  return user;
+}
+=== the schema makes its own queries lean
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const userSchema = new Schema({ email: String, password: String });
+userSchema.pre(/^find/, function (next) {
+  this.lean();
+  next();
+});
+export const User = model('User', userSchema);
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.findById(id);
+  delete user.password;
+  return user;
+}
+=== a method of the schema works on a copy
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const userSchema = new Schema(
+  { email: String, password: String },
+  { toObject: { transform: (_doc, ret) => void delete ret.password } },
+);
+userSchema.methods.toJSON = function () {
+  const user = this.toObject();
+  delete user.password;
+  user.initials = user.email[0];
+  return user;
+};
+userSchema.set('toJSON', {
+  transform(document, returned) {
+    returned.id = returned._id.toString();
+    delete returned._id;
+    delete returned.__v;
+    delete returned.password;
+  },
+});
+export const User = model('User', userSchema);
+=== other queries that give plain rows
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function options(id) {
+  const user = await User.findById(id).setOptions({ lean: true });
+  delete user.password;
+  return user;
+}
+export async function chained(id) {
+  const user = await User.findById(id).then((row) => row.toObject());
+  delete user.password;
+  return user;
+}
+export async function transformed(id) {
+  const user = await User.findById(id).transform((row) => row.toObject());
+  delete user.password;
+  return user;
+}
+=== a query helper of the schema makes the query lean
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const userSchema = new Schema({ email: String, password: String });
+userSchema.query.plain = function () {
+  return this.lean();
+};
+export const User = model('User', userSchema);
+--- src/users.ts
+import { User } from './models/user';
+export async function show(id) {
+  const user = await User.findById(id).plain();
+  delete user.password;
+  return user;
+}
+=== a find hook may be handed plain objects
+--- src/connection.ts < connection
+--- src/models/account.ts < sequelize
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+import { User as Account } from './account';
+const userSchema = new Schema({ email: String, password: String });
+userSchema.post('findOne', function (user) {
+  delete user.password;
+});
+export const User = model('User', userSchema);
+Account.addHook('afterFind', (account) => {
+  delete account.password;
+});
+=== get without options gives the values of a Sequelize instance
+--- src/connection.ts < connection
+--- src/models/user.ts < sequelize
+--- src/users.ts
+import { User } from './models/user';
+export async function values(id) {
+  const user = (await User.findByPk(id)).get();
+  delete user.password;
+  return user;
+}

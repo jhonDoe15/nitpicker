@@ -1,0 +1,161 @@
+=== promise all destructured
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function both(a, b) {
+  const [one, two] = await Promise.all([User.findById(a), User.findById(b)]);
+  «delete one.password»;
+  return one;
+}
+=== awaited then loop
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function all(res) {
+  const users = await User.find();
+  for (const user of users) «delete user.password»;
+  res.json(users);
+}
+=== update returning
+--- src/connection.ts < connection
+--- src/models/user.ts < sequelize
+--- src/users.ts
+import { User } from './models/user';
+export async function r(res) {
+  const [, users] = await User.update({}, { where: {}, returning: true });
+  «delete users[0].password»;
+  res.json(users);
+}
+=== optional call delete and bracket
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function r(res) {
+  const user = await User.findById(1);
+  «delete user?.password»;
+  «delete user?.['name']»;
+  res.json(user);
+}
+=== exists query methods
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function r(res) {
+  const user = await User.findOne().populate('team').exec();
+  «delete user.password»;
+  const other = await User.findById(1).select('+password').orFail();
+  «delete other.password»;
+  res.json([user, other]);
+}
+=== held 1: a returning update gives instances
+--- src/connection.ts < connection
+--- src/models/user.ts < sequelize
+--- src/users.ts
+import { User } from './models/user';
+export async function rename(req, res) {
+  const [, users] = await User.update({ name: req.body.name }, { where: { id: req.params.id }, returning: true });
+  «delete users[0].password»;
+  res.json(users[0]);
+}
+=== held 2: the copy is made first and the row is changed in one branch only
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function show(req, res) {
+  const document = await User.findById(req.params.id);
+  const user = document.toObject();
+  if (req.query.public) {
+    delete user.password;
+    «delete document.name»;
+  }
+  user.online = true;
+  res.json(user);
+}
+=== held 3: Promise.all with one lean and one full query
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { Team, User } from './models/user';
+export async function both(id, team) {
+  const [user, group] = await Promise.all([User.findById(id), Team.findById(team).lean()]);
+  «delete user.password»;
+  delete group.secret;
+  return { user, group };
+}
+=== held 4: an own function that makes the row plain
+--- src/models/user.ts < mongoose
+--- src/plain.ts
+export const plain = (row) => (row && row.toObject ? row.toObject() : row);
+--- src/users.ts
+import { User } from './models/user';
+import { plain } from './plain';
+export async function show(id) {
+  const user = plain(await User.findById(id));
+  delete user.password;
+  user.token = sign(id);
+  return JSON.stringify(user);
+}
+=== held 5: a value for the view beside one that is lost
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { User } from './models/user';
+export async function page(req, res) {
+  const user = await User.findById(req.params.id);
+  user.displayName = user.name ?? user.email;
+  res.set('X-Name', user.displayName);
+  «user.visits = req.session.visits»;
+  res.json(user);
+}
+=== held 6: the schema is in one file and the model in another
+--- src/schemas/note.ts
+import { Schema } from 'mongoose';
+export const noteSchema = new Schema({ text: String, secret: String, tag: String });
+--- src/models/note.ts
+import mongoose from 'mongoose';
+import { noteSchema } from '../schemas/note';
+export const Note = mongoose.model('Note', noteSchema);
+--- src/notes.ts
+import * as models from './models/note';
+export async function show(req, res) {
+  const note = await models.Note.findOne({ tag: req.query.tag }).select('text secret');
+  «delete note.secret»;
+  delete note.tag;
+  res.json(note);
+}
+=== held 7: a scope that is switched off brings the column back
+--- src/connection.ts < connection
+--- src/models/account.ts
+import { DataTypes } from 'sequelize';
+import { sequelize } from '../connection';
+export const Account = sequelize.define(
+  'Account',
+  { name: DataTypes.STRING, password: DataTypes.STRING },
+  { defaultScope: { attributes: { exclude: ['password'] } } },
+);
+--- src/accounts.ts
+import { Account } from './models/account';
+export async function login(name) {
+  const account = await Account.unscoped().findOne({ where: { name } });
+  «delete account.password»;
+  return account;
+}
+export async function show(id) {
+  const account = await Account.findByPk(id);
+  delete account.password;
+  return account;
+}
+=== held 8: a cache holds plain objects and the database gives rows, each on its own way
+--- src/models/user.ts < mongoose
+--- src/users.ts
+import { redis } from './redis';
+import { User } from './models/user';
+export async function show(id) {
+  const hit = await redis.get(id);
+  if (hit) {
+    const user = JSON.parse(hit);
+    delete user.password;
+    return user;
+  }
+  const user = await User.findById(id);
+  «delete user.password»;
+  return user;
+}

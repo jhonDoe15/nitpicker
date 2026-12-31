@@ -1,0 +1,107 @@
+=== an Express shop with right and wrong changes to its documents
+--- src/models/customer.js
+const mongoose = require('mongoose');
+const addressSchema = new mongoose.Schema({ street: String, city: String, doorCode: String });
+const customerSchema = new mongoose.Schema(
+  {
+    email: { type: String, required: true, unique: true },
+    passwordHash: { type: String, required: true },
+    resetToken: { type: String, select: false },
+    addresses: [addressSchema],
+    preferences: mongoose.Schema.Types.Mixed,
+  },
+  { timestamps: true },
+);
+customerSchema.virtual('isNew30').get(function () {
+  return Date.now() - this.createdAt < 30 * 24 * 3600 * 1000;
+});
+customerSchema.methods.forClient = function () {
+  const customer = this.toObject();
+  delete customer.passwordHash;
+  delete customer.__v;
+  return customer;
+};
+customerSchema.methods.forSupport = function () {
+  «delete this.passwordHash»;
+  return this;
+};
+module.exports = mongoose.model('Customer', customerSchema);
+--- src/models/order.js
+const mongoose = require('mongoose');
+const orderSchema = new mongoose.Schema({
+  customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer' },
+  lines: [{ sku: String, amount: Number, purchasePrice: Number }],
+  total: Number,
+});
+module.exports = mongoose.model('Order', orderSchema);
+--- src/routes/customers.js
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const Customer = require('../models/customer');
+const router = express.Router();
+router.post('/login', async (req, res) => {
+  const customer = await Customer.findOne({ email: req.body.email });
+  if (!customer) return res.status(401).end();
+  const token = jwt.sign({ id: customer.id }, process.env.SECRET);
+  «customer.token = token»;
+  «delete customer.passwordHash»;
+  return res.json(customer);
+});
+router.post('/login/v2', async (req, res) => {
+  const customer = await Customer.findOne({ email: req.body.email });
+  if (!customer) return res.status(401).end();
+  const token = jwt.sign({ id: customer.id }, process.env.SECRET);
+  return res.json({ customer: customer.forClient(), token });
+});
+router.get('/', async (_req, res) => {
+  const customers = await Customer.find().lean();
+  customers.forEach((customer) => {
+    delete customer.passwordHash;
+    customer.orders = `/orders?customer=${customer._id}`;
+  });
+  res.json(customers);
+});
+router.patch('/:id', async (req, res) => {
+  const { email, preferences } = req.body;
+  const changes = { email, preferences };
+  if (!email) delete changes.email;
+  const customer = await Customer.findByIdAndUpdate(req.params.id, changes, { new: true });
+  const answer = customer.toObject();
+  delete answer.passwordHash;
+  answer.saved = true;
+  res.json(answer);
+});
+router.delete('/:id/preferences/:name', async (req, res) => {
+  const customer = await Customer.findById(req.params.id);
+  delete customer.preferences[req.params.name];
+  customer.markModified('preferences');
+  await customer.save();
+  res.status(204).end();
+});
+module.exports = router;
+--- src/routes/orders.js
+const Order = require('../models/order');
+exports.show = async (req, res) => {
+  const order = await Order.findById(req.params.id).populate('customer');
+  order.lines.forEach((line) => {
+    «delete line.purchasePrice»;
+  });
+  «delete order.customer.passwordHash»;
+  res.json(order);
+};
+exports.list = async (req, res) => {
+  const orders = await Order.find({ customer: req.query.customer }).select('total customer');
+  for (const order of orders) {
+    delete order.lines;
+    «order.link = `/orders/${order._id}`»;
+  }
+  res.json(orders);
+};
+exports.totals = async (_req, res) => {
+  const totals = await Order.aggregate([{ $group: { _id: '$customer', total: { $sum: '$total' } } }]);
+  totals.forEach((row) => {
+    row.customer = row._id;
+    delete row._id;
+  });
+  res.json(totals);
+};
