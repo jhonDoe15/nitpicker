@@ -13,7 +13,8 @@ use crate::near::judge::meaning::is_unlike;
 use crate::near::keys::{ABSTRACT, EXACT, key_of};
 use crate::near::search;
 use crate::near::tree::{Node, Tree, compare_text, pre_order};
-use describe::Finding;
+pub(crate) use align::Hole;
+pub(crate) use describe::Finding;
 use logic::logic_key;
 use proof::{inlined_proof, proof_of};
 use rayon::prelude::*;
@@ -23,15 +24,15 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::Write;
 
 #[derive(Deserialize)]
-struct RawUnit {
-    id: String,
-    file: String,
-    name: String,
+pub(crate) struct RawUnit {
+    pub(crate) id: String,
+    pub(crate) file: String,
+    pub(crate) name: String,
     #[serde(rename = "final", default)]
-    is_final: bool,
+    pub(crate) is_final: bool,
 }
 
-struct Prepared {
+pub(crate) struct Prepared {
     id: String,
     file: String,
     tree: Tree,
@@ -47,7 +48,7 @@ fn sha(key: &str) -> String {
         .collect()
 }
 
-fn prepared(unit: &RawUnit, tree: Tree) -> Prepared {
+pub(crate) fn prepared(unit: &RawUnit, tree: Tree) -> Prepared {
     let canonical = canonical_tree(tree);
     let plain = if canonical.rewritten {
         &canonical.original
@@ -63,8 +64,15 @@ fn prepared(unit: &RawUnit, tree: Tree) -> Prepared {
     }
 }
 
-fn input_problem(problem: impl std::fmt::Display) -> ! {
+pub(crate) fn input_problem(problem: impl std::fmt::Display) -> ! {
     crate::cli::fail(&format!("near-duplicate input: {problem}"))
+}
+
+pub(crate) fn parsed(lines: &[&str]) -> Vec<Tree> {
+    lines
+        .par_iter()
+        .map(|line| search::parse_tree(line).unwrap_or_else(|problem| input_problem(problem)))
+        .collect()
 }
 
 /// The pairs of one list of functions: what the token search found and what the logic groups add.
@@ -126,14 +134,10 @@ fn pair_ids(pair: &[&Prepared; 2]) -> String {
     format!("{}\n{}", pair[0].id, pair[1].id)
 }
 
-fn found_in(units: &[RawUnit], trees: &[&str]) -> Vec<String> {
-    let parsed: Vec<Tree> = trees
-        .par_iter()
-        .map(|line| search::parse_tree(line).unwrap_or_else(|problem| input_problem(problem)))
-        .collect();
+pub(crate) fn found_in(units: &[RawUnit], parsed: &[Tree]) -> Vec<Finding> {
     let labelled: Vec<Labelled> = units
         .iter()
-        .zip(&parsed)
+        .zip(parsed)
         .map(|(unit, tree)| Labelled {
             file: &unit.file,
             name: &unit.name,
@@ -219,7 +223,22 @@ fn found_in(units: &[RawUnit], trees: &[&str]) -> Vec<String> {
         );
     }
     found.sort_by(|left, right| compare_text(&left.identity, &right.identity));
-    found.into_iter().map(|finding| finding.line).collect()
+    found
+}
+
+/// The finding of two functions that one function can replace as they stand: proved by alignment alone, whole.
+pub(crate) fn whole_match(left: &Prepared, right: &Prepared) -> Option<Finding> {
+    let pair = oriented([left, right]);
+    let (state, template) = align::align_trees(&pair[0].tree, &pair[1].tree);
+    let verdict = verdict::whole(&pair[0].tree, &pair[1].tree, &state)?;
+    Some(describe::describe(&describe::Described {
+        verdict,
+        pair,
+        state: &state,
+        template: &template,
+        run: None,
+        proof: None,
+    }))
 }
 
 /// Each input line is a unit's `{"id","file","name","final"}`, then on the next line its tree. Each output line is a
@@ -234,10 +253,10 @@ pub fn near_duplicate_findings(args: &[String]) {
         units.push(serde_json::from_str::<RawUnit>(header).unwrap_or_else(|problem| input_problem(problem)));
         trees.push(lines.next().unwrap_or_else(|| input_problem("a unit without a tree")));
     }
-    let found = found_in(&units, &trees);
+    let found = found_in(&units, &parsed(&trees));
     let mut sink = crate::cli::args::sink(Some(&out));
-    for line in found {
-        writeln!(sink, "{line}").expect("write");
+    for finding in found {
+        writeln!(sink, "{}", finding.line()).expect("write");
     }
     sink.flush().expect("write");
 }

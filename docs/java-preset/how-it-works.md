@@ -40,7 +40,8 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   the plugin, or a project whose reports are missing, is a tool error, never a pass. Projects of
   an `includeBuild` composite build (in `settings.gradle` or in `pluginManagement`, such as a
   `build-logic` convention-plugin build) and `buildSrc` are separate builds: they are neither
-  analyzed nor configured, so Gradle builds their plugins as it would without nitpicker. A top build
+  analyzed nor configured, so Gradle builds their plugins as it would without nitpicker, except that a
+  quick run starts none of their tests (see "Tests of the build logic" below). A top build
   that only includes builds with Java or Kotlin code is a monorepo: each included build is gated as
   a project of its own (see [Monorepos](../usage.md#monorepos)), and a run inside a build where no
   project applies the plugin names the included builds and the `projects` list that gates them. Each project
@@ -140,19 +141,28 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   multi-project fixture, a second run after a one-file edit took 20.8 s with the cache against
   21.7 s without (median of 3): most of that time is in the analyzers, so the gain grows with the
   number of unchanged modules and with compile time, Kotlin in particular.
-- **Quick Gradle runs.** For Java and Kotlin, `--quick` puts `-XX:TieredStopAtLevel=1` first in
-  `JAVA_TOOL_OPTIONS` for Gradle, including daemon pre-start and child JVMs. HotSpot spends less
+- **Quick Gradle runs.** For Java and Kotlin, `--quick` puts `-XX:TieredStopAtLevel=1` and the
+  usual 240 MB of code cache first in `JAVA_TOOL_OPTIONS` for Gradle, including daemon pre-start and child JVMs. HotSpot spends less
   time optimizing code that runs briefly. For long builds, set `-XX:TieredStopAtLevel=4` in
   `JAVA_TOOL_OPTIONS` to restore all tiers. Full runs add no flag. A reused daemon keeps its
   original compiler settings, even for later builds outside nitpicker. Run `./gradlew --stop`
   before switching if you need the new setting to take effect immediately.
+- **Tests of the build logic.** Gradle builds `buildSrc` and the included builds before it configures the
+  first project, and a build whose `buildSrc` jar depends on `check` runs their tests there. In a `--quick`
+  run the `Test` tasks of these nested builds finish without starting a test, so a task that reads their
+  output finds empty folders; a full run runs them. A nested build does not get the run's `-P` properties,
+  so `gradle/state/build-logic-tests.gradle` reads `nitpicker.quick` from the root build. Gradle does not
+  pass init scripts of the command line to a build that a `GradleBuild` task starts, so its tests still run.
 - **Gradle task state.** In a temporary checkout nitpicker's own tasks and the Checkstyle tasks do
   not track state: the checkout is new on every run, so Gradle would fingerprint their inputs,
   keep the file records in the daemon's memory and never read them again. Compilation and the
   JaCoCo report keep their state and stay cacheable.
-- **Short Maven runs.** The runs that read the effective POM and resolve the tools' jars start with
-  `-XX:TieredStopAtLevel=1` (the JVM's fast compiler alone) ahead of your `MAVEN_OPTS`, so an option
-  you set there wins. The build itself keeps the JVM's defaults.
+- **Short Maven runs.** The runs that read the effective POM and resolve the tools' jars, and the build
+  of a `--quick` run, start with `-XX:TieredStopAtLevel=1` (the JVM's fast compiler alone) and the code
+  cache it would otherwise shrink to 48 MB, ahead of your `MAVEN_OPTS`. An option you set there wins:
+  `-XX:TieredStopAtLevel=4` restores all tiers for a long build. Maven reads `.mvn/jvm.config` before
+  `MAVEN_OPTS`, so the same option in that file does not. The build of a full run keeps the JVM's
+  defaults, except when it is repeated without its tests because they ran out of time.
 - **Maven tools side by side.** The per-module tools (PMD, SpotBugs, Error Prone, the format
   check, Checkstyle, structure metrics, jdeps) run side by side in every Maven run, through the
   process supervisor in `languages/java/maven/parallel/`, at most one per CPU. Measured against

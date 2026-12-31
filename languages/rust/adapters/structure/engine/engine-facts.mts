@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import {
-  engineStepOutput,
-  isListable,
-  type ListedFile,
-} from '../../../../../shared/engine/engine-files.mts';
+import { isListable, type ListedFile } from '../../../../../shared/engine/engine-files.mts';
 import { readEngineLinesSync } from '../../../../../shared/engine/engine-rows.mts';
-import { isUnanswered } from '../../../../../shared/engine/notices/notice-scope.mts';
+import {
+  type Asked,
+  listedQuestion,
+} from '../../../../../shared/engine/model/listed-question/listed-question.mts';
 import {
   fieldOf,
   listOf,
@@ -65,29 +64,24 @@ function functionOf(entry: unknown): RustFunction {
  * them, test functions included (`test`). Undefined when the engine did not answer; a notice then
  * says which check did not run.
  */
-export function engineFunctions(
+export function functionsAsked(
   context: RustContext,
   sources: readonly RustSource[],
-): RustFunction[] | undefined {
+): Asked<RustFunction[]> {
   const files = listedFiles(context, sources);
-  const answered = engineStepOutput(
+  return listedQuestion(
     'rust-structure',
     { files, environment: context.environment, step: STEP },
-    (out) => listOf(fieldOf(parseJson(readFileSync(out, 'utf8')), 'functions')),
+    (out) => listOf(fieldOf(parseJson(readFileSync(out, 'utf8')), 'functions')).map(functionOf),
   );
-  if (answered === undefined || isUnanswered(answered)) {
-    return undefined;
-  }
-  return answered.map(functionOf);
 }
 
-function inTestFunction(
+function testFunctionsByFile(
   functions: readonly RustFunction[],
-  file: string,
-  { start, end }: FactUnit,
-): boolean {
-  return functions.some(
-    (found) => found.test && found.file === file && found.start <= start && end <= found.end,
+): ReadonlyMap<string, readonly RustFunction[]> {
+  return Map.groupBy(
+    functions.filter((found) => found.test),
+    (found) => found.file,
   );
 }
 
@@ -98,31 +92,49 @@ type ReuseLine = {
 
 const parseLine: (text: string) => ReuseLine = JSON.parse;
 
+function productionUnits(
+  lines: readonly ReuseLine[],
+  sources: readonly RustSource[],
+  functions: readonly RustFunction[],
+): FactUnit[] {
+  const bySource = new Map(sources.map((source) => [source.path, source]));
+  const tests = testFunctionsByFile(functions);
+  return lines.flatMap(({ path: file = '', nearDuplicateUnits = [] }) => {
+    const source = bySource.get(file);
+    const inTests = tests.get(file) ?? [];
+    return source === undefined
+      ? []
+      : nearDuplicateUnits.filter(
+          ({ start, end }) =>
+            !(
+              isTestLine(source, start) ||
+              inTests.some((found) => found.start <= start && end <= found.end)
+            ),
+        );
+  });
+}
+
 /**
  * The near-duplicate units of the production functions, from the engine's `rust-reuse` command:
  * units inside test code, by the engine's test flag of the functions, are left out.
  */
-export function engineUnits(
+export function unitsAsked(
   context: RustContext,
   sources: readonly RustSource[],
-  functions: readonly RustFunction[],
-): FactUnit[] | undefined {
+): Asked<(functions: readonly RustFunction[]) => FactUnit[]> {
   const files = listedFiles(context, sources);
-  const bySource = new Map(sources.map((source) => [source.path, source]));
-  const answered = engineStepOutput(
+  const asked = listedQuestion(
     'rust-reuse',
     { files, environment: context.environment, step: STEP },
     (out) => [...readEngineLinesSync(out, parseLine)],
   );
-  if (answered === undefined || isUnanswered(answered)) {
-    return undefined;
-  }
-  return answered.flatMap(({ path: file = '', nearDuplicateUnits = [] }) => {
-    const source = bySource.get(file);
-    return source === undefined
-      ? []
-      : nearDuplicateUnits.filter(
-          (unit) => !(isTestLine(source, unit.start) || inTestFunction(functions, file, unit)),
-        );
-  });
+  return {
+    questions: asked.questions,
+    result: (answers) => {
+      const lines = asked.result(answers);
+      return lines === undefined
+        ? undefined
+        : (functions) => productionUnits(lines, sources, functions);
+    },
+  };
 }

@@ -41,9 +41,9 @@ export type ProjectCheckRun = {
 };
 
 /** A check that asks the engine and reads its answers, which come in the order of the questions. */
-export type ProjectCheck = {
+export type ProjectCheck<Row = Finding> = {
   readonly questions: readonly EngineQuestion[];
-  readonly findings: (answers: readonly EngineAnswer[]) => readonly Finding[];
+  readonly findings: (answers: readonly EngineAnswer[]) => readonly Row[];
 };
 
 export type ProjectCheckRules = {
@@ -153,11 +153,11 @@ export function rulesCheck(
 }
 
 /** The findings of each check, from one run of the engine. */
-export function projectCheckFindings(
+export function projectCheckFindings<Row = Finding>(
   environment: EngineEnvironment,
-  checks: readonly ProjectCheck[],
+  checks: readonly ProjectCheck<Row>[],
   hooks: EngineHooks = {},
-): readonly (readonly Finding[])[] {
+): readonly (readonly Row[])[] {
   const questions = checks.flatMap((check) => check.questions);
   const answers = engineAnswers(questions, environment, hooks);
   let from = 0;
