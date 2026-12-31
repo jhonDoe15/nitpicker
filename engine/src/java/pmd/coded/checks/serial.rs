@@ -168,7 +168,8 @@ fn printer_inside<'a>(ctx: &Ctx<'_, 'a, '_>, declaration: u32, written: Option<u
     printer
 }
 
-fn shown_type(ctx: &Ctx, declaration: u32, field: u32, variable: u32) -> String {
+/// The type of a field as PMD prints it with full names.
+pub fn shown_type(ctx: &Ctx, declaration: u32, field: u32, variable: u32) -> String {
     let written = ctx.declared_type(field);
     let mut printer = TypePrinter::new(ctx.machine.resolver.index, true);
     let declared = written.and_then(|kind| {
