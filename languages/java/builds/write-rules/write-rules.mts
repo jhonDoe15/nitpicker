@@ -5,6 +5,7 @@ import {
   nitpickerCheckstyleConfig,
   reportingCheckstyleConfig,
 } from '../checkstyle/checkstyle-config.mts';
+import { layerCheckstyle } from '../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
 import { unformattedCheckstyle } from '../../adapters/tool-config/checkstyle/unformatted-checks.mts';
 import {
   planText,
@@ -110,12 +111,20 @@ function writeSpotbugsLeft(plan: RulesPlan): void {
 function writeCheckstyleConfig(plan: RulesPlan): void {
   const config = nitpickerCheckstyleConfig(readFileSync(planText(plan, 'source'), 'utf8'));
   const formatting = formattingOf(plan['javaStyle']);
+  const nitpickerText = reportingCheckstyleConfig(
+    formatting === 'unformatted' ? unformattedCheckstyle(config, plan['indentation']) : config,
+    formatting,
+  );
+  const project = optionalText(plan['project']);
   writeFileSync(
     planText(plan, 'output'),
-    reportingCheckstyleConfig(
-      formatting === 'unformatted' ? unformattedCheckstyle(config, plan['indentation']) : config,
-      formatting,
-    ),
+    project === undefined
+      ? nitpickerText
+      : layerCheckstyle({
+          nitpickerText,
+          projectText: readFileSync(project, 'utf8'),
+          projectWins: plan['projectWins'] !== false,
+        }),
   );
 }
 

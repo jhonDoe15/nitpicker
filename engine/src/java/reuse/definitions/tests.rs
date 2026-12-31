@@ -1,6 +1,7 @@
 //! The Java definitions, checked against what `readJvmDefinitions` gives for the same source
 //! (`languages/java/adapters/reuse/source/jvm-definitions.test.mts`); the full parity runs in
 //! `languages/java/adapters/reuse/units/engine-definitions.test.mts` against the built engine.
+use crate::java::tokens::tokenize;
 use serde_json::{Value, json};
 
 fn read(source: &str) -> Value {
@@ -8,9 +9,9 @@ fn read(source: &str) -> Value {
 }
 
 fn texts(source: &str) -> Vec<String> {
-    super::lexer::tokenize(source)
+    tokenize(source, false)
         .into_iter()
-        .map(|token| token.text)
+        .map(|token| token.text.to_string())
         .collect()
 }
 
@@ -39,7 +40,7 @@ fn an_open_string_ends_before_the_line_break() {
 
 #[test]
 fn tokens_carry_their_line_across_comments() {
-    let lines: Vec<usize> = super::lexer::tokenize("a\n/* one\ntwo */ b\n\nc")
+    let lines: Vec<u32> = tokenize("a\n/* one\ntwo */ b\n\nc", false)
         .iter()
         .map(|token| token.line)
         .collect();

@@ -1,8 +1,8 @@
 # Query text that is malformed once joined
 
 SQL (and Lua script) text built from literal parts is checked once the parts are joined. A malformed result is an
-enforceable `pmd/MalformedQueryText` finding (`languages/java/adapters/review-rules/query-text/`), in the Java and
-Kotlin presets alike; the text rules live in `shared/rules/query-text/`. The statement fails only on the path
+enforceable `pmd/MalformedQueryText` finding (`engine/src/java/review/call_texts/queries/`), in the Java and
+Kotlin presets alike; the text rules live in `engine/src/query_text.rs`. The statement fails only on the path
 that uses the fragment, which is often an optional filter that tests never take. Merged fixes in open-source
 projects (a configuration server, a distributed transaction manager, a Redis client, a vector store) added the
 missing placeholder, value or space.
@@ -26,5 +26,5 @@ missing placeholder, value or space.
 
 The message shows the joined text around the slip and ends with the exception sentence for
 `{ "rule": "pmd/MalformedQueryText", "paths": ["<file>"], "reason": "..." }`. Tests:
-`adapters/review-rules/query-text/query-text.test.mts` and `shared/rules/query-text/query-text.test.mts`. The
+`adapters/review-rules/query-text/query-text.test.mts` and `engine/src/query_text.rs`. The
 TypeScript and JavaScript counterpart is `nitpicker/no-malformed-query-text`.

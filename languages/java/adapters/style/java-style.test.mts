@@ -173,9 +173,9 @@ describe('the Gradle run', () => {
   });
 });
 
-describe('the Checkstyle export stage', () => {
-  it('gets the style properties too, so the merged config carries the edits for no formatter', () => {
-    const root = temporaryRoot('nitpicker-java-export-');
+describe('a run with a project Checkstyle config', () => {
+  it('starts Gradle once, with the style properties the merged config needs', () => {
+    const root = temporaryRoot('nitpicker-project-checkstyle-');
     mkdirSync(path.join(root, 'config/checkstyle'), { recursive: true });
     writeFileSync(path.join(root, 'config/checkstyle/checkstyle.xml'), '<module name="Checker"/>');
     const policy = {
@@ -193,10 +193,7 @@ describe('the Checkstyle export stage', () => {
       .map((line) =>
         textsOf(parseJson(line)).filter((argument) => /java\.(style|indentation)=/u.test(argument)),
       );
-    expect(calls).toEqual([
-      ['-Pnitpicker.java.style=none', '-Pnitpicker.java.indentation=4'],
-      ['-Pnitpicker.java.style=none', '-Pnitpicker.java.indentation=4'],
-    ]);
+    expect(calls).toEqual([['-Pnitpicker.java.style=none', '-Pnitpicker.java.indentation=4']]);
   });
 });
 

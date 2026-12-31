@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { gradleBuildRoot, gradleTarget, gradleWrapperScript } from '../gradle-command.mts';
-import { gradleOptions } from '../gradle-stages.mts';
+import { gradleOptions } from '../gradle-invocation.mts';
 import type { GradleOptions } from '../gradle-process.mts';
 import { detectJavaBuild } from '../../../catalog/java-build.mts';
 import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
