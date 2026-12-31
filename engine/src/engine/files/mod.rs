@@ -1,6 +1,7 @@
 //! The bytes of the files a session's units read, each read once: a kept file is used again while its size and
-//! modification time are unchanged. A process that never calls `keep` reads every file as before.
+//! modification time are unchanged (`Stamp`). A process that never calls `keep` reads every file as before.
 use std::collections::HashMap;
+use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::SystemTime;
@@ -11,9 +12,39 @@ mod tests;
 /// The bytes kept at most.
 const LIMIT: u64 = 256 << 20;
 
+/// What tells that a file is still the one that was read: its size and modification time, and on Unix its inode and
+/// change time, which a file put in its place or made unreadable does not keep.
+#[derive(Clone, Copy, PartialEq)]
+struct Stamp {
+    length: u64,
+    modified: SystemTime,
+    inode: (u64, i64, i64),
+}
+
+impl Stamp {
+    fn of(metadata: &Metadata) -> std::io::Result<Stamp> {
+        Ok(Stamp {
+            length: metadata.len(),
+            modified: metadata.modified()?,
+            inode: inode(metadata),
+        })
+    }
+}
+
+#[cfg(unix)]
+fn inode(metadata: &Metadata) -> (u64, i64, i64) {
+    use std::os::unix::fs::MetadataExt;
+    (metadata.ino(), metadata.ctime(), metadata.ctime_nsec())
+}
+
+#[cfg(not(unix))]
+fn inode(_metadata: &Metadata) -> (u64, i64, i64) {
+    (0, 0, 0)
+}
+
 struct Kept {
     bytes: Arc<Vec<u8>>,
-    modified: SystemTime,
+    stamp: Stamp,
     used: u64,
 }
 
@@ -46,13 +77,12 @@ pub fn read(path: &Path) -> std::io::Result<Arc<Vec<u8>>> {
 }
 
 fn read_in(store: &Mutex<Store>, path: &Path) -> std::io::Result<Arc<Vec<u8>>> {
-    let metadata = std::fs::metadata(path)?;
-    let modified = metadata.modified()?;
-    if let Some(bytes) = locked(store).reuse(path, metadata.len(), modified) {
+    let stamp = Stamp::of(&std::fs::metadata(path)?)?;
+    if let Some(bytes) = locked(store).reuse(path, stamp) {
         return Ok(bytes);
     }
     let bytes = Arc::new(std::fs::read(path)?);
-    locked(store).add(path, bytes.clone(), modified);
+    locked(store).add(path, bytes.clone(), stamp);
     Ok(bytes)
 }
 
@@ -81,10 +111,10 @@ impl Store {
         }
     }
 
-    fn reuse(&mut self, path: &Path, length: u64, modified: SystemTime) -> Option<Arc<Vec<u8>>> {
+    fn reuse(&mut self, path: &Path, stamp: Stamp) -> Option<Arc<Vec<u8>>> {
         self.clock += 1;
         let kept = self.kept.get_mut(path)?;
-        if kept.bytes.len() as u64 != length || kept.modified != modified {
+        if kept.stamp != stamp {
             return None;
         }
         kept.used = self.clock;
@@ -92,11 +122,11 @@ impl Store {
         Some(kept.bytes.clone())
     }
 
-    fn add(&mut self, path: &Path, bytes: Arc<Vec<u8>>, modified: SystemTime) {
+    fn add(&mut self, path: &Path, bytes: Arc<Vec<u8>>, stamp: Stamp) {
         self.reads += 1;
         self.held += bytes.len() as u64;
         let used = self.clock;
-        let kept = Kept { bytes, modified, used };
+        let kept = Kept { bytes, stamp, used };
         if let Some(earlier) = self.kept.insert(path.to_path_buf(), kept) {
             self.held -= earlier.bytes.len() as u64;
         }

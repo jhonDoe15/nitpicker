@@ -37,10 +37,27 @@ fn the_files_used_longest_ago_go_first_when_the_limit_is_passed() {
     read(&store, &files[2]);
     let kept = store.lock().expect("lock");
     let left: Vec<bool> = files.iter().map(|file| kept.kept.contains_key(file)).collect();
-    assert_eq!((left, kept.held), (vec![true, false, true], 8));
+    assert_eq!((left, kept.held), (vec![false, false, true], 4));
     drop(kept);
     assert_eq!(store.lock().expect("lock").drop_oldest(1), (1, 4));
     for file in &files {
         std::fs::remove_file(file).expect("removed");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_file_put_in_its_place_with_the_same_size_and_time_is_read_again() {
+    let store = Mutex::new(Store::new(1 << 20));
+    let file = written("replaced", "first");
+    assert_eq!(read(&store, &file), b"first");
+    let time = std::fs::metadata(&file)
+        .and_then(|found| found.modified())
+        .expect("time");
+    let other = written("replacement", "other");
+    let opened = std::fs::File::options().write(true).open(&other).expect("opened");
+    opened.set_modified(time).expect("set");
+    std::fs::rename(&other, &file).expect("renamed");
+    assert_eq!(read(&store, &file), b"other");
+    std::fs::remove_file(&file).expect("removed");
 }
