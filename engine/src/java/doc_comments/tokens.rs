@@ -2,6 +2,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::java::source_text::blank;
+
 static TOKENS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r#""""(?:[^\\]|\\(?s:.))*?""""#,
@@ -25,12 +27,6 @@ pub struct Doc {
     pub text: String,
     pub start: usize,
     pub end: usize,
-}
-
-/// JavaScript counts U+FEFF as white space and U+0085 not, the other way round from Rust. Each is replaced by a
-/// character of the same length that Rust classes the right way.
-pub fn spaced_as_javascript(text: &str) -> String {
-    text.replace('\u{feff}', "\u{3000}").replace('\u{85}', "\u{a4}")
 }
 
 fn words_of(text: &str) -> Vec<&str> {
@@ -93,21 +89,16 @@ fn doc_of(token: &str) -> Option<(Kind, &str)> {
     (!is_asterisk_banner(banner)).then(|| (Kind::Javadoc, &token[2..token.len() - 2]))
 }
 
-fn blank(code: &mut [u8]) {
-    for byte in code {
-        if *byte != b'\n' {
-            *byte = b' ';
-        }
-    }
-}
-
-/// The source with comments blanked and literals emptied, byte for byte, and its documentation comments.
-pub fn read(source: &str) -> (String, Vec<Doc>) {
+/// The source with comments blanked and literals emptied, byte for byte, and its documentation comments. Their
+/// text is taken from `written`, which `source` matches byte for byte except for its white space.
+pub fn read(source: &str, written: &str) -> (String, Vec<Doc>) {
     let mut code = source.as_bytes().to_vec();
     let mut docs: Vec<Doc> = Vec::new();
     for found in TOKENS.find_iter(source) {
         let token = found.as_str();
-        if let Some((kind, text)) = doc_of(token) {
+        if let Some((kind, inside)) = doc_of(token) {
+            let from = found.start() + (inside.as_ptr() as usize - token.as_ptr() as usize);
+            let text = &written[from..from + inside.len()];
             match docs.last_mut() {
                 Some(last)
                     if kind == Kind::Markdown

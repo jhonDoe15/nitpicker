@@ -2,10 +2,7 @@ import { lineAt } from '../../../../shared/conventions/lines.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { blankLiterals, packageOf, pathInside, sourceFilesUnder } from './java-sources.mts';
-import {
-  answeredByEngine,
-  type EngineAnnotationOptions,
-} from '../../builds/jar-annotations/engine/engine-annotations.mts';
+import { answeredByEngine } from '../../builds/jar-annotations/engine/engine-annotations.mts';
 
 type Declared = { readonly line: number; readonly entryPoint: boolean };
 type DeclaredEntry = readonly [string, Declared];
@@ -115,11 +112,10 @@ function declarationsIn(file: string): DeclaredEntry[] {
 export function declarationsByEngine(
   projectRoot: string,
   roots: readonly string[],
-  hooks?: EngineAnnotationOptions,
 ): ReadonlyMap<string, unknown> {
   const items = sourcesUnder(projectRoot, roots).filter((file) => file.endsWith('.java'));
   const request = { command: 'java-declarations', flag: '--files', items };
-  return answeredByEngine({ ...request, unread: 'the Java declarations' }, hooks);
+  return answeredByEngine({ ...request, unread: 'the Java declarations' });
 }
 
 function sourcesUnder(projectRoot: string, roots: readonly string[]): string[] {

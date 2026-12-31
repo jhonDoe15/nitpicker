@@ -3,6 +3,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::java::source_text::blank;
+
 macro_rules! pattern {
     ($name:ident, $text:expr) => {
         static $name: LazyLock<Regex> = LazyLock::new(|| Regex::new($text).expect("a valid pattern"));
@@ -65,11 +67,7 @@ fn formatted_prose(text: &str, as_list: bool) -> String {
 fn masked_code_spans(text: &str) -> String {
     let mut masked = text.as_bytes().to_vec();
     for span in CODE_SPAN.find_iter(text) {
-        for byte in &mut masked[span.range()] {
-            if *byte != b'\n' {
-                *byte = b' ';
-            }
-        }
+        blank(&mut masked[span.range()]);
     }
     String::from_utf8(masked).expect("whole characters are masked")
 }

@@ -39,7 +39,9 @@ function formattedProse(text: string, asList: boolean): string {
 }
 
 function maskedCodeSpans(text: string): string {
-  return text.replaceAll(CODE_SPAN, (span) => span.replaceAll(/[^\n]/gu, ' '));
+  return text.replaceAll(CODE_SPAN, (span) =>
+    span.replaceAll(/[^\n]+/gu, (line) => ' '.repeat(line.length)),
+  );
 }
 
 function closeList(open: number[], closed: Set<number>): void {

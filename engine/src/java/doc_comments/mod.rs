@@ -4,17 +4,15 @@ mod members;
 mod scopes;
 mod tokens;
 
-use std::path::Path;
-
-use rayon::prelude::*;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use scopes::Scopes;
 use tokens::Kind;
-pub use tokens::spaced_as_javascript;
+
+use crate::java::source_text::{answer_per_file, spaced_as_javascript};
 
 fn comments(source: &str) -> Vec<Value> {
-    let (code, docs) = tokens::read(source);
+    let (code, docs) = tokens::read(&spaced_as_javascript(source), source);
     let scopes = Scopes::of(&code);
     let newlines: Vec<usize> = source.match_indices('\n').map(|(at, _)| at).collect();
     docs.iter()
@@ -34,31 +32,8 @@ fn comments(source: &str) -> Vec<Value> {
         .collect()
 }
 
-fn read(file: &str) -> Option<(String, Value)> {
-    let bytes = std::fs::read(Path::new(file)).ok()?;
-    let source = tokens::spaced_as_javascript(&String::from_utf8_lossy(&bytes));
-    Some((file.to_owned(), Value::Array(comments(&source))))
-}
-
 pub fn run(args: &[String]) {
-    let mut arguments = crate::cli::Args::new("java-doc-comments", args);
-    let (mut files, mut out) = (None, None);
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--files" => files = Some(arguments.value("--files")),
-            "--out" => out = Some(arguments.value("--out")),
-            _ => arguments.unknown(&argument),
-        }
-    }
-    let files = crate::cli::args::lines(&arguments.required(files, "--files"));
-    let out = arguments.required(out, "--out");
-    let answer: Map<String, Value> = files
-        .par_iter()
-        .filter_map(|file| read(file))
-        .collect::<Vec<_>>()
-        .into_iter()
-        .collect();
-    crate::cli::args::write(&out, &Value::Object(answer).to_string());
+    answer_per_file("java-doc-comments", args, comments);
 }
 
 #[cfg(test)]

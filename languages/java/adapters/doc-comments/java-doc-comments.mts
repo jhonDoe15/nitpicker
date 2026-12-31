@@ -92,7 +92,7 @@ const BLOCK_OPEN = '/*';
 const BLOCK_CLOSE = '*/';
 
 function blank(text: string): string {
-  return text.replaceAll(/[^\n]/gu, ' ');
+  return text.replaceAll(/[^\n]+/gu, (line) => ' '.repeat(line.length));
 }
 
 function maskedToken(token: string): string {

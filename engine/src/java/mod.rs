@@ -41,6 +41,7 @@ pub(crate) mod selection;
 mod serial_fixtures;
 pub mod settings;
 pub(crate) mod spotbugs;
+pub mod source_text;
 pub mod spring_arch;
 mod statements;
 pub mod structure;

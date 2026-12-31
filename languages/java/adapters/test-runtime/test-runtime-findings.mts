@@ -63,13 +63,15 @@ function declaredTests(
     productionNames,
   }: { declaring: ReadonlySet<string>; productionNames: ReadonlySet<string> },
 ): Judged[] {
-  const answered = declarationsByEngine(projectRoot, projects.flatMap(testRoots));
-  return projects
+  const testing = projects
     .map((project) => ({
       project,
       nodes: [...declaring].filter((node) => node.startsWith(`${project.qualifier}\0`)),
     }))
-    .filter(({ nodes }) => nodes.length > 0)
+    .filter(({ nodes }) => nodes.length > 0);
+  const roots = testing.flatMap(({ project }) => testRoots(project));
+  const answered = declarationsByEngine(projectRoot, roots);
+  return testing
     .flatMap(({ project, nodes }) => {
       const resources = resourceRootsOf(projectRoot, project);
       const declarations = readDeclarations(projectRoot, testRoots(project), answered);

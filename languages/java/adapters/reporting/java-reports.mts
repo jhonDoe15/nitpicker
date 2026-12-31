@@ -24,7 +24,11 @@ import { modulesUnitLocator, sourceTextReader } from './function-locator.mts';
 import { checkstyleFindings, formatFindings } from './format-findings.mts';
 import { withoutRefutedFormat } from './skips/refuted-formatter.mts';
 import { withoutMainMethodFindings } from './entry-point/main-method.mts';
-import { readDocCommentFindings } from '../doc-comments/doc-comment-findings.mts';
+import {
+  docCommentsOnce,
+  readDocCommentFindings,
+  type DocCommentsRead,
+} from '../doc-comments/doc-comment-findings.mts';
 import { sarifFindings } from './sarif/sarif-reports.mts';
 import { withoutSettledCharset } from './sarif/releases/default-charset.mts';
 import { readCustomRuleFindings } from '../custom-rules/custom-rule-findings.mts';
@@ -74,6 +78,7 @@ type ModuleRun = ReportRun & {
   nullFacts: () => NullFacts;
   startup: () => StartupFacts;
   dependencyUsage: DependencyUsage;
+  docComments: DocCommentsRead;
 };
 type JavaReadout = { readonly findings: JavaFinding[]; readonly imports: unknown };
 
@@ -124,7 +129,7 @@ function readModuleFindings(
     ...(skipped.has(CHECKSTYLE_SKIPPED) ? [] : checkstyleFindings(context)),
     ...coverageFindings(context, { crapLimit, structureSkipped }),
     ...(structureSkipped ? [] : structureFindings(context)),
-    ...readDocCommentFindings({ projectRoot, manifest, kotlin }),
+    ...readDocCommentFindings({ projectRoot, manifest, kotlin, read: context.docComments }),
     ...ifTested(context.jacoco, (report) => branchFindings(context, report)),
     ...(kotlin ? readKotlinFindings(context, crapLimit) : []),
     ...readGuardFindings({
@@ -248,7 +253,10 @@ function moduleRunOf(
     ...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots')),
   ]);
   const dependencyUsage = dependencyUsageOf(modules.map((module) => module.reportRoot));
-  const run = { manifest, modules, options, nullFacts, startup, dependencyUsage };
+  const manifests = modules.map((module) => module.manifest);
+  const kotlin = options.preset === KOTLIN;
+  const docComments = docCommentsOnce(projectRoot, { manifests, kotlin });
+  const run = { manifest, modules, options, nullFacts, startup, dependencyUsage, docComments };
   return { ...run, ...reportRun(projectRoot) };
 }
 

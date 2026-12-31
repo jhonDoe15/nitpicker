@@ -3,10 +3,7 @@ import path from 'node:path';
 import { pathInside } from '../../../../shared/filesystem.mts';
 import { RULE_IDS } from '../../../../shared/policy.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
-import {
-  answeredByEngine,
-  type EngineAnnotationOptions,
-} from '../../builds/jar-annotations/engine/engine-annotations.mts';
+import { answeredByEngine } from '../../builds/jar-annotations/engine/engine-annotations.mts';
 import { javaDocComments } from './java-doc-comments.mts';
 import { kotlinDocComments } from './kotlin-doc-comments.mts';
 import { fieldOf, fieldsOf, listOf, textsOf } from '../../../../shared/values/readers.mts';
@@ -15,6 +12,7 @@ type DocCommentRequest = {
   readonly projectRoot: string;
   readonly manifest: unknown;
   readonly kotlin: boolean;
+  readonly read?: DocCommentsRead | undefined;
 };
 
 export const DOC_COMMENT_TOOL = 'facts';
@@ -48,13 +46,25 @@ function docCommentsIn(absolute: string, answered: ReadonlyMap<string, unknown>)
   return answered.get(absolute) ?? javaDocComments(readFileSync(absolute, 'utf8'));
 }
 
-export function javaDocCommentsByEngine(
-  files: readonly string[],
-  hooks?: EngineAnnotationOptions,
-): ReadonlyMap<string, unknown> {
+export function javaDocCommentsByEngine(files: readonly string[]): ReadonlyMap<string, unknown> {
   const items = files.filter((file) => file.endsWith('.java'));
   const request = { command: 'java-doc-comments', flag: '--files', items };
-  return answeredByEngine({ ...request, unread: 'the doc comments' }, hooks);
+  return answeredByEngine({ ...request, unread: 'the doc comments' });
+}
+
+export type DocCommentsRead = () => ReadonlyMap<string, unknown>;
+
+export function docCommentsOnce(
+  projectRoot: string,
+  { manifests, kotlin }: { manifests: readonly unknown[]; kotlin: boolean },
+): DocCommentsRead {
+  let read: ReadonlyMap<string, unknown> | undefined;
+  return () => {
+    read ??= javaDocCommentsByEngine(
+      manifests.flatMap((manifest) => mainSourceFiles({ projectRoot, manifest, kotlin })),
+    );
+    return read;
+  };
 }
 
 export function readDocCommentFindings(
@@ -62,7 +72,7 @@ export function readDocCommentFindings(
 ): ReturnType<typeof sharedFactFindings> {
   const { projectRoot, kotlin } = request;
   const files = mainSourceFiles(request);
-  const answered = javaDocCommentsByEngine(files);
+  const answered = request.read?.() ?? javaDocCommentsByEngine(files);
   const docComments = files.flatMap((absolute) => {
     const file = path.relative(projectRoot, absolute).replaceAll('\\', '/');
     return listOf(docCommentsIn(absolute, answered)).map((comment) => ({

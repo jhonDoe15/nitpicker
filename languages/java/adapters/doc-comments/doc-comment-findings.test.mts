@@ -227,6 +227,9 @@ describe('readDocCommentFindings', () => {
 
 const EDGES = [
   '/** A box. */',
+  '// 😀😀😀😀 {@code 😀}',
+  '/** Zero\uFEFFwidth, next\u0085line, {@code 😀😀} see <pre>x</pre> @return {😀😀Foo} */',
+  'record Faces(String 😀face) { String s = "😀😀😀😀😀😀"; }',
   'public record Box<T>(T value) {',
   '  /// Holds `it`.',
   '  /// Over two lines.',
