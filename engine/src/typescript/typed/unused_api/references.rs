@@ -193,7 +193,7 @@ fn handle_module_load(analysis: &mut Analysis, state: &State, call: u32, callee:
         let patterns: Vec<String> = texts
             .iter()
             .filter(|pattern| pattern.starts_with('.'))
-            .map(|pattern| paths::join(directory, pattern))
+            .flat_map(|pattern| paths::alternatives(&paths::join(directory, pattern)))
             .collect();
         if let Some(unsupported) = patterns.iter().find(|pattern| !paths::glob_is_supported(pattern)) {
             return Err(format!("the glob {unsupported} uses syntax the engine does not match"));

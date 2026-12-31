@@ -40,8 +40,40 @@ fn normalize(path: &str) -> String {
     if absolute { format!("/{out}") } else { out }
 }
 
+/// The globs a glob with alternatives in braces stands for. Braces without a comma are left in place: they are literal
+/// or a range, neither of which is ported.
+pub fn alternatives(pattern: &str) -> Vec<String> {
+    let mut depth = 0;
+    let mut open = 0;
+    let mut cuts: Vec<usize> = Vec::new();
+    for (at, sign) in pattern.char_indices() {
+        match sign {
+            '{' => {
+                if depth == 0 {
+                    open = at;
+                    cuts.clear();
+                }
+                depth += 1;
+            }
+            ',' if depth == 1 => cuts.push(at),
+            '}' if depth == 1 && !cuts.is_empty() => {
+                let starts = std::iter::once(open).chain(cuts.iter().copied());
+                let ends = cuts.iter().copied().chain(std::iter::once(at));
+                return starts
+                    .zip(ends)
+                    .map(|(from, to)| format!("{}{}{}", &pattern[..open], &pattern[from + 1..to], &pattern[at + 1..]))
+                    .flat_map(|glob| alternatives(&glob))
+                    .collect();
+            }
+            '}' if depth > 0 => depth -= 1,
+            _ => {}
+        }
+    }
+    vec![pattern.to_string()]
+}
+
 /// A glob the engine can match exactly like Node: literal text, `*`, `?` and `**` as a whole segment that is
-/// not the last. Anything else (braces, classes, extended patterns, escapes, negation, a trailing `**` or
+/// not the last. Anything else (braces that `alternatives` leaves, classes, extended patterns, escapes, negation, a trailing `**` or
 /// slash) is not ported.
 pub fn glob_is_supported(pattern: &str) -> bool {
     let last = pattern.rsplit('/').next().unwrap_or_default();
@@ -105,6 +137,17 @@ mod tests {
         assert_eq!(join("/a/b", "."), "/a/b");
         assert_eq!(join("/a", "../../x"), "/x");
         assert_eq!(dirname("/a/b/c.ts"), "/a/b");
+    }
+
+    #[test]
+    fn braces_with_commas_are_alternatives() {
+        assert_eq!(alternatives("/a/*.{svg,png}"), ["/a/*.svg", "/a/*.png"]);
+        assert_eq!(alternatives("/{a,b/{c,d}}/*.ts"), ["/a/*.ts", "/b/c/*.ts", "/b/d/*.ts"]);
+        assert_eq!(alternatives("/{a,b}.{c,d}"), ["/a.c", "/a.d", "/b.c", "/b.d"]);
+        assert_eq!(alternatives("/a{,.test}.ts"), ["/a.ts", "/a.test.ts"]);
+        for kept in ["/a/*.ts", "/a/{b}.ts", "/a/{1..3}.ts", "/a/{b,c.ts", "/a/b}.ts"] {
+            assert_eq!(alternatives(kept), [kept]);
+        }
     }
 
     #[test]
