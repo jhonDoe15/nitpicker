@@ -13,6 +13,10 @@ pub(crate) mod uninit;
 use super::Context;
 use tree_sitter::Node;
 
+pub(super) fn constant_text(context: &Context, node: Node) -> Option<String> {
+    secrets::constant(context, node, 0)
+}
+
 pub fn values<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
     reads::reads(context);
     puts::puts(context);
