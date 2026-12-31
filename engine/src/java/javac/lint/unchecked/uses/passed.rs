@@ -1,6 +1,7 @@
 //! Calls that javac calls unchecked: of a member of a raw type, whose parameter types are not their own erasure, and
 //! of a method that takes a value of a raw type where its parameter has type arguments.
 mod absorbed;
+mod tokens;
 mod captured;
 
 use super::super::super::shown::{annotated_parameters, class_shown, method_shown};
@@ -93,7 +94,9 @@ pub fn argument_use<'t>(
             return Use::Unsure("a value of a raw type passed to a call with explicit type arguments");
         }
         let taken = alone(method, &own) && free_variable(method, formal);
-        return if taken || absorbed::absorbed(unchecked, (call, argument), &resolved, (formal, kind), &inferred) {
+        return if taken
+            || tokens::only_a_token(unchecked, (call, argument), &resolved, formal)
+            || absorbed::absorbed(unchecked, (call, argument), &resolved, (formal, kind), &inferred) {
             Use::Fine
         } else {
             Use::Unsure("a value of a raw type passed where the parameter is inferred")
