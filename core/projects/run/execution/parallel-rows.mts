@@ -175,12 +175,9 @@ async function runRowsInParallel(
   const semaphore = createWeightedSemaphore(capacity.slots);
   const resultsRoot = await mkdtemp(path.join(tmpdir(), 'nitpicker-projects-'));
   const broker = await startMemoryBroker(runMemoryMegabytes());
-  const services = await startRunServices({
-    cli: context.cli,
-    broker,
-    workers: capacity.slots,
-    checks,
-  });
+  const { environment, options } = context.cli;
+  const needs = { environment, fix: options.fix, broker, workers: capacity.slots, checks };
+  const services = await startRunServices(needs);
   const jobEnvironment = services.environment;
   const pool: Pool = {
     context: withJobEnvironment(context, jobEnvironment),

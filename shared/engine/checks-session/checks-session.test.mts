@@ -6,7 +6,7 @@ import { findEngine } from '../engine-binary.mts';
 import { runEngineSync } from '../engine-run.mts';
 import { type ChecksSession, startChecksSession } from './checks-session.mts';
 import { sharedOrOwnRun } from './client.mts';
-import { CHECKS_SESSION_VARIABLE } from './protocol.mts';
+import { BINARY_FILE, CHECKS_SESSION_VARIABLE } from './protocol.mts';
 
 const binary = findEngine(process.env) ?? '';
 const projectWith = useTempProjects('nitpicker-checks-session-test-');
@@ -61,7 +61,7 @@ describe.skipIf(binary === '')('a project-checks call of a monorepo run', () => 
   });
 
   it('runs in a process of its own after its session ended', () => {
-    const ended = projectWith({ binary, seen: '' });
+    const ended = projectWith({ [BINARY_FILE]: binary, seen: '' });
     const { call, answer } = asked('overwritten-merge');
     const environment = { [CHECKS_SESSION_VARIABLE]: ended };
     expect(sharedOrOwnRun(call, { binary, environment }).status).toBe(0);
@@ -69,7 +69,7 @@ describe.skipIf(binary === '')('a project-checks call of a monorepo run', () => 
   });
 
   it('runs in a process of its own when the session was started from another engine', () => {
-    const other = projectWith({ binary: '/another/engine', seen: '' });
+    const other = projectWith({ [BINARY_FILE]: '/another/engine', seen: '' });
     const { call, answer } = asked('overwritten-merge');
     const environment = { [CHECKS_SESSION_VARIABLE]: other };
     expect(sharedOrOwnRun(call, { binary, environment }).status).toBe(0);

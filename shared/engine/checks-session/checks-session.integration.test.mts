@@ -7,7 +7,7 @@ import { findEngine } from '../engine-binary.mts';
 import { NOT_FINISHED, runEngineSync } from '../engine-run.mts';
 import { startChecksSession } from './checks-session.mts';
 import { sharedOrOwnRun } from './client.mts';
-import { CHECKS_SESSION_VARIABLE, ready } from './protocol.mts';
+import { BINARY_FILE, CHECKS_SESSION_VARIABLE, ready } from './protocol.mts';
 
 const binary = findEngine(process.env) ?? '';
 const projectWith = useTempProjects('nitpicker-checks-session-slow-test-');
@@ -48,8 +48,11 @@ describe.skipIf(binary === '' || process.platform === 'win32')('a session that f
       encoding: 'utf8',
       timeout: 10_000,
     }).trim();
-    const folder = projectWith({ binary, 'session.json': JSON.stringify({ pid: Number(pid) }) });
-    const written = statSync(path.join(folder, 'binary')).mtimeMs;
+    const folder = projectWith({
+      [BINARY_FILE]: binary,
+      'session.json': JSON.stringify({ pid: Number(pid) }),
+    });
+    const written = statSync(path.join(folder, BINARY_FILE)).mtimeMs;
     writeFileSync(path.join(folder, 'alive'), String(Math.round(written)));
     const { call, answer } = callIn(root);
     const environment = { [CHECKS_SESSION_VARIABLE]: folder };
@@ -58,7 +61,7 @@ describe.skipIf(binary === '' || process.platform === 'win32')('a session that f
   });
 
   it('is given up on when it never becomes ready', () => {
-    const folder = projectWith({ binary });
+    const folder = projectWith({ [BINARY_FILE]: binary });
     expect(ready(folder)).toBe(false);
     expect(existsSync(path.join(folder, 'failed'))).toBe(true);
   });
