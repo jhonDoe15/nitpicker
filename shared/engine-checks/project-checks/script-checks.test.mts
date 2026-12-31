@@ -44,6 +44,7 @@ describe('scriptCheckFindings', () => {
     'lost-update',
     'stored-secret-in-response',
     'row-change-without-effect',
+    'hidden-job-failure',
     'unverified-token-trusted',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
@@ -154,6 +155,7 @@ describe('scriptCheckFindings', () => {
         'lost-update',
         'stored-secret-in-response',
         'row-change-without-effect',
+        'hidden-job-failure',
         'unverified-token-trusted',
       ],
     ],
@@ -178,6 +180,7 @@ describe('scriptCheckFindings', () => {
         'lost-update',
         'stored-secret-in-response',
         'row-change-without-effect',
+        'hidden-job-failure',
         'unverified-token-trusted',
       ],
     ],
@@ -203,6 +206,7 @@ describe('scriptCheckFindings', () => {
         'lost-update',
         'stored-secret-in-response',
         'row-change-without-effect',
+        'hidden-job-failure',
         'unverified-token-trusted',
       ],
     ],

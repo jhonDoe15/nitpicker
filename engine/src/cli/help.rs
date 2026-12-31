@@ -1,6 +1,6 @@
 //! `--help` and `--version`: what each subcommand takes and the exit statuses, in one place.
 
-use std::fmt::Write as _;
+use crate::cli::help_settings::settings;
 
 pub struct Command {
     pub name: &'static str,
@@ -209,6 +209,8 @@ nitpicker-engine unverified-token-trusted --out <file> --project <folder> --file
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("work-outlives-timeout", "work that goes on after its timeout and does harm", "\
 nitpicker-engine work-outlives-timeout --out <file> --project <folder> --files <list>"),
+    internal("hidden-job-failure", "queue consumers that hide their failure", "\
+nitpicker-engine hidden-job-failure --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules \
 repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,repeated-block,\
@@ -253,34 +255,6 @@ pub fn version() -> String {
 
 pub fn command(name: &str) -> Option<&'static Command> {
     COMMANDS.iter().find(|command| command.name == name)
-}
-
-/// The run settings and debug switches every command takes.
-fn settings() -> String {
-    use crate::engine::settings::{DEBUG, SETTINGS};
-    let flags: Vec<(String, &str)> = SETTINGS
-        .iter()
-        .map(|setting| {
-            (
-                format!("{} {}", setting.flag, setting.value.unwrap_or(""))
-                    .trim_end()
-                    .to_string(),
-                setting.help,
-            )
-        })
-        .collect();
-    let width = flags.iter().map(|(flag, _)| flag.len()).max().unwrap_or(0);
-    let mut text = String::from(
-        "Run settings (any command; also keys of a --run file):\n  --run <file.json>  flags as a JSON object: {\"rules\": \"A,B\", \"lombok\": true, \"custom-rules\": [\"x\", \"y\"]}\n",
-    );
-    for (flag, help) in &flags {
-        let _ = writeln!(text, "  {flag:width$}  {help}");
-    }
-    text.push_str("\nDebug switches: --debug <name>[=<value>],...\n");
-    for switch in DEBUG {
-        let _ = writeln!(text, "  {}{}", switch.name, switch.help);
-    }
-    text
 }
 
 /// The text of `nitpicker-engine --help`.

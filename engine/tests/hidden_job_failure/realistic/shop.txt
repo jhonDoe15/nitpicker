@@ -1,0 +1,119 @@
+=== a_shop_with_mail_stock_and_payment_queues @nest-bullmq
+import { Invoices } from './invoices';
+import { PrismaService } from './prisma.service';
+@Processor('shop', { concurrency: 5 })
+export class ShopProcessor extends WorkerHost {
+  private readonly logger = new Logger(ShopProcessor.name);
+  constructor(
+    private readonly mail: MailService,
+    private readonly prisma: PrismaService,
+    private readonly invoices: Invoices,
+  ) { super(); }
+
+  async process(job: Job): Promise<unknown> {
+    this.logger.debug(`Processing ${job.name} ${job.id}`);
+    switch (job.name) {
+      case 'order-confirmation':
+        return «this.confirm(job);
+      case 'stock':
+        return this.stock(job);
+      case 'invoice':
+        return «this.invoices.create(job.data.orderId);
+      case 'remind':
+        return this.remind(job);
+      default:
+        this.logger.warn(`Unknown job ${job.name}`);
+        return undefined;
+    }
+  }
+
+  private async confirm(job: Job) {
+    const order = await this.prisma.order.findUnique({ where: { id: job.data.orderId } });
+    if (!order) {
+      this.logger.warn('order is gone');
+      return { skipped: true };
+    }
+    try {
+      await this.mail.send(order.email, 'confirmation');
+      return { success: true };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      this.logger.error(`Confirmation of ${order.id} failed: ${message}`);
+      return { success: false, error: message };
+    }
+  }
+
+  private async stock(job: Job) {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.stock.update({ where: { id: job.data.id }, data: { count: { decrement: 1 } } });
+      });
+    } catch (error) {
+      this.logger.error(error);
+      throw error;
+    }
+    try {
+      await this.mail.send('warehouse@example.com', 'stock');
+    } catch (error) {
+      this.logger.warn('the warehouse was not told', error);
+    }
+  }
+
+  private async remind(job: Job) {
+    for (const email of job.data.emails) {
+      try {
+        await this.mail.send(email, 'reminder');
+      } catch (error) {
+        this.logger.warn(`no reminder for ${email}`, error);
+      }
+    }
+  }
+
+  @OnWorkerEvent('failed')
+  onFailed(job: Job, error: Error) {
+    this.logger.error(`${job.name} failed`, error.stack);
+  }
+}
+--- src/invoices.ts
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from './prisma.service';
+@Injectable()
+export class Invoices {
+  private readonly logger = new Logger(Invoices.name);
+  constructor(private readonly prisma: PrismaService) {}
+  async create(orderId: string) {
+    try {
+      const number = await this.next();
+      return await this.prisma.invoice.create({ data: { orderId, number } });
+    } catch (error) {
+      this.logger.error('Invoice failed', error);
+      return null;
+    }
+  }
+  private async next() {
+    const last = await this.prisma.invoice.findFirst({ orderBy: { number: 'desc' } });
+    return (last?.number ?? 0) + 1;
+  }
+}
+--- src/prisma.service.ts
+import { Injectable } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+@Injectable()
+export class PrismaService extends PrismaClient {}
+--- src/orders.controller.ts
+import { InjectQueue } from '@nestjs/bullmq';
+import { Controller, Logger, Post } from '@nestjs/common';
+import { Queue } from 'bullmq';
+@Controller('orders')
+export class OrdersController {
+  private readonly logger = new Logger(OrdersController.name);
+  constructor(@InjectQueue('shop') private readonly shop: Queue) {}
+  @Post()
+  async create() {
+    try {
+      await this.shop.add('order-confirmation', { orderId: '1' }, { attempts: 5 });
+    } catch (error) {
+      this.logger.error(error);
+    }
+  }
+}

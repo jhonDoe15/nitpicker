@@ -113,6 +113,7 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.failedReadAsEmpty, [STRUCTURE_TOOL]],
   [RULE_IDS.rescannedStreamText, [STRUCTURE_TOOL]],
   [RULE_IDS.workOutlivesTimeout, [STRUCTURE_TOOL]],
+  [RULE_IDS.hiddenJobFailure, [STRUCTURE_TOOL]],
   [RULE_IDS.unchangedSearchInLoop, [STRUCTURE_TOOL]],
   [RULE_IDS.skippedRequestValidation, [STRUCTURE_TOOL]],
   [RULE_IDS.overwrittenOptionalSpread, [STRUCTURE_TOOL]],

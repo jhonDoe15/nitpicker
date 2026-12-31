@@ -7,7 +7,9 @@ mod message;
 mod scan;
 mod wait;
 mod work;
-mod world;
+pub(crate) mod world;
+
+pub(crate) use scan::is_read;
 
 use crate::cli::typescript::ListedProject;
 use crate::engine::report;
