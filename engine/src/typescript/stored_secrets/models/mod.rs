@@ -28,6 +28,8 @@ pub struct Model {
     pub library: Library,
     pub columns: Vec<Column>,
     pub relations: Vec<Relation>,
+    /// What a `post('save')` hook empties in the row that was saved.
+    pub blanked: Vec<String>,
     /// What writing a row of it leaves out.
     pub unwritten: Vec<String>,
     /// Something that cannot be read may take any column out of an answer.
@@ -41,6 +43,7 @@ impl Model {
             library,
             columns: Vec::new(),
             relations: Vec::new(),
+            blanked: Vec::new(),
             unwritten: Vec::new(),
             opaque: false,
         }

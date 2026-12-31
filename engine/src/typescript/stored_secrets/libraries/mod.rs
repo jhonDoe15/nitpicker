@@ -145,6 +145,10 @@ impl Machine<'_> {
         query: &str,
     ) -> Option<Value> {
         match receiver {
+            Value::Model(model) if name == "post" => {
+                self.saved_hook(model, arguments);
+                Some(Value::Unknown)
+            }
             Value::Model(model) => self
                 .mongoose_static(frame, model, name, arguments, query)
                 .or_else(|| self.orm_static(frame, model, name, arguments, query)),

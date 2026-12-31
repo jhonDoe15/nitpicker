@@ -1,7 +1,7 @@
 //! The repositories of TypeORM and the models of Sequelize.
 use super::Selection;
 use crate::typescript::stored_secrets::eval::{Frame, Machine};
-use crate::typescript::stored_secrets::models::Model;
+use crate::typescript::stored_secrets::models::{Model, mongoose};
 use crate::typescript::stored_secrets::value::{Client, Library, Value};
 
 impl Machine<'_> {
@@ -66,12 +66,24 @@ impl Machine<'_> {
                 })
             }
             "save" => Some(first.cloned().unwrap_or(Value::Unknown)),
-            "create" | "merge" | "preload" => Some(self.created(&model, query, frame.module)),
+            "create" | "merge" => Some(self.created(&model, query, frame.module)),
+            "preload" => Some(self.fetch(&model, &Selection::default(), query, frame.module, 0)),
             "createQueryBuilder" => {
                 let row = self.fetch(&model, &Selection::default(), query, frame.module, 0);
                 Some(self.heap.list(row))
             }
             _ => Some(Value::Unknown),
+        }
+    }
+
+    /// `schema.post('save', hook)` of Mongoose.
+    pub fn saved_hook(&mut self, key: &str, arguments: &[Value]) {
+        let [Value::Text(event), Value::Function(hook)] = arguments else {
+            return;
+        };
+        let fields = mongoose::blanked(&hook.function);
+        if let ("save", Some(model)) = (&**event, self.models.find_mut(Library::Mongoose, key)) {
+            model.blanked.extend(fields);
         }
     }
 
@@ -83,6 +95,7 @@ impl Machine<'_> {
             ..Selection::default()
         };
         let row = self.fetch(model, &selection, query, module, 0);
+        model.blanked.iter().for_each(|column| self.drop_column(&row, column));
         row
     }
 

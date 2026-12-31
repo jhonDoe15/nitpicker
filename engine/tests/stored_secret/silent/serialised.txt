@@ -227,3 +227,37 @@ app.use((_req, res, next) => {
 app.get('/users', async (_req, res) => {
   res.json(await prisma.user.findMany());
 });
+=== a decorator of the project that sends only the fields of a class
+--- src/user.entity.ts
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Column() password: string;
+}
+--- src/shared/interceptors/serialize.ts
+import { UseInterceptors } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { map } from 'rxjs';
+export function Serialize(dto) {
+  return UseInterceptors({
+    intercept: (_context, next) => next.handle().pipe(map((data) => plainToInstance(dto, data))),
+  });
+}
+--- src/shared/interceptors/index.ts
+export * from './serialize';
+--- src/users.controller.ts
+import { Controller, Get } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Serialize } from 'src/shared/interceptors';
+import { User } from './user.entity';
+import { UserView } from './user.view';
+@Controller('users')
+export class UsersController {
+  constructor(@InjectRepository(User) private readonly users) {}
+  @Get()
+  @Serialize(UserView)
+  list() {
+    return this.users.find();
+  }
+}

@@ -194,3 +194,24 @@ export async function register(req, res) {
   const { rows } = await pool.query(sql, [req.body.email, hash]);
   res.status(201).json(rows[0]);
 }
+=== preload loads the row without the column that is left out of queries
+--- src/user.entity.ts
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ select: false }) password: string;
+}
+--- src/users.controller.ts
+import { Body, Controller, Patch } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { User } from './user.entity';
+@Controller('users')
+export class UsersController {
+  constructor(@InjectRepository(User) private readonly users) {}
+  @Patch()
+  async update(@Body() change) {
+    const user = await this.users.preload(change);
+    return this.users.save(user);
+  }
+}

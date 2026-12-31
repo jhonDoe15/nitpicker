@@ -77,7 +77,11 @@ impl Machine<'_> {
                 .iter()
                 .find(|import| import.local == name);
             let target = import.and_then(|import| project.imported(module, &import.source));
-            answering.silent |= target.is_some_and(|target| project.sources[target].text.contains("UseInterceptors"));
+            let declared = [format!("function {name}("), format!("const {name} =")];
+            let sources = project.sources.iter().enumerate();
+            answering.silent |= sources
+                .filter(|(at, source)| Some(*at) == target || declared.iter().any(|one| source.text.contains(one)))
+                .any(|(_, source)| source.text.contains("UseInterceptors"));
         }
     }
 

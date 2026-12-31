@@ -171,3 +171,15 @@ export class UsersController {
     return this.service.profile(email);
   }
 }
+=== a hook that empties the hash after saving
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const schema = new Schema({ email: String, password: { type: String, select: false } });
+schema.post('save', function (doc, next) {
+  doc.password = '';
+  next();
+});
+export const User = model('User', schema);
+--- src/users.ts
+import { User } from './models/user';
+export const register = async (req, res) => res.status(201).json(await User.create(req.body));

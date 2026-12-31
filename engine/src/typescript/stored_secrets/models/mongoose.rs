@@ -1,7 +1,7 @@
 //! What `new Schema({...})` declares.
 use super::{Column, Model, Relation};
 use crate::typescript::stored_secrets::value::Library;
-use crate::typescript::syntax::{Entry, Kind, Node};
+use crate::typescript::syntax::{Entry, Function, Kind, Node, Pattern, Stmt};
 
 fn entry<'a>(entries: &'a [Entry], key: &str) -> Option<&'a Node> {
     entries
@@ -58,4 +58,43 @@ pub fn schema(name: &str, definition: Option<&Node>) -> Model {
         _ => model.opaque = true,
     }
     model
+}
+
+fn emptied(node: &Node) -> bool {
+    match &node.kind {
+        Kind::Null => true,
+        Kind::Text(text) => text.is_empty(),
+        Kind::Name(name) => name == "undefined",
+        _ => false,
+    }
+}
+
+fn blank<'a>(node: &'a Node, document: &str) -> Option<&'a str> {
+    let target = match &node.kind {
+        Kind::Assign(target, "=", value) if emptied(value) => target,
+        Kind::Delete(target) => target,
+        _ => return None,
+    };
+    let Kind::Member(object, field) = &target.kind else {
+        return None;
+    };
+    let held = match &object.kind {
+        Kind::This => true,
+        Kind::Name(name) => name == document,
+        _ => false,
+    };
+    held.then_some(field.as_str())
+}
+
+/// The fields that a `post('save', hook)` empties in the document it is given, or in `this`.
+pub fn blanked(hook: &Function) -> Vec<String> {
+    let document = match hook.params.first().map(|param| &param.pattern) {
+        Some(Pattern::Name(name)) => name.as_str(),
+        _ => "",
+    };
+    let fields = hook.body.iter().filter_map(|statement| match statement {
+        Stmt::Expr(node) => blank(node, document),
+        _ => None,
+    });
+    fields.map(str::to_string).collect()
 }
