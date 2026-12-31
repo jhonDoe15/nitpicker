@@ -1,5 +1,6 @@
 use super::graph::{EVERYTHING, Graph, Link, Module, NAMED_EXPORTS, Named, Reference, is_covered};
-use std::collections::HashMap;
+use super::scan::Asked;
+use std::collections::{BTreeMap, HashMap};
 
 fn passed(exported: &str, imported: &str, source: &str) -> Link {
     Link {
@@ -56,7 +57,10 @@ fn pair(file: &str, name: &str) -> (String, String) {
 fn a_name_is_followed_to_the_file_that_declares_it() {
     let listed = modules(vec![("index", vec![passed("shown", "kept", "part"), star("rest")])]);
     assert_eq!(used(&listed, "index", "shown"), [pair("part", "kept")]);
-    assert_eq!(used(&listed, "index", "other"), [pair("index", "other"), pair("rest", "other")]);
+    assert_eq!(
+        used(&listed, "index", "other"),
+        [pair("index", "other"), pair("rest", "other")]
+    );
 }
 
 #[test]
@@ -81,4 +85,33 @@ fn everything_covers_each_name_and_named_exports_all_but_the_default() {
     assert!(is_covered(&named, "a", "name"));
     assert!(!is_covered(&named, "a", "default"));
     assert!(!is_covered(&named, "b", "name"));
+}
+
+#[test]
+fn a_scan_keeps_the_chains_whose_end_a_support_file_uses() {
+    let plain = |edges, references| Module { edges, references };
+    let test = Reference {
+        source: "index".to_string(),
+        imported: "shown".to_string(),
+        members: None,
+    };
+    let edges = vec![passed("shown", "kept", "part"), passed("idle", "idle", "part")];
+    let listed = BTreeMap::from([
+        ("index", plain(edges, Vec::new())),
+        ("test", plain(Vec::new(), vec![test])),
+    ]);
+    let asked = Asked {
+        entries: vec!["index".to_string()],
+        support: vec!["test".to_string()],
+        public: Vec::new(),
+        production: Vec::new(),
+    };
+    let found = asked.answer(&listed);
+    let ends: Vec<_> = found
+        .chains
+        .iter()
+        .map(|chain| (chain.file.as_str(), chain.name.as_str()))
+        .collect();
+    assert_eq!(ends, [("part", "kept")]);
+    assert_eq!(found.tested.into_iter().collect::<Vec<_>>(), [pair("part", "kept")]);
 }

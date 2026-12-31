@@ -4,9 +4,12 @@
 //! re-export leads to. A file that does not parse cleanly is left out, and Node reads it.
 //! With `"graph": true` the answer also holds, for each file, the links it passes on and uses, the chains of its
 //! re-exports, and the declarations that its references and its whole surface reach.
+//! With `"scan": {entries, support, public, production}`, lists of files that are among `files`, the answer also holds
+//! what the scan asks about a whole project (`scan.rs`).
 mod graph;
 mod linked;
 mod members;
+mod scan;
 #[cfg(test)]
 mod tests;
 
@@ -31,6 +34,7 @@ struct Request {
     paths: Paths,
     #[serde(default)]
     graph: bool,
+    scan: Option<scan::Asked>,
 }
 
 #[derive(Serialize)]
@@ -152,16 +156,23 @@ fn reexported(links: &Facts) -> Vec<String> {
         .collect()
 }
 
-fn walk(files: &[String], paths: &Paths) -> BTreeMap<String, Facts> {
-    let (mut seen, mut found) = (HashSet::new(), BTreeMap::new());
+/// The facts of the files and of those they lead to, and the files that did not parse cleanly.
+fn walk(files: &[String], paths: &Paths) -> (BTreeMap<String, Facts>, Vec<String>) {
+    let (mut seen, mut found, mut unread) = (HashSet::new(), BTreeMap::new(), Vec::new());
     let mut pending: Vec<String> = files.to_vec();
     let mut listed = true;
     while !pending.is_empty() {
         pending.retain(|file| is_readable(file) && seen.insert(file.clone()));
-        let read: Vec<(String, Facts)> = pending
-            .par_iter()
-            .filter_map(|file| Some((file.clone(), read(file, paths)?)))
-            .collect();
+        let answered: Vec<(&String, Option<Facts>)> =
+            pending.par_iter().map(|file| (file, read(file, paths))).collect();
+        let mut fresh = Vec::new();
+        for (file, links) in answered {
+            match links {
+                Some(links) => fresh.push((file.clone(), links)),
+                None => unread.push(file.clone()),
+            }
+        }
+        let read = fresh;
         pending = read
             .iter()
             .flat_map(|(_, links)| match listed {
@@ -172,16 +183,17 @@ fn walk(files: &[String], paths: &Paths) -> BTreeMap<String, Facts> {
         listed = false;
         found.extend(read);
     }
-    found
+    (found, unread)
+}
+
+fn linked_modules(found: &BTreeMap<String, Facts>) -> BTreeMap<&str, graph::Module> {
+    let linked = found.iter().map(|(file, facts)| (file.as_str(), linked::module(facts)));
+    linked.collect()
 }
 
 /// What the re-export graph answers for each file.
-fn walked(found: &BTreeMap<String, Facts>) -> serde_json::Value {
+fn walked(modules: &BTreeMap<&str, graph::Module>) -> serde_json::Value {
     let none = graph::Module::default();
-    let modules: BTreeMap<&str, graph::Module> = found
-        .iter()
-        .map(|(file, facts)| (file.as_str(), linked::module(facts)))
-        .collect();
     let walk = graph::Graph {
         module_of: |file: &str| modules.get(file).unwrap_or(&none),
     };
@@ -229,9 +241,17 @@ pub fn run(rest: &[String]) {
     let out = arguments.required(out, "--out");
     let request: Request = serde_json::from_str(&args::read(&request))
         .unwrap_or_else(|problem| args::fail(&format!("{COMMAND}: cannot read the request: {problem}")));
-    let found = walk(&request.files, &request.paths);
-    let graph = request.graph.then(|| walked(&found));
-    let written = serde_json::to_string(&serde_json::json!({ "modules": found, "graph": graph }))
+    let (found, unread) = walk(&request.files, &request.paths);
+    let asked = request.graph || request.scan.is_some();
+    let modules = asked.then(|| linked_modules(&found));
+    let graph = modules.as_ref().filter(|_| request.graph).map(walked);
+    let answer = match (&request.scan, &modules) {
+        (Some(asked), Some(modules)) => {
+            serde_json::json!({ "scan": asked.answer(modules), "unread": unread })
+        }
+        _ => serde_json::json!({ "modules": found, "graph": graph, "unread": unread }),
+    };
+    let written = serde_json::to_string(&answer)
         .map_err(std::io::Error::from)
         .and_then(|text| std::fs::write(&out, text));
     written.unwrap_or_else(|problem| args::fail(&format!("{COMMAND}: cannot write {out}: {problem}")));
