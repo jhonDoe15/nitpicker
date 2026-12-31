@@ -136,9 +136,10 @@ function checks(rows: readonly ProjectRow[], cpus: number, jobs?: number) {
   return packageChecksOf(rows, { capacity: capacityOf(rows, cli, cpus), cli }, cpus);
 }
 
-it('counts only selected TypeScript projects for the shared package checks', () => {
+it('counts selected TypeScript and JavaScript projects for the shared package checks', () => {
   const small = Array.from({ length: 12 }, (_, index) => row(String(index)));
   const other = row('service');
+  const script = row('web-js');
   const mixed = [
     ...small,
     row('ignored', false),
@@ -146,6 +147,13 @@ it('counts only selected TypeScript projects for the shared package checks', () 
   ];
   expect(checks(mixed, CPUS, 2)).toBe('local');
   expect(checks([...small, row('more')], CPUS, 2)).toBe('parallel');
+  expect(
+    checks(
+      [...small, { ...script, project: { ...script.project, preset: 'javascript' as const } }],
+      CPUS,
+      2,
+    ),
+  ).toBe('parallel');
 });
 
 it.each([undefined, 4])(
