@@ -1,10 +1,15 @@
-import { requiredSwitchCheck } from '../../processes/environment.mts';
-import { fileListArguments, type ListedFile, structureEngine } from '../engine-files.mts';
-import { NOT_FOUND } from '../engine-run.mts';
-import { NO_ENGINE_REASON, type NoticeStep } from '../notices/engine-notices.mts';
-import { noteFailedEngine, noteMissingEngine } from '../notices/notice-scope.mts';
-import type { EngineAnswer } from './engine-facts.mts';
-import type { EngineQuestion } from './engine-answers.mts';
+import { requiredSwitchCheck } from '../../../processes/environment.mts';
+import {
+  fileListArguments,
+  type ListedFile,
+  noteNoEngine,
+  structureEngine,
+} from '../../engine-files.mts';
+import { NOT_FOUND } from '../../engine-run.mts';
+import { NO_ENGINE_REASON, type NoticeStep } from '../../notices/engine-notices.mts';
+import { noteFailedEngine, noteMissingEngine } from '../../notices/notice-scope.mts';
+import type { EngineAnswer } from '../engine-facts.mts';
+import type { EngineQuestion } from '../engine-answers.mts';
 
 /** A question for a run of several, and what its answer says. */
 export type Asked<Result> = {
@@ -32,7 +37,7 @@ export function listedQuestion<Result>(
 ): Asked<Result> {
   const engine = structureEngine(environment);
   if ('missing' in engine) {
-    noteMissingEngine(step, engine.missing);
+    noteNoEngine(step, engine);
     return UNASKED;
   }
   if (files.length === 0) {

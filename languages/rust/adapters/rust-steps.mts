@@ -15,9 +15,9 @@ import { statedValueCheck } from '../../../shared/engine-checks/stated-values/st
 import { rustFactCheck } from './structure/engine/engine-findings.mts';
 import { ruleHooks, rustRuleCheck } from './rules/engine-rules.mts';
 import {
-  engineAnswers,
-  type EngineQuestion,
-} from '../../../shared/engine/model/engine-answers.mts';
+  type ProjectCheck,
+  projectCheckFindings,
+} from '../../../shared/engine-checks/project-checks/engine-rule-findings.mts';
 import type { EngineAnswer } from '../../../shared/engine/model/engine-facts.mts';
 import { certainPlaces } from './rules/certain-results/certain-results.mts';
 import { withoutDeadCode } from './rules/unused-items/reported-once.mts';
@@ -109,16 +109,11 @@ function cargoFindings(
   ];
 }
 
-type EngineCheck = {
-  readonly questions: readonly EngineQuestion[];
-  readonly findings: (answers: readonly EngineAnswer[]) => readonly FindingRow[];
-};
-
 function statedCheck(
   context: RustContext,
   sources: readonly RustSource[],
   policy: RustPolicy,
-): EngineCheck {
+): ProjectCheck<FindingRow> {
   const isExcluded = globsMatcher(policy.exclude);
   return statedValueCheck({
     projectRoot: context.projectRoot,
@@ -133,29 +128,29 @@ function statedCheck(
 
 /** The checks of the engine, answered in one run of it, which parses each file once for all of them. */
 function engineFindings(context: RustContext, { sources, policy, failures }: Steps): FindingRow[] {
-  const checks = [
+  const planners: (() => ProjectCheck<FindingRow>)[] = [
     () => rustFactCheck(context, sources, policy),
     () => statedCheck(context, sources, policy),
-    () => rustRuleCheck(context, sources, policy),
-  ].flatMap((planned) => attempt(planned, failures) ?? []);
-  const answers = attempt(
     () =>
-      engineAnswers(
-        checks.flatMap((check) => check.questions),
-        context.environment,
-        ruleHooks(context),
-      ),
+      rustRuleCheck(context, sources, {
+        policy,
+        onUnchecked: (error) =>
+          attempt(() => {
+            throw error;
+          }, failures),
+      }),
+  ];
+  const checks = planners.flatMap((planned) => attempt(planned, failures) ?? []);
+  const guarded = checks.map(({ questions, findings }) => ({
+    questions,
+    findings: (answers: readonly EngineAnswer[]) =>
+      attempt(() => findings(answers), failures) ?? [],
+  }));
+  const found = attempt(
+    () => projectCheckFindings(context.environment, guarded, ruleHooks(context)),
     failures,
   );
-  if (answers === undefined) {
-    return [];
-  }
-  let from = 0;
-  return checks.flatMap((check) => {
-    const own = answers.slice(from, from + check.questions.length);
-    from += check.questions.length;
-    return attempt(() => check.findings(own), failures) ?? [];
-  });
+  return found?.flat() ?? [];
 }
 
 function sourceFindings(context: RustContext, steps: Steps): FindingRow[] {

@@ -1,4 +1,11 @@
-import { mkdirSync, readdirSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -45,6 +52,24 @@ describe('a checkout the run made and listed once', () => {
 
     expect(readdirSync(directory)).toEqual([]);
   });
+
+  it.each([
+    { name: 'holds what git tracks', tracked: ['src/a.ts', 'src/b.ts'], isAskedAll: false },
+    { name: 'also holds a new file', tracked: ['src/a.ts'], isAskedAll: true },
+  ])(
+    'asks git which files are not tracked: $isAskedAll when it $name',
+    ({ tracked, isAskedAll }) => {
+      const top = gitProject({ 'src/a.ts': '', 'src/b.ts': '' }, { tracked });
+      const trace = path.join(temporaryRoot(), 'git.txt');
+      vi.stubEnv(STORED_LISTINGS_VARIABLE, temporaryRoot());
+      vi.stubEnv('GIT_TRACE', trace);
+
+      listCheckoutForRun(top);
+
+      expect(readFileSync(trace, 'utf8').includes('--others')).toBe(isAskedAll);
+      expect(projectFilePaths(top)).toEqual(['src/a.ts', 'src/b.ts']);
+    },
+  );
 
   it('is read by every later process of the run without listing the whole tree', () => {
     const top = gitProject({ 'src/a.ts': '' });

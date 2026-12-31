@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isListable, type ListedFile } from '../../../../../shared/engine/engine-files.mts';
 import { readEngineLinesSync } from '../../../../../shared/engine/engine-rows.mts';
-import { type Asked, listedQuestion } from '../../../../../shared/engine/model/listed-question.mts';
+import {
+  type Asked,
+  listedQuestion,
+} from '../../../../../shared/engine/model/listed-question/listed-question.mts';
 import {
   fieldOf,
   listOf,

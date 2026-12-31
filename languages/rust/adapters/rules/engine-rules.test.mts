@@ -202,12 +202,38 @@ describe('rustRuleFindings', () => {
 
     expect(() =>
       rustRuleFindings(context(process.execPath), [LIB], { run: reporting([], [], handedBack) }),
-    ).toThrow('the Rust rules could not check src/lib.rs (unparsed)');
+    ).toThrow('could not check src/lib.rs (unparsed)');
     expect(() =>
       rustRuleFindings(context(process.execPath), [LIB], {
         run: eachStep(() => undefined),
       }),
     ).toThrow('the engine wrote no report');
+  });
+
+  it('keeps the findings of the files it read and names the one it could not', () => {
+    const found = ['src/lib.rs', 'src/broken.rs'].map((file) => ({
+      file,
+      rule: 'no-unchecked-byte-slice',
+      line: 2,
+      column: 1,
+      message: 'Sliced.',
+    }));
+    const handedBack = [{ file: 'src/broken.rs', rules: ['*'], reason: 'unparsed' }];
+    const unchecked: string[] = [];
+
+    const rows = rustRuleFindings(
+      context(process.execPath),
+      [LIB, { ...LIB, path: 'src/broken.rs' }],
+      {
+        run: reporting(found, [], handedBack),
+        onUnchecked: (error) => unchecked.push(error.message),
+      },
+    );
+
+    expect(rows.map(({ path: file }) => file)).toEqual(['src/lib.rs']);
+    expect(unchecked).toEqual([
+      'the Rust rules and function limits could not check src/broken.rs (unparsed)',
+    ]);
   });
 
   it('fails the step when the report is not an engine report', () => {
