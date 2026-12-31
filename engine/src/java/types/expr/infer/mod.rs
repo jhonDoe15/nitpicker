@@ -104,7 +104,21 @@ impl Resolver<'_> {
             self.infer_from_context(&mut inference);
             self.busy.borrow_mut().remove(&call.id());
         }
-        inference.finish()
+        let mut filled = inference.finish();
+        self.erase_linked_result(method, &mut filled);
+        filled
+    }
+
+    /// The bound of `T` in `<T extends B> T`, with `B` a variable of the class, is read as `Object`. Where nothing
+    /// decides `T`, the erasure of the result tells the class javac sees.
+    fn erase_linked_result(&self, method: &Method, filled: &mut Bindings) {
+        let Type::Variable(name) = &method.generic_returns else { return };
+        let Type::Class(erased, _) = &method.returns else { return };
+        if !method.detail.linked_bounds || erased == OBJECT || !filled.get(name).is_some_and(is_object) {
+            return;
+        }
+        let count = self.index.get(erased).map_or(0, |info| info.type_parameters.len());
+        filled.insert(name.clone(), Type::Class(erased.clone(), vec![Type::Wildcard; count]));
     }
 
     fn given_types(&self, method: &Method, call: Node) -> Bindings {
