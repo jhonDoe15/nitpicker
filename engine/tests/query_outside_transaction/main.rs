@@ -135,7 +135,9 @@ fn cases(text: &str) -> Vec<(&str, Files)> {
             let (head, others) = setup(from);
             let mut files = Files::new();
             add(&mut files, "package.json", "{ \"name\": \"shop\" }\n");
-            others.iter().for_each(|(file, text)| add(&mut files, file, text));
+            for (file, text) in others {
+                add(&mut files, file, text);
+            }
             add(&mut files, MAIN, head);
             cases.push((name, files));
         } else if let Some(file) = line.strip_prefix("--- ") {
@@ -240,7 +242,7 @@ macro_rules! case_files {
     ($($test:ident $file:literal)*) => {
         $(#[test]
         fn $test() {
-            assert_cases(include_str!(concat!("query_outside_transaction/", $file)));
+            assert_cases(include_str!($file));
         })*
     };
 }
@@ -280,27 +282,24 @@ fn messages(text: &str) -> Vec<String> {
 
 #[test]
 fn the_message_names_the_query_the_harm_and_the_fix() {
-    let expected: Vec<&str> = include_str!("query_outside_transaction/messages/expected.txt")
-        .lines()
-        .collect();
-    assert_eq!(
-        messages(include_str!("query_outside_transaction/messages/code.txt")),
-        expected
-    );
+    let expected: Vec<&str> = include_str!("messages/expected.txt").lines().collect();
+    assert_eq!(messages(include_str!("messages/code.txt")), expected);
 }
 
 #[test]
 fn long_chains_of_values_and_calls_finish_quickly() {
+    use std::fmt::Write;
     let mut code = String::from("=== chains @prisma\nlet a0: any = prisma;\n");
     for index in 1..40 {
         let before = index - 1;
-        code.push_str(&format!("const a{index} = a{before} ?? a{before};\n"));
+        let _ = writeln!(code, "const a{index} = a{before} ?? a{before};");
     }
     for index in 0..200 {
         let next = index + 1;
-        code.push_str(&format!(
-            "const f{index} = async () => {{ await f{next}(); await f{next}(); }};\n"
-        ));
+        let _ = writeln!(
+            code,
+            "const f{index} = async () => {{ await f{next}(); await f{next}(); }};"
+        );
     }
     code.push_str("const f200 = async () => a39.stock.deleteMany();\n");
     code.push_str(

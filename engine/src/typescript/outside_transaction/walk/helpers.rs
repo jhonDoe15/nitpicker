@@ -5,6 +5,7 @@ use super::taint::Taint;
 use super::{Effect, Scope, Sink, Walk};
 use oxc_ast::ast::{Argument, BindingPattern, CallExpression, Expression, FormalParameter, FormalParameters};
 use oxc_span::GetSpan;
+use std::fmt::Write;
 use std::rc::Rc;
 
 const MAX_DEPTH: usize = 8;
@@ -34,7 +35,7 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             return false;
         };
         let target = Target { module, function, this };
-        let effects = self.effects(target, call);
+        let effects = self.effects(&target, call);
         if matches!(self.sink, Sink::Collect(_)) {
             self.pass_on(&effects);
         } else if let Some(effect) = self.outside(&effects) {
@@ -90,8 +91,8 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             };
             let Some(thing) = thing else { continue };
             let client = self.world.client_of(&thing);
-            let client = client.map(|client| client.id.clone()).unwrap_or_default();
-            key.push_str(&format!("{index}={client};"));
+            let client = client.map_or_else(String::new, |client| client.id.clone());
+            let _ = write!(key, "{index}={client};");
             env.extend(id.symbol_id.get().map(|symbol| ((module, symbol), thing)));
         }
         (env, key)
@@ -114,15 +115,14 @@ impl<'a> Walk<'_, '_, 'a, '_> {
         })
     }
 
-    fn effects(&mut self, target: Target<'a>, call: &'a CallExpression<'a>) -> Rc<Vec<Effect>> {
+    fn effects(&mut self, target: &Target<'a>, call: &'a CallExpression<'a>) -> Rc<Vec<Effect>> {
         let span = target.function.span();
         let place = (target.module, span.start);
-        let looks_up = self.world.looks_up(target.module);
-        if looks_up || self.shared.stack.len() >= MAX_DEPTH || self.shared.stack.contains(&place) {
+        if self.stops_at(place) {
             return Rc::default();
         }
         let (env, arguments) = self.bind(target.module, target.function.parameters(), call);
-        let key = memo_key(&target, &arguments);
+        let key = memo_key(target, &arguments);
         if let Some(known) = self.shared.memo.get(&key) {
             return known.clone();
         }
@@ -130,10 +130,15 @@ impl<'a> Walk<'_, '_, 'a, '_> {
             return Rc::default();
         }
         self.shared.stack.push(place);
-        let found = self.collect(&target, env);
+        let found = self.collect(target, env);
         self.shared.stack.pop();
         self.shared.memo.insert(key, found.clone());
         found
+    }
+
+    fn stops_at(&mut self, place: (usize, u32)) -> bool {
+        let looks_up = self.world.looks_up(place.0);
+        looks_up || self.shared.stack.len() >= MAX_DEPTH || self.shared.stack.contains(&place)
     }
 
     fn collect(&mut self, target: &Target<'a>, env: Env<'a>) -> Rc<Vec<Effect>> {

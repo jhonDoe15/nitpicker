@@ -51,5 +51,5 @@ pub fn run(args: &[String]) {
     let project = std::path::absolute(&project).unwrap_or(project);
     let (findings, hand_backs) = with_project(|loaded| check(loaded, &project, &names));
     let output = engine_report::facts(COMMAND, hand_backs, json!({ "findings": findings }));
-    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
+    crate::cli::args::write(&out, &format!("{output}\n"));
 }
