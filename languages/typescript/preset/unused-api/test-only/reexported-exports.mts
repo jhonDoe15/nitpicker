@@ -52,7 +52,7 @@ export type Options = {
   readonly packagesInfo: PackagesInfo;
   readonly layout: ReexportLayout;
   readonly walk?: Walk;
-  readonly environment?: NodeJS.ProcessEnv | undefined;
+  readonly environment: NodeJS.ProcessEnv;
 };
 
 export type KnipRuns = { readonly production: KnipReport; readonly entryExports: KnipReport };

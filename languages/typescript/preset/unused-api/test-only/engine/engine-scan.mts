@@ -19,22 +19,29 @@ type Lists = {
   readonly production: readonly string[];
 };
 
+type Written = { readonly steps: string; readonly ended: string; readonly out: string };
+
+function written(asked: ScanAsked, scan: Lists, work: string): Written {
+  const request = path.join(work, 'request.json');
+  const out = path.join(work, 'scan.json');
+  const steps = path.join(work, 'steps');
+  const files = [...new Set([...scan.entries, ...scan.support, ...scan.production])];
+  const paths = workspacePaths(asked.packagesInfo.packages, asked.layout);
+  writeFileSync(request, JSON.stringify({ files, paths, scan }));
+  const step = ['typescript-module-links', '--request', request, '--out', out];
+  writeFileSync(steps, `${JSON.stringify(step)}\n`);
+  return { steps, ended: path.join(work, 'ended'), out };
+}
+
 function scanned(asked: ScanAsked, scan: Lists): unknown {
-  const environment = asked.environment ?? process.env;
+  const { environment } = asked;
   const binary = findEngine(environment);
   if (binary === undefined) {
     return undefined;
   }
   const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-scan-'));
   try {
-    const [request, out, steps, ended] = ['request.json', 'scan.json', 'steps', 'ended'].map(
-      (name) => path.join(work, name),
-    ) as [string, string, string, string];
-    const files = [...new Set([...scan.entries, ...scan.support, ...scan.production])];
-    const paths = workspacePaths(asked.packagesInfo.packages, asked.layout);
-    writeFileSync(request, JSON.stringify({ files, paths, scan }));
-    const step = ['typescript-module-links', '--request', request, '--out', out];
-    writeFileSync(steps, `${JSON.stringify(step)}\n`);
+    const { steps, ended, out } = written(asked, scan, work);
     const call = ['project-checks', '--steps', steps, '--out', ended];
     const run = sharedOrOwnRun(call, { binary, environment, timeoutMs: TOOL_RUN_CEILING_MS });
     const answer = run.status === 0 ? readJson(out).value : undefined;
@@ -64,6 +71,21 @@ function declared(value: unknown): ReadonlySet<string> {
   return new Set(listOf(value).map((pair) => listOf(pair).map(textOf).join('\0')));
 }
 
+function usesFrom(found: unknown): ScanUses | undefined {
+  const chains = listOf(fieldOf(found, 'chains')).map(chainOf);
+  if (chains.length === 0) {
+    return undefined;
+  }
+  const surface = declared(fieldOf(found, 'surface'));
+  const production = declared(fieldOf(found, 'production'));
+  return {
+    chains,
+    testUsed: declared(fieldOf(found, 'tested')),
+    surface: () => surface,
+    productionUsed: () => production,
+  };
+}
+
 export function engineUses(asked: ScanAsked): ScanUses | 'ask-node' | undefined {
   const entries = asked.entryFiles;
   const first = scanned(asked, { entries, support: [], public: [], production: [] });
@@ -80,19 +102,5 @@ export function engineUses(asked: ScanAsked): ScanUses | 'ask-node' | undefined 
     public: asked.publicFiles(files),
     production: productionFiles,
   });
-  if (found === undefined) {
-    return 'ask-node';
-  }
-  const chains = listOf(fieldOf(found, 'chains')).map(chainOf);
-  if (chains.length === 0) {
-    return undefined;
-  }
-  const surface = declared(fieldOf(found, 'surface'));
-  const production = declared(fieldOf(found, 'production'));
-  return {
-    chains,
-    testUsed: declared(fieldOf(found, 'tested')),
-    surface: () => surface,
-    productionUsed: () => production,
-  };
+  return found === undefined ? 'ask-node' : usesFrom(found);
 }

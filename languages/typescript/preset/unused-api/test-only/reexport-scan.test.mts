@@ -15,7 +15,7 @@ const FILES = {
   'src/serve.ts': 'export function serve() {}\n',
 };
 
-function scanned(test: Record<string, string>, environment?: NodeJS.ProcessEnv) {
+function scanned(test: Record<string, string>, environment: NodeJS.ProcessEnv = process.env) {
   const projectRoot = projectWith({ ...FILES, ...test });
   const layout = resolveLayoutFor({ layout: {} });
   const packagesInfo = loadPackages(projectRoot, layout);
@@ -73,10 +73,38 @@ describe('the re-export scan of a project', () => {
       entryFiles: [path.join(projectRoot, 'src/main.ts')],
       publicFiles: () => [],
       walk: codeFilesUnder,
+      environment: process.env,
     };
 
     expect(engineUses(asked)).toBe('ask-node');
     expect(engineUses({ ...asked, walk: () => [] })).toBeUndefined();
+  });
+
+  it.each([
+    ['nothing re-exported', { 'src/main.ts': 'export const own = 1;\n' }],
+    ['nothing a test reads', {}],
+    ['a star in a test', { 'test/all.test.ts': "export * from '../src/serve';\n" }],
+    [
+      'a star in the entry and a renamed pass in a test',
+      {
+        'src/main.ts': "export * from './serve';\n",
+        'test/again.test.ts': "export { serve as again } from '../src/main';\n",
+      },
+    ],
+  ])('finds the same chains in Node and on the engine: %s', (_case, files) => {
+    const ends = (environment?: NodeJS.ProcessEnv) => {
+      const { scan, projectRoot } = scanned(files, environment);
+      return scan?.chains.map(({ node }) => [path.relative(projectRoot, node.file), node.name]);
+    };
+
+    expect(ends({ ...process.env, NITPICKER_ENGINE: 'off' })).toEqual(ends());
+  });
+
+  it('reads in Node when the engine fails', () => {
+    const test = { 'test/serve.test.ts': "import { serve } from '../src/serve';\nserve();\n" };
+    const { scan } = scanned(test, { ...process.env, NITPICKER_ENGINE: process.execPath });
+
+    expect(scan?.chains.map(({ node }) => node.name)).toEqual(['serve']);
   });
 
   it('takes no file as public without entry points or a published package', () => {
