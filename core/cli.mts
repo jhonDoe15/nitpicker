@@ -61,6 +61,12 @@ import { assertEnvironmentSettings } from './configuration/environment/environme
 import { misnamedConfigNotes } from './configuration/environment/misnamed-config.mts';
 import { runMemoryEnvironment } from '../shared/processes/memory/available-memory.mts';
 
+function turnOffStores(arguments_: readonly string[], environment: object): void {
+  if (arguments_.includes('--no-cache')) {
+    Object.assign(environment, { NITPICKER_JAVA_RESULT_STORE: 'off' });
+  }
+}
+
 export function runCli(options: CliInput = {}): ExitCode {
   const detached = detachLocalGitVariables(process.env);
   const cli = withIndexFile(withCliDefaults(options, process), detached);
@@ -88,9 +94,7 @@ export function runCli(options: CliInput = {}): ExitCode {
       ),
     );
   }
-  if (cli.arguments_.includes('--no-cache')) {
-    Object.assign(cli.environment, { NITPICKER_JAVA_RESULT_STORE: 'off' });
-  }
+  turnOffStores(cli.arguments_, cli.environment);
   try {
     if (name !== 'changelog') {
       Object.assign(

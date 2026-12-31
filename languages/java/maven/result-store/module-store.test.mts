@@ -1,12 +1,21 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { mavenModule } from '../test-support/maven-module.mts';
 import type { ToolTask } from '../parallel/concurrent-tools.mts';
+import type { AnsweredSet } from '../compile-sets/answered-sets.mts';
 import { reuseStored, type StoredModule } from './module-store.mts';
-import { pruneEntries } from './stored-results.mts';
+import { pruneEntries, resultStore } from './stored-results.mts';
 
 const projectWith = useTempProjects('nitpicker-module-store-');
 const INPUTS = {
@@ -170,6 +179,128 @@ describe.skipIf(findEngine({}) === undefined)('stored Java check results', () =>
     checked(root, stored);
     expect(checked(root, stored).ran).toBe(true);
     expect(existsSync(path.join(root, 'cache'))).toBe(false);
+  });
+
+  it('reads what Gradle answered about a module', () => {
+    const root = projectWith({ ...INPUTS, 'gradle/G.java': 'class G {}', 'gradle/dep.jar': 'dep' });
+    const set = (name: string, processorOutput: string | undefined): AnsweredSet => ({
+      name,
+      test: false,
+      sources: [path.join(root, 'gradle/G.java')],
+      listed: [],
+      sourceRoots: [],
+      outsideFolders: [],
+      resourceRoots: [],
+      classFolders: [],
+      classDirectory: path.join(root, 'a/target/classes'),
+      classpath: [],
+      processorPath: [],
+      processorOutput,
+      javac: path.join(root, 'jdk/bin/javac'),
+      compiler: {
+        release: undefined,
+        source: undefined,
+        target: undefined,
+      },
+    });
+    const answered = {
+      projectRoot: root,
+      buildFolders: [],
+      sets: [set('main', path.join(root, 'gradle')), set('test', undefined)],
+      otherSets: [],
+      writtenFolders: [],
+      dependencies: [
+        {
+          configuration: 'c',
+          group: 'g',
+          name: 'n',
+          archives: [path.join(root, 'gradle/dep.jar')],
+        },
+      ],
+    };
+    const base = storedModule(root);
+    const stored = { ...base, module: { ...base.module, answered } };
+    checked(root, stored);
+    expect(checked(root, stored).ran).toBe(false);
+    writeFileSync(path.join(root, 'gradle/dep.jar'), 'changed');
+    expect(checked(root, stored).ran).toBe(true);
+  });
+
+  it('keys options that hold sets, other report folders and unreadable role files', () => {
+    const root = projectWith({ ...INPUTS, 'folder-role/x': 'x' });
+    const stored = { ...storedModule(root), springRules: path.join(root, 'folder-role') };
+    const report = stored.reportDir;
+    const task: ToolTask = {
+      name: 'runPmd',
+      url: import.meta.url,
+      options: {
+        reportDir: path.join(root, 'elsewhere'),
+        names: new Set(['a']),
+        nested: { reportDir: report },
+      },
+      run: () => undefined,
+    };
+    const pending = reuseStored([{ tasks: [task], stored }]).tasks[0];
+    expect(pending?.options['reportDir']).toBe(path.join(root, 'elsewhere'));
+    expect(pending?.options['nested']).toEqual({ reportDir: path.join(report, '.checks/runPmd') });
+  });
+
+  it('drops the lint reuse folder when module checks are restored', () => {
+    const root = projectWith(INPUTS);
+    const stored = storedModule(root);
+    const task: ToolTask = {
+      name: 'runModuleChecks',
+      url: import.meta.url,
+      options: { reportDir: stored.reportDir },
+      run: () => undefined,
+    };
+    reuseStored([{ tasks: [task], stored }]).keep();
+    const lint = path.join(stored.module.buildDirectory, 'nitpicker-lint');
+    mkdirSync(lint, { recursive: true });
+    expect(reuseStored([{ tasks: [task], stored }]).tasks).toEqual([]);
+    expect(existsSync(lint)).toBe(false);
+  });
+
+  it('reuses nothing without an engine', () => {
+    const root = projectWith(INPUTS);
+    const stored = storedModule(root, { NITPICKER_ENGINE: 'off' });
+    checked(root, stored);
+    expect(checked(root, stored).ran).toBe(true);
+  });
+
+  it.skipIf(process.platform === 'win32').each([
+    ['fails', 'exit 1'],
+    ['gives no key', `printf '{"keys":{}}' > "$5"`],
+  ])('runs every check when the key command %s', (_case, command) => {
+    const root = projectWith({ ...INPUTS, 'engine.sh': `#!/bin/sh\n${command}\n` });
+    chmodSync(path.join(root, 'engine.sh'), 0o755);
+    const stored = storedModule(root, {
+      NITPICKER_ENGINE: path.join(root, 'engine.sh'),
+      NITPICKER_JAVA_RESULT_STORE: 'verify',
+    });
+    checked(root, stored);
+    expect(checked(root, stored).ran).toBe(true);
+  });
+
+  it('stores a result whose engine notice is not a failure, and not one that is', () => {
+    const root = projectWith(INPUTS);
+    const stored = storedModule(root);
+    const notice = (failed: boolean): string => JSON.stringify({ step: 'pmd', failed });
+    checked(root, stored, 'engine-notice-a.json', 'a', notice(false));
+    expect(checked(root, stored, 'engine-notice-a.json', 'a', notice(false)).ran).toBe(false);
+    checked(root, stored, 'engine-notice-b.json', 'b', notice(true));
+    expect(checked(root, stored, 'engine-notice-b.json', 'b', notice(true)).ran).toBe(true);
+  });
+
+  it('names every file that differs from an entry, and none without an entry', () => {
+    const root = projectWith({ 'first/a': '1', 'first/b': '2', 'second/b': '2', 'second/c': '3' });
+    const store = resultStore(path.join(root, 'entries'));
+    const report = path.join(root, 'report');
+    expect(store.differences('k', path.join(root, 'first'))).toEqual([]);
+    store.keep('k', path.join(root, 'first'), report);
+    expect(store.differences('k', path.join(root, 'second'))).toEqual(['a', 'c']);
+    store.keep('empty', path.join(root, 'missing'), report);
+    expect(store.restore('empty', report)).toBe(true);
   });
 
   it('removes entries that were not read for 14 days', () => {

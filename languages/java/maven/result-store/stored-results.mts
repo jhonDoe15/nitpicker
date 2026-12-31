@@ -16,7 +16,7 @@ import {
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
-import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
 import { storedNoticeOf } from '../../../../shared/engine/notices/engine-notices.mts';
 
 const KEPT_DAYS = 14;
@@ -81,13 +81,10 @@ function entryOutputs(store: CacheStore, key: string): Output[] | undefined {
   if (text === undefined || !text.startsWith(entryStart(key)) || !text.endsWith('}}')) {
     return undefined;
   }
-  const files = fieldOf(parseJson(text), 'files');
-  return typeof files === 'object' && files !== null
-    ? Object.entries(files).map(([name, content]) => ({
-        name,
-        content: Buffer.from(String(content), 'base64'),
-      }))
-    : undefined;
+  return Object.entries(fieldsOf(fieldOf(parseJson(text), 'files'))).map(([name, content]) => ({
+    name,
+    content: Buffer.from(String(content), 'base64'),
+  }));
 }
 
 function entryStart(key: string): string {
