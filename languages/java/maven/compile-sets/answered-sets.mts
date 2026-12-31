@@ -1,3 +1,4 @@
+import { classFiles } from '../../builds/class-file/class-file.mts';
 import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import type { CompileSet, Modular } from './compile-sets.mts';
 import type { CompilerSettings } from './compiler-types.mts';
@@ -31,6 +32,31 @@ export type WithAnsweredSets = {
 
 export function mainSet({ answered }: WithAnsweredSets): AnsweredSet | undefined {
   return answered?.sets.find((set) => !set.test);
+}
+
+function classFoldersOf({ classFolders, classDirectory }: AnsweredSet): string[] {
+  const others = classFolders.filter(
+    (folder) => folder !== classDirectory && classFiles(folder).length > 0,
+  );
+  return [classDirectory, ...others];
+}
+
+/** The class folders of the main classes: javac's, then those of other languages, such as Kotlin's. */
+export function mainClassFolders(
+  module: WithAnsweredSets & { readonly outputDirectory: string },
+): string[] {
+  const main = mainSet(module);
+  return main === undefined ? [module.outputDirectory] : classFoldersOf(main);
+}
+
+/** The class folders of the test source sets that `kept` selects; all of them when it is left out. */
+export function testClassFolders(
+  { answered, testOutputDirectory }: WithAnsweredSets & { readonly testOutputDirectory: string },
+  kept: (set: AnsweredSet) => boolean = () => true,
+): string[] {
+  return answered === undefined
+    ? [testOutputDirectory]
+    : answered.sets.filter((set) => set.test && kept(set)).flatMap(classFoldersOf);
 }
 
 export function answeredCompileSet(

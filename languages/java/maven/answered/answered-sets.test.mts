@@ -1,11 +1,14 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { moduleOf } from '../../builds/gradle-answer/read-answer.mts';
 import { answeredModuleFields } from '../../builds/gradle-answer/test-support/gradle-files.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
+import { mainClassFolders, testClassFolders } from '../compile-sets/answered-sets.mts';
 import { compileSets } from '../compile-sets/compile-sets.mts';
 import { compilerOf } from '../compile-sets/compiler-types.mts';
+import { spotbugsEnginePlan } from '../security/spotbugs-engine-plan.mts';
 import type { MavenModule } from '../typed/maven-values.mts';
 import { answeredDependencies } from '../guards/answered-dependencies.mts';
 import { answeredLint } from '../guards/answered-lint.mts';
@@ -115,5 +118,53 @@ describe('answeredDependencies', () => {
         },
       ],
     });
+  });
+});
+
+describe('the class folders of an answered module with a second language', () => {
+  function mixed(files: readonly string[]): { root: string; module: MavenModule } {
+    const root = projectWith({});
+    for (const file of files) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), '');
+    }
+    const module = moduleIn(root);
+    const answered = module.answered;
+    if (answered === undefined) {
+      throw new Error('no answer');
+    }
+    const sets = answered.sets.map((set) => ({
+      ...set,
+      classFolders: [set.classDirectory, path.join(root, 'kotlin', set.name)],
+    }));
+    return { root, module: { ...module, answered: { ...answered, sets } } };
+  }
+
+  it('are javac and every other folder that holds classes', () => {
+    const { root, module } = mixed(['kotlin/main/A.class', 'kotlin/dockerTest/B.class']);
+    const java = (name: string): string => path.join(root, 'build/classes/java', name);
+
+    expect(mainClassFolders(module)).toEqual([java('main'), path.join(root, 'kotlin/main')]);
+    expect(testClassFolders(module)).toEqual([
+      java('test'),
+      java('dockerTest'),
+      path.join(root, 'kotlin/dockerTest'),
+    ]);
+  });
+
+  it('leave SpotBugs to read a module that javac wrote no class of', () => {
+    const { root, module } = mixed(['kotlin/main/A.class']);
+
+    const plan = spotbugsEnginePlan({
+      module,
+      reportDir: path.join(root, 'target/nitpicker'),
+      compiler: compilerOf({}),
+      compileClasspath: [],
+      auxiliary: [],
+      javaHome: '/jdk',
+      analyzeGenerated: false,
+    });
+
+    expect(plan).toBeUndefined();
   });
 });

@@ -63,12 +63,11 @@ describe('coveredAnswer', () => {
     expect(coveredAnswer(root, {}, () => answer)).toEqual({ answer });
   });
 
-  it('leaves a project with classes of another language to the Gradle tasks', () => {
+  it('takes the answer of a project with classes of another language', () => {
     const root = projectWith({ 'kotlin/demo/A.class': '' });
+    const answer = answerOf(root, [`${root}/kotlin`]);
 
-    expect(coveredAnswer(root, {}, () => answerOf(root, [`${root}/kotlin`]))).toEqual({
-      left: ':p holds classes of a language other than Java',
-    });
+    expect(coveredAnswer(root, {}, () => answer)).toEqual({ answer });
   });
 
   it('leaves a project that does not compile to the Gradle tasks, which report why', () => {

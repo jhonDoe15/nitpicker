@@ -30,6 +30,7 @@ import { type SourceModule, compilerOf } from '../compile-sets/compiler-types.mt
 import { jdkHome } from '../programs/jdk-home.mts';
 import { runJava } from '../programs/java-command.mts';
 import type { ToolClasspaths } from '../typed/kotlin-types.mts';
+import { mainClassFolders, testClassFolders } from '../compile-sets/answered-sets.mts';
 import type { Classpaths } from '../typed/maven-values.mts';
 
 type PmdOptions = {
@@ -80,8 +81,8 @@ function writeAuxClasspath({
   const entries = new Set([
     ...classpaths.mainCompile,
     ...classpaths.testCompile,
-    module.outputDirectory,
-    module.testOutputDirectory,
+    ...mainClassFolders(module),
+    ...testClassFolders(module),
   ]);
   writeFileSync(file, '');
   let separator = '';

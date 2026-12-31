@@ -1,4 +1,3 @@
-import { classFiles } from '../class-file/class-file.mts';
 import { readPinnedTools } from '../../catalog/java-build.mts';
 import { javaFormatterSettings } from '../../adapters/style/java-style.mts';
 import type { JavaRunOptions } from '../../adapters/typed/java-run-options.mts';
@@ -9,7 +8,7 @@ import { withoutTestTools } from '../../maven/quick/maven-quick.mts';
 import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
 import { fieldOf, messageOf } from '../../../../shared/values/readers.mts';
 import { askGradle } from './ask-gradle.mts';
-import type { AnsweredModule, GradleAnswer } from './read-answer.mts';
+import type { GradleAnswer } from './read-answer.mts';
 
 const RUNNER_VARIABLE = 'NITPICKER_JAVA_RUNNER';
 
@@ -32,19 +31,6 @@ export function wantedTools(policy: JavaPolicy): Record<string, readonly string[
   );
 }
 
-function holdsOtherLanguages({ sets }: AnsweredModule): boolean {
-  return sets.some(({ classFolders, classDirectory }) =>
-    classFolders.some((folder) => folder !== classDirectory && classFiles(folder).length > 0),
-  );
-}
-
-function uncovered({ modules }: GradleAnswer): string | undefined {
-  const other = modules.find(holdsOtherLanguages);
-  return other === undefined
-    ? undefined
-    : `${other.path} holds classes of a language other than Java`;
-}
-
 export function leftToGradle(reason: string): { readonly tool: string; readonly message: string } {
   return {
     tool: 'java',
@@ -61,9 +47,7 @@ export function coveredAnswer(
   ask: typeof askGradle = askGradle,
 ): Covered {
   try {
-    const answer = ask(projectRoot, { ...options, tools: wantedTools(options.policy ?? {}) });
-    const left = uncovered(answer);
-    return left === undefined ? { answer } : { left };
+    return { answer: ask(projectRoot, { ...options, tools: wantedTools(options.policy ?? {}) }) };
   } catch (error) {
     if (fieldOf(error, 'timedOut') !== undefined) {
       throw error;

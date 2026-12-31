@@ -3,10 +3,14 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
 import type { Classpaths } from '../typed/maven-values.mts';
+import { mainClassFolders, type WithAnsweredSets } from '../compile-sets/answered-sets.mts';
 import { minimumJava } from '../jdk/maven-jdk.mts';
 import { moduleEffectsOptions } from '../../adapters/effects/effects-options.mts';
 
-type EffectsModule = { readonly basedir: string; readonly outputDirectory: string };
+type EffectsModule = WithAnsweredSets & {
+  readonly basedir: string;
+  readonly outputDirectory: string;
+};
 export type EffectsContext = {
   readonly module: EffectsModule;
   readonly classpaths: Classpaths;
@@ -26,7 +30,7 @@ function insideBuild(
   const resolved = path.resolve(entry);
   return (
     resolved.startsWith(`${root}${path.sep}`) &&
-    resolved !== path.resolve(module.outputDirectory) &&
+    !mainClassFolders(module).some((folder) => resolved === path.resolve(folder)) &&
     (statSync(resolved).isDirectory() || resolved.endsWith('.jar'))
   );
 }
@@ -40,7 +44,7 @@ export function inputLines({
   readonly options: readonly string[];
 }): string[] {
   return [
-    ...[module.outputDirectory]
+    ...mainClassFolders(module)
       .filter((entry) => existsSync(entry))
       .map((entry) => `main ${entry}`),
     ...classpaths.mainCompile
