@@ -213,7 +213,7 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
       runTask(root, { task: 'nitpickerSpotbugs', properties: ['-Pnitpicker.kotlin=true'] });
       expect(noticeIn(root, '.')).toEqual(
         ranInstead(
-          'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
+          'in module shop, SpotBugs reads the Java classes of a Kotlin module next to the Kotlin ones',
         ),
       );
     },

@@ -104,8 +104,10 @@ More shapes that no one can act on are left out, each a known difference from th
   `getLong`, `getBoolean` or `getProperty` with literal keys on a `Properties`, `PropertyResolver` or a type named
   `..Config`, `..Settings` or `..Properties`.
 - `UWF_*` and `NP_UNWRITTEN_*`: dropped for a field whose name the code hands to a lookup by name, such as
-  `AtomicReferenceFieldUpdater.newUpdater` or `getDeclaredField`, or that is stored into on an object whose type the
-  sources do not show.
+  `AtomicReferenceFieldUpdater.newUpdater` or `getDeclaredField`, that generated code or a class of another language in
+  the module stores into, or that is stored into on an object whose type the sources do not show. Dropped too in a
+  class a framework fills: one with an annotation of JPA, JAXB, Jackson, Spring Data, picocli or
+  `@ConfigurationProperties`, or one a Gson or Jackson mapper reads.
 - `DP_DO_INSIDE_DO_PRIVILEGED` and `DP_CREATE_CLASSLOADER_INSIDE_DO_PRIVILEGED`: dropped when the module compiles
   for Java 17 or later, where the security manager is deprecated for removal.
 - `PREDICTABLE_RANDOM`: also not reported when every number only picks a server (an index into a collection whose
