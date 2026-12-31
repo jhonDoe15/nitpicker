@@ -7,6 +7,7 @@ mod versions;
 
 use crate::near::findings::{Finding, Prepared, RawUnit, found_in, input_problem, parsed, prepared, whole_match};
 use crate::near::judge::meaning::same_meaning;
+use crate::near::text::mapped_surrogates;
 use crate::near::tree::{Tree, compare_text, json_text, make, pre_order, text as text_of};
 use rayon::prelude::*;
 use serde::Deserialize;
@@ -209,7 +210,8 @@ pub fn near_duplicate_report(args: &[String]) {
     let mut headers = Vec::new();
     let mut trees = Vec::new();
     while let Some(header) = lines.next() {
-        headers.push(serde_json::from_str::<Header>(header).unwrap_or_else(|problem| input_problem(problem)));
+        let header = mapped_surrogates(header);
+        headers.push(serde_json::from_str::<Header>(&header).unwrap_or_else(|problem| input_problem(problem)));
         trees.push(lines.next().unwrap_or_else(|| input_problem("a unit without a tree")));
     }
     let trees = parsed(&trees);

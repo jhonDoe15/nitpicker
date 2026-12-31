@@ -150,4 +150,28 @@ describe('near-duplicate in TypeScript and JavaScript', () => {
       ],
     ]);
   });
+
+  it('still inlines a small helper that no other function is compared with', () => {
+    const load = (name: string, pushed: string) =>
+      source(
+        `export function ${name}(rows: Row[], limit: number) {`,
+        '  const out: string[] = [];',
+        '  for (const row of rows) {',
+        '    if (row.size > limit && row.active) {',
+        `      out.push(${pushed});`,
+        '    }',
+        '  }',
+        '  audit(out.length, limit);',
+        '  return out.sort();',
+        '}',
+      );
+    const label =
+      "function label(row: Row) { return row.name.trim().toUpperCase() + ':' + row.id; }";
+    const files = {
+      'src/users.ts': source(label, load('loadUsers', 'label(row)')),
+      'src/groups.ts': load('loadGroups', "row.name.trim().toUpperCase() + ':' + row.id"),
+    };
+
+    expect(nearDuplicates(files)[0]?.message).toContain('once same-file helper calls are inlined');
+  });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { withJavascriptOracle } from '../../../engine/notices/javascript-oracle.mts';
 import { COPIES } from '../../../near-duplicates/test-support/copies.mts';
 import { javascriptUnits } from '../../../near-duplicates/test-support/javascript.mts';
@@ -28,6 +28,14 @@ describe('the near-duplicate findings from the engine', () => {
 
     expect(expected.length).toBeGreaterThan(0);
     expect(engineReport(units, context, false)).toEqual(expected);
+  });
+
+  it('fail loudly when the engine is required and its call fails', () => {
+    vi.stubEnv('NITPICKER_ENGINE', process.execPath);
+    vi.stubEnv('NITPICKER_NEAR_DUPLICATE_ENGINE', 'required');
+
+    expect(() => engineReport(units, context, false)).toThrow('near-duplicate-report ended');
+    vi.unstubAllEnvs();
   });
 
   it('are left to JavaScript when two functions have one identity', () => {
