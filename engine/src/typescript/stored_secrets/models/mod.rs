@@ -28,6 +28,8 @@ pub struct Model {
     pub library: Library,
     pub columns: Vec<Column>,
     pub relations: Vec<Relation>,
+    /// What the `transform` of `toObject` leaves out.
+    pub stripped: Vec<String>,
     /// What a `post('save')` hook empties in the row that was saved.
     pub blanked: Vec<String>,
     /// What writing a row of it leaves out.
@@ -43,6 +45,7 @@ impl Model {
             library,
             columns: Vec::new(),
             relations: Vec::new(),
+            stripped: Vec::new(),
             blanked: Vec::new(),
             unwritten: Vec::new(),
             opaque: false,
@@ -66,10 +69,23 @@ impl Model {
 #[derive(Default)]
 pub struct Models {
     all: Vec<Model>,
+    /// The libraries whose rows something that cannot be read may strip.
+    pub unreadable: Vec<Library>,
 }
 
 impl Models {
-    pub fn add(&mut self, model: Model) {
+    /// Two apps of a repository may each declare a model of one name: only the columns of both are certain.
+    pub fn add(&mut self, mut model: Model) {
+        model.opaque |= self.unreadable.contains(&model.library);
+        let known = self
+            .all
+            .iter()
+            .find(|known| known.name == model.name && known.library == model.library);
+        if let Some(known) = known.filter(|known| !known.columns.is_empty() && !model.columns.is_empty()) {
+            model
+                .columns
+                .retain(|column| known.columns.iter().any(|one| one.name == column.name));
+        }
         self.all
             .retain(|known| known.name != model.name || known.library != model.library);
         self.all.push(model);

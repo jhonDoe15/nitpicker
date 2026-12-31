@@ -183,3 +183,40 @@ export const User = model('User', schema);
 --- src/users.ts
 import { User } from './models/user';
 export const register = async (req, res) => res.status(201).json(await User.create(req.body));
+=== the variable is replaced or emptied after the test that finds it
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+export const one = async (req, res) => {
+  let user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  if (user) {
+    user = { id: user.id, email: user.email };
+  }
+  res.json(user);
+};
+export const all = async (_req, res) => {
+  const users = await prisma.user.findMany();
+  for (let i = 0; i < users.length; i++) users[i] = { id: users[i].id };
+  res.json(users);
+};
+export const masked = async (req, res) => {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  user.password = '*'.repeat(8);
+  user.resetToken = null;
+  res.json(user);
+};
+export const stripped = async (req, res) => {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  Object.keys(user).forEach((key) => {
+    if (req.hidden.includes(key)) delete user[key];
+  });
+  res.json(user);
+};
+--- src/app.ts
+import express from 'express';
+import { all, masked, one, stripped } from './users';
+const app = express();
+app.get('/users/:id', one);
+app.get('/users', all);
+app.get('/masked/:id', masked);
+app.get('/stripped/:id', stripped);

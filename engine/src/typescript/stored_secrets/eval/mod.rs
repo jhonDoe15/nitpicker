@@ -11,6 +11,7 @@ use super::value::{Closure, Heap, Scope, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+pub use calls::root;
 pub use values::copies::Exposed;
 
 /// How deep calls are followed, and how much one entry may run.
@@ -32,6 +33,8 @@ pub struct Frame {
     pub returned: Vec<Value>,
     pub branches: usize,
     pub stopped: bool,
+    /// The variable that the `if` without an `else` around this code tests for being there.
+    pub tested: Option<String>,
 }
 
 pub struct Machine<'p> {
@@ -50,6 +53,9 @@ pub struct Machine<'p> {
     pub depth: usize,
     pub steps: usize,
     running: Vec<usize>,
+    /// The exports being looked up, which a cycle of imports would ask for again.
+    resolving: Vec<(usize, String)>,
+    lookups: usize,
 }
 
 impl<'p> Machine<'p> {
@@ -69,6 +75,8 @@ impl<'p> Machine<'p> {
             depth: 0,
             steps: 0,
             running: Vec::new(),
+            resolving: Vec::new(),
+            lookups: 0,
         }
     }
 
@@ -98,7 +106,8 @@ impl<'p> Machine<'p> {
             return self.declare(frame.scope, name, value);
         };
         let old = self.scopes[scope].values[name].clone();
-        let keeps = frame.branches > 0 || matches!(value, Value::Unknown | Value::Empty);
+        let skipped = frame.tested.as_deref() != Some(name);
+        let keeps = (frame.branches > 0 && skipped) || matches!(value, Value::Unknown | Value::Empty);
         let value = if keeps { Value::union(old, value) } else { value };
         self.declare(scope, name, value);
     }
@@ -142,6 +151,21 @@ impl<'p> Machine<'p> {
     }
 
     pub fn exported(&mut self, module: usize, name: &str, depth: usize) -> Option<Value> {
+        let asked = (module, name.to_string());
+        if self.resolving.is_empty() {
+            self.lookups = 0;
+        }
+        self.lookups += 1;
+        if self.lookups > 500 || self.resolving.contains(&asked) {
+            return None;
+        }
+        self.resolving.push(asked);
+        let found = self.resolved_export(module, name, depth);
+        self.resolving.pop();
+        found
+    }
+
+    fn resolved_export(&mut self, module: usize, name: &str, depth: usize) -> Option<Value> {
         let project = self.project;
         let source = &project.modules[module];
         if let Some((_, local)) = source.exports.iter().find(|(exported, _)| exported == name) {
@@ -194,6 +218,7 @@ impl<'p> Machine<'p> {
             returned: Vec::new(),
             branches: 0,
             stopped: false,
+            tested: None,
         };
         let function = closure.function.clone();
         for (at, parameter) in function.params.iter().enumerate() {

@@ -2,14 +2,46 @@ use super::{Frame, Machine};
 use crate::typescript::stored_secrets::value::{Scope, Value};
 use crate::typescript::syntax::{Kind, Node, Pattern, Stmt};
 
-/// Whether a test asks for the environment the code runs in.
 fn asks_environment(node: &Node) -> bool {
     match &node.kind {
         Kind::Name(name) => name == "NODE_ENV",
         Kind::Member(object, name) => name == "NODE_ENV" || asks_environment(object),
-        Kind::Binary(_, one, other) | Kind::Logical(one, other) => asks_environment(one) || asks_environment(other),
-        Kind::Negated(inner) => asks_environment(inner),
         _ => false,
+    }
+}
+
+/// Which branches of a test never run in production: `(then, other)`.
+fn development(node: &Node) -> (bool, bool) {
+    match &node.kind {
+        Kind::Negated(inner) => {
+            let (then, other) = development(inner);
+            (other, then)
+        }
+        Kind::Logical(one, other) => (development(one).0 || development(other).0, false),
+        Kind::Binary(operator, one, other) => {
+            let (asked, text) = match asks_environment(one) {
+                true => (true, other),
+                false => (asks_environment(other), one),
+            };
+            let Kind::Text(mode) = &text.kind else {
+                return (false, false);
+            };
+            if !asked {
+                return (false, false);
+            }
+            let then = operator.starts_with('=') != (mode == "production");
+            (then, !then)
+        }
+        _ => (false, false),
+    }
+}
+
+/// The variable that a test such as `if (users.length)` asks for.
+fn tested(node: &Node) -> Option<&str> {
+    match &node.kind {
+        Kind::Name(name) => Some(name),
+        Kind::Member(object, name) if name == "length" => tested(object),
+        _ => None,
     }
 }
 
@@ -32,6 +64,7 @@ impl Machine<'_> {
             returned: Vec::new(),
             branches: 0,
             stopped: false,
+            tested: None,
         };
         let body = &project.modules[module].body;
         for statement in body {
@@ -97,13 +130,18 @@ impl Machine<'_> {
                 }
             }
             Stmt::If(test, then, other) => {
-                if asks_environment(test) {
-                    frame.stopped |= returns(then) || returns(other);
-                    return;
-                }
+                let (skip_then, skip_other) = development(test);
                 self.eval(frame, test);
-                self.branch(frame, then);
-                self.branch(frame, other);
+                let asked = tested(test).filter(|_| other.is_empty()).map(str::to_string);
+                let before = std::mem::replace(&mut frame.tested, asked);
+                if !skip_then {
+                    self.branch(frame, then);
+                }
+                frame.tested = before;
+                if !skip_other {
+                    self.branch(frame, other);
+                }
+                frame.stopped |= skip_other && returns(then);
             }
             Stmt::Block(inner) => self.run(frame, inner),
             Stmt::Loop(pattern, over, body) => {

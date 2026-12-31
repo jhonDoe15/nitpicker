@@ -4,6 +4,10 @@ use crate::typescript::stored_secrets::libraries::Selection;
 use crate::typescript::stored_secrets::models::Model;
 use crate::typescript::stored_secrets::value::{Object, Value};
 
+fn off(value: &Value) -> bool {
+    matches!(value, Value::Flag(false) | Value::Empty)
+}
+
 impl Machine<'_> {
     /// What the `$project` and `$unset` stages of a pipeline keep out of a row.
     fn staged(&mut self, row: &Value, model: &Model, stage: &Value) {
@@ -15,7 +19,6 @@ impl Machine<'_> {
             return;
         };
         let kept = self.entries(&projection).unwrap_or_default();
-        let off = |value: &Value| matches!(value, Value::Flag(false) | Value::Empty);
         let excluding = kept.iter().all(|(_, value)| off(value));
         for column in model.secrets() {
             let named = kept.iter().find(|(name, _)| *name == column.name);
@@ -78,7 +81,7 @@ impl Machine<'_> {
             self.staged(&base, model, stage);
             if let Some(projection) = self.entry(stage, "$project") {
                 let kept = self.entries(&projection).unwrap_or_default();
-                let excluding = kept.iter().all(|(_, value)| matches!(value, Value::Flag(false)));
+                let excluding = kept.iter().all(|(_, value)| off(value));
                 if !excluding {
                     joined.retain(|(field, _)| kept.iter().any(|(name, _)| name == field));
                 }

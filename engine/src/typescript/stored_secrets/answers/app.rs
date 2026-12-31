@@ -2,7 +2,7 @@
 use super::{Answering, Entry};
 use crate::typescript::stored_secrets::eval::Machine;
 use crate::typescript::stored_secrets::models::classes;
-use crate::typescript::stored_secrets::value::{Object, Value};
+use crate::typescript::stored_secrets::value::{Library, Object, Value};
 use crate::typescript::syntax::{Class, Kind, Node, Stmt};
 use regex::Regex;
 use std::sync::{Arc, LazyLock};
@@ -10,7 +10,28 @@ use std::sync::{Arc, LazyLock};
 const HANDLERS: &[&str] = &["Get", "Post", "Put", "Patch", "Delete", "All", "Options", "Head"];
 
 static INTERCEPTOR: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"useGlobalInterceptors\(\s*new\s+(\w+)|APP_INTERCEPTOR\s*,\s*useClass\s*:\s*(\w+)").expect("valid")
+    Regex::new(r"useGlobalInterceptors\(([^;]*)\)|APP_INTERCEPTOR\s*,\s*useClass\s*:\s*(\w+)").expect("valid")
+});
+static CREATED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"new\s+(\w+)").expect("valid"));
+/// A sign-in that the app replaces on the request.
+static SIGNED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\breq(uest)?\.user\s*=[^=]").expect("valid"));
+/// What may strip the rows of a library where the rule cannot follow it.
+static STRIPPING: LazyLock<[(Regex, Library); 4]> = LazyLock::new(|| {
+    let found = |pattern: &str| Regex::new(pattern).expect("valid");
+    [
+        (
+            found(
+                r#"mongoose\.set\(\s*['"]toJSON|mongoose\.plugin\(|\.pre\(\s*(/\^find|['"]find\w*['"])[\s\S]{0,200}?select\("#,
+            ),
+            Library::Mongoose,
+        ),
+        (found(r"\.\$use\(|\$extends\(\s*\{\s*query\b"), Library::Prisma),
+        (found(r"@AfterLoad\(\)[\s\S]{0,200}?delete\s+this\."), Library::TypeOrm),
+        (
+            found(r"extends\s+Model\b[\s\S]{0,2000}?\btoJSON\s*\("),
+            Library::Sequelize,
+        ),
+    ]
 });
 static REPLACED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"['"]json replacer['"]|\bres\.(json|send)\s*="#).expect("valid"));
@@ -38,12 +59,21 @@ impl Machine<'_> {
                 continue;
             }
             self.facts.replaced_json |= REPLACED.is_match(&source.text);
+            self.facts.assigns_user |= SIGNED.is_match(&source.text);
+            for (pattern, library) in STRIPPING.iter() {
+                if pattern.is_match(&source.text) && !self.models.unreadable.contains(library) {
+                    self.models.unreadable.push(*library);
+                }
+            }
             for found in INTERCEPTOR.captures_iter(&source.text) {
-                let name = found.get(1).or_else(|| found.get(2)).map_or("", |name| name.as_str());
-                if name == "ClassSerializerInterceptor" {
-                    self.facts.excluding_all = true;
-                } else if !self.is_transparent(name) {
-                    self.facts.unreadable_interceptor = true;
+                let given = found.get(1).map_or("", |given| given.as_str());
+                let created = CREATED.captures_iter(given).filter_map(|one| one.get(1));
+                for name in created.chain(found.get(2)) {
+                    if name.as_str() == "ClassSerializerInterceptor" {
+                        self.facts.excluding_all = true;
+                    } else if !self.is_transparent(name.as_str()) {
+                        self.facts.unreadable_interceptor = true;
+                    }
                 }
             }
         }

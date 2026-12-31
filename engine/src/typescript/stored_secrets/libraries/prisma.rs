@@ -75,14 +75,17 @@ impl Machine<'_> {
         at: (&str, usize),
     ) -> Value {
         let (query, module) = at;
-        let omitted: Vec<String> = match client {
-            Value::Client(Client::Prisma(omit)) => omit
-                .iter()
-                .filter(|(of, _)| of.eq_ignore_ascii_case(model))
-                .map(|(_, column)| column.clone())
-                .collect(),
-            _ => Vec::new(),
-        };
+        let omitted: Vec<String> = client
+            .each()
+            .into_iter()
+            .filter_map(|one| match one {
+                Value::Client(Client::Prisma(omit)) => Some(omit),
+                _ => None,
+            })
+            .flatten()
+            .filter(|(of, _)| of.eq_ignore_ascii_case(model))
+            .map(|(_, column)| column)
+            .collect();
         let options = match options {
             Value::Empty => Value::Flag(true),
             options => options.clone(),

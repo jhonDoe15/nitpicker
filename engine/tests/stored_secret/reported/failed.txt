@@ -222,3 +222,27 @@ export async function login(req, res) {
   if (!(await verify(user.password, req.body.password))) return res.sendStatus(401);
   return res.json(«user»);
 }
+=== Exclude that only works on the way in
+--- src/user.entity.ts
+import { Exclude } from 'class-transformer';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Exclude({ toClassOnly: true }) @Column() password: string;
+}
+--- src/main.ts
+app.useGlobalInterceptors(new ClassSerializerInterceptor(reflector));
+--- src/users.controller.ts
+import { Controller, Get } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from './user.entity';
+@Controller('users')
+export class UsersController {
+  constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
+  @Get()
+  list() {
+    return «this.users.find()»;
+  }
+}

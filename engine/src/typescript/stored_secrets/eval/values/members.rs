@@ -54,6 +54,7 @@ impl Machine<'_> {
             returned: Vec::new(),
             branches: 0,
             stopped: false,
+            tested: None,
         }
     }
 

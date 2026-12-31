@@ -84,7 +84,16 @@ impl Machine<'_> {
         Some(self.documents(&model, &selection, many, query, frame.module))
     }
 
-    /// `aggregate([{ $lookup }, { $project }])`: the rows that are joined in.
+    fn stripped(&self, value: &Value) -> Vec<String> {
+        let rows = self.held_rows(value, 0).into_iter();
+        rows.filter_map(|id| match self.heap.get(id) {
+            Object::Row(row) => self.models.find(row.library, &row.model),
+            _ => None,
+        })
+        .flat_map(|model| model.stripped.clone())
+        .collect()
+    }
+
     /// The rows a value holds, through lists.
     pub fn held_rows(&self, value: &Value, depth: usize) -> Vec<usize> {
         let mut found = Vec::new();
@@ -199,7 +208,12 @@ impl Machine<'_> {
                 let pair = vec![value.clone(), Value::Unknown];
                 Some(self.heap.add(Object::Tuple(pair)))
             }
-            "toObject" | "get" if is_row => Some(self.copy(value, false, 0)),
+            "toObject" | "get" if is_row => {
+                let copy = self.copy(value, false, 0);
+                let stripped: Vec<String> = self.stripped(value);
+                stripped.iter().for_each(|column| self.drop_column(&copy, column));
+                Some(copy)
+            }
             "toJSON" if is_row => Some(self.copy(value, true, 0)),
             "save" | "reload" => Some(value.clone()),
             "set" | "setDataValue" if is_row => {

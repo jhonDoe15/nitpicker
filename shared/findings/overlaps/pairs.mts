@@ -12,7 +12,6 @@ const LOG_AND_RETHROW = { tool: 'eslint-errors', rule: 'nitpicker/no-log-and-ret
 const LINT_TOOL = 'eslint-lint';
 const OUTLIVED = { tool: 'structure', rule: 'work-outlives-timeout' };
 const CATCH_PARAMETER = 'Catch parameter';
-const STORED_SECRET = { tool: 'structure', rule: 'stored-secret-in-response' };
 
 export const CROSS_TOOL_OVERLAPS: readonly Overlap[] = [
   {
@@ -42,9 +41,5 @@ export const CROSS_TOOL_OVERLAPS: readonly Overlap[] = [
   {
     primary: { tool: LINT_TOOL, rule: 'nitpicker/no-retry-without-idempotency' },
     secondary: OUTLIVED,
-  },
-  {
-    primary: STORED_SECRET,
-    secondary: { tool: LINT_TOOL, rule: 'nitpicker/handler-entity-type' },
   },
 ];

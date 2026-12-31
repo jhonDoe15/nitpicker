@@ -250,11 +250,12 @@ export * from './serialize';
 import { Controller, Get } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Serialize } from 'src/shared/interceptors';
+import { Repository } from 'typeorm';
 import { User } from './user.entity';
 import { UserView } from './user.view';
 @Controller('users')
 export class UsersController {
-  constructor(@InjectRepository(User) private readonly users) {}
+  constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
   @Get()
   @Serialize(UserView)
   list() {
@@ -283,11 +284,12 @@ export class UserName {
 import { Controller, Get } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { plainToClass, plainToInstance } from 'class-transformer';
+import { Repository } from 'typeorm';
 import { User } from './user.entity';
 import { UserName, UserView } from './user.views';
 @Controller('users')
 export class UsersController {
-  constructor(@InjectRepository(User) private readonly users) {}
+  constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
   @Get()
   async list() {
     return plainToInstance(UserView, await this.users.find());
@@ -297,3 +299,80 @@ export class UsersController {
     return plainToClass(UserName, await this.users.findOneBy({ id: 1 }));
   }
 }
+=== a hook, a setting or a middleware of the library takes the hash away
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const schema = new Schema({ email: String, password: String });
+schema.pre(/^find/, function (next) {
+  this.select('-password');
+  next();
+});
+export const User = model('User', schema);
+--- src/users.ts
+import { User } from './models/user';
+export const list = async (_req, res) => res.json(await User.find());
+=== the entity empties the hash when it is loaded
+--- src/user.entity.ts
+import { AfterLoad, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Column() password: string;
+  @AfterLoad() hide() {
+    delete this.password;
+  }
+}
+--- src/users.controller.ts
+import { Controller, Get } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from './user.entity';
+@Controller('users')
+export class UsersController {
+  constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
+  @Get()
+  list() {
+    return this.users.find();
+  }
+}
+=== the class serializer is the second global interceptor
+--- src/main.ts
+app.useGlobalInterceptors(new LoggingInterceptor(), new ClassSerializerInterceptor(reflector));
+--- src/logging.ts
+export class LoggingInterceptor {
+  intercept(_context, next) {
+    return next.handle();
+  }
+}
+--- src/user.entity.ts
+import { Exclude } from 'class-transformer';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn() id: number;
+  @Exclude() @Column() password: string;
+}
+--- src/users.controller.ts
+import { Controller, Get } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from './user.entity';
+@Controller('users')
+export class UsersController {
+  constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
+  @Get()
+  list() {
+    return this.users.find();
+  }
+}
+=== a transform of toObject counts where toObject is called
+--- src/models/user.ts
+import { model, Schema } from 'mongoose';
+const schema = new Schema(
+  { email: String, password: String },
+  { toObject: { transform: (_doc, ret) => { delete ret.password; return ret; } } },
+);
+export const User = model('User', schema);
+--- src/users.ts
+import { User } from './models/user';
+export const one = async (req, res) => res.json((await User.findById(req.params.id)).toObject());

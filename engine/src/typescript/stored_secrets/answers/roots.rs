@@ -166,6 +166,9 @@ impl Machine<'_> {
             }
         }
         self.strategies();
+        if self.facts.assigns_user {
+            self.facts.user = None;
+        }
         let mut roots = Vec::new();
         for module in 0..self.project.modules.len() {
             if self.considered(module) {

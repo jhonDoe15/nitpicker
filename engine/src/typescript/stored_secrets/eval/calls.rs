@@ -19,16 +19,16 @@ fn last_name(node: &Node) -> &str {
     }
 }
 
-fn root_name(node: &Node) -> &str {
+pub fn root(node: &Node) -> &str {
     match &node.kind {
         Kind::Name(name) => name,
-        Kind::Member(object, _) | Kind::Call(object, _) => root_name(object),
+        Kind::Member(object, _) | Kind::Call(object, _) => root(object),
         _ => "",
     }
 }
 
 impl Machine<'_> {
-    pub(super) fn arguments(&mut self, frame: &mut Frame, nodes: &[Node]) -> Vec<Value> {
+    pub fn arguments(&mut self, frame: &mut Frame, nodes: &[Node]) -> Vec<Value> {
         nodes.iter().map(|node| self.eval(frame, node)).collect()
     }
 
@@ -145,6 +145,14 @@ impl Machine<'_> {
             _ => false,
         };
         match name {
+            "repeat" | "padStart" | "padEnd" if matches!(receiver, Value::Text(_)) => Some(receiver.clone()),
+            "forEach" if matches!(receiver, Value::Unknown) => {
+                let Some(Value::Function(closure)) = callback else {
+                    return None;
+                };
+                self.invoke(&closure.clone(), &[Value::Unknown], false);
+                Some(Value::Empty)
+            }
             "then" => {
                 let Some(Value::Function(closure)) = callback else {
                     return Some(receiver.clone());
@@ -218,7 +226,7 @@ impl Machine<'_> {
 
     /// A function that cannot be read may have changed its arguments, and runs the functions it is given.
     fn unread(&mut self, callee: &Node, arguments: &[Value]) -> Value {
-        if HARMLESS.contains(&root_name(callee)) || HARMLESS.contains(&last_name(callee)) {
+        if HARMLESS.contains(&root(callee)) || HARMLESS.contains(&last_name(callee)) {
             return Value::Unknown;
         }
         let mut given = None;
@@ -260,6 +268,11 @@ impl Machine<'_> {
                         let transform = options.and_then(|options| self.entry(&options, "transform"));
                         if let (Value::Model(key), Some(transform)) = (&schema, transform) {
                             self.written_by(key, &transform, true);
+                        }
+                        let options = arguments.get(1).and_then(|options| self.entry(options, "toObject"));
+                        let transform = options.and_then(|options| self.entry(&options, "transform"));
+                        if let (Value::Model(key), Some(transform)) = (&schema, transform) {
+                            self.stripped_by(key, &transform);
                         }
                         schema
                     }

@@ -104,15 +104,15 @@ impl Machine<'_> {
                 let object = self.eval(frame, object);
                 if let Value::Text(name) = self.eval(frame, index) {
                     self.put(&object, &name, found.clone());
+                } else if let Value::Ref(id) = object
+                    && let Object::List(items) = self.heap.get_mut(id)
+                {
+                    *items = found.clone();
                 }
             }
             _ => {}
         }
         found
-    }
-
-    fn remove_all(&mut self, value: &Value) {
-        self.blank(value, 0);
     }
 
     fn delete_column(&mut self, object: &Value, name: &str) {
@@ -132,7 +132,7 @@ impl Machine<'_> {
     pub fn delete_key(&mut self, object: &Value, key: &Value) {
         match key {
             Value::Text(name) => self.delete_column(object, name),
-            _ => self.remove_all(object),
+            _ => self.blank(object, 0),
         }
     }
 

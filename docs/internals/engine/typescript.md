@@ -896,7 +896,7 @@ update check reads too. Objects live in a heap, so that `delete`, an assignment 
 code runs (`value.rs`, `eval/`). A query of a database library gives a row that holds the secret columns of its model:
 `models/` reads `*.prisma` files, Drizzle tables, TypeORM entities and Mongoose and Sequelize definitions, and
 `libraries/` applies what each query selects, omits or joins. Where no model is declared, a column counts once the code
-writes it into the row or reads it off it.
+writes it into the row, reads it off it or names it in a query.
 
 `answers/` finds what is sent: route handlers, procedures, controllers, server actions, loaders, props of client
 components, the NextAuth session, signed tokens, cookies and sockets. Which names are secrets is in `names.rs`; a plain
@@ -904,8 +904,11 @@ components, the NextAuth session, signed tokens, cookies and sockets. Which name
 that holds the row, and where a helper sends what it is given, on the argument of the caller.
 
 The rule is silent where the code does not show what is sent: options of a query from elsewhere, a function, middleware
-or interceptor that cannot be read and gets the row, keys that are worked out, a schema from a package, a route for
-development or other servers, and tests.
+or interceptor that cannot be read and gets the row, keys that are worked out, a schema from a package, a branch that
+only runs outside production, a folder named `internal`, and tests. Some things silence more than one answer: code that
+replaces `res.json`, `res.send` or the `json replacer` silences every answer of the project, though not its tokens; a
+global hook, setting or middleware of a library that may strip columns silences that library; and a sign-in of the app
+that writes `req.user` itself hides what Passport loaded.
 
 ## Changes to stored rows that have no effect (`engine/src/typescript/row_changes/`)
 

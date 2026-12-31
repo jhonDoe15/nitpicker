@@ -20,6 +20,15 @@ pub fn has(decorators: &[Node], wanted: &str) -> bool {
     decorators.iter().any(|one| decorator(one).0 == wanted)
 }
 
+/// Whether `@Exclude()` or a `@Transform` keeps a property out of what is written.
+pub fn hides(decorators: &[Node]) -> bool {
+    decorators.iter().any(|one| match decorator(one) {
+        ("Exclude", arguments) => !says(arguments, "toClassOnly", true),
+        ("Transform", _) => true,
+        _ => false,
+    })
+}
+
 /// The class that `() => User` names.
 fn target(node: &Node) -> Option<String> {
     let Kind::Function(function) = &node.kind else {
@@ -33,7 +42,7 @@ fn target(node: &Node) -> Option<String> {
     }
 }
 
-fn says(arguments: &[Node], key: &str, value: bool) -> bool {
+pub fn says(arguments: &[Node], key: &str, value: bool) -> bool {
     arguments.iter().any(|argument| match &argument.kind {
         Kind::Object(entries) => entries.iter().any(|entry| {
             entry.key.as_deref() == Some(key) && matches!(entry.value.kind, Kind::Bool(found) if found == value)
@@ -70,7 +79,7 @@ pub fn entity(class: &Class, decorators: &[Node]) -> Option<Model> {
         }
         if let Some(hidden) = column {
             let exposed = has(&property.decorators, "Expose");
-            let excluded = has(&property.decorators, "Exclude") || (all_excluded && !exposed);
+            let excluded = hides(&property.decorators) || (all_excluded && !exposed);
             model.columns.push(Column {
                 name: property.name.clone(),
                 hidden,

@@ -196,7 +196,10 @@ impl Machine<'_> {
             return self.keep(&row, &Schema::Object(keys, false));
         }
         for property in &class.properties {
-            if classes::has(&property.decorators, "Exclude") {
+            if property.decorators.iter().any(|one| {
+                let (name, arguments) = classes::decorator(one);
+                name == "Exclude" && !classes::says(arguments, "toPlainOnly", true)
+            }) {
                 self.drop_column(&row, &property.name);
             }
         }

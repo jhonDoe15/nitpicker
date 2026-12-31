@@ -55,7 +55,9 @@ impl Machine<'_> {
             }
             ("next/headers", "cookies") => Value::Responder(Responder::Cookies),
             (_, "json" | "data" | "defer") if source.contains("remix") || source.contains("react-router") => first,
-            ("next/server", "json") => nodes.first().map_or(Value::Unknown, |node| self.answer(frame, node)),
+            ("next/server" | "@sveltejs/kit", "json") => {
+                nodes.first().map_or(Value::Unknown, |node| self.answer(frame, node))
+            }
             _ => return None,
         })
     }
@@ -147,7 +149,7 @@ impl Machine<'_> {
                 Some(Value::Unknown)
             }
             ("set", Value::Model(key)) if schema => {
-                let arguments = self.arguments_list(frame, nodes);
+                let arguments = self.arguments(frame, nodes);
                 if matches!(arguments.first(), Some(Value::Text(option)) if &**option == "toJSON") {
                     let transform = arguments.get(1).and_then(|options| self.entry(options, "transform"));
                     if let Some(transform) = transform {
@@ -157,7 +159,7 @@ impl Machine<'_> {
                 Some(Value::Unknown)
             }
             ("define", _) if nodes.len() >= 2 => {
-                let arguments = self.arguments_list(frame, nodes);
+                let arguments = self.arguments(frame, nodes);
                 let Some(Value::Text(model)) = arguments.first() else {
                     return Some(Value::Unknown);
                 };
@@ -183,10 +185,6 @@ impl Machine<'_> {
 
     fn is_schema(&self, key: &str) -> bool {
         self.models.find(Library::Mongoose, key).is_some() && self.named.values().any(|name| name == key)
-    }
-
-    fn arguments_list(&mut self, frame: &mut Frame, nodes: &[Node]) -> Vec<Value> {
-        nodes.iter().map(|node| self.eval(frame, node)).collect()
     }
 
     fn mongoose_model(&mut self, arguments: &[Value]) -> Option<Value> {

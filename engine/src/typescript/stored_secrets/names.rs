@@ -74,7 +74,10 @@ pub fn is_secret<'a>(column: &str, model: &str, columns: impl Iterator<Item = &'
         return false;
     }
     let model = plain(model);
-    if columns.clone().any(|other| plain(other) == "host") {
+    if columns
+        .clone()
+        .any(|other| matches!(plain(other).as_str(), "host" | "hostname" | "ssid"))
+    {
         return false;
     }
     PEOPLE.iter().any(|person| model.contains(person))

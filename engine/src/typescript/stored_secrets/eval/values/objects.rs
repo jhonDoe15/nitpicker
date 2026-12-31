@@ -157,6 +157,17 @@ impl Machine<'_> {
         }
     }
 
+    /// The `transform` of `toObject`, which only an explicit `toObject()` runs.
+    pub fn stripped_by(&mut self, model: &str, transform: &Value) {
+        let before = self.models.find(Library::Mongoose, model);
+        let before = before.map_or(0, |model| model.unwritten.len());
+        self.written_by(model, transform, true);
+        if let Some(model) = self.models.find_mut(Library::Mongoose, model) {
+            let gone = model.unwritten.split_off(before);
+            model.stripped.extend(gone);
+        }
+    }
+
     /// A frame for code that runs in the module of `frame`.
     pub fn inner(&mut self, frame: &Frame) -> Frame {
         let mut inner = self.frame_of(frame.module);

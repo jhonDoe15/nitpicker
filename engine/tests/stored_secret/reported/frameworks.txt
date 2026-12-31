@@ -209,3 +209,9 @@ export const getUser = createServerFn({ method: 'GET' }).handler(async ({ data }
   const user = await prisma.user.findUnique({ where: { id: data } });
   return «password,resetToken|user»;
 });
+=== an endpoint of SvelteKit
+--- prisma/schema.prisma < user.prisma
+--- src/routes/users/+server.ts
+import { json } from '@sveltejs/kit';
+import { prisma } from '$lib/db';
+export const GET = async () => json(await «password,resetToken|prisma.user.findMany()»);

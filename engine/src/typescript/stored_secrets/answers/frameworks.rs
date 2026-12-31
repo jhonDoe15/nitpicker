@@ -1,18 +1,10 @@
 //! Route registrations, procedures and the writes that send something.
 use super::{Answering, Entry};
-use crate::typescript::stored_secrets::eval::{Frame, Machine};
+use crate::typescript::stored_secrets::eval::{Frame, Machine, root};
 use crate::typescript::stored_secrets::value::{Object, Responder, Schema, Value};
 use crate::typescript::syntax::{Kind, Node};
 
 const VERBS: &[&str] = &["get", "post", "put", "patch", "delete", "all", "options", "head"];
-
-fn root(node: &Node) -> &str {
-    match &node.kind {
-        Kind::Name(name) => name,
-        Kind::Member(object, _) | Kind::Call(object, _) => root(object),
-        _ => "",
-    }
-}
 
 /// Whether the call is made on an app or a router.
 fn is_router(object: &Node, first: &Node) -> bool {
