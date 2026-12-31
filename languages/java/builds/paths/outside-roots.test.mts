@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isInOutsideRoot, outsideRootNotes } from './outside-roots.mts';
+import { isInOutsideRoot, javaRunNotes, outsideRootNotes } from './outside-roots.mts';
 
 const made: string[] = [];
 
@@ -62,5 +62,17 @@ describe('outsideRootNotes', () => {
       'The source folder ../shared/src/main/java is outside the project folder',
       'The source folder common/src is outside its Maven module folder',
     ]);
+  });
+});
+
+describe('javaRunNotes', () => {
+  it('names the SpotBugs detectors that ran nowhere', () => {
+    const reportRoot = reportRootWith({});
+    writeFileSync(path.join(reportRoot, 'spotbugs-engine.sarif'), '{}');
+    const module = { dir: '', reportRoot, project: ':', manifest: {} };
+
+    const notes = javaRunNotes([module], reportRoot).map(({ message }) => message);
+
+    expect(notes.join('\n')).toContain('SpotBugs detectors that did not run: ');
   });
 });

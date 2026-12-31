@@ -84,7 +84,22 @@ More shapes that no one can act on are left out, each a known difference from th
   `address`).
 - `UI_INHERITANCE_UNSAFE_GETRESOURCE`: a lookup of a constant name that starts with `/`, the same file for every
   subclass, is passed over, and the first other lookup of the class is judged.
-- `LI_LAZY_INIT_STATIC`: dropped for an `if (field == null)` block that only fills a `String`, boxed or enum field
+- `IM_BAD_CHECK_FOR_ODD`: `x % 2 == 1` is dropped when the code shows that `x` is never negative: a counter that starts
+  at 0 or more and only grows, a length or a size, a value a test before ruled out below 0, a masked or `>>>` one, and
+  the result of `Random.nextInt(bound)`, `Math.max` with such a value or `Math.floorMod`.
+- `ICAST_QUESTIONABLE_UNSIGNED_RIGHT_SHIFT`: only reported for a value that was a `byte` or `short` before the shift.
+- `BSHIFT_WRONG_ADD_PRIORITY`: `x << (8 + y)` is dropped, since the parentheses show it is meant.
+- `IM_AVERAGE_COMPUTATION_COULD_OVERFLOW`: dropped for two `char`, `short` or `byte` values, whose sum fits.
+- `RV_NEGATING_RESULT_OF_COMPARETO`: dropped for a class of the JDK, whose result is never the smallest `int`, unless it is
+  handed a comparator.
+- `EQ_OVERRIDING_EQUALS_NOT_SYMMETRIC`: dropped for a class with a `canEqual` method, the usual way to keep it symmetric.
+- `EQ_ALWAYS_TRUE` and `EQ_ALWAYS_FALSE`: dropped when `equals` also returns something else, such as one that returns
+  `false` only from a `catch`.
+- `EQ_UNUSUAL`: dropped when `equals` hands its argument to a method of the project or an unknown one, which may test the
+  class, or asks `Class.isInstance`.
+- `LI_LAZY_INIT_STATIC` and `LI_LAZY_INIT_UPDATE_STATIC`: dropped when the write puts `null` in the field, the end of an
+  object rather than its start.
+- `LI_LAZY_INIT_STATIC`: also dropped for an `if (field == null)` block that only fills a `String`, boxed or enum field
   from a literal, a `System` property, a boxed `valueOf`/`parse*` of one, or a `get`, `getString`, `getInt`,
   `getLong`, `getBoolean` or `getProperty` with literal keys on a `Properties`, `PropertyResolver` or a type named
   `..Config`, `..Settings` or `..Properties`.
