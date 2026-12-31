@@ -80,17 +80,16 @@ function fileResult({
   return {
     filePath,
     messages: fileDiagnostics
-      .filter((diagnostic) => !isPrivateKeywordMember(diagnostic, bytes))
+      .filter((diagnostic) => !isTypeScriptPrivateMemberReport(diagnostic, bytes))
       .map((diagnostic) => eslintMessage(diagnostic, naming, locate))
       .filter((message) => !isNeutralizerWhitespace(message, neutralized)),
   };
 }
 
-/**
- * ESLint's `no-unused-private-class-members` reads only `#` members. oxlint's also reports TypeScript's `private`
- * ones, which the typescript-eslint rule of the same name reports too.
- */
-function isPrivateKeywordMember({ code, labels }: OxlintDiagnostic, bytes: Buffer): boolean {
+function isTypeScriptPrivateMemberReport(
+  { code, labels }: OxlintDiagnostic,
+  bytes: Buffer,
+): boolean {
   return code === PRIVATE_MEMBERS_CODE && bytes[labels?.[0]?.span.offset ?? 0] !== HASH;
 }
 
