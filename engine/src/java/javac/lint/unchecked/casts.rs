@@ -78,7 +78,7 @@ fn decided(unchecked: &Unchecked, cast: Node) -> Option<bool> {
     {
         return Some(false);
     }
-    if inferred_result(unchecked, value) {
+    if inferred_result(unchecked, value) && !resolver.solved(value) {
         unchecked.lint.hand_back(
             &[super::UNCHECKED, super::super::cast::CAST],
             cast,
