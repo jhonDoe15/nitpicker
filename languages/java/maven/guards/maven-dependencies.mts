@@ -87,7 +87,11 @@ export function dependencyReport({
 }: DependencyRun): Record<string, unknown> {
   const { basedir, pomFile, outputDirectory } = module;
   if (module.answered !== undefined) {
-    return answeredDependencies({ ...module, declared: module.answered.dependencies });
+    return answeredDependencies({
+      ...module,
+      basedir: module.answered.projectRoot,
+      declared: module.answered.dependencies,
+    });
   }
   const names = referencedNames([outputDirectory]);
   const declared = declaredDependencies(readFileSync(pomFile, 'utf8')).filter(

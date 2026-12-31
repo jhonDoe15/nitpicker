@@ -21,6 +21,7 @@ import { type CompilerSettings, compilerOf } from '../compile-sets/compiler-type
 import type { GuardRun } from '../typed/module-run.mts';
 import { answeredLint } from './answered-lint.mts';
 import { walkedRoots } from '../generated/walked-roots.mts';
+import { reportsFrom } from '../paths/module-paths.mts';
 
 type LintRun = Pick<GuardRun, 'module' | 'classpaths' | 'tools' | 'project' | 'spawn'>;
 
@@ -73,7 +74,7 @@ export function lintPlan(run: LintRun): Readonly<Record<string, unknown>> {
   return {
     root: run.project.projectRoot,
     basedir: module.basedir,
-    reportRoot: module.basedir,
+    reportRoot: reportsFrom(module),
     sources: javaFiles(walkedRoots(module, module.sourceRoots)),
     generatedSources: [path.join(module.buildDirectory, 'generated-sources/annotations')],
     classDirectory: module.outputDirectory,
