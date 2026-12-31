@@ -357,7 +357,7 @@ Using a coding agent? Copy the [agent guidance snippet](agents-snippet.md) into 
 
 - **Base**: the merge base of the base ref and `HEAD`.
 - **Head**: your checkout, including committed, staged, unstaged and untracked changes (ignored
-  files are excluded). Your index, branches and files are not touched. In CI the checkout is clean,
+  files are excluded, and so are the untracked reports of earlier runs under `reports/quality/`). Your index, branches and files are not touched. In CI the checkout is clean,
   so the same command checks the committed `HEAD`.
 - **No changes**: when the head has the same files as the merge base (before your first edit, after
   `git stash`, or after you undo a change), no finding can be new, so no analyzer runs. The run
