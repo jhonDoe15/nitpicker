@@ -134,7 +134,9 @@ describe('the Maven build in a quick run', () => {
     expect(() =>
       runMavenPreset(root, { maven: 'mvn', spawn, policy: quick ? { quick } : {} }),
     ).toThrow('stop after the build goals');
-    expect(buildOptions).toEqual([quick ? '-XX:TieredStopAtLevel=1 -Xmx1g' : '-Xmx1g']);
+    expect(buildOptions).toEqual([
+      quick ? '-XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m -Xmx1g' : '-Xmx1g',
+    ]);
   });
 
   it('runs the tests under the JaCoCo agent in a full run', () => {

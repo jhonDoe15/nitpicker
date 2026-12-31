@@ -141,8 +141,8 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   multi-project fixture, a second run after a one-file edit took 20.8 s with the cache against
   21.7 s without (median of 3): most of that time is in the analyzers, so the gain grows with the
   number of unchanged modules and with compile time, Kotlin in particular.
-- **Quick Gradle runs.** For Java and Kotlin, `--quick` puts `-XX:TieredStopAtLevel=1` first in
-  `JAVA_TOOL_OPTIONS` for Gradle, including daemon pre-start and child JVMs. HotSpot spends less
+- **Quick Gradle runs.** For Java and Kotlin, `--quick` puts `-XX:TieredStopAtLevel=1` and the
+  usual 240 MB of code cache first in `JAVA_TOOL_OPTIONS` for Gradle, including daemon pre-start and child JVMs. HotSpot spends less
   time optimizing code that runs briefly. For long builds, set `-XX:TieredStopAtLevel=4` in
   `JAVA_TOOL_OPTIONS` to restore all tiers. Full runs add no flag. A reused daemon keeps its
   original compiler settings, even for later builds outside nitpicker. Run `./gradlew --stop`
@@ -158,9 +158,11 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   keep the file records in the daemon's memory and never read them again. Compilation and the
   JaCoCo report keep their state and stay cacheable.
 - **Short Maven runs.** The runs that read the effective POM and resolve the tools' jars, and the build
-  of a `--quick` run, start with `-XX:TieredStopAtLevel=1` (the JVM's fast compiler alone) ahead of your
-  `MAVEN_OPTS`, so an option you set there wins: `-XX:TieredStopAtLevel=4` restores all tiers for a long
-  build. The build of a full run, which also runs the tests, keeps the JVM's defaults.
+  of a `--quick` run, start with `-XX:TieredStopAtLevel=1` (the JVM's fast compiler alone) and the code
+  cache it would otherwise shrink to 48 MB, ahead of your `MAVEN_OPTS`. An option you set there wins:
+  `-XX:TieredStopAtLevel=4` restores all tiers for a long build. Maven reads `.mvn/jvm.config` before
+  `MAVEN_OPTS`, so the same option in that file does not. The build of a full run keeps the JVM's
+  defaults, except when it is repeated without its tests because they ran out of time.
 - **Maven tools side by side.** The per-module tools (PMD, SpotBugs, Error Prone, the format
   check, Checkstyle, structure metrics, jdeps) run side by side in every Maven run, through the
   process supervisor in `languages/java/maven/parallel/`, at most one per CPU. Measured against
