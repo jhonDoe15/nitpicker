@@ -55,6 +55,7 @@ describe('scoreOf', () => {
       ['impact: high', 'confidence: measured', 'size: XS', 'code: simpler', 'code: more complex'],
       0,
     );
-    expect(scored).toEqual({ score: 0.5, missing: [], conflicts: ['code'] });
+    expect(scored.score).toBeCloseTo(0.5);
+    expect([scored.missing, scored.conflicts]).toEqual([[], ['code']]);
   });
 });

@@ -67,7 +67,7 @@ describe('local engine cache inputs', () => {
       ),
     ).toBe(original);
     expect(engineKey(root, { CARGO_PROFILE_RELEASE_LTO: 'fat' }, COMPILER)).toBe(original);
-    expect(engineBuildEnvironment({ RUSTFLAGS: '-D warnings' })).toMatchObject({
+    expect(engineBuildEnvironment({ RUSTFLAGS: '-D warnings' })).toEqual({
       RUSTFLAGS: '-D warnings',
       CARGO_PROFILE_RELEASE_LTO: 'false',
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16',
@@ -92,6 +92,15 @@ describe('local engine cache inputs', () => {
     const original = engineKey(root, environment, COMPILER);
     writeFileSync(path.join(cargoHome, 'config.toml'), 'changed');
     expect(engineKey(root, environment, COMPILER)).not.toBe(original);
+  });
+
+  it('refuses an input pattern that leaves the checkout', () => {
+    const outer = project({
+      'outside.rs': 'outside',
+      'checkout/.github/actions/engine/action.yml':
+        "runs:\n  steps:\n    - env:\n        SOURCES: hashFiles('../outside.rs')\n",
+    });
+    expect(() => engineKey(path.join(outer, 'checkout'), {}, COMPILER)).toThrow('is outside');
   });
 
   it('refuses missing or empty CI input definitions', () => {
