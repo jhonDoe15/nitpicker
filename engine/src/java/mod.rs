@@ -38,6 +38,7 @@ pub(crate) mod spotbugs;
 pub mod spring_arch;
 mod statements;
 pub mod structure;
+pub mod suppressions;
 #[cfg(test)]
 mod test_run;
 mod thread_local_setters;

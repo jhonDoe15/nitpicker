@@ -6,11 +6,11 @@ import {
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ERROR_PRONE_MESSAGE } from './errorprone/errorprone-escapes.mts';
+import { fileFindings } from './test-support/file-findings.mts';
 import {
+  ERROR_PRONE_MESSAGE,
   INLINE_SUPPRESSIBLE_RULES,
   INLINE_SUPPRESSION_RULE,
-  fileFindings,
   readInlineSuppressionFindings,
 } from './java-suppressions.mts';
 import { textOf } from '../../../../shared/values/readers.mts';

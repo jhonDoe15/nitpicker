@@ -113,3 +113,14 @@ A module that another module of the build uses may have callers that are not see
 - **Null branches** (`null_branches/`): the engine gives every branch that falls through. TypeScript then drops those that end in a call that never returns (`reporting/null-findings/ending-calls/`), which the other null rules use as well, and reads the Java sources only when there is a row to ask about.
 
 When the engine is off or fails, the run says that these rules did not run and reports nothing for them.
+
+## Inline suppressions (`engine/src/java/suppressions/`)
+
+`java-suppressions --in <file> [--out <file>]` finds the annotations of Java sources that silence PMD, SpotBugs or Error Prone. The TypeScript side (`languages/java/adapters/suppressions/`) lists the files, words the messages and builds the identities.
+
+- **Input:** the first line is `{"suppressible": [<check>, ...]}`, the check names Error Prone takes in `@SuppressWarnings` (`languages/java/gradle/errorprone/checks.json`), each other line a file: `{"path", "display"}`.
+- **Output:** the header line of every command, then `{"file", "tool", "line", "found", "key"}` per suppression, in the order the files are listed and, in a file, of the annotations. `key` is what the identity hashes: `found`, the declaration after the annotation and its line with literals and comments blanked.
+- **Blanked views** (`views.rs`): literals and comments are blanked with one space per UTF-16 unit, because the key holds these spaces and identities from before the port must stay.
+- **Invalid source:** an annotation without its `)` is read up to the last UTF-16 unit of the file. A `\u` escape that names half a surrogate pair reads as U+FFFD, which only a message that quotes it can show.
+
+When the engine is off or fails, the run says that this check did not run and reports nothing for it.

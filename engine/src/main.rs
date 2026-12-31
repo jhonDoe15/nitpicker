@@ -116,6 +116,7 @@ fn run(command: &str, rest: &[String]) {
         "java-structure" => java::structure::run(rest),
         "java-reuse" => cli::java::reuse(rest),
         "java-review" => java::review::run(rest),
+        "java-suppressions" => java::suppressions::run(rest),
         "java-module" => java::module::run(rest),
         "session" => engine::session::run(rest, SESSION_KINDS),
         "java-design-facts" => java::design_facts::run(rest),
