@@ -6,7 +6,7 @@ const NODE_NOTICE =
 const CARRIES_ERROR = /\b[A-Za-z]*Error\b/u;
 const TRACE_HINT = /^\(Use `node --trace-/u;
 const INTERRUPT_SIGNALS = new Set<unknown>(['SIGHUP', 'SIGINT', 'SIGTERM']);
-const INTERRUPT_STATUSES = new Set<unknown>([129, 130, 143]);
+const INTERRUPT_STATUSES = new Set<unknown>([129, 130, 143, 3221225786]);
 const MILLISECONDS_PER_MINUTE = 60000;
 const MESSAGE_TAIL_LENGTH = 3000;
 

@@ -56,8 +56,10 @@ impl<'t> Visitor<'_, 't> {
             self.builder.open(self.plus(2));
             self.arrow(case);
             self.builder.guess(";");
-            let indent = self.plus(-2);
-            self.builder.break_op(Fill::Forced, "", indent);
+            if !self.has_plain_switches {
+                let indent = self.plus(-2);
+                self.builder.break_op(Fill::Forced, "", indent);
+            }
             return;
         }
         self.token(":");
