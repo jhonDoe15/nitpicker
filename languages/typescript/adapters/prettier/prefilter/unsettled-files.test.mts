@@ -3,7 +3,8 @@ import { check, type Options } from 'prettier';
 import { describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
-import { settledFiles, unsettledFiles } from './unsettled-files.mts';
+import { settledFiles } from './settled-files.mts';
+import { unsettledFiles } from './unsettled-files.mts';
 
 const project = scratchTrees('nitpicker-prettier-prefilter-');
 const CONFIG = 'prettier.json';
@@ -73,14 +74,16 @@ describe('the files left to Prettier', () => {
     expect(listed).not.toContain('long-union.ts');
   });
 
-  it('hold a file that is neither a script nor JSON, and the JSON Prettier prints another way', () => {
+  it('hold a file that is of another kind, and the data Prettier prints another way', () => {
     const listed = unsettled({
       'a.ts': FORMATTED,
       'package-lock.json': '{ "a":1}\n',
-      'b.yaml': 'a: 1\n',
+      'b.yaml': 'a:  1\n',
+      'c.yml': 'a: 1\n',
+      'd.md': '# a\n',
     });
 
-    expect(listed).toEqual(['b.yaml', 'package-lock.json']);
+    expect(listed).toEqual(['b.yaml', 'd.md', 'package-lock.json']);
   });
 
   it('hold a script that does not parse', () => {

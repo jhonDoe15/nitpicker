@@ -394,7 +394,7 @@ each other, setters included. `published` stays unset, because a method can
 be added to a published type without breaking its users.
 
 The Java design facts bundle (`produceDesignFacts`) carries the rows as `depth`, from one `context` call over the
-same main files as the design program (paths normalized as the program writes them), for Gradle and Maven alike.
+same main files as the design facts (paths normalized as they are written there), for Gradle and Maven alike.
 With the engine off or missing, or when the call fails, the list is empty, so `shallow-module` makes no finding and
 the other design rules run as before (#4778 adds a notice). For TypeScript the design rules run in the
 engine themselves (`engine/src/typescript/structure/typed/model/`) and read the same model over the files whose

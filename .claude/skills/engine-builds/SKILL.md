@@ -66,6 +66,37 @@ CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo bui
 
 nitpicker and the tests look for it in `engine/target/release/` by default.
 
+## Compare before and after a speed change
+
+This is the optimized build for before and after comparisons. To tell whether a change helped, use an incremental optimized build. In `engine/`:
+
+```sh
+CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_INCREMENTAL=true \
+  cargo build --release --locked --config 'profile.release.package.nitpicker-engine.codegen-units=256'
+```
+
+| Build, on 4 cores                        | First build  | After a one-line edit |
+| ---------------------------------------- | ------------ | --------------------- |
+| The command above                        | 14 min       | 2.5 min               |
+| The same without incremental compilation | 13.5 min     | about 10 min          |
+| `--profile dist`                         | 12 to 17 min | about 12 min          |
+
+Build both sides with it, run the affected engine command alone (`taskset -c 0` steadies CPU time) in
+alternating order, and compare the outputs before the times. On three earlier speed-ups it saved what `dist`
+saved: 16.9 % and 17.6 % on `typescript-functions`, 22.3 % and 21.4 % on `typescript-knip-report`, 83 % on
+`skipped-request-validation`, with identical output.
+
+It can't judge a change to `Cargo.toml` profiles, the allocator or other musl replacements, the release
+recording, or one that depends on inlining between crates. A gain of a few percent has not been checked
+against `dist`: confirm it there. For absolute numbers, use `--profile dist`.
+
+Adding `--config 'profile.release.package.nitpicker-engine.opt-level=0'` rebuilds in under a minute, but the
+engine runs 1.4 to 4 times slower and gains come out distorted (7 % where `dist` had 18 %). Don't quote it.
+
+A first build spends about 3.5 minutes on dependencies. `engine/target/release/build/` without its
+`nitpicker-engine/` folder can be copied to another checkout with the same toolchain and flags (400 MB
+compressed), and only the engine's own crate then compiles.
+
 ## Keep the two apart
 
 - Never put an unoptimized binary in `engine/target/release/` or `engine/bin/`. Every later run in that

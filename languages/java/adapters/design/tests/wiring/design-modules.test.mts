@@ -4,7 +4,6 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DESIGN_FACTS_FAILURE_RULE, designFindings } from '../../design-findings.mts';
 import { gradleDesignModules, mavenDesignModules } from '../../design-modules.mts';
-import { sourceJava } from '../../producer/design-facts.mts';
 
 const REPORTS = 'target/nitpicker';
 const work: string[] = [];
@@ -98,7 +97,6 @@ describe('the modules the design rules read', () => {
             sourceRoots: ['lib/src/main/java'],
             testSourceRoots: ['lib/tests'],
             published: true,
-            sourceJava: { feature: 25, java: '/jdk25/bin/java' },
           },
         },
         { dir: '', manifest: {} },
@@ -111,34 +109,8 @@ describe('the modules the design rules read', () => {
         sourceRoots: ['lib/src/main/java'],
         testSourceRoots: ['lib/tests'],
         published: true,
-        sourceJava: { feature: 25, java: '/jdk25/bin/java' },
       },
-      { dir: '', sourceRoots: [], testSourceRoots: [], published: false, sourceJava: undefined },
-    ]);
-  });
-
-  it('parses with the newest JDK a module compiles with that exists, else the java of JAVA_HOME', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-design-jdks-'));
-    work.push(root);
-    const jdk = (feature: number, present = true) => {
-      const java = path.join(root, `jdk${String(feature)}`, 'java');
-      if (present) {
-        mkdirSync(path.dirname(java), { recursive: true });
-        writeFileSync(java, '');
-      }
-      return { sourceJava: { feature, java } };
-    };
-
-    expect([
-      sourceJava([jdk(17), jdk(25), jdk(21), {}]),
-      sourceJava([jdk(21), jdk(26, false)]),
-      sourceJava([{ sourceJava: { java: 'java' } }, { sourceJava: {} }]),
-      sourceJava([]),
-    ]).toEqual([
-      path.join(root, 'jdk25', 'java'),
-      path.join(root, 'jdk21', 'java'),
-      'java',
-      undefined,
+      { dir: '', sourceRoots: [], testSourceRoots: [], published: false },
     ]);
   });
 });
