@@ -62,14 +62,17 @@ fn side(file: &Path) -> Option<Arc<Module>> {
     }
     let path = file.to_string_lossy().into_owned();
     let text = crate::engine::source::read_text(file);
-    let found = text.and_then(|text| {
-        let lower = || {
-            with_side_parsed(&path, &text, |parsed| {
-                Arc::new(code::module(parsed, &parsed.semantic()))
-            })
-        };
-        crate::engine::guard::file(super::COMMAND, &path, lower).ok().flatten()
-    });
+    let found = match text {
+        Some(text) => {
+            let lower = || {
+                with_side_parsed(&path, &text, |parsed| {
+                    Arc::new(code::module(parsed, &parsed.semantic()))
+                })
+            };
+            crate::engine::guard::file(super::COMMAND, &path, lower).ok()?
+        }
+        None => None,
+    };
     read.lock().expect("lock").insert(file.to_path_buf(), found.clone());
     found
 }

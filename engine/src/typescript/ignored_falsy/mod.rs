@@ -6,12 +6,13 @@ mod origin;
 
 use crate::typescript::support::each_file::{Check, has_extension};
 use crate::typescript::support::nodes::Nodes;
-use crate::typescript::{EXTENSIONS, ParsedFile};
+use crate::typescript::{EXTENSIONS, ParsedFile, SharedFile};
 use field::{Fields, Lazy};
 use origin::Origins;
 use oxc_span::Span;
 use std::cell::LazyCell;
 use std::collections::{BTreeMap, HashSet};
+use std::path::PathBuf;
 
 const COMMAND: &str = "ignored-falsy-value";
 
@@ -33,10 +34,10 @@ impl Context<'_, '_> {
     }
 }
 
-fn rows(parsed: &ParsedFile, nodes: &Nodes) -> BTreeMap<u32, String> {
+fn rows(parsed: &ParsedFile, nodes: &Nodes, handlers: &HashSet<PathBuf>) -> BTreeMap<u32, String> {
     let context = Context {
         nodes,
-        origins: Origins::of(nodes, parsed),
+        origins: Origins::of(nodes, parsed, handlers),
         fields: LazyCell::new(Box::new(|| Fields::of(nodes, parsed))),
         stores: LazyCell::new(Box::new(|| destination::store::users(nodes))),
         emptied: LazyCell::new(Box::new(|| forms::emptied(nodes))),
@@ -46,7 +47,9 @@ fn rows(parsed: &ParsedFile, nodes: &Nodes) -> BTreeMap<u32, String> {
     forms::all(&context)
 }
 
-pub fn check() -> Check<String> {
+/// The check of one project: which of its functions take uploaded files is read before its files are checked.
+pub fn check(args: &[String]) -> Check<String, impl Fn(&SharedFile) -> Option<BTreeMap<u32, String>> + Sync + use<>> {
+    let handlers = origin::uploads::scan(args);
     let considered = |relative: &str| has_extension(relative, EXTENSIONS);
     let concerned = |text: &str| {
         ["||", "&&", "if", "?", "pickBy", "filter("]
@@ -57,11 +60,7 @@ pub fn check() -> Check<String> {
         command: COMMAND,
         considered,
         concerned,
-        found: |file| Some(rows(file, file.nodes())),
+        found: move |file: &SharedFile| Some(rows(file, file.nodes(), &handlers)),
+        messages: std::marker::PhantomData,
     }
-}
-
-/// Reads which functions of the project take uploaded files, before its files are checked.
-pub fn prepare(args: &[String]) {
-    origin::uploads::scan(args);
 }

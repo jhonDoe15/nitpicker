@@ -2,8 +2,10 @@
 //! results for that pass alone, and the caller is told to analyze the file itself. A stack overflow cannot be
 //! caught, so every subcommand runs on threads with a large stack and files nested deeper than `NESTING_LIMIT`
 //! are handed back before any walk recurses through them.
+use std::cell::RefCell;
 use std::io::Write;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
@@ -22,6 +24,16 @@ pub const TOO_DEEP: &str = "too deeply nested";
 pub struct TooDeep;
 
 static SLOW: OnceLock<Option<Duration>> = OnceLock::new();
+
+thread_local! {
+    static CRASH_LOG: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+}
+
+/// Records the crashes of this thread in `log` instead of the file the process's environment names: a session serves
+/// callers that each have their own.
+pub fn log_crashes_to(log: Option<PathBuf>) {
+    CRASH_LOG.with(|current| *current.borrow_mut() = log);
+}
 
 /// Reads `--slow-files <ms>`, quiets the panic hook for `TooDeep` and gives the worker pool the large stack.
 pub fn start() -> Result<(), String> {
@@ -82,7 +94,8 @@ pub fn caught<R>(work: impl FnOnce() -> R) -> Result<R, String> {
 /// Appends the crash to the file named by `NITPICKER_ENGINE_CRASHES`, where nitpicker reads it into its report: a
 /// caller that drops the file would otherwise say nothing about it.
 fn record_crash(pass: &str, file: &str, reason: &str) {
-    let Some(log) = std::env::var_os("NITPICKER_ENGINE_CRASHES") else {
+    let asked = CRASH_LOG.with(|current| current.borrow().clone());
+    let Some(log) = asked.or_else(|| std::env::var_os("NITPICKER_ENGINE_CRASHES").map(PathBuf::from)) else {
         return;
     };
     let line = format!(

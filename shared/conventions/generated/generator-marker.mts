@@ -24,21 +24,7 @@ const GENERATED = /generated/iu;
 export const GENERATOR_WORDS = { words: ['generated', 'do not edit'], anyCase: true };
 const GENERATOR_ANNOTATION = new RegExp(
   String.raw`^[ \t]*@(?:(?:javax|jakarta)\.annotation\.(?:processing\.)?)?Generated\s*\([\s{]*(?:value\s*=[\s{]*)?"(?:` +
-    [
-      String.raw`org\.mapstruct\.ap\.`,
-      String.raw`dagger\.`,
-      String.raw`com\.google\.auto\.`,
-      String.raw`org\.immutables\.`,
-      String.raw`com\.querydsl\.`,
-      String.raw`by gRPC proto compiler`,
-      String.raw`org\.hibernate\.jpamodelgen\.`,
-      String.raw`org\.openapitools\.codegen\.`,
-      String.raw`io\.swagger\.codegen`,
-      String.raw`org\.jooq\.codegen\.`,
-      String.raw`com\.squareup\.`,
-      String.raw`io\.micronaut\.`,
-      String.raw`androidx\.room\.`,
-    ].join('|') +
+    TEXTS.annotationOwners.join('|') +
     ')',
   'mu',
 );
@@ -114,9 +100,7 @@ export function hasGeneratorHeader(text: string): boolean {
   );
 }
 
-const FOREIGN_ORIGINS = [
-  /^Copyright \(C\) \d{4}(?:[-,] ?\d{4})* The Android Open Source Project$/iu,
-];
+const FOREIGN_ORIGINS = TEXTS.foreignOrigins.map((source) => new RegExp(source, 'iu'));
 
 export function hasForeignOriginHeader(text: string): boolean {
   return headerLines(text).some((line) => FOREIGN_ORIGINS.some((origin) => origin.test(line)));

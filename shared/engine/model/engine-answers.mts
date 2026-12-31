@@ -5,14 +5,10 @@ import { TOOL_RUN_CEILING_MS } from '../../processes/deadlines.mts';
 import { runTemporaryFolder } from '../../processes/run-folder/run-folder.mts';
 import { removeQuietly } from '../../values/cleanup/remove-quietly.mts';
 import { readJson } from '../../values/json/json-read.mts';
+import { sharedOrOwnRun } from '../checks-session/client.mts';
 import { fieldOf, optionalText, textOf } from '../../values/readers.mts';
 import { findEngine } from '../engine-binary.mts';
-import {
-  type EngineEnvironment,
-  type EngineHooks,
-  NOT_FOUND,
-  runEngineSync,
-} from '../engine-run.mts';
+import { type EngineEnvironment, type EngineHooks, NOT_FOUND } from '../engine-run.mts';
 import { readEngineLinesSync } from '../engine-rows.mts';
 import type { EngineAnswer } from './engine-facts.mts';
 
@@ -73,7 +69,7 @@ function endedAs(line: string): EngineAnswer['ended'] {
 export function engineAnswers(
   questions: readonly EngineQuestion[],
   environment: EngineEnvironment,
-  { run = (argumentList, options) => runEngineSync(argumentList, options) }: EngineHooks = {},
+  { run = sharedOrOwnRun }: EngineHooks = {},
 ): readonly EngineAnswer[] {
   const binary = findEngine(environment);
   if (binary === undefined || questions.length === 0) {
