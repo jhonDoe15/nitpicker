@@ -293,7 +293,7 @@
   "languages/java/adapters/gradle-timeout.test.mts": 7,
   "languages/java/adapters/gradle-wrapper/gradle-command.test.mts": 2,
   "languages/java/adapters/gradle-wrapper/gradle-process.test.mts": 5,
-  "languages/java/adapters/gradle-wrapper/gradle-stages.test.mts": 3,
+  "languages/java/adapters/gradle-wrapper/gradle-invocation.test.mts": 3,
   "languages/java/adapters/gradle-wrapper/prestart/gradle-prestart.test.mts": 3,
   "languages/java/adapters/imports/followed-imports.test.mts": 6,
   "languages/java/adapters/java-diff-policy-root.test.mts": 11,

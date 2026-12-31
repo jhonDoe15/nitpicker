@@ -40,9 +40,9 @@ Part of the [Java preset guide](../java-preset.md).
   `nitpickerCheckstyle` configuration, so a project that declares its own Checkstyle version in
   `checkstyle` (Spring PetClinic declares 12.3.1) still gets the pinned version and its config.
   A project config chosen by policy (`tools.checkstyle.precedence` lists `"project"`) is merged
-  into this one module by module (`adapters/tool-config/checkstyle/checkstyle-layers.mjs`, run in
-  Node by `checkstyle-merge.mjs` between two Gradle runs (the first exports nitpicker's config, the second
-  gets the merged file as `-Pnitpicker.checkstyle.mergedConfig`) and by `writeCheckstyleSetup` for Maven): the project's property
+  into this one module by module (`adapters/tool-config/checkstyle/checkstyle-layers.mjs`, run by
+  the `nitpickerCheckstyleConfig` task for Gradle, which gets the project's file as
+  `-Pnitpicker.checkstyle.projectConfig`, and by `writeCheckstyleSetup` for Maven): the project's property
   values win for the modules both configs name, the modules only one names stay, so nitpicker's
   checks are never dropped, and the merged file still runs on the pinned Checkstyle. The engine
   answers the modules the project leaves as nitpicker has them and applies the project's suppression

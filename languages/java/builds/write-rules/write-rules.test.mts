@@ -17,6 +17,7 @@ import {
   reportingCheckstyleConfig,
   withGuardChecks,
 } from '../checkstyle/checkstyle-config.mts';
+import { layerCheckstyle } from '../../adapters/tool-config/checkstyle/checkstyle-layers.mts';
 import { unformattedCheckstyle } from '../../adapters/tool-config/checkstyle/unformatted-checks.mts';
 import { scopedRuleset } from '../rulesets/pmd-rulesets.mts';
 import {
@@ -145,6 +146,35 @@ describe('write-rules', () => {
         formatting,
       ),
     );
+  });
+
+  it.each([
+    [true, 140],
+    [false, 100],
+  ])('lays the project over the Checkstyle config, project first %s', (projectWins, max) => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-write-rules-'));
+    roots.push(directory);
+    const source = path.join(directory, 'source.xml');
+    const output = path.join(directory, 'checkstyle.xml');
+    const project = path.join(directory, 'project.xml');
+    const plan = path.join(directory, 'plan.json');
+    const fileLength = (length: number) =>
+      `<module name="FileLength"><property name="max" value="${String(length)}"/></module>`;
+    const bundled = BUNDLED_CHECKS.replace(/<\/module>$/, `${fileLength(100)}</module>`);
+    writeFileSync(source, bundled);
+    writeFileSync(project, `<module name="Checker">${fileLength(140)}</module>`);
+    writeFileSync(plan, JSON.stringify({ source, output, indentation: 2, project, projectWins }));
+
+    main(['checkstyle-config', plan]);
+
+    expect(readFileSync(output, 'utf8')).toBe(
+      layerCheckstyle({
+        nitpickerText: reportingCheckstyleConfig(nitpickerCheckstyleConfig(bundled), 'formatted'),
+        projectText: readFileSync(project, 'utf8'),
+        projectWins,
+      }),
+    );
+    expect(readFileSync(output, 'utf8')).toContain(`name="max" value="${String(max)}"`);
   });
 
   it('lets the engine write the structure reports of a plan file', () => {
