@@ -81,7 +81,7 @@ tasks.register('nitpickerKtlint', JavaExec) {
         def styleWorkspace = tasks.named('nitpickerKotlinStyleWorkspace').get()
         workingDir = styleWorkspace.ext.moduleWorkspace
         def defaultsArguments = styleWorkspace.ext.defaultsFile.exists()
-            ? ["--editorconfig=${styleWorkspace.ext.defaultsFile.absolutePath}".toString()] : []
+            ? (["--editorconfig=${styleWorkspace.ext.defaultsFile.absolutePath}".toString()]) : []
         args(['--relative', "--reporter=sarif,output=${report.get().asFile.absolutePath}".toString()] +
             defaultsArguments + kotlinLintedDirs().collect { "${relative(it)}/**/*.kt".toString() })
     }
@@ -109,8 +109,8 @@ tasks.register('nitpickerKtfmt', JavaExec) {
         def argumentFile = new File(temporaryDir, 'ktfmt.args')
         def maxWidth = nitpickerArgument('nitpicker.kotlin.ktfmtMaxWidth')
         argumentFile.text = ([style, '--dry-run'] +
-            (maxWidth ? ["--max-width=${maxWidth}".toString()] : []) +
-            (nitpickerArgument('nitpicker.kotlin.ktfmtEditorconfig') == 'true' ? ['--enable-editorconfig'] : []) +
+            (maxWidth ? (["--max-width=${maxWidth}".toString()]) : []) +
+            (nitpickerArgument('nitpicker.kotlin.ktfmtEditorconfig') == 'true' ? (['--enable-editorconfig']) : []) +
             kotlinLintedFiles().collect { relative(it) }).collect { it + '\n' }.join('')
         args("@${argumentFile.absolutePath}".toString())
     }

@@ -73,13 +73,14 @@ describe('shortRunEnvironment', () => {
   it('starts Maven with the fast compiler alone and keeps the rest of the environment', () => {
     expect(shortRunEnvironment({ PATH: '/bin' })).toEqual({
       PATH: '/bin',
-      MAVEN_OPTS: '-XX:TieredStopAtLevel=1',
+      MAVEN_OPTS: '-XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m',
     });
   });
 
   it("puts the user's Maven options last, where they win", () => {
     expect(shortRunEnvironment({ MAVEN_OPTS: '-Xmx1g -XX:TieredStopAtLevel=4' })).toEqual({
-      MAVEN_OPTS: '-XX:TieredStopAtLevel=1 -Xmx1g -XX:TieredStopAtLevel=4',
+      MAVEN_OPTS:
+        '-XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m -Xmx1g -XX:TieredStopAtLevel=4',
     });
   });
 });

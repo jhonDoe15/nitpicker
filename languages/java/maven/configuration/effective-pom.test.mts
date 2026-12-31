@@ -36,7 +36,9 @@ it('reads the effective POM in a Maven that uses the fast compiler alone', () =>
   expect(readEffectivePom({ projectRoot: work, maven: 'mvn', work, spawn })).toBe(
     import.meta.filename,
   );
-  expect(spawn.mock.calls[0]?.[2].env?.['MAVEN_OPTS']).toBe('-XX:TieredStopAtLevel=1 -Xmx1g');
+  expect(spawn.mock.calls[0]?.[2].env?.['MAVEN_OPTS']).toBe(
+    '-XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m -Xmx1g',
+  );
 });
 
 it('resolves the jars of the tools in a Maven that uses the fast compiler alone', () => {
@@ -51,5 +53,7 @@ it('resolves the jars of the tools in a Maven that uses the fast compiler alone'
 
   resolveToolSet({ projectRoot: work, maven: 'mvn', tools, spawn, environment });
 
-  expect(spawn.mock.calls[0]?.[2].env?.['MAVEN_OPTS']).toBe('-XX:TieredStopAtLevel=1');
+  expect(spawn.mock.calls[0]?.[2].env?.['MAVEN_OPTS']).toBe(
+    '-XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m',
+  );
 });
