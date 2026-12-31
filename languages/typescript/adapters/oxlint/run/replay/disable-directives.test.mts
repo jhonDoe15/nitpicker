@@ -28,12 +28,12 @@ describe('disable intervals', () => {
     ).toEqual(['foo(); //']);
   });
 
-  it('close a range at the matching enable and report it from the enable comment', () => {
+  it('close a range at the matching enable and report it from the disable comment', () => {
     const text = '/* eslint-disable a */\nfoo();\n/* eslint-enable a */\n';
     const [interval] = disableIntervals(text, 'a.ts');
 
     expect(text.slice(interval?.commentSpan.start, interval?.commentSpan.end)).toBe(
-      '/* eslint-enable a */',
+      '/* eslint-disable a */',
     );
     expect(text.slice(interval?.nameSpan?.start, interval?.nameSpan?.end)).toBe('a');
   });

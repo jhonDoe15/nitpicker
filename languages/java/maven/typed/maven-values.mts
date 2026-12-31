@@ -18,12 +18,18 @@ export type ToolSetRequest = {
   readonly environment?: JavaEnvironment | undefined;
 };
 
+export type ModuleLinks = {
+  readonly artifacts: readonly string[];
+  readonly paths: readonly string[];
+};
 export type MavenModule = ModuleLayout &
   JacocoSettings & {
     readonly basedir: string;
     readonly pomFile: string;
     readonly coordinates: string;
     readonly packaging: string;
+    readonly parallelPlugins: boolean;
+    readonly links: ModuleLinks;
     readonly buildDirectory: string;
     readonly surefireReports: string;
     readonly failsafeReports: string;

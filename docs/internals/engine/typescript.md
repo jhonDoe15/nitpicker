@@ -37,6 +37,8 @@ the report files.
   parser and TypeScript read differently), and some names only it can look up (`imports` and `exports` of a package,
   a mapping of tsconfig paths the engine does not follow). The engine writes a line `{"questions": [...]}` with those of
   a whole step of the walk and reads a line with as many answers. dependency-cruiser is loaded at the first question.
+  It keeps its resolver between calls, and only its own cruise clears it. `freshResolving` clears it for each graph,
+  because one host makes the graphs of several packages.
   A file it fails on is left out of the graph with a notice, as before.
 - **When dependency-cruiser makes the graph.** The engine answers `{"uncovered": "<reason>"}`, the reason goes to
   stderr, and the real tool runs in the same process:
@@ -65,7 +67,12 @@ the report files.
   half-written `import {` or `function (`, TypeScript loses the next import, and the check still counts it.
 - **Which extensions are followed.** Known upstream bug: dependency-cruiser decides it once per process, at the first
   import it resolves. When that import is `./a.js` for a file `a.ts`, only `.ts`, `.tsx` and `.d.ts` files count as
-  followable for the whole run. The engine always uses the whole list.
+  followable for the whole run. The engine always uses the whole list, and `freshResolving` gives dependency-cruiser the
+  whole list for each graph it makes.
+- **Inherited `paths`.** Known upstream bug: without a `baseUrl`, dependency-cruiser resolves the `paths` of a tsconfig
+  from the folder it runs in. A package that inherits them from the root of a monorepo then loses each import that uses
+  them. The tsconfig written for the graph states inherited `paths` with absolute targets (`withInheritedPaths`), so
+  the engine and dependency-cruiser both resolve them as TypeScript does.
 
 ## One pass over the files (`engine/src/pass/`)
 
@@ -168,14 +175,20 @@ Node works out so far, such as the installed React version, setup files and HTTP
 
 `nitpicker-engine typescript-functions --project <folder> --in <file> --out <file>` reads the functions of a project and
 searches them for near duplicates in one process. Each input line is a file, its path in the project as a JSON string.
-A name the file imports stands for the module it leads to (`Links::names`, see below). The output holds only what Node still judges, as JSON lines: a `{"unit"}` for each kept function in input order, then a
+A name the file imports stands for the module it leads to (`Links::names`, see below). The output holds, as JSON lines,
+what Node still judges: a `{"unit"}` for each kept function in input order, then a
 line for each tree the search read of them (`of` is the place of its function, `variant` marks the tree with the code
-of its helpers in place of their calls), then the two lists of the search, whose pairs name places in `members`.
+of its helpers in place of their calls), then the two lists of the search, whose pairs name places in `members`. With
+`--excepted <file>`, a file name per line as a JSON string, a `{"report"}` line follows for each near-duplicate finding
+over all the functions (`near::report::report_of`), with the fields of a `near-duplicate-report` line. No finding
+names a function
+of an excepted file. When two functions share an identity, one `{"report":null}` line stands for the report, and Node
+judges the kept pairs itself.
 
 - `near/judge/` looks at each pair the search proposes and drops the ones that cannot be copies, so that Node gets only
   the trees of the others. It lays the canonical trees over each other as `align/` in `shared/near-duplicates/` does, looks
   for a shared run of statements as `verdict/runs.mts` does, and compares what a proof would need both sides to have
-  (`logic.rs`). Node judges every kept pair again: a pair kept too much costs time, one dropped too much loses a
+  (`logic.rs`). Where Node judges them, it judges every kept pair again: a pair kept too much costs time, one dropped too much loses a
   finding. The limits stand in `judge/mod.rs`, `judge/runs.rs` and `shared/near-duplicates/thresholds/thresholds.mts`: a change
   to one goes into the others. `near-duplicate-search` drops pairs the same way for the other languages.
 - A function is kept when one of its pairs is, or when `near/kept/` says that Node may find something in it alone:
@@ -287,15 +300,18 @@ prints it as it stands. `adapters/prettier/prefilter/settled-files.mts` is the o
   `json` printer does, and `package.json`, `package-lock.json` and `composer.json` as `JSON.stringify` does. Anything
   else in the file (a comment, a number written another way, a wide character near the line end, an array index as a key
   of a package file, more than 200 levels) leaves it to Prettier.
-- A script is also left to Prettier when a full semantic check reports anything or it holds a legacy octal or `<!--`,
-  since Prettier may refuse to parse it (`parses.rs`), and under `objectWrap: collapse`.
+- A script is also left to Prettier when a full semantic check reports anything or it holds a legacy octal, a `-->`
+  comment or a `<!--` outside literals and comments, since Prettier may refuse to parse it (`parses.rs`), and under
+  `objectWrap: collapse`.
 - Known upstream bug: Prettier does not print some deeply indented JSX the same way twice (a blank line appears between
   `<br />` and a following `(` at tab width 8). The formatter keeps the text as written, so such a script is settled.
 - YAML is judged in `yaml/`, which knows one strict block style: mappings and sequences indented by two, keys and
-  scalars of one line in the quotes Prettier gives them, `|` block scalars and comments on lines of their own, no key or item
-  line over the width, and a text that parses. Anything else (flow collections other than `[]` and `{}`, `>`, anchors, tags,
-  `---`, a comment after a value) leaves it to Prettier. Check a change to it against Prettier on real YAML files with
-  random edits.
+  scalars of one line in the quotes Prettier gives them, `|` and `>` block scalars and comments on lines of their
+  own, and a text that parses. A long line is kept as it is, since Prettier never folds a scalar without
+  `proseWrap`, which this check does not take; it does break a long `[]` or `{}`, and moves a block scalar below a
+  long key, so such a line has to be ASCII and within the width. Anything else (other flow collections, `|+` and
+  `>+`, anchors, tags, `---`, a comment after a value) leaves it to Prettier. Check a change to it against Prettier
+  on real YAML files with random edits.
 
 - The formatter is `oxc_formatter` 0.83.0, unmodified. It is not on crates.io, so Cargo takes it from the tag
   `oxfmt_v0.83.0`; `[patch]` in `Cargo.toml` gives it the published crates of its release, oxc 0.163.0. The engine's rules

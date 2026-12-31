@@ -1,5 +1,7 @@
 import { type SpawnSyncReturns, spawn } from 'node:child_process';
 import { toolBinaryPath } from '../typed/tooling.mts';
+import { engineEnvironment } from '../../../../shared/engine/engine-environment.config.mts';
+import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { CONFIG_FILE_NAME } from '../../../../shared/config.mts';
@@ -35,7 +37,10 @@ type JsonRun = {
   readonly timeoutMs: number | undefined;
   readonly acceptedStatuses?: readonly Status[];
   readonly host?: typeof runOnRunHost;
+  readonly command?: string;
 };
+
+export type OxlintCommand = { readonly command: string; readonly prefix: readonly string[] };
 
 type CollectedOutput = {
   readonly stdout: Buffer[];
@@ -50,6 +55,17 @@ const ENGINE_HINT =
 
 export function oxlintBinary(): string {
   return toolBinaryPath('oxlint', { bin: 'bin/oxlint' });
+}
+
+/** The oxlint of the package, run in Node: the only one that loads a config's JavaScript plugins. */
+export function packagedOxlint(): OxlintCommand {
+  return { command: process.execPath, prefix: [oxlintBinary()] };
+}
+
+/** How a lint runs oxlint: the one linked into the engine, or the package's when there is no engine. */
+export function oxlintCommand(environment?: Environment): OxlintCommand {
+  const engine = findEngine(engineEnvironment(environment));
+  return engine === undefined ? packagedOxlint() : { command: engine, prefix: ['oxlint'] };
 }
 
 export function tsgolintBinary(): string {
@@ -80,9 +96,9 @@ export function withEngineHint(detail: string): string {
 
 export function spawnJson(
   argumentList: readonly string[],
-  { cwd, env, context, timeoutMs, acceptedStatuses = [0] }: JsonRun,
+  { cwd, env, context, timeoutMs, acceptedStatuses = [0], command = process.execPath }: JsonRun,
 ): unknown {
-  const result = spawnSyncWithOutputFile(process.execPath, argumentList, {
+  const result = spawnSyncWithOutputFile(command, argumentList, {
     cwd,
     env: withCompileCache(env),
     encoding: 'utf8',
@@ -94,9 +110,9 @@ export function spawnJson(
 
 export async function spawnJsonAsync(
   argumentList: readonly string[],
-  { cwd, env, context, timeoutMs, acceptedStatuses = [0] }: JsonRun,
+  { cwd, env, context, timeoutMs, acceptedStatuses = [0], command = process.execPath }: JsonRun,
 ): Promise<unknown> {
-  const result = await spawnCollected(process.execPath, argumentList, {
+  const result = await spawnCollected(command, argumentList, {
     cwd,
     env: withCompileCache(env),
     maxBuffer: MAX_OUTPUT_BYTES,

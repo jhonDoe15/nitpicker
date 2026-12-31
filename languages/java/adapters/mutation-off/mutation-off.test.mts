@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyDisable, describeDisableCascade } from '../../../../core/configuration/config.mts';
 import { parseRunnerArguments } from '../../../../core/tooling/runner-arguments.mts';
-import { gradleStages } from '../gradle-wrapper/gradle-stages.mts';
+import { gradleArguments } from '../gradle-wrapper/gradle-invocation.mts';
 import { readOptions } from '../options/java-read-options.mts';
 import { createJavaAnalyzer } from '../java-analyzer.mts';
 import { comparisonMutationPlan } from '../../builds/change-scope/mutation-plan.mts';
@@ -67,7 +67,7 @@ describe('"disable": ["mutation"] with the java and kotlin presets', () => {
   it('reaches Gradle as a property and Maven as a tool set without PIT', () => {
     const projectRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-mutation-off-'));
     roots.push(projectRoot);
-    const [stage] = gradleStages([], {
+    const args = gradleArguments([], {
       projectRoot,
       initScript: 'init.gradle',
       policy: { mutationOff: true },
@@ -83,7 +83,7 @@ describe('"disable": ["mutation"] with the java and kotlin presets', () => {
       archunit: [],
     };
 
-    expect(stage?.().filter((argument) => argument.startsWith('-Pnitpicker.mutation'))).toEqual([
+    expect(args.filter((argument) => argument.startsWith('-Pnitpicker.mutation'))).toEqual([
       '-Pnitpicker.mutation=off',
     ]);
     expect(Object.keys(withoutPitTools(tools, { mutationOff: true }))).toEqual([

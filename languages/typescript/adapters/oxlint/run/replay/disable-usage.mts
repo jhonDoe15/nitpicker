@@ -17,6 +17,10 @@ function matchesRule(interval: DisableInterval, ruleName: string): boolean {
 }
 
 function covers(interval: DisableInterval, span: Span): boolean {
+  if (span.start === span.end) {
+    const { start, stop } = interval;
+    return start < stop && start <= span.start && span.start <= stop;
+  }
   if (!(interval.start < span.end && interval.stop > span.start)) {
     return false;
   }

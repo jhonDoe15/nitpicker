@@ -59,8 +59,12 @@ const SESSION_KINDS: engine::session::Kinds = &[
     &java::index::SESSION_UNITS,
 ];
 
-fn main() {
-    let (command, rest) = cli::command(std::env::args().skip(1).collect());
+fn main() -> std::process::ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|first| first == "oxlint") {
+        return cli::linter::run(&args[1..]);
+    }
+    let (command, rest) = cli::command(args);
     engine::guard::start().unwrap_or_else(|problem| cli::fail(&problem));
     let work = std::thread::Builder::new()
         .stack_size(engine::guard::STACK)
@@ -75,6 +79,7 @@ fn main() {
                 .map_or(engine::stop::PANICKED, |stopped| stopped.status),
         );
     }
+    std::process::ExitCode::SUCCESS
 }
 
 fn run(command: &str, rest: &[String]) {
@@ -118,6 +123,7 @@ fn run(command: &str, rest: &[String]) {
         "java-structure" => java::structure::run(rest),
         "java-reuse" => cli::java::reuse(rest),
         "java-review" => java::review::run(rest),
+        "java-suppressions" => java::suppressions::run(rest),
         "java-module" => java::module::run(rest),
         "session" => engine::session::run(rest, SESSION_KINDS),
         "java-design-facts" => java::design_facts::run(rest),

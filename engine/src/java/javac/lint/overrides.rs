@@ -6,6 +6,7 @@ use super::uses::found::{Deprecated, Found, Place};
 use super::{DEPRECATION, Lint, status};
 use crate::engine::source::{children, parent};
 use crate::java::fields::Fields;
+use crate::java::helpers::constructor_call;
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::{ClassInfo, Method, OBJECT, Type, flag};
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -321,7 +322,7 @@ fn keyword_line(declaration: Node) -> usize {
     keyword.map_or(Lint::line(declaration), Lint::line)
 }
 
-/// A constructor of a class that does not start with `this(...)` or `super(...)` calls the superclass's constructor
+/// A constructor of a class that has no `this(...)` or `super(...)` calls the superclass's constructor
 /// without arguments, at its body.
 pub fn implicit_super(lint: &Lint, constructor: Node) {
     let Some(body) = constructor.field("body") else { return };
@@ -331,10 +332,7 @@ pub fn implicit_super(lint: &Lint, constructor: Node) {
     {
         return;
     }
-    let first = body
-        .named_children(&mut body.walk())
-        .find(|part| !part.kind().ends_with("comment"));
-    if first.is_some_and(|first| first.kind() == "explicit_constructor_invocation") {
+    if constructor_call(body).is_some() {
         return;
     }
     super_call(lint, constructor, Lint::line(body), constructor);

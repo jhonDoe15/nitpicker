@@ -10,6 +10,7 @@
 use super::super::Context;
 use super::jdk;
 use crate::engine::source::{children, walk};
+use crate::java::helpers::{constructor_call, is_this_call};
 use crate::java::types::compiled::parameters_shown_as;
 use crate::java::types::expr::{Binding, Call};
 use crate::java::types::model::{Type, flag};
@@ -282,17 +283,11 @@ fn summaries_with(context: &Context, lenient: bool, selfish: bool) -> Vec<Summar
             };
             if let Some(code) = member.child_by_field_name("body") {
                 scan.visit(code);
-                let delegates = code
-                    .named_child(0)
-                    .is_some_and(|first| first.kind() == "explicit_constructor_invocation");
-                if constructor && !delegates {
+                let call = constructor_call(code);
+                if constructor && call.is_none() {
                     super_call(&mut scan, *class);
                 }
-                let this = code
-                    .named_child(0)
-                    .and_then(|first| first.child_by_field_name("constructor"))
-                    .is_some_and(|called| called.kind() == "this");
-                if constructor && !this {
+                if constructor && !call.is_some_and(is_this_call) {
                     for initializer in &initializers {
                         scan.visit(*initializer);
                     }

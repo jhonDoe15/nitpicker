@@ -103,14 +103,16 @@ fn constructor_code<'a>(context: &Context<'a>, members: &[Node<'a>], constructor
     let mut code = Code::new(context, false);
     let body = constructor.and_then(|constructor| constructor.child_by_field_name("body"));
     let statements: Vec<Node> = body.map_or_default(named_children);
-    let explicit = statements
-        .first()
-        .copied()
-        .filter(|first| first.kind() == "explicit_constructor_invocation");
-    match explicit {
-        Some(first) => code.statement(first),
-        None => code.ops.extend([Op::Load, Op::Other]),
+    let early = statements
+        .iter()
+        .position(|part| part.kind() == "explicit_constructor_invocation")
+        .map_or(0, |at| at + 1);
+    if early == 0 {
+        code.ops.extend([Op::Load, Op::Other]);
     }
+    statements[..early]
+        .iter()
+        .for_each(|statement| code.statement(*statement));
     if !constructor.is_some_and(lines::delegates) {
         for member in members {
             match member.kind() {
@@ -131,7 +133,7 @@ fn constructor_code<'a>(context: &Context<'a>, members: &[Node<'a>], constructor
     }
     statements
         .into_iter()
-        .skip(usize::from(explicit.is_some()))
+        .skip(early)
         .for_each(|statement| code.statement(statement));
     if body.is_none_or(|body| ends::completes(context, body)) {
         code.push(Op::Return);
