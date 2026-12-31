@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
-import { fieldOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { buildFindings } from '../../adapters/collect/build-findings.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
@@ -111,8 +111,32 @@ describe('a Gradle project checked by the own runner', () => {
 
     const report = checked(root, { root: fields }, { quick: false, mutationOff: true });
 
-    expect(report.testsFailures.map((failure) => fieldOf(failure, 'tests'))).toEqual([
+    expect(listOf(report.testsFailures).map((failure) => fieldOf(failure, 'tests'))).toEqual([
       ['demo.ATest.fails: no'],
     ]);
+  });
+
+  it('reports the modules a change leaves alone as not affected, and reads passing tests', () => {
+    const root = projectWith({
+      'settings.gradle': "include 'a'",
+      'a/x': '',
+      'results/TEST-demo.ATest.xml':
+        '<testsuite name="demo.ATest"><testcase name="passes" classname="demo.ATest"/></testsuite>',
+    });
+    const tests = {
+      tasks: [{ name: 'test', results: path.join(root, 'results') }],
+      archunit: [],
+    };
+    const module = (at: string, name: string, unaffected: boolean) =>
+      answeredModuleFields(path.join(root, at), { name, sets: SETS, unaffected, tests });
+    const modules = {
+      root: module('.', 'root', true),
+      a: module('a', 'a', true),
+      b: module('b', 'b', false),
+    };
+
+    const report = checked(root, modules, { quick: false, mutationOff: true });
+
+    expect([report.testsFailures, report.notAffected]).toEqual([[], ['a', '.']]);
   });
 });

@@ -92,3 +92,29 @@ describe('answeredModules', () => {
     );
   });
 });
+
+it.each([
+  ['quick', []],
+  ['full', ['jmh']],
+] as const)('says what PIT runs and which test sets a %s run finds no task for', (run, unrun) => {
+  const mutation = { tests: [], classpath: [], jvmArgs: [], options: [], launcher: [] };
+  const fields = answeredModuleFields(APP, {
+    name: 'app',
+    sets: [{ name: 'main' }, { name: 'test', ran: true }, { name: 'jmh' }],
+    tests: {
+      tasks: [
+        { name: 'test', results: '/r', execution: '/e.exec', mutation },
+        { name: 'other', results: '/o' },
+      ],
+      archunit: [],
+    },
+  });
+
+  const [app] = answeredModules({ projectRoot: '/p', modules: [moduleOf(fields)], run }, {});
+
+  expect([
+    app?.module.answered?.mutationRuns?.map(({ name }) => name),
+    app?.module.answered?.unrunTestSets?.map(({ name }) => name),
+    app?.module.jacocoDestFiles,
+  ]).toEqual([['test'], unrun, ['/e.exec']]);
+});

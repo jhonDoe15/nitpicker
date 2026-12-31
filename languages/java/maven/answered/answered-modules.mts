@@ -3,7 +3,7 @@ import type { AnsweredModule, GradleSet } from '../../builds/gradle-answer/read-
 import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import type { JavaEnvironment } from '../../adapters/typed/java-values.mts';
 import type { AnalyzedModule } from '../typed/maven-build-types.mts';
-import type { MavenModule, ResolvedClasspaths } from '../typed/maven-values.mts';
+import type { AnsweredParts, MavenModule, ResolvedClasspaths } from '../typed/maven-values.mts';
 
 type Answered = {
   readonly projectRoot: string;
@@ -31,6 +31,20 @@ function reportFolders({ tests }: AnsweredModule): [string, string][] {
     ...(tests?.tasks ?? []).map(({ name, results }): [string, string] => [name, results]),
     ...(tests?.archunit ?? []).map((folder): [string, string] => ['archunit', folder]),
   ].toSorted((left, right) => left[1].localeCompare(right[1]));
+}
+
+function answeredParts(answer: AnsweredModule, run: Answered['run']): AnsweredParts {
+  const tasks = answer.tests?.tasks ?? [];
+  return {
+    sets: answer.sets,
+    otherSets: answer.otherSets,
+    writtenFolders: answer.writtenFolders,
+    dependencies: answer.dependencies,
+    mutationRuns: tasks.flatMap(({ name, mutation }) =>
+      mutation === undefined ? [] : [{ name, ...mutation }],
+    ),
+    unrunTestSets: run === 'quick' ? [] : setsOf(answer).tests.filter((set) => !set.ran),
+  };
 }
 
 function describeModule(answer: AnsweredModule, run: Answered['run']): MavenModule {
@@ -64,16 +78,7 @@ function describeModule(answer: AnsweredModule, run: Answered['run']): MavenModu
     compiler: { ...main.compiler, test: test?.compiler },
     requires: answer.requires,
     kotlin: undefined,
-    answered: {
-      sets: answer.sets,
-      otherSets: answer.otherSets,
-      writtenFolders: answer.writtenFolders,
-      dependencies: answer.dependencies,
-      mutationRuns: (answer.tests?.tasks ?? []).flatMap(({ name, mutation }) =>
-        mutation === undefined ? [] : [{ name, ...mutation }],
-      ),
-      unrunTestSets: run === 'quick' ? [] : tests.filter((set) => !set.ran),
-    },
+    answered: answeredParts(answer, run),
   };
 }
 

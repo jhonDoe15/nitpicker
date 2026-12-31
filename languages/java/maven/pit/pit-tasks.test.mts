@@ -30,6 +30,15 @@ describe('mergedMutations', () => {
     expect(merged.match(/status="\w+"/gu)).toEqual(['status="SURVIVED"', 'status="KILLED"']);
   });
 
+  it('ranks a status it does not know, or none, last', () => {
+    const merged = mergedMutations([
+      report(mutation('NEW_STATUS', 3, 'first'), '<mutation><lineNumber>4</lineNumber></mutation>'),
+      report(mutation('KILLED', 3, 'first'), '<mutation><lineNumber>4</lineNumber></mutation>'),
+    ]);
+
+    expect(merged.match(/status="\w+"/gu)).toEqual(['status="KILLED"']);
+  });
+
   it('keeps mutants that differ only in their description apart, escaped', () => {
     const merged = mergedMutations([
       report(mutation('KILLED', 3, 'a &lt; b'), mutation('KILLED', 3, 'a &amp; b')),
@@ -47,7 +56,7 @@ function mutatedTokens(root: string, names: readonly string[]): string[][] {
   const task = (name: string) => ({
     name,
     tests: [`demo.${name}`],
-    classpath: [path.join(root, 'junit-platform-engine-1.0.jar')],
+    classpath: name === 'test' ? [path.join(root, 'junit-platform-engine-1.0.jar')] : [],
     jvmArgs: [],
     options: ['--excludedGroups', 'slow'],
     launcher: ['/jars/launcher.jar'],
@@ -102,4 +111,10 @@ describe('runPitTasks', () => {
     expect(mutatedTokens(root, [])).toEqual([]);
     expect(readFileSync(path.join(root, 'report/pit/mutations.xml'), 'utf8')).toBe('<mutations/>');
   });
+});
+
+it('refuses a test task whose name would leave the report folder', () => {
+  const root = projectWith({ 'classes/demo/A.class': '' });
+
+  expect(() => mutatedTokens(root, ['test', '..'])).toThrow('cannot name a report folder');
 });

@@ -31,7 +31,7 @@ type ReportOptions = ReportPolicy & {
   readonly gradlePaths?: Readonly<Record<string, string>> | undefined;
 };
 
-function inModule(
+export function namedInModule(
   finding: JavaFinding,
   prefix: string,
   gradlePath: string | undefined,
@@ -113,7 +113,7 @@ export function readModuleReport(
       modulePath: prefix,
       reactorRoot: projectRoot,
       startupFacts,
-    }).findings.map((finding) => inModule(finding, prefix, options.gradlePaths?.[moduleDir]));
+    }).findings.map((finding) => namedInModule(finding, prefix, options.gradlePaths?.[moduleDir]));
   });
   const wide = projectWideReport(projectRoot, {
     projects: mavenReportProjects(projectRoot, moduleDirs, options.reportDirectory),
