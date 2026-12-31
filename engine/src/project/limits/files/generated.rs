@@ -41,7 +41,7 @@ static GENERATORS: LazyLock<Generators> = LazyLock::new(|| {
 });
 static GENERATED: LazyLock<Regex> = LazyLock::new(|| js_regex("generated", true));
 
-fn has_marker(text: &str) -> bool {
+pub fn has_marker(text: &str) -> bool {
     let head = text
         .match_indices('\n')
         .nth(MARKER_LINES - 1)
@@ -103,19 +103,18 @@ impl<'t> Reader<'t> {
     }
 }
 
-fn has_header(text: &str) -> bool {
-    if !GENERATED.is_match(text) {
-        return false;
-    }
+/// Whether a line of the file's first comment says that a generator wrote it, or is one that `also` knows.
+pub fn has_header(text: &str, also: impl Fn(&str) -> bool) -> bool {
+    let named = GENERATED.is_match(text);
     let mut reader = Reader::default();
     let _ = text
         .split('\n')
         .take(HEADER_LINES)
         .all(|line| reader.read(js_trim(line)));
     let mut said = reader.header.iter().filter(|line| !line.is_empty());
-    said.any(|line| GENERATORS.headers.iter().any(|header| header.is_match(line)))
+    said.any(|line| also(line) || named && GENERATORS.headers.iter().any(|header| header.is_match(line)))
 }
 
 pub fn is_generated(text: &str) -> bool {
-    has_marker(text) || has_header(text)
+    has_marker(text) || has_header(text, |_| false)
 }

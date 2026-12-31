@@ -121,6 +121,8 @@ nitpicker-engine typescript-runner --request <file> --out <file>
     public("typescript-typed", "checks that need the TypeScript 7 compiler's types", "\
 nitpicker-engine typescript-typed --compiler <tsc> --project <tsconfig.json> --checks <name,...>
   --all-reads  --input <check>=<file>  --out <file>  --server <address>"),
+    internal("java-sources", "the Java and Kotlin sources of the build modules, as JSON", "\
+nitpicker-engine java-sources --in <request> --out <file>"),
     internal("project-files", "the files of a project as nitpicker lists them, as JSON", "\
 nitpicker-engine project-files --root <folder> --out <file> [--skip <folder name>]..."),
     public("cpd", "PMD CPD's Java duplicates, as CPD's XML report", "\
