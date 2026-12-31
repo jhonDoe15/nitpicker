@@ -22,12 +22,10 @@ type Answer = {
 
 const NOT_RUN_FIELDS = new Set(['toolNotRun', 'notRunScope', 'notRunIdentityPrefix']);
 
-function advised(
-  finding: TrackedFinding,
-  advice: NonNullable<Patch['advice']>,
-): TrackedFinding {
+function advised(finding: TrackedFinding, advice: NonNullable<Patch['advice']>): TrackedFinding {
   const allowedForm = advice.allowedForm ?? undefined;
-  return { ...finding, ...withMessage(finding, { message: advice.message, allowedForm }) };
+  const worded = withMessage(finding, { message: advice.message, allowedForm });
+  return { ...finding, ...worded } as TrackedFinding;
 }
 
 function patched(head: readonly TrackedFinding[], patch: Patch): TrackedFinding {
@@ -56,10 +54,7 @@ function patched(head: readonly TrackedFinding[], patch: Patch): TrackedFinding 
   return patch.heldAtBase === undefined ? finding : { ...finding, heldAtBase: patch.heldAtBase };
 }
 
-function changedMetric(
-  base: TrackedFinding,
-  head: TrackedFinding,
-): ChangedMetric {
+function changedMetric(base: TrackedFinding, head: TrackedFinding): ChangedMetric {
   const before = required(base.metric, 'base metric');
   const after = required(head.metric, 'head metric');
   return {

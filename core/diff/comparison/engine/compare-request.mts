@@ -25,7 +25,11 @@ function headsWhere(
 }
 
 function occurrenceKey({ tool, rule, identity }: TrackedFinding): string {
-  return JSON.stringify([tool, rule, identity.replace(/#\d+$/u, '').replace(/([|:]occurrence:)\d+/u, '$1')]);
+  return JSON.stringify([
+    tool,
+    rule,
+    identity.replace(/#\d+$/u, '').replace(/([|:]occurrence:)\d+/u, '$1'),
+  ]);
 }
 
 function lineTexts(
@@ -122,8 +126,7 @@ export function compareRequest({
     renames: [...baseToHeadRenames],
     directories: [...(baseToHeadDirectories ?? [])],
     packages: [...(baseToHeadPackages ?? [])],
-    declared:
-      baseToHeadDeclared === undefined ? undefined : declaredFields(baseToHeadDeclared),
+    declared: baseToHeadDeclared === undefined ? undefined : declaredFields(baseToHeadDeclared),
     touched: touchedCode === undefined ? undefined : touchedFields(touchedCode, sides),
     unknown: headsWhere(headFindings, (finding) => unknownOnBase?.(finding) === true),
   });
