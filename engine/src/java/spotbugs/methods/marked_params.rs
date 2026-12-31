@@ -11,6 +11,7 @@
 use super::super::{Context, names, nulls, place};
 use super::first_statement;
 use crate::engine::source::{children, named_children};
+use crate::java::helpers::constructor_call;
 use crate::java::helpers::has_modifier;
 use crate::java::types::model::flag;
 use crate::java::types::scope::CHECK_FOR_NULL_NAMES;
@@ -95,9 +96,9 @@ fn mark(context: &Context, own: &str, declaration: Node, parameter: Node, at: us
 /// is the first statement inside it; a constructor without an explicit constructor call has the line of its name.
 pub(super) fn first_line<'a>(declaration: Node<'a>, body: Node<'a>) -> Option<Node<'a>> {
     let first = first_statement(body)?;
-    // A constructor that does not start with `this(...)` or `super(...)` begins with the implicit call to `super()`,
+    // A constructor that has no `this(...)` or `super(...)` begins with the implicit call to `super()`,
     // on the line of its name.
-    if declaration.kind() == "constructor_declaration" && first.kind() != "explicit_constructor_invocation" {
+    if declaration.kind() == "constructor_declaration" && constructor_call(body).is_none() {
         return declaration.child_by_field_name("name");
     }
     if first.kind() == "try_statement" && first.child_by_field_name("resources").is_none() {

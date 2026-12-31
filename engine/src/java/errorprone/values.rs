@@ -108,6 +108,7 @@ pub fn value_name(node: Node) -> bool {
             | "method_reference"
             | "package_declaration"
             | "import_declaration"
+            | "module_import_declaration"
             | "scoped_type_identifier"
     )
 }
