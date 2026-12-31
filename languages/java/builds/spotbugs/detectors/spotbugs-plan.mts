@@ -152,7 +152,7 @@ export function detectorsLeft(
   return enabledDetectors(environment).filter((name) => !omitted.has(name));
 }
 
-function keepsSpotbugsJvm(environment: Environment): boolean {
+export function keepsSpotbugsJvm(environment: Environment): boolean {
   return (environment[SPOTBUGS_JVM_VARIABLE] ?? '').trim() !== '';
 }
 

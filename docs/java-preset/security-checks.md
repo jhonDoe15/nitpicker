@@ -14,8 +14,8 @@ config exception.
 
 On a module nitpicker's engine covers, the patterns rebuilt on the engine are reported and no SpotBugs JVM starts
 (#4499). The detectors not rebuilt yet (`languages/java/builds/spotbugs/detectors/spotbugs-left.json`, among them
-template injection and entity leaks) then report nothing; set `NITPICKER_SPOTBUGS_JVM=1` to run SpotBugs for them as
-before.
+template injection and entity leaks) then report nothing, and the run says how many did not run; set
+`NITPICKER_SPOTBUGS_JVM=1` to run SpotBugs for them as before.
 
 Every message is rewritten to the allowed form, for example: "Pass values as bind parameters (...)
 and never build query text from input."; the gate appends the shared exception sentence for
