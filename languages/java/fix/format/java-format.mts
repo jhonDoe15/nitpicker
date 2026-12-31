@@ -4,7 +4,8 @@ import {
 } from '../../../../core/fix/tool-steps/commands/fix-command.mts';
 import path from 'node:path';
 import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
-import { JAVA_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
+import { engineEnvironment } from '../../../../shared/engine/engine-environment.config.mts';
+import { JAVA_FORMATTERS, type JavaFormatter } from '../../adapters/style/jvm-formatters.mts';
 import { JAVAC_EXPORTS } from '../../maven/maven-lint.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { javaFormatOnEngine, type JavaFormatPlan } from '../../builds/format/format-engine.mts';
@@ -85,7 +86,6 @@ function readEntries(directory: string, entries: readonly Entry[]): Map<string, 
   );
 }
 
-/** Formats the files that the engine can format, and gives the others. */
 function leftByEngine(
   formatter: Pick<JavaFormatPlan, 'style' | 'version' | 'flags' | 'java'>,
   { directory, entries, environment }: Workspace,
@@ -94,64 +94,60 @@ function leftByEngine(
     entries.map((entry) => [containedPath(directory, entry.relative), entry] as const),
   );
   const { left } = javaFormatOnEngine(
-    { ...formatter, files: [...files.keys()], replace: true },
+    { ...formatter, files: [...files.keys()], task: 'replace' },
     environment,
     { log: process.stderr },
   );
   return left.flatMap((file) => files.get(file) ?? []);
 }
 
-export function javaFormat({
-  style,
-  flags: optionFlags = [],
-  classpath,
-  java,
-  version,
-  environment = process.env,
-  executeFixCommand,
-}: JavaFormatRequest): (sources: ReadonlyMap<string, string | Uint8Array>) => Formatted {
+function writtenAgain(directory: string, left: readonly Entry[]): string[] {
+  return left.map(({ relative, content }) => writeWorkspaceFile(directory, relative, content));
+}
+
+function formatWithJar(
+  { classpath, java, flags = [], executeFixCommand }: JavaFormatRequest,
+  formatter: JavaFormatter,
+  { directory, entries }: Pick<Workspace, 'directory' | 'entries'>,
+): string[] {
+  const { label, mainClass } = formatter;
+  const files = writtenAgain(directory, entries);
+  const result = runFormatterJar({
+    operation: OPERATION,
+    tool: label,
+    java,
+    classpath,
+    mainClass,
+    jvmArgs: JAVAC_EXPORTS,
+    args: [...formatter.flags, ...flags, '--replace', ...files],
+    cwd: directory,
+    acceptedStatuses: [0, 1],
+    executeFixCommand,
+  });
+  const unformattable = entries
+    .filter((_, at) => result.stderr.includes(`${String(files[at])}:`))
+    .map(({ name }) => name);
+  if (result.status !== 0 && unformattable.length === 0) {
+    throw new Error(`${label} failed: ${failureText(result)}`);
+  }
+  return unformattable;
+}
+
+export function javaFormat(
+  request: JavaFormatRequest,
+): (sources: ReadonlyMap<string, string | Uint8Array>) => Formatted {
+  const { style, version, java, flags = [], environment = engineEnvironment() } = request;
   const formatter = JAVA_FORMATTERS[style];
   if (formatter === undefined) {
     throw new TypeError(`${style} is not a Java formatter`);
   }
-  const { label, mainClass, flags } = formatter;
   return function format(sources) {
     return withWorkspace((directory) => {
       const entries = writtenEntries(directory, sources);
-      const left = leftByEngine(
-        { style, version, flags: optionFlags, java },
-        { directory, entries, environment },
-      );
-      if (left.length === 0) {
-        return { formatted: readEntries(directory, entries), unformattable: [] };
-      }
-      for (const { relative, content } of left) {
-        writeWorkspaceFile(directory, relative, content);
-      }
-      const result = runFormatterJar({
-        operation: OPERATION,
-        tool: label,
-        java,
-        classpath,
-        mainClass,
-        jvmArgs: JAVAC_EXPORTS,
-        args: [
-          ...flags,
-          ...optionFlags,
-          '--replace',
-          ...left.map(({ relative }) => containedPath(directory, relative)),
-        ],
-        cwd: directory,
-        acceptedStatuses: [0, 1],
-        executeFixCommand,
-      });
-      const { stderr } = result;
-      const unformattable = left
-        .filter(({ relative }) => stderr.includes(`${containedPath(directory, relative)}:`))
-        .map(({ name }) => name);
-      if (result.status !== 0 && unformattable.length === 0) {
-        throw new Error(`${label} failed: ${failureText(result)}`);
-      }
+      const workspace = { directory, entries, environment };
+      const left = leftByEngine({ style, version, flags, java }, workspace);
+      const unformattable =
+        left.length === 0 ? [] : formatWithJar(request, formatter, { directory, entries: left });
       return { formatted: readEntries(directory, entries), unformattable };
     });
   };

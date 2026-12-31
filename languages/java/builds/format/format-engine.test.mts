@@ -27,6 +27,7 @@ function setup(release?: string) {
     flags: [],
     java: path.join(root, 'jdk/bin/java'),
     files: FILES,
+    task: 'check',
   };
   const calls: (readonly string[])[] = [];
   const answering: EngineStart = (argumentList) => {
@@ -60,7 +61,7 @@ describe('javaFormatOnEngine', () => {
   it('passes the flags of the style and the project, and names no JDK it cannot tell', () => {
     const { plan, calls, answering, environment } = setup();
     const flags = ['--skip-javadoc-formatting'];
-    javaFormatOnEngine({ ...plan, style: 'aosp', flags, replace: true }, environment, {
+    javaFormatOnEngine({ ...plan, style: 'aosp', flags, task: 'replace' }, environment, {
       run: answering,
     });
 
@@ -136,10 +137,12 @@ describe('javaFormatOnEngine without an answer', () => {
   it('leaves every file to the formatter when the engine writes no lists', () => {
     const { plan, environment } = setup();
     const run: EngineStart = () => ({ status: 0, stdout: '', stderr: '' });
-    const answer = javaFormatOnEngine(plan, environment, { run });
+    const { reason, ...lists } = javaFormatOnEngine(plan, environment, { run });
 
-    expect(answer).toMatchObject(LEFT_TO_FORMATTER);
-    expect(answer.reason).toContain('unformatted.txt');
+    expect(lists).toEqual(LEFT_TO_FORMATTER);
+    expect(reason?.replace(/'.*'/u, 'the list')).toBe(
+      'ENOENT: no such file or directory, open the list',
+    );
   });
 });
 

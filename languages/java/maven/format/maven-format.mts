@@ -57,6 +57,7 @@ function runFormatter(
       flags: formatterFlags,
       java,
       files,
+      task: 'check',
       timeoutMs,
     },
     environment,

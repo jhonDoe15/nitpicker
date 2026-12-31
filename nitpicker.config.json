@@ -1054,6 +1054,14 @@
     },
     {
       "rule": "nitpicker/no-production-console",
+      "paths": [
+        "languages/java/fix/format/java-format.mts",
+        "languages/java/maven/format/maven-format.mts"
+      ],
+      "reason": "Both hand the engine run the standard error stream as its log, so the notice that a formatter's own program checks the files instead reaches the user."
+    },
+    {
+      "rule": "nitpicker/no-production-console",
       "paths": ["languages/java/maven/security/spotbugs-engine-plan.mts"],
       "reason": "The engine run writes its progress to the analyzer process's own stderr."
     },

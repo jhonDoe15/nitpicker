@@ -1,6 +1,7 @@
 import { chmodSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+const EXECUTABLE_MODE = 0o755;
 const SCRIPT = `#!/bin/sh
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -26,6 +27,6 @@ done < "$files"
 export function fakeFormatEngine(directory: string): { readonly NITPICKER_ENGINE: string } {
   const engine = path.join(directory, 'fake-format-engine');
   writeFileSync(engine, SCRIPT);
-  chmodSync(engine, 0o755);
+  chmodSync(engine, EXECUTABLE_MODE);
   return { NITPICKER_ENGINE: engine };
 }

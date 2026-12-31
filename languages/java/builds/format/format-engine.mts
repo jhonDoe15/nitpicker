@@ -1,6 +1,14 @@
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { writeLines } from '../../../../shared/filesystem.mts';
 import type {
   EngineEnvironment,
   EngineHooks,
@@ -25,7 +33,7 @@ export type JavaFormatPlan = {
   readonly flags: readonly string[];
   readonly java: string;
   readonly files: readonly string[];
-  readonly replace?: boolean;
+  readonly task: 'check' | 'replace';
   readonly timeoutMs?: number | undefined;
 };
 /** The files that are not formatted, and the files that the formatter itself has to judge. */
@@ -36,23 +44,20 @@ export type JavaFormatAnswer = {
   readonly reason?: string;
 };
 
-const ENGINE_FORMATTER: unknown = JSON.parse(
-  readFileSync(path.join(import.meta.dirname, 'engine-formatter.json'), 'utf8'),
-);
-const STYLES = textsOf(fieldOf(ENGINE_FORMATTER, 'styles'));
-const VERSIONS = textsOf(fieldOf(ENGINE_FORMATTER, 'versions'));
+const ENGINE_FORMATTER = path.join(import.meta.dirname, 'engine-formatter.json');
 const OLDEST_JDK = 21;
 const LINE_BREAK = /[\r\n]/u;
 const JDK_FEATURE = /^JAVA_VERSION="(?:1\.)?(?<feature>\d+)/mu;
 
 function jdkFeature(java: string): number | undefined {
-  try {
-    const home = path.dirname(path.dirname(realpathSync(java)));
-    const feature = JDK_FEATURE.exec(readFileSync(path.join(home, 'release'), 'utf8'));
-    return feature === null ? undefined : Number(feature.groups?.['feature']);
-  } catch {
+  if (!existsSync(java)) {
     return undefined;
   }
+  const release = path.join(path.dirname(path.dirname(realpathSync(java))), 'release');
+  const feature = existsSync(release)
+    ? JDK_FEATURE.exec(readFileSync(release, 'utf8'))?.groups?.['feature']
+    : undefined;
+  return feature === undefined ? undefined : Number(feature);
 }
 
 function leftToFormatter(
@@ -68,14 +73,14 @@ function leftToFormatter(
 
 function linesOf(file: string): string[] {
   return readFileSync(file, 'utf8')
-    .split('\n')
+    .split(LINE_BREAK)
     .filter((line) => line !== '');
 }
 
 type Lists = { readonly files: string; readonly out: string; readonly left: string };
 
 function argumentsOf(
-  { style, flags, replace }: JavaFormatPlan,
+  { style, flags, task }: JavaFormatPlan,
   jdk: number | undefined,
   lists: Lists,
 ): string[] {
@@ -87,7 +92,7 @@ function argumentsOf(
     ...(jdk === undefined ? [] : ['--formatter-jdk', String(jdk)]),
     ...(JAVA_FORMATTERS[style]?.flags ?? []),
     ...flags,
-    ...(replace === true ? ['--replace'] : []),
+    ...(task === 'replace' ? ['--replace'] : []),
   ];
 }
 
@@ -103,7 +108,7 @@ function* engineAnswer(
     left: path.join(scratch, 'left.txt'),
   };
   try {
-    writeFileSync(lists.files, plan.files.map((file) => `${file}\n`).join(''));
+    writeLines(lists.files, plan.files, (file) => file);
     const { status, stderr }: EngineRun = yield {
       argumentList: argumentsOf(plan, jdk, lists),
       binary,
@@ -120,10 +125,11 @@ function* engineAnswer(
 }
 
 function isPorted({ style, version, files }: JavaFormatPlan, jdk: number | undefined): boolean {
+  const ported: unknown = JSON.parse(readFileSync(ENGINE_FORMATTER, 'utf8'));
   return (
-    STYLES.includes(style) &&
+    textsOf(fieldOf(ported, 'styles')).includes(style) &&
     version !== undefined &&
-    VERSIONS.includes(version) &&
+    textsOf(fieldOf(ported, 'versions')).includes(version) &&
     (jdk === undefined || jdk >= OLDEST_JDK) &&
     !files.some((file) => LINE_BREAK.test(file))
   );
@@ -134,11 +140,11 @@ function* javaFormatSteps(
   environment: EngineEnvironment,
   log: EngineLog | undefined,
 ): EngineSteps<JavaFormatAnswer> {
-  const jdk = jdkFeature(plan.java);
-  if (!isPorted(plan, jdk)) {
-    return { unformatted: [], left: plan.files };
-  }
   try {
+    const jdk = jdkFeature(plan.java);
+    if (!isPorted(plan, jdk)) {
+      return { unformatted: [], left: plan.files };
+    }
     const binary = findEngine(environment);
     if (binary === undefined) {
       return leftToFormatter(plan, NO_ENGINE_REASON, log);
@@ -171,6 +177,7 @@ export function writeJavaFormatAnswer(
       flags: textsOf(fieldOf(plan, 'flags')),
       java: textOf(fieldOf(plan, 'java')),
       files: textsOf(fieldOf(plan, 'files')),
+      task: 'check',
     },
     environment,
     hooks,
