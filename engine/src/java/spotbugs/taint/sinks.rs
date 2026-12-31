@@ -227,6 +227,7 @@ fn check<'a>(
     found.retain(|(_, sink)| sink.pattern != "XSS_JSP_PRINT" || servlet::page(context, own));
     found.retain(|(node, sink)| !sink.markup || (shared.tagged() && !markup::harmless(context, *node, sink)));
     found.retain(|(node, sink)| sink.pattern != injection::CORS || !origins::allowed(context, *node));
+    found.retain(|(node, sink)| sink.pattern != "SCALA_XSS_MVC_API" || origins::renders(context, *node));
     let writes_calls = context.resolver.index.source_level < 9 && context.wants(&[markup::PATTERN]) && shared.tagged();
     let joined = match writes_calls {
         true => markup::joined(context, body),

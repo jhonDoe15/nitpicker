@@ -1,11 +1,14 @@
-//! FindSecBugs' detectors of what a handler is given and hands out, each measured on test code: the two file name
-//! detectors and the Freemarker and Velocity template ones (`calls`), the two file permission ones (`permissions`),
-//! the unvalidated Spring redirect (`redirect`) and the entity detector (`entities`).
+//! FindSecBugs' detectors of what a handler is given and hands out, each measured on test code. `calls` holds the two
+//! file name detectors, the Freemarker and Velocity template ones, the JSP include and the expression view one;
+//! `permissions` the two file permission ones; `redirect` the unvalidated Spring redirect; `entities` the entity
+//! detector; `serial` the deserialization gadget; and `validation` the text changed after it was validated.
 mod calls;
 mod constants;
 mod entities;
 mod permissions;
 mod redirect;
+mod serial;
+mod validation;
 
 use super::Context;
 use super::idioms::{Compiled, compiled};
@@ -65,7 +68,7 @@ fn report(context: &Context, method: &Compiled, found: Vec<Found>) {
         }
         let priority = match one.pattern {
             calls::INCLUDE => 1,
-            calls::FILENAMEUTILS => 3,
+            calls::FILENAMEUTILS | validation::PATTERN => 3,
             _ => 2,
         };
         let place = super::place::function(&method.label);
@@ -87,9 +90,18 @@ pub fn handled<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
         redirect::PATTERNS,
         entities::PATTERNS,
         permissions::PATTERNS,
+        &[serial::PATTERN, validation::PATTERN],
     ]
     .concat();
-    let marks = [calls::MARKS, redirect::MARKS, entities::MARKS, permissions::MARKS].concat();
+    let marks = [
+        calls::MARKS,
+        redirect::MARKS,
+        entities::MARKS,
+        permissions::MARKS,
+        serial::MARKS,
+        validation::MARKS,
+    ]
+    .concat();
     if !context.wants(&patterns) || !marks.iter().any(|mark| context.file.text.contains(*mark)) {
         return;
     }
@@ -99,14 +111,27 @@ pub fn handled<'a>(context: &Context<'a>, declared: &[Node<'a>]) {
         };
         let methods = compiled(context, &own, class);
         let handler = methods.iter().any(|method| mapped(context, method.member));
+        serial::check(context, &own, class);
+        let mut implicit = Vec::new();
+        calls::unwritten(context, class, &mut implicit);
+        if let Some(first) = implicit.first() {
+            let constructor = Compiled {
+                label: format!("{}.<init>()", super::names::binary(context, &own)),
+                member: first.at,
+                nodes: Vec::new(),
+                lambda: false,
+            };
+            report(context, &constructor, implicit);
+        }
         for method in &methods {
             let mut found = Vec::new();
-            calls::check(context, &own, method, &mut found);
+            calls::check(context, &own, class, method, &mut found);
             permissions::check(context, method, &mut found);
             if handler {
                 redirect::check(context, method, &mut found);
             }
             entities::check(context, method, &mut found);
+            validation::check(context, &own, method, &mut found);
             report(context, method, found);
         }
     }

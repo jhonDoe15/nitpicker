@@ -158,6 +158,8 @@ nitpicker-engine forbidden-apis --signatures <file> --out <report> [--classpath 
 nitpicker-engine java-class-edges --out <file> <class folder>...
   one `   <from> -> <to>   classes` line per class reference, as `jdeps -verbose:class -filter:none` prints them;
   exit status 3 leaves the graph to jdeps (a class file the engine cannot read, a folder that does not exist)"),
+    internal("java-reuse-ahead", "the Java reuse step, started while the build runs", "\
+nitpicker-engine java-reuse-ahead <folder> [--check <request> --out <file>]"),
     internal("call-sites", "what every caller does around each call, and which library members are called", "\
 nitpicker-engine call-sites --out <file> --project <folder> --files <list> [--language typescript|java|rust]
   [--tests <list>] [--entries <list>] [--rules-only]

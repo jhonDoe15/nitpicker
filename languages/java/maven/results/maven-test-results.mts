@@ -27,6 +27,7 @@ const TESTNG_JAR = /^testng-\d.*\.jar$/u;
 const PLATFORM_ENGINE_JAR = /^junit-platform-engine-.+\.jar$/u;
 const TESTNG_ENGINE_JAR = /^testng-engine-.+\.jar$/u;
 const REDIRECTED_OUTPUT = /^(.+)-output\.txt$/u;
+const CONTAINERS_FILE = 'nitpicker-containers.json';
 
 function copyReports(reports: readonly string[], target: string): void {
   if (reports.length === 0) {
@@ -56,6 +57,7 @@ export function copyTestResults({ module, reportDir, since, isArchunit }: Result
       [
         ...freshReports(directory, since).filter((report) => !isArchunit(suiteNameOf(report))),
         ...freshOutputs(directory, since, isArchunit),
+        ...[path.join(directory, CONTAINERS_FILE)].filter((file) => existsSync(file)),
       ],
       path.join(reportDir, TEST_RESULTS_DIRECTORY, task),
     );
@@ -84,7 +86,8 @@ function hasNonArchunitCase(report: string, isArchunit: IsArchunit): boolean {
 
 export function requireTestngRun({ module, since, isArchunit, testRuntime }: TestngCheck): void {
   const tests = pitTests(module.testOutputDirectory, isArchunit);
-  if (!platformHidesTestng(testRuntime) || tests.length === 0) {
+  const byGradle = module.testReportFolders !== undefined;
+  if (byGradle || !platformHidesTestng(testRuntime) || tests.length === 0) {
     return;
   }
   const reports = testReportDirectories(module).flatMap(([, directory]) =>
