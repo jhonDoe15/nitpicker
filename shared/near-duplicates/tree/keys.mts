@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { depthFirst } from '../../traversal.mts';
 import { isBound, present } from './nodes.mts';
 import type { KeyMode, TreeNode } from './tree-types.mts';
@@ -76,10 +75,6 @@ export function parameterPositions(tree: TreeNode): Map<string, number> {
       return isBound(name) ? [[name.value, index]] : [];
     }),
   );
-}
-
-function digest(text: string): string {
-  return createHash('sha256').update(text).digest('hex');
 }
 
 export function compareText(left: string, right: string): number {

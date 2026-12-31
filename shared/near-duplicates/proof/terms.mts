@@ -3,7 +3,6 @@ import { term } from '../../logic/terms.mts';
 import { isOneOf, present, rebuild } from '../tree/nodes.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
-import { GO_INTEGERS } from './integer-types.mts';
 import { LITERAL_KIND, literalTerm } from './literals/literals.mts';
 
 export type TermContext = {
