@@ -76,7 +76,7 @@ function apart(check: Check): ToolTask {
   };
 }
 
-function keysOf(checks: readonly Check[], binary: string, log: Log): ReadonlyMap<string, string> {
+function keysOf(checks: readonly Check[], binary: string): ReadonlyMap<string, string> {
   const work = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-check-keys-'));
   const request = path.join(work, 'request.json');
   const out = path.join(work, 'keys.json');
