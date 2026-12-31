@@ -3,7 +3,11 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, parseJson } from '../../../../../shared/values/readers.mts';
-import { selfPackagePaths, withSelfPackagePaths } from './self-package-paths.mts';
+import {
+  selfPackagePaths,
+  withInheritedPaths,
+  withSelfPackagePaths,
+} from './self-package-paths.mts';
 
 const tempProject = useTempProjects('nitpicker-self-package-');
 const PINNED = { types: [], lib: ['ES2022'] };
@@ -169,5 +173,36 @@ describe('self package paths', () => {
     const text = '{"compilerOptions":{}}';
 
     expect(withSelfPackagePaths(text, workspace(EXPORTS, { linked: false }))).toBe(text);
+  });
+});
+
+describe('inherited paths', () => {
+  const inheriting = { extends: '../../tsconfig.base.json', compilerOptions: PINNED };
+
+  it('are written with absolute targets below the tsconfig that states them', () => {
+    const project = workspace({ name: '@scope/node' }, { linked: false });
+    const written = parseJson(withInheritedPaths(JSON.stringify(inheriting), project));
+
+    expect(fieldOf(fieldOf(written, 'compilerOptions'), 'paths')).toEqual({
+      '#shared/*': [path.resolve(project, '../../shared/*')],
+    });
+  });
+
+  it.each([
+    [
+      'states its own paths',
+      { extends: '../../tsconfig.base.json', compilerOptions: { paths: {} } },
+    ],
+    ['extends nothing', { compilerOptions: PINNED }],
+    ['extends a config without paths', { extends: './tsconfig.plain.json' }],
+  ])('leave the text of a config that %s as it is', (_case, config) => {
+    const project = workspace({ name: '@scope/node' }, { linked: false });
+    writeFileSync(
+      path.join(project, 'tsconfig.plain.json'),
+      JSON.stringify({ compilerOptions: PINNED }),
+    );
+    const text = JSON.stringify(config);
+
+    expect(withInheritedPaths(text, project)).toBe(text);
   });
 });

@@ -134,6 +134,30 @@ describe('project imports from the dependency graph', () => {
     ]);
   });
 
+  it('follows the paths a package inherits from the folder of the tsconfig that states them', async () => {
+    const projectRoot = projectWith({
+      'config/tsconfig.base.json': JSON.stringify({
+        compilerOptions: {
+          types: [],
+          lib: ['ES2022'],
+          paths: { '@money/*': ['../src/money/*'] },
+        },
+      }),
+      'package.json': '{"name":"p","type":"module"}\n',
+      'tsconfig.json': '{"extends":"./config/tsconfig.base.json","include":["src"]}\n',
+      'src/billing/invoice.ts':
+        "import { total } from '@money/ledger';\nexport const invoice = (): number => total();\n",
+      'src/money/ledger.ts': 'export function total(): number {\n  return 1;\n}\n',
+    });
+    const policyFile = path.join(path.dirname(projectRoot), 'policy.json');
+    writeFileSync(policyFile, JSON.stringify({ history: { coChange: true } }));
+    vi.stubEnv(HEAD_POLICY_ENV, policyFile);
+
+    const moduleImports = fieldOf(await coupling(projectRoot), 'moduleImports');
+
+    expect(moduleImports).toEqual([{ from: 'src/billing/invoice.ts', to: 'src/money' }]);
+  });
+
   it('counts an import naming the .ts file as runtime when tsconfig rewrites import extensions', async () => {
     const projectRoot = projectWith({
       'package.json': '{"name":"p","type":"module"}\n',

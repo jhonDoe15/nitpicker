@@ -66,6 +66,10 @@ the report files.
 - **Which extensions are followed.** Known upstream bug: dependency-cruiser decides it once per process, at the first
   import it resolves. When that import is `./a.js` for a file `a.ts`, only `.ts`, `.tsx` and `.d.ts` files count as
   followable for the whole run. The engine always uses the whole list.
+- **Inherited `paths`.** Known upstream bug: without a `baseUrl`, dependency-cruiser resolves the `paths` of a tsconfig
+  from the folder it runs in. A package that inherits them from the root of a monorepo then loses each import that uses
+  them. The tsconfig written for the graph states inherited `paths` with absolute targets (`withInheritedPaths`), so
+  the engine and dependency-cruiser both resolve them as TypeScript does.
 
 ## One pass over the files (`engine/src/pass/`)
 
