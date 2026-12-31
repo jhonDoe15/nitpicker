@@ -116,3 +116,17 @@ as able to raise it. The rule is silent when the project replaces `deleteById` (
 dependency jar brings is not read), when the method looks the row up first (`existsBy`, `findBy`, `getById`, Kotlin's
 `findByIdOrNull`, ...), and when the handler, up to a `finally`, only logs or prints and goes on as after a delete
 that worked. It does not follow the `try` into a service that deletes.
+
+## UnsafeWildcard source bounds (`engine/src/java/types/`)
+
+`ClassInfo.unbounded_parameters` records one boolean per source type parameter, in declaration order. Only a
+parameter without an explicit bound is cleared. The erased bound is insufficient: `Y extends X` can erase to
+`Object` while Error Prone still reports it. Explicit bounds, including `Object`, remain conservative, so an
+unresolved bound or a type variable named `Object` cannot be mistaken for an unbounded parameter.
+Declarations with parser errors provide no positive safety metadata, including escaped keywords that Java accepts
+but the parser recovers without a bound node. Their callers retain conservative fallback.
+
+Both the class-file signature gate and written-site gate use this source metadata. Safe source declarations do not
+add their fields, methods or classes to the names that propagate unsafe wildcards between files. A local class can
+shadow an unbounded source class; the written-site gate checks the numbered local classes already in `FileScope.names`
+and keeps those simple names conservative within that file. Missing metadata or a parameter position stays unsafe.
