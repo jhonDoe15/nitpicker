@@ -62,7 +62,7 @@ mod profile;
 mod record_components;
 mod references;
 mod reflection;
-mod regex;
+pub mod regex;
 mod self_assignment;
 mod streams;
 mod strong_time;

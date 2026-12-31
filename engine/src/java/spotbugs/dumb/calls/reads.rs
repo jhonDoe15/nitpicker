@@ -23,7 +23,7 @@ fn named<'a>(context: &'a Context, node: Node) -> &'a str {
         .map_or_default(|name| context.text(name))
 }
 
-fn read_line(context: &Context, node: Node) -> bool {
+pub fn read_line(context: &Context, node: Node) -> bool {
     let mut node = unwrap(node);
     while node.kind() == "cast_expression" {
         let Some(value) = node.child_by_field_name("value") else {

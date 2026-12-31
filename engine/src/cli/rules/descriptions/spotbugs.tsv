@@ -16,7 +16,12 @@ BC_UNCONFIRMED_CAST_OF_RETURN_VALUE	spotbugs/BC_UNCONFIRMED_CAST_OF_RETURN_VALUE
 BC_VACUOUS_INSTANCEOF	spotbugs/BC_VACUOUS_INSTANCEOF	Instanceof will always return true
 BEAN_PROPERTY_INJECTION	own	Bean properties filled from a map or object the code does not control.
 BIT_ADD_OF_SIGNED_BYTE	spotbugs/BIT_ADD_OF_SIGNED_BYTE	Bitwise add of signed byte value
+BIT_AND	spotbugs/BIT_AND	Incompatible bit masks
+BIT_AND_ZZ	spotbugs/BIT_AND_ZZ	Check to see if ((...) & 0) == 0
+BIT_IOR	spotbugs/BIT_IOR	Incompatible bit masks
 BIT_IOR_OF_SIGNED_BYTE	spotbugs/BIT_IOR_OF_SIGNED_BYTE	Bitwise or of signed byte value
+BIT_SIGNED_CHECK	spotbugs/BIT_SIGNED_CHECK	Check for sign of bitwise operation
+BIT_SIGNED_CHECK_HIGH_BIT	spotbugs/BIT_SIGNED_CHECK_HIGH_BIT	Check for sign of bitwise operation involving negative number
 BLOWFISH_KEY_SIZE	own	A Blowfish key generator set up with fewer than 128 bits.
 BX_UNBOXING_IMMEDIATELY_REBOXED	spotbugs/BX_UNBOXING_IMMEDIATELY_REBOXED	Boxed value is unboxed and then immediately reboxed
 CIPHER_INTEGRITY	own	A cipher mode with no integrity check (ECB, CBC, CTR, OFB) instead of an authenticated mode such as GCM.
@@ -41,6 +46,11 @@ DLS_DEAD_LOCAL_STORE	spotbugs/DLS_DEAD_LOCAL_STORE	Dead store to local variable
 DLS_DEAD_LOCAL_STORE_OF_NULL	spotbugs/DLS_DEAD_LOCAL_STORE_OF_NULL	Dead store of null to local variable
 DLS_DEAD_LOCAL_STORE_SHADOWS_FIELD	spotbugs/DLS_DEAD_LOCAL_STORE_SHADOWS_FIELD	Dead store to local variable that shadows field
 DLS_DEAD_STORE_OF_CLASS_LITERAL	spotbugs/DLS_DEAD_STORE_OF_CLASS_LITERAL	Dead store of class literal
+DL_SYNCHRONIZATION_ON_BOOLEAN	spotbugs/DL_SYNCHRONIZATION_ON_BOOLEAN	Synchronization on Boolean
+DL_SYNCHRONIZATION_ON_BOXED_PRIMITIVE	spotbugs/DL_SYNCHRONIZATION_ON_BOXED_PRIMITIVE	Synchronization on boxed primitive
+DL_SYNCHRONIZATION_ON_INTERNED_STRING	spotbugs/DL_SYNCHRONIZATION_ON_INTERNED_STRING	Synchronization on interned String
+DL_SYNCHRONIZATION_ON_SHARED_CONSTANT	spotbugs/DL_SYNCHRONIZATION_ON_SHARED_CONSTANT	Synchronization on String literal
+DL_SYNCHRONIZATION_ON_UNSHARED_BOXED_PRIMITIVE	spotbugs/DL_SYNCHRONIZATION_ON_UNSHARED_BOXED_PRIMITIVE	Synchronization on boxed primitive values
 DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION	spotbugs/DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION	Cannot use reflection to check for presence of annotation without runtime retention
 DMI_ARGUMENTS_WRONG_ORDER	spotbugs/DMI_ARGUMENTS_WRONG_ORDER	Reversed method arguments
 DMI_BIGDECIMAL_CONSTRUCTED_FROM_DOUBLE	spotbugs/DMI_BIGDECIMAL_CONSTRUCTED_FROM_DOUBLE	Bigdecimal constructed from double that isn't represented precisely
@@ -110,9 +120,13 @@ HTTP_PARAMETER_POLLUTION	own	A request URL built from a value the code does not 
 HTTP_RESPONSE_SPLITTING	own	A response header or cookie set from a value the code does not control, which can carry line breaks.
 IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	spotbugs/IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	Potentially ambiguous invocation of either an inherited or outer method
 ICAST_IDIV_CAST_TO_DOUBLE	spotbugs/ICAST_IDIV_CAST_TO_DOUBLE	Integral division result cast to double or float
+ICAST_INT_2_LONG_AS_INSTANT	spotbugs/ICAST_INT_2_LONG_AS_INSTANT	int value converted to long and used as absolute time
 ICAST_INT_CAST_TO_DOUBLE_PASSED_TO_CEIL	spotbugs/ICAST_INT_CAST_TO_DOUBLE_PASSED_TO_CEIL	Integral value cast to double and then passed to math ceil
 ICAST_INT_CAST_TO_FLOAT_PASSED_TO_ROUND	spotbugs/ICAST_INT_CAST_TO_FLOAT_PASSED_TO_ROUND	Int value cast to float and then passed to math round
 IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION	spotbugs/IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION	Superclass uses subclass during initialization
+IL_CONTAINER_ADDED_TO_ITSELF	spotbugs/IL_CONTAINER_ADDED_TO_ITSELF	A collection is added to itself
+IL_INFINITE_LOOP	spotbugs/IL_INFINITE_LOOP	An apparent infinite loop
+IL_INFINITE_RECURSIVE_LOOP	spotbugs/IL_INFINITE_RECURSIVE_LOOP	An apparent infinite recursive loop
 INSECURE_COOKIE	own	A cookie created without the Secure flag, so it can be sent over plain HTTP.
 INSECURE_SMTP_SSL	own	An SMTP connection over SSL that does not check the server's host name.
 INT_BAD_COMPARISON_WITH_INT_VALUE	spotbugs/INT_BAD_COMPARISON_WITH_INT_VALUE	Bad comparison of int value with long constant
@@ -124,6 +138,7 @@ INT_VACUOUS_COMPARISON	spotbugs/INT_VACUOUS_COMPARISON	Vacuous comparison of int
 IO_APPENDING_TO_OBJECT_OUTPUT_STREAM	spotbugs/IO_APPENDING_TO_OBJECT_OUTPUT_STREAM	Doomed attempt to append to an object output stream
 IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN	spotbugs/IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN	A parameter is dead upon entry to a method but overwritten
 IS2_INCONSISTENT_SYNC	spotbugs/IS2_INCONSISTENT_SYNC	Inconsistent synchronization
+ISC_INSTANTIATE_STATIC_CLASS	spotbugs/ISC_INSTANTIATE_STATIC_CLASS	Needless instantiation of class that only supplies static methods
 IT_NO_SUCH_ELEMENT	spotbugs/IT_NO_SUCH_ELEMENT	Iterator next method cannot throw nosuchelementexception
 JLM_JSR166_LOCK_MONITORENTER	spotbugs/JLM_JSR166_LOCK_MONITORENTER	Synchronization performed on lock
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	spotbugs/JLM_JSR166_UTILCONCURRENT_MONITORENTER	Synchronization performed on util concurrent instance
@@ -204,13 +219,18 @@ RC_REF_COMPARISON	spotbugs/RC_REF_COMPARISON	Suspicious reference comparison
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	spotbugs/RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	Suspicious reference comparison of boolean values
 REC_CATCH_EXCEPTION	spotbugs/REC_CATCH_EXCEPTION	Exception is caught when exception is not thrown
 REDOS	own	A regular expression with nested or overlapping repetition whose matching time grows at least polynomially, and for some patterns exponentially, with the input length.
+RE_BAD_SYNTAX_FOR_REGULAR_EXPRESSION	spotbugs/RE_BAD_SYNTAX_FOR_REGULAR_EXPRESSION	Invalid syntax for regular expression
+RE_CANT_USE_FILE_SEPARATOR_AS_REGULAR_EXPRESSION	spotbugs/RE_CANT_USE_FILE_SEPARATOR_AS_REGULAR_EXPRESSION	File.separator used for regular expression
+RE_POSSIBLE_UNINTENDED_PATTERN	spotbugs/RE_POSSIBLE_UNINTENDED_PATTERN	"." or "|" used for regular expression
 RI_REDUNDANT_INTERFACES	spotbugs/RI_REDUNDANT_INTERFACES	Class implements same interface as superclass
 RR_NOT_CHECKED	spotbugs/RR_NOT_CHECKED	Method ignores results of inputstream read
 RSA_KEY_SIZE	own	An RSA key generator set up with fewer than 2048 bits.
 RSA_NO_PADDING	own	RSA asked for with NoPadding, which encrypts without any padding; use OAEP.
+RU_INVOKE_RUN	spotbugs/RU_INVOKE_RUN	Invokes run on a thread (did you mean to start it instead?)
 RV_01_TO_INT	spotbugs/RV_01_TO_INT	Random value from 0 to 1 is coerced to the integer 0
 RV_ABSOLUTE_VALUE_OF_HASHCODE	spotbugs/RV_ABSOLUTE_VALUE_OF_HASHCODE	Bad attempt to compute absolute value of signed 32 bit hashcode
 RV_ABSOLUTE_VALUE_OF_RANDOM_INT	spotbugs/RV_ABSOLUTE_VALUE_OF_RANDOM_INT	Bad attempt to compute absolute value of signed random integer
+RV_DONT_JUST_NULL_CHECK_READLINE	spotbugs/RV_DONT_JUST_NULL_CHECK_READLINE	Method discards result of readLine after checking if it is non-null
 RV_EXCEPTION_NOT_THROWN	spotbugs/RV_EXCEPTION_NOT_THROWN	Exception created and dropped rather than thrown
 RV_REM_OF_HASHCODE	spotbugs/RV_REM_OF_HASHCODE	Remainder of hashcode could be negative
 RV_REM_OF_RANDOM_INT	spotbugs/RV_REM_OF_RANDOM_INT	Remainder of 32 bit signed random integer
@@ -249,9 +269,11 @@ SING_SINGLETON_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONEABLE
 SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	Class using singleton design pattern implements clone method without being an unconditional clonenotsupportedexception thrower
 SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	Class using singleton design pattern directly or indirectly implements serializable interface
 SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	Class using singleton design pattern indirectly implements cloneable interface
+SIO_SUPERFLUOUS_INSTANCEOF	spotbugs/SIO_SUPERFLUOUS_INSTANCEOF	Unnecessary type check done using instanceof operator
 SMTP_HEADER_INJECTION	own	A mail subject or header set from a value the code does not control, which can add headers.
 SPEL_INJECTION	own	A Spring expression parsed from a value the code does not control.
 SPRING_FILE_DISCLOSURE	own	A `ModelAndView` whose view name comes from a value the code does not control.
+SP_SPIN_ON_FIELD	spotbugs/SP_SPIN_ON_FIELD	Method spins on field
 SQL_BAD_PREPARED_STATEMENT_ACCESS	spotbugs/SQL_BAD_PREPARED_STATEMENT_ACCESS	Method attempts to access a prepared statement parameter with index 0
 SQL_BAD_RESULTSET_ACCESS	spotbugs/SQL_BAD_RESULTSET_ACCESS	Method attempts to access a result set field with index 0
 SQL_INJECTION	own	An SQL query built from a value the code does not control.
@@ -288,6 +310,7 @@ UC_USELESS_VOID_METHOD	spotbugs/UC_USELESS_VOID_METHOD	Useless non empty void me
 UG_SYNC_SET_UNSYNC_GET	spotbugs/UG_SYNC_SET_UNSYNC_GET	Unsynchronized get method synchronized set method
 UL_UNRELEASED_LOCK	spotbugs/UL_UNRELEASED_LOCK	Method does not release lock on all paths
 UL_UNRELEASED_LOCK_EXCEPTION_PATH	spotbugs/UL_UNRELEASED_LOCK_EXCEPTION_PATH	Method does not release lock on all exception paths
+UM_UNNECESSARY_MATH	spotbugs/UM_UNNECESSARY_MATH	Method calls static Math class method on a constant value
 UNENCRYPTED_SERVER_SOCKET	own	A server socket that accepts plain, unencrypted connections.
 UNENCRYPTED_SOCKET	own	A socket that connects without encryption.
 UNSAFE_HASH_EQUALS	own	A secret hash compared with equals, whose timing reveals how much of it matched.

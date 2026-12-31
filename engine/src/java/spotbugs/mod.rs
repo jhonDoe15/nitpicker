@@ -48,6 +48,7 @@ mod resources;
 mod returns;
 mod sequence;
 mod serial;
+mod singles;
 mod statements;
 mod static_fields;
 mod stored_anywhere;

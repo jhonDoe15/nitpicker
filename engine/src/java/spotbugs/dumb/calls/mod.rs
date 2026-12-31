@@ -3,7 +3,7 @@
 pub(crate) mod checks;
 pub mod invocations;
 pub mod randoms;
-mod reads;
+pub mod reads;
 mod reflection;
 
 use super::super::Context;

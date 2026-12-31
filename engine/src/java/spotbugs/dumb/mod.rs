@@ -9,7 +9,7 @@ mod threads;
 mod urls;
 
 use super::idioms::{Compiled, compiled};
-use super::{Context, place, puzzlers};
+use super::{Context, place, puzzlers, singles};
 use crate::engine::source::children;
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use found::Findings;
@@ -22,7 +22,8 @@ pub fn dumb<'a>(context: &Context<'a>, class: Node<'a>) {
         || context.wants(ranges::PATTERNS)
         || calls::wanted(context)
         || context.wants(puzzlers::PATTERNS);
-    if !context.wants(URLS) && !context.wants(boxing::PATTERNS) && !context.wants(threads::PATTERNS) && !values {
+    let small = singles::wanted(context);
+    if !context.wants(URLS) && !context.wants(boxing::PATTERNS) && !context.wants(threads::PATTERNS) && !values && !small {
         return;
     }
     let body = class
@@ -43,14 +44,17 @@ pub fn dumb<'a>(context: &Context<'a>, class: Node<'a>) {
     urls::check(context, &own, class, &members, &methods);
     boxing::check(context, &methods);
     threads::check(context, &own, &methods);
+    let known = ranges::known::Known::new(context);
     if values {
-        constants(context, &own, &methods);
+        constants(context, &own, &methods, &known);
+    }
+    if small {
+        singles::check(context, &own, &methods, &known);
     }
 }
 
 /// The patterns about values, bounds and call arguments, reported once per method and message.
-fn constants<'a>(context: &Context<'a>, own: &str, methods: &[Compiled<'a>]) {
-    let known = ranges::known::Known::new(context);
+fn constants<'a>(context: &Context<'a>, own: &str, methods: &[Compiled<'a>], known: &ranges::known::Known<'_, 'a>) {
     for method in methods {
         let mut found = Findings::default();
         let narrowed = numbers::narrowed(context, method.member, &method.nodes);
@@ -58,7 +62,7 @@ fn constants<'a>(context: &Context<'a>, own: &str, methods: &[Compiled<'a>]) {
         for node in method.nodes.iter().copied() {
             numbers::check(context, node, &method.label, &narrowed, &mut found);
             calls::check(context, own, method, node, &mut found);
-            ranges::check(context, &known, own, node, &mut found);
+            ranges::check(context, known, own, node, &mut found);
             puzzlers::check(&puzzled, node, &mut found);
         }
         found.report(context, &method.label);

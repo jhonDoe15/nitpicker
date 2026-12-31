@@ -20,6 +20,7 @@ use crate::java::helpers::has_modifier;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use facts::Fact;
+pub use facts::subtype;
 use std::collections::HashSet;
 use tree_sitter::Node;
 

@@ -136,6 +136,17 @@ impl<'c, 'a> Known<'c, 'a> {
         (!given.is_empty()).then_some(given)
     }
 
+    /// The values a field of a class of this file is given, when each is known.
+    pub fn stored(&self, node: Node<'a>) -> Option<Vec<Node<'a>>> {
+        self.given(unwrap(node), true)?
+            .into_iter()
+            .map(|given| match given {
+                Given::Value(value) => Some(value),
+                Given::Default | Given::Unknown => None,
+            })
+            .collect()
+    }
+
     /// One answer when every value agrees, worked out by `of`.
     fn agreed<T: PartialEq>(values: Vec<Given<'a>>, of: &dyn Fn(Node<'a>) -> Option<T>) -> Option<T> {
         let mut answers = values.into_iter().map(|given| match given {
