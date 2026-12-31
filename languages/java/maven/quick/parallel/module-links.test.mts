@@ -93,6 +93,12 @@ describe('moduleLinks', () => {
     expect(linksOf(build)).toEqual(NOTHING);
   });
 
+  it('finds nothing in a module without build settings', () => {
+    const project = parseXml('<project><artifactId>app</artifactId></project>');
+
+    expect(moduleLinks(project, { basedir: '/shop/app', requires: [] })).toEqual(NOTHING);
+  });
+
   it('names an artifact a plugin takes that is no dependency of the module', () => {
     const build = plugin(
       COMPILER,
