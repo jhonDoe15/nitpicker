@@ -207,10 +207,13 @@ describe('inherited paths', () => {
   });
 
   it.each([
-    ['a text', './x'],
-    ['a list of numbers', [1]],
-  ])('leave the text as it is when the targets are %s, linked or not', (_case, targets) => {
-    for (const linked of [true, false]) {
+    ['a text', './x', true],
+    ['a text', './x', false],
+    ['a list of numbers', [1], true],
+    ['a list of numbers', [1], false],
+  ])(
+    'leave the text as it is when the targets are %s (%j), linked: %s',
+    (_case, targets, linked) => {
       const project = workspace(EXPORTS, { linked });
       const compilerOptions = { ...PINNED, paths: { '#bad': targets, '#good/*': ['./good/*'] } };
       writeFileSync(
@@ -223,6 +226,6 @@ describe('inherited paths', () => {
         text,
         text,
       ]);
-    }
-  });
+    },
+  );
 });

@@ -47,7 +47,14 @@ it('resolves the aliases of each project in one process from its own tsconfig', 
     writeFileSync(path.join(baseDir, name, 'shown.ts'), '');
     writeFileSync(
       fileName,
-      JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '@own/*': [`./${name}/*`] } } }),
+      JSON.stringify({
+        compilerOptions: {
+          types: [],
+          lib: ['ES2022'],
+          baseUrl: '.',
+          paths: { '@own/*': [`./${name}/*`] },
+        },
+      }),
     );
     const settings = {
       options: {},

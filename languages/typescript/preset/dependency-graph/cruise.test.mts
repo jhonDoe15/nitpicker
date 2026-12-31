@@ -31,6 +31,13 @@ function projectWith(files: Readonly<Record<string, string>>): string {
   return root;
 }
 
+function withPolicy(projectRoot: string, policy: object): string {
+  const policyFile = path.join(path.dirname(projectRoot), 'policy.json');
+  writeFileSync(policyFile, JSON.stringify(policy));
+  vi.stubEnv(HEAD_POLICY_ENV, policyFile);
+  return policyFile;
+}
+
 async function coupling(projectRoot: string): Promise<unknown> {
   const written: string[] = [];
   const output = { write: (text: string) => written.push(text) };
@@ -77,10 +84,7 @@ describe('project imports from the dependency graph', () => {
         "import { total } from '../invoicing/ledger.js';\nexport const invoice = (): number => total();\n",
       'src/invoicing/ledger.ts': 'export function total(): number {\n  return 1;\n}\n',
     });
-    const policyFile = path.join(path.dirname(projectRoot), 'policy.json');
-
-    writeFileSync(policyFile, JSON.stringify({ history: { coChange: true } }));
-    vi.stubEnv(HEAD_POLICY_ENV, policyFile);
+    const policyFile = withPolicy(projectRoot, { history: { coChange: true } });
     const enabled = await coupling(projectRoot);
     writeFileSync(policyFile, JSON.stringify({}));
     const disabled = await coupling(projectRoot);
@@ -117,12 +121,10 @@ describe('project imports from the dependency graph', () => {
     for (const name of ['invoicing', 'ledger', 'tax']) {
       symlinkSync(`../../packages/${name}`, path.join(projectRoot, `node_modules/@acme/${name}`));
     }
-    const policyFile = path.join(path.dirname(projectRoot), 'policy.json');
-    writeFileSync(
-      policyFile,
-      JSON.stringify({ history: { coChange: true }, layout: { sourceRoots: ['packages'] } }),
-    );
-    vi.stubEnv(HEAD_POLICY_ENV, policyFile);
+    withPolicy(projectRoot, {
+      history: { coChange: true },
+      layout: { sourceRoots: ['packages'] },
+    });
 
     const moduleImports = fieldOf(await coupling(projectRoot), 'moduleImports');
 
@@ -149,9 +151,7 @@ describe('project imports from the dependency graph', () => {
         "import { total } from '@money/ledger';\nexport const invoice = (): number => total();\n",
       'src/money/ledger.ts': 'export function total(): number {\n  return 1;\n}\n',
     });
-    const policyFile = path.join(path.dirname(projectRoot), 'policy.json');
-    writeFileSync(policyFile, JSON.stringify({ history: { coChange: true } }));
-    vi.stubEnv(HEAD_POLICY_ENV, policyFile);
+    withPolicy(projectRoot, { history: { coChange: true } });
 
     const moduleImports = fieldOf(await coupling(projectRoot), 'moduleImports');
 
@@ -176,9 +176,7 @@ describe('project imports from the dependency graph', () => {
         "import { total } from '../invoicing/ledger.ts';\nexport const invoice = (): number => total();\n",
       'src/invoicing/ledger.ts': 'export function total(): number {\n  return 1;\n}\n',
     });
-    const policyFile = path.join(path.dirname(projectRoot), 'policy.json');
-    writeFileSync(policyFile, JSON.stringify({}));
-    vi.stubEnv(HEAD_POLICY_ENV, policyFile);
+    withPolicy(projectRoot, {});
 
     const report = await coupling(projectRoot);
     const findings = expandMetricFindings(listOf(fieldOf(report, 'findings')));
