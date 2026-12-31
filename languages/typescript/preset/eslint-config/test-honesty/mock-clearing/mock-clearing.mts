@@ -3,7 +3,7 @@ import path from 'node:path';
 import { projectFilePaths } from '../../../../../../shared/project-files/project-files.mts';
 import { isFile } from '../../../../../../shared/filesystem.mts';
 import { firstCaptures } from '../../../../../../shared/values/text/captures.mts';
-import { runnerReferences, type RunnerReferences } from './runner-references.mts';
+import { runnerReferences, type RunnerReferences, SPECIFIERS } from './runner-references.mts';
 
 const RUNNER_CONFIG =
   /^(?:vite(?:st)?(?:\.[\w-]+)?\.config|vitest\.(?:workspace|projects)|jest\.config(?:\.[\w-]+)?)\.[cm]?[jt]s(?:on)?$/u;
@@ -13,7 +13,6 @@ const CLEARING_CALL =
   /\b(?:clearAllMocks|resetAllMocks|mockClear|mockReset|mockRestore|resetCalls)\b(?!['"]\s*:)/u;
 const RESTORING = /\b(?:restoreMocks['"]?\s*:(?!\s*false\b)|restoreAllMocks\b(?!['"]\s*:))/u;
 const SELF_CLEARING_RUNNERS = /"(?:react-scripts|@craco\/craco|react-app-rewired)"\s*:/u;
-const SPECIFIERS = /(?:\bfrom\s+|\brequire\(\s*|\bimport\(\s*)['"]([^'"]+)['"]/gu;
 const PROJECT_ALIAS = /^(?:#|@\/|~\/)/u;
 const FOLLOWED_LEVELS = 3;
 const PRESETS = /\bpreset\s*:\s*['"]([^'"]+)['"]/gu;

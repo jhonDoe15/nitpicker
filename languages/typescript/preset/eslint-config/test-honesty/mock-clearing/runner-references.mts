@@ -16,7 +16,7 @@ const SOURCE_KEY = new RegExp(
 const PATH_STRING = /^(?:<rootDir>\/)?([^\s]+\.[cm]?[jt]sx?|\.{1,2}\/[^\s.]+)$/u;
 
 const QUOTED = /(?=['"`]([^'"`\n]+)['"`])/gu;
-const LOADS = /(?:\bfrom\s+|\brequire\(\s*|\bimport\(\s*)['"]([^'"]+)['"]/gu;
+export const SPECIFIERS = /(?:\bfrom\s+|\brequire\(\s*|\bimport\(\s*)['"]([^'"]+)['"]/gu;
 
 const ts = typescriptApi();
 
@@ -60,7 +60,7 @@ function pathsIn(file: string, text: string): string[] {
 
 function specifiersIn(text: string): string[] {
   const scanned = ts.preProcessFile(text, true, true).importedFiles.map((each) => each.fileName);
-  return [...new Set([...scanned, ...firstCaptures(text, LOADS)])];
+  return [...new Set([...scanned, ...firstCaptures(text, SPECIFIERS)])];
 }
 
 function parsed(file: string): RunnerReferences {
