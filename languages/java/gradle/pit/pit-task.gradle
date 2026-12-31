@@ -42,9 +42,7 @@ project.ext.nitpickerPitThreads = { List<String> jvmArgs ->
     Math.max(2, threads)
 }
 
-project.ext.nitpickerSkippedByBuild = { Task task ->
-    !task.enabled || (task.state.skipped && task.state.skipMessage == 'SKIPPED')
-}
+project.ext.nitpickerSkippedByBuild = context.skippedByBuild
 
 project.ext.nitpickerPitTestClasses = { Test source, Object excluded ->
     source.testClassesDirs.files.findAll { it.exists() }.collectMany { dir ->
