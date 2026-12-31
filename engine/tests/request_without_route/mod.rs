@@ -64,6 +64,11 @@ fn is_script(file: &str) -> bool {
 }
 
 fn answered(files: &[(String, String)]) -> Value {
+    answered_in(files, "")
+}
+
+/// The report of a run whose `--project` is this folder of the files.
+pub fn answered_in(files: &[(String, String)], project: &str) -> Value {
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
     let root: PathBuf = std::env::temp_dir().join(format!("np-request-route-{}-{run}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -73,11 +78,20 @@ fn answered(files: &[(String, String)]) -> Value {
         std::fs::write(path, text).expect("fixture");
     }
     let is_listed = |file: &&str| is_script(file) && !file.split('/').any(|folder| UNLISTED.contains(&folder));
-    let listed: Vec<&str> = files.iter().map(|(file, _)| file.as_str()).filter(is_listed).collect();
+    let folder = if project.is_empty() {
+        String::new()
+    } else {
+        format!("{project}/")
+    };
+    let listed: Vec<&str> = files
+        .iter()
+        .filter_map(|(file, _)| file.strip_prefix(&folder))
+        .filter(is_listed)
+        .collect();
     std::fs::write(root.join("files.txt"), listed.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["request-without-route", "--project"])
-        .arg(&root)
+        .arg(root.join(project))
         .arg("--files")
         .arg(root.join("files.txt"))
         .arg("--out")
