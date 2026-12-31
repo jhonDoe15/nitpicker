@@ -303,5 +303,5 @@ type that the functional interface hands to the parameter, and none of the dropp
 parameter as one of its own type variables, as `Consumer` does.
 
 The index reads the bound of `T` in `<T extends B> T`, with `B` a variable of the class, as `Object`. Every resolver
-types such a call as the receiver's type in one case: a method of a class `C` returning some `C`, called on a `C<?>`,
-whose result is only called on, as in a builder chain.
+types such a call as the receiver's type in one case: a method of a class `C<B extends C<B>>` returning some `C`, in a
+chain that starts at a method declared to return `C<?>`, whose result is only called on.
