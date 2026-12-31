@@ -427,6 +427,12 @@ describe('suppressions under a source root that holds the test folder', () => {
   });
 });
 
+describe('suppressions of a project without Java sources', () => {
+  it('are none, without asking the engine', () => {
+    expect(readInlineSuppressionFindings(tmpdir(), [])).toEqual([]);
+  });
+});
+
 describe('suppressions without the engine', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
