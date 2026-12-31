@@ -85,6 +85,11 @@ EI_EXPOSE_REP	spotbugs/EI_EXPOSE_REP	May expose internal representation by retur
 EI_EXPOSE_REP2	spotbugs/EI_EXPOSE_REP2	May expose internal representation by incorporating reference to mutable object
 EI_EXPOSE_STATIC_BUF2	spotbugs/EI_EXPOSE_STATIC_BUF2	May expose internal static state by creating a buffer which stores an external array into a static field
 EI_EXPOSE_STATIC_REP2	spotbugs/EI_EXPOSE_STATIC_REP2	May expose internal static state by storing a mutable object into a static field
+OGNL_INJECTION	own	An OGNL expression or property built from a value the code does not control.
+SEAM_LOG_INJECTION	own	A Seam log message built from a value the code does not control, which Seam evaluates as an expression.
+DESERIALIZATION_GADGET	own	A readObject or invocation handler that does enough to serve as a gadget when a crafted stream is read.
+MODIFICATION_AFTER_VALIDATION	own	A value changed after it was validated, so the checked text is not the text used.
+SCALA_XSS_MVC_API	own	A Play result served as HTML with content the code does not control.
 EL_INJECTION	own	An Expression Language expression created from a value the code does not control.
 ENTITY_LEAK	own	A persistence class returned by a request handler, which can show fields meant to stay inside.
 ENTITY_MASS_ASSIGNMENT	own	A persistence class bound from a request, which lets a client set any of its fields.
