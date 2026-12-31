@@ -160,3 +160,15 @@ pub fn json_text(out: &mut String, value: Option<&str>) {
     }
     out.push('"');
 }
+
+/// The text as JavaScript counts and cuts it.
+pub fn utf16(text: &str) -> Vec<u16> {
+    units(text).map(|unit| unit as u16).collect()
+}
+
+/// The text of cut units, where half of a pair is a lone surrogate again.
+pub fn from_utf16(cut: &[u16]) -> String {
+    char::decode_utf16(cut.iter().copied())
+        .map(|unit| unit.unwrap_or_else(|half| lone_character(u32::from(half.unpaired_surrogate()))))
+        .collect()
+}
