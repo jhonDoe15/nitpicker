@@ -3,10 +3,11 @@
 //! with `--aosp`, and with `--skip-javadoc-formatting --skip-reflowing-long-strings` (`plain`), and
 //! palantir-java-format with `--palantir`, and with `--skip-reflowing-long-strings` as well (`palantir-plain`). The
 //! files of `fixtures/java-format/left` are for the original to judge, and so are those of `left-palantir` with
-//! `--palantir`.
+//! `--palantir`. `fixtures/java-format/releases` holds what palantir-java-format changed between releases, and
+//! `expected/java-format/release-<version>` what each of them writes for it.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output};
 
 struct Run {
     written: BTreeMap<String, Vec<u8>>,
@@ -39,6 +40,18 @@ fn listed(list: &Path) -> Vec<String> {
     text.lines().map(name).collect()
 }
 
+/// Runs the command on the list of a folder.
+fn started(folder: &Path, arguments: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg("java-format")
+        .args([Path::new("--files"), &folder.join("files.txt")])
+        .args([Path::new("--out"), &folder.join("out.txt")])
+        .args([Path::new("--left"), &folder.join("left.txt")])
+        .args(arguments)
+        .output()
+        .expect("engine runs")
+}
+
 /// Runs the command on a copy of a fixture folder.
 fn run(test: &str, name: &str, arguments: &[&str]) -> Run {
     run_on(test, files(&fixtures(name)), arguments)
@@ -55,14 +68,7 @@ fn run_on(test: &str, given: BTreeMap<String, Vec<u8>>, arguments: &[&str]) -> R
         list += &format!("{}\n", file.display());
     }
     std::fs::write(folder.join("files.txt"), list).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .arg("java-format")
-        .args([Path::new("--files"), &folder.join("files.txt")])
-        .args([Path::new("--out"), &folder.join("out.txt")])
-        .args([Path::new("--left"), &folder.join("left.txt")])
-        .args(arguments)
-        .output()
-        .expect("engine runs");
+    let output = started(&folder, arguments);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let run = Run {
         written: files(&sources),
@@ -74,8 +80,12 @@ fn run_on(test: &str, given: BTreeMap<String, Vec<u8>>, arguments: &[&str]) -> R
 }
 
 fn assert_written_like(expected: &str, arguments: &[&str]) {
-    let run = run(expected, "cases", &[arguments, &["--replace"]].concat());
-    let sources = files(&fixtures("cases"));
+    assert_folder_written_like("cases", expected, arguments);
+}
+
+fn assert_folder_written_like(folder: &str, expected: &str, arguments: &[&str]) {
+    let run = run(expected, folder, &[arguments, &["--replace"]].concat());
+    let sources = files(&fixtures(folder));
     let expected = files(&fixtures("../../expected/java-format").join(expected));
     assert_eq!(run.left, Vec::<String>::new());
     assert!(expected.keys().eq(run.written.keys()));
@@ -106,6 +116,42 @@ fn writes_the_style_of_android() {
 #[test]
 fn writes_the_style_of_palantir() {
     assert_written_like("palantir", &["--palantir"]);
+}
+
+#[test]
+fn writes_what_each_release_of_palantir_writes() {
+    for version in ["2.89.0", "2.90.0", "2.91.0", "2.98.0", "2.99.0", "2.103.0"] {
+        let arguments = ["--formatter-version", version, "--formatter-jdk", "21", "--palantir"];
+        assert_folder_written_like("releases", &format!("release-{version}"), &arguments);
+    }
+}
+
+#[test]
+fn formats_like_every_version_it_is_asked_for_and_no_other() {
+    let folder = std::env::temp_dir().join(format!("nitpicker-engine-java-format-versions-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("folder");
+    std::fs::write(folder.join("files.txt"), "").expect("list");
+    let is_known = |style: &str, version: &str| {
+        let flags = ["--formatter-version", version, "--palantir"];
+        let count = if style == "palantir" { 3 } else { 2 };
+        started(&folder, &flags[..count]).status.success()
+    };
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../languages/java/builds/format/engine-formatter.json");
+    let ported: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("versions")).expect("JSON");
+    for (style, versions) in ported["versions"].as_object().expect("styles") {
+        for version in versions.as_array().expect("versions") {
+            let version = version.as_str().expect("version");
+            assert!(is_known(style, version), "{style} {version}");
+        }
+    }
+    for version in ["2.88.0", "2.104.0", "2.103", "3.90.0", "1.35.0", "2.99.0-rc1", ""] {
+        assert!(!is_known("palantir", version), "palantir {version}");
+    }
+    for version in ["1.27.0", "1.36.0", "2.90.0"] {
+        assert!(!is_known("google", version), "google {version}");
+    }
+    std::fs::remove_dir_all(&folder).expect("removed");
 }
 
 #[test]

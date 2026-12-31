@@ -10,7 +10,7 @@ pub struct Place {
 }
 
 fn any(node: &std::sync::Arc<Node>, kinds: &[&str]) -> bool {
-    kinds.contains(&&*node.kind) || contains(node, &|inner| kinds.contains(&&*inner.kind), &|_| false)
+    kinds.contains(&node.kind) || contains(node, &|inner| kinds.contains(&inner.kind), &|_| false)
 }
 
 pub fn replaceable(expression: &std::sync::Arc<Node>) -> bool {
@@ -18,7 +18,7 @@ pub fn replaceable(expression: &std::sync::Arc<Node>) -> bool {
 }
 
 fn skipped(node: &Node, child: usize) -> bool {
-    match &*node.kind {
+    match node.kind {
         "conditional" | "optional-call" | "optional-index" => child > 0,
         "binary" => child > 0 && matches!(node.value.as_deref(), Some("&&" | "||" | "??")),
         _ => false,
@@ -34,7 +34,7 @@ fn walk(node: &Node, names: &[String], conditional: bool, called: &mut bool, pla
     for (at, child) in node.children.iter().enumerate() {
         walk(child, names, conditional || skipped(node, at), called, places);
     }
-    *called |= CALLS.contains(&&*node.kind);
+    *called |= CALLS.contains(&node.kind);
 }
 
 pub fn places(expression: &Node, names: &[String]) -> Vec<Place> {
@@ -44,7 +44,7 @@ pub fn places(expression: &Node, names: &[String]) -> Vec<Place> {
 }
 
 pub fn movable(argument: &std::sync::Arc<Node>, place: Place) -> bool {
-    if ["name", "literal", "this"].contains(&&*argument.kind) {
+    if ["name", "literal", "this"].contains(&argument.kind) {
         return true;
     }
     let effects = any(argument, BARRIERS) || any(argument, CALLS);

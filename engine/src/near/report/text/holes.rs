@@ -53,7 +53,7 @@ fn place_of(node: &Node) -> String {
 }
 
 fn hole_text(node: &Node, other: &Node) -> String {
-    match &*node.kind {
+    match node.kind {
         "none" => "nothing".to_owned(),
         "literal" => short_text(value_text(node), SHOWN_TEXT),
         "type" => short_text(&TYPE_HOME.replace(value_text(node), "${1}${2}"), SHOWN_TEXT),

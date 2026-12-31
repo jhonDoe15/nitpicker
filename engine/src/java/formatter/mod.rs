@@ -15,6 +15,8 @@ use doc::Output;
 use input::{Input, newlines};
 use std::borrow::Cow;
 
+type Release = (u32, u32);
+
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
     /// 1 for an indentation of two columns, 2 for one of four.
@@ -25,6 +27,8 @@ pub struct Options {
     pub reflows: bool,
     /// Whether the original is palantir-java-format.
     pub is_palantir: bool,
+    /// The first two numbers of the original's version: 1 for google-java-format, 2 for palantir-java-format.
+    pub release: Release,
     /// Whether the original runs on a JDK that reads `///` comments as Javadoc.
     pub has_markdown: bool,
 }
@@ -37,6 +41,7 @@ impl Default for Options {
             javadoc: true,
             reflows: true,
             is_palantir: false,
+            release: (1, 35),
             has_markdown: true,
         }
     }
@@ -49,6 +54,7 @@ impl Options {
             width: 120,
             javadoc: false,
             is_palantir: true,
+            release: (2, 90),
             ..self
         }
     }
@@ -71,7 +77,7 @@ fn laid_out(text: &str, options: Options) -> Option<String> {
         return None;
     }
     let tree = syntax::parse(&input)?;
-    let mut visitor = visit::Visitor::new(&input, options.unit, options.is_palantir);
+    let mut visitor = visit::Visitor::new(&input, options);
     visitor.file(&tree);
     let mut builder = visitor.builder;
     if builder.has_failed {

@@ -108,7 +108,7 @@ A module that another module of the build uses may have callers that are not see
 
 - **Input:** the first line is `{"packages": [{"root"}], "exceptions": [...], "baseline": {"root", "moved"}}`: the folders of the build modules, the policy's exceptions and, in a run that compares with an earlier state, the folder of the earlier project with the path each moved file had there. Each other line is a file: `{"path", "display", "module", "functions"}`, `module` being the folder of its build module. `functions` stands only on a Kotlin file, which the engine has no parser for: its functions with their trees, as `languages/java/adapters/reuse/kotlin/kotlin-functions.mts` reads them (`name`, `start`, `end`, `tokens`, `final`, `tree`).
 - **Output:** the header, then the findings about functions, one a line: `{"nearDuplicate": ...}` holds a line of `near-duplicate-report`, `{"condition": ...}` a line of `condition-rules`, and `{"function", "file", "name"}` names the function that condition lines point to by number. The last line holds the rest, so an answer without it is not whole: `findings` (rows as every runner writes them, without `tool`), `modules` and `imports` (what `shared-used-by-one-feature` and `public-alternative-bypass` read), `unread` (the files whose definitions a crash kept from being read), `unreadFunctions` (`{"file", "reason"}` of those whose functions could not be read, by a crash or because they nest too deep), `functions` (how many were read), and `nearDuplicateFailures` and `conditionFailures` (why those rules could not run). Each of these four becomes a notice that names only the rules it is about.
-- **Functions** (`whole/functions.rs`): each function is turned into the tree of the near-duplicate search and the one of the condition rules as soon as its file is parsed, and both stay in memory. The input line, the text and the source of a file are dropped before the rules start. A character from U+10F800 up stands for half a surrogate pair inside the engine, so such a character of the source is split into its halves first, once for each file. Near duplicates among files that hold benchmarks or helpers of tests, although they are listed as production code, are left out.
+- **Functions** (`whole/functions.rs`): each function is turned into the tree of the near-duplicate search as soon as its file is parsed. That search runs first; then each tree is taken apart into the one of the condition rules (`conditions/node/neutral.rs`), so the two kinds are never both in memory for a whole project. The input line, the text and the source of a file are dropped before the rules start. A character from U+10F800 up stands for half a surrogate pair inside the engine, so such a character of the source is split into its halves first, once for each file. Near duplicates among files that hold benchmarks or helpers of tests, although they are listed as production code, are left out.
 - **Definitions** (`definitions/`): one file read from its tokens; the command `java-reuse`, which nitpicker itself no longer starts, writes the same per file. **Links** (`links/`): what names stand for. An import wins over the file's package, the package over a wildcard import; of several types with one name the one in the same build module wins, else the first listed. A name a file declares itself never leads to another file.
 - **Keys** (`links/keys.rs`): the digest of a definition covers its text and what each name in it stands for: a file and name in the project, the value of a literal constant, the path of an import that leads out of the project, or the wildcard imports a type may come from. A name written like a constant that nothing explains may be inherited, so the supertypes count too.
 - **Kotlin:** the top-level functions of a file are also declared by the class Java sees (`TextKt`, or the name of `@file:JvmName`), and a `typealias` of a type in a folder below its own file is a re-export (`links/aliases.rs`).
@@ -135,13 +135,19 @@ When the engine is off or fails, the run says that these rules did not run and r
 ## google-java-format and palantir-java-format (`engine/src/java/formatter/`)
 
 `nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp | --palantir]
-[--formatter-jdk <n>] [--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]` says which Java files
-google-java-format 1.35.0, or with `--palantir` palantir-java-format 2.90.0, would write in another way: their paths, one
-a line in the order of the list, as the original prints them with `--dry-run`. `--replace` writes the files as well.
-google-java-format's releases 1.28.0 to 1.34.1 format 12,139 files of open-source libraries
-exactly like 1.35.0, and 1.24.0 and 1.36.0 and later do not, so those nine versions are the ones the engine answers for.
-palantir-java-format 2.89.0 writes what 2.90.0 does; 2.88.0 and older place some lambdas differently, and 2.91.0 and newer
-keep `///` comments as they are. `languages/java/builds/format/engine-formatter.json` lists the versions of each style.
+[--formatter-version <version>] [--formatter-jdk <n>] [--skip-javadoc-formatting] [--skip-reflowing-long-strings]
+[--replace]` says which Java files google-java-format 1.35.0, or with `--palantir` a release of palantir-java-format,
+2.90.0 unless `--formatter-version` names another, would write in another way: their paths, one a line in the order of the
+list, as the original prints them with `--dry-run`. `--replace` writes the files as well.
+
+`languages/java/builds/format/engine-formatter.json` lists the versions that the engine is asked for:
+
+- google-java-format 1.28.0 to 1.35.0. They format 12,139 files of open-source libraries alike, and 1.24.0 and 1.36.0 and
+  later do not.
+- palantir-java-format 2.89.0 to 2.103.0. Between them only two releases changed the output: since 2.91.0 a comment that
+  is broken repeats all its slashes and not two (`KEPT_SLASHES` in `doc/comments.rs`), and since 2.99.0 a `switch` that is
+  the value of a variable starts on the line of the `=` (`PLAIN_SWITCHES` in `visit/mod.rs`). 2.88.0 and older search for
+  line breaks in another way.
 
 **A file is answered only when the answer is certain.** Every step gives nothing for a file it does not fully read, and
 the path then goes to `--left`, for the original to judge. Nothing in the engine reports an unreadable file: the original
@@ -153,6 +159,8 @@ does, with javac's message. Left are:
 - `import module`, which JDKs before 25 do not read, and a file with a `///` comment, unless `--formatter-jdk` names a JDK before 23. From 23 on the original reads such a comment as Markdown;
 - a file that is not UTF-8;
 - Javadoc with something the port cannot tell for certain (`javadoc::is_ambiguous`);
+- a method reference whose type has an annotation, which palantir-java-format never writes and google-java-format writes
+  only for some types;
 - a file with more nesting than the parser follows;
 - a modifier list out of order with a line break behind a `/* name= */` comment in it, where the original fails;
 - a comment behind a last `};`, where the original adds a line;
@@ -183,7 +191,11 @@ where they differ:
 
 `engine/tests/java_format.rs` compares the command with files that the original wrote. To renew them, run google-java-format
 1.35.0 and palantir-java-format 2.90.0 on copies of `engine/tests/fixtures/java-format/cases` with `--replace` and the
-flags named there.
+flags named there, and each release that `expected/java-format/release-*` names on a copy of
+`engine/tests/fixtures/java-format/releases`. Before a newer release is added to `engine-formatter.json`, compare the
+published sources of `palantir-java-format` and `palantir-java-format-spi` with those of the last release listed, port what
+changed, and compare the output of both on real files. The engine fails for a version it does not know (`command.rs`), so an
+older engine never answers for a newer release.
 
 ## Inline suppressions (`engine/src/java/suppressions/`)
 

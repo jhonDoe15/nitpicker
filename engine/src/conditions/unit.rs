@@ -1,4 +1,5 @@
 //! The units the condition rules read, and what all units of a project say together.
+use super::node::neutral::from_neutral;
 use super::node::raw;
 use super::node::{Text, Tree};
 use super::reading::owner_of;
@@ -100,16 +101,16 @@ pub struct Unit {
 }
 
 impl Unit {
-    /// The unit of a function another command has read, with the rules that check it.
-    pub fn of(function: &Read, rules: Vec<Rule>, tree: Tree) -> Unit {
+    /// The unit of a function that has been compared with others, with the rules that check it.
+    pub fn of(function: Read, rules: Vec<Rule>) -> Unit {
         Unit {
             language: Language::of(&function.file),
-            file: function.file.clone(),
-            name: function.name.clone(),
+            file: function.file,
+            name: function.name,
             is_final: function.is_final,
             imports: None,
             rules,
-            tree,
+            tree: from_neutral(function.tree),
         }
     }
 }

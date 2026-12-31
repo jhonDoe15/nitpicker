@@ -27,7 +27,7 @@ fn parts_of(node: &Tree, structs: bool) -> Option<Vec<&Tree>> {
                 .collect(),
         );
     }
-    match &*node.kind {
+    match node.kind {
         "name" | "literal" | "this" => Some(Vec::new()),
         "member" => Some(node.children.iter().collect()),
         "unary" if passed_through(node.value.as_deref()) => Some(node.children.iter().collect()),
