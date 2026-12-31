@@ -1,20 +1,27 @@
-//! The props a component copies into its state and never reads again.
+//! The props a component keeps the first value of.
 mod cover;
-mod props;
-mod uses;
+pub mod derive;
+pub mod forms;
+mod handed;
+pub mod uses;
 
 use crate::typescript::server_actions::scan::called;
 pub use cover::is_cover;
 
-use crate::typescript::row_fetches::find::{Body, Callable, Module};
+use super::mount::{self, Keys};
+use crate::typescript::row_fetches::find::{Body, Callable, Module, function_named};
 use crate::typescript::support::nodes::Nodes;
 use crate::typescript::support::words::words;
+use derive::Sources;
+use forms::Forms;
 use oxc_ast::ast::{Argument, BindingPattern, CallExpression, Expression, Statement, VariableDeclarator};
-use oxc_semantic::SymbolId;
-use oxc_span::Span;
-use props::Props;
+use oxc_semantic::{NodeId, SymbolId};
+use oxc_span::{GetSpan, Span};
+use std::collections::HashMap;
+use std::rc::Rc;
 use uses::Uses;
 
+const MAX_DEPTH: usize = 3;
 /// First words of a prop that says it is read once.
 const SEEDS: [&str; 6] = ["initial", "default", "seed", "starting", "preset", "prefill"];
 /// Last words of a name that says how the component looks, not what it holds.
@@ -45,9 +52,30 @@ const LOOKS: [&str; 24] = [
     "tick",
 ];
 
+/// What keeps the first value.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    State,
+    HookForm,
+    Formik,
+    Mantine,
+    Ant,
+    AntField,
+    Input,
+}
+
+#[derive(Clone)]
 pub struct Copy {
     pub prop: String,
-    pub state: String,
+    /// The name of the state, or what reads the value once.
+    pub label: String,
+    pub kind: Kind,
+    /// The call or element that copies.
+    pub at: Span,
+    /// The component further down that copies.
+    pub through: Option<String>,
+    /// The state that holds a copy made by `useState`, and what sets it.
+    pub state: Option<(SymbolId, SymbolId)>,
 }
 
 /// What a component does with its props, as far as its parents are concerned.
@@ -56,6 +84,43 @@ pub struct Child {
     pub copies: Vec<Copy>,
     /// It lies over the page, so nothing else can be clicked while it is there.
     pub covers: bool,
+}
+
+/// The components read so far, by the name the file has for them.
+pub type Known = HashMap<String, Rc<Child>>;
+
+pub struct Reading<'m> {
+    pub module: Module<'m, 'm>,
+    pub known: &'m mut Known,
+    pub depth: usize,
+}
+
+impl Reading<'_> {
+    pub fn child(&mut self, name: &str) -> Rc<Child> {
+        let module = self.module;
+        let key = format!("{}\0{name}", module.path);
+        if let Some(found) = self.known.get(&key) {
+            return found.clone();
+        }
+        let mut child = Child::default();
+        if self.depth >= MAX_DEPTH {
+            return Rc::new(child);
+        }
+        {
+            self.known.insert(key.clone(), Rc::default());
+            function_named(module, name, &mut |found, callable| {
+                let mut reading = Reading {
+                    module: found,
+                    known: &mut *self.known,
+                    depth: self.depth + 1,
+                };
+                child = read(&mut reading, callable);
+            });
+        }
+        let child = Rc::new(child);
+        self.known.insert(key, child.clone());
+        child
+    }
 }
 
 fn is_seed(prop: &str) -> bool {
@@ -80,9 +145,9 @@ pub fn hook_call<'b>(declarator: &'b VariableDeclarator<'b>, hook: &str) -> Opti
     }
 }
 
-/// `[value, setValue]` of a `useState` call.
+/// `[value, setValue]` of a `useState` or `useReducer` call.
 pub fn state_pair(declarator: &VariableDeclarator) -> Option<(SymbolId, SymbolId)> {
-    hook_call(declarator, "useState")?;
+    hook_call(declarator, "useState").or_else(|| hook_call(declarator, "useReducer"))?;
     let BindingPattern::ArrayPattern(pair) = &declarator.id else {
         return None;
     };
@@ -104,58 +169,109 @@ pub fn declarators<'b>(statements: &'b [Statement<'b>]) -> impl Iterator<Item = 
     })
 }
 
-fn expression_of<'b>(argument: &'b Argument<'b>) -> Option<&'b Expression<'b>> {
-    let written = argument.as_expression()?.get_inner_expression();
-    match written {
-        Expression::ArrowFunctionExpression(arrow) => arrow.get_expression(),
-        _ => Some(written),
-    }
-}
-
-pub fn read(module: Module, callable: Callable) -> Child {
-    let Body::Block(body) = callable.body else {
-        return Child::default();
-    };
-    if !body.span.source_text(module.text).contains("useState") {
-        return Child::default();
-    }
-    let nodes = Nodes::of(module.program);
-    let copies = copies(&nodes, callable, &body.statements, body.span).unwrap_or_default();
-    Child {
-        covers: !copies.is_empty() && cover::covers(module, &nodes, body.span, 0),
-        copies,
-    }
-}
-
-fn copies<'b>(
-    nodes: &'b Nodes<'b>,
-    callable: Callable<'b, 'b>,
-    statements: &'b [Statement<'b>],
-    body: Span,
-) -> Option<Vec<Copy>> {
-    let props = Props::of(nodes, callable, statements)?;
-    let uses = Uses {
-        nodes,
-        props,
-        body,
-        component: nodes.owner(body)?,
-    };
+/// The states that start with what a prop says.
+pub fn states<'b>(uses: &Uses<'_, 'b>, statements: &'b [Statement<'b>]) -> Vec<Copy> {
     let mut copies = Vec::new();
     for declarator in declarators(statements) {
         let Some((value, setter)) = state_pair(declarator) else {
             continue;
         };
-        let init = hook_call(declarator, "useState")
-            .and_then(|call| call.arguments.first())
-            .and_then(expression_of);
-        let Some(prop) = init.and_then(|init| uses.props.copied(init)) else {
+        let plain = hook_call(declarator, "useState");
+        let reducer = plain.is_none();
+        let Some(call) = plain.or_else(|| hook_call(declarator, "useReducer")) else {
             continue;
         };
-        let state = nodes.semantic.scoping().symbol_name(value).to_string();
-        let kept = is_seed(&prop) || is_look(&prop) || is_look(&state) || uses.is_kept(setter, &prop);
+        let Some(start) = call
+            .arguments
+            .get(usize::from(reducer))
+            .and_then(Argument::as_expression)
+        else {
+            continue;
+        };
+        let lazy = matches!(
+            start.get_inner_expression(),
+            Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_)
+        );
+        let derived = if lazy {
+            uses.props.returned(start, 0)
+        } else {
+            uses.props.of_expression(start)
+        };
+        let Some(derived) = derived else {
+            continue;
+        };
+        let prop = derived.prop;
+        let state = uses.nodes.semantic.scoping().symbol_name(value).to_string();
+        let plain = is_seed(&prop) && !derived.record && !uses.props.is_read_as_record(value);
+        let kept = plain || is_look(&prop) || is_look(&state) || uses.is_kept(setter, &prop);
         if !kept && uses.is_shown(value) && !uses.is_second(value, &prop) {
-            copies.push(Copy { prop, state });
+            copies.push(Copy {
+                prop,
+                label: state,
+                kind: Kind::State,
+                at: call.span,
+                through: None,
+                state: Some((value, setter)),
+            });
         }
     }
-    Some(copies)
+    copies
+}
+
+/// The element stays when another value comes.
+fn lasts(module: Module, nodes: &Nodes, copy: &Copy, component: NodeId) -> bool {
+    let found = nodes
+        .within(copy.at)
+        .find(|(_, kind)| matches!(kind, oxc_ast::AstKind::JSXOpeningElement(_)) && kind.span() == copy.at);
+    let Some((id, oxc_ast::AstKind::JSXOpeningElement(element))) = found else {
+        return true;
+    };
+    forms::attribute(element, "key").is_none()
+        && mount::survives(module, nodes, id, component, &Keys::default()).is_some()
+}
+
+pub fn read(reading: &mut Reading, callable: Callable) -> Child {
+    let (statements, body): (&[Statement], Span) = match callable.body {
+        Body::Block(body) => (&body.statements, body.span),
+        Body::Expression(expression) => (&[], expression.span()),
+    };
+    let module = reading.module;
+    let nodes = Nodes::of(module.program);
+    let Some(sources) = Sources::of(&nodes, callable, statements) else {
+        return Child::default();
+    };
+    let Some(component) = nodes
+        .owner(body)
+        .or_else(|| nodes.within(body).next().and_then(|(id, _)| nodes.function(id)))
+    else {
+        return Child::default();
+    };
+    let uses = Uses {
+        nodes: &nodes,
+        props: sources,
+        body,
+        component,
+    };
+    let mut copies = states(&uses, statements);
+    copies.extend(handed::hooks(reading, (&nodes, body), &uses.props, statements));
+    let forms = Forms {
+        module,
+        nodes: &nodes,
+        sources: &uses.props,
+        body,
+    };
+    let drawn = forms.copies(statements).into_iter();
+    copies.extend(drawn.filter(|copy| lasts(module, &nodes, copy, component)));
+    copies.extend(handed::copies(
+        reading,
+        &nodes,
+        &uses.props,
+        component,
+        body,
+        statements,
+    ));
+    Child {
+        covers: !copies.is_empty() && cover::covers(module, &nodes, body, 0),
+        copies,
+    }
 }

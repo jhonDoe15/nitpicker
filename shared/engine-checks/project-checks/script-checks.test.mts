@@ -66,6 +66,26 @@ describe('scriptCheckFindings', () => {
     expect(other).not.toBe(first);
   });
 
+  it('knows a kept prop again by its component, whatever the names around it', () => {
+    const rowOf = (subject: string, setter: string) => ({
+      rule: 'stale-prop-copy',
+      file: 'src/list.tsx',
+      line: 8,
+      message: `keeps the first value when ${setter} picks another one`,
+      data: { subject },
+    });
+    const rows = [
+      rowOf('Form.user', 'setPicked'),
+      rowOf('Form.user', 'setChosen'),
+      rowOf('Card.user', 'setPicked'),
+    ];
+    const [first, renamed, other] = rows.map(
+      (row) => scriptCheckFindings(REQUEST, answering({ findings: [row] }))[0]?.identity,
+    );
+    expect(renamed).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
   it('knows a skipped request rule by its place, whatever the message says', () => {
     const row = { ...ROW, rule: 'skipped-request-validation', file: 'src/order.ts' };
     const rows = [

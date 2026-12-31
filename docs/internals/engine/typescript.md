@@ -149,35 +149,40 @@ the configured source roots only.
 ## Props kept in state (`engine/src/typescript/stale_copy/`)
 
 `nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>` reads the `.tsx` and `.jsx` files and
-reports, at the element, a child component that keeps the first value of a prop. Both sides must hold:
+reports a copy that does not follow its source where a pick hands over another record while the copy stays mounted.
+The finding is at the element in the parent that gets the record, or at the call or element that copies when the pick is
+in the same component. `data.subject` is `Child.prop`, or the copy and the state (`name.picked`), so other names and
+lines can change without a new finding.
 
-- The child copies the prop, a member of it, or an object or choice built from it into `useState`, reads that state, and
-  never sets it from the prop again: not in an effect, while rendering, in a handler, or through a hook that gets the
-  setter.
-- The parent passes a value from its own state (also through a plain variable or an entry looked up by it), without a
-  `key` on the child or on an element around it or a `ref` on the child, and picks another entry for that state from an
-  event or an effect while the child stays where it is. Another entry is one that comes from a list (`users.map((user) =>
-... setPicked(user))`, `users[1]`, `users.find(...)`), a new key of a looked-up entry, or what a component hands to
-  `onSelect={setPicked}`. The setter of a state that starts empty also counts when it is handed on as a setter
-  (`setEditing={setEditing}`) and the child is always on screen.
-- When the child is shown only for some values, the control that picks must be on screen beside it: conditions that read
-  different things count as independent, unless what they read was taken from one value.
+The copy (`child/`):
 
-It stays silent for:
+- `useState` or `useReducer` that starts with the prop or something built from it: a template, a method, a helper, a
+  function with a body, a variable or `useMemo` in between, and a hook of the project that does so (`handed.rs`);
+- react-hook-form `defaultValues`, Formik and Mantine `initialValues`, Ant Design `initialValues` and `initialValue`,
+  `defaultValue` and `defaultChecked` of an `input`, `select`, `textarea` or a package component with a `name`
+  (`forms.rs`);
+- the same in a component further down that gets the value handed on;
+- not a copy: a flag worked out from the record, a ref, a draft kept per id, a hook that cannot be read,
+  react-final-form and TanStack Form, and a prop named as a starting value that holds no record.
 
-- props named as a starting value (`initialName`, `defaultTab`), state about how the component looks (`isOpen`, `tab`,
-  `step`), and inputs that take both a value and a starting value;
-- a dialog, drawer or other cover that is shown only while the value is there, because nothing beside it can be
-  clicked. Covers are known by the names of components, classes, styles and roles, and a component of a package counts
-  as one when it is the root of the child;
-- children inside tabs, menus, routes and other wrappers that may unmount them, children in a list, and JSX that is kept
-  in a variable, a table or a property;
-- controls that are disabled or hidden by the state, and handlers that return while it is set;
-- a state that is only emptied, or replaced by a new version of the same entry.
+It follows when the value is set from the prop in an effect (not one with `[]`), while rendering, in a handler or by
+`dispatch`; or when the library's `reset`, `setValue`, `setValues` or `setFieldsValue` gets the prop, `values` or
+`enableReinitialize` is set, or Ant Design's `resetFields` is called.
 
-It does not see a prop that is handed on through a component in between, state held in a store, a context or the URL,
-an entry that arrives from a request with no list in sight, a copy through a template text or a method such as
-`user.name.trim()`, and class components.
+The pick (`parent/`, and `own.rs` for one component): a row of a list or a table, a column's `row.original` or `render`,
+a callback that a project hook runs with a row, the next or previous entry, or what a component hands to
+`onSelect={setPicked}`. A record from the address, a store, a context or a query is not judged.
+
+The copy stays mounted (`mount.rs`, `parent/shown.rs`) unless a `key` changes with the record. A literal key renews
+nothing, and neither does `editing ? 'edit' : 'new'` for two records. The same component on both sides of a choice or in
+two returns is one element. When another state shows the child, it stays when the pick leaves that state on. A dialog
+drops its content on closing, so it must be closed before the next pick, except Ant Design's `Modal` and `Drawer`
+without `destroyOnHidden` or `destroyOnClose`, `keepMounted`, `forceMount` (on Radix also on the portal) and `<dialog>`.
+
+It stays silent for state about how a component looks (`isOpen`, `tab`, `step`), inputs that take both a value and a
+starting value, inputs that report what is typed to the state they start from, children in a list, controls that are
+disabled or hidden by the state, and handlers that return while it is set. A dialog of the project itself is trusted to
+drop its content. It does not see records loaded late by a request, and class components.
 
 ## Spreads that replace each other (`engine/src/typescript/overwritten/halves/`)
 
