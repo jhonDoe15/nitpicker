@@ -154,7 +154,7 @@ struct Row<'t> {
     trust: &'t Trust,
 }
 
-fn row(module: &Module, relative: &str, row: Row) -> Value {
+fn row(module: &Module, relative: &str, row: &Row) -> Value {
     let lines = LineTable::of(module.text);
     let start = row.candidate.place.1.start;
     let at = (
@@ -179,7 +179,7 @@ pub fn findings(project: &Project, listed: &[(usize, &str)], found: Vec<Candidat
                 name = format!("{name}#{count}");
             }
             let trust = gravest(&trusts)?;
-            Some(row(module, relative, Row { candidate, name, trust }))
+            Some(row(module, relative, &Row { candidate, name, trust }))
         });
     rows.collect()
 }

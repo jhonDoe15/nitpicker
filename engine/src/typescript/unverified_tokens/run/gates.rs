@@ -104,7 +104,11 @@ fn verifies_always(machine: &mut Running, found: &Value) -> bool {
 type ClassOf<'a> = (usize, &'a Class<'a>);
 
 /// Runs the first of `names` that a class has.
-fn method<'a>(machine: &mut Running<'_, 'a>, step: &Step<'a>, of: ClassOf<'a>, names: &[&str]) -> Option<Value<'a>> {
+fn method<'a>(
+    machine: &mut Running<'_, 'a>,
+    step: &Step<'a>,
+    (of, names): (ClassOf<'a>, &[&str]),
+) -> Option<Value<'a>> {
     let (module, class) = of;
     if let Some(heritage) = &class.heritage {
         let found = machine.evaluate_in(module, &heritage.expression);
@@ -158,7 +162,7 @@ fn written_gate<'a>(
     match found.shape {
         Shape::Function(..) => function(machine, step, &found),
         Shape::Class(module, class) | Shape::Instance(module, class) => {
-            method(machine, step, (module, class), &GATE_METHODS)
+            method(machine, step, ((module, class), &GATE_METHODS))
         }
         _ => {
             let unread = !verifies_always(machine, &found);
@@ -182,7 +186,7 @@ fn declared<'a>(machine: &mut Running<'_, 'a>, step: &Step<'a>, function: Functi
 pub fn gate<'a>(machine: &mut Running<'_, 'a>, step: &Step<'a>) {
     let answered = match step.runs {
         Runs::Function(function) => Some(declared(machine, step, function)),
-        Runs::Method(class, _) => method(machine, step, (step.module, class), &GATE_METHODS),
+        Runs::Method(class, _) => method(machine, step, ((step.module, class), &GATE_METHODS)),
         Runs::Value(expression) => written_gate(machine, step, expression),
     };
     if let Some(answer) = answered {
@@ -193,7 +197,7 @@ pub fn gate<'a>(machine: &mut Running<'_, 'a>, step: &Step<'a>) {
 pub fn main<'a>(machine: &mut Running<'_, 'a>, step: &Step<'a>, answer: Answer) {
     let found = match step.runs {
         Runs::Function(function) => Some(declared(machine, step, function)),
-        Runs::Method(class, Some(name)) => method(machine, step, (step.module, class), &[name]),
+        Runs::Method(class, Some(name)) => method(machine, step, ((step.module, class), &[name])),
         Runs::Method(..) => None,
         Runs::Value(expression) => {
             let found = machine.evaluate_in(step.module, expression);
