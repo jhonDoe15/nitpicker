@@ -227,13 +227,15 @@ impl<'s> Conditions<'_, '_, 's> {
 
     /// The names and members the condition reads, each member as a whole.
     pub fn reads(&self, node: Node<'s>) -> HashSet<String> {
-        let is_object = |inner: Node| {
-            inner
-                .parent()
-                .is_some_and(|parent| parent.is("MemberExpression") && parent.node("object") == Some(inner))
+        let is_part = |inner: Node| {
+            inner.parent().is_some_and(|parent| {
+                parent.is("MemberExpression")
+                    && (parent.node("object") == Some(inner)
+                        || (!parent.flag("computed") && parent.node("property") == Some(inner)))
+            })
         };
         let read = |inner: &Node| {
-            matches!(inner.kind(), "Identifier" | "MemberExpression") && (*inner == node || !is_object(*inner))
+            matches!(inner.kind(), "Identifier" | "MemberExpression") && (*inner == node || !is_part(*inner))
         };
         std::iter::once(node)
             .chain(node.subtree())

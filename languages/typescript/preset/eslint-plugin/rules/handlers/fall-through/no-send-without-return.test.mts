@@ -34,6 +34,8 @@ tester.run('no-send-without-return', {
     'function f(x, callback) { if (callback) callback(); work(); }',
     'function f(x, callback) { if (done) { callback(1); } return () => {}; }',
     'function f(x, callback) { if (done) { callback(1); } return unsubscribe; }',
+    'function f(req, res) { if (!req.body.name) { res.send(1); } body = 2; if (req.body.name) { res.send(2); } }',
+    'function f(req, res) { if (!req.body.name) { res.send(1); } name = other(); if (req.body.name) { res.send(2); } }',
   ],
   invalid: [
     {
