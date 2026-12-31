@@ -58,7 +58,16 @@ A monorepo run names its selected projects and itself in `NITPICKER_RUN_PROJECTS
 (`languages/rust/adapters/lint/shared/`): `cargo tree` puts together the crates that
 get the same features in one build as alone on the workspace crates they build on and on the direct dependencies of
 those, so the same code is linted either way, and one `cargo clippy -p ...` run in the
-workspace folder serves a group. Workers skip busy single-crate queries until they have tried the other crates,
+workspace folder serves a group. For ordinary, unconditional path dependencies within the workspace, the planner
+can follow default features, explicitly requested features and local aliases in the existing Cargo metadata.
+When all selected crates qualify, one Cargo query checks their resolved paths and combined features.
+Each dependency is always active and local aliases only add features. The selection therefore enables the union
+of the individual feature sets, so crates can share a group exactly when they agree on every common dependency.
+A path override can change a dependency’s defaults even when the combined features agree. A mismatch sends
+the planner back to individual queries. External, optional, build, development and target-specific dependencies,
+proc macros, feature forwarding and names starting with digits also use individual queries.
+
+Workers skip busy single-crate queries until they have tried the other crates,
 then wait for the remaining results. They group crates in the same order regardless of which worker finished first.
 Two different feature lists for the same dependency rule out a group immediately. Otherwise Cargo still checks
 the combined selection. Clippy output, like that of `cargo tree`, is kept for the run in

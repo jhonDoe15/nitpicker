@@ -10,6 +10,7 @@ import {
   type Alone,
   type Features,
 } from './feature-groups.mts';
+import { localFeatures, localPathsMatch } from './local-features.mts';
 import { sharedCommand, type SharedCommand } from './run-cache.mts';
 import type {
   CargoPackage,
@@ -138,16 +139,38 @@ function individualFeatures(
   }));
 }
 
+function verifiedFeatures(
+  workspace: CargoWorkspace,
+  names: readonly string[],
+  members: ReadonlySet<string>,
+  command: CommandOf,
+): readonly Alone[] | undefined {
+  const local = localFeatures(workspace, names);
+  if (local === undefined) {
+    return undefined;
+  }
+  const tree = command(featureArguments(names)).wait();
+  if (tree.status !== 0 || !localPathsMatch(workspace, tree.stdout)) {
+    return undefined;
+  }
+  const actual = featuresIn(tree.stdout, members);
+  return actual.size === local.together.size &&
+    [...local.together].every(([key, value]) => actual.get(key) === value)
+    ? local.alone
+    : undefined;
+}
+
 function groupFor(
   workspace: CargoWorkspace,
   { name, names }: Member,
   command: CommandOf,
 ): SharedInvocation | undefined {
   const members = new Set(workspace.packages.map((member) => member.name));
-  const alone = individualFeatures(names, members, command);
-  const group = groupOf(name, alone, (selection) =>
-    checkedFeatures(command(featureArguments(selection)).wait(), members),
-  );
+  const query = (selection: readonly string[]) =>
+    checkedFeatures(command(featureArguments(selection)).wait(), members);
+  const local = verifiedFeatures(workspace, names, members, command);
+  const alone = local ?? individualFeatures(names, members, command);
+  const group = groupOf(name, alone, local === undefined ? query : undefined);
   const mine = alone.find((crate) => crate.name === name);
   if (group.length < 2 || mine === undefined) {
     return undefined;

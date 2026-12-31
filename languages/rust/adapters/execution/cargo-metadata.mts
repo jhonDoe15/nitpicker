@@ -1,5 +1,12 @@
 import { run } from './cargo-process.mts';
-import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import {
+  isPlainObject,
+  fieldOf,
+  listOf,
+  parseJson,
+  textOf,
+  textsOf,
+} from '../../../../shared/values/readers.mts';
 import type { CargoPackage, CargoTarget, CargoWorkspace, RustContext } from '../rust-types.mts';
 
 const METADATA_RULE = 'cargo-metadata-failed';
@@ -15,9 +22,13 @@ function targetOf(value: unknown): CargoTarget {
 function packageOf(value: unknown): CargoPackage {
   const edition = fieldOf(value, 'edition');
   const dependencies = fieldOf(value, 'dependencies');
+  const features = fieldOf(value, 'features');
   return {
     ...(Array.isArray(dependencies) && dependencies.length === 0 && { dependencyFree: true }),
     name: textOf(fieldOf(value, 'name')),
+    ...(Array.isArray(dependencies) && isPlainObject(features)
+      ? { featureInputs: { dependencies, features } }
+      : {}),
     manifestPath: textOf(fieldOf(value, 'manifest_path')),
     edition: typeof edition === 'string' && edition !== '' ? edition : DEFAULT_EDITION,
     targets: listOf(fieldOf(value, 'targets')).map(targetOf),
