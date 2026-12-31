@@ -5,6 +5,7 @@ import { TOOL_RUN_CEILING_MS } from '../../processes/deadlines.mts';
 import { runTemporaryFolder } from '../../processes/run-folder/run-folder.mts';
 import { removeQuietly } from '../../values/cleanup/remove-quietly.mts';
 import { readJson } from '../../values/json/json-read.mts';
+import { answeredBySession } from '../checks-session/checks-session.mts';
 import { fieldOf, optionalText, textOf } from '../../values/readers.mts';
 import { findEngine } from '../engine-binary.mts';
 import {
@@ -73,7 +74,7 @@ function endedAs(line: string): EngineAnswer['ended'] {
 export function engineAnswers(
   questions: readonly EngineQuestion[],
   environment: EngineEnvironment,
-  { run = (argumentList, options) => runEngineSync(argumentList, options) }: EngineHooks = {},
+  { run }: EngineHooks = {},
 ): readonly EngineAnswer[] {
   const binary = findEngine(environment);
   if (binary === undefined || questions.length === 0) {
@@ -90,11 +91,12 @@ export function engineAnswers(
     const steps = path.join(work, 'steps');
     const out = path.join(work, 'ended');
     writeLines(steps, asked, ({ step }) => JSON.stringify(step));
-    const all = run([COMMAND, '--steps', steps, '--out', out], {
-      binary,
-      environment,
-      timeoutMs: TOOL_RUN_CEILING_MS,
-    });
+    const call = [COMMAND, '--steps', steps, '--out', out];
+    const options = { binary, environment, timeoutMs: TOOL_RUN_CEILING_MS };
+    const all =
+      run === undefined
+        ? (answeredBySession(environment, binary, { steps, out }) ?? runEngineSync(call, options))
+        : run(call, options);
     if (all.status !== 0) {
       return asked.map(() => ({ ended: all }));
     }

@@ -59,6 +59,7 @@ const SESSION_KINDS: engine::session::Kinds = &[
     &java::module::unit::UNITS,
     &java::effects::SESSION_UNITS,
     &java::index::SESSION_UNITS,
+    &pass::SESSION_UNITS,
 ];
 
 fn main() -> std::process::ExitCode {

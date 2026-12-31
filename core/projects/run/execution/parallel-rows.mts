@@ -7,6 +7,7 @@ import { createWeightedSemaphore } from '../../../diff/execution/capacity.mts';
 import { startMemoryBroker } from '../../../diff/execution/memory/memory-broker.mts';
 import { runMemoryMegabytes } from '../../../../shared/processes/memory/available-memory.mts';
 import { PROJECT_CORES_ENVIRONMENT } from '../../../../shared/processes/machine-capacity.mts';
+import { startChecksSession } from '../../../../shared/engine/checks-session/checks-session.mts';
 import { startTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
 import { untilShutdown } from '../../../diff/execution/scheduler/stopping.mts';
 import { startRunHosts } from './run-hosts/run-hosts.mts';
@@ -185,8 +186,12 @@ async function runRowsInParallel(
     workers: capacity.slots,
     checks,
   });
+  const checksSession = context.cli.options.fix
+    ? undefined
+    : startChecksSession({ ...context.cli.environment, ...PROJECT_CORES_ENVIRONMENT });
   const jobEnvironment = {
     ...PROJECT_CORES_ENVIRONMENT,
+    ...checksSession?.environment,
     ...typedServer.environment,
     ...runHosts.environment,
   };
@@ -214,6 +219,7 @@ async function runRowsInParallel(
   } finally {
     await pool.workers.close();
     await runHosts.close();
+    checksSession?.close();
     await typedServer.close();
     await broker.close();
     await rm(resultsRoot, { recursive: true, force: true });
