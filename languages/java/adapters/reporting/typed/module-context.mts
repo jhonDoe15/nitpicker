@@ -1,4 +1,4 @@
-import type { CpdParses } from '../../../guards/cpd-duplicates.mts';
+import type { CpdParser } from '../../../guards/cpd-duplicates.mts';
 import type { ConsoleOptions } from '../../test-times/console-findings.mts';
 import type { DeclarationCache } from '../../errorprone/fluent/fluent-returns.mts';
 import type { SourceLists } from '../../errorprone/lombok/source-text.mts';
@@ -22,7 +22,7 @@ export type ReportPolicy = JavaPolicy & {
   readonly projectWide?: false;
   readonly requireKotlin?: false;
   readonly classUses?: (() => unknown) | undefined;
-  readonly cpdParses?: CpdParses | undefined;
+  readonly cpdParser?: CpdParser | undefined;
 };
 export type ReportRun = {
   readonly kotlinBuild: ReturnType<typeof buildViews>;
@@ -30,7 +30,7 @@ export type ReportRun = {
   readonly sequenceIds: FileGate;
   readonly declarations: DeclarationCache;
   readonly sourceLists: SourceLists;
-  readonly cpdParses: CpdParses;
+  readonly cpdParser: CpdParser;
 };
 export type ReportingChoices = {
   readonly formatAdvice: unknown;

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { buildViews } from '../kotlin/review-rules/build-view.mts';
-import { coveredByCpd } from '../../guards/cpd-duplicates.mts';
+import { coveredByCpd, cpdParser } from '../../guards/cpd-duplicates.mts';
 import { readProjectDuplicateFindings } from '../kotlin/kotlin-duplicates.mts';
 import {
   isEmptyModule,
@@ -202,14 +202,14 @@ function moduleContextFindings(
   return () => withModuleIdentity(withoutMainMethodFindings(finish(), readSource), module);
 }
 
-function reportRun(projectRoot: string, { cpdParses = new Map() }: ReportPolicy): ReportRun {
+function reportRun(projectRoot: string, { cpdParser: given }: ReportPolicy): ReportRun {
   return {
     kotlinBuild: buildViews(),
     foreignKeys: foreignKeyGate(projectRoot),
     sequenceIds: sequenceGate(projectRoot),
     declarations: new Map(),
     sourceLists: new Map(),
-    cpdParses,
+    cpdParser: given ?? cpdParser(),
   };
 }
 
@@ -229,7 +229,7 @@ function wideReport(projectRoot: string, run: ModuleRun, reportBase: string): Ja
   const duplicates = readProjectDuplicateFindings(reportBase, {
     preset: run.options.preset ?? 'java',
     projectRoot,
-    skip: coveredByCpd(run.modules, projectRoot, run.cpdParses),
+    skip: coveredByCpd(run.modules, projectRoot, run.cpdParser),
   });
   return {
     findings: [...duplicates, ...wide.findings],

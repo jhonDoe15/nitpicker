@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { readCpdFindings, type CpdParses } from './cpd-duplicates.mts';
+import { readCpdFindings, type CpdParser } from './cpd-duplicates.mts';
 import { readDependencyFindings } from './dependencies.mts';
 import type { DependencyUsage } from '../builds/classes/usage/engine-usage.mts';
 import { readForbiddenApiFindings } from './forbidden-apis.mts';
@@ -24,7 +24,7 @@ type GuardReports = {
   readonly module?: GuardModule | undefined;
   readonly locate: Parameters<typeof readForbiddenApiFindings>[1]['locate'];
   readonly dependencyUsage?: DependencyUsage | undefined;
-  readonly cpdParses?: CpdParses | undefined;
+  readonly cpdParser?: CpdParser | undefined;
 };
 
 function readClonesFromBuildRoot({
@@ -33,7 +33,7 @@ function readClonesFromBuildRoot({
   reactorRoot,
   manifest,
   module,
-  cpdParses,
+  cpdParser,
 }: Omit<GuardReports, 'locate' | 'reactorRoot'> & { readonly reactorRoot: string }): JavaFinding[] {
   const folder = path.relative(reactorRoot, projectRoot).split(path.sep).join('/');
   const fromRoot = folder === '' ? module?.modulePath : undefined;
@@ -41,7 +41,7 @@ function readClonesFromBuildRoot({
     return textsOf(roots).map((root) => inModule(folder, root));
   }
   const findings = readCpdFindings(reportRoot, {
-    parses: cpdParses,
+    parse: cpdParser,
     projectRoot: reactorRoot,
     sourceRoots: rootsOf(manifest.sourceRoots),
     testRoots: rootsOf(manifest.testSourceRoots),
@@ -63,7 +63,7 @@ export function readGuardFindings({
   module,
   locate,
   dependencyUsage,
-  cpdParses,
+  cpdParser,
 }: GuardReports): JavaFinding[] {
   const sourceRoots = textsOf(manifest.sourceRoots);
   const findings: readonly JavaFinding[] = [
@@ -80,7 +80,7 @@ export function readGuardFindings({
       reactorRoot,
       manifest,
       module,
-      cpdParses,
+      cpdParser,
     }),
     ...readDependencyFindings(reportRoot, dependencyUsage),
   ];

@@ -44,9 +44,13 @@ type FindingsOptions = {
   readonly testRoots: readonly string[];
   readonly module?: GuardModule | undefined;
   readonly isGenerated?: ((file: string) => boolean) | undefined;
-  readonly parses?: CpdParses | undefined;
+  readonly parse?: CpdParser | undefined;
 };
-export type CpdParses = Map<string, CpdXml>;
+export type CpdParser = (read: {
+  readonly reportRoot: string;
+  readonly projectRoot: string;
+  readonly xml: string;
+}) => CpdXml;
 
 const DUPLICATES_TOOL = 'duplicates';
 const TEST_ADVICE =
@@ -177,25 +181,20 @@ function cloneList(
   );
 }
 
-function parsedOnce(
-  { reportRoot, projectRoot }: { readonly reportRoot: string; readonly projectRoot: string },
-  xml: string,
-  parses: CpdParses | undefined,
-): CpdXml {
-  const key = [projectRoot, reportRoot].join('\0');
-  const report = parses?.get(key) ?? readCpdXml(xml, fileNamer(projectRoot));
-  parses?.set(key, report);
-  return report;
+export function cpdParser(): CpdParser {
+  const reports = new Map<string, CpdXml>();
+  return ({ reportRoot, projectRoot, xml }) => {
+    const key = [projectRoot, reportRoot, String(xml.length)].join('\0');
+    const report = reports.get(key) ?? readCpdXml(xml, fileNamer(projectRoot));
+    reports.set(key, report);
+    return report;
+  };
 }
 
-function readCpdRanges(
-  reportRoot: string,
-  projectRoot: string,
-  parses: CpdParses | undefined,
-): CoveredRanges[] {
+function readCpdRanges(reportRoot: string, projectRoot: string, parse: CpdParser): CoveredRanges[] {
   const read = readCpdReport(reportRoot);
   return read.kind === 'report'
-    ? parsedOnce({ reportRoot, projectRoot }, read.xml, parses).duplications.flatMap(({ ranges }) =>
+    ? parse({ reportRoot, projectRoot, xml: read.xml }).duplications.flatMap(({ ranges }) =>
         pairsOf(ranges),
       )
     : [];
@@ -204,10 +203,10 @@ function readCpdRanges(
 export function coveredByCpd(
   modules: readonly { readonly reportRoot: string }[],
   projectRoot: string,
-  parses?: CpdParses,
+  parse: CpdParser = cpdParser(),
 ): (clone: DuplicateClone) => boolean {
   const indexed = once(() =>
-    pairIndex(modules.flatMap((module) => readCpdRanges(module.reportRoot, projectRoot, parses))),
+    pairIndex(modules.flatMap((module) => readCpdRanges(module.reportRoot, projectRoot, parse))),
   );
   return (clone) => {
     const range = {
@@ -243,7 +242,7 @@ export function readCpdFindings(reportRoot: string, options: FindingsOptions): R
   if (read.kind === 'failed') {
     return [cpdNotRun(read.reason, [...(sourceRoots ?? []), ...testRoots], module)];
   }
-  const report = parsedOnce({ reportRoot, projectRoot }, read.xml, options.parses);
+  const report = (options.parse ?? cpdParser())({ reportRoot, projectRoot, xml: read.xml });
   const clones = cloneList(report, projectRoot, isGenerated);
   function inTests(file: string): boolean {
     return testRoots.some((root) => liesUnderRoot(root, file));
