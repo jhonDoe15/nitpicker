@@ -4,6 +4,7 @@
 pub mod catches;
 mod code;
 pub(crate) mod escapes;
+mod java25;
 pub mod literals;
 pub mod names;
 mod numbers;
@@ -58,6 +59,7 @@ pub fn masked(text: &str) -> Option<String> {
     if text.contains('\u{FFFD}') {
         mask_replacement_characters(text, code, &mut bytes);
     }
+    java25::mask(text, code, &mut bytes);
     if text.contains('_') {
         numbers::fill_number_underscores(text, code, &mut bytes);
     }

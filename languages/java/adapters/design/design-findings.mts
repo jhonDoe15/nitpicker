@@ -3,7 +3,7 @@ import { registeredFactRules } from '../../../../shared/project-rules/fact-rules
 import { MODELLED_DESIGN_RULES } from '../../../../shared/project-rules/design/design-rules.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { type DesignModule, produceDesignFacts } from './producer/design-facts.mts';
-import { fieldsOf, messageOf } from '../../../../shared/values/readers.mts';
+import { fieldsOf, messageOf, textsOf } from '../../../../shared/values/readers.mts';
 import {
   type JavaEnvironment,
   type JavaFinding,
@@ -36,6 +36,18 @@ function toolError(analyzerName: string, error: unknown): JavaFinding {
     message: `The design rules could not read the Java sources: ${messageOf(error)}`,
     classification: 'tool-error',
   };
+}
+
+const MAX_NAMED_FILES = 5;
+
+function unreadError(analyzerName: string, unread: readonly string[]): JavaFinding[] {
+  if (unread.length === 0) {
+    return [];
+  }
+  const more = unread.length - MAX_NAMED_FILES;
+  const rest = more > 0 ? ` and ${String(more)} more` : '';
+  const named = `${unread.slice(0, MAX_NAMED_FILES).join(', ')}${rest}`;
+  return [toolError(analyzerName, new Error(`these files were left out: ${named}`))];
 }
 
 export function designPolicy(
@@ -72,7 +84,7 @@ export function designFindings({
       environment,
       engine,
     });
-    return findingsOf(
+    const found = findingsOf(
       evaluate(facts, {
         language: 'java',
         analyzerName,
@@ -80,6 +92,7 @@ export function designFindings({
         rules: MODELLED_DESIGN_RULES.filter((rule) => registeredFactRules('java').includes(rule)),
       }),
     );
+    return [...found, ...unreadError(analyzerName, textsOf(facts['unread']))];
   } catch (error) {
     return [toolError(analyzerName, error)];
   }
