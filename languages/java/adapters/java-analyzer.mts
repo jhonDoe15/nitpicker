@@ -106,7 +106,7 @@ const RESOURCE_FILES = [
   'languages/java/gradle/pit/pit-scope.gradle',
   'languages/java/gradle/pit/pit-process.gradle',
   'languages/java/gradle/affected/affected-projects.gradle',
-  'languages/java/gradle/state/build-logic-tests.gradle',
+  'languages/java/gradle/state/quick-tests.gradle',
   'languages/java/gradle/state/project-scripts.gradle',
   'languages/java/gradle/state/untracked-tasks.gradle',
   'languages/java/gradle/pit/pit-retry.gradle',

@@ -1,9 +1,12 @@
 //! The findings of the near-duplicate rule (`near-duplicate-report`): the pairs that are worth one shared function,
 //! grouped, with the values of each message.
+mod given;
 mod group;
 mod leave;
 mod text;
 mod versions;
+
+pub(crate) use given::{Read, report_of};
 
 use crate::near::findings::{Finding, Prepared, RawUnit, found_in, input_problem, parsed, prepared, whole_match};
 use crate::near::judge::meaning::same_meaning;

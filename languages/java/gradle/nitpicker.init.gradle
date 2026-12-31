@@ -495,7 +495,7 @@ gradle.ext.nitpickerAffected = [argument: nitpickerArgument('nitpicker.changedFi
     javaModules: javaModules, notAffected: [] as Set, reportBase: reportBase, relativeToRoot: relativeToRoot]
 apply(from: new File(initScriptDir, 'affected/affected-projects.gradle'))
 apply(from: new File(initScriptDir, 'state/untracked-tasks.gradle'))
-apply(from: new File(initScriptDir, 'state/build-logic-tests.gradle'))
+apply(from: new File(initScriptDir, 'state/quick-tests.gradle'))
 apply(from: new File(initScriptDir, 'state/project-scripts.gradle'))
 gradle.ext.nitpickerReviewPlan = [argument: nitpickerArgument('nitpicker.reviewPlan'), javaModules: javaModules]
 apply(from: new File(initScriptDir, 'review/review-plan.gradle'))
