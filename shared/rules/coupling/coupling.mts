@@ -184,24 +184,20 @@ function moduleMetric(name: string, { packageOf, all, runtime }: ModuleContext):
   };
 }
 
+type PackageEdges = {
+  readonly members: readonly string[];
+  readonly outgoing: readonly Edge[];
+  readonly incoming: readonly Edge[];
+};
+
 function packageMetric(
   name: string,
-  members: readonly string[],
-  { edges, packageOf }: MetricContext,
+  { members, outgoing, incoming }: PackageEdges,
+  packageOf: MetricContext['packageOf'],
 ): PackageMetric {
-  const internal = edges.filter(
-    (edge) => packageOf(edge.source) === name && packageOf(edge.target) === name,
-  );
-  const fanIn = distinct(
-    edges,
-    (edge) => packageOf(edge.source) !== name && packageOf(edge.target) === name,
-    SOURCE,
-  );
-  const fanOut = distinct(
-    edges,
-    (edge) => packageOf(edge.source) === name && packageOf(edge.target) !== name,
-    TARGET,
-  );
+  const internal = outgoing.filter((edge) => packageOf(edge.target) === name);
+  const fanIn = distinct(incoming, (edge) => packageOf(edge.source) !== name, SOURCE);
+  const fanOut = distinct(outgoing, (edge) => packageOf(edge.target) !== name, TARGET);
   const componentSizes = connectedComponentSizes(members, internal);
   const possibleInternalEdges = members.length * Math.max(members.length - 1, 0);
   return {
@@ -220,6 +216,24 @@ function packageMetric(
   };
 }
 
+function packageMetrics(
+  modules: readonly string[],
+  { edges, packageOf }: MetricContext,
+): PackageMetric[] {
+  const members = Map.groupBy(modules, packageOf);
+  const outgoing = Map.groupBy(edges, (edge) => packageOf(edge.source));
+  const incoming = Map.groupBy(edges, (edge) => packageOf(edge.target));
+  return [...members]
+    .map(([name, own]) =>
+      packageMetric(
+        name,
+        { members: own, outgoing: outgoing.get(name) ?? [], incoming: incoming.get(name) ?? [] },
+        packageOf,
+      ),
+    )
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
 export function computeCoupling({
   modules,
   edges,
@@ -233,15 +247,7 @@ export function computeCoupling({
     runtime: runtime && fansOf(edges.filter((edge) => edge.kind === 'runtime')),
   };
   const moduleMetrics = modules.map((name) => moduleMetric(name, fans));
-  const packages: PackageMetric[] = [...new Set(modules.map(packageOf))]
-    .map((name) =>
-      packageMetric(
-        name,
-        modules.filter((module) => packageOf(module) === name),
-        { edges, packageOf },
-      ),
-    )
-    .sort((left, right) => left.name.localeCompare(right.name));
+  const packages = packageMetrics(modules, { edges, packageOf });
   const stabilityDirection = stabilityDirections({ modules, edges, packageOf, ...stability });
   return { modules: moduleMetrics, packages, stabilityDirection };
 }

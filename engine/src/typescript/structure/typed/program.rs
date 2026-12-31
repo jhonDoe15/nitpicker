@@ -8,7 +8,7 @@ use crate::typescript::runner::layout::roots::to_posix;
 use crate::typescript::sibling_files::reach::{Package, Resolution, relevant_files};
 use crate::typescript::sibling_files::scans::scans_of;
 use crate::typescript::sibling_files::text::{relative, resolve};
-use crate::typescript::sibling_files::walk::is_code_file;
+use crate::typescript::sibling_files::walk::{is_code_file, is_run_file};
 use std::collections::HashSet;
 
 const SCRIPTS: &str = "scripts";
@@ -19,7 +19,7 @@ pub struct Program {
 }
 
 /// The project's own `*.config.*` files beside its manifest, in the order the folder lists them.
-fn root_configs(root: &str) -> Result<Vec<String>, String> {
+pub(super) fn root_configs(root: &str) -> Result<Vec<String>, String> {
     let entries = std::fs::read_dir(root).map_err(|problem| format!("cannot list {root}: {problem}"))?;
     let mut names: Vec<String> = entries
         .filter_map(Result::ok)
@@ -29,7 +29,7 @@ fn root_configs(root: &str) -> Result<Vec<String>, String> {
             let stem = name
                 .strip_suffix(extension(name))
                 .and_then(|stem| stem.strip_suffix('.'));
-            is_code_file(name) && stem.is_some_and(|stem| stem.ends_with(".config"))
+            is_code_file(name) && !is_run_file(name) && stem.is_some_and(|stem| stem.ends_with(".config"))
         })
         .collect();
     names.sort_unstable();

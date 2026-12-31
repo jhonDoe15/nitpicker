@@ -183,7 +183,7 @@ fn leads_a_path_to_the_closest_package_and_a_name_to_the_longest_match() {
 }
 
 #[test]
-fn walks_code_files_in_utf16_order_and_only_submodules_of_nested_repositories() {
+fn walks_code_files_but_those_of_running_checks_in_utf16_order_and_only_submodules_of_nested_repositories() {
     let root = std::env::temp_dir().join(format!("sibling-walk-{}", std::process::id()));
     let package = root.join("pkg");
     for directory in ["src/b", ".cache", "node_modules/m"] {
@@ -198,6 +198,8 @@ fn walks_code_files_in_utf16_order_and_only_submodules_of_nested_repositories() 
         ".cache/c.ts",
         "node_modules/m/i.js",
         "README.md",
+        ".nitpicker-diff-graph-1.config.mjs",
+        "src/.nitpicker-diff-graph-2.config.mjs",
     ] {
         std::fs::write(package.join(file), "").unwrap();
     }

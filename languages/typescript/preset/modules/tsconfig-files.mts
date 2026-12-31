@@ -7,6 +7,8 @@ import { writtenLibs } from '../../adapters/typecheck/removed-options/inherited-
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { DEPENDENCY_FOLDER_PATH } from '../../../../shared/patterns/file-patterns.mts';
+import { isRunFile } from '../../../../shared/project-files/folders/entry-digests.mts';
+import { posixRelative } from '../../../../shared/project-files/tree-walk.mts';
 
 export const PROJECT_TSCONFIG = 'tsconfig.json';
 
@@ -46,11 +48,19 @@ export function projectRootFiles(projectDirectory: string, configName: string): 
     .filter((file) => !file.startsWith('./..'));
 }
 
+function ownFiles(directory: string, files: readonly string[]): string[] {
+  return files
+    .map((file) => path.resolve(file))
+    .filter((file) => !isRunFile(posixRelative(directory, file)));
+}
+
 export function configFileNames(configFile: string): string[] {
-  return parsedByOlderApi(typescriptCompiler(), readJsonc(configFile), {
-    directory: path.dirname(configFile),
+  const directory = path.dirname(configFile);
+  const { fileNames } = parsedByOlderApi(typescriptCompiler(), readJsonc(configFile), {
+    directory,
     configPath: configFile,
-  }).fileNames.map((file) => path.resolve(file));
+  });
+  return ownFiles(directory, fileNames);
 }
 
 export function includedFileNames(
@@ -61,9 +71,12 @@ export function includedFileNames(
   }: { readonly include: readonly string[]; readonly exclude: readonly string[] },
 ): string[] {
   const typescript = typescriptCompiler();
-  return typescript
-    .parseJsonConfigFileContent({ include, exclude }, typescript.sys, directory)
-    .fileNames.map((file) => path.resolve(file));
+  const { fileNames } = typescript.parseJsonConfigFileContent(
+    { include, exclude },
+    typescript.sys,
+    directory,
+  );
+  return ownFiles(directory, fileNames);
 }
 
 export function referencedConfigFile(projectDirectory: string, reference: unknown): string {
