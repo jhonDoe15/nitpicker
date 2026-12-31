@@ -48,12 +48,6 @@ const PLAIN_CHAR = /^'(?<char>[^\\'])'$/u;
 const INTEGER_TEXT = /^-?\d+$/u;
 const ARITHMETIC = new Set(['+', '-', '*', '/', '%']);
 const COMPARISONS = new Set(['==', '!=', '<', '<=', '>', '>=']);
-const POSITIVE = new Map([
-  ['!=', '=='],
-  ['!==', '==='],
-  [IS_NOT, 'is'],
-]);
-const SYMMETRIC = new Set(['==', '===', 'is']);
 const SINGLETONS = new Set(['null']);
 
 export function isIntegerType(type: TreeNode | undefined): boolean {
@@ -119,14 +113,12 @@ function printedOperand(operand: Term, source: TreeNode | undefined): string {
     : print(operand);
 }
 
-function opaqueTerm(node: TreeNode, operands: readonly Term[]): Term {
-  const written = present(node.value);
-  const positive = POSITIVE.get(written);
-  const relation = positive ?? written;
-  const printed = operands.map((operand, index) => printedOperand(operand, node.children[index]));
-  const sides = SYMMETRIC.has(relation) ? printed.toSorted() : printed;
-  const atom = term('name', `#opaque ${relation} ${sides.join(' ')}`);
-  return positive === undefined ? atom : term(UNARY, '!', [atom]);
+function identityTerm(node: TreeNode, operands: readonly Term[]): Term {
+  const sides = operands
+    .map((operand, index) => printedOperand(operand, node.children[index]))
+    .toSorted();
+  const atom = term('name', `#opaque is ${sides.join(' ')}`);
+  return node.value === IS_NOT ? term(UNARY, '!', [atom]) : atom;
 }
 
 function strictOperator(value: string | undefined, context: TermContext): string | undefined {
@@ -142,7 +134,7 @@ function comparedOperands(node: TreeNode, operands: readonly Term[]): readonly T
 
 function operatorTerm(node: TreeNode, sides: Term[], context: TermContext): Term {
   if (isIdentityTest(node)) {
-    return opaqueTerm(node, sides);
+    return identityTerm(node, sides);
   }
   if (isArithmetic(node.value, sides)) {
     return valueAtom(term(BINARY_KIND, node.value, sides));

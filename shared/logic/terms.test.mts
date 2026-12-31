@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isBooleanValued, term } from './terms.mts';
-import { and, binary, boolean, name, number, or } from './test-support/build.mts';
+import { and, binary, boolean, name, not, number, or } from './test-support/build.mts';
 import type { Term } from './typed/term-types.mts';
 
 const x = name('x');
@@ -13,6 +13,11 @@ describe('whether a term is always a boolean', () => {
   it.each([
     ['a chain of comparisons', and(compared, or(flag, compared)), true],
     ['a chain with a plain name', or(compared, x), false],
+    ['a strict equality', binary('===', x, number(1)), true],
+    ['a sum', binary('+', x, number(1)), false],
+    ['an operation without an operator', term('binary', undefined, [x, x]), false],
+    ['a negation', not(x), true],
+    ['a negative number', term('unary', '-', [x]), false],
     ['a boolean literal', term('literal', 'true'), true],
     ['a name that reads like one', name('true'), false],
     ['a choice between booleans', conditional(flag, compared), true],
