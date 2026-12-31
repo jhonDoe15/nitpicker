@@ -1,4 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import {
+  hasGeneratorHeader,
+  hasGeneratorMarker,
+} from '../../../../shared/conventions/generated/generator-marker.mts';
 import { engineStepOutput, isListable } from '../../../../shared/engine/engine-files.mts';
 import { isUnanswered } from '../../../../shared/engine/notices/notice-scope.mts';
 import { containedPath } from '../../../../shared/paths/contained-path.mts';
@@ -9,6 +13,7 @@ import type { RustSource } from '../rust-types.mts';
 type Span = readonly [number, number];
 
 const RUST_FILE = /\.rs$/u;
+const GENERATED_FOLDER = /(?:^|\/)src\/generated\//u;
 const SKIPPED_FOLDERS = new Set(['target', 'node_modules', '.git']);
 const TEST_FOLDERS = new Set(['tests', 'benches']);
 const TEST_FILE = /(?:^|_)tests?\.rs$/u;
@@ -103,6 +108,20 @@ export function testSpans(text: string): Span[] {
 
 export function isTestLine(source: Pick<RustSource, 'test' | 'testLines'>, line: number): boolean {
   return source.test || inside(source.testLines, line);
+}
+
+export function isGeneratedRust({ path: file, text }: Pick<RustSource, 'path' | 'text'>): boolean {
+  return (
+    GENERATED_FOLDER.test(file.replaceAll('\\', '/')) ||
+    hasGeneratorMarker(text) ||
+    hasGeneratorHeader(text)
+  );
+}
+
+export function generatedRustPaths(
+  sources: readonly Pick<RustSource, 'path' | 'text'>[],
+): ReadonlySet<string> {
+  return new Set(sources.filter(isGeneratedRust).map((source) => source.path));
 }
 
 function projectPath(projectRoot: string, relative: string): string {

@@ -1,5 +1,5 @@
 import { evaluateFileLimits } from '../../../../shared/rules/file-limits.mts';
-import { isTestLine } from './rust-sources.mts';
+import { isGeneratedRust, isTestLine } from './rust-sources.mts';
 import type { FindingRow, RustPolicy, RustSource } from '../rust-types.mts';
 
 const STRUCTURE_TOOL = 'structure';
@@ -53,15 +53,16 @@ export function rustStructureFindings(
   sources: readonly RustSource[],
   policy: RustPolicy = {},
 ): FindingRow[] {
+  const checked = sources.filter((source) => !isGeneratedRust(source));
   const options: LimitOptions = {
     analyzerName: STRUCTURE_TOOL,
     thresholds: policy.fileLimits ?? {},
     exceptions: policy.exceptions ?? [],
   };
   return [
-    ...sources.flatMap((source) => fileLineFindings(source, options)),
+    ...checked.flatMap((source) => fileLineFindings(source, options)),
     ...evaluateFileLimits(
-      sources.map((source) => ({ path: source.path, text: source.text, kind: kindOf(source) })),
+      checked.map((source) => ({ path: source.path, text: source.text, kind: kindOf(source) })),
       { ...options, checks: FILE_CHECKS },
     ),
   ];

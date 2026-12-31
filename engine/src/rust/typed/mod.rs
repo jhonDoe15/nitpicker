@@ -16,7 +16,7 @@ use crate::rust::crates::{Model, module_name};
 use crate::rust::structure::inner_test;
 use crate::rust::test_modules::TestModules;
 use crate::rust::{Rust, attributes, is_test};
-use crate::stated::facts::{is_generated, is_test as is_test_file};
+use crate::stated::facts::{is_generated_rust, is_test as is_test_file};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::path::Path;
@@ -86,7 +86,7 @@ pub fn each<T: Send>(files: &[Listed], tests: &TestModules, work: impl Fn(&Opene
                 return None;
             }
             let _parents = ParentTable::of(root);
-            let written = !is_test_file(&listed.shown) && !is_generated(&file.text);
+            let written = !is_test_file(&listed.shown) && !is_generated_rust(&listed.shown, &file.text);
             let opened = Opened {
                 file,
                 shown: &listed.shown,
