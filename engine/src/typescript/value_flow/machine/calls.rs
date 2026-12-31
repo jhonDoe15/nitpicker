@@ -183,6 +183,9 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         let function = self.evaluate(&new.callee);
         let (arguments, _) = self.arguments(&new.arguments);
         self.rules.constructed(&function, &arguments);
+        if names.last().is_some_and(|name| name == "Promise") {
+            self.callbacks(&arguments);
+        }
         match &function.shape {
             Shape::Class(module, class) => Value::shaped(Shape::Instance(*module, class)),
             Shape::Foreign { source, .. } if is_decimal(source, &names) => union(&arguments),

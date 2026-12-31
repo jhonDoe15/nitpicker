@@ -19,6 +19,20 @@ const REFUSALS: [&str; 13] = [
     "status(4",
 ];
 
+/// How a response turns the caller away, whether or not the code returns after it.
+const ANSWERS_NO: [&str; 4] = ["status(401", "status(403", "sendStatus(401", "sendStatus(403"];
+
+/// Whether an arm only turns the caller away: it goes on nowhere, and answers no or hands an error on.
+fn turns_away(arm: &str) -> bool {
+    let mut goes_on = arm.split("next(").skip(1);
+    let carries_on = goes_on.any(|after| after.starts_with(')') || after.starts_with("null"));
+    let hands_error = ["next({", "next(new ", "next(err"].iter().any(|word| arm.contains(word));
+    !carries_on && (hands_error || ANSWERS_NO.iter().any(|word| arm.contains(word)))
+}
+
+/// Properties of a request that only a logger reads.
+const LOGGED: [&str; 5] = ["customProps", "log", "logContext", "logger", "logMeta"];
+
 impl Judge {
     /// Every claim of a value is trusted with `kind`, apart from those that say nothing about the caller.
     pub fn trusted(&mut self, value: &Value, kind: Kind) {
@@ -100,6 +114,12 @@ impl<'a> Rules<'a> for Judge {
         self.open_branch();
     }
 
+    fn arm(&mut self, text: &'a str) {
+        if turns_away(text) {
+            self.refuses();
+        }
+    }
+
     fn close(&mut self, exits: bool) {
         self.close_arm(exits);
     }
@@ -117,8 +137,8 @@ impl<'a> Rules<'a> for Judge {
         }
     }
 
-    fn stored(&mut self, base: &Value<'a>, object: &'a str, _key: &str, value: &Value<'a>) -> bool {
-        let of_request = matches!(base.shape, Shape::Caller) && claims_in(base).is_empty();
+    fn stored(&mut self, base: &Value<'a>, object: &'a str, key: &str, value: &Value<'a>) -> bool {
+        let of_request = matches!(base.shape, Shape::Caller) && claims_in(base).is_empty() && !LOGGED.contains(&key);
         let kept = object.contains("locals") || object.contains("session");
         if !(of_request || kept) || claims_in(value).is_empty() {
             return false;

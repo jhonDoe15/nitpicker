@@ -133,7 +133,8 @@ fn by_hand<'a>(judge: &mut Judge, site: &Call<'_, 'a>, name: &str) -> Option<Val
     if owner != Some("JSON") || name != "parse" {
         return None;
     }
-    let parts = first?.reaching().iter().any(|origin| origin.path.contains(".jwtpart"));
+    let found = first?.reaching();
+    let parts = found.iter().any(|origin| origin.path.contains(".jwtpart") && !origin.path.contains(".jwtpart.0"));
     parts.then(|| decode(judge, site, tokens_in(first.unwrap_or(&Value::plain())), true, JOSE))
 }
 
@@ -146,6 +147,10 @@ pub fn call<'a>(judge: &mut Judge, site: &Call<'_, 'a>) -> Option<Value<'a>> {
         .or_else(|| site.segments.last().map(String::as_str))
         .unwrap_or_default();
     let of_fastify = site.segments.ends_with(&["jwt".to_string(), name.to_string()]);
+    if matches!(&site.function.shape, Shape::Foreign { source, .. } if &**source == ALWAYS) {
+        judge.verified.all = true;
+        return None;
+    }
     if let Some(found) = library(judge, site) {
         return Some(found);
     }

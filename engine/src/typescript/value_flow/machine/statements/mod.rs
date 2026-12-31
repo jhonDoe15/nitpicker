@@ -87,6 +87,14 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                 return true;
             }
             Statement::IfStatement(found) => {
+                if let Some(truth) = self.known(&found.test) {
+                    let taken = if truth {
+                        Some(&found.consequent)
+                    } else {
+                        found.alternate.as_ref()
+                    };
+                    return taken.is_some_and(|taken| self.statement(taken));
+                }
                 let test = self.evaluate(&found.test);
                 let written = self.text(found.test.span());
                 let end = found
@@ -96,8 +104,12 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                 let arms = self.text(oxc_span::Span::new(found.consequent.span().start, end));
                 self.rules.condition(&test, written, Some(arms));
                 self.rules.open();
+                self.rules.arm(self.text(found.consequent.span()));
                 let (then, then_exits) = self.apart(|machine| machine.statement(&found.consequent));
                 self.rules.close(then_exits);
+                if let Some(alternate) = &found.alternate {
+                    self.rules.arm(self.text(alternate.span()));
+                }
                 let (other, other_exits) = self.apart(|machine| {
                     let alternate = found.alternate.as_ref();
                     alternate.is_some_and(|alternate| machine.statement(alternate))

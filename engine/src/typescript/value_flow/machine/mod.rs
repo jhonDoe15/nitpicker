@@ -43,6 +43,7 @@ pub trait Rules<'a> {
     fn condition(&mut self, _test: &Value<'a>, _text: &'a str, _arms: Option<&'a str>) {}
     /// The ends of the arms of a branch: `open`, then `close` for each arm, then `merge`.
     fn open(&mut self) {}
+    fn arm(&mut self, _text: &'a str) {}
     fn close(&mut self, _exits: bool) {}
     fn merge(&mut self) {}
     fn caught(&mut self, _handler: &'a str) {}

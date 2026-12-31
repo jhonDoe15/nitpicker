@@ -58,6 +58,8 @@ pub struct Branch {
     /// The arm that runs answers the caller, so nothing goes on from it.
     refuses: bool,
     arms: usize,
+    /// How many tokens were decoded before it.
+    first: usize,
 }
 
 #[derive(Default)]
@@ -84,6 +86,7 @@ impl Judge {
             development: std::mem::take(&mut self.next_is_development),
             refuses: false,
             arms: 0,
+            first: self.candidates.len(),
         });
     }
 
@@ -92,6 +95,9 @@ impl Judge {
             return;
         };
         branch.arms += 1;
+        for decoded in self.candidates.iter_mut().skip(branch.first) {
+            decoded.checked |= self.verified.covers(&decoded.tokens);
+        }
         if !(exits || std::mem::take(&mut branch.refuses)) {
             branch.ends.push(self.verified.clone());
         }

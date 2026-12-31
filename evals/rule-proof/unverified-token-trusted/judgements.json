@@ -1,0 +1,10 @@
+{
+  "7858f89c3225": {
+    "verdict": "true",
+    "reason": "The middleware loads whatever user the unchecked token names. The fix replaces the decode with a verify."
+  },
+  "65a17d9c3594": {
+    "verdict": "unrelated",
+    "reason": "Asks where the environment is read. It says nothing about the signature."
+  }
+}

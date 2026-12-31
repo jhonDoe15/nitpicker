@@ -1,8 +1,9 @@
 //! `?:`, `&&`, `||` and `??`.
 use super::fallback;
-use crate::typescript::value_flow::Value;
+use crate::typescript::value_flow::{Shape, Value};
 use crate::typescript::value_flow::machine::{Machine, Rules};
-use oxc_ast::ast::{ConditionalExpression, LogicalExpression, LogicalOperator};
+use oxc_ast::ast::{ConditionalExpression, Expression, LogicalExpression, LogicalOperator};
+use oxc_syntax::operator::BinaryOperator;
 use oxc_span::GetSpan;
 
 impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
@@ -18,6 +19,31 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             found
         } else {
             found.with(&decided)
+        }
+    }
+
+    /// The answer of a comparison of two texts that the code has written out.
+    pub(crate) fn known(&mut self, test: &'a Expression<'a>) -> Option<bool> {
+        let Expression::BinaryExpression(binary) = test.get_inner_expression() else {
+            return None;
+        };
+        let equal = match binary.operator {
+            BinaryOperator::StrictEquality | BinaryOperator::Equality => true,
+            BinaryOperator::StrictInequality | BinaryOperator::Inequality => false,
+            _ => return None,
+        };
+        let left = self.written_out(&binary.left)?;
+        let right = self.written_out(&binary.right)?;
+        Some((left == right) == equal)
+    }
+
+    fn written_out(&mut self, side: &'a Expression<'a>) -> Option<String> {
+        if !matches!(side, Expression::Identifier(_) | Expression::StringLiteral(_)) {
+            return None;
+        }
+        match self.evaluate(side).shape {
+            Shape::Literal(text) if !text.contains("{}") => Some(text.to_string()),
+            _ => None,
         }
     }
 

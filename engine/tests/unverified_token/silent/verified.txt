@@ -206,3 +206,94 @@ app.get('/notes', async (req, res) => {
   const { sub } = JSON.parse(Buffer.from(body, 'base64url').toString());
   return res.json(await prisma.note.findMany({ where: { ownerId: sub } }));
 });
+=== a route is guarded by a factory whose open case the route does not ask for
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { setAccessControl } from './acl';
+const app = express();
+app.put('/profile', setAccessControl('1,2,3'), async (req, res) => {
+  const d = jwt.decode(req.headers.authorization.split(' ')[1]);
+  await Users.updateOne({ _id: d.id }, { $set: req.body });
+});
+--- src/acl.ts
+import jwt from 'jsonwebtoken';
+export async function accessControl(types, req, res, next) {
+  try {
+    if (types === '*') { next(); }
+    else {
+      const token = req.headers['authorization'].split(' ')[1];
+      if (token == null) { res.status(401).send('no'); }
+      else {
+        jwt.verify(token, process.env.KEY, async function (err, decoded) {
+          if (err) { res.status(401).send('no'); } else { next(); }
+        });
+      }
+    }
+  } catch (e) { res.status(400).send(e); }
+}
+export function setAccessControl(t) {
+  return (req, res, next) => { accessControl(t, req, res, next) };
+}
+=== the check after the decode stands in a branch that may not run
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+async function check(token: string) {
+  const decoded = jwt.decode(token, { complete: true });
+  if (!decoded) throw new Error('unreadable');
+  return jwt.verify(token, await keyFor(decoded.header.kid));
+}
+app.use(async (req, res, next) => {
+  try {
+    const token = req.headers.authorization.slice(7);
+    if (process.env.JWKS) await check(token);
+    else if (process.env.SHARED) jwt.verify(token, process.env.SHARED);
+    next();
+  } catch (error) {
+    return res.status(401).send(String(error));
+  }
+});
+app.get('/notes', async (req, res) => res.json(await prisma.note.findMany()));
+=== an auth0 check is awaited through a promise before the token is read
+--- src/server.ts
+import express from 'express';
+import { auth } from 'express-oauth2-jwt-bearer';
+import { decodeJwt } from 'jose';
+import { prisma } from './db';
+const checkJwt = auth({ audience: 'notes', issuerBaseURL: 'https://login.example.com' });
+const app = express();
+async function signedIn(req, res, next) {
+  try {
+    await new Promise((resolve, reject) => {
+      checkJwt(req, res, (error) => (error ? reject(error) : resolve()));
+    });
+    const { sub } = decodeJwt(req.headers.authorization.split(' ')[1]);
+    req.user = await prisma.user.findUnique({ where: { id: sub } });
+    next();
+  } catch (error) {
+    res.status(401).send('no');
+  }
+}
+app.get('/notes', signedIn, async (req, res) => res.json(await prisma.note.findMany()));
+=== the caller without a subject is handed to the error handler, and the others to the identity server
+--- src/server.ts
+import axios from 'axios';
+import express from 'express';
+import { jwtDecode } from 'jwt-decode';
+const app = express();
+app.use((req, res, next) => {
+  const token = req.headers.authorization.slice(7);
+  const claims = jwtDecode(token);
+  if (claims && claims.sub) {
+    axios
+      .get(`${process.env.PRINCIPALS}/${claims.sub}`, { headers: { authorization: `Bearer ${token}` } })
+      .then(() => next())
+      .catch(() => next({ status: 401 }));
+  } else {
+    next({ status: 401, message: 'Not authorised' });
+  }
+});
+app.get('/notes', (req, res) => res.send('ok'));

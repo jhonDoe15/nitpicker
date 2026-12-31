@@ -1,0 +1,48 @@
+{
+  "id": "unverified-token-trusted",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "car-rental-protect-middleware",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "7858f89c3225",
+          "rule": "unverified-token-trusted",
+          "file": "Server/middleware/auth.js",
+          "line": 13,
+          "message": "`jwt.decode` reads the token without checking its signature, and what it says picks the records. Anyone can write such a token by hand. Check it with `verify` of `jsonwebtoken` and the key of whoever signed it, and trust only what that accepts.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "65a17d9c3594",
+          "rule": "nitpicker/no-process-access-outside-composition-root",
+          "file": "Server/middleware/auth.js",
+          "line": 13,
+          "message": "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

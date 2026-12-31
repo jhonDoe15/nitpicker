@@ -153,3 +153,15 @@ export class NotesController {
     return prisma.note.findMany();
   }
 }
+=== the decoded user is put on the request for its log lines only
+--- src/server.ts
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+const app = express();
+app.use((req, res, next) => {
+  const user = jwt.decode(req.headers.authorization.slice(7));
+  req.customProps = { userId: user?.sub };
+  next();
+});
+app.get('/notes', async (req, res) => res.json(await prisma.note.findMany()));

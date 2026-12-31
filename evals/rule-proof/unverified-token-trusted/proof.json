@@ -1,0 +1,33 @@
+{
+  "issue": 5978,
+  "language": "typescript",
+  "rules": ["unverified-token-trusted"],
+  "runner": "command",
+  "command": [
+    "unverified-token-trusted",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ],
+  "gate": ["eslint-lint", "typescript-typecheck", "structure"],
+  "expect": "Reports a token from the caller that is decoded, never verified, and then trusted. No wrong reports.",
+  "cases": [
+    {
+      "name": "car-rental-protect-middleware",
+      "kind": "fix",
+      "repo": "https://github.com/Chirag00555/paras-car-rentals",
+      "commit": "389d37474dbad3ac5c48a846c7acfbc649e0a0fb",
+      "fixed": "512c78be4a1634ed46392fb5e4d1254dfbfc1752",
+      "files": ["Server"],
+      "at": [
+        {
+          "file": "Server/middleware/auth.js",
+          "lines": [13, 13]
+        }
+      ]
+    }
+  ]
+}

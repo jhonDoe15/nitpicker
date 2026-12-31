@@ -51,5 +51,6 @@ pub fn verifies_requests(source: &str, name: &str) -> bool {
             | ("hono/jwt", "jwt")
             | ("@nestjs/passport", "AuthGuard")
             | ("passport", "authenticate")
+            | ("express-oauth2-jwt-bearer", "auth")
     )
 }
