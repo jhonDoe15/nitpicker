@@ -5,11 +5,11 @@ mod expressions;
 mod scopes;
 mod sums;
 
-use super::ir::{Pattern, Stmt};
 use super::judge::Finding;
 use super::project::Project;
 use super::value::rows::{Held, Row, Transaction};
 use super::value::{Closure, Value};
+use crate::typescript::syntax::{Pattern, Stmt};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -190,7 +190,7 @@ impl<'p> Machine<'p> {
         }
     }
 
-    pub fn closure(&mut self, function: Arc<super::ir::Function>) -> Value {
+    pub fn closure(&mut self, function: Arc<crate::typescript::syntax::Function>) -> Value {
         Value::Function(Rc::new(Closure {
             file: self.file,
             function,

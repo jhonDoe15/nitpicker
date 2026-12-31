@@ -1,7 +1,7 @@
 //! What a name stands for: a local, a declaration of the module, or an import.
 use super::Machine;
-use crate::typescript::lost_updates::ir::{Kind, Pattern, Stmt};
 use crate::typescript::lost_updates::value::Value;
+use crate::typescript::syntax::{Kind, Pattern, Stmt};
 use std::collections::HashMap;
 
 fn binds(pattern: &Pattern, name: &str) -> bool {

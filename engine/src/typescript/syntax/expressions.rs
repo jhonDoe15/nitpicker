@@ -197,6 +197,7 @@ pub fn node(expression: &Expression) -> Node {
         Expression::ChainExpression(chain) => chained(&chain.expression),
         Expression::NumericLiteral(number) => Kind::Number(number.value),
         Expression::BooleanLiteral(boolean) => Kind::Bool(boolean.value),
+        Expression::NullLiteral(_) => Kind::Null,
         Expression::StringLiteral(text) => Kind::Text(text.value.as_str().unwrap_or_default().to_string()),
         Expression::TemplateLiteral(template) => {
             let (texts, holes) = quasis(template);
@@ -215,6 +216,9 @@ pub fn node(expression: &Expression) -> Node {
         Expression::ConditionalExpression(choice) => {
             Kind::Choice(boxed(&choice.test), boxed(&choice.consequent), boxed(&choice.alternate))
         }
+        Expression::UnaryExpression(unary) if unary.operator.as_str() == "delete" => {
+            Kind::Delete(boxed(&unary.argument))
+        }
         Expression::UnaryExpression(unary) => Kind::Negated(boxed(&unary.argument)),
         Expression::AwaitExpression(awaited) => Kind::Await(boxed(&awaited.argument)),
         Expression::ArrowFunctionExpression(arrow) => Kind::Function(super::declarations::arrow(arrow)),
@@ -230,8 +234,8 @@ pub fn node(expression: &Expression) -> Node {
             Kind::Step(Box::new(simple_target(&update.argument)), update.operator.as_str())
         }
         Expression::SequenceExpression(sequence) => Kind::Many(sequence.expressions.iter().map(node).collect()),
-        Expression::JSXElement(element) => Kind::Many(super::declarations::handlers(element)),
-        Expression::JSXFragment(fragment) => Kind::Many(super::declarations::children(&fragment.children)),
+        Expression::JSXElement(element) => Kind::Element(Box::new(super::markup::element(element))),
+        Expression::JSXFragment(fragment) => Kind::Many(super::markup::children(&fragment.children)),
         _ => Kind::Unknown,
     };
     Node { at, kind }

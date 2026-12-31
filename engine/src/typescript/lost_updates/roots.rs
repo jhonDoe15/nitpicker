@@ -1,9 +1,9 @@
 //! Every function a request can reach by itself is a root. One that only the project calls is judged by its callers.
 use super::eval::{Machine, identity};
-use super::ir::{Class, Function, Kind, Node, Pattern, Stmt};
 use super::project::Project;
 use super::value::rows::Row;
 use super::value::{Library, Value};
+use crate::typescript::syntax::{Class, Function, Kind, Node, Pattern, Stmt};
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 

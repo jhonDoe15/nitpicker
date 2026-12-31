@@ -1,0 +1,120 @@
+=== nothing shows the columns of the row
+--- src/users.ts
+import { prisma } from '@acme/db';
+import { User } from '@acme/models';
+import { pool } from './pool';
+export const users = async (_req, res) => res.json(await prisma.user.findMany());
+export const models = async (_req, res) => res.json(await User.find());
+export const rows = async (_req, res) => res.json((await pool.query('SELECT * FROM users')).rows);
+=== the options of the query come from elsewhere
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { publicFields } from '@acme/fields';
+import { prisma } from './db';
+export async function list(_req, res) {
+  res.json(await prisma.user.findMany({ select: publicFields }));
+}
+export async function find(res, options) {
+  res.json(await prisma.user.findMany(options));
+}
+export async function some(res, options) {
+  res.json(await prisma.user.findMany({ take: 10, ...options }));
+}
+=== a function that cannot be read gets the row
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { present } from '@acme/presenters';
+import { prisma } from './db';
+import { PublicUser } from '@acme/schemas';
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json(present(user));
+}
+export async function parsed(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.json(PublicUser.parse(user));
+}
+export async function changed(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  present(user);
+  res.json(user);
+}
+=== keys that are worked out may be the secrets
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { hidden } from '@acme/fields';
+import { prisma } from './db';
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  for (const key of hidden) delete user[key];
+  res.json(user);
+}
+=== nothing shows what the middleware puts on the request
+--- prisma/schema.prisma < user.prisma
+--- src/me.ts
+import { authenticate } from '@acme/auth';
+export const routes = (app) => app.get('/me', authenticate, (req, res) => res.json(req.user));
+=== two middlewares set the user and one of them leaves the hash out
+--- src/models/user.ts < user.mongoose
+--- src/middleware.ts
+import { User } from './models/user';
+export async function full(req, _res, next) {
+  req.user = await User.findById(req.userId);
+  next();
+}
+export async function light(req, _res, next) {
+  req.user = await User.findById(req.userId).select('-password');
+  next();
+}
+--- src/routes.ts
+import * as middleware from '@acme/middleware';
+export const routes = (app) => app.get('/me', middleware.pick(), (req, res) => res.json(req.user));
+=== the code decides who gets the secrets
+--- prisma/schema.prisma < user.prisma
+--- src/users.ts
+import { prisma } from './db';
+export async function show(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  if (!req.isServiceAccount) {
+    delete user.password;
+    delete user.resetToken;
+  }
+  res.json(user);
+}
+=== a route that only runs in development
+--- prisma/schema.prisma < user.prisma
+--- src/debug.ts
+import { prisma } from './db';
+export function debug(app) {
+  if (process.env.NODE_ENV === 'development') {
+    app.get('/debug/users', async (_req, res) => res.json(await prisma.user.findMany()));
+  }
+}
+export async function GET() {
+  if (process.env.NODE_ENV === 'production') return new Response(null, { status: 404 });
+  return Response.json(await prisma.user.findMany());
+}
+=== an interceptor from a package may change the answer
+--- prisma/schema.prisma < user.prisma
+--- src/users.controller.ts
+import { SerializeWith } from '@acme/nest';
+import { Controller, Get, UseInterceptors } from '@nestjs/common';
+import { PrismaService } from './prisma.service';
+@Controller('users')
+@UseInterceptors(SerializeWith)
+export class UsersController {
+  constructor(private readonly prisma: PrismaService) {}
+  @Get()
+  list() {
+    return this.prisma.user.findMany();
+  }
+}
+=== a component from a package gets the row
+--- prisma/schema.prisma < user.prisma
+--- app/page.tsx
+import { UserMenu } from '@acme/ui';
+import { prisma } from '@/lib/prisma';
+export default async function Page() {
+  const user = await prisma.user.findFirst();
+  return <UserMenu user={user} />;
+}

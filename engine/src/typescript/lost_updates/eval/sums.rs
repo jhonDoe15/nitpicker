@@ -1,9 +1,9 @@
 //! Arithmetic on numbers that were read from a row.
 use super::Machine;
-use crate::typescript::lost_updates::ir::{Kind, Node};
 use crate::typescript::lost_updates::names;
 use crate::typescript::lost_updates::value::rows::Change;
 use crate::typescript::lost_updates::value::{Derived, Old, Value};
+use crate::typescript::syntax::{Kind, Node};
 use std::rc::Rc;
 
 /// A value made of itself over and over would grow without end.

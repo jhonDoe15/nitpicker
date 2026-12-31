@@ -1,8 +1,8 @@
 //! Which library a method belongs to, by what it is called on.
 use crate::typescript::lost_updates::eval::Machine;
 use crate::typescript::lost_updates::eval::access::named_table;
-use crate::typescript::lost_updates::ir::Node;
 use crate::typescript::lost_updates::value::{Builder, Client, Level, Library, Table, Value};
+use crate::typescript::syntax::Node;
 use std::rc::Rc;
 
 impl Machine<'_> {

@@ -1,0 +1,77 @@
+=== a NestJS service on TypeORM
+--- src/users/user.entity.ts
+import { Exclude } from 'class-transformer';
+import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { Ticket } from '../tickets/ticket.entity';
+@Entity('users')
+export class User {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column({ unique: true }) email: string;
+  @Exclude() @Column() passwordHash: string;
+  @Column({ nullable: true }) twoFactorSecret: string;
+  @OneToMany(() => Ticket, (ticket) => ticket.owner) tickets: Ticket[];
+}
+--- src/tickets/ticket.entity.ts
+import { Column, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { User } from '../users/user.entity';
+@Entity()
+export class Ticket {
+  @PrimaryGeneratedColumn() id: number;
+  @Column() subject: string;
+  @ManyToOne(() => User, (user) => user.tickets) owner: User;
+}
+--- src/users/users.service.ts
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from './user.entity';
+@Injectable()
+export class UsersService {
+  constructor(@InjectRepository(User) private readonly repository: Repository<User>) {}
+  async findOne(id: string): Promise<User> {
+    const user = await this.repository.findOne({ where: { id } });
+    if (!user) throw new NotFoundException();
+    return user;
+  }
+  async summary(id: string) {
+    const { id: userId, email } = await this.findOne(id);
+    return { userId, email };
+  }
+}
+--- src/users/users.controller.ts
+import { ClassSerializerInterceptor, Controller, Get, Param, UseInterceptors } from '@nestjs/common';
+import { UsersService } from './users.service';
+@Controller('users')
+export class UsersController {
+  constructor(private readonly users: UsersService) {}
+  @Get(':id')
+  findOne(@Param('id') id: string) {
+    return «passwordHash,twoFactorSecret|this.users.findOne(id)»;
+  }
+  @UseInterceptors(ClassSerializerInterceptor)
+  @Get(':id/details')
+  details(@Param('id') id: string) {
+    return «twoFactorSecret|this.users.findOne(id)»;
+  }
+  @Get(':id/summary')
+  summary(@Param('id') id: string) {
+    return this.users.summary(id);
+  }
+}
+--- src/tickets/tickets.controller.ts
+import { Controller, Get } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Ticket } from './ticket.entity';
+@Controller('tickets')
+export class TicketsController {
+  constructor(@InjectRepository(Ticket) private readonly tickets: Repository<Ticket>) {}
+  @Get()
+  list() {
+    return this.tickets.find();
+  }
+  @Get('owned')
+  owned() {
+    return «passwordHash,twoFactorSecret|this.tickets.find({ relations: { owner: true } })»;
+  }
+}

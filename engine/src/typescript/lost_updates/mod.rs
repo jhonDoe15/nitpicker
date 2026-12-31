@@ -1,7 +1,6 @@
 //! `lost-update`: a stored number that is read, changed in the code and written back, so that one of two
 //! requests at the same moment loses its change.
 mod eval;
-mod ir;
 mod judge;
 mod libraries;
 mod names;
