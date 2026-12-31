@@ -40,6 +40,8 @@ the report files.
   It keeps its resolver between calls, and only its own cruise clears it. `freshResolving` clears it for each graph,
   because one host makes the graphs of several packages.
   A file it fails on is left out of the graph with a notice, as before.
+  Under `experimentalDecorators` or `emitDecoratorMetadata` a file with a decorator is one of them: the compiler can
+  keep a type import for the decorator's metadata. The other files of such a package are read by the engine.
 - **When dependency-cruiser makes the graph.** The engine answers `{"uncovered": "<reason>"}`, the reason goes to
   stderr, and the real tool runs in the same process:
   - an option of the project's own config that `config/options.rs` does not list as followed or without effect:
