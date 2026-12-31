@@ -1,8 +1,7 @@
 //! Sinks on the taint layer, and sinks that the parameters of their method reach: those wait for the whole run,
 //! since a call anywhere that hands such a parameter a tainted value raises the finding to priority 1.
-//! The sinks are those of FindSecBugs' path, SQL, command, LDAP, redirect, outgoing-request, XSS and response splitting
-//! patterns (`injection.rs`).
-use super::calls::{Key, constructor, declared, key};
+//! The sinks are those of `injection::PATTERNS`.
+use super::calls::{self, Key, constructor, declared, key};
 use super::derived::{Body, Derived, Waiting};
 use super::flow::{Flow, Mode, Shared};
 use super::injection::{self, Sink};
@@ -10,7 +9,8 @@ use super::lines;
 use super::servlet;
 use super::{Level, THIS, Value};
 use crate::engine::finding::Finding;
-use crate::engine::source::{children, named_children};
+use crate::engine::source::children;
+use crate::java::helpers::arguments;
 use crate::java::spotbugs::{Context, place};
 use crate::java::types::expr::Call;
 use std::collections::HashSet;
@@ -110,28 +110,13 @@ fn sinks<'a>(context: &Context<'a>, own: &str, body: Node<'a>) -> Vec<(Node<'a>,
     found
 }
 
-/// The arguments of a call, a variable number of trailing ones merged into the array they become.
+/// The values a sink call takes.
 fn handed(flow: &Flow, node: Node, call: Option<Call>) -> Vec<Value> {
-    let given: Vec<Node> = node
-        .child_by_field_name("arguments")
-        .map_or_default(named_children)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .collect();
-    let mut values: Vec<Value> = given.iter().map(|argument| flow.value(*argument)).collect();
-    let Some(call) = call else { return values };
-    let count = call.method.parameters.len();
-    let packed = call.method.varargs
-        && count > 0
-        && (values.len() != count || {
-            let last = given.last().and_then(|last| flow.context().resolver.type_of(*last));
-            !last.is_some_and(|kind| kind.fills_varargs())
-        });
-    if packed {
-        let rest = values.split_off((count - 1).min(values.len()));
-        values.push(rest.into_iter().fold(Value::SAFE, Value::merge));
+    let given = arguments(node);
+    match call {
+        Some(call) => calls::handed(flow, &call, &given, |argument| flow.value(argument)),
+        None => given.into_iter().map(|argument| flow.value(argument)).collect(),
     }
-    values
 }
 
 fn resolved(context: &Context, node: Node) -> Option<Call> {
@@ -151,6 +136,7 @@ fn receiver(flow: &Flow, node: Node) -> Value {
             level: Level::Unknown,
             params: THIS,
             tags: 0,
+            made: false,
         },
     }
 }
@@ -256,8 +242,7 @@ fn check<'a>(
             continue;
         }
         let values = handed(&flow, node, resolved(context, node));
-        let guard = injection::guard(sink.pattern);
-        let open = |value: &Value| *value != Value::SAFE && value.tags & guard == 0;
+        let open = |value: &Value| !value.plain() && !injection::cleaned(sink.pattern, value.tags);
         let mut deciding = sink
             .positions
             .iter()

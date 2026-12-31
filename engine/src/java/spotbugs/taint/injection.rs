@@ -1,5 +1,4 @@
-//! The injection sinks of FindSecBugs' path, SQL, command and LDAP patterns (Java and Scala), from `injection-sinks.tsv`, and the
-//! call each sink names in the compiled code, as SpotBugs prints it.
+//! The injection sinks of FindSecBugs' `PATTERNS` (Java and Scala), from `injection-sinks.tsv`, and the call each sink names in the compiled code, as SpotBugs prints it.
 //!
 //! What the experiments show:
 //! - A call is a sink when the class it names in the compiled code, or any superclass or interface of that class,
@@ -14,7 +13,7 @@
 //!   redirect only when its name is the constant `Location` in any case.
 //! - The XSS and response splitting sinks come from the taint configuration and follow the general rule (a subclass or
 //!   wrapper of the response is a sink too); javax only, as FindSecBugs 1.14.0 lists no jakarta rows for them. A value
-//!   an encoder tagged for the pattern (`guard`) is no finding, and the last position whose value is neither safe nor
+//!   an encoder tagged for the pattern (`cleaned`) is no finding, and the last position whose value is neither safe nor
 //!   tagged decides. Response splitting reports tainted values only, at priority 2.
 use crate::engine::source::children;
 use crate::java::spotbugs::Context;
@@ -46,11 +45,25 @@ pub const PATTERNS: &[&str] = &[
     "SQL_INJECTION_VERTX",
     "SCALA_SQL_INJECTION_SLICK",
     "SCALA_SQL_INJECTION_ANORM",
+    "CRLF_INJECTION_LOGS",
+    "XPATH_INJECTION",
+    "SPEL_INJECTION",
+    "EL_INJECTION",
+    "SCRIPT_ENGINE_INJECTION",
+    "EXTERNAL_CONFIG_CONTROL",
+    "SMTP_HEADER_INJECTION",
+    "HTTP_PARAMETER_POLLUTION",
+    "BEAN_PROPERTY_INJECTION",
+    "SPRING_FILE_DISCLOSURE",
+    "STRUTS_FILE_DISCLOSURE",
+    "FORMAT_STRING_MANIPULATION",
+    "TRUST_BOUNDARY_VIOLATION",
 ];
 
 /// One sink row: the pattern, the argument positions, whether the receiver (`this`) is a sink, the call is a
-/// header whose name must be `Location` (`header`), or only a call that names this very class counts (`exact`), and
-/// the erased return type the method must have, when the row names one.
+/// header whose name must be `Location` (`header`), only a call that names this very class counts (`exact`), or the
+/// class must be one SpotBugs can read (`seen`), and the erased return type the method must have, when the row names
+/// one.
 #[derive(Clone)]
 struct Row {
     pattern: &'static str,
@@ -58,6 +71,7 @@ struct Row {
     receiver: bool,
     header: bool,
     exact: bool,
+    seen: bool,
     returns: Option<String>,
 }
 
@@ -82,7 +96,7 @@ fn rows() -> &'static Rows {
             };
             let tokens: Vec<&str> = positions.split(',').collect();
             let flag = |name: &str| tokens.contains(&name);
-            let (receiver, header, exact) = (flag("this"), flag("header"), flag("exact"));
+            let (receiver, header, exact, seen) = (flag("this"), flag("header"), flag("exact"), flag("seen"));
             let positions: Vec<usize> = tokens.iter().filter_map(|position| position.parse().ok()).collect();
             let found = PATTERNS.iter().find(|known| **known == pattern).map(|pattern| Row {
                 pattern,
@@ -90,6 +104,7 @@ fn rows() -> &'static Rows {
                 receiver,
                 header,
                 exact,
+                seen,
                 returns,
             });
             rows.entry((owner.to_string(), name.to_string(), parameters.to_string()))
@@ -135,6 +150,7 @@ fn rows_of(context: &Context, start: &str, name: &str, parameters: &str, returns
             let listed: Vec<&Row> = listed
                 .iter()
                 .filter(|row| row.returns.as_deref().is_none_or(|kind| kind == returns))
+                .filter(|row| !row.seen || context.resolver.index.get_seen(&class).is_some())
                 .collect();
             for row in listed.into_iter().filter(|row| !row.exact || class == start) {
                 if found.iter().all(|known| known.pattern != row.pattern) {
@@ -148,6 +164,17 @@ fn rows_of(context: &Context, start: &str, name: &str, parameters: &str, returns
         }
     }
     found
+}
+
+/// Whether a call writes a log message with the objects it takes, which leaves them as they were. Any other call without
+/// a table row makes its mutable arguments unknown, a log call that takes no object (a throwable, a marker) too.
+pub fn only_logs(context: &Context, start: &str, name: &str, parameters: &str, returns: &str) -> bool {
+    parameters
+        .split(',')
+        .any(|kind| matches!(kind, "java.lang.Object" | "java.lang.Object[]"))
+        && rows_of(context, start, name, parameters, returns)
+            .iter()
+            .any(|row| row.pattern == "CRLF_INJECTION_LOGS")
 }
 
 /// The class a call names in the compiled code.
@@ -277,12 +304,25 @@ pub fn answering(pattern: &str) -> bool {
     pattern == "XSS_SERVLET"
 }
 
-/// The tags of values a pattern's sinks take as safe.
-pub fn guard(pattern: &str) -> u8 {
+/// Whether a pattern's sinks take a value with these tags as safe. Response splitting takes out either line break, a
+/// log line and a mail header need both taken out.
+pub fn cleaned(pattern: &str, tags: u8) -> bool {
     match pattern {
-        "XSS_SERVLET" => super::XSS,
-        "HTTP_RESPONSE_SPLITTING" => super::CRLF,
-        _ => 0,
+        "XSS_SERVLET" => tags & super::XSS != 0,
+        "HTTP_RESPONSE_SPLITTING" => tags & super::CRLF != 0,
+        "CRLF_INJECTION_LOGS" | "SMTP_HEADER_INJECTION" => tags & super::CRLF == super::CRLF,
+        "HTTP_PARAMETER_POLLUTION" => tags & super::URL != 0,
+        _ => false,
+    }
+}
+
+/// The patterns that take the same values as cleaned and count the calls of the same classes share what the calls of
+/// the run hand each parameter: the name of the pattern for one with rules of its own, an empty name for the rest.
+pub fn group(pattern: &'static str) -> &'static str {
+    if answering(pattern) || cleaned(pattern, u8::MAX) {
+        pattern
+    } else {
+        ""
     }
 }
 
@@ -293,16 +333,25 @@ pub fn guard(pattern: &str) -> u8 {
 const INPUT_ONLY: &[&str] = &["PATH_TRAVERSAL_IN", "URLCONNECTION_SSRF_FD"];
 
 /// The priority FindSecBugs gives a pattern's finding for a value of a level; `None` for one it reports below the
-/// medium threshold nitpicker runs at. Response splitting reports a tainted value at 2 and an unknown one at 3.
+/// medium threshold nitpicker runs at. Response splitting, format strings and session attribute names report a tainted
+/// value at 2 and an unknown one at 3. So does log forging, whose low priority findings nitpicker keeps: the preset
+/// drops those whose source shows no request input. A logged parameter that the calls of the run hand only safe values
+/// is still a low priority finding.
 pub fn priority(pattern: &str, level: super::Level) -> Option<u8> {
-    let shift = u8::from(pattern == "HTTP_RESPONSE_SPLITTING");
+    let logs = pattern == "CRLF_INJECTION_LOGS";
+    let lower = matches!(
+        pattern,
+        "HTTP_RESPONSE_SPLITTING" | "FORMAT_STRING_MANIPULATION" | "TRUST_BOUNDARY_VIOLATION"
+    );
     let base = match level {
         super::Level::Tainted => 1,
+        super::Level::Input if logs => 1,
         super::Level::Unknown if INPUT_ONLY.contains(&pattern) && crate::java::spotbugs::hardened() => return None,
         super::Level::Unknown | super::Level::Input => 2,
+        super::Level::Safe if logs => return Some(3),
         super::Level::Safe => return None,
     };
-    Some(base + shift).filter(|priority| *priority <= 2)
+    Some(base + u8::from(logs || lower)).filter(|priority| *priority <= if logs { 3 } else { 2 })
 }
 
 /// Whether the header a call sets is a redirect: its name is the constant `Location`, in any case. A name that is
@@ -361,6 +410,29 @@ pub fn message(pattern: &str, named: &str) -> String {
         "XSS_SERVLET" => format!("This use of {named} could be vulnerable to XSS in the Servlet"),
         "HTTP_RESPONSE_SPLITTING" => {
             format!("This use of {named} might be used to include CRLF characters into HTTP headers")
+        }
+        "CRLF_INJECTION_LOGS" => {
+            format!("This use of {named} might be used to include CRLF characters into log messages")
+        }
+        "XPATH_INJECTION" => format!("This use of {named} can be vulnerable to XPath Injection"),
+        "SPEL_INJECTION" => {
+            format!("This use of {named} could be vulnerable to code injection (Spring Expression)")
+        }
+        "EL_INJECTION" => {
+            format!("This use of {named} could be vulnerable to code injection (Expression Language)")
+        }
+        "SCRIPT_ENGINE_INJECTION" => format!("This use of {named} can be vulnerable to code injection"),
+        "EXTERNAL_CONFIG_CONTROL" => format!("This use of {named} might be used to control configuration externally"),
+        "SMTP_HEADER_INJECTION" => {
+            "Possible injection that can lead to Source spoofing, header override and email body injection.".to_string()
+        }
+        "HTTP_PARAMETER_POLLUTION" => "Concatenating user-controlled input into a URL".to_string(),
+        "BEAN_PROPERTY_INJECTION" => "JavaBeans property name populated with user controlled parameters".to_string(),
+        "SPRING_FILE_DISCLOSURE" => "ModelAndView populated with user controlled parameters".to_string(),
+        "STRUTS_FILE_DISCLOSURE" => "ActionForward populated with user controlled parameters".to_string(),
+        "FORMAT_STRING_MANIPULATION" => "Format string argument allowing user controlled parameters".to_string(),
+        "TRUST_BOUNDARY_VIOLATION" => {
+            "The application mixes trusted and untrusted data in session attributes.".to_string()
         }
         _ => format!("This use of {named} can be vulnerable to LDAP injection"),
     }

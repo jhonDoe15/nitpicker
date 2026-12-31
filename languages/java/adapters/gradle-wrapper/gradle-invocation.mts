@@ -1,25 +1,23 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { javaStyleProperties } from '../style/java-style.mts';
-import { toolConfigChoices, toolConfigProperties } from '../tool-config/tool-config-choices.mts';
+import { toolConfigProperties } from '../tool-config/tool-config-choices.mts';
 import { writeSpringRoles } from '../../catalog/settings/spring-roles.mts';
 import { writeSpringRuleset } from '../spring/proxies/proxy-ruleset.mts';
 import { effectsProperties } from '../effects/effects-options.mts';
 import { pitHistoryProperties } from '../../builds/pit-history/pit-history.mts';
 import { gradlePitDeadlineMs } from '../../builds/pit-failure/pit-failure.mts';
 import { REPORT_OVERHEAD_MS } from './gradle-budget.mts';
-import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { type JavaPolicy } from '../typed/java-values.mts';
 import type { JavaBudget } from '../typed/java-run-options.mts';
 import type { GradleOptions } from './gradle-process.mts';
 import { gradleToolEnvironment } from './memory/gradle-memory.mts';
 
-type ExportRequest = {
+type RunRequest = {
   readonly initScript: string;
   readonly directory: string;
   readonly policy: JavaPolicy;
-};
-type StageRequest = ExportRequest & {
   readonly projectRoot: string;
   readonly testsFailedModules?: readonly string[];
   readonly testsSkipped: boolean;
@@ -34,24 +32,8 @@ type OptionsRequest = {
 };
 
 const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
-const CHECKSTYLE_EXPORT = 'checkstyle-nitpicker.xml';
 const MUTATION_SCOPE_FILE = 'mutation-scope.json';
 const CHANGED_FILES_FILE = 'changed-files.json';
-
-function exportArguments(
-  common: readonly string[],
-  { initScript, directory, policy }: ExportRequest,
-): string[] {
-  mkdirSync(directory, { recursive: true });
-  return [
-    ...common,
-    ...javaStyleProperties(policy),
-    `-Pnitpicker.checkstyle.exportConfig=${path.join(directory, CHECKSTYLE_EXPORT)}`,
-    '-I',
-    initScript,
-    'nitpickerCheckstyleConfig',
-  ];
-}
 
 export function gradleOptions(
   shell: unknown,
@@ -98,7 +80,7 @@ function pitDeadlineProperties(budget: JavaBudget | undefined): string[] {
   return Number.isFinite(deadline) ? [`-Pnitpicker.pit.deadline=${String(deadline)}`] : [];
 }
 
-export function gradleStages(
+export function gradleArguments(
   baseArguments: readonly string[],
   {
     projectRoot,
@@ -108,8 +90,8 @@ export function gradleStages(
     testsFailedModules = [],
     testsSkipped,
     budget,
-  }: StageRequest,
-): (() => string[])[] {
+  }: RunRequest,
+): string[] {
   const common = [
     ...baseArguments,
     ...(policy.quick === true ? ['-Pnitpicker.quick=true'] : []),
@@ -117,32 +99,26 @@ export function gradleStages(
     ...(policy.analyzeGeneratedSources === true ? ['-Pnitpicker.analyzeGenerated=true'] : []),
     '--build-cache',
   ];
-  const checkstyleBase = path.join(directory, CHECKSTYLE_EXPORT);
-  const choices = toolConfigChoices(projectRoot, policy);
-  const layersCheckstyle = fieldOf(fieldOf(choices, 'checkstyle'), 'project') !== undefined;
   return [
-    ...(layersCheckstyle ? [() => exportArguments(common, { initScript, directory, policy })] : []),
-    () => [
-      ...common,
-      ...(testsFailedModules.length > 0
-        ? [`-Pnitpicker.testsFailed=${testsFailedModules.join(',')}`]
-        : []),
-      ...(testsSkipped ? ['-Pnitpicker.testsSkipped=true'] : []),
-      ...toolConfigProperties(projectRoot, policy, { directory, checkstyleBase }),
-      ...headFactProperties(projectRoot, policy, directory),
-      ...jsonFileProperty(policy['mutationScope'], {
-        target: path.join(directory, MUTATION_SCOPE_FILE),
-        property: 'mutationScope',
-      }),
-      ...jsonFileProperty(policy['changedFiles'], {
-        target: path.join(directory, CHANGED_FILES_FILE),
-        property: 'changedFiles',
-      }),
-      ...textsOf(pitHistoryProperties(policy, projectRoot)),
-      ...pitDeadlineProperties(budget),
-      '-I',
-      initScript,
-      'nitpickerJava',
-    ],
+    ...common,
+    ...(testsFailedModules.length > 0
+      ? [`-Pnitpicker.testsFailed=${testsFailedModules.join(',')}`]
+      : []),
+    ...(testsSkipped ? ['-Pnitpicker.testsSkipped=true'] : []),
+    ...toolConfigProperties(projectRoot, policy, { directory }),
+    ...headFactProperties(projectRoot, policy, directory),
+    ...jsonFileProperty(policy['mutationScope'], {
+      target: path.join(directory, MUTATION_SCOPE_FILE),
+      property: 'mutationScope',
+    }),
+    ...jsonFileProperty(policy['changedFiles'], {
+      target: path.join(directory, CHANGED_FILES_FILE),
+      property: 'changedFiles',
+    }),
+    ...textsOf(pitHistoryProperties(policy, projectRoot)),
+    ...pitDeadlineProperties(budget),
+    '-I',
+    initScript,
+    'nitpickerJava',
   ];
 }

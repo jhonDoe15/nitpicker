@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
-import { gradleStages } from './gradle-stages.mts';
+import { gradleArguments } from './gradle-invocation.mts';
 import { BUILD_TIMEOUT_SCALE, gradleBudget, mavenBudget } from './gradle-budget.mts';
 import { createJavaAnalyzer } from '../java-analyzer.mts';
 import { parseJavaRunnerArguments } from '../java-policy.mts';
@@ -14,9 +14,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function stageArguments(policy: JavaPolicy, prefix: string, budget?: JavaBudget): string[] {
-  const root = temporaryRoot('nitpicker-gradle-stages-');
-  const [stage] = gradleStages([], {
+function argumentsOf(policy: JavaPolicy, prefix: string, budget?: JavaBudget): string[] {
+  const root = temporaryRoot('nitpicker-gradle-invocation-');
+  const args = gradleArguments([], {
     projectRoot: root,
     initScript: 'init.gradle',
     policy,
@@ -24,11 +24,11 @@ function stageArguments(policy: JavaPolicy, prefix: string, budget?: JavaBudget)
     testsSkipped: false,
     budget,
   });
-  return (stage?.() ?? []).filter((argument) => argument.startsWith(prefix));
+  return args.filter((argument) => argument.startsWith(prefix));
 }
 
 function scopeProperties(policy: JavaPolicy): string[] {
-  return stageArguments(policy, '-Pnitpicker.mutationScope=');
+  return argumentsOf(policy, '-Pnitpicker.mutationScope=');
 }
 
 describe('the mutation scope of a Gradle run', () => {
@@ -57,7 +57,7 @@ describe('the mutation scope of a Gradle run', () => {
 
 describe('the changed files of a Gradle run', () => {
   function changedFilesProperty(policy: JavaPolicy): string[] {
-    return stageArguments(policy, '-Pnitpicker.changedFiles=');
+    return argumentsOf(policy, '-Pnitpicker.changedFiles=');
   }
 
   it('reach Gradle as a file of paths, so the init script can skip unaffected projects', () => {
@@ -75,7 +75,7 @@ describe('the changed files of a Gradle run', () => {
 
 describe('the PIT deadline of a Gradle run', () => {
   function deadlineProperties(budget: JavaBudget | undefined): string[] {
-    return stageArguments({}, '-Pnitpicker.pit.deadline=', budget);
+    return argumentsOf({}, '-Pnitpicker.pit.deadline=', budget);
   }
 
   it('is passed as an epoch time one report overhead before the command limit', () => {
@@ -128,7 +128,7 @@ describe('the deadline of a build command', () => {
     expect(gradleBudget(environment).commandTimeoutMs).toBe(5 * MINUTE_MS);
   });
 
-  it('scales the analyzer by source files and build files, for both stages of a run', () => {
+  it('scales the analyzer by source files and build files, for a whole run', () => {
     expect(createJavaAnalyzer().timeoutScale).toEqual(BUILD_TIMEOUT_SCALE);
     expect(BUILD_TIMEOUT_SCALE).toEqual({
       perThousandFilesMs: 4 * MINUTE_MS,
@@ -141,9 +141,9 @@ describe('the deadline of a build command', () => {
 
 describe('the facts of the project a Gradle run is told', () => {
   it('says to analyze generated sources', () => {
-    expect(
-      stageArguments({ analyzeGeneratedSources: true }, '-Pnitpicker.analyzeGenerated='),
-    ).toEqual(['-Pnitpicker.analyzeGenerated=true']);
+    expect(argumentsOf({ analyzeGeneratedSources: true }, '-Pnitpicker.analyzeGenerated=')).toEqual(
+      ['-Pnitpicker.analyzeGenerated=true'],
+    );
   });
 
   it('passes the PMD ruleset written for a project that schedules concurrently', () => {
@@ -153,7 +153,7 @@ describe('the facts of the project a Gradle run is told', () => {
       `${root}/src/main/resources/application.properties`,
       'spring.threads.virtual.enabled=true\n',
     );
-    const [stage] = gradleStages([], {
+    const args = gradleArguments([], {
       projectRoot: root,
       initScript: 'init.gradle',
       policy: {},
@@ -162,8 +162,8 @@ describe('the facts of the project a Gradle run is told', () => {
       budget: undefined,
     });
 
-    expect(
-      stage?.().filter((argument) => argument.startsWith('-Pnitpicker.pmd.springRules=')),
-    ).toEqual([`-Pnitpicker.pmd.springRules=${root}/tool-config/spring-ruleset-project.xml`]);
+    expect(args.filter((argument) => argument.startsWith('-Pnitpicker.pmd.springRules='))).toEqual([
+      `-Pnitpicker.pmd.springRules=${root}/tool-config/spring-ruleset-project.xml`,
+    ]);
   });
 });
