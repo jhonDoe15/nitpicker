@@ -4,9 +4,24 @@ const NO_NOTES: RunNotes = 'none';
 const ENGINE_OFF = 'the engine is off (NITPICKER_ENGINE=off)';
 const STRUCTURE = 'structure';
 const NEEDS_BASE = 'repository-hygiene';
-const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label?: string])[] = [
+const ENGINE_STEPS: readonly (readonly [
+  tool: string,
+  unchecked: string,
+  label?: string | undefined,
+  advice?: string,
+])[] = [
   ['checkstyle', "nitpicker's Checkstyle checks that run on the engine", 'Checkstyle'],
   ['cpd', 'The copy-paste search', 'PMD CPD'],
+  [
+    'pmd',
+    'The Java rules that only the engine has (ReflectionOnPrivateMemberInTest, UnawaitedAsyncVerificationInTest, ' +
+      'GitWithInheritedEnvironmentInTest, LiveScheduledJobInTest, ThreadLocalNeverRemoved, BypassedCollaborator, ' +
+      'HttpClientWithoutBootBuilder, SelfBuiltClient, HandBuiltBean, SpringSecurityShadowedMatcher, ' +
+      'ConfigurationPropertiesNotValidated, NestedConstraintsNotCascaded, ValidationProviderMissing, ' +
+      'ServiceConstraintsNotValidated)',
+    undefined,
+    'PMD has no such rules; install or fix the engine to check them.',
+  ],
   [NEEDS_BASE, 'The search for new members that fall into a silent default', 'another tool'],
   [
     STRUCTURE,
@@ -18,6 +33,12 @@ const ENGINE_STEPS: readonly (readonly [tool: string, unchecked: string, label?:
     STRUCTURE,
     'One condition on a Java type, or one conversion between two types, written again',
     'the check for conditions and conversions written again',
+  ],
+  [
+    STRUCTURE,
+    'The rules about reuse in Java and Kotlin (duplicate-definition, exported-name-collision, sibling-copy-edit, ' +
+      'near-duplicate, decided-condition, duplicate-branch, integer-slip, result-slip, shorter-condition, ' +
+      'shared-used-by-one-feature, public-alternative-bypass)',
   ],
   ['pmd', "nitpicker's Java and Kotlin source rules that run on the engine"],
   ['pmd', "nitpicker's check for annotations that silence PMD, SpotBugs or Error Prone"],
@@ -39,11 +60,13 @@ function errorProneRunNote(files: number): string {
   return `Error Prone compiled all ${String(files)} files of main of the project: no engine.`;
 }
 
-function engineOffNote(unchecked: string, label: string | undefined): string {
-  const advice =
-    label === undefined
-      ? 'Install or fix the engine to check them.'
-      : `nitpicker does not start ${label} in their place; install or fix the engine to check them.`;
+function adviceFor(label: string | undefined): string {
+  return label === undefined
+    ? 'Install or fix the engine to check them.'
+    : `nitpicker does not start ${label} in their place; install or fix the engine to check them.`;
+}
+
+function engineOffNote(unchecked: string, advice: string): string {
   return `${unchecked} did not run: ${ENGINE_OFF}. ${advice}`;
 }
 
@@ -51,9 +74,9 @@ function headNotes(notes: RunNotes, files: number): Note[] {
   return notes === NO_NOTES
     ? []
     : [
-        ...ENGINE_STEPS.map(([tool, unchecked, label]) => ({
+        ...ENGINE_STEPS.map(([tool, unchecked, label, advice = adviceFor(label)]) => ({
           tool,
-          message: engineOffNote(unchecked, label),
+          message: engineOffNote(unchecked, advice),
         })),
         { tool: 'errorprone', message: errorProneRunNote(files) },
       ].toSorted((left, right) => left.tool.localeCompare(right.tool));

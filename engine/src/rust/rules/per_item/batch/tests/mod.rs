@@ -48,3 +48,22 @@ impl Names for Lite { async fn label(&self, id: i64) -> Result<String> { Ok(Stri
     assert_eq!(found("trait-only", ""), 1);
     assert_eq!(found("trait-lite", lite), 0);
 }
+
+#[test]
+fn thousands_of_queries_in_one_function_are_read_in_proportion_to_their_number() {
+    let pass = "for id in ids { sqlx::query(\"DELETE FROM orders WHERE id = $1\").bind(id).execute(pool).await?; }\n";
+    let library = |end: &str| {
+        format!(
+            "pub async fn f(pool: &PgPool, ids: &[i64]) -> Result<()> {{\n{}{end}Ok(())\n}}\n",
+            pass.repeat(1_500)
+        )
+    };
+    let started = std::time::Instant::now();
+
+    let found =
+        [("long-alone", ""), ("long-beside", "notify().await;\n")].map(|(name, end)| io(name, &library(end)).len());
+
+    assert_eq!(found, [1_500, 1_500]);
+    let taken = started.elapsed();
+    assert!(taken < std::time::Duration::from_secs(20), "took {taken:?}");
+}
