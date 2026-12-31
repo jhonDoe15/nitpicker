@@ -5,6 +5,7 @@ pub mod bytecode;
 pub mod calls;
 pub mod checkstyle;
 pub mod class_graph;
+pub mod class_usage;
 pub mod context;
 pub mod cpd;
 pub mod design_facts;

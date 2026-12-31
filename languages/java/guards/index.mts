@@ -1,5 +1,6 @@
 import { readCpdFindings } from './cpd-duplicates.mts';
 import { readDependencyFindings } from './dependencies.mts';
+import type { DependencyUsage } from '../builds/classes/usage/engine-usage.mts';
 import { readForbiddenApiFindings } from './forbidden-apis.mts';
 import { readLintFindings } from './javac-lint.mts';
 import { inModule, liesInProject, type GuardModule } from '../builds/paths/module-path.mts';
@@ -16,6 +17,7 @@ type GuardReports = {
   readonly manifest: JavaManifest;
   readonly module?: GuardModule | undefined;
   readonly locate: Parameters<typeof readForbiddenApiFindings>[1]['locate'];
+  readonly dependencyUsage?: DependencyUsage | undefined;
 };
 
 export function readGuardFindings({
@@ -25,6 +27,7 @@ export function readGuardFindings({
   manifest,
   module,
   locate,
+  dependencyUsage,
 }: GuardReports): JavaFinding[] {
   const sourceRoots = textsOf(manifest.sourceRoots);
   const isGenerated = memoized((file: string) =>
@@ -45,7 +48,7 @@ export function readGuardFindings({
       module,
       isGenerated,
     }),
-    ...readDependencyFindings(reportRoot),
+    ...readDependencyFindings(reportRoot, dependencyUsage),
   ];
   const inProject = memoized((file: string) => liesInProject(file, module));
   return findings.filter((finding) => inProject(finding.path));

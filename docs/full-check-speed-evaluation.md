@@ -219,8 +219,8 @@ give that much.
 
 - A missing engine is an error with exit code 2. There is no silent fallback to a JavaScript original.
 - Checks move into the engine one runner at a time, and the TypeScript is deleted in the same change.
-- After structure and lint, the Rust program becomes the entry point for checks, and the rule that orchestration stays
-  in TypeScript changes with it.
+- All coordination moves into the Rust engine, for every language, in steps with the same findings after each one. The
+  main command moves last, and Node stays only for tools that can't run without it (#7423).
 - One process loads the TypeScript project once, and CI uses an optimized
   engine when one exists for exactly that source.
 - Windows on arm64 gets an engine. BSD and 32-bit arm stop with a clear message.

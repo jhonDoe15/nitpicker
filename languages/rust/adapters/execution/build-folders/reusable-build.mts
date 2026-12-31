@@ -2,7 +2,12 @@ import path from 'node:path';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { execute } from '../cargo-process.mts';
-import type { RustContext } from '../../rust-types.mts';
+import { readWorkspace } from '../cargo-metadata.mts';
+import { inWorkspaceBuild } from '../target-directory.mts';
+import { sharedCommand } from '../../lint/shared/run-cache.mts';
+import { sharesSetup } from '../../lint/shared/shared-run.mts';
+import { runProjectsOf } from '../../../../../shared/processes/run-projects/run-projects.mts';
+import type { ProcessResult, RustContext } from '../../rust-types.mts';
 
 const RESOLVED_PACKAGES = ['cargo', 'metadata', '--format-version', '1'];
 
@@ -11,6 +16,21 @@ function onlyMembersHavePaths(metadata: unknown): boolean {
   return listOf(fieldOf(metadata, 'packages')).every(
     (entry) => typeof fieldOf(entry, 'source') === 'string' || members.has(fieldOf(entry, 'id')),
   );
+}
+
+function onceForTheRun(context: RustContext): ProcessResult | undefined {
+  const run = runProjectsOf(context.environment);
+  if (run === undefined) {
+    return undefined;
+  }
+  const workspace = readWorkspace(context);
+  const { workspaceRoot: cwd } = workspace;
+  return sharesSetup(context.projectRoot, cwd)
+    ? sharedCommand(inWorkspaceBuild(context, workspace, 'checks'), RESOLVED_PACKAGES, {
+        runId: run.id,
+        cwd,
+      })
+    : undefined;
 }
 
 /**
@@ -23,7 +43,9 @@ export function canReuseBuild(context: RustContext): boolean {
   if (path.relative(context.liveRoot, context.projectRoot) === '') {
     return true;
   }
-  const { status, stdout } = execute(context, RESOLVED_PACKAGES);
-  const read = attempt(() => onlyMembersHavePaths(parseJson(stdout)));
-  return status === 0 && read.ok && read.value;
+  const read = attempt(() => {
+    const { status, stdout } = onceForTheRun(context) ?? execute(context, RESOLVED_PACKAGES);
+    return status === 0 && onlyMembersHavePaths(parseJson(stdout));
+  });
+  return read.ok && read.value;
 }
