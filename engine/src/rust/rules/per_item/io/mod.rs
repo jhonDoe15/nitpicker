@@ -108,6 +108,8 @@ struct Found {
 struct Names {
     holders: Holders,
     memo: Memo,
+    /// The functions whose tables are known, or that take locks: their other calls add nothing.
+    settled: HashSet<u32>,
 }
 
 #[derive(Default)]
@@ -140,8 +142,13 @@ fn named_helper(view: &View, call: u32, library: Library, names: &mut Names) -> 
 }
 
 fn only_queries(view: &View, call: u32, names: &mut Names) -> Option<(String, Tables)> {
-    let function = outer_function(view, call)?;
-    if takes_locks(view, function) || !other_work(view, function, call).is_empty() {
+    let function = outer_function(view, call).filter(|function| !names.settled.contains(function))?;
+    let locks = takes_locks(view, function);
+    if !locks && !other_work(view, function, call).is_empty() {
+        return None;
+    }
+    names.settled.insert(function);
+    if locks {
         return None;
     }
     let (writes, reads) = (written_tables(view, function), read_tables(view, function));

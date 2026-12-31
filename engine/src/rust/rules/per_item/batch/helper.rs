@@ -6,7 +6,7 @@ use crate::rust::rules::per_item::batch::{Statement, depends_on_item, statement,
 use crate::rust::rules::per_item::graph::Site;
 use crate::rust::rules::per_item::queries::{Library, library};
 use crate::rust::rules::per_item::shape::within;
-use crate::rust::rules::support::{View, arguments, bound, calls, outer_function};
+use crate::rust::rules::support::{View, arguments, bound, outer_function};
 
 #[derive(Clone)]
 pub struct Helper {
@@ -38,12 +38,15 @@ pub fn reads_parameter(view: &View, call: u32, library: Library, parameter: u32)
 
 pub fn helper(view: &View, call: u32, library: Library) -> Option<Helper> {
     let function = outer_function(view, call)?;
-    let queries = calls(view, function)
-        .into_iter()
-        .filter(|inner| self::library(view, *inner).is_some())
+    let queries = view
+        .below(function)
+        .filter(|inner| view.kind(*inner) == "call_expression" && self::library(view, *inner).is_some())
         .take(2)
         .count();
-    let alone = queries == 1 && other_work(view, function, call).is_empty();
+    if queries != 1 {
+        return None;
+    }
+    let alone = other_work(view, function, call).is_empty();
     let statement = statement(view, call, library)?;
     let kept = statement == Statement::Lookup || passed_on(view, call) || returned(view, function, call);
     let elsewhere = statement == Statement::Lookup && asks_elsewhere(view, function, call);

@@ -2,6 +2,8 @@ use crate::rust::bindings::{Binding, Bindings, Hint, Typer, head};
 use crate::rust::rules::crates::resolved;
 use crate::rust::rules::support::{View, arguments, bound, callee, declaration, holder_value, receiver};
 use crate::rust::rules::tokio::in_tokio;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 
 const STD_TYPES: &[&str] = &["std::fs::File", "fs_err::File", "tempfile::NamedTempFile"];
 const PASSES: &[&str] = &[
@@ -65,6 +67,10 @@ pub struct Context<'v, 'f> {
     pub view: &'v View<'f>,
     pub bindings: std::rc::Rc<Bindings>,
     typer: Typer<'v, 'f>,
+    /// The constants whose value names a folder of the system.
+    devices: HashSet<&'f str>,
+    /// Whether a field is ever given a file of the system, for each field asked about.
+    device_fields: RefCell<HashMap<String, bool>>,
 }
 
 pub fn bare(view: &View, node: u32) -> u32 {
@@ -135,26 +141,6 @@ fn hands_on(view: &View, matched: u32) -> bool {
         })
 }
 
-pub fn made(view: &View, value: u32) -> Option<Kind> {
-    let mut at = value;
-    loop {
-        at = match view.kind(at) {
-            "try_expression" | "await_expression" | "parenthesized_expression" => *view.children(at).first()?,
-            "reference_expression" => view.field(at, "value")?,
-            "block" | "else_clause" => tail(view, at)?,
-            "if_expression" => {
-                let other = made(view, view.field(at, "alternative")?);
-                return made(view, view.field(at, "consequence")?).filter(|kind| other == Some(*kind));
-            }
-            "match_expression" if hands_on(view, at) => view.field(at, "value")?,
-            "call_expression" if callee(view, at).is_some_and(|name| PASSES.contains(&name)) => receiver(view, at)?,
-            "call_expression" => break,
-            _ => return None,
-        };
-    }
-    creates(view, at).filter(|_| !of_the_system(view, at))
-}
-
 fn assigned_to(view: &View, field: &str) -> Vec<u32> {
     let value_of = |node: u32| match view.kind(node) {
         "field_initializer" => {
@@ -174,23 +160,17 @@ fn assigned_to(view: &View, field: &str) -> Vec<u32> {
     view.all().filter_map(value_of).collect()
 }
 
-fn of_the_system(view: &View, opened: u32) -> bool {
-    let says = |node: u32| SYSTEM.iter().any(|folder| view.text(node).contains(folder));
-    let named = |name: &str| {
-        view.all().any(|node| {
-            matches!(view.kind(node), "const_item" | "static_item")
-                && view.field(node, "name").is_some_and(|other| view.text(other) == name)
-                && says(node)
-        })
-    };
-    let earlier = |node: u32| {
-        let held = declaration(view, node, view.text(node)).and_then(|held| view.field(held, "value"));
-        held.is_some_and(says)
-    };
-    says(opened)
-        || view
-            .below(opened)
-            .any(|node| view.kind(node) == "identifier" && (named(view.text(node)) || earlier(node)))
+fn names_the_system(view: &View, node: u32) -> bool {
+    SYSTEM.iter().any(|folder| view.text(node).contains(folder))
+}
+
+fn device_names<'f>(view: &View<'f>) -> HashSet<&'f str> {
+    view.all()
+        .filter(|node| matches!(view.kind(*node), "const_item" | "static_item"))
+        .filter(|node| names_the_system(view, *node))
+        .filter_map(|node| view.field(node, "name"))
+        .map(|name| view.text(name))
+        .collect()
 }
 
 impl<'v, 'f> Context<'v, 'f> {
@@ -199,7 +179,55 @@ impl<'v, 'f> Context<'v, 'f> {
             view,
             bindings: view.bindings(),
             typer: Typer::new(view),
+            devices: device_names(view),
+            device_fields: RefCell::default(),
         }
+    }
+
+    fn made(&self, value: u32) -> Option<Kind> {
+        let view = self.view;
+        let mut at = value;
+        loop {
+            at = match view.kind(at) {
+                "try_expression" | "await_expression" | "parenthesized_expression" => *view.children(at).first()?,
+                "reference_expression" => view.field(at, "value")?,
+                "block" | "else_clause" => tail(view, at)?,
+                "if_expression" => {
+                    let other = self.made(view.field(at, "alternative")?);
+                    return self
+                        .made(view.field(at, "consequence")?)
+                        .filter(|kind| other == Some(*kind));
+                }
+                "match_expression" if hands_on(view, at) => view.field(at, "value")?,
+                "call_expression" if callee(view, at).is_some_and(|name| PASSES.contains(&name)) => receiver(view, at)?,
+                "call_expression" => break,
+                _ => return None,
+            };
+        }
+        creates(view, at).filter(|_| !self.of_the_system(at))
+    }
+
+    fn of_the_system(&self, opened: u32) -> bool {
+        let view = self.view;
+        let earlier = |node: u32| {
+            let held = declaration(view, node, view.text(node)).and_then(|held| view.field(held, "value"));
+            held.is_some_and(|value| names_the_system(view, value))
+        };
+        names_the_system(view, opened)
+            || view.below(opened).any(|node| {
+                view.kind(node) == "identifier" && (self.devices.contains(view.text(node)) || earlier(node))
+            })
+    }
+
+    fn is_device(&self, field: &str) -> bool {
+        if let Some(known) = self.device_fields.borrow().get(field) {
+            return *known;
+        }
+        let device = assigned_to(self.view, field)
+            .into_iter()
+            .any(|value| self.of_the_system(bare(self.view, value)));
+        self.device_fields.borrow_mut().insert(field.to_string(), device);
+        device
     }
 
     pub fn subject(&self, expression: u32) -> Option<Subject> {
@@ -247,13 +275,13 @@ impl<'v, 'f> Context<'v, 'f> {
                 if view.kind(renamed) == "identifier" {
                     return self.bound_to(self.bindings.resolve(renamed)?);
                 }
-                made(view, value)
+                self.made(value)
             }
-            "let_condition" | "match_arm" if found() => made(view, holder_value(view, holder)?),
+            "let_condition" | "match_arm" if found() => self.made(holder_value(view, holder)?),
             "closure_parameters" => {
                 let list = view.parent(view.parent(holder)?)?;
                 let unpacks = callee(view, view.parent(list)?).is_some_and(|name| UNPACKS.contains(&name));
-                made(view, holder_value(view, holder).filter(|_| unpacks)?)
+                self.made(holder_value(view, holder).filter(|_| unpacks)?)
             }
             _ => None,
         }
@@ -285,17 +313,14 @@ impl<'v, 'f> Context<'v, 'f> {
             };
             let kind = of_type(&written)?;
             let subject = self.subject(at)?;
-            let name = subject.name.clone().unwrap_or_default();
-            let device = assigned_to(view, &name)
-                .into_iter()
-                .any(|value| of_the_system(view, bare(view, value)));
+            let device = self.is_device(subject.name.as_deref().unwrap_or_default());
             return (!device).then_some(File {
                 subject,
                 kind,
                 borrowed: false,
             });
         }
-        let kind = made(view, expression)?;
+        let kind = self.made(expression)?;
         let subject = Subject {
             key: Key::Made(at),
             born: Some(at),
