@@ -5,7 +5,11 @@ import type { JavaEnvironment } from '../../adapters/typed/java-values.mts';
 import type { AnalyzedModule } from '../typed/maven-build-types.mts';
 import type { MavenModule, ResolvedClasspaths } from '../typed/maven-values.mts';
 
-type Answered = { readonly projectRoot: string; readonly modules: readonly AnsweredModule[] };
+type Answered = {
+  readonly projectRoot: string;
+  readonly modules: readonly AnsweredModule[];
+  readonly quick?: boolean;
+};
 type Sets = { readonly main: GradleSet; readonly tests: readonly GradleSet[] };
 
 const NO_TESTS = 'no-test-classes';
@@ -22,7 +26,14 @@ function unique(lists: readonly (readonly string[])[]): string[] {
   return [...new Set(lists.flat())];
 }
 
-function describeModule(answer: AnsweredModule): MavenModule {
+function reportFolders({ tests }: AnsweredModule): [string, string][] {
+  return [
+    ...(tests?.tasks ?? []).map(({ name, results }): [string, string] => [name, results]),
+    ...(tests?.archunit ?? []).map((folder): [string, string] => ['archunit', folder]),
+  ].toSorted((left, right) => left[1].localeCompare(right[1]));
+}
+
+function describeModule(answer: AnsweredModule, quick: boolean): MavenModule {
   const { directory, buildDirectory } = answer;
   const { main, tests } = setsOf(answer);
   const test = tests.find((set) => set.name === 'test') ?? tests[0];
@@ -40,10 +51,11 @@ function describeModule(answer: AnsweredModule): MavenModule {
     testSourceRoots: unique(tests.map((set) => set.sourceRoots)),
     resourceRoots: [...main.resourceRoots],
     outsideSourceRoots: unique(answer.sets.map((set) => set.outsideFolders)),
-    jacocoDestFiles: [],
+    jacocoDestFiles: (answer.tests?.tasks ?? []).flatMap(({ execution }) => execution ?? []),
     jacocoAgentVersion: undefined,
     surefireReports: path.join(buildDirectory, 'test-results/test'),
     failsafeReports: path.join(buildDirectory, 'test-results/integrationTest'),
+    testReportFolders: reportFolders(answer),
     runsFailsafe: false,
     testJvmArgs: [],
     integrationTestJvmArgs: [],
@@ -57,6 +69,7 @@ function describeModule(answer: AnsweredModule): MavenModule {
       otherSets: answer.otherSets,
       writtenFolders: answer.writtenFolders,
       dependencies: answer.dependencies,
+      unrunTestSets: quick ? [] : tests.filter((set) => !set.ran),
     },
   };
 }
@@ -103,7 +116,7 @@ export function answeredModules(
   environment: JavaEnvironment,
 ): (AnalyzedModule & { readonly environment: JavaEnvironment })[] {
   return answered.modules.map((module) => ({
-    module: describeModule(module),
+    module: describeModule(module, answered.quick === true),
     classpaths: classpathsOf(answered, module),
     environment: { ...environment, JAVA_HOME: module.javaHome },
   }));

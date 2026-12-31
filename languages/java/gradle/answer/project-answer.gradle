@@ -9,6 +9,9 @@ def insideAnalysisRoot = { File file -> file.toPath().toAbsolutePath().normalize
 
 apply(from: new File(scriptDirectory, '../generated/generated-roots.gradle'))
 apply(from: new File(scriptDirectory, '../state/build-logic-tests.gradle'))
+if (argument('nitpicker.tests') != null) {
+    apply(from: new File(scriptDirectory, 'answered-tests.gradle'))
+}
 
 def projectRepositories = [allowed: true]
 settingsEvaluated { settings ->
@@ -106,6 +109,8 @@ def answeredSet = { Project project, sourceSet ->
     [
         name            : sourceSet.name,
         test            : sourceSet.name != 'main',
+        ran             : project.tasks.withType(Test).findAll { it.name != 'nitpickerArchunit' }
+            .any { task -> sourceSet.output.classesDirs.files.any { task.testClassesDirs.files.contains(it) } },
         sources         : sources,
         listed          : listed == sources ? null : listed,
         sourceFolders   : paths(folders.findAll { insideAnalysisRoot(it) }),
@@ -155,6 +160,8 @@ def writeModule = { Project project ->
             .collectMany { it.allJava.srcDirs }.findAll { it.exists() }),
         developmentClasspath: developmentClasspath(project),
         dependencies  : gradle.ext.nitpickerAnsweredDependencies.call(project),
+        tests         : argument('nitpicker.tests') == null ? null : gradle.ext.nitpickerAnsweredTests.call(project),
+        unaffected    : argument('nitpicker.tests') != null && gradle.ext.nitpickerAffected.notAffected.contains(project.path),
     ]), 'UTF-8')
 }
 

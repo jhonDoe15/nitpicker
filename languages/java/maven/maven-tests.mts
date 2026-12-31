@@ -8,7 +8,11 @@ import { failedCaseEntries, freshReports } from '../builds/test-failures.mts';
 import { type JavaSpawn } from '../adapters/typed/java-values.mts';
 import { type ToolClasspaths, resolvedTool } from './typed/kotlin-types.mts';
 
-type ReportModule = { readonly surefireReports: string; readonly failsafeReports: string };
+type ReportModule = {
+  readonly surefireReports: string;
+  readonly failsafeReports: string;
+  readonly testReportFolders?: readonly (readonly [string, string])[] | undefined;
+};
 type ArchunitMatch = (className: string) => boolean;
 type ArchunitRun = {
   readonly module: ReportModule & {
@@ -65,7 +69,10 @@ export function classFiles(directory: string): string[] {
   );
 }
 
-export function testReportDirectories(module: ReportModule): [string, string][] {
+export function testReportDirectories(module: ReportModule): (readonly [string, string])[] {
+  if (module.testReportFolders !== undefined) {
+    return [...module.testReportFolders];
+  }
   const surefire: [string, string] = ['surefire', module.surefireReports];
   const shared = path.resolve(module.failsafeReports) === path.resolve(module.surefireReports);
   return shared ? [surefire] : [surefire, ['failsafe', module.failsafeReports]];

@@ -25,10 +25,22 @@ export type AnsweredModule = {
   readonly writtenFolders: string[];
   readonly developmentClasspath: string[];
   readonly dependencies: readonly AnsweredDependency[];
+  /** Whether the change leaves the module alone, so that its tests did not run. */
+  readonly unaffected?: boolean;
+  readonly tests?: AnsweredTests | undefined;
+};
+export type AnsweredTests = {
+  readonly tasks: readonly {
+    readonly name: string;
+    readonly results: string;
+    readonly execution: string | undefined;
+  }[];
+  readonly archunit: string[];
 };
 export type GradleSet = AnsweredSet & {
   readonly runtimeClasspath: string[];
   readonly outsideFolders: string[];
+  readonly ran: boolean;
 };
 /** A project without the `java` plugin, such as a platform. It is not checked, but changes in it reach its users. */
 export type OtherProject = Pick<AnsweredModule, 'path' | 'directory' | 'requires'>;
@@ -58,6 +70,7 @@ function setOf(value: unknown): GradleSet {
     ...foldersOf(value),
     name: textOf(fieldOf(value, 'name')),
     test: fieldOf(value, 'test') === true,
+    ran: fieldOf(value, 'ran') === true,
     sources,
     listed: listed === undefined ? sources : textsOf(listed),
     outsideFolders: textsOf(fieldOf(value, 'outsideFolders')),
@@ -90,6 +103,20 @@ function dependencyOf(value: unknown): AnsweredDependency {
   };
 }
 
+function testsOf(value: unknown): AnsweredTests | undefined {
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+  return {
+    tasks: listOf(fieldOf(value, 'tasks')).map((task) => ({
+      name: textOf(fieldOf(task, 'name')),
+      results: textOf(fieldOf(task, 'results')),
+      execution: optionalText(fieldOf(task, 'execution')),
+    })),
+    archunit: textsOf(fieldOf(value, 'archunit')),
+  };
+}
+
 export function moduleOf(value: unknown): AnsweredModule {
   const version = fieldOf(value, 'version');
   if (version !== VERSION) {
@@ -109,6 +136,8 @@ export function moduleOf(value: unknown): AnsweredModule {
     writtenFolders: textsOf(fieldOf(value, 'writtenFolders')),
     developmentClasspath: textsOf(fieldOf(value, 'developmentClasspath')),
     dependencies: listOf(fieldOf(value, 'dependencies')).map(dependencyOf),
+    unaffected: fieldOf(value, 'unaffected') === true,
+    tests: testsOf(fieldOf(value, 'tests')),
   };
 }
 

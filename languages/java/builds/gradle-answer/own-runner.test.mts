@@ -42,7 +42,7 @@ describe('usesOwnRunner', () => {
 
 describe('wantedTools', () => {
   it('names the tools of a quick run with the formatter of the project', () => {
-    expect(Object.keys(wantedTools({ javaStyle: 'google' })).toSorted()).toEqual([
+    expect(Object.keys(wantedTools({ javaStyle: 'google', quick: true })).toSorted()).toEqual([
       'asm',
       'checkstyle',
       'errorprone',

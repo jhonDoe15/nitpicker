@@ -1,0 +1,61 @@
+// What the Gradle tasks and the answer script both do to a project's test tasks, so their tests run alike.
+def pinRetries = { Task testTask, int maxRetries ->
+    def develocity = testTask.extensions.findByName('develocity')
+    def retryExtensions = [testTask.extensions.findByName('retry'),
+                           develocity != null && develocity.hasProperty('testRetry') ? develocity.testRetry : null]
+    retryExtensions.findAll { it != null && it.hasProperty('maxRetries') }.each { retry ->
+        retry.maxRetries = maxRetries
+        if (maxRetries == 0 && retry.hasProperty('failOnPassedAfterRetry')) {
+            retry.failOnPassedAfterRetry = true
+        }
+    }
+}
+
+// `test` and every other test task that `check` reaches.
+def checkedTests = { Project project ->
+    def seen = new LinkedHashSet<Task>()
+    def pending = [project.tasks.named('check').get()]
+    while (!pending.isEmpty()) {
+        def task = pending.remove(0)
+        task.taskDependencies.getDependencies(task).findAll { it.project == project && seen.add(it) }
+            .findAll { !(it instanceof JacocoReportBase) && !it.name.startsWith('nitpicker') }
+            .each { pending << it }
+    }
+    ([project.tasks.named('test').get()] + seen.findAll { it instanceof Test })
+        .findAll { !it.name.startsWith('nitpickerArchunit') }.unique()
+}
+
+def onJUnit4 = { Test task -> task.options instanceof org.gradle.api.tasks.testing.junit.JUnitOptions }
+
+// The rules run on the framework their ArchUnit library needs: archunit-junit4 on JUnit 4, archunit-junit5 on the
+// JUnit Platform. With both or neither declared, they follow the task they check.
+def archunitOnJUnit4 = { Collection<String> declared, Test followed ->
+    def junit5Rules = declared.any { it.startsWith('archunit-junit5') }
+    def junit4Rules = declared.contains('archunit-junit4')
+    junit4Rules == junit5Rules ? onJUnit4(followed) : junit4Rules
+}
+
+// Like the Maven side: ArchUnit classes that no runner picked up are an error, not a pass.
+def verifyArchunitRan = { Task task, Collection<File> classesDirs, Collection<String> includes, File reports ->
+    def archunitClasses = classesDirs.findAll { it.exists() }.collectMany { dir ->
+        task.project.fileTree(dir) { include includes }.files.collect {
+            dir.toPath().relativize(it.toPath()).toString().replace('\\', '/')
+                .replaceAll(/\.class$/, '').replace('/', '.').replaceAll(/\$.*/, '')
+        }
+    }.unique().sort()
+    def reported = (reports.listFiles() ?: [])*.name
+    if (!archunitClasses.isEmpty() && !archunitClasses.any { reported.contains("TEST-${it}.xml".toString()) }) {
+        throw new GradleException("${task.name} ran none of the ArchUnit classes in ${task.project.path} " +
+            "(${archunitClasses.join(', ')}). archunit-junit4 rules run on JUnit 4 and archunit-junit5 " +
+            'rules on the JUnit Platform; declare the one the classes use in the test dependencies')
+    }
+}
+
+gradle.ext.nitpickerTestSetup = [
+    pinRetries: pinRetries, checkedTests: checkedTests, archunitOnJUnit4: archunitOnJUnit4,
+    verifyArchunitRan: verifyArchunitRan,
+    archunitIncludes: { Project project ->
+        (project.findProperty('nitpicker.archunit.includes') ?: '**/*ArchTest.class,**/*ArchitectureTest.class')
+            .toString().split(',')*.trim().findAll { it }
+    },
+]

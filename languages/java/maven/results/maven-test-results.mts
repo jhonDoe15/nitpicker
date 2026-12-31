@@ -84,7 +84,8 @@ function hasNonArchunitCase(report: string, isArchunit: IsArchunit): boolean {
 
 export function requireTestngRun({ module, since, isArchunit, testRuntime }: TestngCheck): void {
   const tests = pitTests(module.testOutputDirectory, isArchunit);
-  if (!platformHidesTestng(testRuntime) || tests.length === 0) {
+  const byGradle = module.testReportFolders !== undefined;
+  if (byGradle || !platformHidesTestng(testRuntime) || tests.length === 0) {
     return;
   }
   const reports = testReportDirectories(module).flatMap(([, directory]) =>
