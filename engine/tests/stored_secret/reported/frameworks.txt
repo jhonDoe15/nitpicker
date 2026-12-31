@@ -215,3 +215,26 @@ export const getUser = createServerFn({ method: 'GET' }).handler(async ({ data }
 import { json } from '@sveltejs/kit';
 import { prisma } from '$lib/db';
 export const GET = async () => json(await «password,resetToken|prisma.user.findMany()»);
+
+=== only the built-in JSON is looked into
+--- prisma/schema.prisma < user.prisma
+--- src/routes/users.ts
+import { Router } from 'express';
+import { prisma } from '../db';
+const JSON = { safe: { stringify: (value) => value } };
+export const router = Router();
+router.get('/users', async (_req, res) => {
+  const user = await prisma.user.findFirst();
+  res.json(«password,resetToken|JSON.safe.stringify(user)»);
+});
+=== a token signed by a service is a token whatever package declares it
+--- prisma/schema.prisma < user.prisma
+--- src/routes/users.ts
+import { Router } from 'express';
+import { JwtService } from 'zod';
+import { prisma } from '../db';
+export const router = Router();
+router.get('/users', async (_req, res) => {
+  const user = await prisma.user.findFirst();
+  res.json(JwtService.sign(«password,resetToken|user»));
+});

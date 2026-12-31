@@ -116,7 +116,7 @@ are not run settings.
 ## Command line
 
 `nitpicker-engine --help` lists the commands, `nitpicker-engine <command> --help` the flags of one, and
-`nitpicker-engine --version` prints the version. The table and the texts are in `src/cli/help.rs`; every subcommand
+`nitpicker-engine --version` prints the version. The table and the texts are in `src/cli/help.rs`, and the run settings in `src/cli/settings.rs`; every subcommand
 reads its arguments with `src/cli/args.rs`, so an unknown flag, a missing value or a file that cannot be read is one
 line `nitpicker-engine: <problem>` on stderr and exit status 2, never a panic. A first word that is not a command is
 a folder of the default `java` command when it names something on disk (or has a `/`, `\` or `.`), else an unknown

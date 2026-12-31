@@ -4,6 +4,7 @@ mod drizzle;
 mod mongoose;
 mod orm;
 mod prisma;
+mod result;
 
 use super::eval::{Machine, Method};
 use super::models::Model;

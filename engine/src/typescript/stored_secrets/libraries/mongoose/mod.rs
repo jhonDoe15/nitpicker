@@ -1,5 +1,4 @@
 //! Mongoose queries.
-mod result;
 
 use crate::typescript::stored_secrets::eval::{Machine, Method};
 use crate::typescript::stored_secrets::models::Model;

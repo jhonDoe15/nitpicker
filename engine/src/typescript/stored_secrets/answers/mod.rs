@@ -16,7 +16,10 @@ type Places = Vec<(u32, Vec<Exposed>)>;
 /// The expression that one of `JSON.stringify`, `json` or `data` wraps.
 fn wrapped<'a>(callee: &Node, arguments: &'a [Node]) -> &'a [Node] {
     let wraps = match &callee.kind {
-        Kind::Member(object, name) => object.root() == "JSON" && matches!(name.as_str(), "stringify" | "parse"),
+        Kind::Member(object, name) => {
+            matches!(&object.kind, Kind::Name(global) if global == "JSON")
+                && matches!(name.as_str(), "stringify" | "parse")
+        }
         Kind::Name(wrapper) => matches!(wrapper.as_str(), "json" | "data" | "defer"),
         _ => false,
     };

@@ -23,7 +23,7 @@ impl Machine<'_> {
             .or_else(|| self.imported_function((source, name), given.arguments))
     }
 
-    /// The helpers that pick, omit, validate and transform.
+    /// The helpers that pick, omit and transform.
     fn validation(&mut self, (source, name): (&str, &str), arguments: &[Value]) -> Option<Value> {
         let rest = arguments.get(1..).unwrap_or_default();
         Some(match (source, name) {
@@ -32,7 +32,6 @@ impl Machine<'_> {
             ("class-transformer", "plainToInstance" | "plainToClass" | "instanceToPlain" | "classToPlain") => {
                 self.transformed(name, arguments)
             }
-            ("zod", _) => self.zod_builder(name, arguments),
             _ => return None,
         })
     }
@@ -51,6 +50,7 @@ impl Machine<'_> {
 
     fn imported_function(&mut self, (source, name): (&str, &str), arguments: &[Value]) -> Option<Value> {
         Some(match (source, name) {
+            ("zod", _) => self.zod_builder(name, arguments),
             ("next-auth/providers/credentials", _) => first_of(arguments),
             ("http" | "node:http" | "https" | "node:https", "createServer") => {
                 self.served(arguments);

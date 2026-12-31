@@ -16,15 +16,21 @@ static INTERCEPTOR: LazyLock<Regex> = LazyLock::new(|| {
 static CREATED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"new\s+(\w+)").expect("valid"));
 /// A sign-in that the app replaces on the request.
 static SIGNED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\breq(uest)?\.user\s*=[^=]").expect("valid"));
+/// A Mongoose setting, plugin or query hook that takes columns out.
+const MONGOOSE_STRIPPING: &str =
+    r#"mongoose\.set\(\s*['"]toJSON|mongoose\.plugin\(|\.pre\(\s*(/\^find|['"]find\w*['"])[\s\S]{0,200}?select\("#;
 /// What may strip the rows of a library where the rule cannot follow it.
 static STRIPPING: LazyLock<[(Regex, Library); 4]> = LazyLock::new(|| {
     [
+        (Regex::new(MONGOOSE_STRIPPING).expect("valid"), Library::Mongoose),
         (
-            Regex::new(r#"mongoose\.set\(\s*['"]toJSON|mongoose\.plugin\(|\.pre\(\s*(/\^find|['"]find\w*['"])[\s\S]{0,200}?select\("#).expect("valid"),
-            Library::Mongoose,
+            Regex::new(r"\.\$use\(|\$extends\(\s*\{\s*query\b").expect("valid"),
+            Library::Prisma,
         ),
-        (Regex::new(r"\.\$use\(|\$extends\(\s*\{\s*query\b").expect("valid"), Library::Prisma),
-        (Regex::new(r"@AfterLoad\(\)[\s\S]{0,200}?delete\s+this\.").expect("valid"), Library::TypeOrm),
+        (
+            Regex::new(r"@AfterLoad\(\)[\s\S]{0,200}?delete\s+this\.").expect("valid"),
+            Library::TypeOrm,
+        ),
         (
             Regex::new(r"extends\s+Model\b[\s\S]{0,2000}?\btoJSON\s*\(").expect("valid"),
             Library::Sequelize,
