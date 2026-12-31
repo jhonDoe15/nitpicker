@@ -9,16 +9,29 @@ import {
   troubleshootingError,
 } from '../../../shared/messages/troubleshooting.mts';
 import { chainOf } from '../../../shared/traversal.mts';
+import { DESCRIPTORS } from '../../languages/descriptors.mts';
+import { hasCargoWorkspace } from './cargo-workspace.mts';
 import { detectedPreset } from './preset-detection.mts';
 import { markerFilesIn } from './project-markers.mts';
 import { uvWorkspaceOf } from './uv-workspace.mts';
 import { fieldOf, optionalText } from '../../../shared/values/readers.mts';
 
 const PROJECT_MARKERS = ['package.json', CONFIG_FILE_NAME];
+const { includedSourceBuilds } = DESCRIPTORS.java.discovery;
 
 export type ProjectRootOptions = {
   readonly noProjectAdvice?: ((repositoryRoot: string) => string | undefined) | undefined;
 };
+
+function isPrimaryRoot(directory: string): boolean {
+  return (
+    markerFilesIn(directory, PROJECT_MARKERS).length > 0 || uvWorkspaceOf(directory) !== undefined
+  );
+}
+
+function isWorkspaceRoot(directory: string): boolean {
+  return hasCargoWorkspace(directory) || includedSourceBuilds(directory).length > 0;
+}
 
 export function resolveProjectRoot(
   cwd: string = process.cwd(),
@@ -30,11 +43,7 @@ export function resolveProjectRoot(
     const parent = path.dirname(directory);
     return directory === repositoryRoot || directory === parent ? undefined : parent;
   });
-  const projectRoot = directories.find(
-    (directory: string) =>
-      markerFilesIn(directory, PROJECT_MARKERS).length > 0 ||
-      uvWorkspaceOf(directory) !== undefined,
-  );
+  const projectRoot = directories.find(isPrimaryRoot) ?? directories.find(isWorkspaceRoot);
   if (projectRoot !== undefined) {
     return projectRoot;
   }

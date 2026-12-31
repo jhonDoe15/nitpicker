@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { filesUnder } from '../../../../shared/filesystem.mts';
+import { filesUnder, isDirectory, isFile } from '../../../../shared/filesystem.mts';
 import { containedPath } from '../../../../shared/paths/contained-path.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { BUILD_LOGIC_FOLDERS } from './kotlin-plugin.mts';
@@ -16,7 +16,7 @@ function settingsFiles(directory: string): string[] {
     containedPath(directory, name, {
       outside: (relative: string) => `${relative} leaves ${directory}`,
     }),
-  ).filter((file) => existsSync(file));
+  ).filter((file) => isFile(file));
 }
 
 function settingsText(directory: string): string {
@@ -38,7 +38,7 @@ export function includesSubprojects(directory: string): boolean {
 }
 
 export function hasJvmSources(directory: string): boolean {
-  if (!existsSync(directory)) {
+  if (!isDirectory(directory)) {
     return false;
   }
   const files = filesUnder(directory, {
