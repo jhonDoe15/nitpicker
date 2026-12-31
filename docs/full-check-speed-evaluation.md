@@ -22,6 +22,27 @@ count as an answer.
 
 **The target of one minute is not reached.** It needs about 225 CPU seconds with all four threads busy to the end.
 
+### With a release build, truly cold
+
+Round 7 as of 8ea22428c5, with an engine built like a release (link-time optimization and profile recording):
+
+| Run                                                               | Wall time              | CPU seconds | Instructions |
+| ----------------------------------------------------------------- | ---------------------- | ----------- | ------------ |
+| Truly cold: no checkout, no Node compile cache, no file in memory | 1 min 32 s, 1 min 30 s | 251, 247    | 492, 493 G   |
+| Right after it, everything warm                                   | 1 min 14 s             | 233         | 478 G        |
+| For comparison: warm, engine without a release's optimizations    | 1 min 20 s, 1 min 22 s | 292         | 575 G        |
+
+- The release build saves about 59 CPU seconds (20 %) but only 6 to 8 s of wall time.
+- A cold start costs 16 to 18 s. The checks start after 19 s instead of 9, because the copy of the repository is written
+  first. The lint engine then needs 4 to 7 s more to start and runs 10 s longer.
+- The lint engine alone takes 91 to 94 CPU seconds, more than a third of the run. In the cold runs it decides the end.
+- In the warm run it was done after 58 s, and the run went on for another 16 s. The unused code, duplicate and coding
+  standards checks started only after 55 s, when lint and structure gave back memory. In a cold run the unused code
+  check started with them. This wait is the cheapest thing left to look at.
+- No tool failed. Four enforceable findings of the earlier round 7 runs are gone and two are new, the lost ones all in
+  files that changed between the two.
+- Work merged after 8ea22428c5 is not in these numbers.
+
 How far these numbers can be trusted:
 
 - Rounds 1 to 6 are single runs, round 7 is two. All used an engine built without link-time optimization and profile
@@ -262,4 +283,4 @@ give that much.
 - Get the changed workflows green. Their first run in CI found four causes: the wait left over from the merge, Rust code
   that was not formatted, jobs that now need an engine and did not get one, and the Windows path limit. The jobs that
   start the check with the engine off (old C libraries, container samples) still need one.
-- Measure a truly cold run with a release build.
+- Measure the work merged after 8ea22428c5 the same way.
