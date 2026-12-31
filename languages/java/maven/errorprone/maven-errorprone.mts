@@ -38,6 +38,7 @@ export type ErrorProneContext = {
   readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
   readonly environment: JavaEnvironment;
+  readonly besideModules?: boolean;
 };
 
 const ERROR_PRONE = 'errorprone';
@@ -114,11 +115,11 @@ function usesPreview(compiler: CompilerSettings): boolean {
 
 export function runnerFlags(
   timeoutMs: number = numberOr(fieldOf(mavenBudget(), 'commandTimeoutMs'), 0),
-  { slots = toolSlots(), now = Date.now() } = {},
+  { slots = toolSlots(), now = Date.now(), besideModules = false } = {},
 ): string[] {
   const pool = [
     `-Dnitpicker.errorprone.workers=${String(slots)}`,
-    ...toolHeapFlags(Math.max(1, slots / ERROR_PRONE_SHARES)),
+    ...toolHeapFlags(besideModules ? slots : Math.max(1, slots / ERROR_PRONE_SHARES)),
   ];
   return Number.isFinite(timeoutMs) && timeoutMs > DEADLINE_MARGIN_MS
     ? [...pool, `-Dnitpicker.errorprone.deadline=${String(now + timeoutMs - DEADLINE_MARGIN_MS)}`]
@@ -209,7 +210,12 @@ function analyze(context: ErrorProneContext, modular: Modular): void {
 }
 
 function runReport(
-  { module, spawn, timeoutMs }: Pick<ErrorProneContext, 'module' | 'spawn' | 'timeoutMs'>,
+  {
+    module,
+    spawn,
+    timeoutMs,
+    besideModules,
+  }: Pick<ErrorProneContext, 'module' | 'spawn' | 'timeoutMs' | 'besideModules'>,
   java: string,
   { report, argumentFiles }: { readonly report: string; readonly argumentFiles: readonly string[] },
 ): void {
@@ -232,7 +238,7 @@ function runReport(
     tool: ERROR_PRONE_TOOL,
     classpath: [classes],
     mainClass: 'nitpicker.errorprone.ErrorProneReport',
-    jvmArgs: [...JVM_FLAGS, ...runnerFlags(timeoutMs)],
+    jvmArgs: [...JVM_FLAGS, ...runnerFlags(timeoutMs, { besideModules })],
     args: [report, path.join(RUNNER_DIRECTORY, 'checks.json'), ...argumentFiles],
     cwd: module.basedir,
     environment: 'without-engine-log',

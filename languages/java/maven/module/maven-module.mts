@@ -57,6 +57,7 @@ type ModuleRequest = SpawnSettings & {
   readonly pitDeadline: number | undefined;
 };
 type SourceRun = ModuleRequest & {
+  readonly besideModules: boolean;
   readonly reportDir: string;
   readonly springArch: boolean;
   readonly coverage: Pick<CoverageRun, 'testsRan'> | undefined;
@@ -160,7 +161,7 @@ function sourceTools(run: SourceRun, { coverageModule, ...kotlin }: Kotlin): Too
     structure: base,
     checkstyle: { ...base, pinned, style },
     checks,
-    errorProne: { ...base, classpaths },
+    errorProne: { ...base, classpaths, besideModules: run.besideModules },
     pmd: {
       ...{ ...base, classpaths, springRules },
       spring: run.spring === true,
@@ -195,7 +196,9 @@ export function staleOutputs(module: MavenModule): string[] {
   ];
 }
 
-function moduleAnalysis(request: ModuleRequest): ModuleAnalysis<ModuleFailure> {
+function moduleAnalysis(
+  request: ModuleRequest & Pick<SourceRun, 'besideModules'>,
+): ModuleAnalysis<ModuleFailure> {
   const { module, classpaths, pinned, quick, testsSkipped } = request;
   const reportDir = path.join(module.basedir, MAVEN_REPORT_DIRECTORY);
   const isArchunit = archunitMatcher(module.archunitIncludes);
@@ -238,8 +241,9 @@ export function analyzeModules(
   requests: readonly ModuleRequest[],
   run: Pick<MavenRun, 'quick' | 'spawn'>,
 ): ModuleFailure[] {
+  const besideModules = run.quick && requests.length > 1;
   return runAnalyses(
-    requests.map((request) => () => moduleAnalysis(request)),
+    requests.map((request) => () => moduleAnalysis({ ...request, besideModules })),
     run,
   );
 }
