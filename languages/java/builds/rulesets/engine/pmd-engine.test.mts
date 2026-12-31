@@ -6,7 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
-import { ENGINE_LOG, ENGINE_SARIF, enginePlanOf } from './pmd-engine.mts';
+import { enginePlanOf } from './pmd-engine.mts';
+import { ENGINE_LOG, ENGINE_REPORT, ENGINE_SARIF } from './report/engine-reports.mts';
 import {
   GIT_ENVIRONMENT_RULE,
   LIVE_JOB_RULE,
@@ -70,14 +71,6 @@ describe('pmdRulesets', () => {
       ),
       loadCheck: loading.check,
     });
-    console.log(
-      'PROBE-RULES',
-      readFileSync(path.join(plan.reportDir, 'pmd-engine-rules.json'), 'utf8'),
-    );
-    console.log(
-      'PROBE-CODED',
-      JSON.stringify(readFileSync(path.join(plan.reportDir, 'pmd-0-coded.xml'), 'utf8')),
-    );
 
     expect(rulesets).toEqual([path.join(plan.reportDir, 'pmd-0-coded.xml')]);
     expect(loading.calls).toEqual([
@@ -104,7 +97,7 @@ describe('pmdRulesets', () => {
       ...['--xpath-rules', path.join(plan.reportDir, 'pmd-engine-rules.json')],
       ...['--suppress-marker', 'NO-MARKER', '--jdk', plan.javaHome],
       '--out',
-      path.join(plan.reportDir, 'pmd-engine-report.json'),
+      path.join(plan.reportDir, ENGINE_REPORT),
     ]);
     expect(started[0]?.environment).toStrictEqual(environment);
     expect(
@@ -248,6 +241,10 @@ describe('pmdRulesets', () => {
   });
 });
 
+function rulesOfTheCall(reportDir: string): unknown {
+  return parseJson(readFileSync(path.join(reportDir, 'pmd-engine-rules.json'), 'utf8'));
+}
+
 function wholeEngineSetup(extra: string): Setup {
   const { plan, environment } = setup();
   const root = path.dirname(plan.reportDir);
@@ -308,12 +305,10 @@ describe('pmdRulesets when no rule is left on PMD', () => {
     const { plan, environment } = wholeEngineSetup(
       `${UNUSED_SUPPRESSION_RULE}<rule name="Coded" language="java" class="demo.Coded" message="coded"/>`,
     );
-    const unexpected = () => {
-      throw new Error('the engine must not start');
-    };
+    const run = engineWriting(NO_FINDINGS);
 
-    expect(pmdRulesets(plan, environment, { run: unexpected })).toEqual(plan.rulesets);
-    expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
+    expect(pmdRulesets(plan, environment, { run })).toEqual(plan.rulesets);
+    expect(rulesOfTheCall(plan.reportDir)).toEqual(contextMarkRules());
   });
 
   it.each([
@@ -327,8 +322,8 @@ describe('pmdRulesets when no rule is left on PMD', () => {
     const run = engineWriting({ findings: [], unparsed: [] }, started);
 
     expect(pmdRulesets(plan, environment, { run, loadCheck: loadsFine })).toEqual(plan.rulesets);
-    expect(started).toHaveLength(0);
-    expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
+    expect(started).toHaveLength(1);
+    expect(rulesOfTheCall(plan.reportDir)).toEqual(contextMarkRules());
   });
 });
 

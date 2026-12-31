@@ -103,6 +103,10 @@ export function runPmd(setup: Setup, environment: Record<string, string | undefi
   return { rows, reports: build === MAVEN ? project : reports };
 }
 
+export function engineOnlyRows(rows: readonly string[]): string[] {
+  return rows.filter((row) => row.startsWith('ThreadLocalNeverRemoved Sessions.java'));
+}
+
 export function projectRows(rows: readonly string[]): string[] {
   return rows.filter((row) => PROJECT_RULES.has(row.replace(/ .*$/, '')));
 }
@@ -118,7 +122,9 @@ export function engineSarifs(directory: string): string[] {
 }
 
 export function engineNotices(directory: string): string[] {
-  return reportFiles(directory, 'engine-notice-pmd.json');
+  return ['engine-notice-pmd.json', 'engine-notice-pmd-engine-only.json'].flatMap((name) =>
+    reportFiles(directory, name),
+  );
 }
 
 export function engineFallbacks(directory: string): string[] {
@@ -144,7 +150,7 @@ const VOLATILE = row(
   'Use of modifier volatile is not recommended. Hold the value in the matching java.util.concurrent.atomic class (AtomicInteger, AtomicReference) instead of a volatile field.',
 );
 const BRACES = row('ControlStatementBraces', 21, 20, 'braces please.');
-const CRASHED = `rule-crashed App.java undefined PMD's SupXBad crashed on 1 file and did not check it: App.java. The other rules checked these files. The crash is a bug in the rule, not a problem in this code.`;
+const CRASHED = `rule-crashed App.java undefined PMD's SupXBad crashed on 2 files and did not check them: App.java, Sessions.java. The other rules checked these files. The crash is a bug in the rule, not a problem in this code.`;
 function println(line: number, column: number, file?: string): string {
   return row('NoPrintln', line, column, 'no println.', file);
 }
