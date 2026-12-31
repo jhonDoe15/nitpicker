@@ -1,0 +1,2 @@
+/** Read. */
+class Read {}

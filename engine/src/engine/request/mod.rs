@@ -22,6 +22,7 @@ pub const PER_REQUEST: &[&str] = &[
     "--checkreturnvalue-packages",
     "--nullaway-packages",
     "--errorprone-quiet-generated",
+    "--checkstyle-modules",
     "--xpath-rules",
     "--suppress-marker",
     "--synthetic-parameter-names",

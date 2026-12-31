@@ -81,13 +81,13 @@ describe('projectShare', () => {
   });
 
   it('keeps the Javadoc modules together, as each reports Javadoc it cannot parse', () => {
-    expect(split([PARAGRAPH, '<module name="JavadocStyle"/>', METHOD_NAME])).toEqual({
+    expect(split([PARAGRAPH, '<module name="JavadocMethod"/>', METHOD_NAME])).toEqual({
       engine: ['MethodName'],
-      checkstyle: ['JavadocParagraph', 'JavadocStyle'],
+      checkstyle: ['JavadocParagraph', 'JavadocMethod'],
     });
   });
 
-  it.each(['WriteTag', 'JavadocStyle', 'MissingDeprecated', 'UnusedImports'])(
+  it.each(['WriteTag', 'JavadocMethod', 'MissingDeprecated', 'AtclauseOrder'])(
     'counts %s as a module that reads Javadoc or not',
     (name) => {
       const isReader = name !== 'WriteTag';
@@ -96,6 +96,44 @@ describe('projectShare', () => {
       );
     },
   );
+
+  describe('with modules of the added checks', () => {
+    const REGEXP = '<module name="Regexp"><property name="format" value="a"/></module>';
+    const UNREAD = '<module name="Regexp"><property name="format" value="(?&lt;a&gt;a)"/></module>';
+    const STYLE = '<module name="JavadocStyle"/>';
+
+    it('gives the engine each one with its properties', () => {
+      const share = shared([REGEXP, PARAGRAPH, STYLE]);
+      expect(keysOf(share?.engine)).toEqual(['Regexp', 'JavadocParagraph', 'JavadocStyle']);
+      expect(share?.added).toEqual([
+        { name: 'Regexp', properties: { format: 'a' }, messages: {} },
+        { name: 'JavadocStyle', properties: {}, messages: {} },
+      ]);
+    });
+
+    it('keeps one that reads Javadoc only as text when a module that parses it is left', () => {
+      expect(split([STYLE, PARAGRAPH, '<module name="JavadocMethod"/>'])).toEqual({
+        engine: ['JavadocStyle'],
+        checkstyle: ['JavadocParagraph', 'JavadocMethod'],
+      });
+    });
+
+    it('leaves all of one name to Checkstyle when the engine cannot read one of them', () => {
+      const share = shared([REGEXP, UNREAD, STYLE]);
+      expect(keysOf(share?.checkstyle)).toEqual(['Regexp', 'Regexp']);
+      expect(share?.added.map(({ name }) => name)).toEqual(['JavadocStyle']);
+    });
+
+    it('leaves one outside the TreeWalker to Checkstyle, which rejects it there', () => {
+      const project = `<module name="Checker">${REGEXP}</module>`;
+      const request = {
+        answered: ANSWERED,
+        suppressions: '<suppressions/>',
+        configFolder: '/work',
+      };
+      expect(leftKeys({ ...request, config: project })).toEqual(['Regexp']);
+    });
+  });
 
   it.each([
     'org.demo.MethodName',

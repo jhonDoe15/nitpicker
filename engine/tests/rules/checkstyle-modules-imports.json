@@ -1,0 +1,17 @@
+[
+  {
+    "name": "UnusedImports",
+    "id": "m0",
+    "properties": {}
+  },
+  {
+    "name": "UnusedImports",
+    "id": "m1",
+    "properties": {
+      "processJavadoc": "false"
+    },
+    "messages": {
+      "import.unused": "It''s {0} 'x{0}'"
+    }
+  }
+]

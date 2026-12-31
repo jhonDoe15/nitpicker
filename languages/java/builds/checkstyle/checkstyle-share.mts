@@ -7,7 +7,7 @@ import {
   type Formatting,
 } from './checkstyle-config.mts';
 import { projectShare, type ProjectLayer } from './project/project-share.mts';
-import { configKeys } from './project/config-modules.mts';
+import type { AddedModule } from './project/added-modules.mts';
 import type { RowTest } from './project/project-filters.mts';
 import { unformattedCheckstyle } from '../../adapters/tool-config/checkstyle/unformatted-checks.mts';
 
@@ -16,6 +16,7 @@ export type CheckstyleShare = {
   readonly engine: string;
   readonly checkstyle: string | undefined;
   readonly isSuppressed?: RowTest;
+  readonly added?: readonly AddedModule[];
 };
 export type ShareRequest = {
   readonly config: string;
@@ -32,17 +33,6 @@ const UNFORMATTED_RULES = [
 ] as const;
 
 const ADDED_RULES = 'CheckstyleAdded';
-const ADDED = [
-  'EmptyStatement',
-  'EqualsHashCode',
-  'IllegalImport',
-  'LocalFinalVariableName',
-  'RedundantImport',
-  'RedundantModifier',
-  'SimplifyBooleanExpression',
-  'SimplifyBooleanReturn',
-];
-const TREE_WALKER = '<module name="TreeWalker">';
 
 export function checkstyleShare({
   config,
@@ -83,16 +73,6 @@ export function checkstyleShare({
 
 type Answers = { readonly rules: string; readonly answered: string };
 
-function withAdded(config: string): string {
-  const modules = ADDED.map((name) => `<module name="${name}"/>`);
-  return config.replace(TREE_WALKER, (walker) => `${walker}${modules.join('')}`);
-}
-
-function rulesFor(rules: string, config: string): string {
-  const keys = configKeys(config);
-  return ADDED.some((name) => keys.has(name)) ? `${rules},${ADDED_RULES}` : rules;
-}
-
 function fewestLeft(
   config: string,
   project: ProjectLayer,
@@ -100,7 +80,7 @@ function fewestLeft(
 ): CheckstyleShare | undefined {
   let fewest: (NonNullable<ReturnType<typeof projectShare>> & Pick<Answers, 'rules'>) | undefined;
   for (const { rules, answered } of answers) {
-    const share = projectShare({ config, answered: withAdded(answered), ...project });
+    const share = projectShare({ config, answered, ...project });
     if (share !== undefined && share.leftCount < (fewest?.leftCount ?? Infinity)) {
       fewest = { rules, ...share };
     }
@@ -108,7 +88,7 @@ function fewestLeft(
   return (
     fewest && {
       ...fewest,
-      rules: rulesFor(fewest.rules, fewest.engine),
+      rules: fewest.added.length === 0 ? fewest.rules : `${fewest.rules},${ADDED_RULES}`,
       engine: withoutSuppressedIds(fewest.engine, project.suppressions),
     }
   );

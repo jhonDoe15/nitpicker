@@ -91,13 +91,13 @@ What changes the findings of a run is a flag that every command takes (`src/engi
 `nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`, `--checkreturnvalue-packages`,
 `--errorprone-may-report`, `--errorprone-quiet-generated`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`, `--spotbugs-exact`,
-`--main-roots`, `--main-classpath`, `--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
+`--main-roots`, `--main-classpath`, `--deeply-nested-max-depth`, `--checkstyle-modules`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
 adds to the list. Debug and tracing switches go under one flag, `--debug <name>[=<value>],...` (`trace`,
 `xpath-stats`, `slow-xpath`, `resolver`, `steps`, `tree-out`, `cpd-tokens`, `errorprone-profile`, `nullness`,
 `custom-stats`, `test-panic` and more; a part that names no switch belongs to the value before it).
 
 The settings that differ between the source sets of one build are values of the request, not of the process
-(`src/engine/request/`, `PER_REQUEST`): `--errorprone-only`, `--errorprone-may-report`, `--errorprone-context-roots`,
+(`src/engine/request/`, `PER_REQUEST`): `--checkstyle-modules`, `--errorprone-only`, `--errorprone-may-report`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-only`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`,
 `--xpath-only`, `--main-roots`, `--main-classpath`, `--checkreturnvalue-packages`, `--nullaway-packages`,
 `--errorprone-quiet-generated`, `--xpath-rules`, `--suppress-marker` and `--synthetic-parameter-names` (a rule file is read for every

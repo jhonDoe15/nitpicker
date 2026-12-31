@@ -1,3 +1,4 @@
+use crate::java::checkstyle::added::module::{Message, Module};
 use crate::java::checkstyle::layout::Layout;
 use crate::java::checkstyle::report::Report;
 use crate::java::checkstyle::tree::Id;
@@ -5,10 +6,20 @@ use crate::java::checkstyle::tree::Id;
 const LITERALS: &[&str] = &["LITERAL_TRUE", "LITERAL_FALSE"];
 const PARENTHESES: &[&str] = &["LPAREN", "RPAREN"];
 
+const EXPRESSION: Message = Message::new("simplify.expression", "Expression can be simplified.");
+const RETURN: Message = Message::new("simplify.boolReturn", "Conditional logic can be removed.");
+
 impl Layout<'_, '_> {
-    /// SimplifyBooleanExpression: a boolean literal as an operand, or as the condition or both answers of a `?`.
-    pub fn boolean_expression(&self, id: Id, report: &mut Report) {
-        let is_simple = match self.tree.kind(id) {
+    pub fn boolean_expressions(&self, module: &Module, report: &mut Report) {
+        let source = module.source("coding");
+        for id in self.tree.ids().filter(|id| self.is_simplifiable(*id)) {
+            self.report_from(id, &source, module.message(EXPRESSION, &[]), report);
+        }
+    }
+
+    /// A boolean literal as an operand, or as the condition or both answers of a `?`.
+    fn is_simplifiable(&self, id: Id) -> bool {
+        match self.tree.kind(id) {
             "EQUAL" | "NOT_EQUAL" | "LNOT" | "LAND" | "LOR" => {
                 self.tree.children(id).iter().any(|child| self.is_literal(*child))
             }
@@ -24,25 +35,25 @@ impl Layout<'_, '_> {
                 operands.next() == Some(true) || operands.all(|is_literal| is_literal)
             }
             _ => false,
-        };
-        if is_simple {
-            let check = "coding.SimplifyBooleanExpressionCheck";
-            self.report_token(id, check, "Expression can be simplified.", report);
         }
     }
 
-    /// SimplifyBooleanReturn: an `if` whose two branches start by returning a boolean literal.
-    pub fn boolean_return(&self, id: Id, report: &mut Report) {
+    pub fn boolean_returns(&self, module: &Module, report: &mut Report) {
+        let source = module.source("coding");
+        let conditions = self.tree.ids().filter(|id| self.tree.kind(*id) == "LITERAL_IF");
+        for id in conditions.filter(|id| self.only_picks_a_literal(*id)) {
+            self.report_from(id, &source, module.message(RETURN, &[]), report);
+        }
+    }
+
+    /// Whether both branches of an `if` start by returning a boolean literal.
+    fn only_picks_a_literal(&self, id: Id) -> bool {
         let otherwise = self.tree.child(id, "LITERAL_ELSE");
         let then = self.after_condition(id);
         let answers = [then, otherwise.and_then(|otherwise| self.tree.first(otherwise))];
-        if answers
+        answers
             .into_iter()
             .all(|answer| answer.is_some_and(|answer| self.returns_literal(answer)))
-        {
-            let check = "coding.SimplifyBooleanReturnCheck";
-            self.report_token(id, check, "Conditional logic can be removed.", report);
-        }
     }
 
     fn after_condition(&self, id: Id) -> Option<Id> {

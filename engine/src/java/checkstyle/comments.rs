@@ -31,6 +31,23 @@ pub fn javadoc_comments(text: &str) -> Vec<Comment> {
     comments
 }
 
+pub type Range = std::ops::Range<usize>;
+
+/// Every comment of a file, of any kind, in order. A line comment ends before its line break.
+pub fn all_comments(text: &str) -> Vec<Range> {
+    let bytes = text.as_bytes();
+    let mut comments = Vec::new();
+    let mut index = 0;
+    while index < bytes.len() {
+        let end = token_end(bytes, index).min(bytes.len());
+        if matches!(bytes[index..], [b'/', b'/' | b'*', ..]) {
+            comments.push(index..end);
+        }
+        index = end;
+    }
+    comments
+}
+
 /// Where the comment, literal or other character at `index` ends.
 fn token_end(bytes: &[u8], index: usize) -> usize {
     let rest = &bytes[index..];

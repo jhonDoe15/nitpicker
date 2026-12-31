@@ -1,0 +1,328 @@
+[
+  {
+    "name": "IllegalImport",
+    "id": "m0",
+    "properties": {}
+  },
+  {
+    "name": "IllegalImport",
+    "id": "m1",
+    "properties": {
+      "illegalPkgs": "java.util, org.junit",
+      "illegalClasses": "java.io.File,java.util.List"
+    }
+  },
+  {
+    "name": "IllegalImport",
+    "id": "m2",
+    "properties": {
+      "illegalPkgs": "java\\.u.*,org",
+      "illegalClasses": "java\\.io\\.F.*",
+      "regexp": "true"
+    }
+  },
+  {
+    "name": "LocalFinalVariableName",
+    "id": "m3",
+    "properties": {}
+  },
+  {
+    "name": "LocalFinalVariableName",
+    "id": "m4",
+    "properties": {
+      "format": "^[a-c]",
+      "tokens": "VARIABLE_DEF, PARAMETER_DEF"
+    }
+  },
+  {
+    "name": "LocalFinalVariableName",
+    "id": "m5",
+    "properties": {
+      "format": "X",
+      "tokens": "RESOURCE"
+    }
+  },
+  {
+    "name": "RedundantModifier",
+    "id": "m6",
+    "properties": {}
+  },
+  {
+    "name": "RedundantModifier",
+    "id": "m7",
+    "properties": {
+      "jdkVersion": "1.8"
+    }
+  },
+  {
+    "name": "RedundantModifier",
+    "id": "m8",
+    "properties": {
+      "jdkVersion": "17",
+      "tokens": "METHOD_DEF, LITERAL_CATCH"
+    }
+  },
+  {
+    "name": "RedundantModifier",
+    "id": "m9",
+    "properties": {
+      "tokens": "VARIABLE_DEF,INTERFACE_DEF,CTOR_DEF,LAMBDA,RESOURCE"
+    }
+  },
+  {
+    "name": "JavadocType",
+    "id": "m10",
+    "properties": {}
+  },
+  {
+    "name": "JavadocType",
+    "id": "m11",
+    "properties": {
+      "authorFormat": "\\S",
+      "versionFormat": "\\d"
+    }
+  },
+  {
+    "name": "JavadocType",
+    "id": "m12",
+    "properties": {
+      "scope": "public",
+      "allowMissingParamTags": "true",
+      "allowUnknownTags": "true",
+      "allowedAnnotations": "Deprecated,Entity"
+    }
+  },
+  {
+    "name": "JavadocType",
+    "id": "m13",
+    "properties": {
+      "scope": "package",
+      "excludeScope": "public",
+      "tokens": "CLASS_DEF,RECORD_DEF"
+    }
+  },
+  {
+    "name": "JavadocStyle",
+    "id": "m14",
+    "properties": {}
+  },
+  {
+    "name": "JavadocStyle",
+    "id": "m15",
+    "properties": {
+      "checkEmptyJavadoc": "true",
+      "checkHtml": "false",
+      "scope": "protected"
+    }
+  },
+  {
+    "name": "JavadocStyle",
+    "id": "m16",
+    "properties": {
+      "checkFirstSentence": "false",
+      "scope": "public",
+      "tokens": "CLASS_DEF,METHOD_DEF"
+    }
+  },
+  {
+    "name": "JavadocStyle",
+    "id": "m17",
+    "properties": {
+      "endOfSentenceFormat": "[a-z]$",
+      "checkHtml": "false",
+      "excludeScope": "protected"
+    }
+  },
+  {
+    "name": "JavadocStyle",
+    "id": "m18",
+    "properties": {
+      "scope": "anoninner",
+      "checkHtml": "false"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m19",
+    "properties": {
+      "format": "System\\.out\\.println",
+      "illegalPattern": "true"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m20",
+    "properties": {
+      "format": "^\\s*//.*TODO",
+      "illegalPattern": "true",
+      "message": "No todo"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m21",
+    "properties": {
+      "format": "[ \\t]+$",
+      "illegalPattern": "true",
+      "ignoreComments": "true",
+      "errorLimit": "5"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m22",
+    "properties": {
+      "format": "\\A/\\*"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m23",
+    "properties": {
+      "format": "Copyright \\d{4}",
+      "duplicateLimit": "0"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m24",
+    "properties": {
+      "format": "return",
+      "duplicateLimit": "3",
+      "ignoreComments": "true"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m25",
+    "properties": {
+      "format": "\\bnull\\b(?!;)",
+      "illegalPattern": "true",
+      "ignoreComments": "true"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m26",
+    "properties": {
+      "format": "^$",
+      "illegalPattern": "true"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m27",
+    "properties": {
+      "format": "(?i)license\\b.*$\\n",
+      "duplicateLimit": "0"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m28",
+    "properties": {
+      "format": "\\n\\n\\n",
+      "illegalPattern": "true"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m29",
+    "properties": {
+      "format": "\\S+\\s*\\z"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m30",
+    "properties": {
+      "format": "x*",
+      "illegalPattern": "true",
+      "errorLimit": "4"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m31",
+    "properties": {
+      "format": "import (java|javax)\\.[\\w.]+;\\s+(?=import org)",
+      "illegalPattern": "true"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m32",
+    "properties": {
+      "format": "(?m)^}",
+      "duplicateLimit": "0"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m33",
+    "properties": {
+      "format": "[^\\p{ASCII}]",
+      "illegalPattern": "true"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m34",
+    "properties": {
+      "format": "@author",
+      "illegalPattern": "true",
+      "errorLimit": "1"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m35",
+    "properties": {
+      "format": "^",
+      "illegalPattern": "true",
+      "errorLimit": "4"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m36",
+    "properties": {
+      "format": "$",
+      "illegalPattern": "true",
+      "errorLimit": "4"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m37",
+    "properties": {
+      "format": "\\ba",
+      "illegalPattern": "true"
+    },
+    "messages": {
+      "illegal.regexp": "It''s {0}, '{0}' {1}"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m38",
+    "properties": {
+      "format": "class",
+      "illegalPattern": "true",
+      "errorLimit": "0"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m39",
+    "properties": {
+      "format": "class",
+      "errorLimit": "0"
+    }
+  },
+  {
+    "name": "Regexp",
+    "id": "m40",
+    "properties": {}
+  }
+]

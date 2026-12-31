@@ -16,6 +16,7 @@ export const BUILD_WIDE_SETTINGS: ReadonlyMap<string, boolean> = new Map([
  * value.
  */
 export const PER_REQUEST_SETTINGS: ReadonlyMap<string, boolean> = new Map([
+  ['--checkstyle-modules', true],
   ['--errorprone-only', true],
   ['--errorprone-may-report', true],
   ['--errorprone-context-roots', true],

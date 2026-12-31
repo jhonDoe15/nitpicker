@@ -1,0 +1,9 @@
+[
+  {
+    "name": "Regexp",
+    "properties": {
+      "format": "(?<name>a)",
+      "illegalPattern": "true"
+    }
+  }
+]

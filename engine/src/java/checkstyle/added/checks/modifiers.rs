@@ -1,3 +1,4 @@
+use crate::java::checkstyle::added::module::{Message, Module, Unread};
 use crate::java::checkstyle::layout::Layout;
 use crate::java::checkstyle::report::Report;
 use crate::java::checkstyle::tree::Id;
@@ -14,55 +15,104 @@ const STATIC: &str = "LITERAL_STATIC";
 const ABSTRACT: &str = "ABSTRACT";
 const FINAL: &str = "FINAL";
 
+const STRICTFP: &str = "STRICTFP";
+const NEWEST: &str = "22";
+/// The releases that made every calculation strict and that brought unnamed variables.
+const ALWAYS_STRICT: u32 = 17;
+const UNNAMED_VARIABLES: u32 = 22;
+const REDUNDANT: Message = Message::new("redundantModifier", "Redundant ''{0}'' modifier.");
+
+/// RedundantModifier: modifiers that the language implies where they stand.
+pub struct Redundant {
+    module: Module,
+    release: u32,
+}
+
+impl Redundant {
+    pub fn of(module: Module) -> Result<Redundant, Unread> {
+        let written = module.text("jdkVersion").unwrap_or(NEWEST);
+        let release = written.strip_prefix("1.").unwrap_or(written);
+        let release = release.parse().map_err(|_| Unread)?;
+        Ok(Redundant { module, release })
+    }
+
+    pub fn find(&self, layout: &Layout, report: &mut Report) {
+        let source = self.module.source("modifier");
+        for id in layout.tree.ids() {
+            let is_visited = visited_as(layout, id).is_some_and(|token| self.module.visits(token));
+            if !is_visited || self.release < UNNAMED_VARIABLES && layout.is_unnamed_local(id) {
+                continue;
+            }
+            for modifier in layout.redundant_modifiers(id) {
+                if self.release >= ALWAYS_STRICT || layout.tree.kind(modifier) != STRICTFP {
+                    let message = self.module.message(REDUNDANT, &[layout.tree.text(modifier)]);
+                    layout.report_from(modifier, &source, message, report);
+                }
+            }
+        }
+    }
+}
+
+/// The token whose visit covers a declaration: a parameter belongs to its method, `catch` or lambda.
+fn visited_as(layout: &Layout, id: Id) -> Option<&'static str> {
+    let tree = layout.tree;
+    match tree.kind(id) {
+        "PARAMETER_DEF" => match tree.parent_kind(id) {
+            "LITERAL_CATCH" => Some("LITERAL_CATCH"),
+            _ => tree.parent(id).map(|list| match tree.parent_kind(list) {
+                "LAMBDA" => "LAMBDA",
+                "METHOD_DEF" => "METHOD_DEF",
+                _ => "",
+            }),
+        },
+        kind => Some(kind),
+    }
+}
+
 impl Layout<'_, '_> {
-    /// RedundantModifier: modifiers that the language implies where they stand.
-    pub fn redundant_modifiers(&self, id: Id, report: &mut Report) {
+    fn redundant_modifiers(&self, id: Id) -> Vec<Id> {
+        let mut found = Vec::new();
         let kind = self.tree.kind(id);
         let is_type = TYPES.contains(&kind);
         let is_method = kind == "METHOD_DEF";
         let is_variable = kind == "VARIABLE_DEF";
         if is_type || is_method || kind == "CTOR_DEF" {
-            self.redundant(id, &["STRICTFP"], report);
+            self.redundant(id, &[STRICTFP], &mut found);
         }
         if STATIC_TYPES.contains(&kind) {
-            self.redundant(id, &[STATIC], report);
+            self.redundant(id, &[STATIC], &mut found);
         }
         if INTERFACES.contains(&kind) {
-            self.redundant(id, &[ABSTRACT], report);
+            self.redundant(id, &[ABSTRACT], &mut found);
         }
         if INTERFACES.contains(&self.owner_kind(id)) {
             if is_variable {
-                self.redundant(id, &[PUBLIC, STATIC, FINAL], report);
+                self.redundant(id, &[PUBLIC, STATIC, FINAL], &mut found);
             } else if is_method || kind == "ANNOTATION_FIELD_DEF" {
-                self.redundant(id, &[PUBLIC, ABSTRACT], report);
+                self.redundant(id, &[PUBLIC, ABSTRACT], &mut found);
             } else if is_type {
-                self.redundant(id, &[PUBLIC, STATIC], report);
+                self.redundant(id, &[PUBLIC, STATIC], &mut found);
             }
         }
         if kind == "CTOR_DEF" {
-            self.constructor_modifiers(id, report);
+            self.constructor_modifiers(id, &mut found);
         }
         let is_final_implied = match kind {
             "RECORD_DEF" => true,
             "RESOURCE" => self.tree.child(id, "TYPE").is_some(),
             "METHOD_DEF" => self.cannot_be_overridden(id),
             "PARAMETER_DEF" if self.is_method_parameter(id) => self.lacks_method_body(id),
-            _ => UNNAMED.contains(&kind) && self.is_unnamed(id),
+            _ => self.is_unnamed_local(id),
         };
         if is_final_implied {
-            self.redundant(id, &[FINAL], report);
+            self.redundant(id, &[FINAL], &mut found);
         }
+        found
     }
 
-    fn redundant(&self, id: Id, kinds: &[&str], report: &mut Report) {
-        for &modifier in self
-            .modifiers(id)
-            .iter()
-            .filter(|modifier| kinds.contains(&self.tree.kind(**modifier)))
-        {
-            let message = format!("Redundant '{}' modifier.", self.tree.text(modifier));
-            self.report_token(modifier, "modifier.RedundantModifierCheck", &message, report);
-        }
+    fn redundant(&self, id: Id, kinds: &[&str], found: &mut Vec<Id>) {
+        let modifiers = self.modifiers(id).iter().copied();
+        found.extend(modifiers.filter(|modifier| kinds.contains(&self.tree.kind(*modifier))));
     }
 
     fn modifiers(&self, id: Id) -> &[Id] {
@@ -96,6 +146,10 @@ impl Layout<'_, '_> {
         let method = self.tree.parent(parameter).and_then(|list| self.tree.parent(list));
         method
             .is_some_and(|method| self.tree.kind(method) == "METHOD_DEF" && self.tree.child(method, "SLIST").is_none())
+    }
+
+    fn is_unnamed_local(&self, id: Id) -> bool {
+        UNNAMED.contains(&self.tree.kind(id)) && self.is_unnamed(id)
     }
 
     fn is_unnamed(&self, id: Id) -> bool {
@@ -134,12 +188,12 @@ impl Layout<'_, '_> {
                 .is_some_and(|name| self.tree.text(name) == "SafeVarargs")
     }
 
-    fn constructor_modifiers(&self, id: Id, report: &mut Report) {
+    fn constructor_modifiers(&self, id: Id, found: &mut Vec<Id>) {
         let Some(owner) = self.owner(id) else { return };
         if self.tree.kind(owner) == "ENUM_DEF" {
-            self.redundant(id, &[PUBLIC, PROTECTED, PRIVATE], report);
+            self.redundant(id, &[PUBLIC, PROTECTED, PRIVATE], found);
         } else if !self.has_modifier(owner, PROTECTED) && !self.is_public(owner) {
-            self.redundant(id, &[PUBLIC], report);
+            self.redundant(id, &[PUBLIC], found);
         }
     }
 

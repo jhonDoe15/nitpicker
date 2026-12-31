@@ -150,6 +150,9 @@ impl Parser<'_> {
         let length = run(is_blank).max(run(is_word)).max(1).min(end);
         let before: String = (end - length..end).filter_map(|index| self.ch(index)).collect();
         let (tok, c) = (&self.toks[at], self.ch(at).unwrap_or(' '));
+        if matches!(c, '-' | '<') {
+            return Error::Other;
+        }
         Error::At {
             line: tok.line,
             col: tok.col,

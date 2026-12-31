@@ -19,13 +19,24 @@ fn findings(fixture: &str) -> BTreeMap<Row, usize> {
 }
 
 fn findings_of(rule: &str, fixture: &str) -> BTreeMap<Row, usize> {
+    findings_with(rule, fixture, None)
+}
+
+/// The findings of the added checks with a list of modules, a file in `tests/rules`.
+fn findings_with(rule: &str, fixture: &str, modules: Option<&str>) -> BTreeMap<Row, usize> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let source = root.join("fixtures").join(fixture);
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-{rule}-{fixture}-{}.json", std::process::id()));
+    let listed = modules.map(|modules| root.join("rules").join(modules));
+    let run = modules.unwrap_or_default().replace(".json", "");
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-engine-{rule}-{fixture}-{run}-{}.json",
+        std::process::id()
+    ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&source)
         .args(["--rules", rule, "--out"])
         .arg(&out)
+        .args(listed.iter().flat_map(|list| [Path::new("--checkstyle-modules"), list]))
         .status()
         .expect("engine runs");
     assert!(status.success());
@@ -75,6 +86,44 @@ fn added_checks_are_the_same_as_checkstyle() {
         &findings_of("CheckstyleAdded", "checkstyle-added"),
         &expected("checkstyle-added"),
     );
+}
+
+#[test]
+fn added_checks_with_properties_are_the_same_as_checkstyle() {
+    for name in ["checkstyle-modules", "checkstyle-modules-imports"] {
+        let modules = format!("{name}.json");
+        assert_same(&findings_with("CheckstyleAdded", name, Some(&modules)), &expected(name));
+    }
+}
+
+fn handed_back(modules: &str) -> Vec<String> {
+    let rows = findings_with("CheckstyleAdded", "checkstyle-modules-unread", Some(modules));
+    let unparsed = rows.into_keys().filter(|(_, rule, ..)| rule == "CheckstyleUnparsed");
+    unparsed.map(|(file, ..)| file).collect()
+}
+
+#[test]
+fn added_checks_hand_back_files_they_read_differently() {
+    assert_eq!(handed_back("checkstyle-modules-boundary.json"), ["Letters.java"]);
+    assert_eq!(handed_back("checkstyle-modules-line-start.json"), ["Separators.java"]);
+    assert_eq!(
+        handed_back("checkstyle-modules-comments.json"),
+        ["Opening.java", "OrdinaryBetween.java", "TwoComments.java"]
+    );
+}
+
+#[test]
+fn added_checks_hand_back_every_file_for_a_module_they_cannot_read() {
+    let every = [
+        "Letters.java",
+        "Opening.java",
+        "OrdinaryBetween.java",
+        "Read.java",
+        "Separators.java",
+        "TwoComments.java",
+    ];
+    assert_eq!(handed_back("checkstyle-modules-unread.json"), every);
+    assert_eq!(handed_back("checkstyle-modules-missing.json"), every);
 }
 
 #[test]

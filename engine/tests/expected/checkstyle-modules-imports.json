@@ -1,0 +1,10 @@
+[
+  ["Names.java", "com.puppycrawl.tools.checkstyle.checks.imports.UnusedImportsCheck#m0", 3, 8, "Unused import - java.util.List."],
+  ["Names.java", "com.puppycrawl.tools.checkstyle.checks.imports.UnusedImportsCheck#m0", 7, 15, "Unused import - java.lang.Math.max."],
+  ["Names.java", "com.puppycrawl.tools.checkstyle.checks.imports.UnusedImportsCheck#m0", 9, 8, "Unused import - sun.misc.Unsafe."],
+  ["Names.java", "com.puppycrawl.tools.checkstyle.checks.imports.UnusedImportsCheck#m1", 3, 8, "It's java.util.List x{0}"],
+  ["Names.java", "com.puppycrawl.tools.checkstyle.checks.imports.UnusedImportsCheck#m1", 4, 8, "It's java.util.Map x{0}"],
+  ["Names.java", "com.puppycrawl.tools.checkstyle.checks.imports.UnusedImportsCheck#m1", 5, 8, "It's java.io.File x{0}"],
+  ["Names.java", "com.puppycrawl.tools.checkstyle.checks.imports.UnusedImportsCheck#m1", 7, 15, "It's java.lang.Math.max x{0}"],
+  ["Names.java", "com.puppycrawl.tools.checkstyle.checks.imports.UnusedImportsCheck#m1", 9, 8, "It's sun.misc.Unsafe x{0}"]
+]

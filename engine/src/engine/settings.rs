@@ -27,6 +27,11 @@ pub const SETTINGS: &[Setting] = &[
         "the PMD XPath rules a Java run may run (JSON, see README)",
     ),
     setting(
+        "--checkstyle-modules",
+        Some("<file>"),
+        "the modules `CheckstyleAdded` answers, with their properties (JSON, see README; default: eight without any)",
+    ),
+    setting(
         "--errorprone-only",
         Some("<a,b>"),
         "the Error Prone checks `_ErrorProne` runs (empty: none); --rules can name them too",

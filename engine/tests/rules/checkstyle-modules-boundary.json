@@ -1,0 +1,9 @@
+[
+  {
+    "name": "Regexp",
+    "properties": {
+      "format": "\\bnull\\b",
+      "illegalPattern": "true"
+    }
+  }
+]

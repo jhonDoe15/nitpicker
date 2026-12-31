@@ -73,6 +73,10 @@ function engineWriting(
   return { calls, lists, run };
 }
 
+function argumentAfter(flag: string, argumentList: readonly string[]): string {
+  return String(argumentList[argumentList.indexOf(flag) + 1]);
+}
+
 function noticeIn({ engineReport }: { readonly engineReport: string }): unknown {
   const file = path.join(path.dirname(engineReport), 'engine-notice-checkstyle.json');
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
@@ -316,38 +320,51 @@ describe('checkstyleOnEngine', () => {
       expect(namesOf(readFileSync(plan.leftConfig, 'utf8'))).toEqual(['Mine']);
     });
 
-    it('answers unused imports a project adds with the layout rule that has them', () => {
-      const { plan, environment } = projectSetup('<module name="UnusedImports"/>');
+    it('answers the modules a project adds, each with its properties', () => {
+      const { plan, environment } = projectSetup(
+        '<module name="UnusedImports"/><module name="IllegalImport"><property name="illegalPkgs" value="a"/></module>',
+      );
+      let modules: unknown;
       const { calls, run } = engineWriting([]);
-      expect(checkstyleOnEngine(plan, environment, { run })).toEqual([]);
-      expect(calls.map(([, rules]) => rules)).toEqual(['Checkstyle,CheckstyleLayout2']);
+      const reading: EngineStart = (argumentList, options) => {
+        modules = JSON.parse(
+          readFileSync(argumentAfter('--checkstyle-modules', argumentList), 'utf8'),
+        );
+        return run(argumentList, options);
+      };
+      expect(checkstyleOnEngine(plan, environment, { run: reading })).toEqual([]);
+      expect(calls.map(([, rules]) => rules)).toEqual(['Checkstyle,CheckstyleAdded']);
+      expect(modules).toEqual([
+        { name: 'UnusedImports', properties: {}, messages: {} },
+        { name: 'IllegalImport', properties: { illegalPkgs: 'a' }, messages: {} },
+      ]);
+      const [call = []] = calls;
+      expect(existsSync(argumentAfter('--checkstyle-modules', call))).toBe(false);
     });
 
-    it('answers the checks projects add most often only as they run without properties', () => {
-      const added = [
-        'EmptyStatement',
-        'EqualsHashCode',
-        'IllegalImport',
-        'LocalFinalVariableName',
-        'RedundantImport',
-        'RedundantModifier',
-        'SimplifyBooleanExpression',
-        'SimplifyBooleanReturn',
-      ]
-        .map((name) => `<module name="${name}"/>`)
-        .join('');
-      const changed =
-        '<module name="IllegalImport"><property name="illegalPkgs" value="a"/></module><module name="EmptyStatement"/>';
-      const lefts = [added, changed].map((modules) => {
-        const { plan, environment } = projectSetup(modules);
-        const { calls, run } = engineWriting([]);
-        const files = checkstyleOnEngine(plan, environment, { run }) ?? [];
-        const left = files.length === 0 ? [] : namesOf(readFileSync(plan.leftConfig, 'utf8'));
-        return [calls.map(([, rules]) => rules), left];
-      });
-      expect(lefts).toEqual([
-        [['Checkstyle,CheckstyleAdded'], []],
-        [['Checkstyle,CheckstyleAdded'], ['IllegalImport']],
+    it('names no modules to the engine for a project that adds none it has', () => {
+      const { plan, environment } = projectSetup('<module name="Mine"/>');
+      const { calls, run } = engineWriting([]);
+      checkstyleOnEngine(plan, environment, { run });
+      expect(calls.map((call) => call.includes('--checkstyle-modules'))).toEqual([false]);
+    });
+
+    it('answers unused imports with the layout rule for code no formatter lays out, unless a project sets them', () => {
+      const layout = unformatted(ALL, '4');
+      const set =
+        '<module name="UnusedImports"><property name="processJavadoc" value="false"/></module>';
+      const answers = [layout, layout.replace('<module name="UnusedImports"/>', set)].map(
+        (base) => {
+          const { plan, environment } = projectSetup('', base);
+          const { calls, run } = engineWriting([]);
+          const files = checkstyleOnEngine(plan, environment, { run }) ?? [];
+          const left = files.length === 0 ? [] : namesOf(readFileSync(plan.leftConfig, 'utf8'));
+          return [calls.map(([, rules]) => rules), left];
+        },
+      );
+      expect(answers).toEqual([
+        [['Checkstyle,CheckstyleLayout4'], []],
+        [['Checkstyle,CheckstyleLayout4'], ['UnusedImports']],
       ]);
     });
 

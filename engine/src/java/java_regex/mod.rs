@@ -1,8 +1,9 @@
-//! A `java.util.regex` pattern of a naming rule property as the Rust engine's regex, or nothing when the Rust form
+//! A `java.util.regex` pattern of a rule property as the Rust engine's regex, or nothing when the Rust form
 //! could match differently. Java's `(?i)` folds ASCII letters only (unless `(?u)` is given), so each ASCII letter of
 //! a case-insensitive part is written with both cases and the Rust pattern carries no `i` flag. Java's shorthand and
 //! POSIX classes are ASCII only, where the Rust engine's are Unicode.
 mod class;
+mod groups;
 
 /// Classes as the Rust regex writes them; `case` marks those whose meaning changes under `(?i)` in Java.
 const CLASSES: &[(&str, &str, bool)] = &[
@@ -64,6 +65,8 @@ struct Flags {
 
 struct Reader<'a> {
     rest: &'a str,
+    /// `Pattern.MULTILINE`: `^` and `$` stand at line ends too.
+    has_lines: bool,
     out: String,
     /// The flags that are on, one entry per open group.
     flags: Vec<Flags>,
@@ -71,8 +74,22 @@ struct Reader<'a> {
 
 /// The Rust form of a Java pattern, or nothing when it uses what this port does not know to match the same.
 pub fn translated(java: &str) -> Option<String> {
+    read(java, false)
+}
+
+/// A word boundary of `java.util.regex` since JDK 19, which knows only the ASCII letters and digits.
+pub const BOUNDARY: &str = "(?:(?<=[0-9A-Za-z_])(?![0-9A-Za-z_])|(?<![0-9A-Za-z_])(?=[0-9A-Za-z_]))";
+
+/// The same for a pattern compiled with `Pattern.MULTILINE` that searches a text whose only line ends are `\n`. Its
+/// `^` also stands after the last `\n` of the text, where Java's does not. `\b` is written as `BOUNDARY`.
+pub fn translated_with_lines(java: &str) -> Option<String> {
+    read(java, true)
+}
+
+fn read(java: &str, has_lines: bool) -> Option<String> {
     let mut reader = Reader {
         rest: java,
+        has_lines,
         out: String::with_capacity(java.len() * 2),
         flags: vec![Flags::default()],
     };
@@ -172,43 +189,13 @@ impl Reader<'_> {
     fn literal(&self, character: char) -> String {
         if character.is_ascii_alphabetic() && self.folds() {
             format!("[{}{}]", character.to_ascii_lowercase(), character.to_ascii_uppercase())
+        } else if self.has_lines && matches!(character, '^' | '$') {
+            format!("(?m:{character})")
         } else if "^$|*+?".contains(character) {
             character.to_string()
         } else {
             fancy_regex::escape(&character.to_string()).into_owned()
         }
-    }
-
-    /// A group opening after `(`: flags change the fold of the group they are in, or of their own `(?i:` group.
-    fn group(&mut self) -> Option<()> {
-        let flags = self.flags();
-        if !self.rest.starts_with('?') {
-            self.flags.push(flags);
-            self.out.push('(');
-            return Some(());
-        }
-        let openings = ["?:", "?=", "?!", "?<=", "?<!", "?>"];
-        if let Some(opening) = openings.iter().find(|opening| self.rest.starts_with(**opening)) {
-            self.rest = &self.rest[opening.len()..];
-            self.flags.push(flags);
-            self.out.push('(');
-            self.out.push_str(opening);
-            return Some(());
-        }
-        let end = self.rest.find([')', ':'])?;
-        let (written, after) = self.rest[1..].split_at(end - 1);
-        let flags = read_flags(written, flags)?;
-        self.rest = &after[1..];
-        if after.starts_with(':') {
-            self.flags.push(flags);
-            self.out.push_str("(?:");
-        } else {
-            if self.rest.starts_with(['*', '+', '?', '{']) {
-                return None;
-            }
-            *self.flags.last_mut()? = flags;
-        }
-        Some(())
     }
 
     /// An escape after `\`, outside or inside (`within`) a class.
@@ -258,6 +245,7 @@ impl Reader<'_> {
                         .collect(),
                 )
             }
+            'b' if self.has_lines && !within && !self.rest.starts_with('{') => Some(BOUNDARY.to_string()),
             'A' | 'z' if !within => Some(format!("\\{next}")),
             other if other.is_ascii_alphanumeric() => None,
             other => Some(if within {
@@ -278,19 +266,4 @@ impl Reader<'_> {
             format!("\\x{{{value:X}}}")
         })
     }
-}
-
-/// The flags after those written in a group; nothing for one that is not known. `(?m)` is not: its line ends differ.
-fn read_flags(written: &str, mut flags: Flags) -> Option<Flags> {
-    let mut on = true;
-    for flag in written.chars() {
-        match flag {
-            '-' if on => on = false,
-            'i' => flags.folds = on,
-            's' => flags.dot_is_all = on,
-            'm' if !on => {}
-            _ => return None,
-        }
-    }
-    Some(flags)
 }

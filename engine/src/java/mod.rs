@@ -26,6 +26,7 @@ pub(crate) mod helpers;
 pub mod index;
 pub mod jar;
 pub mod jar_annotations;
+pub(crate) mod java_regex;
 pub mod javac;
 mod live_jobs;
 mod magic_number;
@@ -76,7 +77,7 @@ impl Java {
             Box::new(visibility::VisibilityModifier),
         ];
         rules.push(Box::new(checkstyle::Checkstyle));
-        rules.push(Box::new(checkstyle::CheckstyleAdded));
+        rules.push(Box::new(checkstyle::added::CheckstyleAdded::default()));
         rules.extend(checkstyle::layout::rules());
         rules.extend(naming::rules());
         rules.extend(statements::rules());
@@ -131,6 +132,10 @@ impl Language for Java {
     }
     fn rules(&self, options: &Options) -> Vec<Box<dyn FileRule>> {
         let mut rules = Java::built_in();
+        if let Some(listed) = checkstyle::added::CheckstyleAdded::listed(&options.request) {
+            rules.retain(|rule| rule.id() != listed.id());
+            rules.push(Box::new(listed));
+        }
         match pmd::rules::XPathRules::from_env(&options.request) {
             Some(rules_from_file) => rules.push(Box::new(rules_from_file)),
             None if crate::custom::java::active(options.request.custom_java.as_deref()) => {

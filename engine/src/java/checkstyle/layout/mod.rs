@@ -47,12 +47,14 @@ pub fn rules() -> Vec<Box<dyn FileRule>> {
 
 pub fn check(file: &SourceFile, width: Option<Width>, report: &mut Report) -> bool {
     let Some(tree) = Tree::of(file) else { return false };
-    let Some(docs) = documentation(file, report) else {
+    let parsing_checks = PARSED_COMMENT_CHECKS.map(|check| format!("{CHECKS}{check}"));
+    let Some(docs) = documentation(file, &parsing_checks, report) else {
         return false;
     };
     let layout = Layout::of(file, &tree, &docs);
     layout.tabs(report);
-    layout.unused_imports(report);
+    let unused = |path: &str| format!("Unused import - {path}.");
+    layout.unused_imports(&parsing_checks[0], unused, report);
     text::continuation::check(&docs, report);
     for id in tree.ids() {
         layout.after(id, report);
@@ -70,7 +72,8 @@ pub fn check(file: &SourceFile, width: Option<Width>, report: &mut Report) -> bo
     true
 }
 
-fn documentation(file: &SourceFile, report: &mut Report) -> Option<Vec<(usize, JNode)>> {
+/// The parsed documentation comments; a comment that does not parse is reported for each of the checks that read it.
+pub fn documentation(file: &SourceFile, checks: &[String], report: &mut Report) -> Option<Vec<(usize, JNode)>> {
     let root = file.tree.root_node();
     let mut docs = Vec::new();
     for comment in javadoc_comments(&file.text) {
@@ -81,8 +84,8 @@ fn documentation(file: &SourceFile, report: &mut Report) -> Option<Vec<(usize, J
             Ok(parsed) => docs.push((comment.start, parsed.root)),
             Err(error) => {
                 let (line, message) = parse_error(&comment, &error)?;
-                for check in PARSED_COMMENT_CHECKS {
-                    report.at(line, None, &format!("{CHECKS}{check}"), message.clone());
+                for check in checks {
+                    report.at(line, None, check, message.clone());
                 }
             }
         }
@@ -105,7 +108,7 @@ fn line_starts(text: &str) -> Vec<usize> {
 }
 
 /// `Character.isWhitespace`.
-fn is_blank(c: char) -> bool {
+pub fn is_blank(c: char) -> bool {
     matches!(c, '\u{1c}'..='\u{1f}') || c.is_whitespace() && !matches!(c, '\u{85}' | '\u{a0}' | '\u{2007}' | '\u{202f}')
 }
 
@@ -171,16 +174,16 @@ impl<'t, 'f> Layout<'t, 'f> {
         }
     }
 
-    pub fn report_token(&self, id: Id, check: &str, message: &str, report: &mut Report) {
-        self.report(self.tree.token(id).start, check, message.to_string(), report);
+    /// Reports a token for a check named in full.
+    pub fn report_from(&self, id: Id, source: &str, message: String, report: &mut Report) {
+        self.report_at(self.tree.token(id).start, source, message, report);
     }
 
     fn report(&self, at: usize, check: &str, message: String, report: &mut Report) {
-        report.at(
-            self.line(at) + 1,
-            Some(self.column(at)),
-            &format!("{CHECKS}{check}"),
-            message,
-        );
+        self.report_at(at, &format!("{CHECKS}{check}"), message, report);
+    }
+
+    fn report_at(&self, at: usize, source: &str, message: String, report: &mut Report) {
+        report.at(self.line(at) + 1, Some(self.column(at)), source, message);
     }
 }

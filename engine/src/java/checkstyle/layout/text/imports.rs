@@ -5,7 +5,6 @@ use crate::java::checkstyle::javadoc::JNode;
 use crate::java::checkstyle::report::Report;
 use crate::java::checkstyle::tree::Id;
 
-const CHECK: &str = "imports.UnusedImportsCheck";
 const TYPES: &[&str] = &["CLASS_DEF", "INTERFACE_DEF", "ENUM_DEF", "RECORD_DEF", "ANNOTATION_DEF"];
 
 /// The scopes that declare a type with an imported name, by that name.
@@ -14,7 +13,7 @@ type Declared<'f> = HashMap<&'f str, Vec<Id>>;
 impl<'f> Layout<'_, 'f> {
     /// UnusedImports: an imported name that neither the code nor a Javadoc reference uses. A type declared around
     /// the use hides the import.
-    pub fn unused_imports(&self, report: &mut Report) {
+    pub fn unused_imports(&self, source: &str, message: impl Fn(&str) -> String, report: &mut Report) {
         let imports: Vec<Import> = self.tree.ids().filter_map(|id| self.import(id)).collect();
         if imports.is_empty() {
             return;
@@ -50,7 +49,7 @@ impl<'f> Layout<'_, 'f> {
                 .strip_prefix("java.lang.")
                 .is_some_and(|rest| !rest.contains('.'));
             if is_always_unused || !used.contains(import.name) {
-                self.report(import.start, CHECK, format!("Unused import - {}.", import.path), report);
+                self.report_at(import.start, source, message(&import.path), report);
             }
         }
     }

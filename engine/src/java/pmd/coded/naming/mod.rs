@@ -1,6 +1,5 @@
 //! Ports of PMD's naming convention rules written in Java.
 mod fields;
-mod java_regex;
 mod linguistic;
 mod members;
 mod types;
@@ -9,6 +8,7 @@ pub use members::is_final;
 pub use types::{has_supertypes, printable_kind};
 
 use super::Port;
+use crate::java::java_regex;
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::hit_with;
 use fancy_regex::Regex;

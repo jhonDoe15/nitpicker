@@ -19,6 +19,7 @@ import {
 import { checkstyleShare, type CheckstyleShare } from './checkstyle-share.mts';
 import { configKeys, sourceKey } from './project/config-modules.mts';
 import { projectLayer } from './project/project-share.mts';
+import { sourceFiles } from './checkstyle-files.mts';
 import { checkstyleXml, fileElements, type CheckstyleRow } from './checkstyle-xml.mts';
 import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
 import {
@@ -85,27 +86,19 @@ type EngineCall = {
   readonly environment: EngineEnvironment;
 };
 
-const BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf];
-const LINE_BREAK = /\r\n|\r|\n/u;
-
-type MarkedFile = { readonly file: string; readonly hasTabs: boolean };
-
-function markedFiles(files: readonly string[]): MarkedFile[] {
-  return files.flatMap((file) => {
-    const bytes = readFileSync(file);
-    const isMarked = BYTE_ORDER_MARK.every((byte, index) => bytes[index] === byte);
-    return isMarked ? [{ file, hasTabs: bytes.includes('\t') }] : [];
-  });
-}
-
-function isFileNameFilteredByCheckstyle(file: string): boolean {
-  return file.endsWith('module-info.java');
-}
-
-function* engineReport(rules: string, list: string, call: EngineCall): EngineSteps<unknown> {
+function* engineReport(
+  { rules, added = [] }: CheckstyleShare,
+  list: string,
+  call: EngineCall,
+): EngineSteps<unknown> {
   const out = `${call.report}.json`;
+  const modules = `${call.report}.modules.json`;
+  if (added.length > 0) {
+    writeFileSync(modules, JSON.stringify(added));
+  }
+  const listed = added.length > 0 ? ['--checkstyle-modules', modules] : [];
   const { status, stderr } = yield {
-    argumentList: ['--rules', rules, '--files', list, '--out', out],
+    argumentList: ['--rules', rules, '--files', list, '--out', out, ...listed],
     binary: call.binary,
     environment: call.environment,
   };
@@ -115,6 +108,7 @@ function* engineReport(rules: string, list: string, call: EngineCall): EngineSte
   const report = javaReport(parseJson(readFileSync(out, 'utf8')));
   rmSync(out, { force: true });
   rmSync(list, { force: true });
+  rmSync(modules, { force: true });
   return report;
 }
 
@@ -158,27 +152,16 @@ function writeEngineReport(
 
 type EngineRun = { readonly files: readonly string[]; readonly unparsed: readonly string[] };
 
-function listedFiles(plan: CheckstyleEnginePlan): string[] {
-  return readFileSync(plan.files, 'utf8')
-    .split(LINE_BREAK)
-    .filter((file) => file !== '' && !isFileNameFilteredByCheckstyle(file));
-}
-
 function* engineFindings(
   plan: CheckstyleEnginePlan,
   share: CheckstyleShare,
   call: EngineCall,
 ): EngineSteps<EngineRun> {
-  const files = listedFiles(plan);
-  const marked = markedFiles(files);
-  const isCheckingTabs = configKeys(share.engine).has('FileTabCharacter');
-  const unparsed = new Set(
-    marked.filter(({ hasTabs }) => hasTabs && isCheckingTabs).map(({ file }) => file),
-  );
-  const sent = files.filter((file) => marked.every((unread) => unread.file !== file));
+  const { files, sent, left } = sourceFiles(readFileSync(plan.files, 'utf8'), share);
+  const unparsed = new Set(left);
   const list = `${plan.engineReport}.files.txt`;
   writeFileSync(list, sent.join('\n'));
-  const report = yield* engineReport(share.rules, list, call);
+  const report = yield* engineReport(share, list, call);
   const rows = listOf(fieldOf(report, 'findings')).map(rowOf);
   for (const file of engineUnparsed(report, rows, new Set(sent))) {
     unparsed.add(file);

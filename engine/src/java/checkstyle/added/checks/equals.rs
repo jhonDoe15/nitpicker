@@ -1,12 +1,29 @@
+use crate::java::checkstyle::added::module::{Message, Module};
 use crate::java::checkstyle::layout::Layout;
 use crate::java::checkstyle::report::Report;
 use crate::java::checkstyle::tree::Id;
 
-const CHECK: &str = "coding.EqualsHashCodeCheck";
+const NO_HASH_CODE: Message = Message::new(
+    "equals.noHashCode",
+    "Definition of ''equals()'' without corresponding definition of ''hashCode()''.",
+);
+const NO_EQUALS: Message = Message::new(
+    "equals.noEquals",
+    "Definition of ''hashCode()'' without corresponding definition of ''equals()''.",
+);
 
 impl Layout<'_, '_> {
-    /// EqualsHashCode: a type body that implements `equals(Object)` or `hashCode()` without the other.
-    pub fn equals_without_hash_code(&self, body: Id, report: &mut Report) {
+    pub fn equals_and_hash_codes(&self, module: &Module, report: &mut Report) {
+        let source = module.source("coding");
+        for body in self.tree.ids().filter(|id| self.tree.kind(*id) == "OBJBLOCK") {
+            if let Some((method, message)) = self.lonely(body) {
+                self.report_from(method, &source, module.message(message, &[]), report);
+            }
+        }
+    }
+
+    /// The `equals(Object)` or `hashCode()` that a type body implements without the other.
+    fn lonely(&self, body: Id) -> Option<(Id, Message)> {
         let methods = self.tree.children(body).iter().copied();
         let methods = methods.filter(|id| self.tree.kind(*id) == "METHOD_DEF" && self.is_implemented(*id));
         let (mut equals, mut hash_code) = (None, None);
@@ -17,13 +34,10 @@ impl Layout<'_, '_> {
                 _ => {}
             }
         }
-        let message = |has: &str, lacks: &str| {
-            format!("Definition of '{has}()' without corresponding definition of '{lacks}()'.")
-        };
         match (equals, hash_code) {
-            (Some(equals), None) => self.report_token(equals, CHECK, &message("equals", "hashCode"), report),
-            (None, Some(hash_code)) => self.report_token(hash_code, CHECK, &message("hashCode", "equals"), report),
-            _ => {}
+            (Some(equals), None) => Some((equals, NO_HASH_CODE)),
+            (None, Some(hash_code)) => Some((hash_code, NO_EQUALS)),
+            _ => None,
         }
     }
 

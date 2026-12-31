@@ -1,7 +1,7 @@
 {
   "java": {
     "Checkstyle": "The checks of nitpicker's Checkstyle configuration, run on the engine; a file it cannot read as Checkstyle does is handed back.",
-    "CheckstyleAdded": "Eight checks that projects add to a Checkstyle configuration most often, without properties: redundant and illegal imports, `equals` without `hashCode`, boolean expressions and returns to simplify, empty statements, redundant modifiers and names of final local variables.",
+    "CheckstyleAdded": "The checks that projects add to a Checkstyle configuration most often, with the project's properties: redundant, unused and illegal imports, `equals` without `hashCode`, boolean expressions and returns to simplify, empty statements, redundant modifiers, names of final local variables, text patterns, and the tags, sentences and HTML of Javadoc.",
     "CheckstyleLayout": "The layout checks and unused imports that Checkstyle reports when no formatter runs, for files indented with tabs: without `Indentation`.",
     "CheckstyleLayout2": "The layout checks and unused imports that Checkstyle reports when no formatter runs, with `Indentation` at two spaces.",
     "CheckstyleLayout4": "The layout checks and unused imports that Checkstyle reports when no formatter runs, with `Indentation` at four spaces.",

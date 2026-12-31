@@ -1,0 +1,2 @@
+/** One. */ /** Two. */
+class TwoComments {}

@@ -18,6 +18,7 @@ import {
   placedTexts,
   withModules,
 } from './config-modules.mts';
+import { addedModule, type AddedModule } from './added-modules.mts';
 import { filteredByAny, type RowTest } from './project-filters.mts';
 
 export type ProjectLayer = {
@@ -33,10 +34,12 @@ type ProjectShare = {
   readonly checkstyle: string | undefined;
   readonly isSuppressed: RowTest;
   readonly leftCount: number;
+  readonly added: readonly AddedModule[];
 };
 
 const FILTER = /(?:Filter|Holder)$/u;
 const JAVADOC = /Javadoc|Atclause|BlockTag|MissingDeprecated|UnusedImports/u;
+const JAVADOC_TEXT: ReadonlySet<string> = new Set(['JavadocStyle', 'JavadocType']);
 const HARMLESS_SETTINGS: Readonly<Record<string, RegExp>> = {
   severity: /^(?:error|warning)$/u,
   haltOnException: /^(?:true|false)$/u,
@@ -49,7 +52,8 @@ function isFilter(module: XmlElement): boolean {
 }
 
 function readsJavadoc(module: XmlElement): boolean {
-  return JAVADOC.test(simpleName(module)) || !isShippedModule(module);
+  const name = simpleName(module);
+  return !isShippedModule(module) || (JAVADOC.test(name) && !JAVADOC_TEXT.has(name));
 }
 
 function settingText({ attrs }: XmlElement): string {
@@ -58,6 +62,12 @@ function settingText({ attrs }: XmlElement): string {
 
 function settingsOf(root: XmlElement): XmlElement[] {
   return containersIn(root).flatMap((container) => childrenNamed(container, 'property'));
+}
+
+function isInTreeWalker(root: XmlElement, module: XmlElement): boolean {
+  return containersIn(root).some(
+    (container) => simpleName(container) === 'TreeWalker' && container.children.includes(module),
+  );
 }
 
 function hasKnownSettings(project: XmlElement, answered: XmlElement): boolean {
@@ -70,18 +80,33 @@ function hasKnownSettings(project: XmlElement, answered: XmlElement): boolean {
   );
 }
 
-function leftModules(project: XmlElement, answered: XmlElement): Set<XmlElement> {
-  const known = new Set(placedTexts(answered).values());
+type Split = {
+  readonly left: ReadonlySet<XmlElement>;
+  readonly added: ReadonlyMap<XmlElement, AddedModule>;
+};
+
+function splitModules(project: XmlElement, answered: XmlElement): Split {
+  const known = placedTexts(answered);
+  const texts = new Set(known.values());
+  const answeredKeys = new Set([...known.keys()].map(moduleKey));
   const placed = [...placedTexts(project)].filter(([module]) => !isFilter(module));
   const checks = placed.map(([module]) => module);
-  const changed = placed.filter(([, text]) => !known.has(text)).map(([module]) => module);
+  const added = new Map<XmlElement, AddedModule>();
+  const changed: XmlElement[] = [];
+  for (const module of placed.filter(([, text]) => !texts.has(text)).map(([own]) => own)) {
+    const asAdded = answeredKeys.has(moduleKey(module)) ? undefined : addedModule(module);
+    if (asAdded === undefined || !isInTreeWalker(project, module)) {
+      changed.push(module);
+    } else {
+      added.set(module, asAdded);
+    }
+  }
   const keys = new Set(changed.map(moduleKey));
   const isJavadocLeft = changed.some(readsJavadoc);
-  return new Set(
-    checks.filter(
-      (module) => keys.has(moduleKey(module)) || (isJavadocLeft && readsJavadoc(module)),
-    ),
+  const left = checks.filter(
+    (module) => keys.has(moduleKey(module)) || (isJavadocLeft && readsJavadoc(module)),
   );
+  return { left: new Set(left), added };
 }
 
 export function projectLayer({
@@ -111,7 +136,7 @@ export function projectShare({
   if (isSuppressed === undefined || !hasKnownSettings(project, answered)) {
     return undefined;
   }
-  const left = leftModules(project, answered);
+  const { left, added: engineAdded } = splitModules(project, answered);
   return {
     engine: checkstyleConfigText(withModules(project, (module) => !left.has(module))),
     checkstyle:
@@ -122,5 +147,6 @@ export function projectShare({
           ),
     isSuppressed,
     leftCount: left.size,
+    added: [...engineAdded].filter(([module]) => !left.has(module)).map(([, module]) => module),
   };
 }
