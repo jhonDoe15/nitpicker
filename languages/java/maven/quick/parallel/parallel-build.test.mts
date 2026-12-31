@@ -190,3 +190,64 @@ describe('the build of a project with two modules', () => {
     expect(calls.flat()).not.toContain('--threads');
   });
 });
+
+describe('a build that reuses the compile of the project', () => {
+  function reusing(failure: Error | undefined) {
+    const root = folder();
+    const modules = [mavenModule()];
+    const skips: (readonly string[])[] = [];
+    const discard = vi.fn();
+    const run = () => {
+      buildAndTest({
+        projectRoot: root,
+        maven: 'mvn',
+        work: root,
+        timeoutMs: undefined,
+        quick: true,
+        pinned: { jacoco: '0.8.12' },
+        modules,
+        reactor: [],
+        environment: {},
+        built: { discard },
+        spawn: (_command, args) => {
+          skips.push(args.filter((argument) => /^-Dmaven\.(?:main|test)\.skip/u.test(argument)));
+          return failure !== undefined && skips.length === 1
+            ? { status: null, stdout: '', stderr: '', error: failure }
+            : { status: 0, stdout: '', stderr: '' };
+        },
+      });
+    };
+    return { run, skips, discard, root };
+  }
+
+  const REUSED = ['-Dmaven.main.skip=true', '-Dmaven.test.skip=true'];
+
+  it('skips the compile', () => {
+    const { run, skips, discard } = reusing(undefined);
+
+    run();
+
+    expect(skips).toEqual([REUSED]);
+    expect(discard).not.toHaveBeenCalled();
+  });
+
+  it('compiles again when the reused build fails, without the lists of the failed one', () => {
+    const { run, skips, discard, root } = reusing(new Error('broken'));
+    const left = path.join(dependencyFolder(root), 'demo');
+    mkdirSync(left, { recursive: true });
+
+    run();
+
+    expect(existsSync(left)).toBe(false);
+
+    expect(skips).toEqual([REUSED, ['-Dmaven.test.skip=false']]);
+    expect(discard).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not compile again after running out of time', () => {
+    const { run, skips } = reusing(Object.assign(new Error('late'), { code: 'ETIMEDOUT' }));
+
+    expect(run).toThrow('did not finish');
+    expect(skips).toEqual([REUSED]);
+  });
+});

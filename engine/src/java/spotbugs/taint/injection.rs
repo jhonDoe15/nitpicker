@@ -58,6 +58,8 @@ pub const PATTERNS: &[&str] = &[
     "BEAN_PROPERTY_INJECTION",
     "SPRING_FILE_DISCLOSURE",
     "STRUTS_FILE_DISCLOSURE",
+    "REQUESTDISPATCHER_FILE_DISCLOSURE",
+    "XSS_JSP_PRINT",
     "FORMAT_STRING_MANIPULATION",
     "TRUST_BOUNDARY_VIOLATION",
     markup::PATTERN,
@@ -324,7 +326,7 @@ pub fn answering(pattern: &str) -> bool {
 /// log line and a mail header need both taken out.
 pub fn cleaned(pattern: &str, tags: u8) -> bool {
     match pattern {
-        "XSS_SERVLET" => tags & super::XSS != 0,
+        "XSS_SERVLET" | "XSS_JSP_PRINT" => tags & super::XSS != 0,
         "HTTP_RESPONSE_SPLITTING" => tags & super::CRLF != 0,
         "CRLF_INJECTION_LOGS" | "SMTP_HEADER_INJECTION" => tags & super::CRLF == super::CRLF,
         "HTTP_PARAMETER_POLLUTION" => tags & super::URL != 0,
@@ -430,6 +432,10 @@ pub fn message(pattern: &str, named: &str, label: &str) -> String {
                 .to_string()
         }
         "XSS_SERVLET" => format!("This use of {named} could be vulnerable to XSS in the Servlet"),
+        "XSS_JSP_PRINT" => "Potential XSS in JSP".to_string(),
+        "REQUESTDISPATCHER_FILE_DISCLOSURE" => {
+            "RequestDispatcher populated with user controlled parameters".to_string()
+        }
         "HTTP_RESPONSE_SPLITTING" => {
             format!("This use of {named} might be used to include CRLF characters into HTTP headers")
         }
