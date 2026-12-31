@@ -106,7 +106,7 @@ describe('JSX conventions', () => {
   });
 });
 
-describe('JSX conventions of files the engine gives no answer for', () => {
+describe('detecting the JSX conventions of a project', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
@@ -121,6 +121,10 @@ describe('JSX conventions of files the engine gives no answer for', () => {
     const convention = JSX_CONVENTIONS.find((found) => found.id === id);
     return convention === undefined ? undefined : detectorFor(convention)({ 'a.tsx': text }).choice;
   }
+
+  it.each(cases)('takes %s from the engine when it answers', (id, expected) => {
+    expect(detected(id, tag)).toBe(expected);
+  });
 
   it.each(cases)('reads %s with the engine switched off', (id, expected) => {
     vi.stubEnv('NITPICKER_ENGINE', 'off');
