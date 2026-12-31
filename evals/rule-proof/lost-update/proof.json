@@ -1,0 +1,151 @@
+{
+  "issue": 6002,
+  "language": "typescript",
+  "rules": ["lost-update"],
+  "runner": "command",
+  "command": ["lost-update", "--project", "{dir}", "--files", "{list}", "--out", "{out}"],
+  "expect": "Reports a stored number that is read, changed in the code and written back while a parallel request can do the same: real fixes that make the database do the sum or lock the row, reported before and silent after. No wrong reports.",
+  "cases": [
+    {
+      "name": "bookings",
+      "kind": "fix",
+      "repo": "https://github.com/raahuldatta/ClaimCheck",
+      "commit": "a44b23dc8b08f9c5826e70d7cdc513d6c8a032d6",
+      "fixed": "06efd6a11dbc3f271998f82f9be6eafdff63361d",
+      "at": [
+        {
+          "file": "backend/src/services/bookingService.ts",
+          "lines": [25, 25]
+        },
+        {
+          "file": "backend/src/services/eventService.ts",
+          "lines": [137, 137]
+        }
+      ],
+      "files": ["backend/package.json", "backend/prisma/schema.prisma", "backend/src"]
+    },
+    {
+      "name": "cart",
+      "kind": "fix",
+      "repo": "https://github.com/oliverdiaz873/superior-hypermarket-api",
+      "commit": "f0f4ed30a4acf5e7bd1d3ddf0529ec75dd209000",
+      "fixed": "605ede3936247c1889c99a725a0b27cf9dfa0d72",
+      "at": [
+        {
+          "file": "src/modules/cart/repositories/cart.repository.ts",
+          "lines": [43, 43]
+        },
+        {
+          "file": "src/modules/cart/repositories/cart.repository.ts",
+          "lines": [89, 89]
+        }
+      ],
+      "files": ["package.json", "src"]
+    },
+    {
+      "name": "wallet",
+      "kind": "fix",
+      "repo": "https://github.com/AdeloyeB/chessty",
+      "commit": "0b0a26dc3583219beefb14b15d2666e50409cf9e",
+      "fixed": "e3852102928a4d4d423ddbd52a5823b86c3deec3",
+      "at": [
+        {
+          "file": "apps/server/src/services/wallet.ts",
+          "lines": [44, 44]
+        }
+      ],
+      "files": ["docker-compose.yml", "apps/server/package.json", "apps/server/src"]
+    },
+    {
+      "name": "invoice",
+      "kind": "fix",
+      "repo": "https://github.com/AkshayGuleria/revenova",
+      "commit": "d5763531f73229b68df742e5823314bbaa526a87",
+      "fixed": "62a3463de0f54a9814466509b3c828994bc88173",
+      "at": [
+        {
+          "file": "packages/revenue-backend/src/modules/payments/payments.service.ts",
+          "lines": [105, 105]
+        },
+        {
+          "file": "packages/revenue-backend/src/modules/payments/payments.service.ts",
+          "lines": [205, 205]
+        },
+        {
+          "file": "packages/revenue-backend/src/modules/payments/payments.service.ts",
+          "lines": [259, 259]
+        }
+      ],
+      "files": [
+        "packages/revenue-backend/package.json",
+        "packages/revenue-backend/docker-compose.yml",
+        "packages/revenue-backend/prisma/schema.prisma",
+        "packages/revenue-backend/src"
+      ]
+    },
+    {
+      "name": "supabase",
+      "kind": "fix",
+      "repo": "https://github.com/TreyKys/Community-Lens",
+      "commit": "e8be43e3ba6042e8d2fc91f0a75607082d404ad9",
+      "fixed": "a713d3127eda2456d3f565ec1bcfbc54c6119330",
+      "at": [
+        {
+          "file": "packages/app/app/api/admin/withdrawals/route.ts",
+          "lines": [67, 67]
+        },
+        {
+          "file": "packages/app/app/api/squad/verify/route.ts",
+          "lines": [112, 112]
+        },
+        {
+          "file": "packages/app/app/api/webhooks/squad/route.ts",
+          "lines": [150, 150]
+        }
+      ],
+      "files": ["packages/app/package.json", "packages/app/app", "packages/app/lib"]
+    },
+    {
+      "name": "purchase-sample",
+      "kind": "sample",
+      "repo": "https://github.com/shakh9006/skinport-web-server",
+      "commit": "7933e1aa144cae68c901f3ed89d42790daf89046",
+      "files": ["docker-compose.yml", "package.json", "prisma/schema.prisma", "src"]
+    },
+    {
+      "name": "wallet-sample",
+      "kind": "sample",
+      "repo": "https://github.com/PhilipOyelegbin/backend",
+      "commit": "bbf1732fd727a7c3bc2707079d2f4fc037aa36cf",
+      "files": [
+        "bookmark-api/package.json",
+        "bookmark-api/prisma/schema.prisma",
+        "broadcast-server/package.json",
+        "ecommerce-platform/package.json",
+        "expense-tracker-cli/package.json",
+        "github-activity/package.json",
+        "markdown-note-taking/package.json",
+        "movie_api/package.json",
+        "movie_api/prisma/schema.prisma",
+        "silo_digital_wallet/package.json",
+        "task-cli/package.json",
+        "workout-tracker/package.json",
+        "silo_digital_wallet/src"
+      ]
+    },
+    {
+      "name": "users-sample",
+      "kind": "sample",
+      "repo": "https://github.com/gaznafis007/BookHeaven",
+      "commit": "486d4a70463ce12a879def8476c9f43902b0bab2",
+      "files": ["backend/package.json", "frontend/package.json", "backend/src"]
+    },
+    {
+      "name": "sequelize-sample",
+      "kind": "sample",
+      "repo": "https://github.com/NdanyuzweP1/backk",
+      "commit": "8224971aa5ae3165b92a168049924ceae99048e3",
+      "files": ["package.json", "src"]
+    }
+  ]
+}

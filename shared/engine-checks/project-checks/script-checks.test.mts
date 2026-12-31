@@ -41,6 +41,7 @@ describe('scriptCheckFindings', () => {
     'payment-amount-from-request',
     'request-without-route',
     'skipped-month',
+    'lost-update',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
@@ -113,6 +114,7 @@ describe('scriptCheckFindings', () => {
         'payment-amount-from-request',
         'request-without-route',
         'skipped-month',
+        'lost-update',
       ],
     ],
     [
@@ -133,6 +135,7 @@ describe('scriptCheckFindings', () => {
         'payment-amount-from-request',
         'request-without-route',
         'skipped-month',
+        'lost-update',
       ],
     ],
     [
@@ -154,6 +157,7 @@ describe('scriptCheckFindings', () => {
         'payment-amount-from-request',
         'request-without-route',
         'skipped-month',
+        'lost-update',
       ],
     ],
   ])('starts the engine for %j only with the checks that read them', (files, commands) => {

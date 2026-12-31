@@ -139,6 +139,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   unrounded in a payment request, a stored value or a comparison (`structure/unrounded-cents`, report-only).
 - A date is moved by months only from a day every month has: set the day first, `date.setDate(1)`, or go back to the
   last day with `date.setDate(0)` when the day has changed (`structure/skipped-month`, report-only).
+- A stored number is changed by the database, `{ increment: 1 }`, `$inc` or `balance = balance - ?`, and not read,
+  computed in the code and written back, unless the row is locked first or the write compares a version or the old
+  number (`structure/lost-update`, report-only).
 - A value a caller sends is tested for being missing, `!== undefined` or `??`, never for being truthy, where `0`,
   `false` or empty text can be meant (`structure/ignored-falsy-value`, report-only).
 - `JSON.parse` of text read from a file, `localStorage`, a response body or a message runs inside `try { ... } catch {

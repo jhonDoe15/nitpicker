@@ -114,6 +114,7 @@
   "structure/skipped-request-validation": ["bug", "security"],
   "structure/unrounded-cents": ["bug"],
   "structure/skipped-month": ["bug"],
+  "structure/lost-update": ["bug", "persistence"],
   "structure/ignored-falsy-value": ["bug"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],

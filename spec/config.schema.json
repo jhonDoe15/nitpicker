@@ -610,7 +610,9 @@
                         "skipped-month",
                         "structure/skipped-month",
                         "payment-amount-from-request",
-                        "structure/payment-amount-from-request"
+                        "structure/payment-amount-from-request",
+                        "lost-update",
+                        "structure/lost-update"
                       ]
                     }
                   }
@@ -1885,7 +1887,8 @@
                     "unrounded-cents",
                     "ignored-falsy-value",
                     "skipped-month",
-                    "payment-amount-from-request"
+                    "payment-amount-from-request",
+                    "lost-update"
                   ]
                 }
               }
@@ -2206,7 +2209,8 @@
                     "unrounded-cents",
                     "ignored-falsy-value",
                     "skipped-month",
-                    "payment-amount-from-request"
+                    "payment-amount-from-request",
+                    "lost-update"
                   ]
                 }
               }
@@ -2388,7 +2392,9 @@
                           "skipped-month",
                           "structure/skipped-month",
                           "payment-amount-from-request",
-                          "structure/payment-amount-from-request"
+                          "structure/payment-amount-from-request",
+                          "lost-update",
+                          "structure/lost-update"
                         ]
                       },
                       "anyOf": [
@@ -2830,7 +2836,9 @@
                           "skipped-month",
                           "structure/skipped-month",
                           "payment-amount-from-request",
-                          "structure/payment-amount-from-request"
+                          "structure/payment-amount-from-request",
+                          "lost-update",
+                          "structure/lost-update"
                         ]
                       },
                       "anyOf": [
@@ -4425,7 +4433,9 @@
         "skipped-month",
         "structure/skipped-month",
         "payment-amount-from-request",
-        "structure/payment-amount-from-request"
+        "structure/payment-amount-from-request",
+        "lost-update",
+        "structure/lost-update"
       ]
     }
   }

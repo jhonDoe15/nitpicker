@@ -825,3 +825,25 @@ variable that is set again may hold anything and is reported.
 
 Lines of a text are not a list here: a function that splits text for the member that is asked for, also through other
 names, is still reported, whatever its stated type is. An `export * as name` is not followed.
+
+## Lost updates (`engine/src/typescript/lost_updates/`)
+
+`nitpicker-engine lost-update --out <file> --project <folder> --files <list>` walks each function, method and module body
+that no other code of the project calls, forwards, with a small interpreter over its own tree (`ir/`, `eval/`). Calls of
+project functions are followed; a value remembers which row and column it was read from and whether a sum changed it
+(`value/`). `libraries/` turns the calls of each database package into reads, writes, transactions and locks. At every
+write `judge/` asks whether the stored number was computed from the same row (`rows.rs`) and whether something stops a
+second request (`protection.rs`): a condition on the old number or a version, a claim or lock, or a transaction level
+that fails on the database in use. It needs no types and no installed packages.
+
+The database comes from `schema.prisma`, `dialect` and `type` options, driver imports and compose files
+(`project/databases.rs`). Three facts hold only for some library versions and are entries of
+`shared/library-behaviours/behaviours.json`: the version is read from the lockfile or the declared range.
+
+It stays silent where the code does not show what decides: a database, a level from a variable, a row or a client from
+a caller that is not there, or a function of a package that gets the transaction. Names decide which numbers are left
+alone (`names.rs`): versions, dates, prices, sort orders, positions, steps, levels, streaks, retries, turns, best results,
+attempts that are not against a person, and the rows of jobs, queues and imports.
+
+Two limits are known. A lock that was already released before the read still counts as held, and a queue processor that
+runs one job at a time is still reported.

@@ -1,0 +1,93 @@
+=== state_of_a_page
+import { create } from 'zustand';
+export const useWallet = create((set) => ({
+  user: { balance: 0 },
+  spend: (amount) => set((state) => ({ user: { ...state.user, balance: state.user.balance - amount } })),
+}));
+--- src/counter.tsx
+import { useState } from 'react';
+export function Counter({ product, onChange }) {
+  const [item, setItem] = useState({ count: 0 });
+  const update = () => onChange({ ...product, stock: product.stock - 1 });
+  return <button onClick={() => { setItem({ ...item, count: item.count + 1 }); update(); }}>{item.count}</button>;
+}
+=== maps_and_lists_in_memory
+const usage = new Map<string, { count: number }>();
+export function count(key: string) {
+  const known = usage.get(key) ?? { count: 0 };
+  usage.set(key, { ...known, count: known.count + 1 });
+}
+=== a_store_written_by_hand_that_is_called_like_a_table
+const products = {
+  rows: [{ id: 1, stock: 3 }],
+  async findOne(id: number) { return this.rows.find((row) => row.id === id)!; },
+  async update(id: number, change: object) { Object.assign(await this.findOne(id), change); },
+};
+export async function sell(id: number) {
+  const product = await products.findOne(id);
+  await products.update(id, { stock: product.stock - 1 });
+}
+=== a_database_on_the_device
+import Dexie from 'dexie';
+import * as SQLite from 'expo-sqlite';
+import { drizzle } from 'drizzle-orm/expo-sqlite';
+import { eq } from 'drizzle-orm';
+import { integer, sqliteTable } from 'drizzle-orm/sqlite-core';
+const habits = sqliteTable('habits', { id: integer(), count: integer() });
+const local = drizzle(SQLite.openDatabaseSync('app.db'));
+const pages = new Dexie('pages') as any;
+export async function done(id: number) {
+  const [habit] = await local.select().from(habits).where(eq(habits.id, id));
+  await local.update(habits).set({ count: habit.count + 1 }).where(eq(habits.id, id));
+  const page = await pages.visits.get(id);
+  await pages.visits.update(id, { count: page.count + 1 });
+}
+=== a_synchronous_driver_does_both_in_one_go
+import Database from 'better-sqlite3';
+const db = new Database('shop.db');
+export function hit(id: number) {
+  const page = db.prepare('SELECT hits FROM pages WHERE id = ?').get(id) as { hits: number };
+  db.prepare('UPDATE pages SET hits = ? WHERE id = ?').run(page.hits + 1, id);
+}
+=== another_service_over_http
+import axios from 'axios';
+export async function spend(id: string) {
+  const { data: user } = await axios.get(`/users/${id}`);
+  await axios.patch(`/users/${id}`, { credits: user.credits - 1 });
+}
+=== synchronous_drivers_behind_drizzle
+import Database from 'better-sqlite3';
+import { Database as BunDatabase } from 'bun:sqlite';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { drizzle as drizzleBun } from 'drizzle-orm/bun-sqlite';
+import { eq } from 'drizzle-orm';
+import { integer, sqliteTable } from 'drizzle-orm/sqlite-core';
+const pages = sqliteTable('pages', { id: integer(), hits: integer() });
+const db = drizzle(new Database('shop.db'));
+const bun = drizzleBun(new BunDatabase('shop.db'));
+export async function hit(id: number) {
+  const [page] = await db.select().from(pages).where(eq(pages.id, id));
+  await db.update(pages).set({ hits: page.hits + 1 }).where(eq(pages.id, id));
+}
+export function hitInBun(id: number) {
+  const page = bun.select().from(pages).where(eq(pages.id, id)).get()!;
+  bun.update(pages).set({ hits: page.hits + 1 }).where(eq(pages.id, id)).run();
+}
+=== the_database_file_of_a_desktop_app @prisma
+export async function done(id: string) {
+  const habit = await prisma.habit.findUniqueOrThrow({ where: { id } });
+  await prisma.habit.update({ where: { id }, data: { count: habit.count + 1 } });
+}
+--- prisma/schema.prisma
+datasource db {
+  provider = "sqlite"
+  url      = "file:./habits.db"
+}
+--- package.json
+{ "name": "habits", "dependencies": { "@prisma/client": "^6.19.0", "electron": "^33.0.0" } }
+=== the_session_of_a_browser
+export async function view(req, res) {
+  req.session.views++;
+  await req.session.save();
+  res.end();
+}
