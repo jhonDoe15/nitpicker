@@ -1,9 +1,4 @@
-import {
-  nativeRuleIndex,
-  OXLINT_REJECTED_DEFAULT_RULES,
-  PARITY_BRIDGED_RULES,
-  translatePlan,
-} from '../../oxlint-translation.mts';
+import { nativeRuleIndex, PARITY_BRIDGED_RULES, translatePlan } from '../../oxlint-translation.mts';
 import type { LintResult, OxlintPlan } from '../../plan/oxlint-shapes.mts';
 import { withTypedCoverage } from '../../plan/typed-groups.mts';
 import { type DirectiveFile, rewriteDirectiveComments } from '../../stage/oxlint-directives.mts';
@@ -31,7 +26,7 @@ type EarlyRun = LintTiming & {
 
 /** The rules that start out in oxlint's plugin host though oxlint has them. */
 export function firstBridgedRules(): Set<string> {
-  return new Set([...PARITY_BRIDGED_RULES, ...OXLINT_REJECTED_DEFAULT_RULES]);
+  return new Set(PARITY_BRIDGED_RULES);
 }
 
 export function hasSameNames(left: RuleNames, right: RuleNames): boolean {

@@ -39,6 +39,7 @@ const DIGIT_UNDERSCORE_MESSAGE =
   'digits.';
 const XML_COMMENT = /<!--[\s\S]*?-->/gu;
 const ALWAYS_SUPPRESSED = /<suppress\s+checks="([^"]*)"\s+files="\."\s*\/>/gu;
+const ALWAYS_SUPPRESSED_ID = /<suppress\s+id="([^"]*)"\s+files="\."\s*\/>/gu;
 const LEAF_MODULE = /<module name="([^"]+)"\s*(?:\/>|>(?:(?!<module )[\s\S])*?<\/module>)/gu;
 const KEPT_MODULE = /(?:Filter|Holder)$/u;
 const SUPPRESSIONS = {
@@ -236,10 +237,7 @@ function checkClass(name: string): string {
   return simple.endsWith('Check') ? simple : `${simple}Check`;
 }
 
-export function withCheckModules(
-  config: string,
-  keep: (module: string, name: string) => boolean,
-): string {
+function withCheckModules(config: string, keep: (module: string, name: string) => boolean): string {
   return config.replaceAll(LEAF_MODULE, (module: string, name: string) =>
     KEPT_MODULE.test(name) || keep(module, name) ? module : '',
   );
@@ -260,4 +258,12 @@ export function withoutSuppressedChecks(config: string, suppressions: string): s
 
 export function reportingCheckstyleConfig(config: string, formatting: Formatting): string {
   return withoutSuppressedChecks(config, readFileSync(SUPPRESSION_PATHS[formatting], 'utf8'));
+}
+
+export function withoutSuppressedIds(config: string, formatting: Formatting): string {
+  const suppressions = readFileSync(SUPPRESSION_PATHS[formatting], 'utf8');
+  const ids = [...suppressions.replaceAll(XML_COMMENT, '').matchAll(ALWAYS_SUPPRESSED_ID)];
+  return withCheckModules(config, (module) =>
+    ids.every(([, id]) => !module.includes(`<property name="id" value="${textOf(id)}"/>`)),
+  );
 }

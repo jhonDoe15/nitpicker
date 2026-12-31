@@ -79,6 +79,9 @@ nitpicker-engine rust-structure <folder>... | --files <list> [--test-files] [--o
   --test-files    only {testFiles}: the files that another of the files declares as a test module
   {summary, functions: [{source, function, start, end, lines, parameters, statements, maxControlNesting,
   cyclomatic, cognitive, test}], unparsed: [{file, reason}]}"),
+    public("oxlint", "oxlint's own command line, without JavaScript plugins", "\
+nitpicker-engine oxlint [oxlint flags] <file or folder>...
+  takes the flags of oxlint itself; `nitpicker-engine oxlint --help` lists them"),
     public("rust-reuse", "near-duplicate units of each Rust file, as JSON lines", "\
 nitpicker-engine rust-reuse <folder>... | --files <list> [--out <file>]"),
     public("list-rules", "the rules --rules can name: id, language, group, what they need, description", "\

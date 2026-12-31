@@ -216,6 +216,10 @@ Licensed under the MIT License; a copy is in engine/licenses/oxlint-MIT.txt.
   engine/src/typescript/rules/esquery/ follows oxlint 1.88.0's JavaScript plugin host: which selectors it treats
   as plain node types, its child keys (keys.rs is generated from them) and its node classes.
 
+  The engine links oxlint 1.100.0 (the crates oxlint and oxc_linter and the oxc crates they use) unmodified, and
+  runs its command line as `nitpicker-engine oxlint`. The notices of the projects whose rules oxlint ports are in
+  engine/licenses/oxlint-THIRD-PARTY.txt, a copy of oxlint's THIRD-PARTY-LICENSE.
+
 eslint-plugin-testing-library (https://github.com/testing-library/eslint-plugin-testing-library)
 Copyright (c) 2019 Mario Beltrán Alarcón
 Licensed under the MIT License; a copy is in engine/licenses/testing-library-MIT.txt.

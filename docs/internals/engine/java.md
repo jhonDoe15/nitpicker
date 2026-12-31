@@ -162,3 +162,18 @@ imports and orders the others, and `strings/` wraps long strings and indents tex
 - **Invalid source:** an annotation without its `)` is read up to the last UTF-16 unit of the file. A `\u` escape that names half a surrogate pair reads as U+FFFD, which only a message that quotes it can show.
 
 When the engine is off or fails, the run says that this check did not run and reports nothing for it.
+
+## Checkstyle checks (`engine/src/java/checkstyle/`)
+
+Rule `Checkstyle` answers the checks of the Google configuration that stay on for formatted code, and of `rules/checkstyle-*.xml`. Rules `CheckstyleLayout2`, `CheckstyleLayout4` and `CheckstyleLayout` answer the 13 layout checks that `java.formatter: none` adds: with `Indentation` at two or four spaces, and without it for files indented with tabs. `checkstyleShare` (`languages/java/builds/checkstyle/checkstyle-share.mts`) picks the rules by comparing the configuration with the ones nitpicker writes, and drops the rows of checks the configuration does not hold. A file the engine cannot read the way Checkstyle does gets one row of rule `CheckstyleUnparsed` and goes to Checkstyle.
+
+Checkstyle is LGPL, so the checks are written from its documentation and from what it prints and reports, never from its source.
+
+- **Syntax tree** (`tree/`): the tokens, nesting and positions that `checkstyle -t` prints, built from the parsed file. The layout checks read it, since Checkstyle defines them on these tokens.
+- **Layout** (`layout/`): braces, blanks around tokens, blanks in parentheses, generics and tabs; `text/` holds `UnusedImports`, which counts names in Javadoc as uses, and `JavadocTagContinuationIndentation`.
+- **Indentation** (`indentation/`): walks the tree down with the columns that the lines of each construct may start at (`Levels`). A line is reported once: the first report of a line wins, so the order of the checks is part of the behaviour. A construct checks its own tokens and lines before the constructs inside it. Columns are counted with tabs expanded to every eighth column. A line that the end of a text block starts is left out, as the `SuppressionXpathSingleFilter` of nitpicker's configuration does.
+- **Fixtures** (`engine/tests/fixtures/checkstyle-layout/`): short snippets with one line at an odd column each. The expected rows are what Checkstyle 13.5.0 reports for them with the configuration nitpicker writes.
+
+A file that starts with a byte order mark is not sent to the engine: Checkstyle cannot parse it and reports only its tabs. It goes to Checkstyle when it holds a tab and the configuration checks tabs, and has no findings otherwise.
+
+**Known differences (#7252).** On about 12,800 copies of modern Java with one random edit each, about 40 of 250,000 findings differ, all on code split, joined or commented where nobody does by hand. On unchanged projects (jsoup, Commons Lang, Guava, Kafka and Spring Boot, at both widths) every finding is the same.

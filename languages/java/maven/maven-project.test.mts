@@ -4,7 +4,7 @@ import { defined } from '../builds/test-support/defined.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import { lifecycleArgs, readReactor } from './maven-project.mts';
 import { jacocoPlugin } from './maven-tools.mts';
-import { inBuild, plugin, raw, reactorKit } from './test-support/maven-project-sources.mts';
+import { inBuild, plugin, raw, reactorKit, plain } from './test-support/maven-project-sources.mts';
 
 const { reactor, soloModule, removeReactors } = reactorKit();
 
@@ -102,13 +102,13 @@ function defaultModule(
     pomFile = 'pom.xml',
   }: { coordinates: string; packaging?: string; pomFile?: string },
 ) {
-  const compiler = packaging === 'pom' ? undefined : NO_COMPILER_SETTINGS;
   const target = path.join(basedir, 'target');
   return {
     basedir,
     pomFile: path.join(basedir, pomFile),
     coordinates,
     packaging,
+    ...plain,
     buildDirectory: target,
     outputDirectory: path.join(target, 'classes'),
     testOutputDirectory: path.join(target, 'test-classes'),
@@ -125,7 +125,7 @@ function defaultModule(
     jacocoDestFiles: [],
     jacocoAgentVersion: undefined,
     archunitIncludes: undefined,
-    compiler,
+    compiler: packaging === 'pom' ? undefined : NO_COMPILER_SETTINGS,
     requires: [],
   };
 }
@@ -147,6 +147,7 @@ describe('readReactor', () => {
       pomFile: path.join(root, 'core/pom.xml'),
       coordinates: 'demo:core',
       packaging: 'jar',
+      ...plain,
       buildDirectory: `${root}/core/out`,
       outputDirectory: `${root}/core/out/classes`,
       testOutputDirectory: `${root}/core/out/test-classes`,

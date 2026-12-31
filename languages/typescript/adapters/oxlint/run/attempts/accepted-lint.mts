@@ -1,6 +1,6 @@
 import { ENGINE_FINDINGS_FILE } from '../../../../../../shared/engine/engine-findings-file.mts';
 import type { RunEslintCli } from '../../../lint-engine/typed/tools.mts';
-import { oxlintBinary, spawnJson } from '../../oxlint-process.mts';
+import { oxlintCommand, spawnJson } from '../../oxlint-process.mts';
 import {
   nativeRuleIndex,
   type RejectedAttempt,
@@ -180,10 +180,11 @@ function checkNativeConfigs({
   const unchecked = configs.filter(
     (config) => coveredEarly(early, config).size < config.files.length,
   );
+  const { command, prefix } = oxlintCommand(environment);
   for (const { nativeConfigPath } of unchecked) {
     spawnJson(
       [
-        oxlintBinary(),
+        ...prefix,
         '--config',
         nativeConfigPath,
         '--format',
@@ -192,7 +193,14 @@ function checkNativeConfigs({
         '--disable-nested-config',
         sampleFile,
       ],
-      { cwd: stage, env: environment, context: 'oxlint', timeoutMs, acceptedStatuses: [0, 1] },
+      {
+        command,
+        cwd: stage,
+        env: environment,
+        context: 'oxlint',
+        timeoutMs,
+        acceptedStatuses: [0, 1],
+      },
     );
   }
 }

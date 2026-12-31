@@ -37,6 +37,7 @@ oxc_formatter_core = { git = "https://github.com/oxc-project/oxc", tag = "oxfmt_
 formatter_allocator = { package = "oxc_allocator", version = "=0.163.0" }
 formatter_ast = { package = "oxc_ast", version = "=0.163.0" }
 formatter_ast_visit = { package = "oxc_ast_visit", version = "=0.163.0" }
+oxlint = { git = "https://github.com/oxc-project/oxc", tag = "oxlint_v1.100.0", default-features = false }
 cpd-core = "=0.1.9"
 cpd-finder = "=0.1.11"
 cpd-tokenizer = "=0.1.10"

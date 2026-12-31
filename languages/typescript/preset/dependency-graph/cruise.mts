@@ -11,6 +11,7 @@ import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts'
 import { RUN_FILE_PREFIX } from '../../../../shared/project-files/folders/entry-digests.mts';
 import { fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
 import { forOlderCompilers } from '../../adapters/typecheck/removed-options/inherited-config.mts';
+import { withInheritedPaths } from '../project-configs/self-package/self-package-paths.mts';
 import type { Layout } from '../../adapters/typed/head-policy.mts';
 import {
   cruiserNodeArguments,
@@ -55,7 +56,8 @@ export function graphTsconfigFrom(transform: TsconfigTransform | undefined): Tsc
     throw new TypeError(`No layout transform for ${POLICY_TYPESCRIPT_CONFIG}`);
   }
   return forOlderCompilers((text, targetPath) => {
-    const config = fieldsOf(parseJson(transform(text, targetPath)));
+    const written = withInheritedPaths(transform(text, targetPath), path.dirname(targetPath));
+    const config = fieldsOf(parseJson(written));
     const compilerOptions = {
       ...fieldsOf(config['compilerOptions']),
       rewriteRelativeImportExtensions: false,

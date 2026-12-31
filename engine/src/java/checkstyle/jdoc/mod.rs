@@ -61,10 +61,9 @@ const TREE_CHECKS: [&str; 8] = [
 /// report, so they run on an empty tree. Returns false when the error is not one the engine can word the way
 /// Checkstyle does, so the caller hands the file to Checkstyle.
 pub fn check_unparsed(doc: &Doc, error: &Error, report: &mut Report) -> bool {
-    let Some((line, column, details)) = parse_error(doc, error) else {
+    let Some((line, message)) = parse_error(doc.comment, error) else {
         return false;
     };
-    let message = format!("Javadoc comment at column {column} has parse error. Details: {details}");
     for check in TREE_CHECKS {
         report.at(line, None, &source(check), message.clone());
     }
@@ -76,8 +75,7 @@ pub fn check_unparsed(doc: &Doc, error: &Error, report: &mut Report) -> bool {
 /// Line, Checkstyle's column and wording of a parse error. A column counts characters, not UTF-16 units: from
 /// just after `/**` on the first line of the comment, from the line start on the others. An error at a character
 /// is reported at the count of characters before it, an unfinished construct 0-based at the closing `*/`.
-fn parse_error(doc: &Doc, error: &Error) -> Option<(usize, usize, String)> {
-    let comment = doc.comment;
+pub fn parse_error(comment: &Comment, error: &Error) -> Option<(usize, String)> {
     let lines: Vec<&str> = comment.body.split('\n').collect();
     let (line, column, details) = match error {
         Error::At { line, col, details } => {
@@ -106,7 +104,8 @@ fn parse_error(doc: &Doc, error: &Error) -> Option<(usize, usize, String)> {
         ),
         Error::Other => return None,
     };
-    Some((line, column, details))
+    let message = format!("Javadoc comment at column {column} has parse error. Details: {details}");
+    Some((line, message))
 }
 
 /// Whether Checkstyle hangs the comment on the declaration, its modifiers or its type rather than deeper: a

@@ -14,7 +14,7 @@ import { lifecycleArgs } from '../maven-project.mts';
 import { jacocoPlugin } from '../maven-tools.mts';
 import { relativeTo } from '../paths/module-paths.mts';
 import { moduleName } from '../../builds/test-failures.mts';
-import { type JavaPolicy } from '../../adapters/typed/java-values.mts';
+import { type JavaEnvironment, type JavaPolicy } from '../../adapters/typed/java-values.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import type { PinnedTools } from '../../catalog/java-build.mts';
 import type { MavenModule } from '../typed/maven-values.mts';
@@ -24,6 +24,11 @@ import {
   PROJECT_CHECKS_OFF,
   usesArchunit,
 } from './maven-build-arguments.mts';
+import {
+  threadArguments,
+  withSequentialRetry,
+  type ReactorModule,
+} from './parallel/parallel-build.mts';
 
 type BuildRequest = SpawnSettings & {
   readonly projectRoot: string;
@@ -32,6 +37,8 @@ type BuildRequest = SpawnSettings & {
   readonly quick: boolean;
   readonly work: string;
   readonly modules: readonly MavenModule[];
+  readonly reactor: readonly ReactorModule[];
+  readonly environment: JavaEnvironment;
   readonly reruns?: readonly string[] | undefined;
   readonly selection?: readonly string[] | undefined;
 };
@@ -136,6 +143,8 @@ export function buildAndTest({
   work,
   pinned,
   modules,
+  reactor,
+  environment,
   spawn,
   timeoutMs,
   quick,
@@ -143,25 +152,33 @@ export function buildAndTest({
   reruns = TEST_RERUNS_OFF,
 }: BuildRequest): void {
   const goals = buildGoals({ quick, pinned, modules });
-  runMaven({
-    projectRoot,
-    maven,
-    spawn,
-    timeoutMs,
-    length: quick ? 'short' : 'long',
-    args: [
-      '--quiet',
-      '--fail-at-end',
-      ...selection,
-      ...goals,
-      ...dependencyListArguments(work),
-      '-Dmaven.test.failure.ignore=true',
-      ...(goals.includes(SKIP_TESTS) ? [] : ['-DskipTests=false']),
-      '-Dmaven.test.skip=false',
-      ...reruns,
-      ...PROJECT_CHECKS_OFF,
-      ...springAotSkip(modules),
-    ],
+  const skipsTests = goals.includes(SKIP_TESTS);
+  const threads = skipsTests ? threadArguments({ projectRoot, reactor, environment }) : [];
+  withSequentialRetry(threads, {
+    work,
+    build: (parallel) => {
+      runMaven({
+        projectRoot,
+        maven,
+        spawn,
+        timeoutMs,
+        length: quick ? 'short' : 'long',
+        args: [
+          ...parallel,
+          '--quiet',
+          '--fail-at-end',
+          ...selection,
+          ...goals,
+          ...dependencyListArguments(work),
+          '-Dmaven.test.failure.ignore=true',
+          ...(skipsTests ? [] : ['-DskipTests=false']),
+          '-Dmaven.test.skip=false',
+          ...reruns,
+          ...PROJECT_CHECKS_OFF,
+          ...springAotSkip(modules),
+        ],
+      });
+    },
   });
 }
 
@@ -173,7 +190,7 @@ export function buildOrSkipTests(build: BuildRequest, policy: JavaPolicy): unkno
     if (!isTestsTimeout(error, policy)) {
       throw error;
     }
-    buildAndTest({ ...build, quick: true });
+    buildAndTest({ ...build, quick: true, reactor: [] });
     return [timedOutTests(fieldOf(error, 'timedOut'))];
   }
 }
