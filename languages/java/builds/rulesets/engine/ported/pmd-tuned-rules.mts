@@ -1,0 +1,35 @@
+export const RULE_PACKAGE = 'net.sourceforge.pmd.lang.java.rule';
+
+/** Ported rules that read every property PMD gives them, so that a project's own limits stay on the engine. */
+export const TUNED_RULES: ReadonlySet<string> = new Set(
+  [
+    'codestyle.AtLeastOneConstructorRule',
+    'codestyle.ClassNamingConventionsRule',
+    'codestyle.CommentDefaultAccessModifierRule',
+    'codestyle.FieldDeclarationsShouldBeAtStartOfClassRule',
+    'codestyle.FieldNamingConventionsRule',
+    'codestyle.FormalParameterNamingConventionsRule',
+    'codestyle.LinguisticNamingRule',
+    'codestyle.LocalVariableCouldBeFinalRule',
+    'codestyle.LocalVariableNamingConventionsRule',
+    'codestyle.MethodArgumentCouldBeFinalRule',
+    'codestyle.MethodNamingConventionsRule',
+    'codestyle.OnlyOneReturnRule',
+    'design.AvoidDeeplyNestedIfStmtsRule',
+    'design.CognitiveComplexityRule',
+    'design.CouplingBetweenObjectsRule',
+    'design.CyclomaticComplexityRule',
+    'design.DataClassRule',
+    'design.ExcessiveImportsRule',
+    'design.ExcessiveParameterListRule',
+    'design.ExcessivePublicCountRule',
+    'design.GodClassRule',
+    'design.NPathComplexityRule',
+    'design.NcssCountRule',
+    'design.SignatureDeclareThrowsExceptionRule',
+    'design.SwitchDensityRule',
+    'documentation.CommentContentRule',
+    'documentation.CommentRequiredRule',
+    'documentation.CommentSizeRule',
+  ].map((rule) => `${RULE_PACKAGE}.${rule}`),
+);

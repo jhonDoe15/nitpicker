@@ -1,4 +1,4 @@
-//! Rules about constructors and classes that only hold static members.
+//! Rules about constructors, classes without one and classes that only hold static members.
 use crate::java::pmd::coded::ctx::{Ctx, Hit, TYPE_DECLARATIONS};
 use crate::java::pmd::coded::{hit, hit_saying};
 
@@ -195,6 +195,33 @@ pub fn use_utility_class(ctx: &Ctx, out: &mut Vec<Hit>) {
                 class,
                 "This utility class has a non-private constructor".to_string(),
             ));
+        }
+    }
+}
+
+const LOMBOK: &[&str] = &[
+    "lombok.Data",
+    "lombok.Value",
+    "lombok.Builder",
+    "lombok.NoArgsConstructor",
+    "lombok.RequiredArgsConstructor",
+    "lombok.AllArgsConstructor",
+];
+
+pub fn at_least_one_constructor(ctx: &Ctx, out: &mut Vec<Hit>) {
+    let ignored = ctx.property_list("ignoredAnnotations", LOMBOK);
+    for &class in ctx.all("ClassDeclaration") {
+        if !ctx.flag(class, "RegularClass")
+            || ctx.has_modifier(class, "static")
+            || !constructors(ctx, class).is_empty()
+            || ignored.iter().any(|name| ctx.annotation_present(class, name))
+        {
+            continue;
+        }
+        let mut members = ctx.declarations(class, "FieldDeclaration");
+        members.extend(ctx.declarations(class, "MethodDeclaration"));
+        if members.is_empty() || members.iter().any(|member| !ctx.has_modifier(*member, "static")) {
+            out.push(hit(class));
         }
     }
 }

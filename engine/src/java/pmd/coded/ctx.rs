@@ -1,5 +1,6 @@
 //! What a ported rule sees of a file: the PMD-shaped tree, its types and the rule's properties.
 mod members;
+mod outer;
 
 use super::usages::Usages;
 use crate::engine::source::SourceFile;
@@ -13,6 +14,8 @@ pub struct Hit {
     pub node: u32,
     pub args: Vec<String>,
     pub message: Option<String>,
+    /// Line and column of a finding that PMD does not report at the start of the node.
+    pub place: Option<(usize, usize)>,
 }
 
 pub struct Ctx<'m, 'a, 't> {
@@ -282,16 +285,16 @@ impl Ctx<'_, '_, '_> {
             .map_or_default(|list| self.kids_named(list, "Annotation").collect())
     }
 
-    /// The methods and other members a type declares directly.
+    /// What a type declares in its body, in document order.
+    pub fn members(&self, declaration: u32) -> &[u32] {
+        let mut kids = self.kids(declaration).iter();
+        kids.find(|kid| self.name(**kid).ends_with("Body"))
+            .map_or_default(|body| self.kids(*body))
+    }
+
+    /// The members of one kind that a type declares directly.
     pub fn declarations(&self, declaration: u32, name: &'static str) -> Vec<u32> {
-        let Some(body) = self
-            .kids(declaration)
-            .iter()
-            .copied()
-            .find(|kid| self.name(*kid).ends_with("Body"))
-        else {
-            return Vec::new();
-        };
-        self.kids_named(body, name).collect()
+        let members = self.members(declaration).iter().copied();
+        members.filter(|member| self.is(*member, name)).collect()
     }
 }

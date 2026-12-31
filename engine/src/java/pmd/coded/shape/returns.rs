@@ -1,4 +1,4 @@
-//! Rules about return statements that add nothing.
+//! Rules about return statements: those that add nothing, and more than one in a method.
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::{hit, hit_with};
 
@@ -113,5 +113,18 @@ pub fn unnecessary_local_before_return(ctx: &Ctx, out: &mut Vec<Hit>) {
         if !order_matters || next == Some(statement) {
             out.push(hit_with(variable, &[&ctx.text(variable, "Name")]));
         }
+    }
+}
+
+pub fn only_one_return(ctx: &Ctx, out: &mut Vec<Hit>) {
+    for body in ctx
+        .all("MethodDeclaration")
+        .iter()
+        .filter_map(|method| ctx.kid(*method, "Block"))
+    {
+        let mut returns = ctx.descendants(body);
+        returns.retain(|node| ctx.is(*node, "ReturnStatement"));
+        returns.pop();
+        out.extend(returns.into_iter().map(hit));
     }
 }

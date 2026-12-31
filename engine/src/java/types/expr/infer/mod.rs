@@ -9,6 +9,7 @@ use tree_sitter::Node;
 
 mod formals;
 mod functions;
+pub mod solve;
 
 /// A call whose type variables are being inferred.
 struct Inference<'c, 't> {
