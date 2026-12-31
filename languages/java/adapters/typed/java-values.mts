@@ -28,6 +28,7 @@ export type JavaPolicy = {
   readonly snapshot?: string | undefined;
   readonly preset?: string | undefined;
   readonly baselineRoot?: string | undefined;
+  readonly liveRoot?: string | undefined;
   readonly policyRoot?: string | undefined;
   readonly logRoot?: string | undefined;
   readonly logLabel?: string | undefined;
@@ -56,7 +57,15 @@ export type JavaPolicy = {
   readonly [field: string]: unknown;
 };
 
-const POLICY_TEXTS = ['snapshot', 'preset', 'baselineRoot', 'policyRoot', 'logRoot', 'logLabel'];
+const POLICY_TEXTS = [
+  'snapshot',
+  'preset',
+  'baselineRoot',
+  'liveRoot',
+  'policyRoot',
+  'logRoot',
+  'logLabel',
+];
 
 export type SourceReader = (file: string) => string | undefined;
 

@@ -25,6 +25,7 @@ export type RunnerPolicy = {
   readonly legacyInventory: string | undefined;
   readonly policyRoot: string | undefined;
   readonly baselineRoot: string | undefined;
+  readonly liveRoot: string | undefined;
   readonly logRoot: string | undefined;
   readonly logLabel: string | undefined;
   readonly snapshot: string;
@@ -199,6 +200,7 @@ export function parseRunnerArguments(
       legacyInventory: values.get('--legacy-inventory'),
       policyRoot: realpathOptional(values.get('--policy-root')),
       baselineRoot: realpathOptional(values.get('--baseline-root')),
+      liveRoot: realpathOptional(values.get('--live-root')),
       logRoot: values.get('--log-root'),
       logLabel: values.get('--log-label'),
       snapshot: values.get('--snapshot') ?? 'head',
@@ -270,6 +272,7 @@ const RUNNER_OPTIONS = [
   '--snapshot',
   '--policy-root',
   '--baseline-root',
+  '--live-root',
   '--log-root',
   '--log-label',
   CRAP_LIMIT_OPTION,
