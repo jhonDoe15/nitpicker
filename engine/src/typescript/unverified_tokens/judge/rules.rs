@@ -26,7 +26,9 @@ const ANSWERS_NO: [&str; 4] = ["status(401", "status(403", "sendStatus(401", "se
 fn turns_away(arm: &str) -> bool {
     let mut goes_on = arm.split("next(").skip(1);
     let carries_on = goes_on.any(|after| after.starts_with(')') || after.starts_with("null"));
-    let hands_error = ["next({", "next(new ", "next(err"].iter().any(|word| arm.contains(word));
+    let hands_error = ["next({", "next(new ", "next(err"]
+        .iter()
+        .any(|word| arm.contains(word));
     let chooses = arm.contains("if (") || arm.contains("if(");
     !carries_on && !chooses && (hands_error || ANSWERS_NO.iter().any(|word| arm.contains(word)))
 }

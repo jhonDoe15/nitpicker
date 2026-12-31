@@ -161,7 +161,13 @@ fn unmarked(files: &Files) -> (Vec<String>, Files) {
         }
     }
     places.sort();
-    (places, files.iter().map(|(file, text)| (file.clone(), text.replace(MARK, ""))).collect())
+    (
+        places,
+        files
+            .iter()
+            .map(|(file, text)| (file.clone(), text.replace(MARK, "")))
+            .collect(),
+    )
 }
 
 fn findings(case: &str, files: &Files) -> Vec<Value> {
@@ -172,7 +178,11 @@ fn findings(case: &str, files: &Files) -> Vec<Value> {
         std::fs::create_dir_all(path.parent().expect("parent")).expect("folder");
         std::fs::write(path, text).expect("fixture");
     }
-    let names: Vec<&str> = files.iter().map(|(file, _)| file.as_str()).filter(|file| !file.ends_with("json")).collect();
+    let names: Vec<&str> = files
+        .iter()
+        .map(|(file, _)| file.as_str())
+        .filter(|file| !file.ends_with("json"))
+        .collect();
     std::fs::write(root.join("files.txt"), names.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args([COMMAND, "--project"])
@@ -192,7 +202,12 @@ fn findings(case: &str, files: &Files) -> Vec<Value> {
 }
 
 fn place(row: &Value) -> String {
-    format!("{}:{}:{}", row["file"].as_str().expect("file"), row["line"], row["column"])
+    format!(
+        "{}:{}:{}",
+        row["file"].as_str().expect("file"),
+        row["line"],
+        row["column"]
+    )
 }
 
 /// Every case that differs, so that one run shows all that is left to do.
@@ -207,9 +222,18 @@ fn assert_cases(text: &str) {
         }
     }
     let told = |(name, (expected, found)): (&&str, &(Vec<String>, Vec<String>))| {
-        format!("{name}\n  expected {}\n  found    {}\n", expected.join(" "), found.join(" "))
+        format!(
+            "{name}\n  expected {}\n  found    {}\n",
+            expected.join(" "),
+            found.join(" ")
+        )
     };
-    assert!(wrong.is_empty(), "{} cases differ:\n{}", wrong.len(), wrong.iter().map(told).collect::<String>());
+    assert!(
+        wrong.is_empty(),
+        "{} cases differ:\n{}",
+        wrong.len(),
+        wrong.iter().map(told).collect::<String>()
+    );
 }
 
 macro_rules! case_files {
@@ -244,13 +268,45 @@ fn messages(text: &str) -> Vec<String> {
     for (name, files) in cases(text) {
         let mut rows = findings(name, &unmarked(&files).1);
         rows.sort_by_key(|row| (row["line"].as_u64(), row["column"].as_u64()));
-        told.extend(rows.iter().map(|row| row["message"].as_str().expect("message").to_string()));
+        told.extend(
+            rows.iter()
+                .map(|row| row["message"].as_str().expect("message").to_string()),
+        );
     }
     told
 }
 
 #[test]
 fn the_message_names_the_query_the_harm_and_the_fix() {
-    let expected: Vec<&str> = include_str!("query_outside_transaction/messages/expected.txt").lines().collect();
-    assert_eq!(messages(include_str!("query_outside_transaction/messages/code.txt")), expected);
+    let expected: Vec<&str> = include_str!("query_outside_transaction/messages/expected.txt")
+        .lines()
+        .collect();
+    assert_eq!(
+        messages(include_str!("query_outside_transaction/messages/code.txt")),
+        expected
+    );
+}
+
+#[test]
+fn long_chains_of_values_and_calls_finish_quickly() {
+    let mut code = String::from("=== chains @prisma\nlet a0: any = prisma;\n");
+    for index in 1..40 {
+        let before = index - 1;
+        code.push_str(&format!("const a{index} = a{before} ?? a{before};\n"));
+    }
+    for index in 0..200 {
+        let next = index + 1;
+        code.push_str(&format!(
+            "const f{index} = async () => {{ await f{next}(); await f{next}(); }};\n"
+        ));
+    }
+    code.push_str("const f200 = async () => a39.stock.deleteMany();\n");
+    code.push_str(
+        "export const run = () => prisma.$transaction(async (tx) => { await f0(); await a39.note.count(); });\n",
+    );
+    let started = std::time::Instant::now();
+    for (name, files) in cases(&code) {
+        findings(name, &files);
+    }
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
 }
