@@ -39,6 +39,12 @@ pub fn line(root: &Path, args: &[&str]) -> Result<String, Failure> {
     text(root, args).map(|found| found.trim().to_string())
 }
 
+pub fn status(root: &Path, args: &[&str]) -> Option<i32> {
+    let mut command = Command::new("git");
+    command.args(args).current_dir(root);
+    finished(command, "").ok()?.status.code()
+}
+
 pub fn fed(root: &Path, args: &[&str], input: &str) -> Option<Vec<u8>> {
     let mut command = Command::new("git");
     command.args(args).current_dir(root);

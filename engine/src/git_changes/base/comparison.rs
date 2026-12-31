@@ -1,4 +1,4 @@
-use super::run::{self, Failure};
+use crate::git_changes::run::{self, Failure};
 use serde::Serialize;
 use std::path::Path;
 

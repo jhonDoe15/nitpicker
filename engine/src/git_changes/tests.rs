@@ -38,7 +38,11 @@ fn repository(name: &str) -> PathBuf {
 fn request(root: &Path, base: &str, capture: bool) -> Request {
     Request {
         root: root.to_string_lossy().into_owned(),
-        base: base.to_string(),
+        base: Some(base.to_string()),
+        configured_base: None,
+        environment: Default::default(),
+        staged: false,
+        skips: None,
         capture,
         projects: Vec::new(),
         formatted: Vec::new(),

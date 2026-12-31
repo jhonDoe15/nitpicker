@@ -1,11 +1,12 @@
 //! `git-changes --request <file> [--out <file>]`: what a comparison reads from git. The request is
-//! `{root, base, capture, projects}`; the answer holds the comparison, the commit of the working tree when `capture`
+//! `{root, base?, configuredBase?, environment, staged, capture, projects, skips?}`; the answer holds the comparison, the commit of the working tree when `capture`
 //! is set, the changes from the merge base to that commit, or to HEAD, the changed lines of each project, and each of
 //! the `formatted` texts as the comparison of two lines reads it.
+mod base;
 mod changes;
-mod comparison;
 mod lines;
 mod run;
+mod skipping;
 mod snapshot;
 #[cfg(test)]
 mod tests;
@@ -13,14 +14,25 @@ mod tests;
 use crate::cli::args::{self, Args};
 use crate::source_text;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::Path;
 
 const COMMAND: &str = "git-changes";
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Request {
     root: String,
-    base: String,
+    #[serde(default)]
+    base: Option<String>,
+    #[serde(default)]
+    configured_base: Option<String>,
+    #[serde(default)]
+    environment: HashMap<String, String>,
+    #[serde(default)]
+    staged: bool,
+    #[serde(default)]
+    skips: Option<skipping::Request>,
     #[serde(default)]
     capture: bool,
     #[serde(default)]
@@ -38,7 +50,10 @@ struct Text {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Answer {
-    comparison: comparison::Comparison,
+    base: base::Choice,
+    comparison: base::Comparison,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    skip_plan: Option<skipping::Plan>,
     #[serde(skip_serializing_if = "Option::is_none")]
     working_tree_sha: Option<String>,
     changes: changes::Changes,
@@ -48,7 +63,16 @@ struct Answer {
 
 fn answer(request: &Request) -> Result<Answer, run::Failure> {
     let root = Path::new(&request.root);
-    let comparison = comparison::resolve(root, &request.base)?;
+    let choice = base::choose(
+        root,
+        &base::Request {
+            explicit: request.base.as_deref(),
+            configured: request.configured_base.as_deref(),
+            environment: &request.environment,
+            staged: request.staged,
+        },
+    )?;
+    let comparison = base::resolve(root, &choice.base_ref)?;
     let working_tree_sha = match request.capture {
         true => Some(snapshot::capture(root, &comparison.head_sha)?),
         false => None,
@@ -65,7 +89,14 @@ fn answer(request: &Request) -> Result<Answer, run::Failure> {
         .iter()
         .map(|project| lines::read(&range, project))
         .collect::<Result<_, _>>()?;
+    let commits = (comparison.merge_base_sha.as_str(), head);
+    let skip_plan = request
+        .skips
+        .as_ref()
+        .map(|skips| skipping::plan(root, commits, &changes, skips));
     Ok(Answer {
+        base: choice,
+        skip_plan,
         comparison,
         working_tree_sha,
         changes,
