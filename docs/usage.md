@@ -2339,6 +2339,9 @@ remove it. The same rules run on every preset whose column in the
 - `unverified-token-trusted` (TypeScript and JavaScript): a token from the caller that is decoded, never verified,
   and then decides who is let in, picks records, goes into a new token or session, or becomes the signed-in user, so
   anyone can write one. Guards and middleware that verify before the handler are followed.
+- `query-outside-transaction` (TypeScript and JavaScript): a query inside a database transaction, or a function
+  called there, that uses the outer client and not the transaction's, so it is not rolled back with the rest. Audit
+  and counter writes, clients that find the transaction by themselves and unclear code are left alone.
 - `stale-prop-copy` (TypeScript and JavaScript): a React component that keeps the first value of a prop, in its own
   state, a form library or an input's `defaultValue`, where the parent can pick another record while the component
   stays on screen without a `key` that changes, so an edit form goes on showing, and saving, the first record.

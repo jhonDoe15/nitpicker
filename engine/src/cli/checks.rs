@@ -27,6 +27,7 @@ const CHECKS: &[Check] = &[
     ("unverified-token-trusted", typescript::unverified_tokens::run),
     ("skipped-request-validation", typescript::request_rules::run),
     ("hidden-job-failure", typescript::hidden_failure::run),
+    ("query-outside-transaction", typescript::outside_transaction::run),
 ];
 
 pub fn run(command: &str, rest: &[String]) {

@@ -24,6 +24,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   rowChangeWithoutEffect: 'row-change-without-effect',
   hiddenJobFailure: 'hidden-job-failure',
   unverifiedTokenTrusted: 'unverified-token-trusted',
+  queryOutsideTransaction: 'query-outside-transaction',
 };
 
 const SCRIPTS = {
@@ -198,6 +199,15 @@ function unverifiedTokenRule(id: string): RuleEntry {
   };
 }
 
+function outsideTransactionRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a query inside a database transaction, or a function called there, that runs on the outer client, so it is not rolled back with the rest or misses what was written; Prisma, Drizzle, TypeORM, Sequelize, Knex, Kysely and MikroORM; audit, log and counter writes, writes before a rollback, clients that find the transaction by themselves, single-connection databases and code the rule cannot read are left alone',
+  };
+}
+
 export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
   return [
     {
@@ -246,5 +256,6 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
     lostUpdateRule(ids.lostStoredUpdate),
     storedSecretRule(ids.storedSecretInResponse),
     rowChangeRule(ids.rowChangeWithoutEffect),
+    outsideTransactionRule(ids.queryOutsideTransaction),
   ];
 }

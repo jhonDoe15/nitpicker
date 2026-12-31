@@ -1,0 +1,77 @@
+=== a_booking_service_with_typeorm @typeorm
+import { BookingRepository } from './booking.repository';
+
+@Injectable()
+export class BookingService {
+  constructor(
+    private readonly bookings: BookingRepository,
+    @InjectRepository(User) private readonly users: Repository<User>,
+    @InjectRepository(Order, 'warehouse') private readonly exported: Repository<Order>,
+    private readonly dataSource: DataSource,
+    private readonly events: EventEmitter2,
+  ) {}
+
+  async book(userId: string, seatId: string) {
+    const booking = await this.dataSource.transaction('REPEATABLE READ', async (manager) => {
+      const user = await «this.users.findOneByOrFail({ id: userId });
+      const seat = await manager.findOne(Order, { where: { id: seatId }, lock: { mode: 'pessimistic_write' } });
+      if (!seat) throw new NotFoundException();
+      await this.bookings.hold(seat.id, user.id, manager);
+      await «this.bookings.hold(seat.id, user.id);
+      await manager.withRepository(this.users).increment({ id: user.id }, 'bookings', 1);
+      await this.exported.insert({ id: seat.id });
+      return manager.save(this.bookings.create({ seatId, userId }));
+    });
+    this.events.emit('booked', booking);
+    return this.bookings.findOneBy({ id: booking.id });
+  }
+
+  async move(id: string, seatId: string) {
+    const runner = this.dataSource.createQueryRunner();
+    await runner.connect();
+    const before = await this.bookings.findOneBy({ id });
+    await runner.startTransaction();
+    try {
+      await runner.manager.update(Order, before.seatId, { free: true });
+      await «this.bookings.update(id, { seatId });
+      if (before.userId === null) {
+        await runner.rollbackTransaction();
+        return null;
+      }
+      await runner.manager.getRepository(User).update(before.userId, { moved: true });
+      await «this.dataSource.query('UPDATE seat SET free = false WHERE id = $1', [seatId]);
+      await runner.commitTransaction();
+    } catch (error) {
+      await runner.rollbackTransaction();
+      await this.users.update(before.userId, { failedMoves: 1 });
+      throw error;
+    } finally {
+      await runner.release();
+    }
+    return this.bookings.findOneBy({ id });
+  }
+}
+--- src/booking.repository.ts
+import { Injectable } from '@nestjs/common';
+import { DataSource, EntityManager, Repository } from 'typeorm';
+import { Booking } from './booking.entity';
+
+@Injectable()
+export class BookingRepository extends Repository<Booking> {
+  constructor(dataSource: DataSource) {
+    super(Booking, dataSource.createEntityManager());
+  }
+
+  async hold(seatId: string, userId: string, manager: EntityManager = this.manager) {
+    await manager.createQueryBuilder().insert().into(Booking).values({ seatId, userId, held: true }).execute();
+  }
+}
+--- src/booking.entity.ts
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+
+@Entity()
+export class Booking {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column() seatId: string;
+  @Column({ nullable: true }) userId: string | null;
+}

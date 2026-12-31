@@ -941,6 +941,26 @@ a query option, a helper or a caller cannot be read. Where it cannot tell what a
 `toJSON` that does more than delete and empty fields, a hook or method it cannot find, a column getter, and, for names
 ending in `id`, an association it cannot follow.
 
+## Queries that leave their transaction (`engine/src/typescript/outside_transaction/`)
+
+`nitpicker-engine query-outside-transaction --out <file> --project <folder> --files <list>` reads the listed files that
+are not tests or generated and name a transaction. It reads imports through the same module reader as payment amounts.
+Test and generated files neither carry findings nor set project-wide settings.
+
+- `openers.rs` finds each transaction: a callback given to `$transaction`, `transaction`, `execute` after
+  `transaction()` or `transactional`, or one opened by hand, which lasts until a commit or rollback.
+- `things/` says what a name stands for: a client, repository, model, class instance or function, also through injected
+  constructor parameters, base classes, barrels and path aliases.
+- `walk/` runs through the code of the transaction. A query counts when it is awaited or returned, does not mention the
+  transaction, and runs on a client of the same pool. A called function is read once for each set of clients it is
+  given, at most 8 calls deep. A nested call that takes the outer handle, and a nested MikroORM `transactional`, count
+  as part of the outer transaction.
+
+Not seen: a named function handed to an array method, a client behind a lazy getter, a handle kept in an object, a
+commit made in a helper or passed to `then`, and which of two injected clients of one class belongs to which database.
+
+A new ORM needs its client in `things/packages.rs` and its query methods in `query/`.
+
 ## Queue consumers that hide their failure (`engine/src/typescript/hidden_failure/`)
 
 `nitpicker-engine hidden-job-failure --out <file> --project <folder> --files <list>` finds the queue consumers that

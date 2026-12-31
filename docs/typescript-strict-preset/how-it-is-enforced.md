@@ -114,7 +114,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `work-outlives-timeout`, `unchanged-search-in-loop`, `overwritten-optional-spread`,
   `overwritten-merge`, `no-imported-state-change`, `skipped-request-validation`, `unrounded-cents`,
   `ignored-falsy-value`, `payment-amount-from-request`, `skipped-month`, `lost-update`, `stored-secret-in-response`, `row-change-without-effect`, `hidden-job-failure`,
-  `unverified-token-trusted`, the unused-API rules and `component-story-missing`, which come from the `coupling` and
+  `unverified-token-trusted`, `query-outside-transaction`, the unused-API rules and `component-story-missing`, which come from the `coupling` and
   `structure` checks, not from ESLint; the JavaScript preset runs them too, except
   `restated-schema`, `lossy-json-type` and `skipped-request-validation`, which need written types. The structure, CRAP
   and coverage rules take an optional `function` (required for `changed-branch-coverage`) that limits the entry to one
@@ -164,7 +164,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `failed-read-as-empty`, `rescanned-stream-text`, `work-outlives-timeout`, `unchanged-search-in-loop`,
   `overwritten-optional-spread`, `overwritten-merge`, `no-imported-state-change`, `skipped-request-validation`,
   `unrounded-cents`, `ignored-falsy-value`, `payment-amount-from-request`, `skipped-month`, `lost-update`, `stored-secret-in-response`, `row-change-without-effect`,
-  `hidden-job-failure` and `unverified-token-trusted` come from the `coupling` and `structure` checks, not from ESLint, and
+  `hidden-job-failure`, `unverified-token-trusted` and `query-outside-transaction` come from the `coupling` and `structure` checks, not from ESLint, and
   take exceptions the same way; the JavaScript preset runs them too, except `restated-schema`, `lossy-json-type` and
   `skipped-request-validation`.
 - `layout.sharedRoots` and `layout.featureRoots` (folder globs, default `<sourceRoot>/main/shared` and

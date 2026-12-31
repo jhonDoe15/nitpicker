@@ -17,6 +17,7 @@ pub mod lost_updates;
 pub mod missing_routes;
 pub mod nest;
 pub mod outlived_timeout;
+pub mod outside_transaction;
 pub mod overwritten;
 pub mod payment_amounts;
 pub mod request_rules;

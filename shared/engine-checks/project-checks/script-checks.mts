@@ -140,6 +140,12 @@ const CHECKS = [
     unchecked: 'Tokens that are decoded, never verified, and then trusted',
     reads: SCRIPTS,
   },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.queryOutsideTransaction,
+    label: 'the check for queries that leave their transaction',
+    unchecked: 'Queries inside a transaction that run on the outer client',
+    reads: SCRIPTS,
+  },
 ];
 
 export function scriptCheckFindings(

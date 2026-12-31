@@ -1,0 +1,167 @@
+=== every_query_on_the_handle @prisma
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    const order = await tx.order.create({ data });
+    await Promise.all(data.lines.map((line: any) => tx.line.create({ data: line })));
+    return tx.order.findUnique({ where: { id: order.id } });
+  });
+=== queries_before_and_after_the_transaction @prisma
+export const place = async (data: any) => {
+  const stock = await prisma.stock.findFirst();
+  const order = await prisma.$transaction(async (tx) => tx.order.create({ data }), { timeout: stock.timeout });
+  await prisma.note.create({ data: { id: order.id } });
+};
+=== a_list_of_queries_runs_as_one_transaction @prisma
+export const place = (data: any) =>
+  prisma.$transaction([prisma.order.create({ data }), prisma.stock.deleteMany(), prisma.$executeRaw`SELECT 1`]);
+=== a_handle_named_like_the_client @prisma
+export const place = (data: any) =>
+  prisma.$transaction(async (prisma) => {
+    await prisma.order.create({ data });
+    await prisma.stock.deleteMany();
+  });
+=== a_function_that_takes_the_handle @prisma
+const reserve = (id: string, client: any = prisma) => client.stock.delete({ where: { id } });
+const note = (id: string, { db = prisma }: any = {}) => db.note.create({ data: { id } });
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    await reserve(data.stockId, tx);
+    await note(data.id, { db: tx });
+  });
+=== a_function_that_picks_the_handle_it_was_given @prisma
+async function reserve(id: string, tx?: any) {
+  if (tx) return tx.stock.delete({ where: { id } });
+  return prisma.stock.delete({ where: { id } });
+}
+export const place = (data: any) => prisma.$transaction(async (tx) => { await reserve(data.stockId, tx); });
+=== an_object_made_from_the_handle @prisma
+import { StockRepository } from './stock';
+const defaults = new StockRepository(prisma);
+export const place = (data: any) =>
+  prisma.$transaction(async (tx) => {
+    const stock = new StockRepository(tx);
+    await stock.reserve(data.stockId);
+    await defaults.withClient(tx).reserve(data.stockId);
+    const bound = defaults.withClient(tx);
+    await bound.reserve(data.stockId);
+  });
+--- src/stock.ts
+export class StockRepository {
+  constructor(private readonly client: any) {}
+  withClient(client: any) { return new StockRepository(client); }
+  async reserve(id: string) { await this.client.stock.delete({ where: { id } }); }
+}
+=== a_client_chosen_at_run_time @prisma
+export const place = (data: any, shared: boolean) =>
+  prisma.$transaction(async (tx) => {
+    const client = shared ? tx : prisma;
+    await client.order.create({ data });
+    let other: any = prisma;
+    if (shared) other = tx;
+    await other.stock.deleteMany();
+    await (data.client ?? prisma).note.create({ data });
+  });
+=== a_client_field_set_to_the_handle
+export class Store {
+  constructor(private client: any) {}
+  save(data: any) {
+    return this.client.$transaction(async (tx: any) => {
+      const outer = this.client;
+      this.client = tx;
+      await this.client.order.create({ data });
+      this.client = outer;
+    });
+  }
+}
+=== typeorm_repositories_bound_to_the_manager @typeorm
+@Injectable()
+export class UserService {
+  constructor(
+    @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly dataSource: DataSource,
+  ) {}
+  register(dto: any) {
+    return this.dataSource.transaction(async (manager) => {
+      const users = manager.withRepository(this.users);
+      await users.save(dto);
+      await manager.withRepository(this.users).update(dto.id, { active: true });
+      await manager.getRepository(User).save(this.users.create(dto));
+      await manager.save(this.users.create(dto));
+      await manager.update(this.users.target, { id: dto.id }, { active: true });
+      return manager.query(this.users.createQueryBuilder().select().getQuery());
+    });
+  }
+}
+=== knex_queries_that_join_with_transacting @knex
+export const place = (order: any) =>
+  knex.transaction(async (trx) => {
+    await knex('orders').transacting(trx).insert(order);
+    await knex('stock').where({ id: 1 }).decrement('count', 1).transacting(trx);
+    await knex.raw('UPDATE stats SET orders = orders + 1').transacting(trx);
+    await knex.batchInsert('lines', order.lines, 500).transacting(trx);
+  });
+=== sequelize_options_that_hold_the_transaction @sequelize
+export const close = (id, extra) =>
+  sequelize.transaction(async (t) => {
+    const options = { where: { id }, transaction: t };
+    const opts = { transaction: t };
+    await Order.destroy(options);
+    await Order.update({ open: false }, { ...opts, where: { id } });
+    await Stock.destroy({ where: { id }, ...extra });
+    const order = await Order.findByPk(id, opts);
+    await order.save(opts);
+    await order.update({ open: false }, { transaction: t });
+    extra.transaction = t;
+    await Stock.findAll(extra);
+  });
+=== sequelize_calls_that_send_no_query @sequelize
+export const add = (data) =>
+  sequelize.transaction(async (t) => {
+    const order = Order.build(data);
+    await order.save({ transaction: t });
+    order.set({ open: true });
+    return order.toJSON();
+  });
+=== kysely_raw_sql_handed_the_transaction @kysely
+export const lock = (id: number) =>
+  db.transaction().execute(async (trx) => {
+    await sql`SELECT pg_advisory_xact_lock(${id})`.execute(trx);
+    const { count } = trx.fn;
+    return trx.selectFrom('code').select(count('id').as('n')).execute();
+  });
+=== a_handle_passed_as_the_last_argument_of_an_own_wrapper
+import { db } from './wrapper';
+export const save = (sqlText: string, values: any[]) =>
+  db.transaction(async (tx: any) => {
+    await db.run(sqlText, values, tx);
+  });
+--- src/wrapper.ts
+export const db: any = { run() {}, transaction() {} };
+=== a_transaction_of_something_that_is_no_database
+import { store, prices } from './store';
+export const save = () =>
+  store.transaction(async (draft: any) => {
+    draft.total = 1;
+    await store.find('total');
+    await prices.update(1);
+  });
+--- src/store.ts
+export const store: any = { transaction() {}, find() {} };
+export const prices: any = { update() {} };
+=== a_handle_that_reaches_a_function_through_a_variable @prisma
+const reserve = (id: string, client: any = prisma) => client.stock.delete({ where: { id } });
+const note = (ctx: any, id: string) => (ctx.db ?? prisma).note.create({ data: { id } });
+export const place = (data: any, ctx: any) =>
+  prisma.$transaction(async (tx) => {
+    const client = tx as unknown as typeof prisma;
+    const inner = { ...ctx, db: tx };
+    await reserve(data.stockId, client);
+    await note(inner, data.id);
+  });
+=== a_mikro_orm_context_held_in_a_variable @mikro
+export const lock = (em: EntityManager) =>
+  em.transactional(async (tem) => {
+    const connection = tem.getConnection();
+    const context = tem.getTransactionContext();
+    await connection.execute('SELECT 1', [], 'all', context);
+  });

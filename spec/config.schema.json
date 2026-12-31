@@ -619,7 +619,9 @@
                         "structure/lost-update",
                         "stored-secret-in-response",
                         "structure/stored-secret-in-response",
-                        "row-change-without-effect"
+                        "row-change-without-effect",
+                        "query-outside-transaction",
+                        "structure/query-outside-transaction"
                       ]
                     }
                   }
@@ -1899,7 +1901,8 @@
                     "unverified-token-trusted",
                     "lost-update",
                     "stored-secret-in-response",
-                    "row-change-without-effect"
+                    "row-change-without-effect",
+                    "query-outside-transaction"
                   ]
                 }
               }
@@ -2225,7 +2228,8 @@
                     "unverified-token-trusted",
                     "lost-update",
                     "stored-secret-in-response",
-                    "row-change-without-effect"
+                    "row-change-without-effect",
+                    "query-outside-transaction"
                   ]
                 }
               }
@@ -2416,7 +2420,9 @@
                           "structure/lost-update",
                           "stored-secret-in-response",
                           "structure/stored-secret-in-response",
-                          "row-change-without-effect"
+                          "row-change-without-effect",
+                          "query-outside-transaction",
+                          "structure/query-outside-transaction"
                         ]
                       },
                       "anyOf": [
@@ -2867,7 +2873,9 @@
                           "structure/lost-update",
                           "stored-secret-in-response",
                           "structure/stored-secret-in-response",
-                          "row-change-without-effect"
+                          "row-change-without-effect",
+                          "query-outside-transaction",
+                          "structure/query-outside-transaction"
                         ]
                       },
                       "anyOf": [
@@ -4471,7 +4479,9 @@
         "structure/lost-update",
         "stored-secret-in-response",
         "structure/stored-secret-in-response",
-        "row-change-without-effect"
+        "row-change-without-effect",
+        "query-outside-transaction",
+        "structure/query-outside-transaction"
       ]
     }
   }

@@ -1,0 +1,1537 @@
+{
+  "issue": 5925,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure"
+  ],
+  "rules": [
+    "query-outside-transaction"
+  ],
+  "runner": "command",
+  "command": [
+    "query-outside-transaction",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ],
+  "expect": "Reports queries inside a transaction that run on the outer client, also through a called function. No wrong reports.",
+  "cases": [
+    {
+      "name": "karrot-sms-codes",
+      "kind": "fix",
+      "repo": "https://github.com/tkdgh7063/karrot-market",
+      "commit": "843a5abf6c8885ea7316dc02344d1725bd941db3",
+      "fixed": "07d60d909520cc48b9eb062166af3b4f2de4f51c",
+      "files": [
+        "package.json",
+        "tsconfig.json",
+        "app/(auth)/sms",
+        "lib"
+      ],
+      "at": [
+        {
+          "file": "app/(auth)/sms/actions.ts",
+          "lines": [
+            90,
+            90
+          ]
+        },
+        {
+          "file": "app/(auth)/sms/actions.ts",
+          "lines": [
+            100,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "name": "optiforge-journal-entries",
+      "kind": "fix",
+      "repo": "https://github.com/KreupAI-Technologies/OptiForge",
+      "commit": "254fd045e9aa85b388158ea31582f7247de0954c",
+      "fixed": "5d67248a2a6111befad19dc533887b2cf75b5978",
+      "files": [
+        "b3-erp/backend/src/modules/finance"
+      ],
+      "at": [
+        {
+          "file": "b3-erp/backend/src/modules/finance/services/journal-entry.service.ts",
+          "lines": [
+            76,
+            76
+          ]
+        },
+        {
+          "file": "b3-erp/backend/src/modules/finance/services/journal-entry.service.ts",
+          "lines": [
+            213,
+            213
+          ]
+        },
+        {
+          "file": "b3-erp/backend/src/modules/finance/services/journal-entry.service.ts",
+          "lines": [
+            374,
+            374
+          ]
+        },
+        {
+          "file": "b3-erp/backend/src/modules/finance/services/journal-entry.service.ts",
+          "lines": [
+            446,
+            446
+          ]
+        },
+        {
+          "file": "b3-erp/backend/src/modules/finance/services/journal-entry.service.ts",
+          "lines": [
+            456,
+            456
+          ]
+        }
+      ]
+    },
+    {
+      "name": "aether-delete-channel",
+      "kind": "fix",
+      "repo": "https://github.com/SeanHiseman/Aether-Social",
+      "commit": "e19dfa1a0956e3daf71f44b30b413f5cbf01d898",
+      "fixed": "a31628df0c0d2a69fb8f9c5699bcb3cdf02aed88",
+      "files": [
+        "package.json",
+        "databaseSetup.js",
+        "models",
+        "routes",
+        "functions"
+      ],
+      "at": [
+        {
+          "file": "routes/directMessages.js",
+          "lines": [
+            83,
+            85
+          ]
+        }
+      ]
+    },
+    {
+      "name": "star7th-coolmonitor",
+      "kind": "sample",
+      "repo": "https://github.com/star7th/coolmonitor",
+      "commit": "bf867195a7c3d8c748d09129b8389497479471b8",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "zhengjiawen44-tatsu",
+      "kind": "sample",
+      "repo": "https://github.com/ZhengJiawen44/tatsu",
+      "commit": "3732e9cfdaf5c718325516e6ef3ba6e70fa928c3",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "hackeac-locations-api",
+      "kind": "sample",
+      "repo": "https://github.com/HackEAC/locations-API",
+      "commit": "76c37782a4a4b8e4083aa7f6e29abc44f2f1f28e",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "kalpaniks-prepoview",
+      "kind": "sample",
+      "repo": "https://github.com/kalpaniks/prepoview",
+      "commit": "24f4f0bc487c2ac4b37b826f72c30ad50f12002c",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "schartrand77-mkw2",
+      "kind": "sample",
+      "repo": "https://github.com/schartrand77/mkw2",
+      "commit": "4c9f501b63d95ef6567e7078820a6c67a0843fbe",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "jhfnetboy-cos72-template-basic",
+      "kind": "sample",
+      "repo": "https://github.com/jhfnetboy/cos72-template-basic",
+      "commit": "50fce3e3d58df269b8f0f9812350f6279466577d",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "zckyachmd-hono-auth",
+      "kind": "sample",
+      "repo": "https://github.com/zckyachmd/hono-auth",
+      "commit": "d366521cbfb610654479cfb1768f92e2beb53e5f",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "piotr-jura-udemy-next-ecommerce",
+      "kind": "sample",
+      "repo": "https://github.com/piotr-jura-udemy/next-ecommerce",
+      "commit": "69b9cf9d82588352d3f1c0ed8d2bfafa384e5398",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "jakops88-hub-long-term-memory-api",
+      "kind": "sample",
+      "repo": "https://github.com/jakops88-hub/Long-Term-Memory-API",
+      "commit": "00a71193475dc3bbbbbcbaceb32dae7ce6a7c621",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "mstein11-ellie",
+      "kind": "sample",
+      "repo": "https://github.com/mstein11/Ellie",
+      "commit": "3fa3261b083636a281884a8205e733f4f146a0e2",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "nilak14-jobverse",
+      "kind": "sample",
+      "repo": "https://github.com/Nilak14/JobVerse",
+      "commit": "7981898fab6957f5cccf7b201a7df05ba75acb80",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "wabwenibrian-infinity-ui",
+      "kind": "sample",
+      "repo": "https://github.com/WabweniBrian/infinity-ui",
+      "commit": "842971c7b9332be370eebe4a1592bc82179ac8b5",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "miko-ai-org-llmbatching",
+      "kind": "sample",
+      "repo": "https://github.com/miko-ai-org/llmbatching",
+      "commit": "12cce8d3630987001f15399f4548f7fa1ba3bc6a",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "filpassops-filpass",
+      "kind": "sample",
+      "repo": "https://github.com/FilPassOps/FilPass",
+      "commit": "f3acf138762dc45ec72e1b3fbe535de3e815e725",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "codepunkt-vitest-environment-prisma-postgres",
+      "kind": "sample",
+      "repo": "https://github.com/codepunkt/vitest-environment-prisma-postgres",
+      "commit": "d0e201e4fbdbbe55ad20d152e0369aec5cff7922",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "prisma-metrics-tutorial-prisma",
+      "kind": "sample",
+      "repo": "https://github.com/prisma/metrics-tutorial-prisma",
+      "commit": "5108be76312806fe5b1194c95cc4963b86f426ce",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "kakomimasu-server",
+      "kind": "sample",
+      "repo": "https://github.com/kakomimasu/server",
+      "commit": "cd03cc228cec041d132f6615a4dbc3fbe9e52d66",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "dolthub-dolt-prisma-example",
+      "kind": "sample",
+      "repo": "https://github.com/dolthub/dolt-prisma-example",
+      "commit": "d2589b47a08803319a6d84a49fc3cc19a0e348d9",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "s07k-kitevo",
+      "kind": "sample",
+      "repo": "https://github.com/S07K/kitevo",
+      "commit": "f69c4cf3f5434caecbe3f62dcdaf624f0198ff81",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "rsametsamyeli-prompt-to-mobile-app-design",
+      "kind": "sample",
+      "repo": "https://github.com/RSametSamyeli/prompt-to-mobile-app-design",
+      "commit": "4b04cf33f8b7fdc3a4ae05e290380e5c01de147f",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "nickolasbenakis-hookgres",
+      "kind": "sample",
+      "repo": "https://github.com/NickolasBenakis/hookgres",
+      "commit": "75fb7dbb4aaa0e0f3d8d352879332a32397a6b58",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "deifos-picturemeai-nextjs",
+      "kind": "sample",
+      "repo": "https://github.com/deifos/picturemeai_nextjs",
+      "commit": "b8350df9132dabce76ab8e15fa0232f24d138823",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "kaishinglo1982-ugc-affiliate-creator-clipping-os",
+      "kind": "sample",
+      "repo": "https://github.com/kaishinglo1982/ugc-affiliate-creator-clipping-os",
+      "commit": "4b0dec6c03a2f7a9cdbb88800aff9b034a6d78f1",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "derekleonhardt-homework",
+      "kind": "sample",
+      "repo": "https://github.com/derekleonhardt/homework",
+      "commit": "36ef19b14ebde39d7909eca975111790cccc557f",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "laststance-nsx",
+      "kind": "sample",
+      "repo": "https://github.com/laststance/nsx",
+      "commit": "358e81a227e156c1fbc3cb68aa2eb8ba179b670a",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "letstri-tanstack-db-pglite",
+      "kind": "sample",
+      "repo": "https://github.com/letstri/tanstack-db-pglite",
+      "commit": "519da484119ad2c171c530070539fa24f3a8d414",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "idmja-wapi",
+      "kind": "sample",
+      "repo": "https://github.com/idMJA/WApi",
+      "commit": "518638d7e38e67c6d563b2db7fb98a79bc9c9b14",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "dibenkobit-tatara",
+      "kind": "sample",
+      "repo": "https://github.com/dibenkobit/tatara",
+      "commit": "12cb15bc6746780e533dc30863e1a59d5584d2e0",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "hyperlink-academy-leaflet",
+      "kind": "sample",
+      "repo": "https://github.com/hyperlink-academy/leaflet",
+      "commit": "f0188231025a1d9e49f25f0abf89a57342ee8a3d",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "iotransit-simple-transit-site",
+      "kind": "sample",
+      "repo": "https://github.com/ioTransit/simple-transit-site",
+      "commit": "40e05b44bced9381fccb74da1a712a32d115bf7b",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "samgomena-avanti",
+      "kind": "sample",
+      "repo": "https://github.com/samgomena/avanti",
+      "commit": "281cce4872bbc746900f02ef24425fefa5ad5b88",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "billsioros-villageroots",
+      "kind": "sample",
+      "repo": "https://github.com/billsioros/villageroots",
+      "commit": "37438895c6cf513a1516738ee5702ca16334929b",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "nauvalazhar-code-design",
+      "kind": "sample",
+      "repo": "https://github.com/nauvalazhar/code-design",
+      "commit": "5872c12d59c73cd3076d4005e389d7430aabfe2e",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "basir-next-15-admin-dashboard",
+      "kind": "sample",
+      "repo": "https://github.com/basir/next-15-admin-dashboard",
+      "commit": "c47b2fc443a62d0d0a73456c7a910f7c7acf8c98",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "caolanbarron-boat-discord",
+      "kind": "sample",
+      "repo": "https://github.com/CaolanBarron/boat-discord",
+      "commit": "57aa5a679fa0d9d176eb328d3d0ad873d7c5143c",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "kaihochak-free-llm-router",
+      "kind": "sample",
+      "repo": "https://github.com/kaihochak/free-llm-router",
+      "commit": "5df82b63532d36461fcdba109dad95579c753bc7",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "mts76000-booklist",
+      "kind": "sample",
+      "repo": "https://github.com/Mts76000/BookList",
+      "commit": "7b6883f59ae59bd02e1b1f032bbe8048f27f4a47",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "ycbing-shortify-ai",
+      "kind": "sample",
+      "repo": "https://github.com/ycbing/Shortify-AI",
+      "commit": "06b6f1aff2e910277e6577cecc69a30d745061c3",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "fulopkovacs-trytanstackdb-com",
+      "kind": "sample",
+      "repo": "https://github.com/fulopkovacs/trytanstackdb.com",
+      "commit": "53d6f2f5bbcbe43608b9d4c04c23346d1b53f16a",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "powerdns-authadmin-powerdns-authadmin",
+      "kind": "sample",
+      "repo": "https://github.com/PowerDNS-AuthAdmin/powerdns-authadmin",
+      "commit": "ab093b93eee8ccb26751f8c6e29db397d34b8aed",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "oocmoe-trance",
+      "kind": "sample",
+      "repo": "https://github.com/oocmoe/trance",
+      "commit": "b23856aa51c3d1b3d0ec5bfb009c3cd26c47fef6",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "umatech-team-nomina-be",
+      "kind": "sample",
+      "repo": "https://github.com/Umatech-team/nomina-be",
+      "commit": "4f1b26eab3ad560d7fa0e8972fb5d1c5357ca117",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "luther-io-pardonned",
+      "kind": "sample",
+      "repo": "https://github.com/luther-io/pardonned",
+      "commit": "97837d94909234c0a938c391d7d63936ba7b9af5",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "jeetch8-blog-app-nextjs",
+      "kind": "sample",
+      "repo": "https://github.com/Jeetch8/blog-app-nextjs",
+      "commit": "454ea0bdaf4b0628d13f23a7ac5e5df733ee0977",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "puruvj-how-long-is-a-click",
+      "kind": "sample",
+      "repo": "https://github.com/PuruVJ/how-long-is-a-click",
+      "commit": "aa661006e1d6a7de0ea83af5c79dbb7797af4110",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "homuracatmadoka-cupedia",
+      "kind": "sample",
+      "repo": "https://github.com/HomuraCatMadoka/CUpedia",
+      "commit": "93bda3ef12a4ff37030dc6892465768bbc6b94e9",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "kyleamathews-expo-db-electric-starter",
+      "kind": "sample",
+      "repo": "https://github.com/KyleAMathews/expo-db-electric-starter",
+      "commit": "ff9877bc68d3abbb7b848535880c8d4491e66499",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "dpuscher-code-scrobble",
+      "kind": "sample",
+      "repo": "https://github.com/dpuscher/code-scrobble",
+      "commit": "9da9746c6976651459c901459bbdcd4066553d58",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "town-center-co-towncenter",
+      "kind": "sample",
+      "repo": "https://github.com/town-center-co/towncenter",
+      "commit": "4e6367490a6f3628dff1d8a0ea432b3cd92cdac5",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "sambabhouria-build-dashboard-app-next-js-15-drizzle-orm-shadcn",
+      "kind": "sample",
+      "repo": "https://github.com/sambabhouria/build-dashboard-app-next.js-15-drizzle-orm-shadcn",
+      "commit": "dae31b8956caf4d5c4ccab9b529a59013a8f72ac",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "netless-io-flat-server",
+      "kind": "sample",
+      "repo": "https://github.com/netless-io/flat-server",
+      "commit": "e6fdf472e9a91aff6302d3e2c4b8bbad19bce854",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "waifuvault-waifuvault",
+      "kind": "sample",
+      "repo": "https://github.com/waifuvault/WaifuVault",
+      "commit": "ae584e7c3fd0bdc83d1772dd82d37406fcc0ef0e",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "yuanzui0728-enclave",
+      "kind": "sample",
+      "repo": "https://github.com/yuanzui0728/Enclave",
+      "commit": "023b653cf9e6a408f6a458731dacefe6b6f52a70",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "calidan-x-summer",
+      "kind": "sample",
+      "repo": "https://github.com/calidan-x/summer",
+      "commit": "32a980a49f58934b3f205ae36da9f654d0f3a8ca",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "z3r0j-nodejs-clean-architecture",
+      "kind": "sample",
+      "repo": "https://github.com/Z3r0J/nodejs-clean-architecture",
+      "commit": "3ee1ca89251104b4ab245e09fede5051338be724",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "v3rt3p-marusya-server",
+      "kind": "sample",
+      "repo": "https://github.com/v3rt3p/marusya-server",
+      "commit": "645e452c65b08ed165a4ef3cdcaf89caedc7c1d1",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "flashpointproject-launcher",
+      "kind": "sample",
+      "repo": "https://github.com/FlashpointProject/launcher",
+      "commit": "2f34c269fe5ee357ae6a6aa6fbe5afc91677668f",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "corruptmods-seerrai",
+      "kind": "sample",
+      "repo": "https://github.com/corruptmods/SeerrAI",
+      "commit": "80338fe7874534dbc1ac6111746f5dc96822ad69",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "decino-viewer-submissions-form",
+      "kind": "sample",
+      "repo": "https://github.com/decino/viewer-submissions-form",
+      "commit": "03fe2a78af95e7a2eae726e01fdac0f0783925c7",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "marknjunge-nest-boilerplate",
+      "kind": "sample",
+      "repo": "https://github.com/MarkNjunge/nest-boilerplate",
+      "commit": "2afe8dca21cb8041adf4ebc55f4ac3c69a28c2bb",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "nestjsadmin-nestshop",
+      "kind": "sample",
+      "repo": "https://github.com/NestjsAdmin/NestShop",
+      "commit": "0ab75ad74816a40d974633fc44efcae64573e446",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "phillippelevidad-phillcode-nestjs-cqrs",
+      "kind": "sample",
+      "repo": "https://github.com/phillippelevidad/phillcode-nestjs-cqrs",
+      "commit": "c671b1844d15184e959ce7e7ef101d98d4aa5b61",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "uparrows-immich-cn",
+      "kind": "sample",
+      "repo": "https://github.com/uparrows/immich_cn",
+      "commit": "5cb987c1498357ff3deda05e4c49193d10a38cbb",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "lidofinance-vaults-api",
+      "kind": "sample",
+      "repo": "https://github.com/lidofinance/vaults-api",
+      "commit": "7d66fbd8eb10223da2735f62eb82353af2a8b33b",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "nnnlog-seoul-youth-house-calendar",
+      "kind": "sample",
+      "repo": "https://github.com/nnnlog/seoul-youth-house-calendar",
+      "commit": "bce5f80916b6f8ea664a0193537dd15e6e7ef1a1",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "ericbollar-fullstack-forum",
+      "kind": "sample",
+      "repo": "https://github.com/EricBollar/Fullstack-Forum",
+      "commit": "6517c3a4b160e254e51ad316593bcb634500acc4",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "coderoyale-coderoyale",
+      "kind": "sample",
+      "repo": "https://github.com/CodeRoyale/CodeRoyale",
+      "commit": "b037833f51c2ab8cd67ad73d602ad707166220a8",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "phillippelevidad-phillcode-nestjs-events",
+      "kind": "sample",
+      "repo": "https://github.com/phillippelevidad/phillcode-nestjs-events",
+      "commit": "2319dd0569807e6e1db7d364520257f2e6b4075a",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "truffecendree-student-peer-review",
+      "kind": "sample",
+      "repo": "https://github.com/TruffeCendree/student-peer-review",
+      "commit": "1631ea982181e540594a18fa27373b7644234c80",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "dancue44-allseerr",
+      "kind": "sample",
+      "repo": "https://github.com/DanCue44/Allseerr",
+      "commit": "caae581b2c9adfda74b6e1662966429f7677705c",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "gm-labs-perch-app-backend",
+      "kind": "sample",
+      "repo": "https://github.com/gm-labs/perch-app-backend",
+      "commit": "50561617071cafa05ba0e764c6a26c04a92e37d4",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "findtruman-official-ugceditor-server",
+      "kind": "sample",
+      "repo": "https://github.com/findtruman-official/ugceditor-server",
+      "commit": "ff64bb49aa7094430f67090e1a074ac624a5a51e",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "abubakrmuminov-pg-smart-search",
+      "kind": "sample",
+      "repo": "https://github.com/abubakrmuminov/pg-smart-search",
+      "commit": "466e43d18387747015228b54071078bdd862da27",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "dylan751-ramen",
+      "kind": "sample",
+      "repo": "https://github.com/dylan751/ramen",
+      "commit": "84f38c64ffbb632ecf79b1172c2a0fcc7d115375",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "phillippelevidad-phillcode-typeorm-relations",
+      "kind": "sample",
+      "repo": "https://github.com/phillippelevidad/phillcode-typeorm-relations",
+      "commit": "9db10308ee41695d6c7e1e76e7100e61a2567ef7",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "cloud-gov-pages-core",
+      "kind": "sample",
+      "repo": "https://github.com/cloud-gov/pages-core",
+      "commit": "e5b1be3814e4e23e5db6bd5034c9bc8692b5b69e",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "pietheinstrengholt-rssmonster",
+      "kind": "sample",
+      "repo": "https://github.com/pietheinstrengholt/rssmonster",
+      "commit": "850901cc723ce616b910823994a3cf698674637c",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "librewiki-liberty-engine",
+      "kind": "sample",
+      "repo": "https://github.com/librewiki/liberty-engine",
+      "commit": "d010f07a8058a7f3a30d1e872e0615f30a2598df",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "ourbigbook-ourbigbook",
+      "kind": "sample",
+      "repo": "https://github.com/ourbigbook/ourbigbook",
+      "commit": "5cdbf2ff748e546d50d78b9ee321603d8282f288",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "sfbrigade-bats-server",
+      "kind": "sample",
+      "repo": "https://github.com/sfbrigade/bats-server",
+      "commit": "c0f2616b46f874571f14bd9677e706607067a55a",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "lfb-nodejs-koa-wxapp",
+      "kind": "sample",
+      "repo": "https://github.com/lfb/nodejs-koa-wxapp",
+      "commit": "15f50cbaee7e90f73619075f1540682c1bba438f",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "gdmuna-ranaminder-back",
+      "kind": "sample",
+      "repo": "https://github.com/gdmuna/RanaMinder-back",
+      "commit": "c4bebea76723f96c9a82f089969faa2b05dcc302",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "ssoonmi-05-20-lecture-notes",
+      "kind": "sample",
+      "repo": "https://github.com/ssoonmi/05-20-Lecture-Notes",
+      "commit": "bc860a68c66b807a223efc125d544330e4386eaf",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "sunft1996-ant-back-server",
+      "kind": "sample",
+      "repo": "https://github.com/sunft1996/ant-back-server",
+      "commit": "77cac2fa5baccd615e78d0bd8b22d60e7db0418d",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "goldl-island",
+      "kind": "sample",
+      "repo": "https://github.com/GoldL/island",
+      "commit": "e3b5b5d52f8ae54450188c0f35c1cb6f4d4551aa",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "packtpublishing-supercharging-node-js-applications-with-sequelize",
+      "kind": "sample",
+      "repo": "https://github.com/PacktPublishing/Supercharging-Node.js-Applications-with-Sequelize",
+      "commit": "87e801df4c1773bf575794041ccf962140400acc",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "denghuacc-node-island",
+      "kind": "sample",
+      "repo": "https://github.com/denghuacc/node-island",
+      "commit": "0e5b161071bd0663052aa6449371c5a177cf7487",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "hbbaly-node",
+      "kind": "sample",
+      "repo": "https://github.com/hbbaly/node",
+      "commit": "94003fd10d6c6ea5a68bf8a9b39607039d8bb6c7",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "peakresponse-peak-server",
+      "kind": "sample",
+      "repo": "https://github.com/peakresponse/peak-server",
+      "commit": "11530f25f4bb8bbb8ec86fece34ad1cd3fdc7fb4",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "usmansbk-sequelize-graphql-auth-service",
+      "kind": "sample",
+      "repo": "https://github.com/usmansbk/sequelize-graphql-auth-service",
+      "commit": "9a9a132c15fb5c970c77b9bc8d7d735c8042d300",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "artashmardoyan-graphql-sequelize",
+      "kind": "sample",
+      "repo": "https://github.com/ArtashMardoyan/graphql-sequelize",
+      "commit": "b91a5dd0f5a95fa930ea56002abf6d1292387580",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "codestates-re-collect-server",
+      "kind": "sample",
+      "repo": "https://github.com/codestates/re-collect-server",
+      "commit": "9799642fa2f076282194e67cee0737bdac38c4d8",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "webitlee-node-js-exam-system",
+      "kind": "sample",
+      "repo": "https://github.com/webitlee/Node.js-exam-system",
+      "commit": "c4038de19ab9c73723bad93fddc83121ef5c7bdd",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "wintu-chirpers-public",
+      "kind": "sample",
+      "repo": "https://github.com/wintu/chirpers-public",
+      "commit": "3e63479a92167926f2d5a2fe926e79ce88f748c7",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "hhs-head-start-ttadp",
+      "kind": "sample",
+      "repo": "https://github.com/HHS/Head-Start-TTADP",
+      "commit": "9a5c511bde02c56b8b1b59d7c2925bc6872905df",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "kryptokrona-hugin-api",
+      "kind": "sample",
+      "repo": "https://github.com/kryptokrona/hugin-api",
+      "commit": "1b2aaacb0a7e66fd1f41fa92619615c3bf400aaa",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "fioprotocol-fio-registrations",
+      "kind": "sample",
+      "repo": "https://github.com/fioprotocol/fio-registrations",
+      "commit": "dc035b39ee4cd4ec3e1d730a2ac3cb7a5a5ec9f0",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "likecoin-puttyimages-web",
+      "kind": "sample",
+      "repo": "https://github.com/likecoin/puttyimages-web",
+      "commit": "0b3b2f5033cc02a2ba3e443f60b4dba01ab720f5",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "ok-data-exchange-okc-jail-blotter-processor",
+      "kind": "sample",
+      "repo": "https://github.com/OK-Data-Exchange/okc-jail-blotter-processor",
+      "commit": "b8b8066683a78bea90203cdd502b9bf56c07eed8",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "yzh990918-node-review",
+      "kind": "sample",
+      "repo": "https://github.com/yzh990918/Node_review",
+      "commit": "27417ff6e193c31b7b1e79f6840082d3ceeb4481",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "tryghost-ghost",
+      "kind": "sample",
+      "repo": "https://github.com/TryGhost/Ghost",
+      "commit": "91417d99600678185d2fab14d9fcfe91756871c7",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "directus-directus",
+      "kind": "sample",
+      "repo": "https://github.com/directus/directus",
+      "commit": "7ef25318fc81c6d713b03e8ba2cc78ee1989facf",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "nocodb-nocodb",
+      "kind": "sample",
+      "repo": "https://github.com/nocodb/nocodb",
+      "commit": "67ed717116c96d8e6b118d7c9a22bc25244129fc",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "nocobase-nocobase",
+      "kind": "sample",
+      "repo": "https://github.com/nocobase/nocobase",
+      "commit": "4cacfaa30cbccdcd19f5e6b548b0a8f39b1d2a0d",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "nangohq-nango",
+      "kind": "sample",
+      "repo": "https://github.com/NangoHQ/nango",
+      "commit": "1db71da9ca2a1f81763736c95db5ff0a93825c93",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "captbaritone-webamp",
+      "kind": "sample",
+      "repo": "https://github.com/captbaritone/webamp",
+      "commit": "e3349cac0b79a09b2d7ebb04c042f6c98efefe56",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "infisical-infisical",
+      "kind": "sample",
+      "repo": "https://github.com/Infisical/infisical",
+      "commit": "df67841ad3fd9031e1ac5359d9e3cb6171b0fb7a",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "namecheap-ilc",
+      "kind": "sample",
+      "repo": "https://github.com/namecheap/ilc",
+      "commit": "cf01f2aa8161cf1f2433ed0794ef8894c0215fac",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "webiny-webiny-js",
+      "kind": "sample",
+      "repo": "https://github.com/webiny/webiny-js",
+      "commit": "be04fc96c096d35815b25e2f19dea3e96c7c7f21",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "mercurjs-mercur",
+      "kind": "sample",
+      "repo": "https://github.com/mercurjs/mercur",
+      "commit": "b7df75d9a6f68d8c8ecfd28574e271eae63f7e50",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "mozilla-blurts-server",
+      "kind": "sample",
+      "repo": "https://github.com/mozilla/blurts-server",
+      "commit": "feb971b4aa9fcd4f53f8044174c21597244936c7",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "lightdash-lightdash",
+      "kind": "sample",
+      "repo": "https://github.com/lightdash/lightdash",
+      "commit": "75133d3bf39afd9dd19a633a57598af25f7b020d",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "bonukai-mediatracker",
+      "kind": "sample",
+      "repo": "https://github.com/bonukai/MediaTracker",
+      "commit": "22aedac26329893b6441d74d12be9a48e190ca9c",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "sidequestjs-sidequest",
+      "kind": "sample",
+      "repo": "https://github.com/sidequestjs/sidequest",
+      "commit": "88561756d57367d9f0793c54289696fcf51e20af",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "1943time-inkdown",
+      "kind": "sample",
+      "repo": "https://github.com/1943time/inkdown",
+      "commit": "4a3666797128a30880444512699d92b84e8d1da6",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "yaozeyuan-stablog",
+      "kind": "sample",
+      "repo": "https://github.com/YaoZeyuan/stablog",
+      "commit": "2f342f56b14d15185fa7ef95f1e8f243fa0d256d",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "jamcalli-pulsarr",
+      "kind": "sample",
+      "repo": "https://github.com/jamcalli/Pulsarr",
+      "commit": "e8b307feb18fa4dfc95852af8cea1f1eee0e885a",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "nearblocks-nearblocks",
+      "kind": "sample",
+      "repo": "https://github.com/Nearblocks/nearblocks",
+      "commit": "00be191d7316d9109d4bb29b72654d5b84467c78",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "rajnandan1-kener",
+      "kind": "sample",
+      "repo": "https://github.com/rajnandan1/kener",
+      "commit": "647f20ce842d427c3b99e35695b11a142f0402c0",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "nasa-cumulus",
+      "kind": "sample",
+      "repo": "https://github.com/nasa/cumulus",
+      "commit": "42a0c102570fa389fec0e7b19e352855ec186df6",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "dstoyanoff-directus-auto-migrate",
+      "kind": "sample",
+      "repo": "https://github.com/dstoyanoff/directus-auto-migrate",
+      "commit": "dc3702ea1a0b9fd024967e14f8270695d5ab538b",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "nine-minds-alga-psa",
+      "kind": "sample",
+      "repo": "https://github.com/Nine-Minds/alga-psa",
+      "commit": "bc0ec7665d393680693dbe0da2f510c98832a10d",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "thematters-matters-server",
+      "kind": "sample",
+      "repo": "https://github.com/thematters/matters-server",
+      "commit": "366424fe33c1ea872c5cd58db114eda3d099e9a8",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "m9sweeper-m9sweeper",
+      "kind": "sample",
+      "repo": "https://github.com/m9sweeper/m9sweeper",
+      "commit": "2bc394b5db0d00e3a5784d388ba26be6451ff9c0",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "politics-rewired-spoke",
+      "kind": "sample",
+      "repo": "https://github.com/politics-rewired/Spoke",
+      "commit": "b8761c733bbca905651b7067d27eb2140f5929b7",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "bluesky-social-bulletin",
+      "kind": "sample",
+      "repo": "https://github.com/bluesky-social/bulletin",
+      "commit": "d2988c4c9189a04c2519a1db2b2d324774d92f6e",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "arkurdev9-siakad-stai",
+      "kind": "sample",
+      "repo": "https://github.com/arkurdev9/siakad-stai",
+      "commit": "43c7d2487706fe332e3488d30c4aa33013077617",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "pizzaface-pizzapi",
+      "kind": "sample",
+      "repo": "https://github.com/Pizzaface/PizzaPi",
+      "commit": "ac3e88b8e5615c15fb861470c597f87e3c7ff138",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "rafaelalmeidatk-nextjs-forum",
+      "kind": "sample",
+      "repo": "https://github.com/rafaelalmeidatk/nextjs-forum",
+      "commit": "78fa2faa14ca84cb6585cff03a92baed587c4fd3",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "imioimi-claude-fleet",
+      "kind": "sample",
+      "repo": "https://github.com/ImIOImI/claude-fleet",
+      "commit": "c5c04e02d3307c529c1b970d1140869dddaf4ba6",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "oultimocoder-cloudflare-planetscale-hono-boilerplate",
+      "kind": "sample",
+      "repo": "https://github.com/OultimoCoder/cloudflare-planetscale-hono-boilerplate",
+      "commit": "3ceabdc9c29a1c1fdb8fbcd3e9c520334a029a78",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "upvalue-tekne",
+      "kind": "sample",
+      "repo": "https://github.com/upvalue/tekne",
+      "commit": "1273b18c611e2e5044fc5b6a6a2c8f1d95612ca1",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "barretlee-agent-pulse",
+      "kind": "sample",
+      "repo": "https://github.com/barretlee/agent-pulse",
+      "commit": "4f217dd53caaaf3108077bae5343adbd6204ea7e",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "rosematcha-butterbook",
+      "kind": "sample",
+      "repo": "https://github.com/rosematcha/butterbook",
+      "commit": "bcaf7cbb151fe128783feb9e4798c647a5633099",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "subframe7536-kysely-sqlite-tools",
+      "kind": "sample",
+      "repo": "https://github.com/subframe7536/kysely-sqlite-tools",
+      "commit": "5271622e05a3bbfc81989f4ac0b5a7a45920f432",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "msaspence-oi",
+      "kind": "sample",
+      "repo": "https://github.com/msaspence/oi",
+      "commit": "2537a4bca27f05705d6b612b8e8c362211579195",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "social-protocols-jabble",
+      "kind": "sample",
+      "repo": "https://github.com/social-protocols/jabble",
+      "commit": "b10298e5397995b86f8200611b194e9a4a347d59",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "wevm-curl-md",
+      "kind": "sample",
+      "repo": "https://github.com/wevm/curl.md",
+      "commit": "367edb7a286b094d7ab651bab4ae4920c7eebbb4",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "stephancill-lazy-indexer",
+      "kind": "sample",
+      "repo": "https://github.com/stephancill/lazy-indexer",
+      "commit": "a0fa257c78f47880fd5bfc89fa82e708677462ca",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "sfbrigade-compass",
+      "kind": "sample",
+      "repo": "https://github.com/sfbrigade/compass",
+      "commit": "311d64774e894c4ff0eb216b8bb2115091e275f0",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "krishnateja2314-iam-provider",
+      "kind": "sample",
+      "repo": "https://github.com/krishnateja2314/iam-provider",
+      "commit": "39024e503abd313f19d3881678a23a608a78d9ae",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "vito0912-abs-agg",
+      "kind": "sample",
+      "repo": "https://github.com/Vito0912/abs-agg",
+      "commit": "7028be690b21af3fd5f4ad0c41d1f39a2c70dcfa",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "gthanasis-ebby",
+      "kind": "sample",
+      "repo": "https://github.com/gthanasis/ebby",
+      "commit": "f8e77454f3022886428b362c88a6fe52c6d721ad",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "automatedempires-oran",
+      "kind": "sample",
+      "repo": "https://github.com/AutomatedEmpires/ORAN",
+      "commit": "fde247f7876fa031216555bfb162eb46c85df953",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "exelearning-exelearning",
+      "kind": "sample",
+      "repo": "https://github.com/exelearning/exelearning",
+      "commit": "8c01423ad854f2c0aa3786e33636af5725a24184",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "noi-ph-hurado",
+      "kind": "sample",
+      "repo": "https://github.com/noi-ph/hurado",
+      "commit": "5c961be13fcfcb768762a1c207f13a5bad56a0a1",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "fredx87-effect-kysely",
+      "kind": "sample",
+      "repo": "https://github.com/Fredx87/effect-kysely",
+      "commit": "40f4c2c970e2cebcd939831f8d02213c178e87dd",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "alkutawi01-jalin",
+      "kind": "sample",
+      "repo": "https://github.com/alkutawi01/jalin",
+      "commit": "5e3521f8d40613feaf5250cef266a21366127135",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "aerobless-orchestrator",
+      "kind": "sample",
+      "repo": "https://github.com/aerobless/orchestrator",
+      "commit": "df6d1d3c00d4b36fd1c048fae63b6a07a718e84d",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "fivestones-family-organizer",
+      "kind": "sample",
+      "repo": "https://github.com/fivestones/family-organizer",
+      "commit": "8d2b1c2fc54c9c4255e9f6e406216b876a2dbaff",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "aleksilassila-reiverr",
+      "kind": "sample",
+      "repo": "https://github.com/aleksilassila/reiverr",
+      "commit": "5923207efa3a537f1c9b6eec6364ad884ce1d06e",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "open-mercato-open-mercato",
+      "kind": "sample",
+      "repo": "https://github.com/open-mercato/open-mercato",
+      "commit": "4c14159590b32b16edc81113d285539d7508a52d",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "ever-co-gauzy",
+      "kind": "sample",
+      "repo": "https://github.com/ever-co/gauzy",
+      "commit": "689921018e675b426cdfe14fca29330cd6bafb58",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "pkuhpc-openscow",
+      "kind": "sample",
+      "repo": "https://github.com/PKUHPC/OpenSCOW",
+      "commit": "8de039b22c51f99c06d59f4337a962ceb46f85dd",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "google-adk-js",
+      "kind": "sample",
+      "repo": "https://github.com/google/adk-js",
+      "commit": "cd168e514a09ba4fda24d9b70cfbf24d8b202da7",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "talodev-backend",
+      "kind": "sample",
+      "repo": "https://github.com/TaloDev/backend",
+      "commit": "69e170d08560cee41bc131c50f4cedd98cb12d26",
+      "files": [
+        "."
+      ]
+    },
+    {
+      "name": "exogee-technology-graphweaver",
+      "kind": "sample",
+      "repo": "https://github.com/exogee-technology/graphweaver",
+      "commit": "309d062667d008d9ac129e5b3da1dc1e0c7bbe7a",
+      "files": [
+        "."
+      ]
+    }
+  ]
+}
