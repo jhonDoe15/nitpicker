@@ -38,7 +38,11 @@ fn projects_that_extend_one_chain_load_side_by_side() {
     written(&root, "base.json", r#"{ "compilerOptions": { "noLib": true } }"#);
     written(&root, "middle.json", r#"{ "extends": "./base.json" }"#);
     for project in ["one", "two"] {
-        written(&root, &format!("{project}/tsconfig.json"), r#"{ "extends": "../middle.json" }"#);
+        written(
+            &root,
+            &format!("{project}/tsconfig.json"),
+            r#"{ "extends": "../middle.json" }"#,
+        );
         written(&root, &format!("{project}/main.ts"), "export const value = 1;\n");
     }
     let folder = root.to_str().expect("unicode").replace('\\', "/");
