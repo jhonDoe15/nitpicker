@@ -113,6 +113,55 @@ describe('folders whose runner clears mocks between tests', () => {
       [{ scope: '.', clearing: 'clears' }],
     ],
     [
+      'nothing behind a folder that only an alias or a test folder names',
+      {
+        'vitest.config.ts':
+          "const alias = { '~': './src' };\nexport default { resolve: { alias: { '@': './src' } }, test: { dir: './src' } };",
+        'src/index.ts': 'export const reset = (send) => send.mockClear();',
+      },
+      [],
+    ],
+    [
+      'nothing behind the sources of an inline project',
+      {
+        'vitest.config.ts':
+          "export default { test: { projects: [{ test: { include: ['./src/a.ts'] } }] } };",
+        'src/a.ts': 'export const reset = (send) => send.mockClear();',
+      },
+      [],
+    ],
+    [
+      'a setup file that a shared module lists',
+      {
+        'vitest.config.ts':
+          "import { files } from './shared';\nexport default { test: { setupFiles: files } };",
+        'shared.ts': "export const files = ['./clear.ts'];",
+        'clear.ts': 'afterEach(() => { vi.clearAllMocks(); });',
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
+      'a custom test environment that clears',
+      {
+        'jest.config.json': '{ "testEnvironment": "./env.js" }',
+        'env.js': 'this.moduleMocker.clearAllMocks();',
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
+      'a config that a workspace list names',
+      {
+        'vitest.workspace.ts': "export default ['./unit.ts'] satisfies string[];",
+        'unit.ts': CLEARS,
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
+      'a config that a JSON workspace names',
+      { 'vitest.workspace.json': '["./unit.ts"]', 'unit.ts': CLEARS },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
       'tooling imports and ts-jest only',
       {
         'vitest.config.ts':
