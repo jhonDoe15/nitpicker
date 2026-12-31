@@ -35,6 +35,16 @@ describe('runtime entries of a linked workspace package', () => {
     expect(runtimeTargets(fields, subpath)).toEqual([]);
   });
 
+  it.each([
+    [{ exports: { './wild/*': './src/*.ts' } }, 'wild/index', ['./src/index.ts']],
+    [{ exports: { './*': './a/*.js', './wild/*': './b/*.js' } }, 'wild/c', ['./b/c.js']],
+    [{ exports: { './*.js': './src/*.ts' } }, 'tool.js', ['./src/tool.ts']],
+    [{ exports: { './*.js': './src/*.ts' } }, 'tool', []],
+    [{ exports: { './wild/*': null, './*': './src/*.js' } }, 'wild/c', []],
+  ])('matches the wildcard export of %j for %s', (fields, subpath, targets) => {
+    expect(runtimeTargets(fields, subpath)).toEqual(targets);
+  });
+
   it('does not use a declaration field as a runtime entry', () => {
     expect(runtimeTargets({ types: 'dist/index.d.ts', typings: 'dist/index.d.ts' }, '')).toEqual([
       'index.js',
