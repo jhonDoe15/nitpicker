@@ -1,3 +1,5 @@
+import { existsSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import {
   sessionsTurnedOff,
   stopSessions,
@@ -22,8 +24,22 @@ const WORKERS = '--max-workers=';
 const SESSIONS_PROPERTY = '-Pnitpicker.engineSessions=';
 const HOSTS_ARGUMENT = `-P${HOSTS_PROPERTY}=`;
 const SESSIONS_OFF_VARIABLE = 'NITPICKER_NO_ENGINE_SESSIONS';
-const LEAN_ADVICE =
-  'nitpicker: the Gradle build ran out of memory; running it again with one worker and without idle engine or tool processes (slower)\n';
+const RERUN_MARKER = 'lean-rerun';
+const RERUN_NOTE =
+  'The Gradle build ran out of memory, so it was run again with one worker and without engine sessions or idle tool JVMs. ' +
+  'These results are from the second run, which is slower: give the machine more memory to avoid it.';
+
+type Noted = {
+  readonly reportBase: string;
+  readonly warn: { readonly write: (text: string) => unknown };
+};
+
+/** The run note of a build that `leanRerun` ran a second time, none for any other build. */
+export function leanRerunNotes(reportBase: string): { tool: string; message: string }[] {
+  return existsSync(path.join(reportBase, RERUN_MARKER))
+    ? [{ tool: 'java', message: RERUN_NOTE }]
+    : [];
+}
 
 function valueOf(args: readonly string[], prefix: string): string | undefined {
   return args.find((argument) => argument.startsWith(prefix))?.slice(prefix.length);
@@ -54,7 +70,7 @@ function leanEnvironment(environment: Environment): Environment {
 export function leanRerun(
   { args, environment }: GradleRun,
   output: string,
-  warn: { readonly write: (text: string) => unknown },
+  { reportBase, warn }: Noted,
 ): GradleRun | undefined {
   if (!MEMORY_LOST.test(output) || sessionsTurnedOff({ ...environment })) {
     return undefined;
@@ -67,6 +83,7 @@ export function leanRerun(
   if (hosts !== undefined) {
     stopAllHosts(hosts);
   }
-  warn.write(LEAN_ADVICE);
+  writeFileSync(path.join(reportBase, RERUN_MARKER), '');
+  warn.write(`nitpicker: ${RERUN_NOTE}\n`);
   return { args: leanArguments(args), environment: leanEnvironment(environment) };
 }
