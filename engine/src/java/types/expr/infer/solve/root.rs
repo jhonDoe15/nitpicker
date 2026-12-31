@@ -92,7 +92,16 @@ impl<'a> Resolver<'a> {
                     if inference(part).is_none() && type_parameter(self.file, root, name).is_none())
             })
         };
-        let unsure = problem.bounds.unsure
+        let converted = problem.bounds.variables.iter().any(|variable| {
+            let found = variable.found.as_ref();
+            variable
+                .vague
+                .as_ref()
+                .zip(found)
+                .is_some_and(|(bound, found)| self.may_be_raw(root, found, bound))
+        });
+        let unsure = converted
+            || problem.bounds.unsure
             || problem.calls.iter().any(|(_, made)| foreign(made))
             || problem.lambdas.iter().any(|(_, taken)| taken.iter().any(foreign));
         walk(root, |node| {
@@ -121,6 +130,23 @@ impl<'a> Resolver<'a> {
             }
         }
         solved.lambdas.extend(problem.lambdas);
+    }
+
+    /// Whether a type may meet the generic bound `bound` only as a raw type: javac then converts the argument
+    /// unchecked and erases the result of the call.
+    fn may_be_raw(&self, at: Node, found: &Type, bound: &str) -> bool {
+        match found {
+            Type::Variable(name) => type_parameter(self.file, at, name).is_none_or(|declared| {
+                let mut generic = false;
+                walk(declared, |node| generic |= node.kind() == "type_arguments");
+                !generic
+            }),
+            Type::Class(..) => self
+                .index
+                .declared_arguments_as(found, bound)
+                .is_none_or(|arguments| arguments.is_empty()),
+            _ => true,
+        }
     }
 
     /// The call a root is, when it has variables to solve: its result depends on them, or a lambda it takes does.
