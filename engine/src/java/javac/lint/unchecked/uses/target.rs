@@ -34,9 +34,13 @@ fn of_node(unchecked: &Unchecked, node: Node) -> Option<Type> {
     of(unchecked, holder?, child)
 }
 
-/// What the function type of a lambda returns.
+/// What the function type of a lambda returns; nothing for a raw one, whose result javac erases.
 fn returned(unchecked: &Unchecked, lambda: Node) -> Option<Type> {
     let target = of_node(unchecked, lambda)?;
+    let raw = matches!(&target, Type::Class(name, arguments) if arguments.is_empty() && unchecked.lint.index.generic(name));
+    if raw || unchecked.top_inherits_raw(&target) {
+        return None;
+    }
     unchecked.resolver.function_type(&target).map(|(_, returned)| returned)
 }
 

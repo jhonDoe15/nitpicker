@@ -194,11 +194,10 @@ fn given(unchecked: &Unchecked, call: Node, resolved: &Call, element: &Type) -> 
         }
     }
     if mentions_any(element, &method.type_parameters) {
-        let spread = &passed[fixed.min(passed.len())..];
-        if matches!(element, Type::Variable(_))
-            && call.child_by_field_name("type_arguments").is_none()
-            && shared::reifiable_whatever_inferred(unchecked, spread)
-        {
+        if shared::casts_to_intersection(&passed[fixed.min(passed.len())..]) {
+            return None;
+        }
+        if shared::reifiable_whatever_inferred(unchecked, call, method, element, &passed[fixed.min(passed.len())..]) {
             return Some(None);
         }
         return inferred(unchecked, call, method, element, &passed[fixed.min(passed.len())..]).map(Some);

@@ -2,13 +2,15 @@
 //! reifiable type, and in comparisons, string concatenation, tests and statements; it warns `unchecked conversion`
 //! where a raw class type meets a parameterized type it is a subtype of, and takes it as it is where that type has the
 //! raw type in the same places (`Class<List>` into `Class<?>`). The engine reports a conversion in a declaration, an
-//! assignment, a `return` and an argument (`passed`), and leaves every other use it cannot place to javac.
+//! assignment, a `return`, an argument (`passed`), the result of a lambda or of a switch rule (`target`) and a
+//! `for` over raw elements, and leaves every other use it cannot place to javac.
 pub mod passed;
 mod target;
 
 use super::values::is_receiver;
 use super::{Unchecked, reifiable};
 use crate::engine::source::parent;
+use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -29,7 +31,13 @@ pub fn use_of<'t>(unchecked: &Unchecked, node: Node<'t>, kind: &Type) -> Use<'t>
         Use::Converted(_) if parenthesized && holder.kind() == "argument_list" => {
             Use::Unsure("a converted argument in parentheses, which javac reports its own way")
         }
-        Use::Converted(_) if holder.kind() == "enhanced_for_statement" => Use::Converted(vec![child]),
+        Use::Converted(_) if holder.kind() == "enhanced_for_statement" => {
+            if unwrap(child) == node {
+                Use::Converted(vec![child])
+            } else {
+                Use::Unsure("a loop over a conditional, which javac converts once")
+            }
+        }
         Use::Converted(mut at) => {
             at.extend(parentheses(node));
             Use::Converted(at)
@@ -128,7 +136,7 @@ fn iterated_use<'t>(unchecked: &Unchecked, statement: Node<'t>, kind: &Type) -> 
     }
     match (element, target.filter(|target| unchecked.known(target))) {
         (Some(element), Some(target)) if raw_conversion(unchecked, &element, &target) => {
-            Use::Converted(vec![statement])
+            Use::Converted(Vec::new())
         }
         _ => Use::Unsure("the elements of a value of a raw type in a for loop"),
     }
