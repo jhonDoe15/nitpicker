@@ -248,6 +248,8 @@ nitpicker-engine typescript-functions --project <folder> --in <file> --out <file
 nitpicker-engine typescript-renamed --files <list> --tree <folder> [--drop-rows] [--out <file>]"),
     internal("settled-files", "the files that Prettier does not have to judge", "\
 nitpicker-engine settled-files --files <list> --options <json> [--out <file>]"),
+    internal("compare-findings", "the findings of a head snapshot matched against those of the base", "\
+nitpicker-engine compare-findings < <request>"),
     internal("token-copies", "copied code, as jscpd finds it", "\
 nitpicker-engine token-copies --in <settings, one scan per line> [--out <file>]"),
     internal("typescript-convention-evidence", "what source files say about a project's conventions", "\

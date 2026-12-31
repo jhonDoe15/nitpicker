@@ -1,6 +1,7 @@
 mod behaviours;
 mod branches;
 mod cli;
+mod compare;
 mod conditions;
 mod container_images;
 mod context;
@@ -113,6 +114,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-lint-plan" => typescript::lint_config::command::run(rest),
         "typescript-lint-policy" => typescript::lint_config::command::run_policy(rest),
         "typescript-renamed" => typescript::renamed::command::run(rest),
+        "compare-findings" => compare::run(rest),
         "token-copies" => token_copies::run(rest),
         "files-with-words" => file_words::run(rest),
         "typescript-convention-evidence" => typescript::rules::convention_evidence::run(rest),

@@ -64,3 +64,11 @@ pub fn append(message: &str, sentence: &str) -> String {
     let trimmed = message.trim_end_matches(is_js_space);
     format!("{}. {sentence}", trimmed.strip_suffix('.').unwrap_or(trimmed))
 }
+
+/// The message with `text` before its sentence, or at its end where it has none.
+pub fn insert_before(message: &str, text: &str) -> String {
+    match SENTENCE.find(message) {
+        Some(route) => format!("{}{text} {}", &message[..route.start()], route.as_str()),
+        None => format!("{message} {text}"),
+    }
+}
