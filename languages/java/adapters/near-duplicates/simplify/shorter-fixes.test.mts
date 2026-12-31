@@ -132,7 +132,7 @@ describe('shorterFixes on several sources', () => {
 
     expect(fixes).toEqual([]);
     expect(notes).toEqual([
-      'The rules about conditions and calculations (shorter-condition) did not run: the engine is off (NITPICKER_ENGINE=off). nitpicker does not start another solver in their place; install or fix the engine to check them.',
+      'The rules about conditions, branches and calculations (shorter-condition) did not run: the engine is off (NITPICKER_ENGINE=off). nitpicker does not start another solver in their place; install or fix the engine to check them.',
     ]);
   });
 });

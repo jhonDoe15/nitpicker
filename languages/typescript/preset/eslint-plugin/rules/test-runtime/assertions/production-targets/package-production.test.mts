@@ -54,7 +54,7 @@ function findings(
           {
             files: ['**/*.ts', '**/*.mjs'],
             languageOptions: { parser: tseslint.parser },
-            plugins: { nitpicker: { rules: { runtime: productionRuntimeRule() } } },
+            plugins: { nitpicker: { rules: { runtime: productionRuntimeRule(process.cwd()) } } },
             rules: { 'nitpicker/runtime': 'error' },
           },
         ],

@@ -43,6 +43,8 @@ pub struct Input<'t> {
     /// The first number and the one behind the last on each line.
     lines: Vec<Option<(usize, usize)>>,
     pub line_count: usize,
+    /// Whether a comment that starts with `/***` is Javadoc too, as palantir-java-format has it.
+    has_starred_javadoc: bool,
 }
 
 fn is_parameter_comment(text: &str) -> bool {
@@ -84,6 +86,10 @@ fn numbered(pieces: Vec<Piece>) -> Vec<Tok> {
 
 impl<'t> Input<'t> {
     pub fn new(text: &'t str) -> Option<Self> {
+        Self::read(text, false)
+    }
+
+    pub fn read(text: &'t str, has_starred_javadoc: bool) -> Option<Self> {
         let toks = numbered(lexer::pieces(text)?);
         let line_count = newlines::lines(text).len();
         let mut input = Input {
@@ -92,6 +98,7 @@ impl<'t> Input<'t> {
             tokens: Vec::new(),
             lines: Vec::new(),
             line_count,
+            has_starred_javadoc,
         };
         input.tokens = input.attached();
         input.lines = input.numbers_by_line();
@@ -104,7 +111,7 @@ impl<'t> Input<'t> {
 
     pub fn is_javadoc(&self, tok: usize) -> bool {
         let text = self.of(tok);
-        text.starts_with("/**") && !text.starts_with("/***") && text.len() > 4
+        text.starts_with("/**") && (self.has_starred_javadoc || !text.starts_with("/***")) && text.len() > 4
     }
 
     pub fn is_parameter_comment(&self, tok: usize) -> bool {
@@ -184,6 +191,17 @@ impl<'t> Input<'t> {
             });
         }
         tokens
+    }
+
+    /// Whether the original writes what follows the last token as it writes other places: it adds a line before a
+    /// comment behind a last `};`, and palantir-java-format loses count of its lines there when they hold a tab.
+    pub fn is_plain_end(&self, is_palantir: bool) -> bool {
+        let last = self.tokens.iter().rev().filter(|token| self.of(token.tok) != "");
+        let last: Vec<usize> = last.map(|token| token.tok).take(2).collect();
+        let end = last.first().map_or(0, |tok| self.toks[*tok].end);
+        let has_comment = self.toks.iter().any(|tok| tok.start >= end && tok.is_comment());
+        let is_stray = last.len() == 2 && self.of(last[0]) == ";" && self.of(last[1]) == "}";
+        !(is_stray && has_comment || is_palantir && self.text[end..].contains(['\t', '\u{c}']))
     }
 
     /// The first and last numbered tok of a token, its comments included.

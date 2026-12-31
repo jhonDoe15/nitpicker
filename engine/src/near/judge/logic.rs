@@ -4,6 +4,7 @@ use crate::near::canonical::effects::is_pure;
 use crate::near::keys::{EXACT, KeyMode, key_of, parameter_positions, shape_mode};
 use crate::near::text::compare_text;
 use crate::near::tree::{Node, Text, Tree, contains, is_jump, make};
+use crate::near::walk::only_statement;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -29,13 +30,6 @@ pub struct Logic {
 struct Guard<'t> {
     condition: &'t Tree,
     body: Tree,
-}
-
-fn only_statement(block: &Tree) -> Option<&Tree> {
-    let statements = &block.children;
-    statements
-        .first()
-        .filter(|_| block.is("block") && statements.len() == 1)
 }
 
 fn assigns_a_name(statement: &Node) -> bool {

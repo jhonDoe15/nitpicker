@@ -19,7 +19,7 @@ const COMMAND: &str = "typescript-functions";
 fn answer(functions: &[Function], out: &str, excepted: &HashSet<String>) {
     let unit_lines: Vec<String> = functions
         .par_iter()
-        .filter(|function| kept::is_judged_alone(&function.tree))
+        .filter(|function| kept::is_judged_alone(&function.file, &function.tree))
         .map(|function| format!("{{\"unit\":{}}}", function.json()))
         .collect();
     let all = functions.iter().map(Function::reportable).collect();

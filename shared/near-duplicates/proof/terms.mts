@@ -50,7 +50,7 @@ const ARITHMETIC = new Set(['+', '-', '*', '/', '%']);
 const COMPARISONS = new Set(['==', '!=', '<', '<=', '>', '>=']);
 const SINGLETONS = new Set(['null']);
 
-export function isIntegerType(type: TreeNode | undefined): boolean {
+function isIntegerType(type: TreeNode | undefined): boolean {
   return type?.kind === 'type' && isOneOf(INTEGER_TYPES, type.value);
 }
 

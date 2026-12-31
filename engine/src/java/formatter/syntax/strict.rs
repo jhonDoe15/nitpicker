@@ -116,6 +116,26 @@ fn is_method_of(owner: &Node, method: &Method) -> bool {
         && method.throws.iter().all(is_class_type)
 }
 
+/// Whether a guard has no lambda with parameters outside of the arguments of a call: javac takes its arrow for the one
+/// of the case.
+fn is_guard(guard: &Node) -> bool {
+    let nodes = flattened(guard);
+    let is_loose = |mut at: usize| {
+        while at > 0 {
+            let (node, parent) = nodes[at];
+            let of = nodes[parent].0;
+            if matches!(of.kind, NodeKind::Call { .. } | NodeKind::New { .. }) && !is_owner(node, of) {
+                return false;
+            }
+            at = parent;
+        }
+        true
+    };
+    !nodes.iter().enumerate().any(|(at, (node, _))| {
+        matches!(&node.kind, NodeKind::Lambda { parameters, .. } if !parameters.is_empty()) && is_loose(at)
+    })
+}
+
 /// Whether only patterns come before the `when` of a case.
 fn is_case(case: &Case) -> bool {
     let is_pattern = |label: &Node| matches!(label.kind, NodeKind::Binding(_) | NodeKind::RecordPattern(..));
@@ -125,7 +145,7 @@ fn is_case(case: &Case) -> bool {
             .iter()
             .any(|(node, _)| matches!(node.kind, NodeKind::Call { .. }))
     };
-    (case.guard.is_none() || is_guarded) && !case.labels.iter().any(has_call)
+    case.guard.as_deref().is_none_or(|guard| is_guarded && is_guard(guard)) && !case.labels.iter().any(has_call)
 }
 
 /// Whether a type may have a member: a field of an interface has a value, and a file has no block of code.

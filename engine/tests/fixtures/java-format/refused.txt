@@ -213,3 +213,11 @@ module m { requires static static a; }
 module m { requires transitive transitive; }
 module m { provides a; }
 import a.b.c; class I {} module m { }
+class A { void f() { switch (f) { case B b when (a -> b) -> x(); default -> y(); } } }
+class A { void f() { switch (f) { case B b when ((a) -> b) -> x(); default -> y(); } } }
+class A { void f() { switch (f) { case B b when z[(a -> b)] -> x(); default -> y(); } } }
+class A { void f() { switch (f) { case B<C>.D d -> x(); default -> y(); } } }
+class A { void f() { switch (f) { case B<C>[] d -> x(); default -> y(); } } }
+class A { void f() { switch (f) { case R(B<C>.D d) -> x(); default -> y(); } } }
+class A { void f() { switch (f) { case B<C>.D(var q) -> x(); default -> y(); } } }
+class A { X a = (var x[]) -> z; }

@@ -1,6 +1,6 @@
 //! The rules about conditions that all languages with a language-neutral tree share: what the code before a
 //! condition already decides about it, the shorter form it has, the whole-number operations that go wrong for values
-//! that reach them, and the results of calls that a comparison misreads.
+//! that reach them, the results of calls that a comparison misreads, and the branches that do the same.
 mod coercions;
 mod decided;
 mod facts;
@@ -15,9 +15,11 @@ mod unit;
 mod walk;
 mod widths;
 
+use crate::branches::{self, branch_findings};
 use crate::engine::guard;
 use crate::near::text::json_text;
 use decided::{Found, Part, decided_conditions};
+use node::neutral::{addressed_names, neutral};
 use node::{Node, Tree};
 use rayon::prelude::*;
 use reading::modelled;
@@ -52,8 +54,12 @@ fn field(line: &mut String, name: &str, value: &str) {
 
 /// The start of a row: the rule, the index of the unit and the line of the place.
 fn row(rule: Rule, at: usize, place: Option<&Node>) -> String {
+    row_at(rule, at, place.and_then(|place| place.start))
+}
+
+fn row_at(rule: Rule, at: usize, start: Option<i64>) -> String {
     let mut line = format!("{{\"rule\":\"{}\",\"unit\":{at}", rule.id());
-    if let Some(start) = place.and_then(|place| place.start) {
+    if let Some(start) = start {
         write!(line, ",\"line\":{start}").expect("write");
     }
     line
@@ -91,6 +97,25 @@ fn shorter_line(at: usize, shorter: &Shorter) -> String {
     line + "}"
 }
 
+fn branch_line(at: usize, found: &branches::Found) -> String {
+    let mut line = row_at(Rule::DuplicateBranch, at, found.line);
+    field(&mut line, "identity", &found.identity);
+    field(&mut line, "subject", &found.subject);
+    field(&mut line, "fix", &found.fix);
+    write!(line, ",\"repeat\":{}}}", found.is_repeat).expect("write");
+    line
+}
+
+fn branch_lines(at: usize, unit: &Unit) -> Vec<String> {
+    let function = branches::Function {
+        file: &unit.file,
+        tree: &neutral(&unit.tree),
+        addressed: addressed_names(&unit.tree),
+    };
+    let found = branch_findings(&function);
+    found.iter().map(|found| branch_line(at, found)).collect()
+}
+
 /// What a rule finds in a unit; `source` is its tree with what is known about its values.
 fn found_by(rule: Rule, at: usize, source: &Modelled, unit: &Unit, shared: &Shared) -> Result<Vec<String>, String> {
     let slips = |found: Vec<Slip>| found.iter().map(|slip| slip_line(rule, at, slip)).collect();
@@ -99,6 +124,7 @@ fn found_by(rule: Rule, at: usize, source: &Modelled, unit: &Unit, shared: &Shar
             .iter()
             .map(|found| decided_line(at, found))
             .collect(),
+        Rule::DuplicateBranch => branch_lines(at, unit),
         Rule::IntegerSlip => slips(integer_slips(source, unit, shared)),
         Rule::ResultSlip => slips(result_slips(unit)),
         Rule::ShorterCondition => shorter_conditions(unit)
