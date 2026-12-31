@@ -36,4 +36,17 @@ public class Dispatch {
         JspRuntimeLibrary.include(request, response, "a.jsp", out, false);
         JspRuntimeLibrary.include(request, response, page, out, false);
     }
+
+    void settled(ServletRequest request, ServletResponse response, JspWriter out, int number, boolean first) {
+        JspRuntimeLibrary.include(request, response, "/a" + number, out, false);
+        JspRuntimeLibrary.include(request, response, fixed(), out, false);
+        String chosen = first ? "/a" : "/b";
+        JspRuntimeLibrary.include(request, response, chosen, out, false);
+        String padded = " /c ";
+        JspRuntimeLibrary.include(request, response, padded.trim(), out, false);
+    }
+
+    static String fixed() {
+        return "/g";
+    }
 }

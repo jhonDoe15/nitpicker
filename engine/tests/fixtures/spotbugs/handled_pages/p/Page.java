@@ -11,4 +11,7 @@ public class Page extends org.apache.jasper.runtime.HttpJspBase {
   void h(JspWriter o, String u, char[] c) throws Exception { o.write(u, 0, 1); o.write(c); o.write(c, 0, 1); }
   void i(JspWriter o, String u) throws Exception { o.append(u); }
   void j(JspWriter o, javax.servlet.http.HttpServletRequest r) throws Exception { o.print(r.getParameter("p")); o.print("x" + r.getParameter("p")); o.print(org.apache.commons.lang3.StringEscapeUtils.escapeHtml4(r.getParameter("p"))); }
+  void k(javax.servlet.ServletResponse r, javax.servlet.http.HttpServletRequest q) throws Exception {
+    r.getWriter().print(q.getParameter("p"));
+  }
 }

@@ -59,7 +59,6 @@ pub const PATTERNS: &[&str] = &[
     "SPRING_FILE_DISCLOSURE",
     "STRUTS_FILE_DISCLOSURE",
     "REQUESTDISPATCHER_FILE_DISCLOSURE",
-    "JSP_INCLUDE",
     "XSS_JSP_PRINT",
     "FORMAT_STRING_MANIPULATION",
     "TRUST_BOUNDARY_VIOLATION",
@@ -367,7 +366,6 @@ pub fn priority(pattern: &str, level: super::Level) -> Option<u8> {
         super::Level::Tainted => 1,
         super::Level::Input if logs => 1,
         super::Level::Unknown if INPUT_ONLY.contains(&pattern) && crate::java::spotbugs::hardened() => return None,
-        super::Level::Unknown | super::Level::Input if pattern == "JSP_INCLUDE" => 1,
         super::Level::Unknown | super::Level::Input => 2,
         super::Level::Safe if logs => return Some(3),
         super::Level::Safe => return None,
@@ -435,8 +433,9 @@ pub fn message(pattern: &str, named: &str, label: &str) -> String {
         }
         "XSS_SERVLET" => format!("This use of {named} could be vulnerable to XSS in the Servlet"),
         "XSS_JSP_PRINT" => "Potential XSS in JSP".to_string(),
-        "JSP_INCLUDE" => "Dynamic JSP inclusion could lead to arbitrary code execution".to_string(),
-        "REQUESTDISPATCHER_FILE_DISCLOSURE" => "RequestDispatcher populated with user controlled parameters".to_string(),
+        "REQUESTDISPATCHER_FILE_DISCLOSURE" => {
+            "RequestDispatcher populated with user controlled parameters".to_string()
+        }
         "HTTP_RESPONSE_SPLITTING" => {
             format!("This use of {named} might be used to include CRLF characters into HTTP headers")
         }

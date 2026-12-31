@@ -656,7 +656,6 @@ HTTP_PARAMETER_POLLUTION	org.apache.commons.httpclient.methods.GetMethod	<init>	
 HTTP_PARAMETER_POLLUTION	org.apache.http.client.methods.HttpGet	<init>	java.lang.String	0
 REQUESTDISPATCHER_FILE_DISCLOSURE	javax.servlet.RequestDispatcher	include	javax.servlet.ServletRequest,javax.servlet.ServletResponse	this
 REQUESTDISPATCHER_FILE_DISCLOSURE	javax.servlet.RequestDispatcher	forward	javax.servlet.ServletRequest,javax.servlet.ServletResponse	this
-JSP_INCLUDE	org.apache.jasper.runtime.JspRuntimeLibrary	include	javax.servlet.ServletRequest,javax.servlet.ServletResponse,java.lang.String,javax.servlet.jsp.JspWriter,boolean	2
 XSS_JSP_PRINT	javax.servlet.jsp.JspWriter	print	java.lang.String	0
 XSS_JSP_PRINT	javax.servlet.jsp.JspWriter	print	java.lang.Object	0
 XSS_JSP_PRINT	javax.servlet.jsp.JspWriter	print	char[]	0
