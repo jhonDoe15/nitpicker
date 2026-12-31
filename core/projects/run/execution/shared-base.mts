@@ -36,10 +36,12 @@ function buildsOutside({ absolute }: PlanProject): boolean {
 }
 
 function inOwnRepository({ absolute, repoPath }: PlanProject): boolean {
-  const names = repoPath === '.' ? [] : repoPath.split('/');
-  return names.some((_name, above) =>
-    existsSync(path.join(path.resolve(absolute, ...names.slice(0, above).map(() => '..')), '.git')),
-  );
+  let folder = absolute;
+  return repoPath.split('/').some(() => {
+    const isOwn = existsSync(path.join(folder, '.git'));
+    folder = path.dirname(folder);
+    return isOwn;
+  });
 }
 
 function sharesNoCheckout(project: PlanProject): boolean {
