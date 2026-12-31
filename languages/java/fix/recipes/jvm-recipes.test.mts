@@ -53,6 +53,7 @@ async function fixTopic(
     environment: {
       NITPICKER_GRADLE: '',
       NITPICKER_MAVEN: 'fake-mvn',
+      NITPICKER_ENGINE: 'off',
       XDG_CACHE_HOME: temporaryRoot('nitpicker-fix-cache-'),
     },
     ...extra,

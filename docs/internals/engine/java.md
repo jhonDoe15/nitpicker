@@ -120,6 +120,38 @@ A module that another module of the build uses may have callers that are not see
 
 When the engine is off or fails, the run says that these rules did not run and reports nothing for them.
 
+## google-java-format (`engine/src/java/formatter/`)
+
+`nitpicker-engine java-format --files <list> --out <file> --left <file> [--aosp] [--formatter-jdk <n>]
+[--skip-javadoc-formatting] [--skip-reflowing-long-strings] [--replace]` says which Java files google-java-format 1.35.0
+would write in another way: their paths, one a line in the order of the list, as the original prints them with
+`--dry-run`. `--replace` writes the files as well. Releases 1.28.0 to 1.34.1 format 12,139 files of open-source libraries
+exactly like 1.35.0, and 1.24.0 and 1.36.0 and later do not, so those nine versions are the ones the engine answers for
+(`languages/java/builds/format/engine-formatter.json`).
+
+**A file is answered only when the answer is certain.** Every step gives nothing for a file it does not fully read, and
+the path then goes to `--left`, for the original to judge. Nothing in the engine reports an unreadable file: the original
+does, with javac's message. Left are:
+
+- a file that the engine's parser, or `syntax/strict.rs` behind it, refuses. The parser reads what javac 21 reads and
+  must never read more, because the original fails on such a file. `strict.rs` holds what javac's parser refuses although
+  it has the shape of Java, such as an expression that is no statement or a constructor with another name;
+- `import module`, which JDKs before 25 do not read, and a file with a `///` comment, unless `--formatter-jdk` names a JDK before 23. From 23 on the original reads such a comment as Markdown;
+- a file that is not UTF-8;
+- Javadoc with something the port cannot tell for certain (`javadoc::is_ambiguous`);
+- a file with more nesting than the parser follows;
+- a long string where the original fails on its own result. Known upstream bugs: it takes the `\t` in `\\t` for a tab and
+  may break the line between the two backslashes, and it splits a literal that is an operand of another operator
+  (`(Object) "long"`), sees that this changes the code, and gives up.
+
+The steps are those of the original: `modifiers.rs` orders modifiers, `input/` splits the text into tokens with the
+comments and blank lines around them, `syntax/` parses, `visit/` turns each construct into a document of breaks and
+levels, `doc/` chooses the breaks that fit and writes the text, `javadoc/` formats doc comments, `imports/` removes unused
+imports and orders the others, and `strings/` wraps long strings and indents text blocks, which lays the file out again.
+
+`engine/tests/java_format.rs` compares the command with files that the original wrote. To renew them, run google-java-format
+1.35.0 on copies of `engine/tests/fixtures/java-format/cases` with `--replace`, with and without the flags named there.
+
 ## Inline suppressions (`engine/src/java/suppressions/`)
 
 `java-suppressions --in <file> [--out <file>]` finds the annotations of Java sources that silence PMD, SpotBugs or Error Prone. The TypeScript side (`languages/java/adapters/suppressions/`) lists the files, words the messages and builds the identities.
