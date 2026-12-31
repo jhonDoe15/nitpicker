@@ -15,7 +15,8 @@ const SOURCE_KEY = new RegExp(
 );
 const PATH_STRING = /^(?:<rootDir>\/)?([^\s]+\.[cm]?[jt]sx?|\.{1,2}\/[^\s.]+)$/u;
 
-const QUOTED = /['"`]([^'"`\n]+)['"`]/gu;
+const QUOTED = /(?=['"`]([^'"`\n]+)['"`])/gu;
+const LOADS = /(?:\bfrom\s+|\brequire\(\s*|\bimport\(\s*)['"]([^'"]+)['"]/gu;
 
 const ts = typescriptApi();
 
@@ -34,9 +35,10 @@ function namesSources(node: TypeScript.Node): boolean {
   );
 }
 
-function mayNamePaths(text: string, specifiers: ReadonlySet<string>): boolean {
+function mayNamePaths(text: string, specifiers: readonly string[]): boolean {
+  const followed = new Set(specifiers.filter((specifier) => specifier.startsWith('.')));
   return firstCaptures(text, QUOTED).some(
-    (value) => !specifiers.has(value) && PATH_STRING.test(value),
+    (value) => !followed.has(value) && PATH_STRING.test(value),
   );
 }
 
@@ -56,10 +58,15 @@ function pathsIn(file: string, text: string): string[] {
   return paths;
 }
 
+function specifiersIn(text: string): string[] {
+  const scanned = ts.preProcessFile(text, true, true).importedFiles.map((each) => each.fileName);
+  return [...new Set([...scanned, ...firstCaptures(text, LOADS)])];
+}
+
 function parsed(file: string): RunnerReferences {
   const text = readFileSync(file, 'utf8');
-  const specifiers = ts.preProcessFile(text, true, true).importedFiles.map((each) => each.fileName);
-  const paths = mayNamePaths(text, new Set(specifiers)) ? pathsIn(file, text) : [];
+  const specifiers = specifiersIn(text);
+  const paths = mayNamePaths(text, specifiers) ? pathsIn(file, text) : [];
   return { text, specifiers, paths };
 }
 

@@ -162,6 +162,23 @@ describe('folders whose runner clears mocks between tests', () => {
       [{ scope: '.', clearing: 'clears' }],
     ],
     [
+      'a setup file after an empty string and an apostrophe',
+      {
+        'vitest.config.ts':
+          "export default { define: { BASE: '' }, test: { name: \"team's\", setupFiles: './clear.ts' } };",
+        'clear.ts': 'afterEach(() => { vi.clearAllMocks(); });',
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
+      'a file required after a regular expression with a backtick',
+      {
+        'jest.config.js': "const re = /`/;\nrequire('./jest.hooks');\nmodule.exports = {};",
+        'jest.hooks.js': 'beforeEach(() => jest.clearAllMocks());',
+      },
+      [{ scope: '.', clearing: 'clears' }],
+    ],
+    [
       'tooling imports and ts-jest only',
       {
         'vitest.config.ts':
