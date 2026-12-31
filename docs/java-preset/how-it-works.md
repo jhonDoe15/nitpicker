@@ -40,7 +40,8 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   the plugin, or a project whose reports are missing, is a tool error, never a pass. Projects of
   an `includeBuild` composite build (in `settings.gradle` or in `pluginManagement`, such as a
   `build-logic` convention-plugin build) and `buildSrc` are separate builds: they are neither
-  analyzed nor configured, so Gradle builds their plugins as it would without nitpicker. A top build
+  analyzed nor configured, so Gradle builds their plugins as it would without nitpicker, except that a
+  quick run starts none of their tests (see "Tests of the build logic" below). A top build
   that only includes builds with Java or Kotlin code is a monorepo: each included build is gated as
   a project of its own (see [Monorepos](../usage.md#monorepos)), and a run inside a build where no
   project applies the plugin names the included builds and the `projects` list that gates them. Each project
@@ -147,10 +148,11 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   original compiler settings, even for later builds outside nitpicker. Run `./gradlew --stop`
   before switching if you need the new setting to take effect immediately.
 - **Tests of the build logic.** Gradle builds `buildSrc` and the included builds before it configures the
-  first project, and a build whose `buildSrc` jar depends on `check` runs their tests there. A `--quick`
-  run turns the `Test` tasks of these nested builds off, as it does the project's own tests; a full run
-  keeps them. A nested build does not get the run's `-P` properties, so the init script reads
-  `nitpicker.quick` from the root build.
+  first project, and a build whose `buildSrc` jar depends on `check` runs their tests there. In a `--quick`
+  run the `Test` tasks of these nested builds finish without starting a test, so a task that reads their
+  output finds empty folders; a full run runs them. A nested build does not get the run's `-P` properties,
+  so `gradle/state/build-logic-tests.gradle` reads `nitpicker.quick` from the root build. Gradle does not
+  pass init scripts of the command line to a build that a `GradleBuild` task starts, so its tests still run.
 - **Gradle task state.** In a temporary checkout nitpicker's own tasks and the Checkstyle tasks do
   not track state: the checkout is new on every run, so Gradle would fingerprint their inputs,
   keep the file records in the daemon's memory and never read them again. Compilation and the
