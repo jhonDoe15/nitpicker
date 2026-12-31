@@ -14,5 +14,5 @@ pytest-rerunfailures==16.7
 pytest-retry==1.7.0
 pytest-xdist==3.8.0
 pytest==9.1.1
-ruff==0.16.8
+ruff==0.17.7
 uv==0.11.32

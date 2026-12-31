@@ -38,8 +38,7 @@ the source root detection already does.
   two statements (mapper calls, `add_argument` lists); dicts keyed by qualified names
   (`Status.NEW: "new"`) are data. Findings are mapped back to the original lines
   because the copy keeps every line break.
-- **Coupling.** `python -I languages/python/adapters/import-scan.py` (the project's interpreter,
-  standard library only) parses every production file with `ast` and prints each file's `import`
+- **Coupling.** `nitpicker-engine python` parses each production file with Ruff and reports each file's `import`
   and `from ... import` statements, including those inside functions and `if TYPE_CHECKING:`
   blocks, which it marks `typeOnly` (the body of an `if TYPE_CHECKING:`, where the flag is `TYPE_CHECKING`
   imported from `typing` or `typing_extensions` (also under an alias or as `typing.TYPE_CHECKING`) or

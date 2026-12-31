@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { functionSpans } from '../../../../shared/engine/spans/function-spans.mts';
-import { pythonCommand, pythonSpans } from './python-spans.mts';
+import { pythonSpans } from './python-spans.mts';
 
 const { temporaryRoot } = useGitFixtures();
 const CART =
@@ -42,16 +42,9 @@ describe('pythonSpans', () => {
     expect(Object.keys(spansOf(files, Object.keys(files)))).toEqual(['cart.py']);
   });
 
-  it('finds none without a Python', () => {
-    vi.stubEnv('PATH', temporaryRoot('nitpicker-no-python-'));
+  it('finds none without the engine', () => {
+    vi.stubEnv('NITPICKER_ENGINE', 'off');
 
     expect(spansOf({ 'cart.py': CART }, ['cart.py'])).toEqual({});
-  });
-
-  it.each([
-    ['win32', 'python'],
-    ['linux', 'python3'],
-  ] as const)('names the command of %s', (platform, command) => {
-    expect(pythonCommand(platform)).toBe(command);
   });
 });

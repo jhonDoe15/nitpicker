@@ -13,7 +13,7 @@ repository's tests, so they stay correct.
 
 ```yaml
 id: axios-without-timeout # custom/axios-without-timeout in findings
-language: typescript # typescript, javascript, java or rust
+language: typescript # typescript, javascript, java, rust or python
 message: 'axios create() has no timeout, so a request can hang forever.'
 severity: error # error (the default) fails the gate; warning reports only
 labels: [reliability] # names from the labels list in the usage guide
@@ -35,7 +35,8 @@ examples:
 ```
 
 `typescript` rules run on `.ts`, `.tsx`, `.mts` and `.cts` files, `javascript` rules on the other
-JavaScript files, `rust` rules on `.rs` files. Plain YAML numbers, `true`, `false` and `null` are not text: quote them.
+JavaScript files, `rust` rules on `.rs` files. `python` rules take the node names of Ruff's syntax tree (no fields) and
+run only through `nitpicker-engine python <folder> --custom-rules <file>`: the Python preset does not run them yet. Plain YAML numbers, `true`, `false` and `null` are not text: quote them.
 
 A rule that needs counting, loops or other logic stays a rule file and adds `plugin: ./checks/x.wasm`, a
 WebAssembly plugin offered each node its `match` accepts (the `match` must name kinds). The plugin decides and

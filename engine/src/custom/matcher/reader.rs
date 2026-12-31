@@ -113,6 +113,7 @@ impl Reader<'_> {
             "imports" if !language.is_script() => {
                 let instead = match language {
                     Language::Rust => "a rust rule matches the `use_declaration` with `pattern`",
+                    Language::Python => "a python rule matches `StmtImport` or `StmtImportFrom`",
                     _ => "a java rule matches the class with `type`",
                 };
                 Some(format!("`imports` is for typescript and javascript rules; {instead}"))
@@ -120,6 +121,7 @@ impl Reader<'_> {
             "type" | "subtypeOf" if !matches!(language, Language::Java | Language::TypeScript) => {
                 let missing = match language {
                     Language::Rust => "custom rust rules run without types",
+                    Language::Python => "custom python rules run without types",
                     _ => "javascript rules run without the compiler's types",
                 };
                 Some(format!("`{key}` is for typescript and java rules: {missing}"))

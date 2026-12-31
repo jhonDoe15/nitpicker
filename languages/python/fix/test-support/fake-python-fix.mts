@@ -123,7 +123,7 @@ export function fakePythonTools({
     }
     calls.push(invocation);
     if (invocation.operation === 'python-probe') {
-      if (invocation.args.some((arg) => arg.endsWith('import-scan.py'))) {
+      if (invocation.args.some((arg) => arg.endsWith('definition-facts.py'))) {
         return { status: 0, stdout: scanned, stderr: '' };
       }
       if (

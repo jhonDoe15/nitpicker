@@ -106,3 +106,21 @@ pub fn rows_of_rust(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
         .chain(broken)
         .collect()
 }
+
+pub fn rows_of_python(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
+    let compiled: Vec<_> = rules.iter().map(super::super::rust::compile).collect();
+    let mut rows = Vec::new();
+    for example in examples {
+        let path = example.path.display().to_string();
+        let text = crate::cli::args::read(&path);
+        match crate::python::tree::parse(&text) {
+            Ok(tree) => rows.extend(
+                super::super::rust::python(&tree, &text, &path, &compiled)
+                    .into_iter()
+                    .map(|found| (found.file, found.rule, found.line, found.column, found.message)),
+            ),
+            Err(error) => rows.push((path, "!parse".to_string(), 0, 0, error)),
+        }
+    }
+    rows
+}

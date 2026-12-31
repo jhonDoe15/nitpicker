@@ -127,25 +127,28 @@ describe('nitpicker with "preset": "python" and mutation testing', () => {
       },
     ]);
   });
+  const IMPORTING = {
+    'src/demo/a.py': 'from demo import b\n\n\ndef value():\n    return 1\n',
+    'src/demo/b.py': 'y = 0\n',
+  };
   it.each([
-    ['an unrelated source was added', { 'src/demo/b.py': 'x = 1\n' }, ['src/demo/a.py.meta']],
-    ['the source itself changed', { 'src/demo/a.py': 'def value():\n    return 3\n' }, []],
+    ['an unrelated source was added', {}, { 'src/demo/b.py': 'x = 1\n' }, ['src/demo/a.py.meta']],
+    ['the source itself changed', {}, { 'src/demo/a.py': 'def value():\n    return 3\n' }, []],
+    ['a module it imports changed', IMPORTING, { 'src/demo/b.py': 'y = 1\n' }, []],
     [
-      'a module it imports changed',
-      {
-        'import-scan.json': '{"src/demo/a.py":[{"level":0,"module":"demo","names":["b"]}]}',
-        'src/demo/b.py': 'y = 1\n',
-      },
+      'a test changed too',
+      {},
+      { 'tests/test_a.py': 'from demo import a\n\nx = 2\n', 'src/demo/b.py': 'x = 1\n' },
       [],
     ],
-    ['a test changed too', { 'tests/test_a.py': 'x = 2\n', 'src/demo/b.py': 'x = 1\n' }, []],
   ])(
     'reuses the base results of the untouched modules on head when %s',
-    async (_, changes, reused) => {
+    async (_, before, changes, reused) => {
       const calls = callsLog();
       const root = pythonRepository({
         'mutants-data.json': mutants([0]),
         'tests/test_a.py': 'x = 1\n',
+        ...before,
       });
       writeFiles(root, changes);
       commit(root, 'change');

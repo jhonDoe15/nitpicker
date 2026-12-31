@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { collectImports, readImportsReport, readCouplingFindings } from '../python-coupling.mts';
+import { readImportsReport, readCouplingFindings } from '../python-coupling.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 
@@ -16,15 +16,6 @@ function directory(files: Readonly<Record<string, string>>): string {
 const importing = (module: string, name: string) => [{ level: 0, module, names: [name] }];
 
 describe('a malformed import report', () => {
-  it('rejects a scan that answers with something other than imports by file', () => {
-    const projectRoot = directory({ 'src/app/a.py': '' });
-    const context = { projectRoot, reportRoot: directory({}), project: { sourceRoots: ['src'] } };
-
-    expect(() => {
-      collectImports(context, () => ({ stdout: '{"src/app/a.py":1}' }));
-    }).toThrow(new TypeError('The import scan report is malformed'));
-  });
-
   it('rejects a stored report without its modules', () => {
     const reportRoot = directory({ 'imports.json': '{"imports":{}}' });
 
