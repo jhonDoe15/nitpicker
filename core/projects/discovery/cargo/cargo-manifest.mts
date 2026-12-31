@@ -5,7 +5,7 @@ import {
   pathDependencies,
   readCargoManifest,
 } from '../../../configuration/project-checks/cargo-workspace.mts';
-import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, isPlainObject, textsOf } from '../../../../shared/values/readers.mts';
 
 export { CARGO_MANIFEST, declaresCargoWorkspace, pathDependencies, readCargoManifest };
 
@@ -22,6 +22,13 @@ export function cargoWorkspaceTable(manifest: unknown): CargoWorkspaceTable | un
         members: textsOf(fieldOf(workspace, 'members')),
         exclude: textsOf(fieldOf(workspace, 'exclude')),
       };
+}
+
+export function declaresCargoProject(directory: string): boolean {
+  const manifest = readCargoManifest(directory);
+  return (
+    cargoWorkspaceSection(manifest) !== undefined || isPlainObject(fieldOf(manifest, 'package'))
+  );
 }
 
 export function cargoPackageName(manifest: unknown): string | undefined {
