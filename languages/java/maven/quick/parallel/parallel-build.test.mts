@@ -217,7 +217,7 @@ describe('a build that reuses the compile of the project', () => {
         },
       });
     };
-    return { run, skips, discard };
+    return { run, skips, discard, root };
   }
 
   const REUSED = ['-Dmaven.main.skip=true', '-Dmaven.test.skip=true'];
@@ -231,10 +231,14 @@ describe('a build that reuses the compile of the project', () => {
     expect(discard).not.toHaveBeenCalled();
   });
 
-  it('compiles again when the reused build fails', () => {
-    const { run, skips, discard } = reusing(new Error('broken'));
+  it('compiles again when the reused build fails, without the lists of the failed one', () => {
+    const { run, skips, discard, root } = reusing(new Error('broken'));
+    const left = path.join(dependencyFolder(root), 'demo');
+    mkdirSync(left, { recursive: true });
 
     run();
+
+    expect(existsSync(left)).toBe(false);
 
     expect(skips).toEqual([REUSED, ['-Dmaven.test.skip=false']]);
     expect(discard).toHaveBeenCalledTimes(1);

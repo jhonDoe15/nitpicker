@@ -1,7 +1,9 @@
 import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { realpathSync } from 'node:fs';
 import { rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { temporaryRootMaker } from '../../../../../core/test-support/temporary-roots.mts';
 import { mavenModule } from '../../test-support/maven-module.mts';
@@ -51,6 +53,15 @@ function mainCompile(live: string): CompileRecord {
   };
 }
 
+function testCompile(live: string): CompileRecord {
+  return {
+    set: 'testCompile/default-testCompile',
+    output: 'target/test-classes',
+    inputs: [path.join(live, TEST, 'ShopTest.java')],
+    classes: ['shop/ShopTest.class'],
+  };
+}
+
 function project() {
   const root = realpathSync(temporary());
   const checkout = path.join(root, 'checkout');
@@ -63,12 +74,7 @@ function project() {
     put(path.join(side, TEST, 'ShopTest.java'), 'class ShopTest {}');
   }
   record(live, mainCompile(live));
-  record(live, {
-    set: 'testCompile/default-testCompile',
-    output: 'target/test-classes',
-    inputs: [path.join(live, TEST, 'ShopTest.java')],
-    classes: ['shop/ShopTest.class'],
-  });
+  record(live, testCompile(live));
   put(path.join(live, 'target/classes/META-INF/services.txt'), 'x', BUILD_TIME);
   put(path.join(live, 'target/classes/shop/Removed.class'), 'old', BUILD_TIME);
   const annotations = path.join(live, 'target/generated-sources/annotations/shop');
@@ -226,6 +232,14 @@ const STALE: readonly (readonly [string, (made: Project) => void])[] = [
     ({ live }) => {
       const compile = mainCompile(live);
       record(live, { ...compile, classes: [...compile.classes, '../Elsewhere.class'] });
+    },
+  ],
+  [
+    'a list naming another source',
+    ({ live }) => {
+      const compile = mainCompile(live);
+      const [, ...rest] = compile.inputs;
+      record(live, { ...compile, inputs: [path.join(live, MAIN, 'Other.java'), ...rest] });
     },
   ],
   [
@@ -419,6 +433,24 @@ describe('placeBuiltOutputs', () => {
     });
 
     expect(placeBuiltOutputs({ ...made, reactor: [later] })).toEqual(PLACED);
+  });
+
+  it('copies nothing for a source whose metadata changed after the compile', async () => {
+    const made = project();
+    const probe = path.join(made.live, 'target/probe');
+    put(probe, '');
+    const compiledAt = statSync(probe).ctimeMs / 1000 + 0.001;
+    await setTimeout(50);
+    record(made.live, mainCompile(made.live), compiledAt);
+    record(made.live, testCompile(made.live), compiledAt);
+
+    const placed = placeBuiltOutputs(made);
+    expect(placed).toEqual(PLACED);
+    placed?.discard();
+    await setTimeout(50);
+    chmodSync(path.join(made.live, MAIN, 'Shop.java'), 0o600);
+
+    expect(placeBuiltOutputs(made)).toBeUndefined();
   });
 
   it('takes out a copy that could not be finished', () => {

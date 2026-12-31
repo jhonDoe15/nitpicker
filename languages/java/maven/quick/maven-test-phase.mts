@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs';
 import path from 'node:path';
 import {
   archunitPatterns,
@@ -20,6 +21,7 @@ import type { PinnedTools } from '../../catalog/java-build.mts';
 import type { MavenModule } from '../typed/maven-values.mts';
 import type { SpawnSettings } from '../typed/module-run.mts';
 import {
+  dependencyFolder,
   dependencyListArguments,
   PROJECT_CHECKS_OFF,
   usesArchunit,
@@ -159,6 +161,7 @@ export function buildAndTest(request: BuildRequest): void {
       throw error;
     }
     request.built.discard();
+    rmSync(dependencyFolder(request.work), { recursive: true, force: true });
     runBuild({ ...request, built: undefined });
   }
 }

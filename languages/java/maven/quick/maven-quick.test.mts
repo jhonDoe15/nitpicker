@@ -1,7 +1,8 @@
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn, SpawnResult } from '../../adapters/typed/java-values.mts';
 import { mavenModule } from '../test-support/maven-module.mts';
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync } from 'node:fs';
+import { rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,7 @@ import { toolDependencies } from '../maven-tools.mts';
 import { withoutTestTools } from './maven-quick.mts';
 import { buildGoals, readTestRuns, runCoverageTools } from './maven-test-phase.mts';
 
+const COMPILED_AT = 4_000_000_000;
 const roots: string[] = [];
 const pinned = readPinnedTools();
 
@@ -111,6 +113,35 @@ describe('a full Maven build that times out', () => {
 });
 
 describe('the Maven build in a quick run', () => {
+  it('skips the compile when the project itself holds a proven one', () => {
+    const { root, spawn, buildCalls } = projectWithFakeMaven({ archunit: false });
+    const live = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-maven-live-')));
+    roots.push(live);
+    cpSync(root, live, { recursive: true });
+    const source = path.join(live, 'src/test/java/shop/ShopTest.java');
+    const status = path.join(live, 'target/maven-status/maven-compiler-plugin/testCompile');
+    const lists = path.join(status, 'default-testCompile');
+    mkdirSync(path.join(live, 'target/test-classes/shop'), { recursive: true });
+    mkdirSync(lists, { recursive: true });
+    for (const [file, text] of [
+      [path.join(live, 'target/test-classes/shop/ShopTest.class'), 'class'],
+      [path.join(lists, 'inputFiles.lst'), `${source}\n`],
+      [path.join(lists, 'createdFiles.lst'), 'shop/ShopTest.class\n'],
+    ] as const) {
+      writeFileSync(file, text);
+      utimesSync(file, COMPILED_AT, COMPILED_AT);
+    }
+    const policy = { quick: true as const, liveRoot: live };
+
+    expect(() => runMavenPreset(root, { maven: 'mvn', spawn, policy })).toThrow(
+      'stop after the build goals',
+    );
+    expect(buildCalls[0]?.filter((argument) => /^-Dmaven\.\w+\.skip=/u.test(argument))).toEqual([
+      '-Dmaven.main.skip=true',
+      '-Dmaven.test.skip=true',
+    ]);
+  });
+
   it.each([
     { where: 'the folder it builds', live: (root: string) => root },
     { where: 'a folder without a compile', live: (root: string) => path.join(root, 'src') },

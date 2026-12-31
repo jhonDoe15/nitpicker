@@ -1,6 +1,5 @@
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { isStrictlyInside } from '../../../../../shared/filesystem.mts';
 import { compiledSet, SETS, type Compiled } from './compile-set.mts';
 import { demand, type BuiltRequest, type Module } from './freshness.mts';
 import { requireUnchangedSince } from './unchanged.mts';
@@ -28,10 +27,8 @@ function compiledModule(request: BuiltRequest, module: Module): Compiled {
 }
 
 function plan(request: BuiltRequest): Plan {
-  const { checkout, reactor } = request;
-  for (const output of reactor.flatMap(outputsOf)) {
-    demand(isStrictlyInside(checkout, output) && !existsSync(output));
-  }
+  const { reactor } = request;
+  demand(!reactor.flatMap(outputsOf).some((output) => existsSync(output)));
   const modules = reactor
     .filter(({ packaging }) => packaging !== 'pom')
     .map((module) => [module, compiledModule(request, module)] as const);
