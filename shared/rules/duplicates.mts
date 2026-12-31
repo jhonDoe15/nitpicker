@@ -1,7 +1,6 @@
 import { RULE_IDS } from '../policy.mts';
 import { hash, metricFindings, occurrenceCounter, positiveInteger } from './finding-parts.mts';
 import { appendAll } from '../lists/items.mjs';
-import { recordsMetrics } from '../head-policy.mts';
 import { memoized } from '../values/caching/memoized.mts';
 import type { Finding } from '../values/findings.mts';
 import { fieldOf, textOf } from '../values/readers.mts';
@@ -125,7 +124,6 @@ export function evaluateDuplicates(clones: readonly CloneInput[], analyzerName: 
   const nextPairOccurrence = occurrenceCounter();
   const nextFragmentOccurrence = occurrenceCounter();
   const fragmentHash = memoized((text: string) => hash(withoutModuleHeaders(text)));
-  const measured = recordsMetrics();
   for (const clone of clones) {
     const first = sideOf(clone.first);
     const second = sideOf(clone.second);
@@ -147,7 +145,7 @@ export function evaluateDuplicates(clones: readonly CloneInput[], analyzerName: 
         ...locationOf(sides[0]),
         ...sizeRatchet(pair, clone, sides),
       },
-      ...(measured ? cloneMetrics({ analyzerName, sides, clone, pair, occurrence }) : []),
+      ...cloneMetrics({ analyzerName, sides, clone, pair, occurrence }),
     ]);
   }
   return findings;

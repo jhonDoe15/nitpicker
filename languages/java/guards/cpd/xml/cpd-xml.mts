@@ -37,19 +37,52 @@ function attributesOf(source: string): Attributes {
   return attributes;
 }
 
-function rangeOf(attributes: Attributes, nameOf: (reported: string) => string): CpdRange {
-  const { path, line, endline, column, endcolumn } = attributes;
-  return {
-    file: nameOf(textOf(path)),
-    line: Number(line),
-    endLine: Number(endline),
-    ...(column === undefined ? {} : { column: Number(column) }),
-    ...(endcolumn === undefined ? {} : { endColumn: Number(endcolumn) }),
-  };
+function rangesOf(closing: string, rest: string, nameOf: (reported: string) => string): CpdRange[] {
+  if (closing !== '') {
+    return [];
+  }
+  const { path, line, endline, column, endcolumn } = attributesOf(rest);
+  return [
+    {
+      file: nameOf(textOf(path)),
+      line: Number(line),
+      endLine: Number(endline),
+      ...(column === undefined ? {} : { column: Number(column) }),
+      ...(endcolumn === undefined ? {} : { endColumn: Number(endcolumn) }),
+    },
+  ];
 }
 
 export function byFile(left: Pick<CpdRange, 'file'>, right: Pick<CpdRange, 'file'>): number {
   return left.file === right.file ? 0 : left.file.localeCompare(right.file);
+}
+
+function opened(closing: string, rest: string): Open | undefined {
+  if (closing !== '' || rest.endsWith('/')) {
+    return undefined;
+  }
+  const { lines, tokens } = attributesOf(rest);
+  return { lines: Number(lines), tokens: Number(tokens), ranges: [] };
+}
+
+function errorOf(closing: string, rest: string): string[] {
+  if (closing !== '') {
+    return [];
+  }
+  const { filename, msg } = attributesOf(rest);
+  return [`${textOf(filename)}: ${textOf(msg)}`];
+}
+
+function closed(open: Open | undefined): CpdDuplication[] {
+  if (open === undefined) {
+    return [];
+  }
+  open.ranges.sort(byFile);
+  return [open];
+}
+
+function tagsOf(xml: string): RegExpExecArray[] {
+  return [...xml.matchAll(TAG)].filter(([, , name]) => name !== undefined);
 }
 
 export function readCpdXml(xml: string, nameOf: (reported: string) => string): CpdXml {
@@ -59,22 +92,14 @@ export function readCpdXml(xml: string, nameOf: (reported: string) => string): C
   const duplications: CpdDuplication[] = [];
   const errors: string[] = [];
   let open: Open | undefined;
-  for (const [, closing, name, rest = ''] of xml.matchAll(TAG)) {
+  for (const [, closing = '', name, rest = ''] of tagsOf(xml)) {
     if (name === 'duplication') {
-      if (open !== undefined) {
-        open.ranges.sort(byFile);
-        duplications.push(open);
-      }
-      const { lines, tokens } = attributesOf(rest);
-      open =
-        closing === '' && !rest.endsWith('/')
-          ? { lines: Number(lines), tokens: Number(tokens), ranges: [] }
-          : undefined;
-    } else if (name === 'file' && closing === '') {
-      open?.ranges.push(rangeOf(attributesOf(rest), nameOf));
-    } else if (name === 'error' && closing === '') {
-      const { filename, msg } = attributesOf(rest);
-      errors.push(`${textOf(filename)}: ${textOf(msg)}`);
+      duplications.push(...closed(open));
+      open = opened(closing, rest);
+    } else if (name === 'error') {
+      errors.push(...errorOf(closing, rest));
+    } else {
+      open?.ranges.push(...rangesOf(closing, rest, nameOf));
     }
   }
   return { duplications, errors };

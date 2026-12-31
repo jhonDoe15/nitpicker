@@ -9,11 +9,11 @@ describe('readCpdXml', () => {
       <file path="Listed.java" totalNumberOfTokens="9"/>
       <duplication lines="3" tokens="120">
         <file line="5" endline="7" column="2" endcolumn="9" path="b/R&amp;D>.java"/>
-        <file line="1" endline="3" path='a/A.java'/>
+        <file line="1" endline="3" path='a/A.java'></file>
         <codefragment><![CDATA[String xml = "</duplication><file path='x'/>";]]></codefragment>
       </duplication>
       <!-- <duplication lines="1" tokens="1"><file path="c.java"/></duplication> -->
-      <error filename="Broken.java" msg="Lexical error at &lt;EOF&gt;"/>
+      <error filename="Broken.java" msg="Lexical error at &lt;EOF&gt;"></error>
     </pmd-cpd>\n`;
 
     expect(readCpdXml(xml, String)).toEqual({
