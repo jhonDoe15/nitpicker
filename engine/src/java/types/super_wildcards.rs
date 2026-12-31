@@ -3,6 +3,8 @@
 //! that is no subtype of B, or B is a proper subtype of L. A wildcard reaches a type only through a declaration, written
 //! in a source file or kept in a class file's `Signature`, so the gate looks at every such declaration of the run: if
 //! each one is safe, no file can have a row. The rules are in `site_is_safe`.
+mod variables;
+
 use super::classfile::{self, Member};
 use super::index::TypeIndex;
 use super::model::Type;
@@ -13,6 +15,7 @@ use crate::engine::source::{SourceFile, named_children, walk};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use variables::variable_keeps_bound;
 
 /// A type parameter as a signature writes it: its name and its bounds, the class bound first, each as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -308,8 +311,13 @@ pub(super) trait Classes {
     fn type_parameters(&self, name: &str) -> Option<Arc<Vec<TypeParameter>>>;
     /// Whether `name` has `of` among its ancestors, itself included.
     fn inherits(&self, name: &str, of: &str) -> bool;
-    /// Whether a source class's type parameter at `position` has no bound but `Object`.
-    fn source_unbounded(&self, name: &str, position: usize) -> bool;
+    /// The class that bounds a source class's type parameter at `position`, `Object` when nothing else does; `None`
+    /// for a bound with type arguments, several bounds or another variable.
+    fn source_bound(&self, name: &str, position: usize) -> Option<String>;
+
+    fn source_unbounded(&self, name: &str, position: usize) -> bool {
+        self.source_bound(name, position).as_deref() == Some("java.lang.Object")
+    }
 }
 
 const OBJECT_BOUND: &str = "Ljava/lang/Object;";
@@ -535,10 +543,8 @@ impl Classes for Indexed<'_> {
         self.index.lineage(name).iter().any(|ancestor| ancestor == of)
     }
 
-    fn source_unbounded(&self, name: &str, position: usize) -> bool {
-        self.index
-            .get(name)
-            .is_some_and(|info| info.unbounded_parameters.get(position) == Some(&true))
+    fn source_bound(&self, name: &str, position: usize) -> Option<String> {
+        self.index.get(name)?.source_bounds.get(position)?.clone()
     }
 }
 
@@ -635,7 +641,9 @@ fn wildcard_is_safe(resolver: &Resolver, classes: &Indexed, wildcard: tree_sitte
     if declared_locally(wildcard, resolver.file, &name) {
         return false;
     }
-    written_is_safe(&name, position, classes) || written_lower_is_safe(resolver, classes, &name, position, wildcard)
+    written_is_safe(&name, position, classes)
+        || written_lower_is_safe(resolver, classes, &name, position, wildcard)
+        || variable_keeps_bound(resolver, classes, &name, position, wildcard)
 }
 
 /// Whether a written `? super L` keeps the bound B of a class file's parameter whatever type holds it: L is a class
@@ -832,10 +840,9 @@ mod tests {
         fn type_parameters(&self, name: &str) -> Option<Arc<Vec<TypeParameter>>> {
             self.classes.get(name).map(|class| Arc::new(class.1.clone()))
         }
-        fn source_unbounded(&self, name: &str, position: usize) -> bool {
-            self.classes
-                .get(name)
-                .is_some_and(|(_, parameters, _)| parameters.get(position).is_some_and(unbounded))
+        fn source_bound(&self, name: &str, position: usize) -> Option<String> {
+            let parameter = self.classes.get(name)?.1.get(position)?;
+            unbounded(parameter).then(|| "java.lang.Object".to_string())
         }
 
         fn inherits(&self, name: &str, of: &str) -> bool {
@@ -1040,7 +1047,10 @@ mod tests {
             !site_is_safe(&site("p/Src", 0, "Ljava/lang/Integer;"), &world),
             "2: source G"
         );
-        assert!(site_is_safe(&site("p/Open", 0, "TU;"), &world), "2: source G, Object bound");
+        assert!(
+            site_is_safe(&site("p/Open", 0, "TU;"), &world),
+            "2: source G, Object bound"
+        );
         assert!(site_is_safe(&site("p/Free", 0, "TU;"), &world), "3: Object bound");
         assert!(
             !site_is_safe(&site("p/Two", 0, "Ljava/lang/Integer;"), &world),
