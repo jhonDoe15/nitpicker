@@ -7,6 +7,7 @@ import { testOptions } from '../../test-runners/test-support/test-options.mts';
 import { strictProjects } from '../test-support/strict-project.mts';
 import { statusesOf, tsconfigPathOf } from '../test-support/survivor-check.mts';
 import { checkSurvivingMutants, openMutationChecker } from './check-survivors.mts';
+import { openProjectSurvivorChecker } from './project-session.mts';
 import { canonicalPath, hasSurvivingMutants, pathKeys } from './mutate-source.mts';
 import { createSourceReader } from './native-projects.mts';
 import { openNativeSurvivorChecker } from './native-session.mts';
@@ -421,5 +422,29 @@ describe('survivor checker fast paths and fallbacks', () => {
       },
     );
     expect(statusesOf(checked)).toEqual(['CompileError']);
+  });
+});
+
+describe('survivor checker with a listed file that is missing (project engine)', () => {
+  it('counts the missing file as a baseline error and still judges a mutant', async () => {
+    const source = 'export const value: number = 1;\n';
+    const root = projects.create(
+      source,
+      {},
+      {
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: { strict: true, types: [], lib: ['ES2022'] },
+          files: ['src/main.ts', 'src/gone.ts'],
+        }),
+      },
+    );
+    const checker = openProjectSurvivorChecker(tsconfigPathOf(root));
+
+    expect(checker.baselineErrorCount).toBe(1);
+    const mutated = source.replace('1', "'bad'");
+    await expect(checker.hasCompileError(path.join(root, 'src/main.ts'), mutated)).resolves.toBe(
+      true,
+    );
+    await checker.close();
   });
 });

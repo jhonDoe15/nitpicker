@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { UNCOLLECTED_TESTS } from '../../catalog/rules/ids/ast-rule-ids.mts';
-import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 
 const DESELECTED_REPORT = 'deselected-tests.jsonl';
 const REPORT_VARIABLE = 'NITPICKER_DESELECTED_REPORT';
@@ -34,7 +34,9 @@ function deselectedEntries(reportRoot: string, projectRoot: string): Entry[] {
     return [];
   }
   const roots = [realpathSync(projectRoot), path.resolve(projectRoot)];
-  const lines = readFileSync(file, 'utf8').split('\n').filter(Boolean);
+  const lines = readFileSync(file, 'utf8')
+    .split(/\r\n|\r|\n/u)
+    .filter(Boolean);
   return lines.flatMap((text) => {
     const record: unknown = JSON.parse(text);
     const relative = insideRoots(roots, textOf(fieldOf(record, 'file')));
@@ -51,24 +53,36 @@ function deselectedEntries(reportRoot: string, projectRoot: string): Entry[] {
   });
 }
 
+function testKey(file: string, subject: string): string {
+  return JSON.stringify([file, subject]);
+}
+
 export function withDeselectedTests(
   rulesReport: string,
   { reportRoot, projectRoot }: { readonly reportRoot: string; readonly projectRoot: string },
 ): string {
-  const reported: Entry[] = JSON.parse(rulesReport);
+  const reported = parseJson(rulesReport);
+  if (!Array.isArray(reported)) {
+    throw new TypeError('The Python rules report is not a list of findings');
+  }
   const known = new Set(
-    reported
-      .filter(({ rule }) => rule === UNCOLLECTED_TESTS)
-      .map((entry) => `${entry.path}::${entry.subject.replace(/ \([^()]*\)$/u, '')}`),
+    listOf(reported)
+      .filter((entry) => fieldOf(entry, 'rule') === UNCOLLECTED_TESTS)
+      .map((entry) =>
+        testKey(
+          textOf(fieldOf(entry, 'path')),
+          textOf(fieldOf(entry, 'subject')).replace(/ \([^()]*\)$/u, ''),
+        ),
+      ),
   );
   const added: Entry[] = [];
   for (const entry of deselectedEntries(reportRoot, projectRoot)) {
-    const key = `${entry.path}::${entry.subject}`;
-    const whole = `${entry.path}::${entry.subject.replace(/\[[\s\S]*$/u, '')}`;
-    if (!known.has(key) && !known.has(whole)) {
+    const key = testKey(entry.path, entry.subject);
+    const whole = testKey(entry.path, entry.subject.replace(/\[[\s\S]*$/u, ''));
+    if (!(known.has(key) || known.has(whole))) {
       known.add(key);
       added.push({ ...entry, subject: `${entry.subject} (deselected)` });
     }
   }
-  return JSON.stringify([...reported, ...added]);
+  return JSON.stringify([...listOf(reported), ...added]);
 }

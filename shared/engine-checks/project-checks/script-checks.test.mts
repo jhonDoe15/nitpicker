@@ -50,37 +50,35 @@ describe('scriptCheckFindings', () => {
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
   });
 
-  it('knows an undefined variable again by its name, whatever client module leads there', () => {
-    const rowOf = (subject: string, client: string) => ({
-      rule: 'undefined-client-env',
-      file: 'src/api.ts',
-      line: 3,
-      message: `undefined in the browser through ${client}`,
+  it.each([
+    {
+      name: 'an undefined variable again by its name, whatever client module leads there',
+      row: { rule: 'undefined-client-env', file: 'src/api.ts', line: 3 },
+      message: (client: string) => `undefined in the browser through ${client}`,
+      cases: [
+        ['API_URL', 'a.tsx'],
+        ['API_URL', 'b.tsx'],
+        ['KEY', 'a.tsx'],
+      ],
+    },
+    {
+      name: 'a kept prop again by its component, whatever the names around it',
+      row: { rule: 'stale-prop-copy', file: 'src/list.tsx', line: 8 },
+      message: (setter: string) => `keeps the first value when ${setter} picks another one`,
+      cases: [
+        ['Form.user', 'setPicked'],
+        ['Form.user', 'setChosen'],
+        ['Card.user', 'setPicked'],
+      ],
+    },
+  ])('knows $name', ({ row, message, cases }) => {
+    const rows = cases.map(([subject, detail = '']) => ({
+      ...row,
+      message: message(detail),
       data: { subject },
-    });
-    const rows = [rowOf('API_URL', 'a.tsx'), rowOf('API_URL', 'b.tsx'), rowOf('KEY', 'a.tsx')];
+    }));
     const [first, renamed, other] = rows.map(
-      (row) => scriptCheckFindings(REQUEST, answering({ findings: [row] }))[0]?.identity,
-    );
-    expect(renamed).toBe(first);
-    expect(other).not.toBe(first);
-  });
-
-  it('knows a kept prop again by its component, whatever the names around it', () => {
-    const rowOf = (subject: string, setter: string) => ({
-      rule: 'stale-prop-copy',
-      file: 'src/list.tsx',
-      line: 8,
-      message: `keeps the first value when ${setter} picks another one`,
-      data: { subject },
-    });
-    const rows = [
-      rowOf('Form.user', 'setPicked'),
-      rowOf('Form.user', 'setChosen'),
-      rowOf('Card.user', 'setPicked'),
-    ];
-    const [first, renamed, other] = rows.map(
-      (row) => scriptCheckFindings(REQUEST, answering({ findings: [row] }))[0]?.identity,
+      (found) => scriptCheckFindings(REQUEST, answering({ findings: [found] }))[0]?.identity,
     );
     expect(renamed).toBe(first);
     expect(other).not.toBe(first);

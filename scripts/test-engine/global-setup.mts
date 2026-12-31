@@ -15,7 +15,9 @@ export function setup(
   const { platform, arch } = process;
   const host = { platform, arch, root, exists: existsSync };
   if (!process.env['NITPICKER_ENGINE'] && findEngine({}, host) === undefined) {
-    const restored = attempt(() => prepareEngine(root, { build: false }));
+    const restored = attempt(() =>
+      prepareEngine(root, { mode: 'restore', environment: process.env }),
+    );
     if (!restored.ok) {
       process.stderr.write(`Shared engine cache unavailable: ${messageOf(restored.error)}\n`);
     }

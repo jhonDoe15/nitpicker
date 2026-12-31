@@ -48,6 +48,8 @@ const layouts = [undefined, 'nested', 'linked'] as const;
 const explained = ['pmd/UnusedLocalVariable', 'coverage', 'MagicNumber'];
 const installer = 'npm@11';
 const cleanSource = 'export function example() {\n  return 1;\n}\n';
+const KEPT_HEAD_CHECKOUT =
+  /[/\\]head-checkouts[/\\][0-9a-f]{16}[/\\]nitpicker-diff-head[/\\]head$/u;
 const violation = 'export function example(){\n  debugger;\n  return 1\n}\n';
 
 const expectedEslintVersion = eslintVersionOf(typedManifest);
@@ -95,6 +97,14 @@ function temporaryFiles(root: string): string[] {
   }
   walk(root);
   return result;
+}
+
+function worktreeKinds(root: string): string[] {
+  const list = checked(root, 'git', ['worktree', 'list', '--porcelain']);
+  return [...list.matchAll(/^worktree (.+)$/gmu)].map(([, folder = '']) => {
+    if (realpathSync(folder) === realpathSync(root)) return 'consumer';
+    return KEPT_HEAD_CHECKOUT.test(folder) ? 'kept head checkout' : folder;
+  });
 }
 
 const suite = enabled ? describe : describe.skip;
@@ -436,9 +446,7 @@ suite('packed nitpicker in a separate consumer', () => {
       it('does not mutate the installed package or leave consumer temporary files/worktrees', () => {
         expect(listing(packageLocation)).toEqual(before);
         expect(temporaryFiles(root)).toEqual([]);
-        expect(
-          checked(root, 'git', ['worktree', 'list', '--porcelain']).match(/^worktree /gm),
-        ).toHaveLength(1);
+        expect(worktreeKinds(root)).toEqual(['consumer', 'kept head checkout']);
       });
       it('resolves the consumer root from a subfolder', () => {
         expect(subfolder?.status, subfolder?.output).toBe(1);

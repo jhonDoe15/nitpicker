@@ -12,6 +12,7 @@ const LEAST_MUTATION_THREADS = 2;
 const HEAP_GOAL = '-XX:GCTimeRatio=4';
 const SHORT_RUN_COMPILER = '-XX:TieredStopAtLevel=1';
 export const MINION_FLAGS = [SHORT_RUN_COMPILER, '-XX:ReservedCodeCacheSize=240m'];
+const KIBI = 1024;
 const HEAP_LIMIT = /^-Xmx(\d+)([kmgt]?)$/iu;
 
 export function toolSlots(cpus = availableParallelism(), memory = plannedMemory()): number {
@@ -24,7 +25,7 @@ function heapBytes(jvmArgs: readonly string[]): number | undefined {
     const [, size, unit = ''] = HEAP_LIMIT.exec(flag) ?? [];
     return size === undefined
       ? []
-      : [Number(size) * 1024 ** ' kmgt'.indexOf(unit.toLowerCase() || ' ')];
+      : [Number(size) * KIBI ** ' kmgt'.indexOf(unit.toLowerCase() || ' ')];
   });
   return sizes.at(-1);
 }
