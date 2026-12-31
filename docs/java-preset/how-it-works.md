@@ -147,19 +147,11 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   `JAVA_TOOL_OPTIONS` to restore all tiers. Full runs add no flag. A reused daemon keeps its
   original compiler settings, even for later builds outside nitpicker. Run `./gradlew --stop`
   before switching if you need the new setting to take effect immediately.
-- **Tests a quick run would still start.** A `--quick` run asks for no `Test` task but its own ArchUnit
-  ones, yet another task can pull one in, such as a `jar` that depends on `check`. When only archives wait
-  for the project's `Test` tasks, directly or through `check` and test or coverage reports, those tasks finish
-  without starting a test or running their `doFirst` and `doLast`. What they depend on, such as the test
-  compilation, still runs. As soon as one other task may read what a test writes, all of them run: a task that
-  waits for a test or its report, one that a test is `finalizedBy`, an archive that packs a test's
-  declared output, or a user nitpicker cannot see. One case is left: an archive that depends on `check` and names
-  a folder the tests fill by its path alone gets an empty folder in a quick run.
 - **Tests of the build logic.** Gradle builds `buildSrc` and the included builds before it configures the
   first project, and a build whose `buildSrc` jar depends on `check` runs their tests there. In a `--quick`
   run the `Test` tasks of these nested builds finish without starting a test, so a task that reads their
   output finds empty folders; a full run runs them. A nested build does not get the run's `-P` properties,
-  so `gradle/state/quick-tests.gradle` reads `nitpicker.quick` from the root build. Gradle does not
+  so `gradle/state/build-logic-tests.gradle` reads `nitpicker.quick` from the root build. Gradle does not
   pass init scripts of the command line to a build that a `GradleBuild` task starts, so its tests still run.
 - **Gradle task state.** In a temporary checkout nitpicker's own tasks and the Checkstyle tasks do
   not track state: the checkout is new on every run, so Gradle would fingerprint their inputs,
