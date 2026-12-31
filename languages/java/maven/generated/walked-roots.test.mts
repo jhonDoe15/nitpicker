@@ -38,6 +38,16 @@ describe('walked roots', () => {
     expect(under(basedir, walkedRoots(module, module.testSourceRoots))).toEqual(['tests']);
   });
 
+  it('leaves out the build folders of the other projects that Gradle named', () => {
+    const basedir = moduleWith(['demo/A.java', 'sub/build/made/B.java', 'sub/src/C.java']);
+    const answered = { buildFolders: [path.join(basedir, 'sub/build')] };
+
+    expect(under(basedir, walkedRoots({ basedir, answered }, [basedir]))).toEqual([
+      'demo',
+      'sub/src',
+    ]);
+  });
+
   it('opens only the folders that lead to a nested source folder', () => {
     const basedir = moduleWith([
       'src/app/App.java',

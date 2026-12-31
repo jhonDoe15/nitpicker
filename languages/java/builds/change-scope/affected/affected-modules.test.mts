@@ -51,6 +51,43 @@ describe('affectedModules', () => {
     expect(affected(['src/main/java/demo/Root.java'])).toBeUndefined();
   });
 
+  describe('with source folders that several modules read', () => {
+    const module = (dir: string, folders: Partial<JavaModule>): JavaModule => ({
+      dir,
+      hasSources: true,
+      requires: [],
+      ...folders,
+    });
+    const sharing = [
+      module('.', { sourceFolders: ['.', 'common'], resourceFolders: [] }),
+      module('core', { sourceFolders: ['core/src/main/java'] }),
+      module('app', { sourceFolders: ['core/src/kit', 'common'], resourceFolders: ['files'] }),
+      module('cli', { sourceFolders: ['core/src/main/java'], resourceFolders: ['.', 'core'] }),
+    ];
+
+    it('adds every reader to the module that holds the file', () => {
+      expect(affected(['core/src/kit/Kit.java'], sharing)).toEqual(['.', 'app', 'core']);
+      expect(affected(['core/src/main/java/Core.java'], sharing)).toEqual(['.', 'cli', 'core']);
+    });
+
+    it('takes the readers alone for a file that no module holds', () => {
+      expect(affected(['common/Shared.java'], sharing)).toEqual(['.', 'app']);
+      expect(affected(['files/a.properties'], sharing)).toEqual(['app']);
+    });
+
+    it('checks everything when the folders of the readers are not all known', () => {
+      const maven = sharing.map(({ resourceFolders: _, ...module }) => module);
+      expect(affected(['common/Shared.java'], maven)).toBeUndefined();
+      expect(affected(['core/src/kit/Kit.java'], maven)).toEqual(['.', 'app', 'core']);
+    });
+
+    it('ignores a resource folder that holds other modules, and never narrows by one', () => {
+      expect(affected(['core/pom.xml'], sharing.slice(1))).toEqual(['core']);
+      expect(affected(['pom.xml'], sharing)).toBeUndefined();
+      expect(affected(['README.md'], sharing)).toBeUndefined();
+    });
+  });
+
   it('counts the sources of a root module that has some', () => {
     const rooted = MODULES.map((module) =>
       module.dir === '.' ? { ...module, hasSources: true } : module,
