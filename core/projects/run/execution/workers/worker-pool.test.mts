@@ -45,6 +45,15 @@ describe('project worker pool', () => {
     expect(progress).toEqual(['nitpicker: [web] step of web\n', 'nitpicker: [api] step of api\n']);
   });
 
+  it('drops output a stream writes after its part of the job ended', async () => {
+    const workers = pool();
+    const finished = await workers.run(launchOf('straggler'));
+    await workers.close();
+
+    expect(finished.stdout).toMatch(/^straggler in \d+$/u);
+    expect(finished.exitCode).toBe(0);
+  });
+
   it('reports a job whose worker stopped and gives the next job a new worker', async () => {
     const workers = pool();
     const crashed = await workers.run(launchOf('crash'));
