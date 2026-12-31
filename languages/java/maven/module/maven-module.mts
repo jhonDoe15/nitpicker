@@ -9,7 +9,7 @@ import { runErrorProne } from '../errorprone/maven-errorprone.mts';
 import { type KotlinAnalysis, analyzeKotlinModule } from '../kotlin/kotlin-module.mts';
 import { KOTLIN_REASON } from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
 import type { ToolTask } from '../parallel/concurrent-tools.mts';
-import { type ModuleAnalysis, runAnalyses } from '../parallel/module-analyses.mts';
+import { type ModuleAnalysis, runAnalyses, type Together } from '../parallel/module-analyses.mts';
 import { runJdeps, runStructure } from '../parallel/module-metrics.mts';
 import { runModuleChecks, runModuleCoverage } from '../parallel/module-tasks.mts';
 import {
@@ -56,12 +56,12 @@ type ModuleRequest = SpawnSettings & {
   readonly pitHistory: PitHistory;
   readonly pitDeadline: number | undefined;
 };
-type SourceRun = ModuleRequest & {
-  readonly besideModules: boolean;
-  readonly reportDir: string;
-  readonly springArch: boolean;
-  readonly coverage: Pick<CoverageRun, 'testsRan'> | undefined;
-};
+type SourceRun = ModuleRequest &
+  Together & {
+    readonly reportDir: string;
+    readonly springArch: boolean;
+    readonly coverage: Pick<CoverageRun, 'testsRan'> | undefined;
+  };
 type Kotlin = Omit<KotlinAnalysis<MavenModule>, 'manifest'>;
 type FamilyTasks = Omit<EngineFamiliesOptions, 'spawn'> & { readonly together: boolean };
 type SpotbugsRun = Pick<ModuleTools, 'reportDir' | 'tools' | 'configs' | 'timeoutMs'> & {
@@ -196,9 +196,7 @@ export function staleOutputs(module: MavenModule): string[] {
   ];
 }
 
-function moduleAnalysis(
-  request: ModuleRequest & Pick<SourceRun, 'besideModules'>,
-): ModuleAnalysis<ModuleFailure> {
+function moduleAnalysis(request: ModuleRequest & Together): ModuleAnalysis<ModuleFailure> {
   const { module, classpaths, pinned, quick, testsSkipped } = request;
   const reportDir = path.join(module.basedir, MAVEN_REPORT_DIRECTORY);
   const isArchunit = archunitMatcher(module.archunitIncludes);
@@ -241,9 +239,8 @@ export function analyzeModules(
   requests: readonly ModuleRequest[],
   run: Pick<MavenRun, 'quick' | 'spawn'>,
 ): ModuleFailure[] {
-  const besideModules = run.quick && requests.length > 1;
   return runAnalyses(
-    requests.map((request) => () => moduleAnalysis({ ...request, besideModules })),
+    requests.map((request) => (together) => moduleAnalysis({ ...request, ...together })),
     run,
   );
 }

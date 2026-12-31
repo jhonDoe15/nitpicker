@@ -5,13 +5,15 @@ export type ModuleAnalysis<Failure> = {
   readonly tasks: readonly ToolTask[];
   readonly finish: () => Failure | undefined;
 };
-type Prepare<Failure> = () => ModuleAnalysis<Failure>;
+export type Together = { readonly besideModules: boolean };
+type Prepare<Failure> = (together: Together) => ModuleAnalysis<Failure>;
 
 function runTogether<Failure>(
   modules: readonly Prepare<Failure>[],
   spawn: MavenRun['spawn'],
 ): Failure[] {
-  const analyses = modules.map((prepare) => prepare());
+  const besideModules = modules.length > 1;
+  const analyses = modules.map((prepare) => prepare({ besideModules }));
   runToolsConcurrently(
     analyses.flatMap(({ tasks }) => tasks),
     { spawn },

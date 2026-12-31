@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { runAnalyses } from './module-analyses.mts';
+import { runAnalyses, type Together } from './module-analyses.mts';
 
 function recorded() {
   const steps: string[] = [];
   function moduleNamed(name: string, failure?: string) {
-    return () => {
-      steps.push(`prepare ${name}`);
+    return ({ besideModules }: Together) => {
+      steps.push(`prepare ${name}${besideModules ? ' beside others' : ''}`);
       return {
         tasks: ['pmd', 'format'].map((tool) => ({
           run: () => {
@@ -35,7 +35,7 @@ describe('runAnalyses', () => {
 
     expect(runAnalyses(modules, { quick: true, spawn })).toEqual(['tests of a failed']);
     expect(steps).toEqual([
-      ...['prepare a', 'prepare b'],
+      ...['prepare a beside others', 'prepare b beside others'],
       ...['pmd a', 'format a', 'pmd b', 'format b'],
       ...['finish a', 'finish b'],
     ]);
