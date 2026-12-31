@@ -145,15 +145,20 @@ impl Types {
         Some(mapping_of(!decorated))
     }
 
-    /// The entity the type at an extent stands for, when it is a class of a known ORM family that maps no
-    /// version column.
-    pub fn unversioned_entity(&mut self, start: u32, end: u32) -> Option<Entity> {
+    /// The entity the type at an extent stands for, when it is a class of a known ORM family whose save does
+    /// not compare a version column: it maps none, or it is a TypeORM entity and `typeorm_ignores` says so.
+    pub fn unprotected_entity(&mut self, start: u32, end: u32, typeorm_ignores: impl Fn() -> bool) -> Option<Entity> {
         let class = self.entity_class_at(start, end)?;
         let (table, index, _) = self.entity_tree(&class)?;
         let form = form_of(&table)?;
         let name = table
             .child(index, "name")
             .and_then(|name| table.text(name).map(Cow::into_owned))?;
-        (self.entity_mapping(&class, form, &name)? == Mapping::Unversioned).then_some(Entity { name, form })
+        let unprotected = match self.entity_mapping(&class, form, &name)? {
+            Mapping::Unversioned => true,
+            Mapping::Versioned => form == Form::Typeorm && typeorm_ignores(),
+            Mapping::Unmapped => false,
+        };
+        unprotected.then_some(Entity { name, form })
     }
 }

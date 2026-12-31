@@ -141,7 +141,7 @@
     "behaviour": "save() counts a @VersionColumn up and never compares it",
     "otherwise": "not checked",
     "source": "two parallel saves on 0.2.45, 0.3.27 and 1.1.4",
-    "rules": ["structure/lost-update"]
+    "rules": ["structure/lost-update", "eslint/nitpicker/no-unversioned-orm-entity"]
   },
   "sequelize/model-update-ignores-version": {
     "ecosystem": "npm",
