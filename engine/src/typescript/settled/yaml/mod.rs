@@ -1,6 +1,6 @@
 //! Whether Prettier surely keeps a YAML file as it is; no also stands for "only Prettier can tell". Only a strict block
-//! style is judged: mappings and sequences indented by two, keys and scalars of one line, `|` block scalars and
-//! comments on lines of their own. Anything else, and a line that is too long and could be folded, is Prettier's.
+//! style is judged: mappings and sequences indented by two, keys and scalars of one line, block scalars and comments on
+//! lines of their own. Anything else, and a line too long to keep its value beside its key, is Prettier's.
 mod line;
 #[cfg(test)]
 mod tests;
@@ -89,8 +89,9 @@ impl Document {
             return fits;
         }
         indent % 2 == 0
-            && text.chars().count() <= layout.width
-            && line::parsed(rest, layout.single_quote).is_some_and(|line| self.content(indent, &line))
+            && line::parsed(rest, layout.single_quote).is_some_and(|line| {
+                (!line.breaks_when_long() || text.chars().count() <= layout.width) && self.content(indent, &line)
+            })
     }
 }
 
