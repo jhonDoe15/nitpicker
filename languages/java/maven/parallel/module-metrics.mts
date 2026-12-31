@@ -5,8 +5,10 @@ import { runJava } from '../programs/java-command.mts';
 import { compiledProgram, programSources } from '../programs/helper-programs.mts';
 import { skipWithoutJdk, sourceLevel, structureJava } from '../jdk/maven-jdk.mts';
 import { STRUCTURE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
-import { relativeTo } from '../paths/module-paths.mts';
+import { relativeTo, reportsFrom } from '../paths/module-paths.mts';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
+import { mainSet } from '../compile-sets/answered-sets.mts';
+import { comesFromOutside } from '../../builds/classes/outside/outside-classes.mts';
 import { writeJdepsReports } from '../../builds/classes/jdeps-reports.mts';
 import { javaFiles } from '../lint/java-files.mts';
 import { lintedRoots } from '../generated/walked-roots.mts';
@@ -22,7 +24,7 @@ const STRUCTURE = 'structure.json';
 const CLASSES = 'classes.json';
 
 type MetricsOptions = SpawnSettings & {
-  readonly module: Pick<MavenModule, 'basedir' | 'sourceRoots'> &
+  readonly module: Pick<MavenModule, 'answered' | 'basedir' | 'sourceRoots'> &
     GeneratedLocation & { readonly compiler?: unknown };
   readonly reportDir: string;
   readonly configs?: unknown;
@@ -37,14 +39,15 @@ export function* structureTask(options: MetricsOptions): EngineSteps<void> {
     writeFileSync(path.join(reportDir, CLASSES), '{"files":{},"classes":[]}');
     return;
   }
-  const relative = roots.map((root) => relativeTo(module.basedir, root));
+  const projectDir = reportsFrom(module);
+  const relative = roots.map((root) => relativeTo(projectDir, root));
   if (
     environment !== undefined &&
     (yield* structureSteps(
       {
         structure: path.join(reportDir, STRUCTURE),
         classes: path.join(reportDir, CLASSES),
-        projectDir: module.basedir,
+        projectDir,
         roots: relative,
       },
       environment,
@@ -89,7 +92,7 @@ function runStructureWithJdk(options: MetricsOptions, roots: readonly string[]):
       args: [
         path.join(reportDir, STRUCTURE),
         path.join(reportDir, CLASSES),
-        module.basedir,
+        reportsFrom(module),
         ...roots,
       ],
       cwd: module.basedir,
@@ -122,6 +125,7 @@ export function runJdeps({
     cwd: module.basedir,
     mainDirectories: [module.outputDirectory],
     testDirectories: testClassFolders(module),
+    isLeftOut: comesFromOutside(mainSet(module)),
     reportDir,
     spawn,
   });

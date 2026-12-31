@@ -56,12 +56,12 @@ export type DocCommentsRead = () => ReadonlyMap<string, unknown>;
 
 export function docCommentsOnce(
   projectRoot: string,
-  { manifests, kotlin }: { manifests: readonly unknown[]; kotlin: boolean },
+  { modules, kotlin }: { modules: readonly { readonly manifest: unknown }[]; kotlin: boolean },
 ): DocCommentsRead {
   let read: ReadonlyMap<string, unknown> | undefined;
   return () => {
     read ??= javaDocCommentsByEngine(
-      manifests.flatMap((manifest) => mainSourceFiles({ projectRoot, manifest, kotlin })),
+      modules.flatMap(({ manifest }) => mainSourceFiles({ projectRoot, manifest, kotlin })),
     );
     return read;
   };

@@ -6,7 +6,7 @@
 //! a value uses and `export =`; the automatic JSX transform adds its own runtime imports.
 use super::extract::{first_argument, literal_text};
 use super::factories::{Factories, JsxImports};
-use super::transpile::{Transpile, late_class_start, refusal};
+use super::transpile::{Transpile, late_class_start, metadata_uses, refusal};
 use crate::typescript::ParsedFile;
 use oxc_ast::ast::{ArrayExpressionElement, CallExpression, Class, Expression, ExpressionStatement, Function};
 use oxc_ast::ast::{Declaration, TSImportEqualsDeclaration, TSModuleReference};
@@ -54,7 +54,13 @@ pub(super) fn transpiled(parsed: &ParsedFile, transpile: &Transpile, path: &str)
     if let Some(reason) = refusal(parsed, &semantic, transpile) {
         return Err(reason.to_string());
     }
-    let factories = Factories::of(&semantic, parsed);
+    let mut factories = Factories::of(&semantic, parsed);
+    if transpile.metadata && !transpile.verbatim {
+        let Some(named) = metadata_uses(parsed, &semantic, transpile.loose_nulls) else {
+            return Err("decorator metadata that depends on strictNullChecks, which is not set".to_string());
+        };
+        factories.keep(named);
+    }
     if let Some(reason) = factories.jsx_refusal().filter(|_| !transpile.verbatim) {
         return Err(reason.to_string());
     }

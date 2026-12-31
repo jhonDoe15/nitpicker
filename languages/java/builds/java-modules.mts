@@ -43,7 +43,7 @@ function readManifest(moduleDir: string, reportDirectory: string): JavaManifest 
   return javaManifestOf(parseJson(readFileSync(manifest, 'utf8')));
 }
 
-function prefixedRoots(manifest: JavaManifest, list: string, prefix: string): string[] {
+export function prefixedRoots(manifest: JavaManifest, list: string, prefix: string): string[] {
   return textsOf(manifest[list]).map((root) => inModulePath(prefix, root));
 }
 

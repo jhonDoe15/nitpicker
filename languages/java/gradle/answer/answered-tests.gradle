@@ -1,0 +1,194 @@
+def request = new groovy.json.JsonSlurper()
+    .parse(new File(gradle.startParameter.projectProperties['nitpicker.tests'].toString()), 'UTF-8')
+apply(from: new File(buildscript.sourceFile.parentFile, '../tests/test-setup.gradle'))
+def testSetup = gradle.ext.nitpickerTestSetup
+def analysisRoot = gradle.startParameter.currentDir.toPath().toAbsolutePath().normalize()
+def started = System.currentTimeMillis() - 1000
+
+gradle.ext.nitpickerAffected = [argument: gradle.startParameter.projectProperties['nitpicker.changedFiles'], task: 'nitpickerAnswer',
+    analysisRoot: gradle.startParameter.currentDir, javaModules: [], notAffected: [] as Set, reportBase: null]
+apply(from: new File(buildscript.sourceFile.parentFile, '../affected/affected-projects.gradle'))
+
+def followed = { Task task -> !task.name.startsWith('nitpickerArchunit') }
+def capitalized = { String text -> text[0].toUpperCase() + text.substring(1) }
+def archunitName = { Test source -> 'nitpickerArchunit' + (source.name == 'test' ? '' : capitalized(source.name)) }
+def archunitReports = { Project project, String name ->
+    project.layout.buildDirectory.get().dir("nitpicker-answer/${name}").asFile
+}
+
+def declaredNames = { Project project, sourceSet ->
+    sourceSet == null ? ([]) : project.configurations.getByName(sourceSet.runtimeClasspathConfigurationName)
+        .hierarchy.collectMany { it.dependencies }*.name
+}
+
+def runsTests = { Project project -> !gradle.ext.nitpickerAffected.notAffected.contains(project.path) }
+def checked = { Project project -> runsTests(project) ? testSetup.checkedTests.call(project) : ([]) }
+def runsFollowed = { Project project -> request.quick || request.skipped ? ([]) : checked(project) }
+
+def failedTests = java.util.concurrent.ConcurrentHashMap.newKeySet()
+def dependsOnFailed = { Test task ->
+    def seen = [] as Set
+    def pending = [task]
+    while (!pending.isEmpty()) {
+        def next = pending.remove(0)
+        next.taskDependencies.getDependencies(next).findAll { it.project == task.project && seen.add(it) }
+            .each { pending << it }
+    }
+    seen.any { failedTests.contains(it.path) }
+}
+def holdsFailures = { Test task ->
+    def reports = task.reports.junitXml.outputLocation.get().asFile.listFiles() ?: []
+    reports.findAll { it.name.endsWith('.xml') }.any { report ->
+        def text = report.getText('UTF-8')
+        text.contains('<failure') || text.contains('<error ')
+    }
+}
+
+def reportedByCoverage = { Project project ->
+    def report = project.tasks.findByName('jacocoTestReport')
+    def seen = new LinkedHashSet<Task>()
+    def pending = report == null ? ([]) : [report]
+    while (!pending.isEmpty()) {
+        def task = pending.remove(0)
+        task.taskDependencies.getDependencies(task).findAll { seen.add(it) }
+            .each { pending << it }
+    }
+    seen.findAll { it instanceof Test && followed(it) }
+}
+
+def launcherJars = { Project project, List<String> runtime ->
+    def names = runtime.collect { new File(it).name }
+    def engineJar = names.find { it ==~ /junit-platform-engine-.+\.jar/ }
+    if (engineJar == null || names.any { it.startsWith('junit-platform-launcher-') }) {
+        return []
+    }
+    def version = engineJar.replaceAll(/^junit-platform-engine-|\.jar$/, '')
+    def launcher = project.configurations.detachedConfiguration(
+        project.dependencies.create("org.junit.platform:junit-platform-launcher:${version}"))
+    launcher.resolutionStrategy.disableDependencyVerification()
+    launcher.files.collect { it.absolutePath }
+}
+
+def mutationFacts = { Project project, Test task, Collection<String> includes ->
+    def runtime = task.classpath.files.findAll { it.exists() }.collect { it.absolutePath }.unique()
+    [
+        tests    : testSetup.pitTestClasses.call(project, task, includes),
+        classpath: runtime,
+        jvmArgs  : testSetup.testJvmArgs.call(task),
+        options  : testSetup.pitTagArguments.call(task),
+        launcher : launcherJars(project, runtime),
+        java     : task.javaLauncher.orNull?.executablePath?.asFile?.absolutePath,
+    ]
+}
+
+gradle.ext.nitpickerAnsweredTests = { Project project ->
+    def includes = testSetup.archunitIncludes.call(project)
+    def ran = runsFollowed(project).findAll {
+        it.enabled && !(it.state.skipped && it.state.skipMessage == 'SKIPPED')
+    }
+    [
+        includes: includes.join(','),
+        since   : started,
+        results : project.tasks.withType(Test).findAll(followed).collect {
+            it.reports.junitXml.outputLocation.get().asFile.absolutePath
+        },
+        tasks   : ran.collect { task ->
+            def destination = task.extensions.findByType(org.gradle.testing.jacoco.plugins.JacocoTaskExtension)
+                ?.destinationFile
+            [
+                name     : task.name,
+                results  : task.reports.junitXml.outputLocation.get().asFile.absolutePath,
+                execution: (destination instanceof File ? destination : destination?.get())?.absolutePath,
+                mutation : request.mutation ? mutationFacts(project, task, includes) : null,
+            ]
+        },
+        archunit: checked(project).collect { archunitReports(project, archunitName(it)).absolutePath },
+    ]
+}
+
+gradle.projectsEvaluated {
+    if (gradle.parent == null) {
+        gradle.taskGraph.whenReady { graph ->
+            graph.allTasks.findAll { it instanceof Test }
+                .each { testSetup.pinRetries.call(it, testSetup.maxRetries.call()) }
+        }
+    }
+}
+
+allprojects { project ->
+    if (gradle.parent != null || !project.projectDir.toPath().toAbsolutePath().normalize().startsWith(analysisRoot)) {
+        return
+    }
+    plugins.withId('java') {
+        pluginManager.apply('jacoco')
+        jacoco { toolVersion = request.jacoco }
+        def includes = testSetup.archunitIncludes.call(project)
+        testSetup.gateAotTasks.call(project)
+        afterEvaluate {
+            tasks.withType(Test).configureEach { task ->
+                task.outputs.doNotCacheIf('nitpicker runs the tests of every snapshot') { true }
+                if (followed(task)) {
+                    task.exclude includes
+                }
+            }
+            tasks.withType(Test).names.findAll { !it.startsWith('nitpickerArchunit') }.each { sourceName ->
+                def sourceTask = tasks.named(sourceName, Test)
+                def name = 'nitpickerArchunit' + (sourceName == 'test' ? '' : capitalized(sourceName))
+                tasks.register(name, Test) {
+                    def source = sourceTask.get()
+                    def sourceSet = sourceName == 'test' ? sourceSets.test : sourceSets.find { set ->
+                        set.output.classesDirs.files.any { source.testClassesDirs.files.contains(it) }
+                    }
+                    def classes = sourceName == 'test' ? sourceSets.test.output.classesDirs : source.testClassesDirs
+                    group = 'nitpicker'
+                    dependsOn classes
+                    testClassesDirs = classes
+                    classpath = sourceName == 'test' ? sourceSets.test.runtimeClasspath : source.classpath
+                    include includes
+                    ignoreFailures = true
+                    reports {
+                        junitXml.outputLocation = archunitReports(project, name)
+                        html.required = false
+                    }
+                    doLast {
+                        testSetup.verifyArchunitRan.call(project, name, testClassesDirs.files, includes,
+                            archunitReports(project, name))
+                    }
+                    if (testSetup.archunitOnJUnit4.call(declaredNames(project, sourceSet), source)) {
+                        useJUnit()
+                    } else {
+                        useJUnitPlatform()
+                    }
+                }
+            }
+        }
+        gradle.projectsEvaluated {
+            tasks.withType(Test).configureEach { task ->
+                def coverage = task.extensions.findByType(org.gradle.testing.jacoco.plugins.JacocoTaskExtension)
+                if (coverage != null) {
+                    coverage.enabled = followed(task)
+                    coverage.includes = []
+                    coverage.excludes = []
+                    coverage.excludeClassLoaders = []
+                }
+                testSetup.pinRetries.call(task, testSetup.maxRetries.call())
+                if (followed(task)) {
+                    testSetup.recordResults.call(task)
+                    task.ignoreFailures = task.reports.junitXml.required.get()
+                    task.onlyIf { !dependsOnFailed(it) }
+                    task.outputs.upToDateWhen { !holdsFailures(task) }
+                    task.afterSuite { descriptor, result ->
+                        if (descriptor.parent == null && result.resultType.name() == 'FAILURE') {
+                            failedTests.add(task.path)
+                        }
+                    }
+                }
+            }
+            tasks.named('nitpickerAnswer') {
+                dependsOn { runsFollowed(project) }
+                dependsOn { runsFollowed(project).isEmpty() ? ([]) : reportedByCoverage(project) }
+                dependsOn { checked(project).collect { tasks.named(archunitName(it)) } }
+            }
+        }
+    }
+}

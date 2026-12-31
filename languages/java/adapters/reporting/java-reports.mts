@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { buildViews } from '../kotlin/review-rules/build-view.mts';
-import { coveredByCpd } from '../../guards/cpd-duplicates.mts';
+import { coveredByCpd, cpdParser } from '../../guards/cpd-duplicates.mts';
 import { readProjectDuplicateFindings } from '../kotlin/kotlin-duplicates.mts';
 import {
   isEmptyModule,
@@ -207,13 +207,14 @@ function moduleContextFindings(
   return () => withModuleIdentity(withoutMainMethodFindings(finish(), readSource), module);
 }
 
-function reportRun(projectRoot: string): ReportRun {
+function reportRun(projectRoot: string, { cpdParser: given }: ReportPolicy): ReportRun {
   return {
     kotlinBuild: buildViews(),
     foreignKeys: foreignKeyGate(projectRoot),
     sequenceIds: sequenceGate(projectRoot),
     declarations: new Map(),
     sourceLists: new Map(),
+    cpdParser: given ?? cpdParser(),
   };
 }
 
@@ -222,7 +223,7 @@ function wideReport(projectRoot: string, run: ModuleRun, reportBase: string): Ja
     return { findings: [], imports: undefined };
   }
   const wide = projectWideReport(projectRoot, {
-    projects: reportModuleProjects(run.modules, 'root'),
+    projects: run.options.projects ?? reportModuleProjects(run.modules, 'root'),
     mergedRoot: path.join(reportBase, 'project'),
     manifest: run.manifest,
     kotlin: run.options.preset === KOTLIN,
@@ -233,7 +234,7 @@ function wideReport(projectRoot: string, run: ModuleRun, reportBase: string): Ja
   const duplicates = readProjectDuplicateFindings(reportBase, {
     preset: run.options.preset ?? 'java',
     projectRoot,
-    skip: coveredByCpd(run.modules, projectRoot),
+    skip: coveredByCpd(run.modules, projectRoot, run.cpdParser),
   });
   return {
     findings: [...duplicates, ...wide.findings],
@@ -253,11 +254,9 @@ function moduleRunOf(
     ...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots')),
   ]);
   const dependencyUsage = dependencyUsageOf(modules.map((module) => module.reportRoot));
-  const manifests = modules.map((module) => module.manifest);
-  const kotlin = options.preset === KOTLIN;
-  const docComments = docCommentsOnce(projectRoot, { manifests, kotlin });
+  const docComments = docCommentsOnce(projectRoot, { modules, kotlin: options.preset === KOTLIN });
   const run = { manifest, modules, options, nullFacts, startup, dependencyUsage, docComments };
-  return { ...run, ...reportRun(projectRoot) };
+  return { ...run, ...reportRun(projectRoot, options) };
 }
 
 function springFindingsOf(projectRoot: string, run: ModuleRun): ModuleFinish {

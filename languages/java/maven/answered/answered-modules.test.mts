@@ -15,7 +15,7 @@ function modulesOf(
   ...fields: readonly Record<string, unknown>[]
 ): ReturnType<typeof answeredModules> {
   return answeredModules(
-    { projectRoot: '/p', modules: fields.map(moduleOf) },
+    { projectRoot: '/p', modules: fields.map(moduleOf), others: [] },
     { PATH: '/bin', JAVA_HOME: '/jdks/other' },
   );
 }
@@ -91,4 +91,33 @@ describe('answeredModules', () => {
       "Gradle's answer names no main source set for :app",
     );
   });
+});
+
+it.each([
+  ['quick', []],
+  ['full', ['jmh']],
+] as const)('says what PIT runs and which test sets a %s run finds no task for', (run, unrun) => {
+  const mutation = { tests: [], classpath: [], jvmArgs: [], options: [], launcher: [] };
+  const fields = answeredModuleFields(APP, {
+    name: 'app',
+    sets: [{ name: 'main' }, { name: 'test', ran: true }, { name: 'jmh' }],
+    tests: {
+      tasks: [
+        { name: 'test', results: '/r', execution: '/e.exec', mutation },
+        { name: 'other', results: '/o' },
+      ],
+      archunit: [],
+    },
+  });
+
+  const [app] = answeredModules(
+    { projectRoot: '/p', modules: [moduleOf(fields)], others: [], run },
+    {},
+  );
+
+  expect([
+    app?.module.answered?.mutationRuns?.map(({ name }) => name),
+    app?.module.answered?.unrunTestSets?.map(({ name }) => name),
+    app?.module.jacocoDestFiles,
+  ]).toEqual([['test'], unrun, ['/e.exec']]);
 });
