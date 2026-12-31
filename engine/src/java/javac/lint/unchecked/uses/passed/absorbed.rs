@@ -79,7 +79,12 @@ pub fn absorbed<'t>(
             || matches!(parameter, Type::Array(element) if matches!(element.as_ref(), Type::Variable(_)));
         bare || matches!(formal, Type::Class(..))
     });
-    others_agree && result_fine(unchecked, call, method, &mentions)
+    let carried: Vec<String> = variables(&method.generic_returns)
+        .into_iter()
+        .filter(|name| inferred.contains(name))
+        .collect();
+    let followed = carried.iter().all(|name| pinned.contains(name));
+    others_agree && followed && result_fine(unchecked, call, !carried.is_empty())
 }
 
 fn raw_at_top(unchecked: &Unchecked, kind: &Type) -> bool {
@@ -111,10 +116,11 @@ fn unbounded_variable(method: &Method, name: &str) -> bool {
         .is_some_and(|bound| *bound == Type::class(OBJECT))
 }
 
-fn result_fine(unchecked: &Unchecked, call: Node, method: &Method, mentions: &dyn Fn(&Type) -> bool) -> bool {
+/// A result that carries the raw type on must show it, and be used where that is fine.
+fn result_fine(unchecked: &Unchecked, call: Node, carries: bool) -> bool {
     let created = call.kind() == "object_creation_expression"
         && crate::java::javac::classes::diamond(unchecked.lint.file, call);
-    if !created && !mentions(&method.generic_returns) {
+    if !created && !carries {
         return true;
     }
     let Some(result) = unchecked.resolver.type_of(call).filter(|result| unchecked.known(result)) else {
@@ -124,5 +130,8 @@ fn result_fine(unchecked: &Unchecked, call: Node, method: &Method, mentions: &dy
     if !variables(&result).iter().all(|name| scope.contains(name)) {
         return false;
     }
-    !unchecked.holds_raw(&result) || matches!(use_of(unchecked, call, &result), Use::Fine)
+    if !unchecked.holds_raw(&result) {
+        return created;
+    }
+    matches!(use_of(unchecked, call, &result), Use::Fine)
 }
