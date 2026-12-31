@@ -14,6 +14,7 @@ import { tracedGit } from '../../test-support/git-trace.mts';
 const { repository, run, temporaryRoot } = useMonorepoFixtures();
 const DIGEST = /built-in: git diff HEAD --no-ext-diff /u;
 const SEARCH_AHEAD = /built-in: git ls-files -z --cached$/u;
+const HEAD_QUESTIONS = /built-in: git rev-parse (?:--verify --quiet )?'?HEAD\^\{commit\}'?$/u;
 const HEAD_WORKTREE = /built-in: git worktree add --detach \S+\/head [0-9a-f]{40}$/u;
 
 function emptyCache(): Record<string, string> {
@@ -99,6 +100,18 @@ describe('one head worktree for the projects of a monorepo run', () => {
       expect(digests()).toHaveLength(1);
     },
   );
+
+  it('asks no project of the run for the commit the shared head already names', async () => {
+    const root = services();
+    const options = { withoutBase: true, environment: emptyCache() } as const;
+    const questions = tracedGit(temporaryRoot, HEAD_QUESTIONS);
+
+    const shared = await run(root, ['--all', '--jobs', '1'], options);
+
+    expect(questions()).toHaveLength(1);
+    expect(fieldOf(shared.json('web/summary.json'), 'projectPath')).toBe('web');
+    expect(fieldOf(shared.json('admin/summary.json'), 'projectPath')).toBe('admin');
+  });
 
   it('searches ahead of the listing for a run of one project only', async () => {
     const root = services();

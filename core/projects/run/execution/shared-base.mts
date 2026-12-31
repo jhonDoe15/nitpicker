@@ -69,7 +69,10 @@ function withSharedBase(
     return runRows(rows, context);
   }
   return sharedCheckout({ repositoryRoot, commitSha, directoryName: 'base' }, context, (added) =>
-    runRows(rows, { ...context, sharedBase: sharedWorktreeOf(added, commitSha, sharers) }),
+    runRows(rows, {
+      ...context,
+      sharedBase: sharedWorktreeOf(added, { repositoryRoot, commitSha }, sharers),
+    }),
   );
 }
 
