@@ -107,7 +107,7 @@ describe('answeredDependencies', () => {
         declared: [{ configuration: 'api', group: 'g', name: 'n', archives: ['/jars/n.jar'] }],
       }),
     ).toEqual({
-      buildFile: 'build.gradle',
+      buildFile: 'build.gradle.kts',
       analyzed: true,
       classDirectories: [path.join(root, 'classes')],
       declared: [
@@ -195,7 +195,9 @@ describe('the class folders of an answered module with a second language', () =>
   it('are what the dependency report reads', () => {
     const { root, module } = mixed(['kotlin/main/A.class']);
 
-    expect(answeredDependencies({ ...module, declared: [] })).toMatchObject({
+    expect(answeredDependencies({ ...module, declared: [] })).toEqual({
+      buildFile: 'build.gradle.kts',
+      declared: [],
       analyzed: true,
       classDirectories: [
         path.join(root, 'build/classes/java/main'),
