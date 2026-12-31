@@ -177,7 +177,7 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   When a parallel build fails, it runs again one module at a time, and only that build is reported.
   Code that does not compile is therefore built twice: 17 s instead of 14 s on a project of seven
   modules (one run each). A full run always builds one module at a time, because tests may share ports
-  and files.
+  and files. A `--fix` run compiles the modules for Error Prone's fixes by the same rules.
 
 - **Maven tools side by side.** The per-module tools (PMD, SpotBugs, Error Prone, the format
   check, Checkstyle, structure metrics, jdeps) run side by side in every Maven run, through the
