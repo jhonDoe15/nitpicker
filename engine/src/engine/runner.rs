@@ -8,7 +8,7 @@ use super::{FileFacts, FunctionMetric, Language, Options};
 use rayon::prelude::*;
 use std::borrow::Borrow;
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 pub struct RunResult {
@@ -19,8 +19,8 @@ pub struct RunResult {
     pub duplicates: Vec<Duplicate>,
     /// The files the grammar could not read in full; their findings may be incomplete.
     pub broken_files: Vec<String>,
-    /// The rules with a finding they could make only once every file was read.
-    pub concluded: BTreeSet<String>,
+    /// With a file broken, the findings that rules could make only once every file was read.
+    pub concluded: Vec<Finding>,
 }
 
 #[derive(serde::Serialize)]
@@ -224,7 +224,7 @@ pub fn assemble(
         functions: Vec::new(),
         duplicates: Vec::new(),
         broken_files: Vec::new(),
-        concluded: BTreeSet::new(),
+        concluded: Vec::new(),
     };
     let mut token_files = Vec::new();
     for (findings, facts, lines, broken, path) in per_file {
@@ -240,10 +240,9 @@ pub fn assemble(
     for rule in rules {
         rule.finish(project, &mut result.findings);
     }
-    result.concluded = result.findings[checked..]
-        .iter()
-        .map(|found| found.rule.clone())
-        .collect();
+    if !result.broken_files.is_empty() {
+        result.concluded = result.findings[checked..].to_vec();
+    }
     result.findings.sort();
     if min_tokens > 0 {
         result.duplicates = duplicates::duplicates(&token_files, min_tokens);

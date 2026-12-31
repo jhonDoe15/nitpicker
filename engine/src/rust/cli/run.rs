@@ -124,12 +124,13 @@ fn read(given: &Given, rules: &Rules) -> Read {
 }
 
 /// With a file unread, a rule that concludes from all files together may miss the fact that would have kept it
-/// quiet, so none of its findings stand.
+/// quiet, so what it concluded does not stand. Marks (`_` names) stay, as each only hides another tool's finding,
+/// and so does the unused-item rule, which looks for uses in the text of every file.
 fn withhold_partial(result: &mut RunResult) {
-    if !result.broken_files.is_empty() {
-        let concluded = &result.concluded;
-        result.findings.retain(|found| !concluded.contains(&found.rule));
-    }
+    let concluded = &result.concluded;
+    result.findings.retain(|found| {
+        found.rule.starts_with('_') || found.rule == "no-unused-public-item" || !concluded.contains(found)
+    });
 }
 
 /// `rust <folder or file>... [--files <list>] [--custom-rules <path>]... [--rules <id>|custom/<id>,...] [--duplicates
