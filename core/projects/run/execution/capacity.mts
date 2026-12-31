@@ -2,6 +2,7 @@ import { availableParallelism } from 'node:os';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import type { MonorepoCli, ProjectRow } from '../../project-types.mts';
 
+const SMALL_TYPESCRIPT_RUN = 12;
 const CPUS_PER_PROJECT = 4;
 const SMALL_PROJECT_FILES = 100;
 const MEDIUM_PROJECT_FILES = 500;
@@ -14,6 +15,27 @@ function sizedWeight(row: ProjectRow, slots: number): number {
     return 1;
   }
   return Math.min(slots, files <= MEDIUM_PROJECT_FILES ? 2 : CPUS_PER_PROJECT);
+}
+
+export type PackageChecks = 'local' | 'single' | 'parallel';
+
+export function packageChecksOf(
+  rows: readonly ProjectRow[],
+  { capacity, cli }: { readonly capacity: Capacity; readonly cli: MonorepoCli },
+  cpus = availableParallelism(),
+): PackageChecks {
+  const packages = rows.filter(
+    ({ selection, project }) => selection.selected && project.preset === 'typescript',
+  );
+  if (packages.length <= SMALL_TYPESCRIPT_RUN) {
+    return 'local';
+  }
+  function small(row: ProjectRow): boolean {
+    return cli.options.jobs === undefined
+      ? capacity.weightOf(row) === 1
+      : projectFilePaths(row.project.absolute).length <= SMALL_PROJECT_FILES;
+  }
+  return cpus <= 2 && packages.every(small) ? 'single' : 'parallel';
 }
 
 export function capacityOf(

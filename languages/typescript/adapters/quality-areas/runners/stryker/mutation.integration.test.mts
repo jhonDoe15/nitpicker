@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
 import { PACKAGE_ROOT } from '../../../../../../core/tooling/tool-resolution.mts';
-import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
+import { fieldOf, listOf, parseJson } from '../../../../../../shared/values/readers.mts';
 import { testOptions } from '../../../test-runners/test-support/test-options.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import { MUTATION_REPORT_PATH } from '../scope/mutation-scope.mts';
@@ -123,5 +123,60 @@ describe('the Stryker run of a change', () => {
     });
 
     expect(written).toEqual([true]);
+  });
+
+  it('runs Stryker without checkers and type-checks only surviving head mutants', async () => {
+    const project = options();
+    writeFileSync(
+      path.join(project.projectRoot, 'src/a.ts'),
+      'export function add(a: number): number { return a + 1; }\n',
+    );
+    const report = JSON.stringify({
+      files: {
+        'src/a.ts': {
+          mutants: [
+            {
+              mutatorName: 'ArithmeticOperator',
+              replacement: "'bad'",
+              status: 'Survived',
+              location: { start: { line: 1, column: 49 }, end: { line: 1, column: 54 } },
+            },
+            {
+              mutatorName: 'ArithmeticOperator',
+              replacement: 'a - 1',
+              status: 'Survived',
+              location: { start: { line: 1, column: 49 }, end: { line: 1, column: 54 } },
+            },
+            {
+              mutatorName: 'ArithmeticOperator',
+              replacement: "'bad'",
+              status: 'Killed',
+              location: { start: { line: 1, column: 49 }, end: { line: 1, column: 54 } },
+            },
+          ],
+        },
+      },
+    });
+    const fake = stryker([], report);
+
+    const headOutcome = await mutationReport(project, undefined, fake.run);
+    const config = (fake.configs[0] ?? '').replaceAll(/^export default |;\n$/gu, '');
+    expect(fieldOf(parseJson(config), 'checkers')).toEqual([]);
+    expect(headOutcome.report?.files?.['src/a.ts']?.mutants?.map(({ status }) => status)).toEqual([
+      'CompileError',
+      'Survived',
+      'Killed',
+    ]);
+
+    const baseOutcome = await mutationReport(
+      { ...project, snapshot: 'base' },
+      undefined,
+      stryker([], report).run,
+    );
+    expect(baseOutcome.report?.files?.['src/a.ts']?.mutants?.map(({ status }) => status)).toEqual([
+      'Survived',
+      'Survived',
+      'Killed',
+    ]);
   });
 });

@@ -4,6 +4,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   listItemFetch: 'list-item-fetch',
   undefinedClientEnv: 'undefined-client-env',
   serverActionWithoutAuth: 'server-action-without-auth',
+  requestWithoutRoute: 'request-without-route',
   stalePropCopy: 'stale-prop-copy',
   lossyJsonType: 'lossy-json-type',
   failedReadAsEmpty: 'failed-read-as-empty',
@@ -17,6 +18,8 @@ export const PROJECT_CHECK_RULE_IDS = {
   unroundedCents: 'unrounded-cents',
   ignoredFalsyValue: 'ignored-falsy-value',
   paymentAmountFromRequest: 'payment-amount-from-request',
+  skippedMonth: 'skipped-month',
+  lostStoredUpdate: 'lost-update',
   rowChangeWithoutEffect: 'row-change-without-effect',
 };
 
@@ -110,6 +113,12 @@ function changedValueRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEn
       limit:
         'report-only: a `0`, `false` or empty text that a caller can mean and that a truthiness test or `||` treats as not given, so a change or a filter is skipped, the old value or a default is used, or the request is refused; a test for the missing value, fields where the empty value means nothing, numbers and flags that arrive as text, and code that does not show what the field is are left alone',
     },
+    {
+      id: ids.skippedMonth,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a date moved by months with `setMonth` or `new Date(y, m + 1, d)` that can start on the 29th, 30th or 31st, where the month is read from the result, the day is set afterwards, a calendar view moves, it is a due, renewal or expiry date, or a helper that adds months does it; a day known to be 1 to 28, a result that is checked or corrected, rough limits such as "a month ago", whole years, dates that are shown whole and not otherwise used by these, and code that does not show enough are left alone',
+    },
   ];
 }
 
@@ -128,6 +137,24 @@ function paymentAmountRule(id: string): RuleEntry {
     ...IN_SCRIPTS,
     limit:
       'report-only: an amount that a server handler takes from the request, followed through the project to a Stripe, PayPal, Razorpay or Mercado Pago payment, where the request shows that something is bought (a value named like a price, one computed with a stored price, an entry of a list, or the id or name of a product, order or plan); amounts the buyer may choose (donations, tips, gift cards, top-ups), values compared with a price or limit the server knows, routes that only staff or a signed caller can use, and code the rule cannot read are left alone',
+  };
+}
+
+function requestWithoutRouteRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a request from a Next.js app to an address of its own with a method that the route file does not export, or that no route serves while the app has other routes under the same first segment; addresses that a rewrite, redirect, middleware, page, public file, mock or other server may answer, static exports, requests whose address, method or `fetch` cannot be read, and requests in tests, stories and shared packages are left alone',
+  };
+}
+
+function lostUpdateRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a stored number that is read, changed in the code and written back, so that one of two requests at the same moment loses its change, for Prisma, TypeORM, Sequelize, MikroORM, Mongoose, the MongoDB driver, Drizzle, Knex, Kysely, SQL drivers, Supabase and Firestore; sums the database does, versions, dates, prices, sort orders, positions, steps, levels, streaks, retries, turns, best results, attempts that are not against a person, rows of jobs, queues and scripts, locks, versions and transaction levels that stop the loss in the database and version in use, and code that does not show the database, the row or the caller that decides are left alone',
   };
 }
 
@@ -160,6 +187,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       limit:
         "report-only: an exported function of a `'use server'` module that a component or hook imports and that itself updates or deletes the record whose id its caller passes, without a check of who is signed in, in an app where most writing actions, and three or more, make one; an action that only creates, only counts, picks the record by a secret, is named like part of signing in or like something visitors do, writes through a database client that acts as the signed-in user, or calls something that may be a check is left alone",
     },
+    requestWithoutRouteRule(ids.requestWithoutRoute),
     {
       id: ids.stalePropCopy,
       ...IN_SCRIPTS,
@@ -183,6 +211,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
     },
     ...changedValueRules(ids),
     paymentAmountRule(ids.paymentAmountFromRequest),
+    lostUpdateRule(ids.lostStoredUpdate),
     rowChangeRule(ids.rowChangeWithoutEffect),
   ];
 }

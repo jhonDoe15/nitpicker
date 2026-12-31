@@ -14,7 +14,6 @@
       "languages/java/maven/parallel/tool-supervisor.mts",
       "languages/java/maven/parallel/calls/tool-calls-worker.mts",
       "languages/java/builds/host/client/host-exchange-worker.mts",
-      "languages/typescript/adapters/mutation-checker/watch/watch-delays-main.mts",
       "languages/java/builds/host/gradle/host-job.mts",
       "languages/java/builds/host/calls/node-calls.mts",
       "scripts/test-shards/repository-timeouts.mts",
@@ -615,7 +614,10 @@
     },
     {
       "rule": "nitpicker/no-null",
-      "paths": ["languages/typescript/preset/unused-api/engine/project-inputs.mts"],
+      "paths": [
+        "languages/typescript/adapters/typecheck/removed-options/typescript7-config.mts",
+        "languages/typescript/preset/unused-api/engine/project-inputs.mts"
+      ],
       "reason": "A tsconfig unsets an option it inherits through extends only with null; this object is written as the engine's tsconfig JSON."
     },
     {
@@ -852,9 +854,14 @@
       "reason": "Deliberate per-process registries of the analyzer scheduler: the running child processes, which a scheduler run stops when it gets SIGINT or SIGTERM, and the idle analyzer hosts, which tasks of the same command, folder and Node options reuse, also across the packages one nitpicker process or project worker runs in turn, with how a project worker keeps them between its jobs. They live as long as that process."
     },
     {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": ["core/diff/git/head-checkout/checkout-folders.mts"],
+      "reason": "Deliberate per-process registry of the checkout slot locks this process holds: a lock file that names the process's own id reads as stale to acquireFileLock, so a second checkout of the same process would take over the slot without it."
+    },
+    {
       "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
       "paths": ["core/diff/execution/processes/host-pool.mts"],
-      "reason": "A hosted task has no child process of its own, so the pool builds the same close, error and stderr events a spawned child would emit, one emitter per task, and the scheduler reads both kinds through one interface."
+      "reason": "A hosted task has no child process of its own, so the pool builds the same close, error and stderr events a spawned child would emit, one emitter per task, and the scheduler reads both kinds through one interface. A package task that the run's shared host answers has no child process either and takes its events from the same function."
     },
     {
       "rule": "nitpicker/no-module-level-mutable-state",

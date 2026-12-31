@@ -94,8 +94,10 @@ function wholeSeconds(nanoseconds: bigint): number {
 const CAPTURE_IDENTITY = {
   GIT_AUTHOR_NAME: 'nitpicker',
   GIT_AUTHOR_EMAIL: 'nitpicker@localhost',
+  GIT_AUTHOR_DATE: '1970-01-01T00:00:00Z',
   GIT_COMMITTER_NAME: 'nitpicker',
   GIT_COMMITTER_EMAIL: 'nitpicker@localhost',
+  GIT_COMMITTER_DATE: '1970-01-01T00:00:00Z',
 };
 
 function fetchAdvice(repositoryRoot: string, requestedBaseRef: string): string {

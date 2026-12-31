@@ -72,7 +72,11 @@ function environmentFor(userHome: string): Record<string, string> {
   };
 }
 
-function realInvocations(projectRoot: string, environment: Record<string, string>): unknown[] {
+function realInvocations(
+  projectRoot: string,
+  environment: Record<string, string>,
+  quick = false,
+): unknown[] {
   const calls: unknown[] = [];
   const fakeSpawn: JavaSpawn = (_node, _args, options) => {
     calls.push(JSON.parse(String(options.input)));
@@ -87,6 +91,7 @@ function realInvocations(projectRoot: string, environment: Record<string, string
     reportBase: folder(),
     since: 0,
     checkTests: false,
+    policy: quick ? { quick: true } : {},
     spawn: fakeSpawn,
     environment,
   });
@@ -137,6 +142,23 @@ describe.skipIf(process.platform === 'win32')('the Gradle daemon pre-start', () 
       'help',
     ]);
     expect(Array.isArray(realArgs) ? realArgs[0] : undefined).toBe(plan.args[0]);
+  });
+
+  it('sets the fast compiler only for quick builds and lets explicit JVM options win', () => {
+    const root = gradleProject();
+    const environment = {
+      ...environmentFor(folder()),
+      JAVA_TOOL_OPTIONS: '-XX:TieredStopAtLevel=4',
+    };
+    const [quick] = realInvocations(root, environment, true);
+    const [full] = realInvocations(root, environment);
+    const compilerOptions = [quick, full].map((invocation) =>
+      fieldOf(fieldOf(fieldOf(invocation, 'options'), 'env'), 'JAVA_TOOL_OPTIONS'),
+    );
+    expect(compilerOptions).toEqual([
+      '-XX:TieredStopAtLevel=1 -XX:TieredStopAtLevel=4',
+      '-XX:TieredStopAtLevel=4',
+    ]);
   });
 
   it('gives the stub build the daemon settings of the build root and nothing of nitpicker', () => {
@@ -261,23 +283,29 @@ describe.skipIf(process.platform === 'win32')('the Gradle daemon pre-start', () 
     expect(existsSync(stubCwd(plans))).toBe(false);
   });
 
-  it('runs the stub from the Java head facts while the run is blocked in synchronous work', () => {
+  it.each([true, false])('starts the stub during synchronous head facts with quick=%s', (quick) => {
     const userHome = folder();
     vi.stubEnv('GRADLE_USER_HOME', userHome);
     vi.stubEnv('NITPICKER_GRADLE', '');
+    vi.stubEnv('JAVA_TOOL_OPTIONS', undefined);
     const projectRoot = gradleProject({
-      gradlew: '#!/bin/sh\nh=$GRADLE_USER_HOME\npwd > "$h/next" && mv "$h/next" "$h/stub"\n',
+      gradlew:
+        '#!/bin/sh\nh=$GRADLE_USER_HOME\necho "$JAVA_TOOL_OPTIONS" > "$h/jit"\n' +
+        'pwd > "$h/next" && mv "$h/next" "$h/stub"\n',
       'build.gradle': "plugins { id 'java' }\n",
     });
     const written = path.join(userHome, 'stub');
 
-    const facts = entry.headFacts?.(projectRoot, { preset: 'java' }, {});
+    const facts = entry.headFacts?.(projectRoot, { preset: 'java' }, { quick });
     const blocked = spawnSync('sh', ['-c', WAIT_FOR_FILE, 'wait', written], {
       timeout: 10_000,
     });
 
     expect(facts).toEqual({});
     expect(blocked.status).toBe(0);
+    expect(readFileSync(path.join(userHome, 'jit'), 'utf8').trim()).toBe(
+      quick ? '-XX:TieredStopAtLevel=1' : '',
+    );
     expect(path.basename(readFileSync(written, 'utf8').trim())).toMatch(STUB_FOLDER);
   });
 });

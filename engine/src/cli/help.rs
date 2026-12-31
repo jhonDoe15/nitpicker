@@ -188,6 +188,12 @@ nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <li
 nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>"),
     internal("payment-amount-from-request", "payments whose amount the caller of a route sets", "\
 nitpicker-engine payment-amount-from-request --out <file> --project <folder> --files <list>"),
+    internal("request-without-route", "requests to an own route that does not exist or refuses the method", "\
+nitpicker-engine request-without-route --out <file> --project <folder> --files <list>"),
+    internal("skipped-month", "months added to a day that the next month does not have", "\
+nitpicker-engine skipped-month --out <file> --project <folder> --files <list>"),
+    internal("lost-update", "stored numbers that are read, changed and written back", "\
+nitpicker-engine lost-update --out <file> --project <folder> --files <list>"),
     internal("row-change-without-effect", "changes to ORM rows that the library drops", "\
 nitpicker-engine row-change-without-effect --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\

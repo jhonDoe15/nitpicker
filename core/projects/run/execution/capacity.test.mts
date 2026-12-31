@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
-import { capacityOf } from './capacity.mts';
+import { capacityOf, packageChecksOf } from './capacity.mts';
 import { monorepoCli } from '../test-support/monorepo-cli.mts';
 import type { ProjectRow } from '../../project-types.mts';
 
@@ -70,3 +70,31 @@ describe('how many projects run at once', () => {
     expect([capacity.slots, rows.map((entry) => capacity.weightOf(entry))]).toEqual([1, [1, 1]]);
   });
 });
+
+function checks(rows: readonly ProjectRow[], cpus: number, jobs?: number) {
+  const cli = jobs === undefined ? monorepoCli() : monorepoCli({ jobs });
+  return packageChecksOf(rows, { capacity: capacityOf(rows, cli, cpus), cli }, cpus);
+}
+
+it('counts only selected TypeScript projects for the shared package checks', () => {
+  const small = Array.from({ length: 12 }, (_, index) => row(String(index)));
+  const other = row('service');
+  const mixed = [
+    ...small,
+    row('ignored', false),
+    { ...other, project: { ...other.project, preset: 'java' as const } },
+  ];
+  expect(checks(mixed, CPUS, 2)).toBe('local');
+  expect(checks([...small, row('more')], CPUS, 2)).toBe('parallel');
+});
+
+it.each([undefined, 4])(
+  'sizes the shared pool at the file and CPU boundaries with jobs %s',
+  (jobs) => {
+    const small = project(100);
+    const packages = Array.from({ length: 13 }, () => ({ ...small }));
+    expect(checks(packages, 2, jobs)).toBe('single');
+    expect(checks(packages, 3, jobs)).toBe('parallel');
+    expect(checks([...packages, project(101)], 2, jobs)).toBe('parallel');
+  },
+);

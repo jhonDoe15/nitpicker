@@ -1,0 +1,86 @@
+=== a_row_lock_without_a_transaction_ends_with_its_query @sequelize
+export async function sell(id, quantity) {
+  const product = await Product.findByPk(id, { lock: true });
+  await product.update({ «stock: product.stock - quantity });
+}
+=== a_lock_of_a_builder_without_a_transaction @knex
+export async function deposit(id: number, amount: number) {
+  const account = await knex('accounts').where({ id }).forUpdate().first();
+  await knex('accounts').where({ id }).update({ «balance: account.balance + amount });
+}
+=== a_row_lock_outside_the_transaction_that_writes @drizzle
+export async function spend(userId: number, amount: number) {
+  const [user] = await db.select().from(users).where(eq(users.id, userId)).for('update');
+  await db.transaction(async (tx) => {
+    await tx.update(users).set({ «credits: user.credits - amount }).where(eq(users.id, userId));
+  });
+}
+=== a_lock_taken_after_the_number_was_read @prisma
+export const pay = (id: string, amount: number) =>
+  prisma.$transaction(async (tx) => {
+    const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+    await tx.$queryRaw`SELECT id FROM "Wallet" WHERE id = ${id} FOR UPDATE`;
+    await tx.wallet.update({ where: { id }, data: { «balance: wallet.balance - amount } });
+  });
+=== a_limit_in_the_condition_still_writes_the_old_number @prisma
+export async function pay(id: string, amount: number) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  const { count } = await prisma.wallet.updateMany({
+    where: { id, balance: { gte: amount } },
+    data: { «balance: wallet.balance - amount },
+  });
+  if (count === 0) throw new Error('Too little');
+}
+=== a_condition_on_a_column_that_stays_the_same @prisma
+export async function sell(id: string, shopId: string) {
+  const product = await prisma.product.findFirstOrThrow({ where: { id, shopId, active: true } });
+  await prisma.product.update({
+    where: { id, shopId, active: true },
+    data: { «stock: product.stock - 1 },
+  });
+}
+=== another_row_was_claimed @prisma
+export async function settle(paymentId: string) {
+  const { count } = await prisma.payment.updateMany({
+    where: { id: paymentId, status: 'PENDING' },
+    data: { status: 'DONE' },
+  });
+  if (count === 0) return;
+  const payment = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id: payment.walletId } });
+  await prisma.wallet.update({ where: { id: wallet.id }, data: { «balance: wallet.balance + payment.amount } });
+}
+=== a_database_sum_beside_a_finished_number @prisma
+export async function sell(id: string, quantity: number) {
+  const product = await prisma.product.findUniqueOrThrow({ where: { id } });
+  await prisma.product.update({
+    where: { id },
+    data: { sold: { increment: quantity }, «stock: product.stock - quantity },
+  });
+}
+=== the_locked_order_does_not_hold_the_product @typeorm
+import { Order, Product } from './shop';
+export const ship = (orderId: string) =>
+  dataSource.transaction(async (manager) => {
+    const order = await manager.findOneOrFail(Order, { where: { id: orderId }, lock: { mode: 'pessimistic_write' } });
+    const product = await manager.findOneByOrFail(Product, { id: order.productId });
+    «product.stock -= order.quantity;
+    await manager.save(product);
+  });
+--- src/shop.ts
+import { Column, Entity, PrimaryColumn } from 'typeorm';
+@Entity() export class Order { @PrimaryColumn() id: string; @Column() productId: string; @Column() quantity: number; }
+@Entity() export class Product { @PrimaryColumn() id: string; @Column() stock: number; }
+=== a_state_in_the_condition_that_the_write_does_not_leave @prisma
+export async function sell(id: string) {
+  const ticket = await prisma.ticket.findUniqueOrThrow({ where: { id } });
+  await prisma.ticket.updateMany({
+    where: { id, status: 'OPEN' },
+    data: { status: 'OPEN', «left: ticket.left - 1 },
+  });
+}
+=== a_condition_that_only_excludes_one_value @prisma
+export async function sell(id: string) {
+  const ticket = await prisma.ticket.findUniqueOrThrow({ where: { id } });
+  await prisma.ticket.updateMany({ where: { id, left: { not: 0 } }, data: { «left: ticket.left - 1 } });
+}

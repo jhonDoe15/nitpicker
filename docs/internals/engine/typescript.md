@@ -78,6 +78,40 @@ It stays silent for:
 It does not see `globalThis.process.env`, and `.vue` or `.svelte` files. Other frameworks on Vite (Astro, SvelteKit,
 Nuxt, Wasp and similar) have their own rules for names and are not read.
 
+## Requests without a route (`engine/src/typescript/missing_routes/`)
+
+`nitpicker-engine request-without-route --out <file> --project <folder> --files <list>` reads the requests of the
+listed files and the routes of the repository's Next.js apps. It reads the folders from the disk, from the nearest
+folder above `--project` that holds `.git`, because the list leaves out folders such as `build`, in which routes can
+live.
+
+An app is a package that depends on `next` and has a `next.config.*`, a script that runs Next.js, or an `app` or
+`pages` folder. Only requests in the files of an app are judged, and calls there to a function that hands its argument
+to `fetch`, axios, `sendBeacon` or `EventSource` in one step, also from another package.
+
+A finding is one of two kinds. Every route that Next.js may pick for the address refuses the method: an `app` route
+file accepts what it exports, and a `pages/api` handler takes every method unless a check of the method, alone and at
+its start, ends in an error, or its last branch does. Or nothing serves the address although the app has another route
+under its first segment. `data.subject` is `PATCH /api/templates/*` or `/api/teams`.
+
+A value in an address that is named like a record id stands for the dynamic segment beside it. Any other value may
+also name a fixed route or hold several segments. A method and an address that depend on the same condition are paired.
+
+It stays silent when something else may answer: a rewrite or redirect of the Next.js, Vercel or Netlify settings
+that covers the address or cannot be read, a page, public file or static file name, a static export, a mock server,
+a Vercel function in `api/` or a Netlify function, a middleware that rewrites, names the address or imports a package other than a few
+that only let through or refuse, and another JavaScript server or Next.js app with the route. A server or app in
+another package silences only a missing route. It is silent too for an address, method or `fetch` it cannot read for
+certain.
+
+It does not follow objects of helper methods, forms, chat hooks or `Request` objects, other frameworks with file
+routes, or addresses that lack the `basePath`.
+
+A middleware also silences the addresses its matcher covers when it calls `fetch`, answers with `NextResponse.json`
+and no status, or reaches more than 8 files, and an Auth0 middleware silences `/auth/`. A `pages/api` handler behind
+wrappers is judged only when every wrapper is a function of the repository whose file and local imports never say
+`method`.
+
 ## Server actions without a sign-in check (`engine/src/typescript/server_actions/`)
 
 `nitpicker-engine server-action-without-auth --out <file> --project <folder> --files <list>` reads the listed files
@@ -454,6 +488,18 @@ It does not see a factor that depends on the currency, a helper in another file 
 client that a file hands on through another module. A whole-number field declared by a schema counts for every value of
 that name in the files that see the schema.
 
+## Months added to a day the next month does not have (`engine/src/typescript/skipped_month/`)
+
+`nitpicker-engine skipped-month --out <file> --project <folder> --files <list>` starts at each step by months:
+`setMonth(getMonth() + n)`, also `UTC`, and `new Date(year, month + n, day)` or `Date.UTC` with the day of the same
+date. It needs no types. `start/` answers which day the date can be: today, any day, 1 to 28, or not shown. It follows
+variables, state, signals, fields and functions of the file. `after/` follows the result: whether the month or the whole
+date is shown, the day is compared or set, the date filters a query, or it is saved. `judge/` names the use.
+
+A due date, an expiry date and a helper that adds months are known by their names only, so these are the weakest uses.
+A parameter that every caller of the project hands a day from 1 to 28 is silent. A year added to 29 February, a chosen
+month set on today's date, and a step through a date library are not reported.
+
 ## Given values that are ignored as missing (`engine/src/typescript/ignored_falsy/`)
 
 `nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <list>` finds a truthiness test or `||` on
@@ -779,6 +825,28 @@ variable that is set again may hold anything and is reported.
 
 Lines of a text are not a list here: a function that splits text for the member that is asked for, also through other
 names, is still reported, whatever its stated type is. An `export * as name` is not followed.
+
+## Lost updates (`engine/src/typescript/lost_updates/`)
+
+`nitpicker-engine lost-update --out <file> --project <folder> --files <list>` walks each function, method and module body
+that no other code of the project calls, forwards, with a small interpreter over its own tree (`ir/`, `eval/`). Calls of
+project functions are followed; a value remembers which row and column it was read from and whether a sum changed it
+(`value/`). `libraries/` turns the calls of each database package into reads, writes, transactions and locks. At every
+write `judge/` asks whether the stored number was computed from the same row (`rows.rs`) and whether something stops a
+second request (`protection.rs`): a condition on the old number or a version, a claim or lock, or a transaction level
+that fails on the database in use. It needs no types and no installed packages.
+
+The database comes from `schema.prisma`, `dialect` and `type` options, driver imports and compose files
+(`project/databases.rs`). Three facts hold only for some library versions and are entries of
+`shared/library-behaviours/behaviours.json`: the version is read from the lockfile or the declared range.
+
+It stays silent where the code does not show what decides: a database, a level from a variable, a row or a client from
+a caller that is not there, or a function of a package that gets the transaction. Names decide which numbers are left
+alone (`names.rs`): versions, dates, prices, sort orders, positions, steps, levels, streaks, retries, turns, best results,
+attempts that are not against a person, and the rows of jobs, queues and imports.
+
+Two limits are known. A lock that was already released before the read still counts as held, and a queue processor that
+runs one job at a time is still reported.
 
 ## Changes to stored rows that have no effect (`engine/src/typescript/row_changes/`)
 

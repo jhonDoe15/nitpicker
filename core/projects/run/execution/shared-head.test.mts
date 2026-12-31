@@ -4,8 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
 import { addTemporaryWorktree } from '../../../diff/git/repository/worktree.mts';
 import { captureOutput } from '../../../diff/reporting/test-support/output-capture.mts';
+import {
+  headCheckoutsRoot,
+  REUSABLE_HEAD_PREFIX,
+} from '../../../tooling/cache-folder/snapshot-worktree.mts';
 import type { PlanProject } from '../../project-types.mts';
-import { sharedCheckout, sharedCone } from './shared-head.mts';
+import { monorepoCli } from '../test-support/monorepo-cli.mts';
+import type { RunContext } from './project-rows.mts';
+import { sharedCheckout, sharedCone, withSharedHead } from './shared-head.mts';
 
 const { createGitRepository } = useGitFixtures();
 
@@ -152,5 +158,44 @@ describe('a shared checkout of a run', () => {
       ),
     ).toThrow('no rows');
     expect(existsSync(roots[0] ?? '')).toBe(false);
+  });
+
+  it('reuses the same head checkout folder across full withSharedHead runs', async () => {
+    const repository = createGitRepository(REPOSITORY);
+    const cache = createGitRepository({}).root;
+    const output = captureOutput();
+    const sharers = [
+      sharer(repository.root, 'services/orders', { preset: 'java' }),
+      sharer(repository.root, 'web', { preset: 'typescript' }),
+    ];
+    const seen: string[] = [];
+    const context: RunContext = {
+      cli: {
+        ...monorepoCli({ all: true, staged: false }, output.stderr),
+        environment: { XDG_CACHE_HOME: cache },
+      },
+      runProject: () => 0,
+      outputRoot: cache,
+      comparison: { changed: [] },
+      analyzers: new Map(),
+    };
+
+    await withSharedHead({ repositoryRoot: repository.root, sharers }, context, (shared) => {
+      seen.push(shared.sharedHead?.worktree.root ?? '');
+      return Promise.resolve([]);
+    });
+    await withSharedHead({ repositoryRoot: repository.root, sharers }, context, (shared) => {
+      seen.push(shared.sharedHead?.worktree.root ?? '');
+      return Promise.resolve([]);
+    });
+
+    expect(seen).toHaveLength(2);
+    const checkouts = headCheckoutsRoot({ XDG_CACHE_HOME: cache }) ?? '';
+    expect(path.relative(checkouts, seen[0] ?? '').split(path.sep)).toEqual([
+      expect.stringMatching(/^[0-9a-f]{16}$/u),
+      REUSABLE_HEAD_PREFIX,
+      'head',
+    ]);
+    expect(seen[1]).toBe(seen[0]);
   });
 });

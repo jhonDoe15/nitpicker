@@ -52,12 +52,35 @@ type ParsedProject = {
 
 type OpenRequest = { readonly openProjects: readonly string[] };
 
+type NativeSnapshotUpdate = {
+  readonly fileSystem?: {
+    readonly kind: 'layer';
+    readonly files: Readonly<Record<string, string>>;
+  };
+  readonly ensurePrograms?: true;
+};
+
+export type NativeSnapshot = {
+  getProjects(): readonly ParsedProject[];
+  update?(request: NativeSnapshotUpdate): Awaitable<NativeSnapshot>;
+  dispose?(): Awaitable<void>;
+};
+
 export type NativeApi = {
   ensureInitialized(): Awaitable<void>;
   close(): Awaitable<void>;
-  createSnapshot?(request: OpenRequest): Awaitable<{ getProjects(): readonly ParsedProject[] }>;
+  createSnapshot?(request: OpenRequest): Awaitable<NativeSnapshot>;
   updateSnapshot?(request: OpenRequest): Awaitable<{ getProjects(): readonly NativeProject[] }>;
 };
+
+export function snapshotProjects(snapshot: NativeSnapshot): readonly NativeProject[] {
+  return snapshot.getProjects().map(({ configFileName, program, parsedCommandLine }) => ({
+    configFileName,
+    program,
+    compilerOptions: parsedCommandLine.options,
+    rootFiles: parsedCommandLine.fileNames,
+  }));
+}
 
 export async function openedProjects(
   api: NativeApi,
@@ -65,13 +88,7 @@ export async function openedProjects(
 ): Promise<readonly NativeProject[]> {
   const request = { openProjects: configPaths };
   if (api.createSnapshot !== undefined) {
-    const snapshot = await api.createSnapshot(request);
-    return snapshot.getProjects().map(({ configFileName, program, parsedCommandLine }) => ({
-      configFileName,
-      program,
-      compilerOptions: parsedCommandLine.options,
-      rootFiles: parsedCommandLine.fileNames,
-    }));
+    return snapshotProjects(await api.createSnapshot(request));
   }
   if (api.updateSnapshot === undefined) {
     throw new TypeError('The TypeScript 7 API has no way to open a project');

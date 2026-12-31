@@ -1,4 +1,5 @@
 import type { SpawnSyncReturns } from 'node:child_process';
+import type { acquireFileLock } from '../../../core/tooling/file-lock.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import type { applyFindingExceptions } from '../../../shared/exceptions/finding-exceptions.mts';
 
@@ -54,6 +55,7 @@ export type CargoTarget = {
 };
 
 export type CargoPackage = {
+  readonly dependencyFree?: true;
   readonly name: string;
   readonly manifestPath: string;
   readonly edition: string;
@@ -69,6 +71,7 @@ export type RustContext = {
   readonly projectRoot: string;
   readonly environment: Environment;
   readonly spawn?: Spawn | undefined;
+  readonly acquireLock?: typeof acquireFileLock | undefined;
   readonly timeoutMs: number;
   readonly targetDirectory: string;
   readonly liveRoot: string;

@@ -1,0 +1,419 @@
+=== postgres_default_isolation_does_not_prevent_it @prisma
+export const pay = (id: string, amount: number) =>
+  prisma.$transaction(async (tx) => {
+    const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+    await tx.wallet.update({ where: { id }, data: { «balance: wallet.balance - amount } });
+  });
+=== postgres_read_committed_does_not_prevent_it @prisma
+export const pay = (id: string, amount: number) =>
+  prisma.$transaction(
+    async (tx) => {
+      const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+      await tx.wallet.update({ where: { id }, data: { «balance: wallet.balance - amount } });
+    },
+    { isolationLevel: 'ReadCommitted' },
+  );
+=== postgres_repeatable_read_fails_the_second_request @prisma
+import { Prisma } from '@prisma/client';
+export const pay = (id: string, amount: number) =>
+  prisma.$transaction(
+    async (tx) => {
+      const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+      await tx.wallet.update({ where: { id }, data: { balance: wallet.balance - amount } });
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+=== mysql_repeatable_read_is_its_default_and_does_not_prevent_it @prisma
+export const pay = (id: string, amount: number) =>
+  prisma.$transaction(
+    async (tx) => {
+      const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+      await tx.wallet.update({ where: { id }, data: { «balance: wallet.balance - amount } });
+    },
+    { isolationLevel: 'RepeatableRead' },
+  );
+--- prisma/schema.prisma
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+--- docker-compose.yml
+services:
+  db:
+    image: mysql:8.4
+=== mysql_default_isolation_does_not_prevent_it
+import { Sequelize, DataTypes } from 'sequelize';
+const sequelize = new Sequelize(process.env.DATABASE_URL, { dialect: 'mysql' });
+const Account = sequelize.define('Account', { balance: DataTypes.INTEGER });
+export const pay = (id, amount) =>
+  sequelize.transaction(async (transaction) => {
+    const account = await Account.findByPk(id, { transaction });
+    await account.update({ «balance: account.balance - amount }, { transaction });
+  });
+=== a_mysql_driver_may_talk_to_mariadb
+import { drizzle } from 'drizzle-orm/mysql2';
+import { eq } from 'drizzle-orm';
+import { int, mysqlTable, serial } from 'drizzle-orm/mysql-core';
+const accounts = mysqlTable('accounts', { id: serial(), balance: int() });
+const db = drizzle(process.env.DATABASE_URL!);
+export const pay = (id: number, amount: number) =>
+  db.transaction(async (tx) => {
+    const [account] = await tx.select().from(accounts).where(eq(accounts.id, id));
+    await tx.update(accounts).set({ balance: account.balance - amount }).where(eq(accounts.id, id));
+  });
+=== mariadb_differs_between_its_versions
+import { Sequelize, DataTypes } from 'sequelize';
+const sequelize = new Sequelize(process.env.DATABASE_URL, { dialect: 'mariadb' });
+const Account = sequelize.define('Account', { balance: DataTypes.INTEGER });
+export const pay = (id, amount) =>
+  sequelize.transaction(async (transaction) => {
+    const account = await Account.findByPk(id, { transaction });
+    await account.update({ balance: account.balance - amount }, { transaction });
+  });
+=== mariadb_without_a_transaction_is_the_same_as_everywhere
+import { Sequelize, DataTypes } from 'sequelize';
+const sequelize = new Sequelize(process.env.DATABASE_URL, { dialect: 'mariadb' });
+const Account = sequelize.define('Account', { balance: DataTypes.INTEGER });
+export async function pay(id, amount) {
+  const account = await Account.findByPk(id);
+  await account.update({ «balance: account.balance - amount });
+}
+=== mysql_driver_in_a_project_that_runs_mariadb @prisma
+export const pay = (id: string, amount: number) =>
+  prisma.$transaction(async (tx) => {
+    const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+    await tx.wallet.update({ where: { id }, data: { balance: wallet.balance - amount } });
+  });
+--- prisma/schema.prisma
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+--- docker-compose.yml
+services:
+  db:
+    image: mariadb:11.8
+=== sqlite_lets_only_one_transaction_write @prisma
+export const pay = (id: string, amount: number) =>
+  prisma.$transaction(async (tx) => {
+    const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+    await tx.wallet.update({ where: { id }, data: { balance: wallet.balance - amount } });
+  });
+--- prisma/schema.prisma
+datasource db {
+  provider = "sqlite"
+  url      = "file:./shop.db"
+}
+=== sqlite_without_a_transaction @prisma
+export async function pay(id: string, amount: number) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  await prisma.wallet.update({ where: { id }, data: { «balance: wallet.balance - amount } });
+}
+--- prisma/schema.prisma
+datasource db {
+  provider = "sqlite"
+  url      = "file:./shop.db"
+}
+=== cockroachdb_is_serializable_by_default @prisma
+export const pay = (id: string, amount: number) =>
+  prisma.$transaction(async (tx) => {
+    const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+    await tx.wallet.update({ where: { id }, data: { balance: wallet.balance - amount } });
+  });
+--- prisma/schema.prisma
+datasource db {
+  provider = "cockroachdb"
+  url      = env("DATABASE_URL")
+}
+=== mongodb_transactions_fail_on_a_changed_document @prisma
+export const pay = (id: string, amount: number) =>
+  prisma.$transaction(async (tx) => {
+    const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+    await tx.wallet.update({ where: { id }, data: { balance: wallet.balance - amount } });
+  });
+--- prisma/schema.prisma
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+=== the_database_of_the_transaction_is_not_shown
+import { Sequelize, DataTypes } from 'sequelize';
+import settings from './settings.json';
+const sequelize = new Sequelize(settings);
+const Account = sequelize.define('Account', { balance: DataTypes.INTEGER });
+export const pay = (id, amount) =>
+  sequelize.transaction(async (transaction) => {
+    const account = await Account.findByPk(id, { transaction });
+    await account.update({ balance: account.balance - amount }, { transaction });
+  });
+=== an_isolation_level_that_is_chosen_somewhere_else @prisma
+import type { Prisma } from '@prisma/client';
+export const pay = (id: string, amount: number, isolationLevel: Prisma.TransactionIsolationLevel) =>
+  prisma.$transaction(
+    async (tx) => {
+      const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+      await tx.wallet.update({ where: { id }, data: { balance: wallet.balance - amount } });
+    },
+    { isolationLevel },
+  );
+=== serializable_as_the_setting_of_the_client @prisma
+export const pay = (id: string, amount: number) =>
+  prisma.$transaction(async (tx) => {
+    const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+    await tx.wallet.update({ where: { id }, data: { balance: wallet.balance - amount } });
+  });
+--- src/db.ts
+import { PrismaClient } from '@prisma/client';
+export const prisma = new PrismaClient({ transactionOptions: { isolationLevel: 'Serializable' } });
+=== the_setting_of_the_client_does_nothing_without_a_transaction @prisma
+export async function pay(id: string, amount: number) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  await prisma.wallet.update({ where: { id }, data: { «balance: wallet.balance - amount } });
+}
+--- src/db.ts
+import { PrismaClient } from '@prisma/client';
+export const prisma = new PrismaClient({ transactionOptions: { isolationLevel: 'Serializable' } });
+=== serializable_transaction_that_starts_after_the_read @prisma
+export async function pay(id: string, amount: number) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.wallet.update({ where: { id }, data: { «balance: wallet.balance - amount } });
+      await tx.entry.create({ data: { walletId: id, amount } });
+    },
+    { isolationLevel: 'Serializable' },
+  );
+}
+=== serializable_in_typeorm_drizzle_and_sequelize @typeorm
+export const pay = (id: string, amount: number) =>
+  dataSource.transaction('SERIALIZABLE', async (manager) => {
+    const wallet = await manager.findOneByOrFail(Wallet, { id });
+    wallet.balance -= amount;
+    await manager.save(wallet);
+  });
+--- src/drizzle.ts
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { eq } from 'drizzle-orm';
+import { integer, pgTable } from 'drizzle-orm/pg-core';
+const seats = pgTable('seats', { id: integer(), left: integer() });
+const db = drizzle(process.env.DATABASE_URL!);
+export const take = (id: number) =>
+  db.transaction(
+    async (tx) => {
+      const [seat] = await tx.select().from(seats).where(eq(seats.id, id));
+      await tx.update(seats).set({ left: seat.left - 1 }).where(eq(seats.id, id));
+    },
+    { isolationLevel: 'serializable' },
+  );
+--- src/sequelize.js
+import { DataTypes, Sequelize, Transaction } from 'sequelize';
+const sequelize = new Sequelize(process.env.DATABASE_URL, { dialect: 'postgres' });
+const Ticket = sequelize.define('Ticket', { left: DataTypes.INTEGER });
+export const take = (id) =>
+  sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.SERIALIZABLE }, async (transaction) => {
+    const ticket = await Ticket.findByPk(id, { transaction });
+    await ticket.update({ left: ticket.left - 1 }, { transaction });
+  });
+=== decorated_transaction_with_an_isolation_level @typeorm
+import { IsolationLevel, Transactional } from 'typeorm-transactional';
+@Injectable()
+export class WalletService {
+  constructor(@InjectRepository(Wallet) private readonly wallets: Repository<Wallet>) {}
+  @Transactional({ isolationLevel: IsolationLevel.REPEATABLE_READ })
+  async deposit(id: string, amount: number) {
+    const wallet = await this.wallets.findOneByOrFail({ id });
+    wallet.balance += amount;
+    await this.wallets.save(wallet);
+  }
+}
+=== isolation_set_in_sql @pg
+export async function deposit(id: string, amount: number) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    const { rows } = await client.query('SELECT balance FROM accounts WHERE id = $1', [id]);
+    await client.query('UPDATE accounts SET balance = $1 WHERE id = $2', [rows[0].balance + amount, id]);
+    await client.query('COMMIT');
+  } finally {
+    client.release();
+  }
+}
+=== isolation_set_for_the_whole_connection
+import { Pool } from 'pg';
+const pool = new Pool({ options: '-c default_transaction_isolation=serializable' });
+export async function deposit(id: string, amount: number) {
+  const client = await pool.connect();
+  await client.query('BEGIN');
+  const { rows } = await client.query('SELECT balance FROM accounts WHERE id = $1', [id]);
+  await client.query('UPDATE accounts SET balance = $1 WHERE id = $2', [rows[0].balance + amount, id]);
+  await client.query('COMMIT');
+  client.release();
+}
+=== mongoose_transaction_that_reads_in_its_session @mongoose
+export async function pay(userId, amount) {
+  const session = await mongoose.startSession();
+  await session.withTransaction(async () => {
+    const user = await User.findById(userId).session(session);
+    user.balance -= amount;
+    await user.save({ session });
+    await Payment.create([{ userId, amount }], { session });
+  });
+}
+=== firestore_transaction_that_reads_through_itself
+import { doc, getFirestore, runTransaction } from 'firebase/firestore';
+export const join = (roomId: string) =>
+  runTransaction(getFirestore(), async (transaction) => {
+    const ref = doc(getFirestore(), 'rooms', roomId);
+    const room = await transaction.get(ref);
+    transaction.update(ref, { members: room.data()!.members + 1 });
+  });
+=== convex_mutations_are_serializable
+import { v } from 'convex/values';
+import { mutation } from './_generated/server';
+export const view = mutation({
+  args: { id: v.id('posts') },
+  handler: async (ctx, { id }) => {
+    const post = await ctx.db.get(id);
+    await ctx.db.patch(id, { views: post!.views + 1 });
+  },
+});
+=== the_caller_opened_the_serializable_transaction @typeorm
+import { IsolationLevel, Transactional } from 'typeorm-transactional';
+@Injectable()
+export class WalletService {
+  constructor(@InjectRepository(Wallet) private readonly wallets: Repository<Wallet>) {}
+  @Transactional({ isolationLevel: IsolationLevel.SERIALIZABLE })
+  async payAll(ids: string[]) {
+    for (const id of ids) await this.pay(id, 1);
+  }
+  private async pay(id: string, amount: number) {
+    const wallet = await this.wallets.findOneByOrFail({ id });
+    wallet.balance -= amount;
+    await this.wallets.save(wallet);
+  }
+}
+=== postgres_driver_in_a_project_that_runs_cockroachdb @pg
+export async function deposit(id: string, amount: number) {
+  const client = await pool.connect();
+  await client.query('BEGIN');
+  const { rows } = await client.query('SELECT balance FROM accounts WHERE id = $1', [id]);
+  await client.query('UPDATE accounts SET balance = $1 WHERE id = $2', [rows[0].balance + amount, id]);
+  await client.query('COMMIT');
+  client.release();
+}
+--- docker-compose.yml
+services:
+  db:
+    image: cockroachdb/cockroach:v24.3.0
+=== sql_server_was_not_checked @prisma
+export const pay = (id: string, amount: number) =>
+  prisma.$transaction(async (tx) => {
+    const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+    await tx.wallet.update({ where: { id }, data: { balance: wallet.balance - amount } });
+  });
+--- prisma/schema.prisma
+datasource db {
+  provider = "sqlserver"
+  url      = env("DATABASE_URL")
+}
+=== a_query_runner_with_and_without_a_level @typeorm
+export async function pay(id: string, amount: number) {
+  const runner = dataSource.createQueryRunner();
+  await runner.startTransaction('SERIALIZABLE');
+  const wallet = await runner.manager.findOneByOrFail(Wallet, { id });
+  wallet.balance -= amount;
+  await runner.manager.save(wallet);
+  await runner.commitTransaction();
+}
+export async function payUnsafely(id: string, amount: number) {
+  const runner = dataSource.createQueryRunner();
+  await runner.startTransaction();
+  try {
+    const wallet = await runner.manager.findOneByOrFail(Wallet, { id });
+    «wallet.balance -= amount;
+    await runner.manager.save(wallet);
+    await runner.commitTransaction();
+  } catch (error) {
+    await runner.rollbackTransaction();
+    throw error;
+  }
+}
+=== sequelize_transactions_without_a_callback @sequelize
+export async function sell(id) {
+  const t = await sequelize.transaction();
+  const product = await Product.findByPk(id, { transaction: t });
+  await product.update({ «stock: product.stock - 1 }, { transaction: t });
+  await t.commit();
+}
+export async function sellSerially(id) {
+  const t = await sequelize.transaction({ isolationLevel: 'SERIALIZABLE' });
+  const product = await Product.findByPk(id, { transaction: t });
+  await product.update({ stock: product.stock - 1 }, { transaction: t });
+  await t.commit();
+}
+=== mongoose_session_stays_on_the_document @mongoose
+export async function pay(userId, amount) {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+  const user = await User.findById(userId).session(session);
+  user.balance -= amount;
+  await user.save();
+  await session.commitTransaction();
+}
+=== mongoose_finds_the_session_by_itself @mongoose
+mongoose.set('transactionAsyncLocalStorage', true);
+export const pay = (userId, amount) =>
+  mongoose.connection.transaction(async () => {
+    const user = await User.findById(userId);
+    user.balance -= amount;
+    await user.save();
+  });
+=== levels_of_kysely_and_knex @kysely
+import createKnex from 'knex';
+const knex = createKnex({ client: 'pg', connection: process.env.DATABASE_URL });
+export const redeem = (id: string) =>
+  db
+    .transaction()
+    .setIsolationLevel('serializable')
+    .execute(async (trx) => {
+      const coupon = await trx.selectFrom('coupon').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
+      await trx.updateTable('coupon').set({ used: coupon.used + 1 }).where('id', '=', id).execute();
+    });
+export const deposit = (id: number, amount: number) =>
+  knex.transaction(
+    async (trx) => {
+      const account = await trx('accounts').where({ id }).first();
+      await trx('accounts').where({ id }).update({ balance: account.balance + amount });
+    },
+    { isolationLevel: 'repeatable read' },
+  );
+=== the_read_goes_past_the_serializable_transaction @prisma
+export const pay = (id: string) =>
+  prisma.$transaction(
+    async (tx) => {
+      const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+      await tx.wallet.update({ where: { id }, data: { «balance: wallet.balance - 1 } });
+    },
+    { isolationLevel: 'Serializable' },
+  );
+=== the_read_goes_past_the_firestore_transaction
+import { getFirestore } from 'firebase-admin/firestore';
+const db = getFirestore();
+export const join = (roomId: string) =>
+  db.runTransaction(async (transaction) => {
+    const ref = db.collection('rooms').doc(roomId);
+    const room = await ref.get();
+    transaction.update(ref, { «members: room.data()!.members + 1 });
+  });
+=== a_transaction_decorator_of_another_package @typeorm
+import { Transactional } from '@acme/transactions';
+@Injectable()
+export class WalletService {
+  constructor(@InjectRepository(Wallet) private readonly wallets: Repository<Wallet>) {}
+  @Transactional()
+  async deposit(id: string, amount: number) {
+    const wallet = await this.wallets.findOneByOrFail({ id });
+    wallet.balance += amount;
+    await this.wallets.save(wallet);
+  }
+}

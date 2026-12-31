@@ -45,27 +45,41 @@ export function featuresIn(output: string, members: ReadonlySet<string>): Featur
   return new Map([...found].map(([name, own]) => [name, [...own].toSorted().join(',')]));
 }
 
-type Alone = { readonly name: string; readonly features: Features };
+export type Alone = { readonly name: string; readonly features: Features };
 
 function sameAlone({ features }: Alone, together: Features): boolean {
   return [...features].every(([name, own]) => together.get(name) === own);
 }
 
+function conflicting(left: Features, right: Features): boolean {
+  for (const [name, features] of right) {
+    if (left.has(name) && left.get(name) !== features) {
+      return true;
+    }
+  }
+  return false;
+}
+
+type FeaturesOf = (selection: readonly string[]) => Features;
+
+function fits(group: readonly Alone[], crate: Alone, featuresOf: FeaturesOf): boolean {
+  if (group.some((member) => conflicting(member.features, crate.features))) {
+    return false;
+  }
+  const members = [...group, crate];
+  const together = featuresOf(members.map(({ name }) => name).toSorted());
+  return members.every((member) => sameAlone(member, together));
+}
+
 export function groupOf(
   mine: string,
-  names: readonly string[],
-  featuresOf: (selection: readonly string[]) => Features,
+  alone: readonly Alone[],
+  featuresOf: FeaturesOf,
 ): readonly string[] {
   const groups: Alone[][] = [];
-  const bySize = names
-    .map((name) => ({ name, features: featuresOf([name]) }))
-    .toSorted((left, right) => right.features.size - left.features.size);
+  const bySize = alone.toSorted((left, right) => right.features.size - left.features.size);
   for (const crate of bySize) {
-    const fitting = groups.find((group) => {
-      const members = [...group, crate];
-      const together = featuresOf(members.map(({ name }) => name).toSorted());
-      return members.every((member) => sameAlone(member, together));
-    });
+    const fitting = groups.find((group) => fits(group, crate, featuresOf));
     if (fitting === undefined) {
       groups.push([crate]);
     } else {

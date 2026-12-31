@@ -4,7 +4,7 @@ import { shippedCompilerManifest } from './compilers/shipped-compiler.mts';
 import { findPackageJSON } from './package-lookup/package-json.mts';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { realTemporaryDirectory } from './temporary-files.mts';
+import { isSnapshotWorktreeEntry } from './cache-folder/snapshot-worktree.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingError,
@@ -24,8 +24,6 @@ const parseManifest: (text: string) => Manifest = JSON.parse;
 const PACKAGE_MANIFEST = 'package.json';
 
 export const PACKAGE_ROOT = realpathSync(path.resolve(import.meta.dirname, '../..'));
-
-export const SNAPSHOT_DIRECTORY_NAMES = ['base', 'head'];
 
 export function resolveTool(
   name: string,
@@ -81,7 +79,7 @@ function installedTool(name: string, { owningManifest, owningPeers, from }: Owni
     throw missingToolError(name, from, owningManifest.peerDependencies?.[name]);
   }
   const root = realpathSync(path.dirname(packageFile));
-  if (isAnalyzedSnapshotPath(packageFile) || isAnalyzedSnapshotPath(root)) {
+  if (isSnapshotWorktreeEntry(packageFile) || isSnapshotWorktreeEntry(root)) {
     throw new Error(`Tool ${name} must not resolve from an analyzed snapshot`);
   }
   const installed = readManifest(path.join(root, PACKAGE_MANIFEST));
@@ -178,16 +176,6 @@ export function toolNameForPath(relativeToolPath: string): string {
   const parts = relativeToolPath.split('/');
   const first = textOf(parts[0]);
   return first.startsWith('@') ? parts.slice(0, 2).join('/') : first;
-}
-
-function isAnalyzedSnapshotPath(candidate: string): boolean {
-  const relative = path.relative(realTemporaryDirectory(), path.resolve(candidate));
-  const isInsideTemporaryRoot =
-    relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
-  return (
-    isInsideTemporaryRoot &&
-    relative.split(path.sep).some((segment) => segment.startsWith('nitpicker-diff-'))
-  );
 }
 
 function readManifest(file: string): Manifest {

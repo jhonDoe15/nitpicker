@@ -1,5 +1,5 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { connect } from 'node:net';
+import { connect, type Socket } from 'node:net';
 import path from 'node:path';
 import { runTemporaryFolder } from '../run-folder/run-folder.mts';
 import { type Environment, definedEntries } from '../environment.mts';
@@ -53,31 +53,39 @@ function replyOf(line: string): Reply | undefined {
   };
 }
 
+export function sendHostRequest(
+  address: string,
+  line: string,
+  done: (reply: Reply | undefined) => void,
+): Socket {
+  const socket = connect(address);
+  const received: string[] = [];
+  socket.setEncoding('utf8');
+  socket.on('connect', () => {
+    socket.write(`${line}\n`);
+  });
+  socket.on('data', (chunk: string) => received.push(chunk));
+  socket.on('close', () => {
+    done(replyOf(received.join('').trim()));
+  });
+  return socket;
+}
+
 function exchange(address: string, line: string, timeoutMs: number): Promise<Reply | undefined> {
   return new Promise((resolve, reject) => {
-    const socket = connect(address);
-    const received: string[] = [];
-    let timedOut = false;
+    const socket = sendHostRequest(address, line, (reply) => {
+      clearTimeout(timer);
+      resolve(reply);
+    });
+    socket.once('error', reject);
     const timer = setTimeout(() => {
-      timedOut = true;
+      resolve({
+        status: undefined,
+        signal: undefined,
+        stderr: `the run's host gave no answer in ${String(timeoutMs)} ms`,
+      });
       socket.destroy();
     }, timeoutMs);
-    socket.setEncoding('utf8');
-    socket.on('connect', () => socket.write(`${line}\n`));
-    socket.on('data', (chunk: string) => received.push(chunk));
-    socket.once('error', reject);
-    socket.on('close', () => {
-      clearTimeout(timer);
-      resolve(
-        timedOut
-          ? {
-              status: undefined,
-              signal: undefined,
-              stderr: `the run's host gave no answer in ${String(timeoutMs)} ms`,
-            }
-          : replyOf(received.join('').trim()),
-      );
-    });
   });
 }
 

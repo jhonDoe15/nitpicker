@@ -59,7 +59,7 @@ describe('projects run at once', () => {
     ]);
     expect(comparable(parallel)).toEqual(comparable(sequential));
   });
-  it('names the shared typed server in the environment each project job carries', async () => {
+  it('names the shared typed server and run hosts in each project job', async () => {
     const root = monorepo();
     writeFiles(root, { 'web/src/a.ts': 'export const a = 2;\n', 'api/src/b.py': 'B = 2\n' });
     const jobs = path.join(root, '..', `${path.basename(root)}-jobs.jsonl`);
@@ -74,6 +74,7 @@ describe('projects run at once', () => {
       .filter((line) => line !== '');
     rmSync(jobs);
     expect(lines).toHaveLength(2);
+    expect(lines.every((line) => line.includes('"NITPICKER_RUN_HOSTS":"'))).toBe(true);
     expect(lines.every((line) => line.includes('"NITPICKER_TYPED_SERVER":"'))).toBe(true);
   });
 

@@ -1,0 +1,126 @@
+=== t_pg_set_isolation @pg
+export async function pay(id: number) {
+  const c = await pool.connect();
+  await c.query('BEGIN');
+  await c.query('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE');
+  const { rows } = await c.query('SELECT balance FROM wallets WHERE id = $1', [id]);
+  await c.query('UPDATE wallets SET balance = $1 WHERE id = $2', [rows[0].balance - 1, id]);
+  await c.query('COMMIT');
+}
+=== t_pg_lock_table @pg
+export async function pay(id: number) {
+  const c = await pool.connect();
+  await c.query('BEGIN');
+  await c.query('LOCK TABLE wallets IN EXCLUSIVE MODE');
+  const { rows } = await c.query('SELECT balance FROM wallets WHERE id = $1', [id]);
+  await c.query('UPDATE wallets SET balance = $1 WHERE id = $2', [rows[0].balance - 1, id]);
+  await c.query('COMMIT');
+}
+=== u_loop_different_rows @prisma
+export async function rank() {
+  const all = await prisma.wallet.findMany({ orderBy: { id: 'asc' } });
+  for (let i = 1; i < all.length; i++) {
+    await prisma.wallet.update({ where: { id: all[i].id }, data: { balance: all[i - 1].balance + 1 } });
+  }
+}
+=== u_compound_key_other @prisma
+export async function f(userId: string, day: string, prev: string) {
+  const y = await prisma.usage.findUnique({ where: { userId_day: { userId, day: prev } } });
+  await prisma.usage.update({ where: { userId_day: { userId, day } }, data: { count: (y?.count ?? 0) + 1 } });
+}
+=== u_mikro_lock_call @mikro
+import { LockMode } from '@mikro-orm/core';
+export const pay = (id: number) => orm.em.transactional(async (em) => {
+  const a = await em.findOneOrFail(Account, id);
+  await em.lock(a, LockMode.PESSIMISTIC_WRITE);
+  await em.refresh(a);
+  a.balance -= 1;
+});
+=== u_sq_reload_lock @sequelize
+export const buy = (id: number) => sequelize.transaction(async (t) => {
+  const p = await Product.findByPk(id, { transaction: t });
+  await p.reload({ transaction: t, lock: t.LOCK.UPDATE });
+  p.stock -= 1;
+  await p.save({ transaction: t });
+});
+=== u_date_like @prisma
+export async function extend(id: string) {
+  const s = await prisma.sub.findUniqueOrThrow({ where: { id } });
+  await prisma.sub.update({ where: { id }, data: { expiresAt: new Date(s.expiresAt.getTime() + 1000), trialEnds: s.trialEnds + 30 } });
+}
+=== v_literal_index @prisma
+export async function f(ids: string[]) {
+  const all = await prisma.wallet.findMany({ where: { id: { in: ids } } });
+  await prisma.wallet.update({ where: { id: all[1].id }, data: { balance: all[0].balance + 1 } });
+}
+=== v_ids_index @prisma
+export async function f(ids: string[]) {
+  const a = await prisma.wallet.findUniqueOrThrow({ where: { id: ids[0] } });
+  await prisma.wallet.update({ where: { id: ids[1] }, data: { balance: a.balance + 1 } });
+}
+=== v_compound_two_days @prisma
+export async function f(userId: string) {
+  const y = await prisma.usage.findUnique({ where: { userId_day: { userId, day: 'yesterday' } } });
+  await prisma.usage.update({ where: { userId_day: { userId, day: 'today' } }, data: { count: (y?.count ?? 0) + 1 } });
+}
+=== v_plain_two_key_cols @prisma
+export async function f(userId: string, day: string, prev: string) {
+  const y = await prisma.usage.findFirst({ where: { userId, day: prev } });
+  await prisma.usage.updateMany({ where: { userId, day }, data: { count: (y?.count ?? 0) + 1 } });
+}
+=== v_sq_reload @sequelize
+export const buy = (id: number) => sequelize.transaction(async (t) => {
+  const p = await Product.findByPk(id, { transaction: t });
+  await p.reload({ transaction: t, lock: true });
+  await p.update({ stock: p.stock - 1 }, { transaction: t });
+});
+=== v_mongoose_where_chain2 @mongoose
+export async function pay(id, amount) {
+  const u = await User.findById(id);
+  await User.updateOne({ _id: id }, { balance: u.balance - amount }).where('balance', u.balance);
+}
+=== w_knex_raw_advisory @knex
+export const pay = (id: number) => knex.transaction(async (trx) => {
+  await trx.raw('select pg_advisory_xact_lock(?)', [id]);
+  const a = await trx('accounts').where({ id }).first();
+  await trx('accounts').where({ id }).update({ balance: a.balance - 1 });
+});
+=== w_drizzle_execute_advisory @drizzle
+import { sql } from 'drizzle-orm';
+export const spend = (userId: number) => db.transaction(async (tx) => {
+  await tx.execute(sql`select pg_advisory_xact_lock(${userId})`);
+  const [u] = await tx.select().from(users).where(eq(users.id, userId));
+  await tx.update(users).set({ credits: u.credits - 1 }).where(eq(users.id, userId));
+});
+=== w_drizzle_set_tx @drizzle
+export const spend = (userId: number) => db.transaction(async (tx) => {
+  await tx.setTransaction({ isolationLevel: 'serializable' });
+  const [u] = await tx.select().from(users).where(eq(users.id, userId));
+  await tx.update(users).set({ credits: u.credits - 1 }).where(eq(users.id, userId));
+});
+=== w_sq_query_forupdate @sequelize
+export const buy = (id) => sequelize.transaction(async (t) => {
+  await sequelize.query('SELECT id FROM "Products" WHERE id = ? FOR UPDATE', { replacements: [id], transaction: t });
+  const p = await Product.findByPk(id, { transaction: t });
+  await p.update({ stock: p.stock - 1 }, { transaction: t });
+});
+=== q_sq_version_global
+import { Sequelize, DataTypes } from 'sequelize';
+const db = new Sequelize('postgres://x', { define: { version: true } });
+const Seat = db.define('Seat', { free: DataTypes.INTEGER });
+export async function buy(id) {
+  const x = await Seat.findByPk(id);
+  x.free -= 1;
+  await x.save();
+}
+=== what_one_route_claims_does_not_protect_the_next @prisma
+import { Router } from 'express';
+const router = Router();
+router.post('/enter', async (req) => {
+  await prisma.wallet.updateMany({ where: { id: req.body.id, entered: false }, data: { entered: true } });
+});
+router.post('/pay', async (req) => {
+  const w = await prisma.wallet.findUniqueOrThrow({ where: { id: req.body.id } });
+  await prisma.wallet.update({ where: { id: req.body.id }, data: { «balance: w.balance - 1 } });
+});
+export default router;

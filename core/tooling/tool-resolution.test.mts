@@ -173,6 +173,26 @@ it('rejects tools resolved from a generated snapshot', () => {
   );
 });
 
+it('rejects tools resolved from a reusable head checkout', () => {
+  const cacheRoot = createTemporaryRoot('nitpicker-reusable-tool-');
+  const snapshotRoot = path.join(
+    cacheRoot,
+    'nitpicker',
+    'head-checkouts',
+    '0123456789abcdef',
+    'nitpicker-diff-head',
+    'head',
+  );
+  writeManifest(path.join(snapshotRoot, 'node_modules/vitest'), {
+    name: 'vitest',
+    version: '4.1.11',
+  });
+
+  expect(() => resolveTool('vitest', { projectRoot: snapshotRoot })).toThrow(
+    'must not resolve from an analyzed snapshot',
+  );
+});
+
 it('requires a project root to resolve a peer tool', () => {
   expect(() => resolveTool('typescript')).toThrow(
     'Project root is required to resolve peer tool typescript',

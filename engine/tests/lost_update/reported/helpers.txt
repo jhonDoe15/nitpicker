@@ -1,0 +1,97 @@
+=== a_helper_reads_the_row @prisma
+import { userById } from './users';
+export async function spend(id: string) {
+  const user = await userById(id);
+  await prisma.user.update({ where: { id }, data: { «credits: user.credits - 1 } });
+}
+--- src/users.ts
+import { prisma } from './db';
+export const userById = (id: string) => prisma.user.findUniqueOrThrow({ where: { id } });
+=== a_helper_writes_the_finished_number @prisma
+export async function spend(id: string, amount: number) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id } });
+  await «updateBalance(id, user.balance - amount);
+}
+const updateBalance = (id: string, balance: number) => prisma.user.update({ where: { id }, data: { balance } });
+=== a_helper_writes_the_object_it_is_given @nest
+@Injectable()
+export class ProductService {
+  constructor(private readonly prisma: PrismaService) {}
+  get(id: string) { return this.prisma.product.findUniqueOrThrow({ where: { id } }); }
+  update(id: string, data: any) { return this.prisma.product.update({ where: { id }, data }); }
+}
+@Injectable()
+export class OrderService {
+  constructor(private readonly products: ProductService) {}
+  async order(productId: string, quantity: number) {
+    const product = await this.products.get(productId);
+    await this.products.update(productId, { «stock: product.stock - quantity });
+  }
+}
+=== a_repository_with_a_read_and_a_write_method @drizzle
+const wallets = {
+  find: (id: number) => db.query.users.findFirst({ where: eq(users.id, id) }),
+  store: (id: number, credits: number) => db.update(users).set({ credits }).where(eq(users.id, id)),
+};
+export async function earn(id: number, amount: number) {
+  const user = await wallets.find(id);
+  await «wallets.store(id, user!.credits + amount);
+}
+=== a_method_of_the_entity_does_the_sum @typeorm
+import { Purse } from './purse';
+const purses = dataSource.getRepository(Purse);
+export async function pay(id: string, amount: number) {
+  const purse = await purses.findOneByOrFail({ id });
+  «purse.take(amount);
+  await purses.save(purse);
+}
+--- src/purse.ts
+import { Column, Entity, PrimaryColumn } from 'typeorm';
+@Entity()
+export class Purse {
+  @PrimaryColumn() id: string;
+  @Column() coins: number;
+  take(amount: number) {
+    if (this.coins < amount) throw new Error('Too few');
+    this.coins -= amount;
+  }
+}
+=== the_row_is_handed_to_the_function_that_adds_and_saves @mongoose
+async function addUsage(user, tokens) {
+  «user.usage += tokens;
+  await user.save();
+}
+export async function chat(userId, tokens) {
+  const user = await User.findById(userId);
+  await addUsage(user, tokens);
+}
+=== one_caller_locks_and_one_does_not @typeorm
+export async function pay(manager: any, wallet: Wallet, amount: number) {
+  «wallet.balance -= amount;
+  await manager.save(wallet);
+}
+export const payLocked = (id: string) =>
+  dataSource.transaction(async (manager) => {
+    const wallet = await manager.findOneOrFail(Wallet, { where: { id }, lock: { mode: 'pessimistic_write' } });
+    await pay(manager, wallet, 1);
+  });
+export const payUnlocked = (id: string) =>
+  dataSource.transaction(async (manager) => {
+    const wallet = await manager.findOneByOrFail(Wallet, { id });
+    await pay(manager, wallet, 1);
+  });
+=== a_function_works_out_the_new_number @prisma
+import { afterFee } from './fees';
+export async function pay(id: string, amount: number) {
+  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id } });
+  await prisma.wallet.update({ where: { id }, data: { «balance: afterFee(wallet.balance, amount) } });
+}
+--- src/fees.ts
+export const afterFee = (balance: number, amount: number) => balance - amount - 1;
+=== the_transaction_is_handed_to_the_helper @prisma
+import type { Prisma } from '@prisma/client';
+async function take(tx: Prisma.TransactionClient, id: string, amount: number) {
+  const wallet = await tx.wallet.findUniqueOrThrow({ where: { id } });
+  await tx.wallet.update({ where: { id }, data: { «balance: wallet.balance - amount } });
+}
+export const pay = (id: string, amount: number) => prisma.$transaction((tx) => take(tx, id, amount));

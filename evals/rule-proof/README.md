@@ -4,7 +4,7 @@ One folder per rule or engine fact: `evals/rule-proof/<id>/`. It shows, the same
 problems the rule reports that the other engine rules miss, which reports are wrong, and what it costs.
 
 ```
-cargo build --release --manifest-path engine/Cargo.toml
+npm run build:engine
 npm run proof -- run <id>       # writes evidence.json
 npm run proof -- pending <id>   # findings still to judge
 npm run proof -- check <id>     # fails when the findings differ from evidence.json

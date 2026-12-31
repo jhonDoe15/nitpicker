@@ -134,6 +134,33 @@
     "source": "run on 0.7.4 and 0.10.1 with PostgreSQL 16",
     "rules": ["rust-rules/no-ignored-failure-in-transaction"]
   },
+  "typeorm/save-ignores-version-column": {
+    "ecosystem": "npm",
+    "library": "typeorm",
+    "versions": ">=0.2.45 <2.0.0",
+    "behaviour": "save() counts a @VersionColumn up and never compares it",
+    "otherwise": "not checked",
+    "source": "two parallel saves on 0.2.45, 0.3.27 and 1.1.4",
+    "rules": ["structure/lost-update"]
+  },
+  "sequelize/model-update-ignores-version": {
+    "ecosystem": "npm",
+    "library": "sequelize",
+    "versions": ">=5.0.0 <7.0.0",
+    "behaviour": "Model.update() does not compare the version column",
+    "otherwise": "not checked",
+    "source": "two parallel updates on 5.22 and 6.37",
+    "rules": ["structure/lost-update"]
+  },
+  "mongoose/ignores-optimistic-concurrency": {
+    "ecosystem": "npm",
+    "library": "mongoose",
+    "versions": "<5.10.0",
+    "behaviour": "the schema option optimisticConcurrency has no effect",
+    "otherwise": "from 5.10 save() compares the version",
+    "source": "two parallel saves on 5.9.29, 5.10, 6, 8 and 9.13",
+    "rules": ["structure/lost-update"]
+  },
   "mongoose/delete-keeps-field": {
     "ecosystem": "npm",
     "library": "mongoose",

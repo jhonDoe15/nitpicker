@@ -8,7 +8,8 @@ import {
   RUN_HOSTS_VARIABLE,
   runOnRunHost,
 } from '../../../../../shared/processes/run-hosts/run-host-client.mts';
-import { startRunHosts } from './run-hosts.mts';
+import { createWeightedSemaphore } from '../../../../diff/execution/capacity.mts';
+import { startRunHosts, withPackageSlot } from './run-hosts.mts';
 
 function exchange(address: string, chunks: readonly string[]): Promise<string> {
   return new Promise<string>((resolve, reject) => {
@@ -86,6 +87,19 @@ async function withHosts(check: (address: string) => Promise<void>): Promise<voi
 }
 
 describe("the run's shared hosts", () => {
+  it('returns a granted slot when the socket closes before launch', async () => {
+    const slots = createWeightedSemaphore(1);
+    const socket = new Socket();
+    const launch = vi.fn();
+    withPackageSlot(socket, slots, launch);
+    socket.destroy();
+    await Promise.resolve();
+    expect(launch).not.toHaveBeenCalled();
+    const free = await slots.tryAcquireKept(1);
+    expect(free).toBeTypeOf('function');
+    free?.();
+  });
+
   it('answer a request that names no script or output file without starting a host', async () => {
     await withHosts(async (address) => {
       expect(await exchange(address, ['{"script":""}\n'])).toBe(
@@ -96,9 +110,13 @@ describe("the run's shared hosts", () => {
 
   it('answer with the failure when the output file cannot be prepared', async () => {
     await withHosts(async (address) => {
+      const first = await request(address, one, ['0']);
       const line = JSON.stringify({ script: probe, stdoutFile: path.join(directory, 'no', 'out') });
       const answer = await exchange(address, [`${line}\n`]);
 
+      const next = await request(address, one, ['0']);
+      expect(first?.status).toBe(0);
+      expect(next?.stdout).toBe(first?.stdout);
       expect(answer).toMatch(/^\{"stderr":"Error: ENOENT: no such file or directory[^\n]*\}\n$/u);
     });
   });
@@ -138,6 +156,20 @@ describe("the run's shared hosts", () => {
     } finally {
       await hosts.close();
     }
+  });
+
+  it('keeps the other run warm when one of two overlapping runs closes', async () => {
+    await withHosts(async (outer) => {
+      const first = await request(outer, one, ['0']);
+      const pid = first?.stdout.split(' ')[0];
+      expect(pid).toMatch(/^\d+$/u);
+      await withHosts(async (inner) => {
+        const other = await request(inner, one, ['0']);
+        expect(other?.stdout.split(' ')[0]).not.toBe(pid);
+      });
+      const last = await request(outer, two, ['0']);
+      expect(last?.stdout.split(' ')[0]).toBe(pid);
+    });
   });
 
   it('pass on the status that asks for a process of its own', async () => {

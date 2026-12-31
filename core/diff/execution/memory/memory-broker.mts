@@ -22,6 +22,7 @@ export type MemoryBroker = {
   readonly environment: Readonly<Record<string, string>>;
   readonly close: () => Promise<void>;
   readonly failure?: string;
+  readonly idle?: ImmediateLease;
   readonly resident?: Semaphore & LastingLease;
 };
 
@@ -213,7 +214,16 @@ export async function startMemoryBroker(capacityMegabytes: number): Promise<Memo
   };
   const broker = await serveLedger(ledger);
   return broker.failure === undefined
-    ? { ...broker, resident: residentSemaphore(weighted, resident) }
+    ? {
+        ...broker,
+        resident: residentSemaphore(weighted, resident),
+        idle: {
+          tryAcquire: (weight, revoke) =>
+            acquireNow(ledger, { weight, kept: false }, () => {
+              queueMicrotask(revoke);
+            }),
+        },
+      }
     : broker;
 }
 

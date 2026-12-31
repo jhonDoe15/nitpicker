@@ -3,55 +3,32 @@
 mod drops;
 mod follow;
 mod harms;
-mod links;
+pub mod links;
 mod values;
 
 use crate::cli::args::{Args, fail};
 use crate::cli::typescript::ListedProject;
 use crate::engine::report::{self, Reason};
 use crate::engine::source::read_text;
-use crate::stated::facts::{is_generated, is_test};
-use crate::typescript::EXTENSIONS;
+use crate::stated::facts::is_generated;
 use crate::typescript::failures::signs::logs::Told;
 use crate::typescript::resolve::{take_unread, with_side_parsed};
-use crate::typescript::support::each_file::has_extension;
+use crate::typescript::support::each_file::is_own_code;
 use crate::typescript::support::nodes::Nodes;
 use drops::{Drop, Entry, Handed, Reader};
 use follow::What;
 use harms::{Harm, Judge};
-use links::{Files, Key, Scope};
+use links::{Asked, Files, Key, Scope};
 use rayon::prelude::*;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const COMMAND: &str = "failed-read-as-empty";
 /// How many helpers may stand between the read and the code that acts on it.
 const MAX_HELPERS: usize = 2;
 const ADVICE: &str = "Let the failure through, stop with an answer that says it failed, or return a result that \
                       tells \"none\" from \"could not load\".";
-const SUPPORT: &[&str] = &[
-    "e2e",
-    "e2e-tests",
-    "playwright",
-    "cypress",
-    "test-support",
-    "testing",
-    "__mocks__",
-    "mocks",
-    "fixtures",
-    "stories",
-    "examples",
-];
-
-fn considered(name: &str) -> bool {
-    let is_support = [".d.ts", ".e2e-", ".e2e.", ".stories.", ".mock.", ".min."]
-        .iter()
-        .any(|sign| name.contains(sign))
-        || name.split('/').any(|folder| SUPPORT.contains(&folder));
-    has_extension(name, EXTENSIONS) && !is_test(name) && !is_support
-}
-
 /// The default that hides the failure, by its file and place.
 type At = (String, (usize, usize));
 
@@ -172,44 +149,6 @@ impl Project<'_> {
     }
 }
 
-/// The names under which other files ask for the helpers.
-struct Asked {
-    names: HashSet<String>,
-    files: HashSet<PathBuf>,
-}
-
-fn names_in(text: &str) -> impl Iterator<Item = &str> {
-    text.split(|letter: char| !letter.is_alphanumeric() && letter != '_' && letter != '$')
-        .filter(|name| !name.is_empty())
-}
-
-impl Asked {
-    fn of(handed: &Handed) -> Asked {
-        let (mut names, mut files) = (HashSet::new(), HashSet::new());
-        for key in handed.keys() {
-            names.extend(key.name.rsplit('.').next().map(str::to_string));
-            files.insert(key.file.clone());
-            // A default export goes by any name, but its file is always named.
-            let whole = key.file.with_extension("");
-            let stem = whole
-                .file_name()
-                .filter(|name| *name != "index")
-                .or(whole.parent().and_then(Path::file_name));
-            if !key.name.contains('.') {
-                names.extend(
-                    stem.and_then(|stem| names_in(stem.to_str()?).last())
-                        .map(str::to_string),
-                );
-            }
-        }
-        Asked { names, files }
-    }
-
-    fn is_in(&self, path: &Path, text: &str) -> bool {
-        self.files.contains(path) || names_in(text).any(|name| self.names.contains(name))
-    }
-}
-
 /// `--accept log,report`: the least of the ways to tell a failure that are enough.
 fn accepted(arguments: &mut Args) -> Option<Told> {
     let ways = arguments.value("--accept");
@@ -230,7 +169,7 @@ pub fn run(args: &[String]) {
         }
         is_own
     };
-    let ListedProject { out, project, names } = ListedProject::read_with(COMMAND, args, considered, own);
+    let ListedProject { out, project, names } = ListedProject::read_with(COMMAND, args, is_own_code, own);
     let checked = Project {
         root: &project,
         accepted: least,
@@ -263,7 +202,7 @@ pub fn run(args: &[String]) {
             break;
         }
         known.extend(handed.keys().cloned());
-        let asked = Asked::of(&handed);
+        let asked = Asked::of(handed.keys());
         let is_asked = |name: &str, text: &str| asked.is_in(&project.join(name), text);
         read = names
             .par_iter()

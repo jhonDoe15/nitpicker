@@ -1,0 +1,70 @@
+=== a_next_app_that_sells_credits @drizzle
+export {};
+--- src/actions.ts
+'use server';
+import { and, eq, gte, sql } from 'drizzle-orm';
+import { currentUser } from './session';
+import { db } from './db';
+import { usage, users } from './schema';
+
+export async function generate(prompt: string) {
+  const user = await currentUser();
+  if (!user || user.credits < 1) return { error: 'No credits left' };
+  const image = await fetch('https://images.example/generate', { method: 'POST', body: prompt });
+  await db.update(users).set({ «credits: user.credits - 1 }).where(eq(users.id, user.id));
+  return { image: await image.text(), left: user.credits - 1 };
+}
+
+export async function generateSafely(prompt: string) {
+  const user = await currentUser();
+  if (!user) return { error: 'Sign in' };
+  const paid = await db
+    .update(users)
+    .set({ credits: sql`${users.credits} - 1` })
+    .where(and(eq(users.id, user.id), gte(users.credits, 1)))
+    .returning({ left: users.credits });
+  if (paid.length === 0) return { error: 'No credits left' };
+  const image = await fetch('https://images.example/generate', { method: 'POST', body: prompt });
+  return { image: await image.text(), left: paid[0].left };
+}
+
+export async function track(userId: number) {
+  const [row] = await db.select().from(usage).where(eq(usage.userId, userId)).limit(1);
+  if (row) {
+    await db.update(usage).set({ «count: row.count + 1 }).where(eq(usage.userId, userId));
+  } else {
+    await db.insert(usage).values({ userId, count: 1 });
+  }
+}
+
+export async function buy(userId: number, amount: number) {
+  return db.transaction(async (tx) => {
+    const [user] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
+    const credits = user.credits + amount;
+    await tx.update(users).set({ credits }).where(eq(users.id, userId));
+    return credits;
+  });
+}
+--- src/session.ts
+import { eq } from 'drizzle-orm';
+import { cookies } from 'next/headers';
+import { db } from './db';
+import { users } from './schema';
+
+export async function currentUser() {
+  const id = Number((await cookies()).get('user')?.value);
+  return db.query.users.findFirst({ where: eq(users.id, id) });
+}
+--- src/buttons.tsx
+'use client';
+import { useState } from 'react';
+import { generate } from './actions';
+
+export function Generate({ user }: { user: { credits: number } }) {
+  const [shown, setShown] = useState({ credits: user.credits });
+  const run = async () => {
+    setShown({ ...shown, credits: shown.credits - 1 });
+    await generate('a cat');
+  };
+  return <button onClick={run}>{shown.credits}</button>;
+}

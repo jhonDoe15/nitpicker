@@ -11,6 +11,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'The build passes and the server renders the right value; only the browser gets `undefined`, often through a shared module that a client component imports.',
     'Read a private value on the server and pass on what the browser needs. Spell a public one out as `process.env.NEXT_PUBLIC_NAME`, or give the name the public prefix when its value may be public.',
   ],
+  'request-without-route': [
+    'A request from a Next.js app to an address of its own that no route serves, or with a method that the route file does not export.',
+    'The request always fails, with 404 or 405. The compiler sees only a string, so nobody notices until a user clicks the button.',
+    'Correct the address or the method, or add the route or the handler.',
+  ],
   'server-action-without-auth': [
     "A Next.js server action (an exported function of a `'use server'` module) that updates or deletes the record whose id it is given and never asks who is signed in, in an app where most writing actions do ask.",
     'Next.js gives every action that browser code imports a public address. A protected page around the button does not protect it, so anyone can change or delete the record of someone else.',
@@ -20,6 +25,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'A server handler that charges an amount it took from the request, for something the request shows is bought, without comparing it with a price the server knows.',
     'Anyone can edit a request before it is sent, so the buyer chooses what they pay. The page that shows the right price does not protect the payment.',
     'Read the price from what the server stores for the item, or compare the requested amount with it before the payment is created.',
+  ],
+  'lost-update': [
+    'A stored number that the code reads, adds to or subtracts from, and writes back, where no lock, version or transaction level of the database in use stops a second request from doing the same in between.',
+    'Both requests start from the same number, so one of the two changes is lost: money, stock, a quota or a count of failed sign-ins. Tests send one request at a time and never show it.',
+    'Let the database do the sum (`{ increment: n }`, `$inc`, `balance = balance - ?`), or lock the row in a transaction before reading it, or compare a version or the old number in the write.',
   ],
   'row-change-without-effect': [
     'A change to a Mongoose document or a Sequelize instance that the library drops: `delete user.password`, or `user.token = token` where the schema has no `token`.',
@@ -80,6 +90,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'A price multiplied by 100 and cut off with `Math.floor`, `parseInt` or `| 0`, or sent, stored or compared as cents without `Math.round`.',
     '`19.99 * 100` is `1998.9999999999998`, so the customer pays a cent less, the payment service refuses the request, or a paid order looks unpaid, for some prices only.',
     'Round the product: `Math.round(price * 100)`, or keep prices in whole cents or a decimal type.',
+  ],
+  'skipped-month': [
+    'A date moved by months with `setMonth(getMonth() + 1)` or `new Date(y, m + 1, d)` that can start on the 29th, 30th or 31st.',
+    'The extra days carry over, so one month after 31 January is 3 March: a chart names a month twice and leaves one out, and a due date jumps past the end of February.',
+    'Set the day first, `date.setDate(1)`, or go back to the last day with `date.setDate(0)` when the day has changed.',
   ],
   'ignored-falsy-value': [
     'A `0`, `false` or empty text from a caller that `if (body.stock)`, `body.price || row.price` or `body.active || true` treats as not given.',

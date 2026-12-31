@@ -1,7 +1,34 @@
+import path from 'node:path';
+import { useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
 import { describe, expect, it } from 'vitest';
 import { analyzeGoSnapshot, runGoCli } from './go-runner.mts';
 import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import type { Spawn } from './go-types.mts';
+
+const { temporaryRoot } = useGitFixtures();
+
+describe('Go test selection', () => {
+  it.each([true, false])('runs static checks with quick set to %s', (quick) => {
+    const calls: string[] = [];
+    const spawn: Spawn = (program, args) => {
+      calls.push([path.basename(program), ...args].join(' '));
+      const stdout = path.basename(program) === 'lint' ? '{}' : '';
+      return { status: 0, stdout, stderr: '' };
+    };
+    const { findings } = analyzeGoSnapshot({
+      projectRoot: temporaryRoot('go-project-'),
+      environment: { XDG_CACHE_HOME: temporaryRoot('go-cache-') },
+      policy: quick ? { quick } : {},
+      spawn,
+    });
+
+    expect(calls).toContain('go vet -json ./...');
+    expect(calls).toContain('go mod tidy -diff');
+    expect(calls.some((call) => call.startsWith('go test '))).toBe(!quick);
+    const checks = findings.filter(({ rule }) => rule !== 'coupling');
+    expect(checks.map(({ rule }) => rule)).toEqual(quick ? [] : ['no-tests-ran']);
+  });
+});
 
 function messagesOf(spawn: Spawn) {
   return analyzeGoSnapshot({ projectRoot: process.cwd(), spawn, environment: {} }).findings.map(

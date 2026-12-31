@@ -9,6 +9,7 @@ import {
   MEMORY_BROKER_VARIABLE,
   type MemoryBroker,
   serveLedger,
+  startMemoryBroker,
 } from './memory-broker.mts';
 
 const opened: MemoryBroker[] = [];
@@ -82,4 +83,22 @@ describe('kept leases', () => {
     expect(await gone.tryAcquireKept(1)).toBeUndefined();
     expect(await gone.tryAcquireKept(1)).toBeUndefined();
   });
+});
+
+it('revokes each local idle lease once when a full-size job arrives', async () => {
+  const broker = await startMemoryBroker(400);
+  opened.push(broker);
+  const revoked: number[] = [];
+  const granted: string[] = [];
+  for (const id of [1, 2, 3, 4]) {
+    const release = await broker.idle?.tryAcquire(100, () => {
+      revoked.push(id);
+      release?.();
+    });
+    granted.push(typeof release);
+  }
+  expect(granted).toEqual(['function', 'function', 'function', 'function']);
+  const release = await broker.resident?.acquire(400);
+  release?.();
+  expect(revoked).toEqual([1, 2, 3, 4]);
 });
