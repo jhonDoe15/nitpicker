@@ -1,9 +1,10 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import type { PlannedFix } from '../typed/fix-types.mts';
-import { MODE_MASK, currentOf, holdsFixed } from './restore.mts';
+import { MODE_MASK, currentOf, holdsFixed, savedOf } from './restore.mts';
 import type {
   Journal,
   EditedLines,
+  FixedState,
   JournalEdit,
   JournalEntry,
   JournalEvent,
@@ -102,9 +103,14 @@ function journaledFiles(journal: Journal, entries: readonly JournalEntry[]) {
   });
 }
 
+function stateOf(original: Original | undefined): FixedState | undefined {
+  return original === undefined ? undefined : (savedOf(original) ?? { gone: true });
+}
+
 function noteOutsideEdits(journal: Journal, entries: readonly JournalEntry[]) {
   for (const file of journaledFiles(journal, entries)) {
-    if (!holdsFixed(currentOf(file), journal.fixed.get(file))) {
+    const left = journal.fixed.get(file) ?? stateOf(journal.originals.get(file));
+    if (!holdsFixed(currentOf(file), left)) {
       journal.fixed.set(file, { edited: true });
     }
   }
