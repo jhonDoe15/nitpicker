@@ -266,18 +266,16 @@ function joinedInto(target: string, parts: readonly string[]): void {
 }
 
 function lintTestSets(planValue: unknown, { reportDir, baselineRoot, engine }: LintRun): void {
-  const plans = listOf(fieldOf(planValue, 'tests')).map((set) => testPlan(planValue, set));
-  const reports = plans.map((plan) => ({
-    report: path.join(plan.cacheDirectory, TEST_REPORT),
-    failure: path.join(plan.cacheDirectory, TEST_FAILURE),
-  }));
-  for (const [at, files] of reports.entries()) {
-    const plan = plans[at];
-    if (plan !== undefined) {
-      mkdirSync(plan.cacheDirectory, { recursive: true });
-      lintSourceSet(plan, { baselineRoot, files, engine });
-    }
-  }
+  const reports = listOf(fieldOf(planValue, 'tests')).map((set) => {
+    const plan = testPlan(planValue, set);
+    const files = {
+      report: path.join(plan.cacheDirectory, TEST_REPORT),
+      failure: path.join(plan.cacheDirectory, TEST_FAILURE),
+    };
+    mkdirSync(plan.cacheDirectory, { recursive: true });
+    lintSourceSet(plan, { baselineRoot, files, engine });
+    return files;
+  });
   joinedInto(
     path.join(reportDir, TEST_REPORT),
     reports.map(({ report }) => report),
