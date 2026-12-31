@@ -145,10 +145,12 @@ Three branches hold work that is not in this one. None is proven.
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `experiment/open-one-typescript-program` | the lint's type checkers share one program; design, cost split and memory plan for one process that loads the project once | never built into the whole engine, no findings compared. Also a formatter change that must be checked on real templates, because it could hide findings |
 
-`experiment/open-one-typescript-program` was then built into the whole engine and is not merged
-([#7147](https://github.com/jhonDoe15/nitpicker/issues/7147)). With four checkers on one program the checker panicked,
-and all five full runs of this repository ended with tool errors and other findings, so no time or memory saving is
-proven. Its second commit, parsed files shared between config folders, was not measured on its own.
+The program sharing of `experiment/open-one-typescript-program` is now in this branch
+([#7147](https://github.com/jhonDoe15/nitpicker/issues/7147)). It crashed at first because one path still asked another
+session's checker. With that fixed, five runs of this repository before and after gave the same findings, and the peak
+memory of the lint call went from 2.75 to 2.42 GB. On the 2,499 files of Documenso's web app, four sessions went from
+2.16 to 1.86 GB with the same 39,906 finding rows. Time and CPU did not change beyond the noise. Its other two commits,
+the formatter change and parsed files shared between config folders, are not merged.
 
 ## Ideas not started
 
