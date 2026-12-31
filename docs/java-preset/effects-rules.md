@@ -140,8 +140,10 @@ map, does not start this), batches accumulated and flushed in steps
 (a call whose collection argument is a list or array declared before the loop and filled with
 `add`/`addAll`/`put` in it, as in
 `batch.add(id); if (batch.size() == 100) { repo.findByIdIn(batch); batch = new ArrayList<>(); }`; a
-list created inside each iteration does not count, and neither does one that an outer loop makes anew
-and every pass of an inner loop fills and sends), writes flushed in steps (`persist`, `merge`,
+list created inside each iteration does not count, and neither does one that every pass which adds to
+it (`add`, `offer`, `push`, `append`; not `addAll` or `put`, which can hold a part) also sends, as in `batch.add(id); repo.findByIdIn(batch); batch.clear();`, also behind a
+test such as `!batch.isEmpty()`, `batch.size() > 0` or `batch.size() == 1`
+([#6577](https://github.com/jhonDoe15/nitpicker/issues/6577))), writes flushed in steps (`persist`, `merge`,
 `save`, `remove`, `flush` and `clear` in a loop that calls `flush()` or `clear()` on the
 `EntityManager`, a Hibernate session or a repository under a modulo test such as
 `if (++count % 50 == 0)`), `Optional` callbacks and file calls. `EntityManager.persist` and `remove` are

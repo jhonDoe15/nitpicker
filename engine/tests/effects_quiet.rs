@@ -651,6 +651,31 @@ fn every_form_of_a_part_is_batched() {
     check("IoCallInLoop", "PartForms", &quiet, &loud);
 }
 
+/// A buffer sent in every pass that adds to it holds no part, also behind a test of whether it has an item (#6577).
+#[test]
+fn a_buffer_sent_on_every_pass_is_not_batched() {
+    let quiet = [
+        "bufferSentUnlessLast",
+        "bufferSkippedByContinue",
+        "partAddedEachPass",
+        "bufferSentPerGroup",
+    ];
+    let quiet = quiet.into_iter().chain(["bufferOfFailuresSentFull", "partPutEachPass"]);
+    let quiet: Vec<&str> = quiet.collect();
+    let loud = [
+        "bufferSentEveryPass",
+        "bufferSentAtOne",
+        "bufferSentAboveZero",
+        "bufferSentWhenNotEmpty",
+    ];
+    let loud: Vec<&str> = loud
+        .into_iter()
+        .chain(["bufferSentPastASkip", "bufferInNestedLoopSentEveryPass"])
+        .chain(["bufferSentAtOneInWhile", "bufferSentAfterEmptyContinue"])
+        .collect();
+    check("IoCallInLoop", "PartForms", &quiet, &loud);
+}
+
 /// One row that happens to be Iterable or a map is no part, and neither is a page whose width the code does not show.
 #[test]
 fn a_row_or_a_page_of_unknown_width_is_not_a_part() {

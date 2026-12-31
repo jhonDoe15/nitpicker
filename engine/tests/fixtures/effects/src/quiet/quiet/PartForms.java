@@ -2,6 +2,7 @@ package quiet;
 
 import com.google.common.collect.Lists;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -25,6 +26,8 @@ public class PartForms {
         void deleteByIdIn(List<Long> ids);
 
         void deleteAllOf(Long[] ids);
+
+        List<Long> findAllNamed(Map<String, List<Long>> named);
 
         List<Long> findByOwner(Long owner);
 
@@ -84,6 +87,160 @@ public class PartForms {
             List<Long> buffer = new ArrayList<>();
             buffer.add(id);
             repository.findByIdIn(buffer);
+        }
+    }
+
+    public void bufferSentEveryPass(List<Long> ids) {
+        List<Long> buffer = new ArrayList<>();
+        for (Long id : ids) {
+            buffer.add(id);
+            repository.deleteByIdIn(buffer);
+            buffer.clear();
+        }
+    }
+
+    public void bufferSentAtOne(List<Long> ids) {
+        List<Long> buffer = new ArrayList<>();
+        for (Long id : ids) {
+            buffer.add(id);
+            if (buffer.size() == 1) {
+                repository.deleteByIdIn(buffer);
+                buffer.clear();
+            }
+        }
+    }
+
+    public void bufferSentAboveZero(List<Long> ids) {
+        List<Long> buffer = new ArrayList<>();
+        for (Long id : ids) {
+            buffer.add(id);
+            if (buffer.size() > 0) {
+                repository.deleteByIdIn(buffer);
+                buffer.clear();
+            }
+        }
+    }
+
+    public void bufferSentWhenNotEmpty(List<Long> ids) {
+        List<Long> buffer = new ArrayList<>();
+        for (Long id : ids) {
+            buffer.add(id);
+            if (!buffer.isEmpty()) {
+                repository.deleteByIdIn(buffer);
+                buffer.clear();
+            }
+        }
+    }
+
+    public void bufferSentPastASkip(List<Long> ids) {
+        List<Long> buffer = new ArrayList<>();
+        for (Long id : ids) {
+            if (id == null) {
+                continue;
+            }
+            buffer.add(id);
+            repository.deleteByIdIn(buffer);
+        }
+    }
+
+    public void bufferSentUnlessLast(List<Long> ids) {
+        List<Long> buffer = new ArrayList<>();
+        for (Long id : ids) {
+            buffer.add(id);
+            if (id != 0L) {
+                repository.deleteByIdIn(buffer);
+                buffer.clear();
+            }
+        }
+    }
+
+    public void bufferSkippedByContinue(List<Long> ids) {
+        List<Long> buffer = new ArrayList<>();
+        for (Long id : ids) {
+            buffer.add(id);
+            if (id > 0) {
+                continue;
+            }
+            repository.deleteByIdIn(buffer);
+            buffer.clear();
+        }
+    }
+
+    public void partAddedEachPass(List<Long> ids) {
+        List<Long> buffer = new ArrayList<>();
+        for (Long id : ids) {
+            buffer.addAll(List.of(id, id));
+            repository.deleteByIdIn(buffer);
+            buffer.clear();
+        }
+    }
+
+    public void bufferInNestedLoopSentEveryPass(List<List<Long>> groups) {
+        List<Long> buffer = new ArrayList<>();
+        for (List<Long> group : groups) {
+            for (Long id : group) {
+                buffer.add(id);
+                repository.deleteByIdIn(buffer);
+                buffer.clear();
+            }
+        }
+    }
+
+    public void bufferSentPerGroup(List<List<Long>> groups) {
+        List<Long> buffer = new ArrayList<>();
+        for (List<Long> group : groups) {
+            for (Long id : group) {
+                buffer.add(id);
+            }
+            repository.deleteByIdIn(buffer);
+            buffer.clear();
+        }
+    }
+
+    public void bufferSentAtOneInWhile(List<Long> ids) {
+        List<Long> buffer = new ArrayList<>();
+        Iterator<Long> rest = ids.iterator();
+        while (rest.hasNext()) {
+            buffer.add(rest.next());
+            if (buffer.size() == 1) {
+                repository.deleteByIdIn(buffer);
+                buffer.clear();
+            }
+        }
+    }
+
+    public void bufferSentAfterEmptyContinue(List<Long> ids) {
+        List<Long> buffer = new ArrayList<>();
+        for (Long id : ids) {
+            buffer.add(id);
+            if (buffer.isEmpty()) {
+                continue;
+            }
+            repository.deleteByIdIn(buffer);
+            buffer.clear();
+        }
+    }
+
+    public void bufferOfFailuresSentFull(List<Long> ids) {
+        List<Long> buffer = new ArrayList<>();
+        for (Long id : ids) {
+            try {
+                Math.negateExact(id);
+            } catch (RuntimeException e) {
+                buffer.add(id);
+            }
+            if (buffer.size() >= 500) {
+                repository.deleteByIdIn(buffer);
+                buffer.clear();
+            }
+        }
+    }
+
+    public void partPutEachPass(List<Long> ids) {
+        Map<String, List<Long>> named = new HashMap<>();
+        for (List<Long> part : Lists.partition(ids, 500)) {
+            named.put("ids", part);
+            repository.findAllNamed(named);
         }
     }
 
