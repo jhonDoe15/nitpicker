@@ -1,9 +1,11 @@
 import type { MavenRun } from '../typed/maven-build-types.mts';
 import { type ToolTask, runToolsConcurrently } from './concurrent-tools.mts';
+import { reuseStored, type StoredModule } from '../result-store/module-store.mts';
 
 export type ModuleAnalysis<Failure> = {
   readonly tasks: readonly ToolTask[];
   readonly finish: () => Failure | undefined;
+  readonly stored?: StoredModule | undefined;
 };
 export type Together = { readonly besideModules: boolean };
 type Prepare<Failure> = (together: Together) => ModuleAnalysis<Failure>;
@@ -14,10 +16,9 @@ function runTogether<Failure>(
 ): Failure[] {
   const besideModules = modules.length > 1;
   const analyses = modules.map((prepare) => prepare({ besideModules }));
-  runToolsConcurrently(
-    analyses.flatMap(({ tasks }) => tasks),
-    { spawn },
-  );
+  const { tasks, keep } = reuseStored(analyses);
+  runToolsConcurrently(tasks, { spawn });
+  keep();
   return analyses.map(({ finish }) => finish()).filter((failure) => failure !== undefined);
 }
 

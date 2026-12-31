@@ -52,6 +52,9 @@ pub const PATTERNS: &[&str] = &[
     "SPEL_INJECTION",
     "EL_INJECTION",
     "SCRIPT_ENGINE_INJECTION",
+    "OGNL_INJECTION",
+    "SEAM_LOG_INJECTION",
+    "SCALA_XSS_MVC_API",
     "EXTERNAL_CONFIG_CONTROL",
     "SMTP_HEADER_INJECTION",
     "HTTP_PARAMETER_POLLUTION",
@@ -449,6 +452,9 @@ pub fn message(pattern: &str, named: &str, label: &str) -> String {
         "EL_INJECTION" => {
             format!("This use of {named} could be vulnerable to code injection (Expression Language)")
         }
+        "OGNL_INJECTION" => "Potential code injection when using OGNL expression".to_string(),
+        "SCALA_XSS_MVC_API" => "A MVC result with this content-type could be vulnerable to XSS".to_string(),
+        "SEAM_LOG_INJECTION" => "Potential code injection in Seam logging call".to_string(),
         "SCRIPT_ENGINE_INJECTION" => format!("This use of {named} can be vulnerable to code injection"),
         "EXTERNAL_CONFIG_CONTROL" => format!("This use of {named} might be used to control configuration externally"),
         "SMTP_HEADER_INJECTION" => {

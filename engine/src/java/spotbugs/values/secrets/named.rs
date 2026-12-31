@@ -24,6 +24,7 @@ use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;
 
 const DEPTH: usize = 4;
+const INTRINSICS: &str = "kotlin.jvm.internal.Intrinsics";
 
 fn setter(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
@@ -75,6 +76,12 @@ fn reported(context: &Context, node: Node) -> Option<Hit> {
         return super::equals::compares(context, node, &call.declaring, &listed).then_some(Hit::Equals);
     }
     let found = match (call.method.name.as_str(), listed.as_slice()) {
+        ("areEqual", ["java.lang.Object", "java.lang.Object"]) if call.declaring == INTRINSICS => {
+            return super::kotlin::compares(context, node).then_some(Hit::Equals);
+        }
+        ("to", ["java.lang.Object", "java.lang.Object"]) if call.declaring == "kotlin.TuplesKt" => {
+            super::kotlin::pairs(context, node)
+        }
         (name, ["java.lang.String"]) if setter(name) => text(0).is_some(),
         ("put" | "putIfAbsent", ["java.lang.Object", "java.lang.Object"])
         | ("setProperty", ["java.lang.String", "java.lang.String"])
@@ -93,7 +100,7 @@ fn reported(context: &Context, node: Node) -> Option<Hit> {
     found.then_some(Hit::Call)
 }
 
-fn chars_or_constant(context: &Context, value: Node) -> bool {
+pub fn chars_or_constant(context: &Context, value: Node) -> bool {
     let value = unwrap(value);
     let chars = value.kind() == "method_invocation"
         && value

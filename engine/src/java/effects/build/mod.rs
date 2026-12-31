@@ -74,17 +74,12 @@ fn add_compiled(found: &mut Compiled, at: usize, folder: &Path, name: &str) {
 
 /// The home of each class of a jar that is a copy of a class file of a module.
 fn jar_homes(jar: &Jar, compiled: &Compiled) -> Option<Home> {
-    let home = |name: &String| {
+    let home = |name: &str| {
         let (module, size, file) = compiled.get(name)?.as_ref()?;
         let same = jar.size(name) == Some(*size) && jar.read(name)? == std::fs::read(file).ok()?;
-        same.then(|| (name.clone(), *module))
+        same.then(|| (name.to_string(), *module))
     };
-    let homes: HashMap<String, usize> = jar
-        .names
-        .iter()
-        .filter(|name| class_file(name))
-        .filter_map(home)
-        .collect();
+    let homes: HashMap<String, usize> = jar.names().filter(|name| class_file(name)).filter_map(home).collect();
     (!homes.is_empty()).then(|| Home::Classes(Arc::new(homes)))
 }
 
