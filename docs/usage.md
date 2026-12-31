@@ -2779,7 +2779,8 @@ build Gradle runs from an enclosing folder.
 The same projects share one checkout of the head as well: nitpicker records the working tree as one
 commit for the run (the projects would each record the same tree) and adds one git worktree for it,
 so a repository's files are checked out once per run instead of once per project. A `--staged` run
-and the projects that get a base checkout of their own still check out their own head.
+and the projects that get a base checkout of their own still check out their own head, and so does a
+project in which `--fix` changed something, so that its report is about the fixed files.
 
 ### Reports and exit code
 
