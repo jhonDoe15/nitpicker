@@ -26,6 +26,8 @@ type ReportedPosition = Position & { readonly endLine: number; readonly endColum
 
 const SENTINEL_HINT = / Unused [a-z ]+ should match \/\[\^\\s\\S\]\/\./gu;
 const IRREGULAR_WHITESPACE_RULE = 'no-irregular-whitespace';
+const PRIVATE_MEMBERS_CODE = 'eslint(no-unused-private-class-members)';
+const HASH = '#'.charCodeAt(0);
 const MESSAGE_IN_HELP_RULES = new Set(['no-restricted-imports', 'no-restricted-properties']);
 export class UnmappedDiagnosticError extends Error {}
 
@@ -78,9 +80,17 @@ function fileResult({
   return {
     filePath,
     messages: fileDiagnostics
+      .filter((diagnostic) => !isTypeScriptPrivateMemberReport(diagnostic, bytes))
       .map((diagnostic) => eslintMessage(diagnostic, naming, locate))
       .filter((message) => !isNeutralizerWhitespace(message, neutralized)),
   };
+}
+
+function isTypeScriptPrivateMemberReport(
+  { code, labels }: OxlintDiagnostic,
+  bytes: Buffer,
+): boolean {
+  return code === PRIVATE_MEMBERS_CODE && bytes[labels?.[0]?.span.offset ?? 0] !== HASH;
 }
 
 const TSCONFIG_REJECTED =
