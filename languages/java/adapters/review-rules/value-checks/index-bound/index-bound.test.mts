@@ -1,9 +1,13 @@
-import { parseSource } from '../../max-value-sums/source/source-file.mts';
 import { describe, expect, it } from 'vitest';
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { checkRunner } from '../../test-support/check-runner.mts';
-import { INDEX_BOUND_CHECK as check } from './index-bound.mts';
+import { valueCheckMessage } from '../value-checks.mts';
+import { INDEX_BOUND_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 
-const names = checkRunner({ check, pick: ({ name, rejects }) => `${name}${rejects ? '>' : '<='}` });
+const names = checkRunner({
+  rule: INDEX_BOUND_RULE,
+  pick: ({ data }) => `${textOf(data['name'])}${data['rejects'] === true ? '>' : '<='}`,
+});
 
 describe('IndexBoundOffByOne in Java', () => {
   it('reports a guard that lets the length through before a get', () => {
@@ -85,12 +89,20 @@ describe('IndexBoundOffByOne in Kotlin', () => {
   });
 });
 
-describe('IndexBoundOffByOne outside any block', () => {
-  it('reads a top-level Kotlin expression body without failing on it', () => {
-    const source = parseSource('fun guard(i: Int) = if (i > items.size) throw Bad()\n', {
-      file: 'A.kt',
-      kotlin: true,
-    });
-    expect(check.find(source)).toEqual([]);
+describe('the message of IndexBoundOffByOne', () => {
+  function message(rejects: boolean) {
+    const row = { rule: INDEX_BOUND_RULE, file: 'A.java', line: 1, kotlin: false };
+    return valueCheckMessage({ ...row, data: { name: 'i', owner: 'items', rejects } });
+  }
+
+  it('names the comparison that a rejecting and an accepting check needs', () => {
+    expect(message(true)).toBe(
+      'The check lets `i == items.size()` through, and the read `items[i]` is then past the end; ' +
+        'reject with `>=` (`>` is right only for an insertion position).',
+    );
+    expect(message(false)).toBe(
+      'The check accepts `i == items.size()`, and the read `items[i]` is then past the end; ' +
+        'accept with `<` (`<=` is right only for an insertion position).',
+    );
   });
 });

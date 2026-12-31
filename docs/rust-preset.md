@@ -25,8 +25,8 @@ The project root is a folder with a `Cargo.toml`: one package, or a workspace.
 
 ### Cargo workspaces
 
-A `[workspace]` in the top `Cargo.toml` makes the run a [monorepo run](usage.md#monorepos) once the
-top has a `nitpicker.config.json` (`{ "preset": "rust" }` is enough): each member is a project with its own report, thresholds and exceptions, and only the members the change
+A `[workspace]` in the top `Cargo.toml` makes the run a [monorepo run](usage.md#monorepos), with or
+without a `nitpicker.config.json` at the top: each member is a project with its own report, thresholds and exceptions, and only the members the change
 touches, and those that depend on them by path, run. Members are found the way cargo finds them:
 `members` with its globs, less `exclude`, plus the path dependencies inside the workspace folder. The
 root is a project too when its `Cargo.toml` has a `[package]`. A change to the root `Cargo.toml`,

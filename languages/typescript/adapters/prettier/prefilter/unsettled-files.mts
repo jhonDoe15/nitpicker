@@ -2,10 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolveTool } from '../../../../../core/tooling/tool-resolution.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { addToGroup, appendAll } from '../../../../../shared/lists/lists.mts';
-import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
-import { isFormattedJson, isJsonFile } from './json/formatted-json.mts';
-import { fullOptions, hasPlainJsonLayout, printWidthOf } from './prettier-options.mts';
-import { settledScripts } from './settled-scripts.mts';
+import { fullOptions } from './prettier-options.mts';
+import { listedAsSettled } from './settled-files.mts';
 
 type PrefilterRequest = {
   readonly projectRoot: string;
@@ -15,12 +13,8 @@ type PrefilterRequest = {
   readonly files: readonly string[];
 };
 
-const SCRIPT = /\.[cm]?[jt]sx?$/u;
+const JUDGED_BY_ENGINE = /\.(?:[cm]?[jt]sx?|json)$/u;
 const OPTION_LIKE = /^[!-]/u;
-
-function sourceOf(projectRoot: string, file: string): string {
-  return readFileSync(insideFolder(projectRoot, file, 'Prettier source'), 'utf8');
-}
 
 function isBundledPrettier(liveProjectRoot: string): boolean {
   return (
@@ -36,32 +30,17 @@ type SettleRequest = {
   readonly files: readonly OptionedFile[];
 };
 
-function isSettledJson(projectRoot: string, { file, prettierConfig }: OptionedFile): boolean {
-  return (
-    isJsonFile(file) &&
-    hasPlainJsonLayout(prettierConfig) &&
-    isFormattedJson(file, sourceOf(projectRoot, file), printWidthOf(prettierConfig))
-  );
-}
-
 function settledAmong(
   { projectRoot, environment }: SettleRequest,
   prettierConfig: string,
   files: readonly OptionedFile[],
-): readonly string[] | undefined {
+): ReadonlySet<string> | undefined {
   const options = fullOptions(prettierConfig);
   if (options === undefined) {
-    return [];
+    return new Set();
   }
-  const scripts = files.map(({ file }) => file).filter((file) => SCRIPT.test(file));
-  const kept = settledScripts({ projectRoot, environment, files: scripts }, options);
-  const data = files.filter((entry) => !SCRIPT.test(entry.file));
-  return kept === undefined
-    ? undefined
-    : [
-        ...kept,
-        ...data.filter((entry) => isSettledJson(projectRoot, entry)).map(({ file }) => file),
-      ];
+  const judged = files.map(({ file }) => file).filter((file) => JUDGED_BY_ENGINE.test(file));
+  return listedAsSettled({ projectRoot, environment, files: judged }, options);
 }
 
 /**

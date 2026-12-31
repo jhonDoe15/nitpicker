@@ -164,6 +164,7 @@ function lintTypeScriptConfig(projectConfigPath: string, stage: string): string 
       noEmit: true,
       checkers: 1,
     },
+    contentMappers: [],
   });
 }
 
