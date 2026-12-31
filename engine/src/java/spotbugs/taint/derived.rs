@@ -125,17 +125,28 @@ fn find(root: Node<'_>, (start, end, kind): (usize, usize, u16)) -> Option<Node<
 }
 
 impl Derived {
-    /// Works out a body noted earlier: the calls it makes and whether its class holds a servlet response.
-    fn work(project: &JavaProject, elsewhere: &Elsewhere, body: &Body) -> Option<(Vec<Site>, bool)> {
-        elsewhere.within(project, &body.file, |other| {
+    /// Works out bodies of one file noted earlier: the calls each makes and whether its class holds a servlet response.
+    fn work(project: &JavaProject, elsewhere: &Elsewhere, bodies: &[&Body]) -> Vec<(Option<Key>, Site, bool)> {
+        let Some(first) = bodies.first() else { return Vec::new() };
+        let made = elsewhere.within(project, &first.file, |other| {
             let root = other.file.tree.root_node();
-            let node = find(root, body.at)?;
-            let parameters = body.parameters.and_then(|at| find(root, at));
             let shared = Shared::new(other);
-            let flow = Flow::new(&shared, &body.own, node, parameters, Mode::Report).run();
-            let class = other.classes.get(&body.own);
-            Some((flow.sites, class.is_some_and(|class| servlet::answers(other, *class))))
-        })?
+            let mut gates: HashMap<&str, bool> = HashMap::new();
+            let mut made = Vec::new();
+            for body in bodies {
+                let Some(node) = find(root, body.at) else { continue };
+                let parameters = body.parameters.and_then(|at| find(root, at));
+                let flow = Flow::new(&shared, &body.own, node, parameters, Mode::Report).run();
+                let answers = *gates.entry(&body.own).or_insert_with(|| {
+                    let class = other.classes.get(&body.own);
+                    class.is_some_and(|class| servlet::answers(other, *class))
+                });
+                let sites = flow.sites.into_iter();
+                made.extend(sites.map(|site| (body.method.clone(), site, answers)));
+            }
+            made
+        });
+        made.unwrap_or_default()
     }
 
     /// Works out the bodies that call the methods with waiting findings, then those that hand these calls their
@@ -157,16 +168,10 @@ impl Derived {
                 }
             }
             let files: Vec<Vec<&Body>> = files.into_values().collect();
-            let made = files.par_iter().flat_map_iter(|bodies| {
-                bodies.iter().flat_map(|body| {
-                    let (sites, answers) = Self::work(project, elsewhere, body).unwrap_or_default();
-                    sites
-                        .into_iter()
-                        .map(|site| (body.method.clone(), site, answers))
-                        .collect::<Vec<_>>()
-                })
-            });
-            let made: Vec<_> = made.collect();
+            let made: Vec<_> = files
+                .par_iter()
+                .flat_map_iter(|bodies| Self::work(project, elsewhere, bodies))
+                .collect();
             sites.extend(made);
             let passes = |site: &Site| {
                 pending.contains(&site.callee) && site.arguments.iter().any(|argument| argument.params & !THIS != 0)
