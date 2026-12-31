@@ -17,6 +17,8 @@ const INPUTS = {
   'a/target/test-classes/ATest.class': 't',
   'a/pom.xml': '<project/>',
   'a/lombok.config': '',
+  'lombok.config': '',
+  'a/target/generated-sources/G.java': 'class G {}',
   'libs/main.jar': 'main',
   'libs/main-runtime.jar': 'main-runtime',
   'libs/test.jar': 'test',
@@ -55,7 +57,13 @@ function storedModule(root: string, extra: Readonly<Record<string, string>> = {}
 
 type Run = { readonly ran: boolean; readonly report: string };
 
-function checked(root: string, stored: StoredModule, output = 'out.txt', option = 'a'): Run {
+function checked(
+  root: string,
+  stored: StoredModule,
+  output = 'out.txt',
+  option = 'a',
+  content = 'result',
+): Run {
   const report = path.join(stored.reportDir, output);
   rmSync(stored.reportDir, { recursive: true, force: true });
   const task: ToolTask = {
@@ -68,8 +76,8 @@ function checked(root: string, stored: StoredModule, output = 'out.txt', option 
   const pending = reused.tasks[0];
   if (pending !== undefined) {
     const folder = String(pending.options['reportDir']);
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(path.join(folder, output), 'result');
+    mkdirSync(path.dirname(path.join(folder, output)), { recursive: true });
+    writeFileSync(path.join(folder, output), content);
   }
   reused.keep();
   return { ran: pending !== undefined, report: readFileSync(report, 'utf8') };
@@ -111,11 +119,40 @@ describe.skipIf(findEngine({}) === undefined)('stored Java check results', () =>
     expect(checked(root, policy('two')).ran).toBe(true);
   });
 
-  it.each(['javac-lint-failed.txt', 'errorprone-skipped.txt'])('never stores %s', (output) => {
+  it('runs no stored result for a module whose lombok.config imports another', () => {
+    const root = projectWith({ ...INPUTS, 'a/lombok.config': 'import ../other.config\n' });
+    const stored = storedModule(root);
+    checked(root, stored);
+    expect(checked(root, stored).ran).toBe(true);
+  });
+
+  it('keeps the files of a folder inside the report folder', () => {
     const root = projectWith(INPUTS);
     const stored = storedModule(root);
-    checked(root, stored, output);
-    expect(checked(root, stored, output).ran).toBe(true);
+    checked(root, stored, 'errorprone/main.args');
+    expect(checked(root, stored, 'errorprone/main.args')).toEqual({ ran: false, report: 'result' });
+  });
+
+  it('runs every check when asked to verify, and fails on a different result', () => {
+    const root = projectWith(INPUTS);
+    checked(root, storedModule(root));
+    const verify = storedModule(root, { NITPICKER_JAVA_RESULT_STORE: 'verify' });
+    expect(checked(root, verify).ran).toBe(true);
+    expect(() => checked(root, verify, 'out.txt', 'a', 'other')).toThrow(
+      /differ from a fresh run/u,
+    );
+  });
+
+  it.each([
+    ['structure-engine-log.txt', 'a rule crashed'],
+    ['custom-rules-run.json', '{"rules":[],"failure":"out of memory"}'],
+    ['javac-lint-failed.txt', 'result'],
+    ['errorprone-skipped.txt', 'result'],
+  ])('never stores a result with %s', (output, content) => {
+    const root = projectWith(INPUTS);
+    const stored = storedModule(root);
+    checked(root, stored, output, 'a', content);
+    expect(checked(root, stored, output, 'a', content).ran).toBe(true);
   });
 
   it('keeps every check when the store is off', () => {

@@ -31,10 +31,20 @@ struct Answer {
 }
 
 fn answer(request: &Request, build: &str) -> Answer {
-    let paths: BTreeSet<&str> = request.checks.iter().flat_map(|check| &check.paths).map(String::as_str).collect();
+    let paths: BTreeSet<&str> = request
+        .checks
+        .iter()
+        .flat_map(|check| &check.paths)
+        .map(String::as_str)
+        .collect();
     let digests: BTreeMap<&str, Result<String, String>> = paths
         .into_par_iter()
-        .map(|path| (path, digests::digest(Path::new(path)).map_err(|problem| format!("{path}: {problem}"))))
+        .map(|path| {
+            (
+                path,
+                digests::digest(Path::new(path)).map_err(|problem| format!("{path}: {problem}")),
+            )
+        })
         .collect();
     let mut answer = Answer::default();
     for check in &request.checks {
@@ -46,7 +56,9 @@ fn answer(request: &Request, build: &str) -> Answer {
         match read {
             Ok(read) => {
                 let text = serde_json::json!([build, request.base, check.name, check.values, read]).to_string();
-                answer.keys.insert(check.name.clone(), format!("{:x}", Sha256::digest(text)));
+                answer
+                    .keys
+                    .insert(check.name.clone(), format!("{:x}", Sha256::digest(text)));
             }
             Err(problem) => {
                 answer.unread.insert(check.name.clone(), problem.clone());
@@ -57,7 +69,10 @@ fn answer(request: &Request, build: &str) -> Answer {
 }
 
 fn fail(why: &str) -> ! {
-    crate::engine::stop::stop(crate::cli::args::HANDED_BACK, &format!("nitpicker-engine: check-keys: {why}"))
+    crate::engine::stop::stop(
+        crate::cli::args::HANDED_BACK,
+        &format!("nitpicker-engine: check-keys: {why}"),
+    )
 }
 
 pub fn run(args: &[String]) {

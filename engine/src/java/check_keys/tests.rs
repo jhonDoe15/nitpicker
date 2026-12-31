@@ -73,6 +73,7 @@ fn a_jar_rebuilt_with_new_times_keeps_its_key() {
     assert_ne!(first, key("a", &[&path], "build"));
 }
 
+#[cfg(unix)]
 #[test]
 fn an_unreadable_path_leaves_its_check_without_a_key() {
     let root = folder("unread");

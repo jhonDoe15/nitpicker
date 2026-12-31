@@ -53,7 +53,13 @@ fn folder_digest(folder: &Path) -> io::Result<String> {
     let mut listed = Vec::with_capacity(files.len());
     for file in files {
         let digest = one_file(&file)?;
-        listed.push((file.strip_prefix(folder).unwrap_or(&file).to_string_lossy().into_owned(), digest));
+        listed.push((
+            file.strip_prefix(folder)
+                .unwrap_or(&file)
+                .to_string_lossy()
+                .into_owned(),
+            digest,
+        ));
     }
     let text = serde_json::to_vec(&listed)?;
     Ok(format!("folder:{:x}", Sha256::digest(text)))

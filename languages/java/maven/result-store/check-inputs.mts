@@ -1,10 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
+import { insideFolder, isInsideDirectory } from '../../../../shared/paths/contained-path.mts';
 import { chainOf } from '../../../../shared/traversal.mts';
 import { parseJson } from '../../../../shared/values/readers.mts';
 import { isFile } from '../../../../shared/filesystem.mts';
+import { walkedRoots } from '../generated/walked-roots.mts';
+import { javaFiles } from '../lint/java-files.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
 import type { ToolTask } from '../parallel/concurrent-tools.mts';
 import type { JavaEnvironment } from '../../adapters/typed/java-values.mts';
@@ -20,6 +22,9 @@ export type ModuleInputs = {
 };
 
 export type CheckInputs = { readonly values: unknown; readonly paths: readonly string[] };
+
+const LOMBOK_CONFIG = 'lombok.config';
+const LOMBOK_IMPORT = /^\s*import\s/mu;
 
 const UNKEYED = new Set([
   'reportDir',
@@ -91,7 +96,32 @@ function lombokConfigs(folder: string): string[] {
   return chainOf(folder, (directory) => {
     const parent = path.dirname(directory);
     return parent === directory ? undefined : parent;
-  }).map((directory) => path.join(directory, 'lombok.config'));
+  }).map((directory) => path.join(directory, LOMBOK_CONFIG));
+}
+
+function lombokConfigsBelow(folder: string): string[] {
+  return existsSync(folder)
+    ? readdirSync(folder, { recursive: true, encoding: 'utf8' })
+        .filter((name) => path.basename(name) === LOMBOK_CONFIG)
+        .map((name) => insideFolder(folder, name, 'Lombok configuration'))
+    : [];
+}
+
+/** Whether a `lombok.config` of the module pulls in another file, which no key would follow. */
+export function importsLombokConfig(inputs: ModuleInputs): boolean {
+  return sourceFolders(inputs)
+    .flatMap((folder) => [...lombokConfigs(folder), ...lombokConfigsBelow(folder)])
+    .some((file) => isFile(file) && LOMBOK_IMPORT.test(readFileSync(file, 'utf8')));
+}
+
+function listedSources(inputs: ModuleInputs): string[] {
+  const { module } = inputs;
+  return javaFiles(
+    walkedRoots(
+      module,
+      sourceFolders(inputs).filter((folder) => existsSync(folder)),
+    ),
+  );
 }
 
 function sourceFolders({ module }: ModuleInputs): string[] {
@@ -153,6 +183,7 @@ export function checkInputs(task: ToolTask, inputs: ModuleInputs, code: string):
       basedir: module.basedir,
       task: task.name,
       options: values,
+      listed: listedSources(inputs),
       variables: variables(environment),
       springRoles: contentOf(springRoles),
       springRules: contentOf(springRules),

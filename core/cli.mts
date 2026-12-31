@@ -88,6 +88,9 @@ export function runCli(options: CliInput = {}): ExitCode {
       ),
     );
   }
+  if (cli.arguments_.includes('--no-cache')) {
+    Object.assign(cli.environment, { NITPICKER_JAVA_RESULT_STORE: 'off' });
+  }
   try {
     if (name !== 'changelog') {
       Object.assign(

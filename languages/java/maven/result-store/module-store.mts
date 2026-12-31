@@ -8,7 +8,12 @@ import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { fieldOf, fieldsOf, optionalText, parseJson } from '../../../../shared/values/readers.mts';
 import type { ToolTask } from '../parallel/concurrent-tools.mts';
-import { type CheckInputs, checkInputs, type ModuleInputs } from './check-inputs.mts';
+import {
+  type CheckInputs,
+  checkInputs,
+  importsLombokConfig,
+  type ModuleInputs,
+} from './check-inputs.mts';
 import { pruneEntries, resultStore, type ResultStore } from './stored-results.mts';
 
 export type StoredModule = ModuleInputs & { readonly reportDir: string };
@@ -113,7 +118,8 @@ function forgetLintReuse({ task, stored }: Check): void {
 
 function storeOf(modules: readonly CheckedModule[]) {
   const stored = modules.find((module) => module.stored !== undefined)?.stored;
-  if (stored === undefined || stored.environment[STORE_VARIABLE] !== 'on') {
+  const mode = stored?.environment[STORE_VARIABLE];
+  if (stored === undefined || (mode !== 'on' && mode !== 'verify')) {
     return undefined;
   }
   const { projectRoot, environment } = stored;
@@ -121,13 +127,13 @@ function storeOf(modules: readonly CheckedModule[]) {
   const cache = resolveCacheDirectory({ projectRoot, environment });
   return binary === undefined || cache === undefined
     ? undefined
-    : { binary, directory: path.join(cache, STORE_FOLDER) };
+    : { binary, directory: path.join(cache, STORE_FOLDER), verify: mode === 'verify' };
 }
 
 function checksOf(modules: readonly CheckedModule[]): Check[] {
   const code = nitpickerCodeFingerprint();
   return modules.flatMap(({ tasks, stored }) =>
-    stored === undefined
+    stored === undefined || importsLombokConfig(stored)
       ? []
       : tasks
           .filter((task) => CHECKS.has(task.name))
@@ -148,6 +154,18 @@ function restored(check: Check, key: string | undefined, store: ResultStore): bo
   return true;
 }
 
+function stalePaths(
+  checks: readonly Check[],
+  keys: ReadonlyMap<string, string>,
+  store: ResultStore,
+): string[] {
+  return checks.flatMap((check) => {
+    const key = keys.get(check.id);
+    const names = key === undefined ? [] : store.differences(key, apartFolder(check));
+    return names.map((name) => path.join(apartFolder(check), name));
+  });
+}
+
 export function reuseStored(modules: readonly CheckedModule[]): Reused {
   const every = modules.flatMap(({ tasks }) => tasks);
   const open = storeOf(modules);
@@ -158,7 +176,9 @@ export function reuseStored(modules: readonly CheckedModule[]): Reused {
   const keys = keysOf(checks, open.binary);
   const store = resultStore(open.directory);
   pruneEntries(open.directory);
-  const missed = new Set(checks.filter((check) => !restored(check, keys.get(check.id), store)));
+  const missed = new Set(
+    checks.filter((check) => open.verify || !restored(check, keys.get(check.id), store)),
+  );
   const byTask = new Map(checks.map((check) => [check.task, check]));
   return {
     tasks: every.flatMap((task) => {
@@ -169,8 +189,12 @@ export function reuseStored(modules: readonly CheckedModule[]): Reused {
       return missed.has(check) ? [apart(check)] : [];
     }),
     keep: () => {
+      const stale = open.verify ? stalePaths([...missed], keys, store) : [];
       for (const check of missed) {
         store.keep(keys.get(check.id), apartFolder(check), check.stored.reportDir);
+      }
+      if (stale.length > 0) {
+        throw new Error(`Stored Java results differ from a fresh run: ${stale.join(', ')}`);
       }
     },
   };
