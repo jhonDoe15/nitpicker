@@ -2,7 +2,7 @@
 
 A class that wraps an object of an interface and forwards the interface to it, but does not override one of
 the interface's `default` methods, is an enforceable `pmd/DelegateSkipsDefaultMethod` finding
-(`languages/java/adapters/review-rules/delegate-defaults/`). Callers of the skipped method get the default
+(`engine/src/java/review/delegate_defaults.rs`). Callers of the skipped method get the default
 on the wrapper and never reach the delegate, so its metrics, capability flag or callback is lost. This
 usually appears after the interface gains a default method. The rule is read from the main sources of every
 module and printed as a PMD rule, so it runs the same on Gradle and Maven builds. The finding is on the
@@ -32,4 +32,4 @@ class declaration and names the delegate field and the skipped methods.
 
 The message names the interface, the delegate field and the skipped methods, and ends with the exception
 sentence for `{ "rule": "pmd/DelegateSkipsDefaultMethod", "paths": ["<file>"], "reason": "..." }`. Tests:
-`adapters/review-rules/delegate-defaults/delegate-skips-default.test.mts`.
+`languages/java/adapters/review-rules/delegate-defaults/delegate-skips-default.test.mts`.

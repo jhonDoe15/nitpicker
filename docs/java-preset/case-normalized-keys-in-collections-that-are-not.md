@@ -2,7 +2,7 @@
 
 A lookup whose key is lower-cased or upper-cased in a collection that keeps its values in their original case, or
 the reverse, is an enforceable `pmd/CaseMismatchedLookup` finding
-(`languages/java/adapters/review-rules/case-lookups/`), in the Java and Kotlin presets alike. The lookup misses
+(`engine/src/java/review/call_texts/case_lookups.rs`), in the Java and Kotlin presets alike. The lookup misses
 every value that is not already in the key's case: a lower-cased auditor name looked up in the names as the user
 typed them ignores names with capitals, and a map filled by `name.toLowerCase()` and read with `name` misses a
 mixed-case name. Merged fixes in open-source projects (a database middleware, a loan platform, a data catalog)

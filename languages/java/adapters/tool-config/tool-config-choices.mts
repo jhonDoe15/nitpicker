@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import {
   missingProjectConfig,
@@ -8,10 +8,10 @@ import {
 import { fieldOf, fieldsOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { JavaPolicy } from '../typed/java-values.mts';
 import type { ToolChoice } from './declared/declared-types.mts';
-import type { ProjectChoice, PropertyDirectories } from './pmd-types.mts';
+import type { ProjectChoice } from './pmd-types.mts';
 import { JAVA_ASSERTION_HELPERS } from '../../catalog/conventions/java-conventions.mts';
 import { PROJECT_TOOL_CONFIGS } from '../../../../core/tooling/runner-language/precedence-tools.mts';
-import { mergeCheckstyleFiles } from './checkstyle/checkstyle-merge.mts';
+import { assertMergeableCheckstyle } from './checkstyle/checkstyle-layers.mts';
 import { pmdLayerFiles } from './layer-files.mts';
 import { declaredToolChoices } from './declared/declared-choices.mts';
 
@@ -69,24 +69,14 @@ export function toolConfigChoices(projectRoot: string, policy: JavaPolicy = {}):
   };
 }
 
-function checkstyleProperties({
-  checkstyle,
-  directory,
-  checkstyleBase,
-}: PropertyDirectories & { checkstyle: ProjectChoice | undefined }): string[] {
+function checkstyleProperties(checkstyle: ProjectChoice | undefined): string[] {
   if (checkstyle?.project === undefined) {
     return [];
   }
-  const merged = path.join(directory, 'checkstyle-merged.xml');
-  mergeCheckstyleFiles({
-    nitpicker: checkstyleBase,
-    project: checkstyle.project,
-    output: merged,
-    projectWins: checkstyle.projectWins,
-  });
+  assertMergeableCheckstyle(readFileSync(checkstyle.project, 'utf8'));
   return [
     `-Pnitpicker.checkstyle.projectConfig=${checkstyle.project}`,
-    `-Pnitpicker.checkstyle.mergedConfig=${merged}`,
+    `-Pnitpicker.checkstyle.projectWins=${String(checkstyle.projectWins)}`,
   ];
 }
 
@@ -102,7 +92,7 @@ function settingsProperty(tool: string, choice: ToolChoice | undefined, file: st
 export function toolConfigProperties(
   projectRoot: string,
   policy: JavaPolicy | undefined,
-  { directory, checkstyleBase }: PropertyDirectories,
+  { directory }: { readonly directory: string },
 ): string[] {
   const choices = toolConfigChoices(projectRoot, policy);
   const pmdChoice = pmdChoiceOf(choices);
@@ -119,11 +109,7 @@ export function toolConfigProperties(
     ...(pmd.overlaid.length === 0
       ? []
       : [`-Pnitpicker.pmd.overlaidRules=${pmd.overlaid.join(',')}`]),
-    ...checkstyleProperties({
-      checkstyle: [choices['checkstyle']].find(isProjectChoice),
-      directory,
-      checkstyleBase,
-    }),
+    ...checkstyleProperties([choices['checkstyle']].find(isProjectChoice)),
     ...settingsProperty(
       'spotbugs',
       toolChoiceOf(choices['spotbugs']),

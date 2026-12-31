@@ -1,7 +1,7 @@
 # Results of methods that can return null
 
 The result of a project method that can return `null` is an enforceable `pmd/NullableReturnUse` finding
-(`languages/java/adapters/review-rules/nullable-returns/`) when a caller uses it without a null check. NullAway
+(`engine/src/java/review/nullable_returns/`) when a caller uses it without a null check. NullAway
 needs an `@Nullable` annotation to know the method can return `null`, and SpotBugs only follows nulls inside one
 method, so neither sees it. Three Defects4J bugs have this shape: a method returns a map that is still `null` when
 the format has no header and the caller copies it, a method is documented as `null` when two lines are parallel

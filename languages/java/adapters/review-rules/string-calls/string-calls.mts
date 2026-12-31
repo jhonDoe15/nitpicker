@@ -1,20 +1,15 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import {
   PATTERN_TRANSLATION_RULE,
   EXPANDING_REPLACEMENT_RULE,
   UNESCAPED_HTML_RULE,
 } from '../../../catalog/rules/review-rule-names.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
-import { mainSourceTexts } from '../java-sources.mts';
+import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
+import { type ReviewRow, reviewRows } from '../engine-rows/review-rows.mts';
 import type { MainSourceOptions } from '../java-sources.mts';
-import type { SourceFile } from '../max-value-sums/sum-types.mts';
-import type {
-  FindingFactory,
-  ReviewFinding,
-} from '../../kotlin/review-rules/typed/review-finding-types.mts';
-import { parseSource } from '../max-value-sums/source/source-file.mts';
-import { findUnescapedMarkup } from './html/markup.mts';
-import { findExpandingReplacements } from './replacements/replacements.mts';
-import { findTranslations } from './translation/chains.mts';
+
+const VALUE_LENGTH = 40;
 
 function translationMessage({ kind, root }: { kind: string; root: string }): string {
   const target = kind === 'like' ? 'a SQL `LIKE` pattern' : 'a regular expression';
@@ -46,61 +41,54 @@ function markupMessage({ value }: { value: string }): string {
   );
 }
 
-function translationFindings(finding: FindingFactory, source: SourceFile): ReviewFinding[] {
-  return findTranslations(source).map(({ kind, line, root, method }) =>
-    finding({
-      rule: PATTERN_TRANSLATION_RULE,
-      file: source.file,
-      line,
+type Worded = { readonly key: string; readonly symbol: string; readonly message: string };
+type Wording = (row: ReviewRow) => Worded;
+
+const WORDINGS: Readonly<Partial<Record<string, Wording>>> = {
+  [PATTERN_TRANSLATION_RULE]({ data }) {
+    const root = shownValue(data);
+    const kind = textOf(data['kind']);
+    return {
+      key: `${ownerOf(data)}:${kind}:${root}`,
       symbol: root,
-      key: `${source.file}:${String(method)}:${kind}:${root}`,
       message: translationMessage({ kind, root }),
-    }),
-  );
-}
-
-function replacementFindings(finding: FindingFactory, source: SourceFile): ReviewFinding[] {
-  return findExpandingReplacements(source).map(({ line, method, value, owner }) =>
-    finding({
-      rule: EXPANDING_REPLACEMENT_RULE,
-      file: source.file,
-      line,
+    };
+  },
+  [EXPANDING_REPLACEMENT_RULE]({ data, kotlin }) {
+    const value = shownValue(data);
+    return {
+      key: `${ownerOf(data)}:${textOf(data['call'])}:${value}`,
       symbol: value,
-      key: `${source.file}:${String(owner)}:${method}:${value}`,
-      message: replacementMessage({ value, kotlin: source.kotlin }),
-    }),
-  );
+      message: replacementMessage({ value, kotlin }),
+    };
+  },
+  [UNESCAPED_HTML_RULE]({ data }) {
+    const value = shownValue(data);
+    return { key: `${ownerOf(data)}:${value}`, symbol: value, message: markupMessage({ value }) };
+  },
+};
+
+function shownValue(data: ReviewRow['data']): string {
+  return textOf(data['name']).slice(0, VALUE_LENGTH);
 }
 
-function markupFindings(finding: FindingFactory, source: SourceFile): ReviewFinding[] {
-  return findUnescapedMarkup(source).map(({ line, value, owner }) =>
-    finding({
-      rule: UNESCAPED_HTML_RULE,
-      file: source.file,
-      line,
-      symbol: value,
-      key: `${source.file}:${String(owner)}:${value}`,
-      message: markupMessage({ value }),
-    }),
-  );
-}
-
-function sourceFindings(finding: FindingFactory, source: SourceFile): ReviewFinding[] {
-  return [
-    ...translationFindings(finding, source),
-    ...replacementFindings(finding, source),
-    ...markupFindings(finding, source),
-  ];
+function ownerOf(data: ReviewRow['data']): string {
+  return typeof data['method'] === 'string' ? data['method'] : 'undefined';
 }
 
 export function readStringCallFindings(
   projectRoot: string,
   options: MainSourceOptions,
+  rows = reviewRows(projectRoot, options, Object.keys(WORDINGS)),
 ): ReviewFinding[] {
   const finding = findingFactory();
-  return mainSourceTexts(projectRoot, options).flatMap(({ file, text, kotlin }) =>
-    sourceFindings(finding, parseSource(text, { file, kotlin })),
-  );
+  return rows.flatMap((row) => {
+    const worded = WORDINGS[row.rule]?.(row);
+    const { rule, file, line } = row;
+    return worded === undefined
+      ? []
+      : [finding({ ...worded, rule, file, line, key: `${file}:${worded.key}` })];
+  });
 }
 
 const PLACEHOLDER_VALUE = '<value>';

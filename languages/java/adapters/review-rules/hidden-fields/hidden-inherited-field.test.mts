@@ -1,10 +1,7 @@
 import { HIDDEN_INHERITED_FIELD_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { PROJECT, useTempProjects } from '../test-support/temp-projects.mts';
-import { parseSource } from '../max-value-sums/source/source-file.mts';
-import { kindAt, lineAt, openerAt, partnerAt, textAt } from './own-regions.mts';
-import { hiddenInheritedFieldsIn } from './hidden-inherited-field.mts';
-import { mainSourceTypes } from '../type-declarations/declarations.mts';
+import { readHiddenFieldFindings } from './hidden-inherited-field.mts';
 
 const projectWith = useTempProjects('nitpicker-hidden-inherited-');
 
@@ -19,12 +16,10 @@ function scan(files: Readonly<Record<string, string>>) {
       return [`src/main/java/${pkg.replaceAll('.', '/')}/${name}.java`, `${body}\n`];
     }),
   );
-  return hiddenInheritedFieldsIn(
-    mainSourceTypes(projectWith(sources), {
-      projects: [PROJECT],
-      kotlin: false,
-    }),
-  );
+  return readHiddenFieldFindings(projectWith(sources), {
+    projects: [PROJECT],
+    kotlin: false,
+  });
 }
 
 function lines(files: Readonly<Record<string, string>>): [string, number, string][] {
@@ -281,9 +276,7 @@ class Child<V extends Comparable<V>> extends a.Base<V> {
       'src/main/kotlin/shop/Child.kt':
         'package shop\nclass Child : Base() {\n  fun grow(): Int { val size = 2; return size + this.size }\n}\n',
     });
-    expect(
-      hiddenInheritedFieldsIn(mainSourceTypes(root, { projects: [PROJECT], kotlin: true })),
-    ).toEqual([]);
+    expect(readHiddenFieldFindings(root, { projects: [PROJECT], kotlin: true })).toEqual([]);
   });
 
   it('reports array, varargs and grouped lambda parameters, and skips nested and anonymous bodies', () => {
@@ -317,16 +310,5 @@ class Child<V extends Comparable<V>> extends a.Base<V> {
 }`,
     });
     expect(found).toEqual([['src/main/java/shop/Child.java', 3, 'size']]);
-  });
-
-  it('reads nothing past either end of the tokens', () => {
-    const source = parseSource('class A {}', { file: 'A.java', kotlin: false });
-    const outside = [-1, source.tokens.length];
-
-    expect(outside.map((index) => textAt(source, index))).toEqual(['', '']);
-    expect(outside.map((index) => kindAt(source, index))).toEqual(['', '']);
-    expect(outside.map((index) => lineAt(source, index, 9))).toEqual([9, 9]);
-    expect(outside.map((index) => partnerAt(source, index))).toEqual([-1, -1]);
-    expect(outside.map((index) => openerAt(source, index))).toEqual([-1, -1]);
   });
 });

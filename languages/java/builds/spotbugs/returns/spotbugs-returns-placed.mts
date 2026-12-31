@@ -37,4 +37,14 @@ export const RETURNS_PLACED: Readonly<Record<string, Placed>> = {
     levels: { 1: ERROR, 2: ERROR },
     placement: SHOWN,
   },
+  RV_RETURN_VALUE_IGNORED_BAD_PRACTICE: {
+    text: 'Method ignores exceptional return value',
+    levels: { 2: NOTE },
+    placement: SHOWN,
+  },
+  RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT: {
+    text: 'Return value of method without side effect is ignored',
+    levels: { 1: NOTE, 2: NOTE },
+    placement: SHOWN,
+  },
 };

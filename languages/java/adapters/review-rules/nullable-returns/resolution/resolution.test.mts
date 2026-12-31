@@ -5,8 +5,15 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { projectWideReport } from '../../../../builds/project-wide.mts';
 import { PROJECT, useTempProjects } from '../../test-support/temp-projects.mts';
-import { nullableReturnUses, readNullableReturnFindings } from '../nullable-returns.mts';
-import { MARK, flaggedReport, peers, reported, sample } from '../test-support/samples.mts';
+import { readNullableReturnFindings } from '../nullable-returns.mts';
+import {
+  MARK,
+  flaggedReport,
+  messages,
+  peers,
+  reported,
+  sample,
+} from '../test-support/samples.mts';
 
 const projectWith = useTempProjects('nitpicker-nullable-');
 
@@ -20,17 +27,14 @@ describe('NullableReturnUse: resolution and forms', () => {
 ${peers('find')}`;
 
   it('says the use throws when a documented null has no caller that checks', () => {
-    const [message] = nullableReturnUses([
-      {
-        file: 'Sample.java',
-        text: sample(`  /**
+    const [message] = messages({
+      'Sample.java': sample(`  /**
    * @return the parent, or null if there is none
    */
   Sample parent() { return up; }
   Sample up;
   Sample root() { return parent().parent(); }`),
-      },
-    ]).map((use) => use.message);
+    });
     expect(message).toBe(
       [
         '`Sample.parent` documents that it may return `null`, on line 7 of Sample.java, and',
