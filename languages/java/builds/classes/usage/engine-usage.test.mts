@@ -1,7 +1,8 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { writeJar } from '../../../adapters/spring/unbound-keys/test-support/metadata-jar.mts';
 import { temporaryTrees } from '../../../test-support/temporary-trees.mts';
 import { referencedNames, usesArchive } from '../class-references.mts';
 import { classWithStrings, descriptorOfLength } from '../test-support/class-bytes.mts';
@@ -27,9 +28,19 @@ function project(): { report: string; classes: string; archives: string[] } {
   write('processor/Generated.class', '');
   write('unused/org/other/Thing.class', '');
   write('broken.jar', 'no zip');
-  const archives = ['named', 'raw', 'processor', 'unused', 'broken.jar'].map((name) =>
-    path.join(root, name),
-  );
+  writeJar(path.join(root, 'used.jar'), { [`${NAMED.slice(1, -1)}.class`]: '' });
+  writeJar(path.join(root, 'other.jar'), { 'org/other/Thing.class': '' });
+  const names = [
+    'named',
+    'raw',
+    'service',
+    'processor',
+    'unused',
+    'broken.jar',
+    'used.jar',
+    'other.jar',
+  ];
+  const archives = names.map((name) => path.join(root, name));
   const classes = path.join(root, 'classes');
   const report = path.join(root, 'dependencies.json');
   const declared = archives.map((archive) => ({ archivePaths: [archive] }));
@@ -46,6 +57,26 @@ describe('usageFromEngine', () => {
       archives.map((archive) => usesArchive(archive, names)),
     );
   });
+
+  it.skipIf(engine === undefined)(
+    'leaves a report with a linked folder or a missing archive to Node',
+    () => {
+      const { report, classes, archives } = project();
+      symlinkSync(
+        path.join(path.dirname(report), 'named'),
+        path.join(classes, 'linked'),
+        'junction',
+      );
+
+      expect(usageFromEngine([report])).toEqual(new Map());
+
+      const missing = path.join(path.dirname(report), 'missing.json');
+      const declared = [{ archivePaths: [path.join(classes, 'gone.jar'), archives[0]] }];
+      writeFileSync(missing, JSON.stringify({ classDirectories: [], declared }));
+
+      expect(usageFromEngine([missing])).toEqual(new Map());
+    },
+  );
 
   it('knows nothing without an engine', () => {
     const { report } = project();

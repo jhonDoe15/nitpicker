@@ -16,44 +16,55 @@ fn texts(value: Option<&Value>) -> Vec<String> {
     items.iter().filter_map(Value::as_str).map(str::to_owned).collect()
 }
 
-fn class_files(directory: &Path) -> Vec<PathBuf> {
+/// The class files under a folder, or nothing where Node has to look itself: a folder that cannot be listed, a
+/// linked folder, which Node follows, or a name that is not UTF-8.
+fn class_files(directory: &Path) -> Option<Vec<PathBuf>> {
     let mut found = Vec::new();
     let mut folders = vec![directory.to_path_buf()];
+    if !directory.exists() {
+        return Some(found);
+    }
     while let Some(folder) = folders.pop() {
-        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-            let Ok(kind) = entry.file_type() else { continue };
-            let path = entry.path();
-            if kind.is_dir() {
+        for entry in std::fs::read_dir(folder).ok()? {
+            let entry = entry.ok()?;
+            let (kind, path) = (entry.file_type().ok()?, entry.path());
+            let name = entry.file_name().into_string().ok()?;
+            if kind.is_symlink() && path.is_dir() {
+                return None;
+            } else if kind.is_dir() {
                 folders.push(path);
-            } else if kind.is_file() && path.extension().is_some_and(|extension| extension == "class") {
+            } else if kind.is_file() && name.ends_with(".class") {
                 found.push(path);
             }
         }
     }
-    found
+    Some(found)
 }
 
-fn entries(archive: &Path) -> Entries {
-    if archive.is_dir() {
-        let names = class_files(archive).into_iter().filter_map(|file| {
+fn entries(archive: &Path) -> Option<Entries> {
+    if std::fs::metadata(archive).ok()?.is_dir() {
+        let names = class_files(archive)?.into_iter().map(|file| {
             let relative = file.strip_prefix(archive).ok()?;
-            Some(relative.to_string_lossy().replace('\\', "/"))
+            Some(relative.to_str()?.replace('\\', "/"))
         });
         return Some(names.collect());
     }
-    let file = std::fs::File::open(archive).ok()?;
-    let archive = zip::ZipArchive::new(std::io::BufReader::new(file)).ok()?;
-    archive
-        .file_names()
-        .map(|name| name.ok().map(|name| name.into_owned()))
-        .collect()
+    let zip = std::fs::File::open(archive)
+        .ok()
+        .and_then(|file| zip::ZipArchive::new(std::io::BufReader::new(file)).ok());
+    Some(zip.and_then(|zip| {
+        zip.file_names()
+            .map(|name| name.ok().map(|name| name.into_owned()))
+            .collect()
+    }))
 }
 
 fn referenced(directories: &[String]) -> Option<HashSet<String>> {
-    let files: Vec<PathBuf> = directories
+    let listed: Option<Vec<_>> = directories
         .iter()
-        .flat_map(|directory| class_files(Path::new(directory)))
+        .map(|directory| class_files(Path::new(directory)))
         .collect();
+    let files: Vec<PathBuf> = listed?.into_iter().flatten().collect();
     files
         .par_iter()
         .map(|file| Some(class_names::of(&std::fs::read(file).ok()?)))
@@ -88,10 +99,18 @@ fn usage(reports: &[String]) -> Map<String, Value> {
         .collect();
     let listed: HashMap<&String, Entries> = archives
         .into_par_iter()
-        .map(|archive| (archive, entries(Path::new(archive))))
+        .filter_map(|archive| Some((archive, entries(Path::new(archive))?)))
         .collect();
     let used = reports.par_iter().filter_map(|report| {
         let names = referenced(&report.directories)?;
+        if report
+            .declared
+            .iter()
+            .flatten()
+            .any(|archive| !listed.contains_key(archive))
+        {
+            return None;
+        }
         let uses = |archive: &String| match listed.get(archive) {
             Some(Some(entries)) => entries
                 .iter()
