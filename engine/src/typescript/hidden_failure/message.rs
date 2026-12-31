@@ -11,9 +11,7 @@ struct Said {
 
 fn job(name: &str, caught: &'static str) -> Said {
     Said {
-        effect: format!(
-            "so {name} marks the job as completed: it is not tried again and never shows up as failed"
-        ),
+        effect: format!("so {name} marks the job as completed: it is not tried again and never shows up as failed"),
         caught,
         thrown: "",
     }
@@ -72,7 +70,10 @@ fn said(library: Library) -> Said {
             "Return its `messageId` in `batchItemFailures`, and turn on `ReportBatchItemFailures` for the trigger.",
         ),
         Library::SqsConsumer => message("so sqs-consumer deletes the message from the queue", AGAIN),
-        Library::PubSub => message("so Pub/Sub deletes the message", "Call `message.nack()` in place of `ack`."),
+        Library::PubSub => message(
+            "so Pub/Sub deletes the message",
+            "Call `message.nack()` in place of `ack`.",
+        ),
         Library::Cloudflare => message(
             "so Cloudflare deletes the message from the queue",
             "Call `message.retry()` here.",
@@ -81,18 +82,10 @@ fn said(library: Library) -> Said {
 }
 
 pub fn of(project: &Path, found: &Found) -> String {
-    let Said {
-        effect,
-        caught,
-        thrown,
-    } = said(found.library);
+    let Said { effect, caught, thrown } = said(found.library);
     match &found.hidden {
         Hidden::Here(how) => format!("This catch {how}, {effect}. {caught}"),
-        Hidden::Helper {
-            name,
-            file,
-            answers,
-        } => {
+        Hidden::Helper { name, file, answers } => {
             let checked = if *answers {
                 ", or check here what it returns and throw then"
             } else {

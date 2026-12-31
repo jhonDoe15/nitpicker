@@ -1,4 +1,5 @@
 mod flows;
+mod paths;
 mod quiet;
 mod sites;
 mod work;
@@ -12,11 +13,7 @@ use std::path::PathBuf;
 
 pub enum Hidden {
     Here(&'static str),
-    Helper {
-        name: String,
-        file: PathBuf,
-        answers: bool,
-    },
+    Helper { name: String, file: PathBuf, answers: bool },
 }
 
 pub struct Found<'w> {
@@ -82,6 +79,6 @@ pub fn judged<'w>(world: &World<'w>, consumer: &Consumer<'w>, facts: &Facts) -> 
     found
 }
 
-pub use sites::Site;
 pub use flows::ends_after;
+pub use sites::Site;
 pub use work::Body;

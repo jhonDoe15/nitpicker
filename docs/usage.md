@@ -2356,7 +2356,8 @@ remove it. The same rules run on every preset whose column in the
   that connects late and is never closed.
 - `hidden-job-failure` (TypeScript and JavaScript): a queue consumer that only logs, drops or returns the failure
   of its work, so the queue counts the message as done and the work is lost. A consumer that throws, records the
-  failure elsewhere or only skips an optional step is left alone.
+  failure elsewhere or only skips an optional step is left alone. Lambda, Cloudflare and NestJS event consumers are
+  found by their written types, so only in TypeScript.
 - `unchanged-search-in-loop` (TypeScript and JavaScript): a function that searches a graph or tree is called on every
   turn of a loop, although nothing it reads changes there, so each turn walks the same graph to the same answer.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never

@@ -1,12 +1,22 @@
+use crate::typescript::failures::signs::logs::{LOGGERS, SERVICES};
 use crate::typescript::hidden_failure::consumers::origin;
 use crate::typescript::outlived_timeout::world::World;
 use crate::typescript::outlived_timeout::world::at::{At, Name};
 use crate::typescript::support::words::words;
 use oxc_ast::AstKind;
 
-const LOGGERS: &[&str] = &["console", "logger", "log", "logging", "debug", "winston", "pino"];
 const LEVELS: &[&str] = &[
-    "critical", "debug", "error", "exception", "fatal", "info", "log", "trace", "verbose", "warn", "warning",
+    "critical",
+    "debug",
+    "error",
+    "exception",
+    "fatal",
+    "info",
+    "log",
+    "trace",
+    "verbose",
+    "warn",
+    "warning",
 ];
 const SETTLES: &[&str] = &["ack", "resolveOffset", "commitOffsets", "heartbeat"];
 const NOTES: &[&str] = &["log", "updateProgress", "discard"];
@@ -22,23 +32,50 @@ const FORMATS: &[&str] = &[
     "inspect",
     "format",
     "now",
+    "replace",
+    "replaceAll",
+    "trim",
+    "substring",
+    "split",
 ];
 const ELSEWHERE: &[&str] = &[
-    "alert", "bugsnag", "capture", "datadog", "increment", "insert", "metric", "metrics", "notify", "report",
-    "rollbar", "save", "send", "sentry", "track",
+    "alert",
+    "bugsnag",
+    "capture",
+    "datadog",
+    "increment",
+    "insert",
+    "metric",
+    "metrics",
+    "notify",
+    "report",
+    "rollbar",
+    "save",
+    "send",
+    "sentry",
+    "track",
 ];
+const STORES: &[&str] = &[
+    "add", "create", "dispatch", "enqueue", "persist", "publish", "record", "update", "upsert",
+];
+const COLLECTS: &[&str] = &["add", "push"];
 const MAX_DEPTH: usize = 3;
 
 #[derive(Default)]
 pub struct Caught<'w> {
     pub returns: bool,
     pub does_something: bool,
+    pub collects: bool,
     pub written: Vec<Name<'w>>,
 }
 
 pub fn is_parameter(at: At) -> bool {
     at.name()
         .is_some_and(|name| matches!(name.declaration().kind(), AstKind::FormalParameter(_)))
+}
+
+pub fn is_logger(word: &str) -> bool {
+    word == "logging" || LOGGERS.contains(&word) && !SERVICES.contains(&word)
 }
 
 fn is_log(call: At) -> bool {
@@ -48,19 +85,21 @@ fn is_log(call: At) -> bool {
         Some((object, method)) => {
             let owner = object.member().map_or_else(|| object.text(), |(_, name)| name);
             object.text() == "console"
-                || LEVELS.contains(&method) && LOGGERS.contains(&last_word(owner).as_str())
+                || LEVELS.contains(&method) && is_logger(&last_word(owner))
                 || words(method).first().is_some_and(|word| word == "log")
                 || object.text() == "process.stdout"
         }
         None => {
             let name = callee.text();
-            LOGGERS.contains(&name) || words(name).first().is_some_and(|word| word == "log")
+            is_logger(name) || words(name).first().is_some_and(|word| word == "log")
         }
     }
 }
 
 fn is_done(call: At) -> bool {
-    let is_plain = call.argument(0).is_none_or(|first| first.text() == "null" || first.text() == "undefined");
+    let is_plain = call
+        .argument(0)
+        .is_none_or(|first| first.text() == "null" || first.text() == "undefined");
     call.called() == "done" && call.callee().is_some_and(is_parameter) && is_plain
 }
 
@@ -82,7 +121,10 @@ pub fn is_quiet_call<'w>(world: &World<'w>, call: At<'w>, depth: usize) -> bool 
 fn tells_elsewhere<'w>(world: &World<'w>, function: At<'w>, depth: usize) -> bool {
     function.all().filter(|inner| inner.callee().is_some()).any(|call| {
         let callee = call.callee().map_or("", At::text);
-        let is_report = words(callee).iter().any(|word| ELSEWHERE.contains(&word.as_str()));
+        let stores = words(call.called())
+            .first()
+            .is_some_and(|word| STORES.contains(&word.as_str()));
+        let is_report = stores || words(callee).iter().any(|word| ELSEWHERE.contains(&word.as_str()));
         let inner = || call.callee().and_then(|callee| origin::function(world, callee));
         is_report
             || depth < MAX_DEPTH
@@ -105,6 +147,22 @@ fn is_told_back(at: At) -> bool {
         }
         _ => false,
     })
+}
+
+fn collection<'w>(call: At<'w>) -> Option<Name<'w>> {
+    let (object, method) = call.callee()?.member()?;
+    let name = object.name().filter(|_| COLLECTS.contains(&method))?;
+    let is_local = !matches!(name.declaration().kind(), AstKind::FormalParameter(_))
+        && name.declaration().function() == call.function().and_then(outer);
+    is_local.then_some(name)
+}
+
+fn outer(function: At) -> Option<At> {
+    function
+        .ancestors()
+        .filter(|above| above.is_function())
+        .last()
+        .or(Some(function))
 }
 
 fn root(target: At) -> Option<Name> {
@@ -130,10 +188,14 @@ pub fn is_quiet<'w>(world: &World<'w>, at: At<'w>, caught: &mut Caught<'w>, dept
         }
         AstKind::CallExpression(_) => {
             caught.does_something = true;
-            is_quiet_call(world, at, depth)
-                && at.arguments().into_iter().all(|argument| {
-                    argument.is_function() || is_quiet(world, argument, caught, depth)
-                })
+            let collected = collection(at).filter(|_| caught.collects);
+            let is_collected = collected.is_some() && !at.arguments().into_iter().any(is_told_back);
+            caught.written.extend(collected);
+            (is_collected || is_quiet_call(world, at, depth))
+                && at
+                    .arguments()
+                    .into_iter()
+                    .all(|argument| argument.is_function() || is_quiet(world, argument, caught, depth))
         }
         AstKind::AssignmentExpression(it) => {
             let target = at.to(&it.left);

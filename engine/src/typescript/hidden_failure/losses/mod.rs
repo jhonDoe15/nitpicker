@@ -9,9 +9,27 @@ use facts::Facts;
 use oxc_ast::AstKind;
 
 const ACCEPTED: &[&str] = &[
-    "analytics", "metrics", "metric", "telemetry", "stats", "cache", "presence", "typing", "heartbeat", "prefetch",
+    "analytics",
+    "metrics",
+    "metric",
+    "telemetry",
+    "stats",
+    "cache",
+    "presence",
+    "typing",
+    "heartbeat",
+    "prefetch",
 ];
-const CLEARING: &[&str] = &["invalidate", "invalidation", "evict", "clear", "purge", "delete", "del", "remove"];
+const CLEARING: &[&str] = &[
+    "invalidate",
+    "invalidation",
+    "evict",
+    "clear",
+    "purge",
+    "delete",
+    "del",
+    "remove",
+];
 
 fn is_harmless(name: &str) -> bool {
     let words = words(name);
@@ -20,20 +38,16 @@ fn is_harmless(name: &str) -> bool {
 }
 
 pub fn is_accepted_name<'w>(world: &World<'w>, consumer: &Consumer<'w>, work: &[At<'w>]) -> bool {
-    let class = consumer
-        .handler
-        .ancestors()
-        .find_map(|above| match above.kind() {
-            AstKind::Class(class) => class.id.as_ref().map(|id| id.name.to_string()),
-            _ => None,
-        });
+    let class = consumer.handler.ancestors().find_map(|above| match above.kind() {
+        AstKind::Class(class) => class.id.as_ref().map(|id| id.name.to_string()),
+        _ => None,
+    });
     let names = world.names_of(consumer.handler);
     let of_consumer = consumer.queue.iter().chain(class.iter()).chain(&names);
     let calls = !work.is_empty()
-        && work.iter().all(|call| {
-            call.callee()
-                .is_some_and(|callee| is_harmless(callee.text()))
-        });
+        && work
+            .iter()
+            .all(|call| call.callee().is_some_and(|callee| is_harmless(callee.text())));
     of_consumer.map(String::as_str).any(is_harmless) || calls
 }
 
@@ -47,9 +61,7 @@ pub fn accepted<'w>(world: &World<'w>, consumer: &Consumer<'w>, body: &Body<'w, 
 
 fn listens<'w>(world: &World<'w>, function: At<'w>) -> bool {
     let result = function.parameters().get(1).and_then(|second| second.bound());
-    result.is_some_and(|result| {
-        !super::judge::ends_after(world, result, 0)
-    })
+    result.is_some_and(|result| !super::judge::ends_after(world, result, 0))
 }
 
 pub fn is_read<'w>(world: &World<'w>, consumer: &Consumer<'w>, facts: &Facts) -> bool {
@@ -66,9 +78,10 @@ pub fn is_read<'w>(world: &World<'w>, consumer: &Consumer<'w>, facts: &Facts) ->
         }
         AstKind::MethodDefinition(it) => {
             let listener = at.to(&*it.value);
-            it.decorators.iter().any(|decorator| {
-                at.to(&decorator.expression).text().contains("'completed'")
-            }) && listens(world, listener)
+            it.decorators
+                .iter()
+                .any(|decorator| at.to(&decorator.expression).text().contains("'completed'"))
+                && listens(world, listener)
         }
         _ => false,
     })

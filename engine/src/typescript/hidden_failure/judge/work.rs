@@ -1,3 +1,4 @@
+use super::paths::apart;
 use super::quiet::{is_parameter, is_quiet_call};
 use super::sites::Site;
 use crate::typescript::hidden_failure::consumers::{Consumer, Library, Settle};
@@ -7,19 +8,44 @@ use crate::typescript::support::words::words;
 use oxc_ast::AstKind;
 
 const OWN: &[&str] = &[
-    "ack", "nack", "reject", "retry", "ackAll", "retryAll", "commitOffsets", "resolveOffset", "heartbeat", "seek",
-    "pause", "resume", "done", "updateProgress", "discard", "moveToFailed", "moveToDelayed", "extendLock",
+    "ack",
+    "nack",
+    "reject",
+    "retry",
+    "ackAll",
+    "retryAll",
+    "commitOffsets",
+    "resolveOffset",
+    "heartbeat",
+    "seek",
+    "pause",
+    "resume",
+    "done",
+    "updateProgress",
+    "discard",
+    "moveToFailed",
+    "moveToDelayed",
+    "extendLock",
 ];
 const IDLE: &[&str] = &["setTimeout", "sleep", "delay", "wait", "super"];
-const CLEANUPS: &[&str] = &["release", "close", "disconnect", "$disconnect", "end", "destroy", "unlock", "quit"];
+const CLEANUPS: &[&str] = &[
+    "release",
+    "close",
+    "disconnect",
+    "$disconnect",
+    "end",
+    "destroy",
+    "unlock",
+    "quit",
+];
 const ITERATIONS: &[&str] = &["map", "forEach", "filter", "flatMap", "reduce", "some", "every"];
 const READS: &[&str] = &[
     "find", "get", "load", "list", "count", "read", "fetch", "lookup", "search", "select", "exists",
 ];
 const WRITES: &[&str] = &[
-    "create", "insert", "update", "upsert", "delete", "remove", "set", "save", "send", "or", "and", "mark", "claim",
-    "lock",
+    "create", "insert", "update", "upsert", "delete", "remove", "set", "save", "send", "and", "mark", "claim", "lock",
 ];
+const MISSING: &[&str] = &["throw", "fail", "null", "undefined", "default", "none"];
 
 pub struct Body<'w, 'c> {
     world: &'c World<'w>,
@@ -39,6 +65,9 @@ fn is_read(call: At) -> bool {
     let posts = call.called() == "fetch" && call.arguments().len() > 1;
     words.first().is_some_and(|word| READS.contains(&word.as_str()))
         && !words.iter().any(|word| WRITES.contains(&word.as_str()))
+        && !words
+            .windows(2)
+            .any(|pair| pair[0] == "or" && !MISSING.contains(&pair[1].as_str()))
         && !posts
 }
 
@@ -64,45 +93,6 @@ fn is_used_later(call: At) -> bool {
     }
 }
 
-fn exits(at: At) -> bool {
-    match at.kind() {
-        AstKind::ReturnStatement(_) | AstKind::ThrowStatement(_) => true,
-        AstKind::BlockStatement(block) => block.body.last().is_some_and(|last| exits(at.to(last))),
-        _ => false,
-    }
-}
-
-fn apart(unit: At, region: At) -> bool {
-    let mut below = unit;
-    for above in unit.ancestors() {
-        if above.holds(region) {
-            return match above.kind() {
-                AstKind::IfStatement(it) => {
-                    let other = it.alternate.as_ref().map(|other| above.to(other));
-                    let consequent = above.to(&it.consequent);
-                    other.is_some_and(|other| {
-                        consequent.holds(unit) && other.holds(region) || other.holds(unit) && consequent.holds(region)
-                    })
-                }
-                AstKind::SwitchStatement(_) => true,
-                _ => false,
-            };
-        }
-        match above.kind() {
-            AstKind::CatchClause(_) => return true,
-            AstKind::IfStatement(it) => {
-                let is_test = above.to(&it.test).holds(below);
-                if !is_test && exits(below) {
-                    return true;
-                }
-            }
-            _ => {}
-        }
-        below = above;
-    }
-    false
-}
-
 impl<'w, 'c> Body<'w, 'c> {
     pub fn of(world: &'c World<'w>, function: At<'w>, consumer: Option<&'c Consumer<'w>>) -> Body<'w, 'c> {
         let mut body = Body {
@@ -122,6 +112,7 @@ impl<'w, 'c> Body<'w, 'c> {
                 !matches!(awaited.kind(), AstKind::CallExpression(_) | AstKind::NewExpression(_))
             }
             AstKind::CallExpression(_) => is_used_later(at) && !self.is_exempt(at),
+            AstKind::ForOfStatement(it) => it.r#await,
             _ => false,
         }
     }
@@ -140,7 +131,7 @@ impl<'w, 'c> Body<'w, 'c> {
         chains
             || iterates
             || cleans
-            || of_message && !matches!(self.consumer.map(|it| it.library), None)
+            || of_message && self.consumer.is_some()
             || call.text().starts_with("Promise.")
             || OWN.contains(&called)
             || IDLE.contains(&called)
@@ -164,9 +155,8 @@ impl<'w, 'c> Body<'w, 'c> {
     }
 
     pub fn stands_alone(&self, region: At<'w>) -> bool {
-        let outside = |unit: &At<'w>| {
-            !region.holds(*unit) && !unit.holds(region) && !is_read(*unit) && !apart(*unit, region)
-        };
+        let outside =
+            |unit: &At<'w>| !region.holds(*unit) && !unit.holds(region) && !is_read(*unit) && !apart(*unit, region);
         !self.units.iter().any(outside)
             && self.units.iter().any(|unit| region.holds(*unit))
             && !self.is_one_of_many(region)
@@ -181,8 +171,8 @@ impl<'w, 'c> Body<'w, 'c> {
         };
         let destructured = |at: At<'w>| {
             at.name().is_some_and(|name| {
-                name.declaration()
-                    .ancestors()
+                std::iter::once(name.declaration())
+                    .chain(name.declaration().ancestors())
                     .take(3)
                     .any(|above| matches!(above.kind(), AstKind::FormalParameter(_)))
             })
@@ -192,8 +182,12 @@ impl<'w, 'c> Body<'w, 'c> {
                 matches!(name, "Records" | "messages") && (in_handler(object) || destructured(object))
             }
             None => {
-                matches!(consumer.library, Library::PgBoss | Library::PgBossBatch | Library::SqsConsumer)
-                    && in_handler(iterated)
+                let takes_in_batches = matches!(
+                    consumer.library,
+                    Library::PgBoss | Library::PgBossBatch | Library::SqsConsumer
+                );
+                takes_in_batches && in_handler(iterated)
+                    || matches!(iterated.text(), "Records" | "messages") && destructured(iterated)
             }
         }
     }
@@ -225,14 +219,16 @@ impl<'w, 'c> Body<'w, 'c> {
 
     fn throws_after(&self, region: At<'w>) -> bool {
         let handles_outer = |at: At<'w>| {
-            at.ancestors().any(|above| {
-                matches!(above.kind(), AstKind::CatchClause(_))
-                    && above.parent().holds(region)
-            })
+            at.ancestors()
+                .any(|above| matches!(above.kind(), AstKind::CatchClause(_)) && above.parent().holds(region))
+        };
+        let finalizer = match region.kind() {
+            AstKind::TryStatement(it) => it.finalizer.as_ref().map(|last| region.to(&**last)),
+            _ => None,
         };
         self.function.own().any(|at| {
             matches!(at.kind(), AstKind::ThrowStatement(_))
-                && at.span().start >= region.span().end
+                && (at.span().start >= region.span().end || finalizer.is_some_and(|last| last.holds(at)))
                 && !handles_outer(at)
         })
     }
@@ -246,7 +242,11 @@ impl<'w, 'c> Body<'w, 'c> {
         let is_settle = |at: &At<'w>| match (consumer.settle, at.kind()) {
             (Settle::Call(name), AstKind::CallExpression(_)) => at.called() == name,
             (Settle::Done, AstKind::CallExpression(_)) => {
-                at.called() == "done" && at.arguments().first().is_none_or(|given| given.text() == "null")
+                at.called() == "done"
+                    && at
+                        .arguments()
+                        .first()
+                        .is_none_or(|given| matches!(given.text(), "null" | "undefined"))
             }
             (Settle::GivenBack, AstKind::ReturnStatement(it)) => it
                 .argument

@@ -1,9 +1,11 @@
-use super::quiet::{Caught, is_quiet};
+use super::quiet::{self, Caught, is_quiet};
 use super::{flows, work};
 use crate::typescript::hidden_failure::consumers::origin;
 use crate::typescript::outlived_timeout::world::World;
 use crate::typescript::outlived_timeout::world::at::At;
+use crate::typescript::support::words::words;
 use oxc_ast::AstKind;
+use oxc_ast::ast::Expression;
 use std::collections::HashMap;
 
 const MAX_CALLS: usize = 3;
@@ -32,7 +34,10 @@ impl<'w> Site<'w> {
 }
 
 fn read<'w>(world: &World<'w>, site: &mut Site<'w>, handler: At<'w>) -> bool {
-    let mut caught = Caught::default();
+    let mut caught = Caught {
+        collects: true,
+        ..Caught::default()
+    };
     let is_hidden = match handler.body() {
         Some(body) => {
             let is_value = !matches!(body.kind(), AstKind::FunctionBody(_));
@@ -49,7 +54,16 @@ fn read<'w>(world: &World<'w>, site: &mut Site<'w>, handler: At<'w>) -> bool {
             .written
             .into_iter()
             .filter(|name| !handler.holds(name.declaration()))
-            .all(|name| flows::ends_after(world, name, site.region.span().end))
+            .all(|name| {
+                let after = site.region.span().end;
+                let is_list = matches!(name.declaration().kind(), AstKind::VariableDeclarator(it)
+                    if matches!(it.init, Some(Expression::ArrayExpression(_) | Expression::NewExpression(_))));
+                if is_list {
+                    flows::is_only_told(world, name, after)
+                } else {
+                    flows::ends_after(world, name, after)
+                }
+            })
 }
 
 fn tried<'w>(world: &World<'w>, at: At<'w>) -> Option<Site<'w>> {
@@ -93,9 +107,9 @@ fn chained<'w>(world: &World<'w>, at: At<'w>) -> Option<Site<'w>> {
     if handler.is_function() {
         return read(world, &mut site, handler).then_some(site);
     }
-    let is_console = handler.member().is_some_and(|(object, _)| {
-        matches!(object.text(), "console" | "logger" | "log" | "this.logger")
-    });
+    let is_console = handler
+        .member()
+        .is_some_and(|(object, _)| words(object.text()).last().is_some_and(|word| quiet::is_logger(word)));
     is_console.then_some(site)
 }
 
@@ -111,25 +125,25 @@ pub fn hidden<'w>(world: &World<'w>, function: At<'w>) -> Vec<Site<'w>> {
 }
 
 #[derive(Default)]
-pub struct Helpers<'w> {
-    known: HashMap<(usize, usize), Option<bool>>,
-    marker: std::marker::PhantomData<&'w ()>,
+pub struct Helpers {
+    known: HashMap<((usize, usize), usize), Option<bool>>,
 }
 
-impl<'w> Helpers<'w> {
-    pub fn hiding(&mut self, world: &World<'w>, call: At<'w>) -> Option<(At<'w>, bool)> {
+impl Helpers {
+    pub fn hiding<'w>(&mut self, world: &World<'w>, call: At<'w>) -> Option<(At<'w>, bool)> {
         let function = origin::function(world, call.callee()?)?;
-        self.hides(world, function, MAX_CALLS).map(|answers| (function, answers))
+        self.hides(world, function, MAX_CALLS)
+            .map(|answers| (function, answers))
     }
 
-    fn hides(&mut self, world: &World<'w>, function: At<'w>, left: usize) -> Option<bool> {
-        if let Some(known) = self.known.get(&function.key()) {
+    fn hides<'w>(&mut self, world: &World<'w>, function: At<'w>, left: usize) -> Option<bool> {
+        if let Some(known) = self.known.get(&(function.key(), left)) {
             return *known;
         }
         if left == 0 || !world.step(1) {
             return None;
         }
-        self.known.insert(function.key(), None);
+        self.known.insert((function.key(), left), None);
         let body = work::Body::of(world, function, None);
         let own = hidden(world, function)
             .into_iter()
@@ -143,7 +157,7 @@ impl<'w> Helpers<'w> {
             let called = origin::function(world, only.callee()?)?;
             self.hides(world, called, left - 1)
         });
-        self.known.insert(function.key(), found);
+        self.known.insert((function.key(), left), found);
         found
     }
 }

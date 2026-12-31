@@ -71,9 +71,16 @@ fn cases(text: &str) -> Vec<(&str, Files)> {
                 ("src/mail.service.ts", MAIL_SERVICE),
                 (MAIN, head(setup)),
             ];
-            cases.push((name, given.map(|(file, text)| (file.to_string(), text.to_string())).to_vec()));
+            cases.push((
+                name,
+                given.map(|(file, text)| (file.to_string(), text.to_string())).to_vec(),
+            ));
         } else if let Some(file) = line.strip_prefix("--- ") {
-            cases.last_mut().expect("case").1.push((file.to_string(), String::new()));
+            cases
+                .last_mut()
+                .expect("case")
+                .1
+                .push((file.to_string(), String::new()));
         } else {
             let text = &mut cases.last_mut().expect("case").1.last_mut().expect("file").1;
             text.push_str(line);
@@ -95,7 +102,13 @@ fn unmarked(files: &Files) -> (Vec<String>, Files) {
         }
     }
     places.sort();
-    (places, files.iter().map(|(file, text)| (file.clone(), text.replace(MARK, ""))).collect())
+    (
+        places,
+        files
+            .iter()
+            .map(|(file, text)| (file.clone(), text.replace(MARK, "")))
+            .collect(),
+    )
 }
 
 fn findings(case: &str, files: &Files) -> Vec<Value> {
@@ -106,7 +119,11 @@ fn findings(case: &str, files: &Files) -> Vec<Value> {
         std::fs::create_dir_all(path.parent().expect("parent")).expect("folder");
         std::fs::write(path, text).expect("fixture");
     }
-    let names: Vec<&str> = files.iter().map(|(file, _)| file.as_str()).filter(|file| !file.ends_with("json")).collect();
+    let names: Vec<&str> = files
+        .iter()
+        .map(|(file, _)| file.as_str())
+        .filter(|file| !file.ends_with("json"))
+        .collect();
     std::fs::write(root.join("files.txt"), names.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args([COMMAND, "--project"])
@@ -126,7 +143,12 @@ fn findings(case: &str, files: &Files) -> Vec<Value> {
 }
 
 fn place(row: &Value) -> String {
-    format!("{}:{}:{}", row["file"].as_str().expect("file"), row["line"], row["column"])
+    format!(
+        "{}:{}:{}",
+        row["file"].as_str().expect("file"),
+        row["line"],
+        row["column"]
+    )
 }
 
 /// Lists every case that differs, so that one run shows all that is left to do.
@@ -137,7 +159,11 @@ fn assert_cases(text: &str) {
         let mut found: Vec<String> = findings(name, &files).iter().map(place).collect();
         found.sort();
         if found != expected {
-            wrong.push(format!("{name}\n  expected {}\n  found    {}\n", expected.join(" "), found.join(" ")));
+            wrong.push(format!(
+                "{name}\n  expected {}\n  found    {}\n",
+                expected.join(" "),
+                found.join(" ")
+            ));
         }
     }
     assert!(wrong.is_empty(), "{} cases differ:\n{}", wrong.len(), wrong.concat());
@@ -180,6 +206,8 @@ fn told(text: &str) -> Vec<String> {
 
 #[test]
 fn the_message_names_what_the_queue_does_and_the_fix() {
-    let expected: Vec<&str> = include_str!("hidden_job_failure/messages/expected.txt").lines().collect();
+    let expected: Vec<&str> = include_str!("hidden_job_failure/messages/expected.txt")
+        .lines()
+        .collect();
     assert_eq!(told(include_str!("hidden_job_failure/messages/code.txt")), expected);
 }

@@ -902,7 +902,8 @@ on the word `catch`, or on the call of a function of the project that hides its 
 
 A consumer (`consumers/`) is the function a queue library calls for a message. It is found through the package that a
 receiver comes from, also through a written type such as `private channel: Channel`, and through decorators,
-`aws-lambda` types and the `queue` method of a Cloudflare Worker.
+`aws-lambda` types and the `queue` method of a Cloudflare Worker's default export. Lambda, Cloudflare and NestJS
+`@EventPattern` consumers are found through written types, so JavaScript files have none of them.
 
 | Library                                                           | The message is settled when the consumer                     |
 | ----------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -910,13 +911,13 @@ receiver comes from, also through a written type such as `private channel: Chann
 | KafkaJS                                                           | returns; with `autoCommit: false` or `eachBatchAutoResolve`  |
 |                                                                   | off, calls `commitOffsets` or `resolveOffset`                |
 | Lambda with SQS, Cloudflare Queues                                | returns                                                      |
-| amqplib, Pub/Sub, NestJS `@EventPattern` with a RabbitMQ or Kafka | calls `ack` or `commitOffsets` after the failure             |
-| context                                                           |                                                              |
+| amqplib, Pub/Sub, NestJS `@EventPattern` with a broker context    | calls `ack` or `commitOffsets` after the failure             |
 | sqs-consumer                                                      | returns the message, or `alwaysAcknowledge` is set           |
 
 A `catch` or `.catch` hides the failure when every statement in it only logs, formats, notes something on the job,
-settles the message, or keeps a value that ends only in a log or in the result. A project function that only does that
-counts as a log. The `try` must hold all the work of its path: awaited calls and calls whose result is unused, except
+settles the message, or keeps a value that ends only in a log or in the result, also a list that the `catch` fills.
+A project function that only does that counts as a log. One with the name of a log that stores, sends or publishes
+something records the failure elsewhere. The `try` must hold all the work of its path: awaited calls and calls whose result is unused, except
 logs, the queue's own calls and reads.
 
 It stays silent where the loss is acceptable or the code does not show enough (`losses/`): a `throw` after the `try`,

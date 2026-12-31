@@ -66,12 +66,10 @@ pub fn method_subject(function: At) -> Option<String> {
         return None;
     };
     let name = it.key.static_name()?;
-    let class = method
-        .ancestors()
-        .find_map(|above| match above.kind() {
-            AstKind::Class(class) => class.id.as_ref().map(|id| id.name.to_string()),
-            _ => None,
-        })?;
+    let class = method.ancestors().find_map(|above| match above.kind() {
+        AstKind::Class(class) => class.id.as_ref().map(|id| id.name.to_string()),
+        _ => None,
+    })?;
     Some(format!("{class}.{}", name.display()))
 }
 

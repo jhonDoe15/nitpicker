@@ -37,7 +37,9 @@ pub fn written_type<'w>(world: &World<'w>, at: At<'w>) -> Option<(String, Value<
 
 fn declared<'w>(world: &World<'w>, at: At<'w>) -> Option<At<'w>> {
     match at.kind() {
-        AstKind::IdentifierReference(_) => at.name().map(crate::typescript::outlived_timeout::world::at::Name::declaration),
+        AstKind::IdentifierReference(_) => at
+            .name()
+            .map(crate::typescript::outlived_timeout::world::at::Name::declaration),
         AstKind::PropertyDefinition(_) => Some(at),
         _ => {
             let (object, name) = at.member()?;
@@ -114,17 +116,13 @@ pub fn queue_name<'w>(world: &World<'w>, at: At<'w>) -> Option<String> {
         let AstKind::FormalParameter(it) = parameter.kind() else {
             return None;
         };
-        return it
-            .decorators
-            .iter()
-            .filter(|_| path.is_empty())
-            .find_map(|decorator| {
-                let call = parameter.to(&decorator.expression);
-                (call.called() == "InjectQueue")
-                    .then(|| call.argument(0))
-                    .flatten()
-                    .and_then(|name| world.string(name))
-            });
+        return it.decorators.iter().filter(|_| path.is_empty()).find_map(|decorator| {
+            let call = parameter.to(&decorator.expression);
+            (call.called() == "InjectQueue")
+                .then(|| call.argument(0))
+                .flatten()
+                .and_then(|name| world.string(name))
+        });
     }
     let made = created(world, at, |code| matches!(code.kind(), AstKind::NewExpression(_)))?;
     made.argument(0).and_then(|name| world.string(name))

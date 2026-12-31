@@ -22,9 +22,11 @@ fn is_cloudflare<'w>(world: &World<'w>, function: At<'w>) -> bool {
         AstKind::ObjectProperty(it) => it.key.is_specific_static_name("queue"),
         _ => false,
     };
-    let typed = function.parameters().first().copied().and_then(|parameter| {
-        origin::written_type(world, parameter)
-    });
+    let typed = function
+        .parameters()
+        .first()
+        .copied()
+        .and_then(|parameter| origin::written_type(world, parameter));
     is_queue && typed.is_some_and(|(name, _)| name == "MessageBatch")
 }
 
