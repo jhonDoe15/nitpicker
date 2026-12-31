@@ -62,7 +62,7 @@ impl Sources {
                     return;
                 };
                 match node.kind() {
-                    "function_item" => index
+                    "function_item" if !is_method(node) => index
                         .functions
                         .entry(name)
                         .or_default()
@@ -98,4 +98,13 @@ fn strings(text: &str, value: Node) -> Option<BTreeSet<String>> {
     items
         .map(|item| (item.kind() == "string_literal").then(|| text[item.byte_range()].trim_matches('"').to_string()))
         .collect()
+}
+
+/// Whether a function takes `self`: a check names a free function, so a method of the same name is not it.
+fn is_method(function: Node) -> bool {
+    function.child_by_field_name("parameters").is_some_and(|parameters| {
+        named_children(parameters)
+            .iter()
+            .any(|part| part.kind() == "self_parameter")
+    })
 }
