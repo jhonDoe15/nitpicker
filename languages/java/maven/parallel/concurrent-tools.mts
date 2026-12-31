@@ -1,9 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { toolSlots } from './slots/tool-slots.mts';
-import { runToolCalls } from './calls/tool-calls.mts';
+import { runToolCalls, toolRunsCeilingMs } from './calls/tool-calls.mts';
 import { callsAreOff } from './calls/call-environment.config.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
@@ -59,14 +58,15 @@ function runInProcesses(tasks: readonly ToolTask[]): readonly unknown[] {
 }
 
 function runInSupervisor(tasks: readonly ToolTask[]): readonly unknown[] {
+  const limit = toolSlots();
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', SUPERVISOR_SOURCE], {
     input: JSON.stringify({
       tasks: tasks.map(({ url, name, options }) => ({ url, name, options })),
-      limit: toolSlots(),
+      limit,
     }),
     encoding: 'utf8',
     maxBuffer: MAX_OUTCOME_BYTES,
-    timeout: TOOL_RUN_CEILING_MS,
+    timeout: toolRunsCeilingMs(tasks.length, limit),
   });
   if (result.error !== undefined) {
     throw result.error;

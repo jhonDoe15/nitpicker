@@ -24,7 +24,7 @@ import { pitHistoryOf } from '../builds/pit-history/pit-history.mts';
 import { effectsOptions } from '../adapters/effects/effects-options.mts';
 import { withMavenEffects } from './effects/effects-session.mts';
 import { startMavenIndex } from '../builds/build-index/maven-index.mts';
-import { analyzeModule, staleOutputs } from './module/maven-module.mts';
+import { analyzeModules, staleOutputs } from './module/maven-module.mts';
 import { startJavaToolHosts } from './programs/tool-host-program.mts';
 import { holdsWholeReactor, mavenScope, missesUsers } from './reactor/maven-scope.mts';
 import { reactorRootFor } from './reactor/reactor-root.mts';
@@ -107,24 +107,23 @@ function analyzeAll({ analyzed, policy, kotlin, work, ...shared }: AnalyzeReques
   };
   const springRoles = writeSpringRoles(policy['springRoles'], work);
   const springRules = writeSpringRuleset(shared.projectRoot, work);
-  return analyzed
-    .map(({ module, classpaths }) =>
-      analyzeModule({
-        ...shared,
-        module,
-        classpaths,
-        style,
-        retriesPass: usesConfigRetries(policy.toolPrecedence),
-        pitHistory: pitHistoryOf(policy, shared.projectRoot),
-        kotlinOptions: kotlin.options,
-        spring: policy['spring'],
-        featureFolders: policy['featureFolders'],
-        springRoles,
-        springRules,
-        mutationScope: policy['mutationScope'],
-      }),
-    )
-    .filter((failure) => failure !== undefined);
+  return analyzeModules(
+    analyzed.map(({ module, classpaths }) => ({
+      ...shared,
+      module,
+      classpaths,
+      style,
+      retriesPass: usesConfigRetries(policy.toolPrecedence),
+      pitHistory: pitHistoryOf(policy, shared.projectRoot),
+      kotlinOptions: kotlin.options,
+      spring: policy['spring'],
+      featureFolders: policy['featureFolders'],
+      springRoles,
+      springRules,
+      mutationScope: policy['mutationScope'],
+    })),
+    shared,
+  );
 }
 
 function extraTools({ modules, policy, pinned, kotlin }: ToolsRequest): unknown[] {
