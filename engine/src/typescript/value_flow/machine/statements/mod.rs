@@ -1,10 +1,10 @@
+mod branching;
 mod env;
 
 use super::{Machine, Rules};
 use crate::typescript::value_flow::{Function, Shape, Value};
 pub(super) use env::{Env, Journal};
 use oxc_ast::ast::{BindingPattern, Declaration, ForStatementInit, ForStatementLeft, Statement, SwitchStatement};
-use oxc_span::GetSpan;
 
 impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
     pub(super) fn statements(&mut self, statements: &'a [Statement<'a>]) -> bool {
@@ -86,43 +86,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                 self.evaluate(&found.argument);
                 return true;
             }
-            Statement::IfStatement(found) => {
-                if let Some(truth) = self.known(&found.test) {
-                    let taken = if truth {
-                        Some(&found.consequent)
-                    } else {
-                        found.alternate.as_ref()
-                    };
-                    return taken.is_some_and(|taken| self.statement(taken));
-                }
-                let test = self.evaluate(&found.test);
-                let written = self.text(found.test.span());
-                let end = found
-                    .alternate
-                    .as_ref()
-                    .map_or(found.consequent.span().end, |other| other.span().end);
-                let arms = self.text(oxc_span::Span::new(found.consequent.span().start, end));
-                self.rules.condition(&test, written, Some(arms));
-                self.rules.open();
-                self.rules.arm(self.text(found.consequent.span()));
-                let (then, then_exits) = self.apart(|machine| machine.statement(&found.consequent));
-                self.rules.close(then_exits);
-                if let Some(alternate) = &found.alternate {
-                    self.rules.arm(self.text(alternate.span()));
-                }
-                let (other, other_exits) = self.apart(|machine| {
-                    let alternate = found.alternate.as_ref();
-                    alternate.is_some_and(|alternate| machine.statement(alternate))
-                });
-                self.rules.close(other_exits);
-                self.rules.merge();
-                self.join(&match (then_exits, other_exits) {
-                    (true, false) => vec![other],
-                    (false, true) => vec![then],
-                    _ => vec![then, other],
-                });
-                return then_exits && other_exits;
-            }
+            Statement::IfStatement(found) => return self.branch(found),
             Statement::SwitchStatement(found) => return self.switch(found),
             Statement::ForOfStatement(found) => {
                 let element = self.evaluate(&found.right).element();
@@ -158,32 +122,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                 self.repeat(&found.body);
                 self.evaluate(&found.test);
             }
-            Statement::TryStatement(found) => {
-                self.rules.open();
-                let exits = self.statements(&found.block.body);
-                let mut handled = exits;
-                if let Some(handler) = &found.handler {
-                    self.rules.close(false);
-                    let written = self.text(handler.body.span);
-                    self.rules.caught(written);
-                    let (changed, exited) = self.apart(|machine| machine.statements(&handler.body.body));
-                    self.rules.close(exited);
-                    self.rules.merge();
-                    handled = exited;
-                    if !handled {
-                        self.join(&[Env::new(), changed]);
-                    }
-                }
-                if found.handler.is_none() {
-                    self.rules.close(false);
-                    self.rules.merge();
-                }
-                let finally = found
-                    .finalizer
-                    .as_ref()
-                    .is_some_and(|block| self.statements(&block.body));
-                return finally || (exits && handled);
-            }
+            Statement::TryStatement(found) => return self.attempt(found),
             Statement::LabeledStatement(found) => return self.statement(&found.body),
             other => {
                 if let Some(declaration) = other.as_declaration() {

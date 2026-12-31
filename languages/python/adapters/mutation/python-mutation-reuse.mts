@@ -87,7 +87,7 @@ function scanOutcome(
   context: ToolContext,
 ): ({ kind: 'scanned' } & Scanned) | { kind: 'unreadable'; error: unknown } {
   try {
-    return { kind: 'scanned', ...collectImports(context, run) };
+    return { kind: 'scanned', ...collectImports(context) };
   } catch (error) {
     return { kind: 'unreadable', error };
   }

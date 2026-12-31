@@ -46,7 +46,7 @@ function changedInputWarnings(binary: string): string[] {
 }
 
 function hiddenBuildWarnings(host: EngineHost): string[] {
-  const [packaged = '', release = ''] = engineCandidates(host);
+  const [packaged, release] = engineCandidates(host);
   return host.exists(packaged) && modifiedAt(packaged) < modifiedAt(release)
     ? [`The engine binary ${packaged} is used before the newer ${release}. Delete it.`]
     : [];

@@ -272,3 +272,7 @@ Licensed under the BSD 3-Clause License; a copy is in engine/licenses/go-referen
 
   languages/go/reference/lint-rules.json holds the analyzer documentation of the vet and modernize passes of
   golang.org/x/tools 0.52.0, which the rule reference shows as the summaries of those rules.
+
+Ruff (https://github.com/astral-sh/ruff)
+The Python engine uses Ruff's parser, syntax tree and text ranges.
+The MIT license and upstream notices are in engine/licenses/Ruff-MIT.txt.

@@ -48,7 +48,7 @@ export function analysisSteps(context: ToolContext): Step[] {
       runDuplicates(context);
     }),
     whole(() => {
-      scanImports(context, run);
+      scanImports(context);
       scanTestStrings(context, run);
       scanDependencies(context, run);
     }),

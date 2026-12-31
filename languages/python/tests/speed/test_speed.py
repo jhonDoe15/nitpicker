@@ -14,7 +14,6 @@ from types import SimpleNamespace
 from unittest import mock
 
 nitpicker_rules = importlib.import_module("rules.nitpicker_rules")
-import_scan = importlib.import_module("adapters.import-scan")
 forked = importlib.import_module("workers.forked")
 kept = importlib.import_module("walking.kept")
 source_lines = importlib.import_module("source_lines")
@@ -117,15 +116,6 @@ def unparsed(item: str | int) -> Checked:
 
 
 class ScanTest(unittest.TestCase):
-    def test_reads_what_parses_and_names_what_a_package_exports(self) -> None:
-        with tempfile.TemporaryDirectory() as root:
-            written(root)
-            scanned = import_scan.scan(root, list(FILES))
-        package = scanned["shop/__init__.py"]
-        exported = [item["names"] for item in package if item.get("exported")]
-        read = ["shop/__init__.py", "shop/price.py", "shop/tax.py"]
-        self.assertEqual((sorted(scanned), exported), (read, [["rate"]]))
-
     def test_a_segment_is_the_one_the_standard_library_cuts(self) -> None:
         nodes = [
             (source, node)

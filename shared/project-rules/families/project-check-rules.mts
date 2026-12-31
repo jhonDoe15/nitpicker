@@ -22,6 +22,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   lostStoredUpdate: 'lost-update',
   storedSecretInResponse: 'stored-secret-in-response',
   rowChangeWithoutEffect: 'row-change-without-effect',
+  hiddenJobFailure: 'hidden-job-failure',
   unverifiedTokenTrusted: 'unverified-token-trusted',
 };
 
@@ -75,12 +76,22 @@ function workOutlivesTimeoutRule(id: string): RuleEntry {
   };
 }
 
+function hiddenJobFailureRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a consumer of Bull, BullMQ, pg-boss, Bee-Queue, Agenda, KafkaJS, RabbitMQ, SQS, Pub/Sub or Cloudflare Queues that only logs, drops or returns the failure of all its work and then settles the message, also through a function of the project up to three calls deep; optional steps, one item of many, repeating jobs, acknowledging before the work, results that are read, names such as analytics or cache, and code that does not show enough are left alone',
+  };
+}
+
 function failureAndWaitRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
   return [
     failedReadAsEmptyRule(ids.failedReadAsEmpty),
     rescannedStreamTextRule(ids.rescannedStreamText),
     workOutlivesTimeoutRule(ids.workOutlivesTimeout),
     unchangedSearchInLoopRule(ids.unchangedSearchInLoop),
+    hiddenJobFailureRule(ids.hiddenJobFailure),
   ];
 }
 

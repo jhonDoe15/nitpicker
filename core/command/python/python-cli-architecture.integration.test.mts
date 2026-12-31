@@ -41,19 +41,14 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
         'other/o',
       ].map((name) => [`src/${name}.py`, '']),
     );
-    const scan = (imports: object) => `${JSON.stringify(imports)}\n`;
-    const from = (module: string, ...names: readonly string[]) => ({ level: 0, module, names });
-    const feature = {
-      'src/feature/a.py': [from('base', 'core')],
-      'src/feature/b.py': [from('base', 'core')],
-      'src/other/o.py': [from('feature', 'a')],
-    };
-    const root = pythonRepository({ ...modules, 'import-scan.json': scan(feature) });
-    expect((await run(root)).exitCode).toBe(0);
-    writeFiles(root, {
-      'import-scan.json': scan({ ...feature, 'src/base/core.py': [from('other', 'o')] }),
-      'src/base/core.py': 'from other import o\n',
+    const root = pythonRepository({
+      ...modules,
+      'src/feature/a.py': 'from base import core\n',
+      'src/feature/b.py': 'from base import core\n',
+      'src/other/o.py': 'from feature import a\n',
     });
+    expect((await run(root)).exitCode).toBe(0);
+    writeFiles(root, { 'src/base/core.py': 'from other import o\n' });
     commit(root, 'depend on the volatile package');
 
     const result = await run(root);
@@ -129,11 +124,9 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
     ]);
   });
   it('fails on a new package cycle and a new import of a package the project does not list', async () => {
-    const from = (module: string, ...names: readonly string[]) => ({ level: 0, module, names });
-    const scan = (imports: object) => `${JSON.stringify(imports)}\n`;
     const root = pythonRepository({
       'src/orders/__init__.py': '',
-      'src/orders/service.py': '',
+      'src/orders/service.py': 'from billing import invoice\n',
       'src/billing/__init__.py': '',
       'src/billing/invoice.py': '',
       'pyproject.toml': '[project]\nname = "demo"\nversion = "0.1.0"\ndependencies = []\n',
@@ -145,14 +138,10 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
         optional: {},
         references: [],
       }),
-      'import-scan.json': scan({ 'src/orders/service.py': [from('billing', 'invoice')] }),
     });
     expect((await run(root)).exitCode).toBe(0);
     writeFiles(root, {
-      'import-scan.json': scan({
-        'src/orders/service.py': [from('billing', 'invoice')],
-        'src/billing/invoice.py': [from('orders', 'service'), from('yaml', 'safe_load')],
-      }),
+      'src/billing/invoice.py': 'from orders import service\nfrom yaml import safe_load\n',
     });
     commit(root, 'import back and add yaml');
 
@@ -182,7 +171,6 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
     ]);
   });
   it('fails on a new import of a module that does not exist', async () => {
-    const scan = (imports: object) => `${JSON.stringify(imports)}\n`;
     const root = pythonRepository({
       'src/billing/__init__.py': '',
       'src/billing/invoice.py': '',
@@ -196,17 +184,9 @@ describe('nitpicker with "preset": "python" and its architecture checks', () => 
         references: [],
         importable: [],
       }),
-      'import-scan.json': scan({ 'src/billing/invoice.py': [] }),
     });
     expect((await run(root)).exitCode).toBe(0);
-    writeFiles(root, {
-      'import-scan.json': scan({
-        'src/billing/invoice.py': [
-          { level: 0, module: null, names: ['os'], line: 1 },
-          { level: 0, module: 'billing.taxes', names: ['rate'], line: 2 },
-        ],
-      }),
-    });
+    writeFiles(root, { 'src/billing/invoice.py': 'import os\nfrom billing.taxes import rate\n' });
     commit(root, 'import a module that was never written');
 
     const result = await run(root);

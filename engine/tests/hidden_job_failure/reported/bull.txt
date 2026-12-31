@@ -1,0 +1,263 @@
+=== the_failure_of_a_nest_processor_is_only_logged @nest-bullmq
+@Processor('welcome')
+export class WelcomeProcessor extends WorkerHost {
+  private readonly logger = new Logger(WelcomeProcessor.name);
+  constructor(private readonly mail: MailService) { super(); }
+  async process(job: Job<{ email: string }>) {
+    try {
+      await this.mail.send(job.data.email, 'welcome');
+    } «catch (error) {
+      this.logger.error(`mail to ${job.data.email} failed`, error);
+    }
+  }
+}
+=== the_failure_of_a_named_bull_process_is_only_logged @nest-bull
+@Processor('auth')
+export class AuthProcess {
+  private readonly logger = new Logger('auth');
+  constructor(private readonly mail: MailService) {}
+  @Process('reset-password')
+  async resetPassword(job: Job<{ email: string }>) {
+    this.logger.log(`Processing ${job.id}`);
+    try {
+      await this.mail.send(job.data.email, 'reset');
+    } «catch (e) {
+      this.logger.error(e);
+    }
+  }
+  @Process({ name: 'verify', concurrency: 5 })
+  async verify(job: Job<{ email: string }>) {
+    await this.mail.send(job.data.email, 'verify');
+  }
+}
+=== the_failure_of_a_worker_function_is_only_logged @bullmq
+export const worker = new Worker('orders', async (job) => {
+  try {
+    await db.order.update({ where: { id: job.data.id }, data: { paid: true } });
+  } «catch (error) {
+    console.error(error);
+  }
+}, { connection });
+=== a_failure_object_as_the_result_still_counts_as_done @bullmq
+export const worker = new Worker('orders', async (job) => {
+  try {
+    await db.order.update({ where: { id: job.data.id }, data: { paid: true } });
+    return { success: true };
+  } «catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    logger.error({ message }, 'order failed');
+    return { success: false, error: message };
+  }
+}, { connection });
+=== false_and_null_as_the_result_still_count_as_done @bullmq
+new Worker('orders', async (job) => {
+  try {
+    await db.order.delete({ where: { id: job.data.id } });
+    return true;
+  } «catch {
+    return false;
+  }
+}, { connection });
+new Worker('invoices', async (job) => {
+  try {
+    return await db.invoice.create({ data: job.data });
+  } «catch (error) {
+    logger.warn(error);
+    return null;
+  }
+}, { connection });
+=== an_empty_catch_hides_even_more @bullmq
+new Worker('orders', async (job) => {
+  try {
+    await db.order.create({ data: job.data });
+  } «catch {}
+}, { connection });
+=== an_error_that_is_returned_and_not_thrown_is_a_result @bullmq
+new Worker('orders', async (job) => {
+  try {
+    await db.order.create({ data: job.data });
+  } «catch (error) {
+    return error;
+  }
+}, { connection });
+=== a_named_function_a_bound_method_and_a_variable_are_handlers_too @bullmq
+async function charge(job) {
+  try { await db.payment.create({ data: job.data }); } «catch (error) { logger.error(error); }
+}
+const refund = async (job) => {
+  try { await db.refund.create({ data: job.data }); } «catch (error) { logger.error(error); }
+};
+class Shipping {
+  worker = new Worker('shipping', this.ship.bind(this));
+  async ship(job) {
+    try { await db.shipment.create({ data: job.data }); } «catch (error) { logger.error(error); }
+  }
+}
+new Worker('charge', charge);
+new Worker('refund', refund, { concurrency: 5 });
+new Shipping();
+=== a_failure_dropped_by_a_catch_call_is_the_same @bullmq
+new Worker('a', async (job) => {
+  await mailer.sendMail(job.data).«catch((error) => logger.error(error));
+}, { connection });
+new Worker('b', (job) => mailer.sendMail(job.data).«catch(console.error));
+new Worker('c', async (job) => {
+  await mailer.sendMail(job.data).«catch(() => {});
+}, { connection });
+=== a_record_read_before_the_work_does_not_make_it_optional @bullmq
+new Worker('welcome', async (job) => {
+  const user = await db.user.findUnique({ where: { id: job.data.id } });
+  if (!user) return;
+  await job.updateProgress(10);
+  try {
+    await mailer.sendMail({ to: user.email });
+  } «catch (error) {
+    logger.error(error);
+  }
+  await job.log('finished');
+}, { connection });
+=== a_failure_around_a_loop_ends_the_whole_loop @bullmq
+new Worker('digest', async (job) => {
+  try {
+    for (const to of job.data.emails) {
+      await mailer.sendMail({ to });
+    }
+  } «catch (error) {
+    logger.error(error);
+  }
+}, { connection });
+=== each_job_name_of_a_worker_is_judged_on_its_own @bullmq
+new Worker('mail', async (job) => {
+  switch (job.name) {
+    case 'welcome':
+      try {
+        await mailer.sendMail({ to: job.data.email });
+      } «catch (error) {
+        logger.error(error);
+      }
+      break;
+    case 'reset':
+      await db.reset.create({ data: job.data });
+      await mailer.sendMail({ to: job.data.email });
+      break;
+  }
+}, { connection });
+=== a_failure_swallowed_inside_an_outer_try_never_reaches_it @bullmq
+new Worker('mail', async (job) => {
+  try {
+    try {
+      await mailer.sendMail(job.data);
+    } «catch (error) {
+      logger.error(error);
+    }
+  } catch (error) {
+    logger.error(error);
+    throw error;
+  }
+}, { connection });
+=== a_listener_for_failed_jobs_never_hears_of_it @bullmq
+const worker = new Worker('mail', async (job) => {
+  try {
+    await mailer.sendMail(job.data);
+  } «catch (error) {
+    logger.error(error);
+  }
+}, { connection });
+worker.on('failed', (job, error) => db.failure.create({ data: { id: job?.id, reason: error.message } }));
+=== every_branch_of_the_catch_only_logs @bullmq
+new Worker('mail', async (job) => {
+  try {
+    await mailer.sendMail(job.data);
+  } «catch (error) {
+    if (error.code === 'ECONNREFUSED') {
+      logger.warn('mail server is down');
+      return;
+    }
+    if (error instanceof Error) logger.error(error.message);
+    else logger.error('unknown');
+  }
+}, { connection });
+=== bull_processes_with_a_name_a_concurrency_or_a_callback
+import Bull from 'bull';
+import { logger, mailer } from './services';
+const queue = new Bull('mail');
+queue.process(async (job) => {
+  try { await mailer.sendMail(job.data); } «catch (error) { logger.error(error); }
+});
+queue.process('welcome', 5, async (job) => {
+  try { await mailer.sendMail(job.data); } «catch (error) { logger.error(error); }
+});
+queue.process('digest', (job, done) => {
+  mailer.sendMail(job.data).then(() => done()).«catch((error) => { logger.error(error); done(); });
+});
+=== pg_boss_bee_queue_and_agenda_mark_the_job_done_too
+import { PgBoss } from 'pg-boss';
+import BeeQueue from 'bee-queue';
+import { Agenda } from 'agenda';
+import { backend } from './agenda-backend';
+import { logger, mailer } from './services';
+const boss = new PgBoss(process.env.DATABASE_URL);
+const bee = new BeeQueue('mail');
+const agenda = new Agenda({ backend });
+boss.work('mail', async ([job]) => {
+  try { await mailer.sendMail(job.data); } «catch (error) { logger.error(error); }
+});
+boss.work('digest', { batchSize: 10 }, async (jobs) => {
+  for (const job of jobs) {
+    try { await mailer.sendMail(job.data); } «catch (error) { logger.error(error); }
+  }
+});
+bee.process(async (job) => {
+  try { await mailer.sendMail(job.data); } «catch (error) { logger.error(error); }
+});
+agenda.define('mail', async (job) => {
+  try { await mailer.sendMail(job.attrs.data); } «catch (error) { logger.error(error); }
+});
+=== the_loss_of_a_name_that_only_looks_harmless_matters @bullmq
+new Worker('shipment-tracking', async (job) => {
+  try { await db.shipment.update({ where: job.data, data: { seen: true } }); } «catch (error) { logger.error(error); }
+}, { connection });
+new Worker('invalidate-cache', async (job) => {
+  try { await redis.del(job.data.key); } «catch (error) { logger.error(error); }
+}, { connection });
+new Worker('audit-log', async (job) => {
+  try { await db.auditLog.create({ data: job.data }); } «catch (error) { logger.error(error); }
+}, { connection });
+=== a_failure_kept_in_the_result_is_still_a_result @bullmq
+new Worker('a', async (job) => {
+  const result = { success: true, error: '' };
+  try {
+    await mailer.sendMail(job.data);
+  } «catch (error) {
+    result.success = false;
+    result.error = error.message;
+  }
+  return result;
+}, { connection });
+new Worker('b', async (job) => {
+  let ok = true;
+  try { await mailer.sendMail(job.data); } «catch { ok = false; }
+  logger.info({ ok }, 'finished');
+}, { connection });
+=== a_note_on_the_job_or_a_discard_does_not_fail_it @bullmq
+new Worker('mail', async (job) => {
+  try {
+    await mailer.sendMail(job.data);
+  } «catch (error) {
+    await job.log(error.message);
+    await job.updateProgress(100);
+    job.discard();
+  }
+}, { connection });
+=== a_listener_for_completed_jobs_that_ignores_the_result @bullmq
+const worker = new Worker('mail', async (job) => {
+  try { await mailer.sendMail(job.data); return { ok: true }; } «catch (error) { return { ok: false }; }
+}, { connection });
+worker.on('completed', (job) => logger.info(`${job.id} completed`));
+worker.on('completed', (job, result) => logger.debug({ result }));
+=== another_queue_that_runs_on_a_schedule_changes_nothing @bullmq
+import { Queue } from 'bullmq';
+new Worker('mail', async (job) => {
+  try { await mailer.sendMail(job.data); } «catch (error) { logger.error(error); }
+}, { connection });
+await new Queue('sync').add('sync', {}, { repeat: { pattern: '0 * * * *' } });

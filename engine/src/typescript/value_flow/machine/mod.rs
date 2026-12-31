@@ -4,6 +4,7 @@ mod expressions;
 mod members;
 mod schemas;
 mod statements;
+mod syntax;
 
 use statements::{Env, Journal};
 
@@ -15,6 +16,7 @@ use oxc_ast::ast::{BindingPattern, CallExpression, Expression, IdentifierReferen
 use oxc_semantic::SymbolId;
 use oxc_span::Span;
 use std::collections::{HashMap, HashSet};
+pub use syntax::{decorator_name, function_of, parameter_name, route_path};
 
 pub struct Call<'c, 'a> {
     pub module: usize,
@@ -27,6 +29,14 @@ pub struct Call<'c, 'a> {
     pub text: &'a str,
     /// What the called name stands for, unless it is called on a receiver.
     pub function: &'c Value<'a>,
+}
+
+/// A write of `value` to `key` of `base`, which the code writes as `object`.
+pub struct Write<'c, 'a> {
+    pub base: &'c Value<'a>,
+    pub object: &'a str,
+    pub key: &'c str,
+    pub value: &'c Value<'a>,
 }
 
 pub trait Rules<'a> {
@@ -47,8 +57,8 @@ pub trait Rules<'a> {
     fn close(&mut self, _exits: bool) {}
     fn merge(&mut self) {}
     fn caught(&mut self, _handler: &'a str) {}
-    /// Whether `value`, written to `key` of `base` (written as `object`), is taken and forgotten.
-    fn stored(&mut self, _base: &Value<'a>, _object: &'a str, _key: &str, _value: &Value<'a>) -> bool {
+    /// Whether a write is taken and forgotten.
+    fn stored(&mut self, _write: &Write<'_, 'a>) -> bool {
         false
     }
     fn constructed(&mut self, _function: &Value<'a>, _arguments: &[Value<'a>]) {}

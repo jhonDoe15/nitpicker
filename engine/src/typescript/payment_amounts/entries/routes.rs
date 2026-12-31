@@ -1,6 +1,6 @@
 use super::finder::Finder;
-use super::{Kind, Route, function_of, wrapped};
-use crate::typescript::value_flow::{Function, segments};
+use super::{Kind, Route, wrapped};
+use crate::typescript::value_flow::{Function, function_of, route_path, segments};
 use oxc_ast::ast::{Argument, CallExpression, Expression};
 
 const ROUTING: [&str; 6] = ["get", "post", "put", "patch", "delete", "all"];
@@ -98,20 +98,6 @@ impl<'a> Finder<'_, 'a> {
             inline,
             mounted: Vec::new(),
         });
-    }
-}
-
-fn route_path(object: &Expression) -> Option<String> {
-    let Expression::CallExpression(call) = object else {
-        return None;
-    };
-    let member = call.callee.as_member_expression()?;
-    match (
-        member.static_property_name().and_then(oxc_str::JSStr::as_str),
-        call.arguments.first(),
-    ) {
-        (Some("route"), Some(Argument::StringLiteral(path))) => path.value.as_str().map(String::from),
-        _ => route_path(member.object()),
     }
 }
 

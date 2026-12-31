@@ -184,7 +184,7 @@ fn list_rules_names_every_rule_with_its_language_group_and_needs() {
         entry(&all, "no-weak-hash", "typescript-lint")["description"],
         "Disallow MD5 and SHA-1 hashing."
     );
-    assert!(refused(&["list-rules", "--language", "go"]).contains("--language is java, typescript or rust"));
+    assert!(refused(&["list-rules", "--language", "go"]).contains("--language is java, typescript, rust or python"));
 }
 
 #[test]

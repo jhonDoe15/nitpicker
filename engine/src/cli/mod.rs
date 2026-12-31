@@ -1,9 +1,10 @@
 //! The command line: which subcommand runs, its flags, `--help`, `--version` and the exit statuses.
 pub mod args;
+pub mod checks;
 pub mod help;
+mod help_settings;
 pub mod java;
 pub mod rules;
-mod settings;
 pub mod typescript;
 
 pub use args::{Args, fail};

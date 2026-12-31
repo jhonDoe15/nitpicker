@@ -4,10 +4,10 @@ use crate::typescript::failures::calls::view::{View, view};
 use crate::typescript::support::words::words;
 use oxc_ast::ast::{Argument, ArrowFunctionBody, CallExpression, Expression, Statement};
 
-const LOGGERS: &[&str] = &[
+pub(crate) const LOGGERS: &[&str] = &[
     "console", "logger", "log", "sentry", "debug", "winston", "pino", "bugsnag", "rollbar",
 ];
-const SERVICES: &[&str] = &["sentry", "bugsnag", "rollbar"];
+pub(crate) const SERVICES: &[&str] = &["sentry", "bugsnag", "rollbar"];
 const REPORTS: &[&str] = &[
     "captureException",
     "captureError",

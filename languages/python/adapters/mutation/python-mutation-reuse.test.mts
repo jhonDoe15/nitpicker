@@ -125,10 +125,11 @@ type Overrides = {
   readonly snapshot?: string;
   readonly baselineRoot?: string | undefined;
   readonly projectRoot?: string;
+  readonly env?: Record<string, string>;
 };
 
 function seed(setup: Setup, overrides: Overrides = {}) {
-  const { launcher: chosen = launcher, sourceRoots = ['src'], ...rest } = overrides;
+  const { launcher: chosen = launcher, sourceRoots = ['src'], env = {}, ...rest } = overrides;
   const roots = { ...setup, ...rest };
   return seedMutantsFromBase({
     ...createToolContext({
@@ -140,7 +141,7 @@ function seed(setup: Setup, overrides: Overrides = {}) {
       settings: { sourceRoots, environment: 'path' },
     }),
     launcher: chosen,
-    env: {},
+    env,
   });
 }
 
@@ -267,7 +268,7 @@ describe('reusing the base mutation results on head', () => {
   it('runs every mutant when the imports cannot be read', () => {
     const setup = scenario({ changes: { 'src/helper.py': 'x = 1\n' } });
 
-    expect(seed(setup, { launcher: launcherOf('false') })).toBe(false);
+    expect(seed(setup, { env: { NITPICKER_ENGINE: 'off' } })).toBe(false);
     expect(seeded(setup.projectRoot)).toEqual([]);
   });
 

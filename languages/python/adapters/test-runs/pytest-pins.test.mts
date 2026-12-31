@@ -21,24 +21,27 @@ function project(files: Readonly<Record<string, string>>): string {
 describe('pinning the pytest options that let a failing run pass', () => {
   it('by default takes out stopping flags, test filters, reruns and disabled result plugins', () => {
     expect(
-      pinAddopts([
-        '-ra',
-        '-vx',
-        '--maxfail=2',
-        '-k',
-        'not slow',
-        '--deselect',
-        'tests/test_a.py::test_b',
-        '--reruns',
-        '3',
-        '-p',
-        'no:junitxml',
-        '-p',
-        'no:cacheprovider',
-        '--strict-markers',
-        '--sw',
-        '-kfast',
-      ]),
+      pinAddopts(
+        [
+          '-ra',
+          '-vx',
+          '--maxfail=2',
+          '-k',
+          'not slow',
+          '--deselect',
+          'tests/test_a.py::test_b',
+          '--reruns',
+          '3',
+          '-p',
+          'no:junitxml',
+          '-p',
+          'no:cacheprovider',
+          '--strict-markers',
+          '--sw',
+          '-kfast',
+        ],
+        { keepSelection: false },
+      ),
     ).toEqual({
       kept: ['-ra', '-v', '-p', 'no:cacheprovider', '--strict-markers'],
       removed: [
@@ -54,19 +57,25 @@ describe('pinning the pytest options that let a failing run pass', () => {
     });
   });
   it('drops the flaky plugin options that rerun every failing test', () => {
-    expect(pinAddopts(['-q', '--force-flaky', '--max-runs', '3', '--min-passes=1'])).toEqual({
+    expect(
+      pinAddopts(['-q', '--force-flaky', '--max-runs', '3', '--min-passes=1'], {
+        keepSelection: false,
+      }),
+    ).toEqual({
       kept: ['-q'],
       removed: ['--force-flaky', '--max-runs 3', '--min-passes=1'],
     });
   });
   it('takes out the -m marker filter unless the selection is kept', () => {
-    expect(pinAddopts(['-q', '-m', 'not slow', '-mfast', '--strict-markers'])).toEqual({
+    expect(
+      pinAddopts(['-q', '-m', 'not slow', '-mfast', '--strict-markers'], { keepSelection: false }),
+    ).toEqual({
       kept: ['-q', '--strict-markers'],
       removed: ['-m not slow', '-mfast'],
     });
   });
   it('keeps an -x that is the value of another short flag', () => {
-    expect(pinAddopts(['-vWx']).kept).toEqual(['-vWx']);
+    expect(pinAddopts(['-vWx'], { keepSelection: false }).kept).toEqual(['-vWx']);
   });
   it('splits addopts like a shell', () => {
     expect(shellWords(`-k "a and b" -o 'x=1 2' a\\ b`)).toEqual([
@@ -148,7 +157,10 @@ describe('pinning the pytest options that let a failing run pass', () => {
     expect(shellWords('a\\')).toEqual(['a\\']);
   });
   it('drops a run of -x flags whole', () => {
-    expect(pinAddopts(['-xx', '-q'])).toEqual({ kept: ['-q'], removed: ['-xx'] });
+    expect(pinAddopts(['-xx', '-q'], { keepSelection: false })).toEqual({
+      kept: ['-q'],
+      removed: ['-xx'],
+    });
   });
   it('quotes a kept word the shell would split', () => {
     expect(pinnedEnvironmentAddopts('-x --junit-prefix "it\'s here"')).toEqual({

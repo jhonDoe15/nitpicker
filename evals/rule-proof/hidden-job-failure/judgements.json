@@ -1,0 +1,242 @@
+{
+  "d421c4310eb4": {
+    "verdict": "true",
+    "reason": "The fix commit rethrows: before it the queue counted a failed job as done."
+  },
+  "6871159af8cd": {
+    "verdict": "unrelated",
+    "reason": "It is about the form of the line, not about the lost failure."
+  },
+  "1bcd8c50f511": {
+    "verdict": "true",
+    "reason": "The fix commit rethrows: before it the queue counted a failed job as done."
+  },
+  "767187f81436": {
+    "verdict": "unrelated",
+    "reason": "It is about the form of the line, not about the lost failure."
+  },
+  "1b0909a0d95a": {
+    "verdict": "true",
+    "reason": "The fix commit rethrows: before it the queue counted a failed job as done."
+  },
+  "b160c55185ab": {
+    "verdict": "true",
+    "reason": "The fix commit rethrows: before it the queue counted a failed job as done."
+  },
+  "3407e557b5f0": {
+    "verdict": "true",
+    "reason": "The fix commit rethrows: before it the queue counted a failed job as done."
+  },
+  "7f45151f3ab1": {
+    "verdict": "true",
+    "reason": "The fix commit rethrows: before it the queue counted a failed job as done."
+  },
+  "5085fb8556a4": {
+    "verdict": "same",
+    "reason": "It reports the catch that only logs."
+  },
+  "40972935ecc8": {
+    "verdict": "same",
+    "reason": "It reports the catch that only logs."
+  },
+  "7d8e67d42b9c": {
+    "verdict": "same",
+    "reason": "It reports the catch that only logs."
+  },
+  "56a468f956a3": {
+    "verdict": "same",
+    "reason": "It reports the catch that only logs."
+  },
+  "1a4a64893c2f": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "410fd36a151a": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "605266575d01": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "d5344f90b5bb": {
+    "verdict": "true",
+    "reason": "The write or send of the message is its whole work; the failure ends in a log and the message is acknowledged."
+  },
+  "a7930379844b": {
+    "verdict": "true",
+    "reason": "The write or send of the message is its whole work; the failure ends in a log and the message is acknowledged."
+  },
+  "f03a7698358c": {
+    "verdict": "true",
+    "reason": "The write or send of the message is its whole work; the failure ends in a log and the message is acknowledged."
+  },
+  "31d3d2450fa1": {
+    "verdict": "true",
+    "reason": "The write or send of the message is its whole work; the failure ends in a log and the message is acknowledged."
+  },
+  "46cc80b0dc47": {
+    "verdict": "true",
+    "reason": "The write or send of the message is its whole work; the failure ends in a log and the message is acknowledged."
+  },
+  "a7d07b7b0ab3": {
+    "verdict": "true",
+    "reason": "The write or send of the message is its whole work; the failure ends in a log and the message is acknowledged."
+  },
+  "0d7c46761597": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "e571ae8402ea": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "00fede539668": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "7b9e61daadc4": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "d14bc65145b7": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "a7694c9ee203": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "76e26e5957c2": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "7771f4110dba": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "ea796e599e04": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "6fa6acd26447": {
+    "verdict": "debatable",
+    "reason": "The handler failure is dropped, but a decision record of the project says the event bus drops it on purpose."
+  },
+  "e27d95cf0858": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "b4b03b6e9344": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "eff5c694d08b": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "49a9a9a816f7": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "70856881ec4b": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "7927b65410b4": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "a0f6038d9cc0": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "d6e211444598": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "0090d78d45d4": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "63a55216c1d7": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "9c8e87c88d02": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "f635494f58b0": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "3fd4b136a5d5": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "a1984cefdb0e": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "dd84520e668b": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "5c8830f7fdc8": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "363ccb0066f9": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "484afe370eb7": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "8580b3c45f27": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "74b1219c0e32": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "060b20169932": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "c286a0bcb627": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "0dd9a06002f7": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "431a83fa7907": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "6b4493459f0e": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "88aab74c72de": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "8af92cff31be": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  },
+  "6e4e5c6f3f48": {
+    "verdict": "debatable",
+    "reason": "The catch wraps a synchronous call that does not wait for the upload, so little of the work can fail here."
+  },
+  "a9c1665e6d51": {
+    "verdict": "true",
+    "reason": "The consumer or the function it calls catches the failure of the work of the message, at most logs it, and settles the message."
+  }
+}

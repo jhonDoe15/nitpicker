@@ -1,0 +1,27 @@
+=== a_list_of_failures_that_is_only_logged
+import type { SQSHandler } from 'aws-lambda';
+import { db, logger } from './services';
+export const handler: SQSHandler = async ({ Records }) => {
+  const lost: string[] = [];
+  for (const { body, messageId } of Records) {
+    try {
+      await db.order.create({ data: JSON.parse(body) });
+    } «catch {
+      lost.push(messageId);
+    }
+  }
+  logger.warn({ lost }, `${lost.length} messages lost`);
+};
+=== a_branch_that_returns_is_a_path_of_its_own @bullmq
+new Worker('mail', async (job) => {
+  if (job.name === 'digest') {
+    try { await mailer.sendMail(job.data); } «catch (error) { logger.error(error); }
+    return;
+  }
+  await db.order.create({ data: job.data });
+}, { connection });
+=== a_read_that_fails_when_nothing_is_found_is_still_a_read @bullmq
+new Worker('mail', async (job) => {
+  const user = await db.user.findUniqueOrThrow({ where: { id: job.data.id } });
+  try { await mailer.sendMail({ to: user.email }); } «catch (error) { logger.error(error); }
+}, { connection });

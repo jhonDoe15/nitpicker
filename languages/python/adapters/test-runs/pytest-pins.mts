@@ -188,7 +188,7 @@ function pinWord(
 
 export function pinAddopts(
   words: readonly string[],
-  { keepSelection = false }: { keepSelection?: boolean } = {},
+  { keepSelection }: { keepSelection: boolean },
 ): { kept: string[]; removed: string[] } {
   const kept: string[] = [];
   const removed: string[] = [];
@@ -221,6 +221,6 @@ export function pinnedEnvironmentAddopts(value: string | undefined): Record<stri
   if (value === undefined || value === '') {
     return {};
   }
-  const { kept, removed } = pinAddopts(shellWords(value));
+  const { kept, removed } = pinAddopts(shellWords(value), { keepSelection: false });
   return removed.length === 0 ? {} : { PYTEST_ADDOPTS: kept.map(quoted).join(' ') };
 }

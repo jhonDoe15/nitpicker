@@ -32,11 +32,12 @@ export type CompileRequest = {
   readonly host: string;
 };
 
-type BuildOptions = {
-  readonly build?: boolean;
-  readonly environment?: NodeJS.ProcessEnv;
+export type BuildOptions = {
+  readonly mode: 'build' | 'restore';
+  readonly environment: NodeJS.ProcessEnv;
   readonly compiler?: (root: string, environment: NodeJS.ProcessEnv) => string;
   readonly compile?: (request: CompileRequest) => void;
+  readonly lock?: typeof withWaitedLock;
 };
 
 export function engineCacheDirectory(root: string): string {
@@ -90,10 +91,13 @@ function copyAtomically(source: string, destination: string): void {
   }
 }
 
+function digestOf(file: string): string {
+  return createHash('sha256').update(readFileSync(file)).digest('hex');
+}
+
 function install(root: string, cached: string, environment: NodeJS.ProcessEnv): string {
   const destination = path.join(root, 'engine/target/release', NAME);
-  const digest = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
-  if (!existsSync(destination) || digest(destination) !== digest(cached)) {
+  if (!existsSync(destination) || digestOf(destination) !== digestOf(cached)) {
     copyAtomically(cached, destination);
   }
   const now = new Date();
@@ -111,24 +115,29 @@ function hostOf(identity: string): string {
   return host;
 }
 
+function cachedBinary(cache: string, key: string): string {
+  return path.join(cache, 'binaries', key, NAME);
+}
+
 export function prepareEngine(
   root: string,
   {
-    build = true,
-    environment = process.env,
+    mode,
+    environment,
     compiler = compilerIdentity,
     compile = compileEngine,
-  }: BuildOptions = {},
+    lock = withWaitedLock,
+  }: BuildOptions,
 ): string | undefined {
+  const build = mode === 'build';
   const cache = engineCacheDirectory(root);
-  if (!build && !existsSync(cache)) {
+  if (!(build || existsSync(cache))) {
     return undefined;
   }
   const effective = engineBuildEnvironment(environment);
   const identity = compiler(root, build ? effective : { ...effective, RUSTUP_AUTO_INSTALL: '0' });
   const host = hostOf(identity);
-  const cachedFor = (key: string) => path.join(cache, 'binaries', key, NAME);
-  const cached = cachedFor(engineKey(root, effective, identity));
+  const cached = cachedBinary(cache, engineKey(root, effective, identity));
   if (existsSync(cached)) {
     return install(root, cached, effective);
   }
@@ -136,12 +145,12 @@ export function prepareEngine(
     return undefined;
   }
   mkdirSync(cache, { recursive: true });
-  return withWaitedLock(
+  return lock(
     path.join(cache, 'build.lock'),
     { timeoutMs: TOOL_RUN_CEILING_MS, describe: 'Waiting for the shared engine build' },
     () => {
       const key = engineKey(root, effective, identity);
-      const result = cachedFor(key);
+      const result = cachedBinary(cache, key);
       if (!existsSync(result)) {
         const targetDirectory = path.join(cache, 'target');
         compile({ root, targetDirectory, environment: effective, host });

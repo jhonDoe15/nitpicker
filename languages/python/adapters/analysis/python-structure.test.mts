@@ -53,30 +53,67 @@ const entry = (fields: Row): Row => ({
 });
 
 describe('the structure step', () => {
-  it('runs the metrics script with the project python on the listed source files', () => {
-    const { context, reportRoot } = project({
-      'structure-data.json': JSON.stringify([entry({})]),
-    });
+  it('runs the Python engine on the listed source files', () => {
+    const { context, reportRoot } = project();
 
     structure(context);
 
     expect(parseJson(readFileSync(path.join(reportRoot, STRUCTURE_REPORT), 'utf8'))).toEqual([
-      entry({}),
+      entry({ definition: 2, bodyStart: 3, overload: false, complexity: 1 }),
+      entry({
+        name: 'Service.run',
+        start: 5,
+        definition: 5,
+        bodyStart: 6,
+        end: 7,
+        lines: 3,
+        statements: 2,
+        parameters: 0,
+        complexity: 2,
+        overload: false,
+        maxControlNesting: 1,
+      }),
     ]);
     expect(readFileSync(path.join(reportRoot, 'python-files.txt'), 'utf8')).toBe(
       'src/demo/service.py\n',
     );
   });
 
-  it('fails with the structure-failed rule when the script fails', () => {
-    const { context } = project({ 'fail.json': '{ "python": "SyntaxError in the script" }' });
+  it('measures a file with syntax newer than the target version', () => {
+    const { context, reportRoot } = project({
+      'pyproject.toml': '[project]\nrequires-python = ">=3.11"\n',
+      'src/demo/new.py': 'type Alias = int\n\ndef new():\n    pass\n',
+    });
+
+    structure(context);
+
+    expect(readPythonFunctions(reportRoot).map(({ file }) => file)).toEqual([
+      'src/demo/new.py',
+      'src/demo/service.py',
+      'src/demo/service.py',
+    ]);
+  });
+
+  it('fails on a file nested too deeply to measure', () => {
+    const { context } = project({ 'src/demo/deep.py': `x = ${'1 + '.repeat(100_000)}1\n` });
 
     const failure = failureOf(() => {
       structure(context);
     });
 
     expect(fieldOf(failure, 'rule')).toBe('structure-failed');
-    expect(textOf(fieldOf(failure, 'message')).includes('SyntaxError in the script')).toBe(true);
+    expect(textOf(fieldOf(failure, 'message'))).toMatch(/src\/demo\/deep\.py is too deeply nested/);
+  });
+
+  it('fails with the structure-failed rule when the engine is unavailable', () => {
+    const { context } = project();
+
+    const failure = failureOf(() => {
+      structure({ ...context, env: { NITPICKER_ENGINE: 'off' } });
+    });
+
+    expect(fieldOf(failure, 'rule')).toBe('structure-failed');
+    expect(textOf(fieldOf(failure, 'message')).includes('nitpicker-engine')).toBe(true);
   });
 });
 

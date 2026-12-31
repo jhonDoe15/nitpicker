@@ -4,6 +4,7 @@ pub mod client_env;
 pub mod context;
 mod depth;
 pub mod failures;
+pub mod hidden_failure;
 pub mod ignored_falsy;
 pub mod import_scan;
 pub mod imported_state;

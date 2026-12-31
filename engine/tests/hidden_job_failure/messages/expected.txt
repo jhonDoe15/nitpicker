@@ -1,0 +1,18 @@
+a | This catch only logs the failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, or an `UnrecoverableError` when the job must not run twice.
+b | This catch drops the failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, or an `UnrecoverableError` when the job must not run twice.
+c | This catch returns the failure as the result of the job, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, or an `UnrecoverableError` when the job must not run twice.
+d | `deliver` (src/deliver.ts) catches its own failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Let it throw.
+e | `tryDeliver` (src/deliver.ts) catches its own failure, so BullMQ marks the job as completed: it is not tried again and never shows up as failed. Let it throw, or check here what it returns and throw then.
+MailProcess.welcome | This catch only logs the failure, so Bull marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, after `job.discard()` when the job must not run twice.
+mail | This catch only logs the failure, so pg-boss marks the job as completed: it is not tried again and never shows up as failed. Throw the error again, with `retryLimit: 0` on the queue when the job must not run twice.
+digest | This catch only logs the failure, so pg-boss marks the job as completed: it is not tried again and never shows up as failed. Call `boss.fail` with the id of this job, because an error thrown here fails the whole batch.
+mail | This catch only logs the failure, so Bee-Queue marks the job as completed: it is not tried again and never shows up as failed. Throw the error again.
+mail | This catch only logs the failure, so Agenda marks the job as completed: it is not tried again and never shows up as failed. Throw the error again.
+mail | This catch only logs the failure, so Kafka moves on and the message is lost. Send the message to a dead-letter topic here. Throw only when a later try can succeed, because KafkaJS repeats the message or stops the consumer until it does.
+mail | `deliver` (src/deliver.ts) catches its own failure, so Kafka moves on and the message is lost. Let it throw, and send the message to a dead-letter topic here.
+mail | This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Call `nack(message, false, false)` in place of `ack`, which hands it to the dead-letter exchange of the queue. Without one it is still lost.
+Mails.send | This catch only logs the failure, so the message is acknowledged and RabbitMQ deletes it. Return `new Nack()` instead, which hands it to the dead-letter exchange of the queue. Without one it is still lost.
+handler | This catch only logs the failure, so Lambda deletes the message from the queue. Return its `messageId` in `batchItemFailures`, and turn on `ReportBatchItemFailures` for the trigger.
+handleMessage | This catch only logs the failure, so sqs-consumer deletes the message from the queue. Throw the error again.
+mail | This catch only logs the failure, so Pub/Sub deletes the message. Call `message.nack()` in place of `ack`.
+queue | This catch only logs the failure, so Cloudflare deletes the message from the queue. Call `message.retry()` here.
