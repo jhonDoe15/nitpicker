@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useSelfSignalsSwallowed } from '../../execution/test-support/signals/self-signals.mts';
 import { snapshotResume, resumedAnalyzerRun } from './snapshot-resume.mts';
 import { scriptAnalyzer as analyzer } from '../../execution/test-support/analyzer-task.mts';
-import { useGitFixtures } from '../../git/test-support/git-repository.mts';
-import { runGit } from '../../git/repository/command.mts';
+import { fixtureGit, useGitFixtures } from '../../git/test-support/git-repository.mts';
 import { writeFiles } from '../../git/test-support/fixture-files.mts';
 
 const fixtures = useGitFixtures();
@@ -177,7 +176,7 @@ describe('a quick snapshot on an unchanged tree', () => {
 
   it('runs again after a new commit only when co-change reads the log', () => {
     const { root } = fixtures.createGitRepository({ 'app/a.ts': '', '.gitignore': 'cache/' });
-    const committed = () => runGit(root, ['commit', '-q', '--allow-empty', '-m', 'same tree']);
+    const committed = () => fixtureGit(root, ['commit', '-q', '--allow-empty', '-m', 'same tree']);
 
     expect(cachedAfter(root, committed)).toEqual([FINDING]);
     expect(cachedAfter(root, committed, { history: { coChange: true } })).toBeUndefined();

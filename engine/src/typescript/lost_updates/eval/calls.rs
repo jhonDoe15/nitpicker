@@ -1,9 +1,9 @@
 //! What a call does: a function of the project, a method of a library, or something the code does not show.
 use super::Machine;
-use crate::typescript::lost_updates::ir::{Kind, Node};
 use crate::typescript::lost_updates::names::is_lock;
 use crate::typescript::lost_updates::value::rows::Held;
 use crate::typescript::lost_updates::value::{Closure, Value};
+use crate::typescript::syntax::{Kind, Node};
 use std::rc::Rc;
 
 const SESSIONS: [&str; 6] = [
@@ -163,12 +163,7 @@ impl Machine<'_> {
         }
     }
 
-    pub fn method_of(
-        &mut self,
-        file: usize,
-        class: &crate::typescript::lost_updates::ir::Class,
-        name: &str,
-    ) -> Option<Closure> {
+    pub fn method_of(&mut self, file: usize, class: &crate::typescript::syntax::Class, name: &str) -> Option<Closure> {
         let function = class.methods.iter().find(|method| method.name == name)?.clone();
         Some(Closure {
             file,

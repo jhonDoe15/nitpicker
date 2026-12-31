@@ -1,10 +1,10 @@
 //! The source files of a project, parsed once and kept, with what its settings say about the database.
 pub mod databases;
 
-use super::ir::{self, Module};
 use crate::stated::facts::{is_generated, is_test};
 use crate::typescript::lines::LineTable;
 use crate::typescript::resolve::{Modules, with_side_parsed};
+use crate::typescript::syntax::{self as ir, Module};
 use databases::Settings;
 use rayon::prelude::*;
 use regex::Regex;

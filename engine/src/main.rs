@@ -105,6 +105,7 @@ fn run(command: &str, rest: &[String]) {
         "skipped-month" => typescript::skipped_month::run(rest),
         "unrounded-cents" => typescript::unrounded_cents::run(rest),
         "payment-amount-from-request" => typescript::payment_amounts::run(rest),
+        "stored-secret-in-response" => typescript::stored_secrets::run(rest),
         "row-change-without-effect" => typescript::row_changes::run(rest),
         "unverified-token-trusted" => typescript::unverified_tokens::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),

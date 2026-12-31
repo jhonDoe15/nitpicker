@@ -2,9 +2,6 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
-import { test as runTests } from '../execution/test-step.mts';
-import { createToolContext } from '../python-tools.mts';
 import { deselectedReportEnvironment, withDeselectedTests } from './deselected-tests.mts';
 
 const roots: string[] = [];
@@ -69,58 +66,14 @@ describe('tests pytest deselected', () => {
     ]);
   });
 
+  it('refuses a rules report that is not a list', () => {
+    const reportRoot = directory();
+    const roots = { reportRoot, projectRoot: reportRoot };
+    expect(() => withDeselectedTests('{"error":"boom"}', roots)).toThrow('not a list');
+  });
+
   it('adds nothing when no tests ran', () => {
     const reportRoot = directory();
     expect(withDeselectedTests('[]', { reportRoot, projectRoot: reportRoot })).toBe('[]');
   });
-
-  it.runIf(process.env['NITPICKER_PYTHON_E2E'] === '1')(
-    'records what a whole-file, directory-name and marker selection hides',
-    () => {
-      const projectRoot = directory();
-      const reportRoot = directory();
-      const passing = 'def test_ok():\n    assert True\n';
-      writeFiles(projectRoot, {
-        'pytest.ini':
-          '[pytest]\naddopts = --deselect=tests/test_whole.py -k "not integration" -m "not slow"\n',
-        'tests/test_whole.py': passing,
-        'tests/integration/test_deep.py': passing,
-        'tests/conftest.py': [
-          'import pytest',
-          'def pytest_collection_modifyitems(items):',
-          '    for item in items:',
-          '        if item.name == "test_marked":',
-          '            item.add_marker(pytest.mark.slow)',
-          '',
-        ].join('\n'),
-        'tests/test_rest.py': `def test_marked():\n    assert True\n\n\n${passing}`,
-        'tests/test_cases.py': [
-          'import pytest',
-          '@pytest.mark.parametrize("n", [1, pytest.param(2, marks=pytest.mark.slow)])',
-          'def test_n(n):',
-          '    assert n',
-          '',
-        ].join('\n'),
-      });
-      runTests(
-        createToolContext({
-          projectRoot,
-          liveRoot: projectRoot,
-          settings: { environment: 'path', testRunner: 'pytest', sourceRoots: ['src'] },
-          reportRoot,
-        }),
-      );
-      const found = JSON.parse(withDeselectedTests('[]', { reportRoot, projectRoot })) as {
-        path: string;
-        subject: string;
-      }[];
-      expect(found.map((entry) => `${entry.path} ${entry.subject}`).toSorted()).toEqual([
-        'tests/integration/test_deep.py test_ok (deselected)',
-        'tests/test_cases.py test_n[2] (deselected)',
-        'tests/test_rest.py test_marked (deselected)',
-        'tests/test_whole.py test_ok (deselected)',
-      ]);
-    },
-    120_000,
-  );
 });

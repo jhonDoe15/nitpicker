@@ -194,6 +194,8 @@ nitpicker-engine request-without-route --out <file> --project <folder> --files <
 nitpicker-engine skipped-month --out <file> --project <folder> --files <list>"),
     internal("lost-update", "stored numbers that are read, changed and written back", "\
 nitpicker-engine lost-update --out <file> --project <folder> --files <list>"),
+    internal("stored-secret-in-response", "rows sent to the client with a password hash", "\
+nitpicker-engine stored-secret-in-response --out <file> --project <folder> --files <list>"),
     internal("row-change-without-effect", "changes to ORM rows that the library drops", "\
 nitpicker-engine row-change-without-effect --out <file> --project <folder> --files <list>"),
     internal("unverified-token-trusted", "tokens that are decoded, not verified, and then trusted", "\

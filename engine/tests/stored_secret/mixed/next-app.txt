@@ -1,0 +1,90 @@
+=== a blog on Next.js and Prisma
+--- prisma/schema.prisma < user.prisma
+--- lib/users.ts
+import 'server-only';
+import { prisma } from './prisma';
+export async function getUserByEmail(email: string) {
+  return prisma.user.findUnique({ where: { email } });
+}
+export async function getProfile(id: string) {
+  return prisma.user.findUnique({ where: { id }, select: { id: true, name: true, email: true } });
+}
+export async function getPosts() {
+  return prisma.post.findMany({ include: { author: true }, orderBy: { id: 'desc' } });
+}
+--- auth.ts
+import NextAuth from 'next-auth';
+import Credentials from 'next-auth/providers/credentials';
+import { compare } from 'bcryptjs';
+import { getUserByEmail } from './lib/users';
+export const { handlers, auth, signIn } = NextAuth({
+  providers: [
+    Credentials({
+      async authorize({ email, password }) {
+        const user = await getUserByEmail(email);
+        if (!user || !(await compare(password, user.password))) return null;
+        return user;
+      },
+    }),
+  ],
+  callbacks: {
+    session: ({ session, token }) => ({ ...session, user: { ...session.user, id: token.sub } }),
+  },
+});
+--- app/api/register/route.ts
+import { hash } from 'bcryptjs';
+import { NextResponse } from 'next/server';
+import { getUserByEmail } from '@/lib/users';
+import { prisma } from '@/lib/prisma';
+export async function POST(request: Request) {
+  const { email, name, password } = await request.json();
+  if (await getUserByEmail(email)) return NextResponse.json({ error: 'Taken' }, { status: 409 });
+  const user = await prisma.user.create({ data: { email, name, password: await hash(password, 12) } });
+  return NextResponse.json({ message: 'Welcome', user: «password,resetToken|user» }, { status: 201 });
+}
+--- app/api/profile/route.ts
+import { NextResponse } from 'next/server';
+import { auth } from '@/auth';
+import { getProfile, getUserByEmail } from '@/lib/users';
+export async function GET() {
+  const session = await auth();
+  if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+  return NextResponse.json(await getProfile(session.user.id));
+}
+export async function POST(request: Request) {
+  const { email } = await request.json();
+  return NextResponse.json({ taken: (await getUserByEmail(email)) !== null });
+}
+--- app/page.tsx
+import { PostCard } from '@/components/post-card';
+import { PostList } from '@/components/post-list';
+import { getPosts } from '@/lib/users';
+export default async function Home() {
+  const posts = await getPosts();
+  return (
+    <main>
+      {posts.map((post) => <PostCard key={post.id} title={post.title} author={post.author.name} />)}
+      <PostList posts={«password,resetToken|posts»} />
+    </main>
+  );
+}
+--- components/post-card.tsx
+'use client';
+export const PostCard = ({ title, author }) => <article title={author}>{title}</article>;
+--- components/post-list.tsx
+'use client';
+import { PostCard } from './post-card';
+export const PostList = ({ posts }) => posts.map((post) => <PostCard key={post.id} title={post.title} />);
+--- app/account/page.tsx
+import { AccountForm } from '@/components/account-form';
+import { auth } from '@/auth';
+import { getUserByEmail } from '@/lib/users';
+export default async function Account() {
+  const session = await auth();
+  const user = await getUserByEmail(session.user.email);
+  const { password, resetToken, ...account } = user;
+  return <AccountForm account={account} hasPassword={Boolean(password)} />;
+}
+--- components/account-form.tsx
+'use client';
+export const AccountForm = ({ account, hasPassword }) => <form title={account.name}>{hasPassword && 'Set'}</form>;

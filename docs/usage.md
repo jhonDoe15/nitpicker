@@ -2372,6 +2372,11 @@ remove it. The same rules run on every preset whose column in the
   such as `data: { credits: user.credits - 1 }`, where nothing in the code or the settings stops a second request from
   reading the same number, so one of the two changes is lost. The rule reads which database, library and version are
   in use, and says why a transaction, lock or version that is there does not help.
+- `stored-secret-in-response` (TypeScript and JavaScript): a stored record that goes to the client with its password
+  hash, reset token, second-factor secret or refresh token, as in `res.json(await prisma.user.findUnique(...))`. It
+  reads which columns the models of Prisma, Drizzle, TypeORM, Mongoose and Sequelize hold, follows the record through
+  services, spreads and helpers, and knows the ways of hiding a column that do not work, such as `delete` on a
+  Mongoose document.
 - `ignored-falsy-value` (TypeScript and JavaScript): a `0`, `false` or empty text that a caller can mean and
   that is treated as not given, as in `if (body.stock)` or `body.price || row.price`, so the request succeeds
   and the old value or a default stays.

@@ -1,0 +1,188 @@
+{
+  "id": "stored-secret-in-response",
+  "comparedWith": "every other engine rule that needs no types",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 9,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "register",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "f5ff696f8b5a",
+          "rule": "stored-secret-in-response",
+          "file": "backend/src/routes/auth.js",
+          "line": 41,
+          "message": "`password` of `User` is sent to the client: `prisma.user.create` returns it and nothing removes it before the answer, so everyone who can call this can read it. Leave it out of the query with `omit: { password: true }`, or send only the fields that the client needs.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "signup",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "95be997283cd",
+          "rule": "stored-secret-in-response",
+          "file": "src/app/api/signup/route.ts",
+          "line": 38,
+          "message": "`password` and `verificationToken` of `User` are sent to the client: `prisma.user.create` returns them and nothing removes them before the answer, so everyone who can call this can read them. Leave them out of the query with `omit: { password: true, verificationToken: true }`, or send only the fields that the client needs.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "accounts",
+      "kind": "fix",
+      "total": 4,
+      "findings": [
+        {
+          "key": "c29c049a90a8",
+          "rule": "stored-secret-in-response",
+          "file": "src/modules/user/user.controller.ts",
+          "line": 18,
+          "message": "`password` of `user` is sent to the client: `prisma.user.create` in `src/modules/user/user.service.ts` returns it and nothing removes it before the answer, so everyone who can call this can read it. Leave it out of the query with `omit: { password: true }`, or send only the fields that the client needs.",
+          "verdict": "true"
+        },
+        {
+          "key": "0fecb05a8940",
+          "rule": "stored-secret-in-response",
+          "file": "src/modules/user/user.controller.ts",
+          "line": 33,
+          "message": "`password` of `user` is sent to the client: `prisma.user.findFirst` in `src/modules/user/user.service.ts` returns it and nothing removes it before the answer, so everyone who can call this can read it. Leave it out of the query with `omit: { password: true }`, or send only the fields that the client needs.",
+          "verdict": "true"
+        },
+        {
+          "key": "1ee174dda138",
+          "rule": "stored-secret-in-response",
+          "file": "src/modules/user/user.controller.ts",
+          "line": 39,
+          "message": "`password` of `user` is sent to the client: `prisma.user.findFirst` in `src/modules/user/user.service.ts` returns it and nothing removes it before the answer, so everyone who can call this can read it. Leave it out of the query with `omit: { password: true }`, or send only the fields that the client needs.",
+          "verdict": "true"
+        },
+        {
+          "key": "c538aab91872",
+          "rule": "stored-secret-in-response",
+          "file": "src/modules/user/user.controller.ts",
+          "line": 47,
+          "message": "`password` of `user` is sent to the client: `prisma.user.findFirst` in `src/modules/user/user.service.ts` returns it and nothing removes it before the answer, so everyone who can call this can read it. Leave it out of the query with `omit: { password: true }`, or send only the fields that the client needs.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "79239f76f3db",
+          "rule": "nitpicker/require-readable-spacing",
+          "file": "src/modules/user/user.controller.ts",
+          "line": 33,
+          "message": "Add a blank line after the block that ends on the line above. A blank line at a structural boundary lets a reader see where one step ends; `--fix` inserts it and never removes a blank line.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "express-prisma",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "nest-typeorm",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "47c44d1d69ce",
+          "rule": "stored-secret-in-response",
+          "file": "src/admin/admin.controller.ts",
+          "line": 27,
+          "message": "`password` of `User` is sent to the client: `this.userRepository.find` in `src/user/user.service.ts` returns it and nothing removes it before the answer, so everyone who can call this can read it. `@Exclude()` has no effect without `ClassSerializerInterceptor`. Leave it out of the query with a `select` that names the other columns, or send only the fields that the client needs.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "express-mongoose",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "2f824d01f69d",
+          "rule": "stored-secret-in-response",
+          "file": "src/controllers/user.controllers.js",
+          "line": 289,
+          "message": "`refreshToken` of `User` is sent to the client: `User.findByIdAndUpdate` returns it and nothing removes it before the answer, so everyone who can call this can read it. Leave it out of the query with `.select('-refreshToken')`, or send only the fields that the client needs.",
+          "verdict": "true"
+        },
+        {
+          "key": "d8def1287a4a",
+          "rule": "stored-secret-in-response",
+          "file": "src/controllers/user.controllers.js",
+          "line": 423,
+          "message": "`password` and `refreshToken` of `User` are sent to the client: `User.aggregate` returns them and nothing removes them before the answer, so everyone who can call this can read them. Leave them out of the query with `.select('-password -refreshToken')`, or send only the fields that the client needs.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "save-hook",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

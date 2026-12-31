@@ -1,9 +1,9 @@
 //! Transactions: how they are opened, at which level, and by which decorator.
 use crate::typescript::lost_updates::eval::Machine;
-use crate::typescript::lost_updates::ir::{Kind, Node};
 use crate::typescript::lost_updates::names::is_lock;
 use crate::typescript::lost_updates::value::rows::Transaction;
 use crate::typescript::lost_updates::value::{Client, Level, Value};
+use crate::typescript::syntax::{Kind, Node};
 use std::rc::Rc;
 
 pub fn level_named(name: &str) -> Level {

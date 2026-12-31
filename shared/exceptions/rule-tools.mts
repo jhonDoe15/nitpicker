@@ -124,6 +124,7 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.queryOutsideTransaction, [STRUCTURE_TOOL]],
   [RULE_IDS.skippedMonth, [STRUCTURE_TOOL]],
   [RULE_IDS.lostStoredUpdate, [STRUCTURE_TOOL]],
+  [RULE_IDS.storedSecretInResponse, [STRUCTURE_TOOL]],
   [RULE_IDS.conflictingDefault, [STRUCTURE_TOOL]],
   [RULE_IDS.unreadSetting, [STRUCTURE_TOOL]],
   [RULE_IDS.libraryCopy, [STRUCTURE_TOOL]],

@@ -66,16 +66,16 @@ export function scoreOf(labels: readonly string[], openBlockers: number): Scored
   const conflicts: string[] = [];
   const picked = AXES.map((axis) => {
     const values = weightsOf(labels, axis.weights);
-    if (values.length === 0) {
-      if (axis.unlabelled === undefined) {
-        missing.push(axis.name);
-      }
-      return axis.unlabelled ?? 0;
-    }
     if (values.length > 1) {
       conflicts.push(axis.name);
     }
-    return pickWeight(values, axis.highest);
+    if (values.length > 0) {
+      return pickWeight(values, axis.highest);
+    }
+    if (axis.unlabelled === undefined) {
+      missing.push(axis.name);
+    }
+    return axis.unlabelled ?? 0;
   });
   const [impact = 0, confidence = 0, size = 1, code = 1] = picked;
   const score =

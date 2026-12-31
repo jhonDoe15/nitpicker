@@ -1,11 +1,12 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useGitFixtures } from '../../core/diff/git/test-support/git-repository.mts';
 import { useTempProjects } from '../../shared/test-support/temp-projects.mts';
 import { setup } from './global-setup.mts';
 
 const project = useTempProjects('engine-setup-');
+const fixtures = useGitFixtures();
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
@@ -28,13 +29,20 @@ describe('optional engine test restoration', () => {
   });
 
   it('leaves a cache miss to the existing warning without starting a build', () => {
-    const root = project({ 'engine/src/main.rs': 'source' });
-    execFileSync('git', ['init', '-q'], { cwd: root });
+    const { root } = fixtures.createGitRepository({ 'engine/src/main.rs': 'source' });
+    vi.stubEnv('NITPICKER_ENGINE', '');
     const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     setup({ config: { root } });
-    const messages = stderr.mock.calls.map(([text]) => String(text)).join('');
-    expect(messages).toContain('npm run build:engine');
-    expect(messages).not.toContain('cache unavailable');
+    const name = process.platform === 'win32' ? 'nitpicker-engine.exe' : 'nitpicker-engine';
+    const bin = path.join('engine', 'bin', `${process.platform}-${process.arch}`, name);
+    const release = path.join('engine', 'target', 'release', name);
+    expect(stderr.mock.calls).toEqual([
+      [
+        `\nNo engine binary in ${bin} or ${release}. Tests that pass their own environment look only there, ` +
+          'not at NITPICKER_ENGINE or a debug build, so the engine checks they test find nothing. ' +
+          'Run: npm run build:engine\n',
+      ],
+    ]);
     expect(existsSync(path.join(root, '.git/nitpicker-engine'))).toBe(false);
     expect(existsSync(path.join(root, 'engine/target'))).toBe(false);
   });

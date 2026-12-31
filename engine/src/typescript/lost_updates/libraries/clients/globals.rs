@@ -2,9 +2,9 @@
 use super::classes::table_of_class;
 use super::declare::database_of_import;
 use crate::typescript::lost_updates::eval::Machine;
-use crate::typescript::lost_updates::ir::{Class, Kind, Node, Stmt};
 use crate::typescript::lost_updates::project::databases::Database;
 use crate::typescript::lost_updates::value::{Client, Derived, Library, Value};
+use crate::typescript::syntax::{Class, Kind, Node, Stmt};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -167,7 +167,7 @@ impl Machine<'_> {
         let constructor = class.methods.iter().find(|method| method.name == "constructor");
         let param = constructor.and_then(|constructor| {
             constructor.params.iter().find(|param| {
-                matches!(&param.pattern, crate::typescript::lost_updates::ir::Pattern::Name(known) if known == name)
+                matches!(&param.pattern, crate::typescript::syntax::Pattern::Name(known) if known == name)
                     && (param.is_property || !param.decorators.is_empty())
             })
         });

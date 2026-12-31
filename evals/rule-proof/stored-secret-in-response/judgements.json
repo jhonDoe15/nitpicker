@@ -1,0 +1,42 @@
+{
+  "f5ff696f8b5a": {
+    "verdict": "true",
+    "reason": "The registration answer is the row that prisma.user.create returns, with the hash. The next commit leaves it out."
+  },
+  "95be997283cd": {
+    "verdict": "true",
+    "reason": "The signup answer is the new row, with the hash and the verification token. The next commit sends chosen fields."
+  },
+  "c29c049a90a8": {
+    "verdict": "true",
+    "reason": "The registration answer is the row that the service creates, with the hash. The next commit leaves it out."
+  },
+  "0fecb05a8940": {
+    "verdict": "true",
+    "reason": "The login answer is the row that was found by e-mail address, with the hash. The next commit leaves it out."
+  },
+  "1ee174dda138": {
+    "verdict": "true",
+    "reason": "The profile answer is the whole row of the user, with the hash. The next commit leaves it out."
+  },
+  "c538aab91872": {
+    "verdict": "true",
+    "reason": "The answer to a profile update is the whole row read again, with the hash. The next commit leaves it out."
+  },
+  "79239f76f3db": {
+    "verdict": "unrelated",
+    "reason": "About blank lines."
+  },
+  "47c44d1d69ce": {
+    "verdict": "true",
+    "reason": "The class marks the hash with @Exclude(), but this controller has no ClassSerializerInterceptor, so the list carries it."
+  },
+  "2f824d01f69d": {
+    "verdict": "true",
+    "reason": "The select leaves out the password only, so the updated user is sent with the stored refresh token."
+  },
+  "d8def1287a4a": {
+    "verdict": "true",
+    "reason": "The aggregation returns the user's own document without a $project stage, so the hash and the refresh token are sent."
+  }
+}

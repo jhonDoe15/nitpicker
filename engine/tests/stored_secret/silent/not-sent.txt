@@ -1,0 +1,134 @@
+=== the row stays on the server
+--- prisma/schema.prisma < user.prisma
+--- src/login.ts
+import { compare } from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import { prisma } from './db';
+import { events, mailer, queue, redis } from './infra';
+export async function login(req, res) {
+  const user = await prisma.user.findUnique({ where: { email: req.body.email } });
+  if (!(await compare(req.body.password, user.password))) return res.sendStatus(401);
+  await redis.set(`user:${user.id}`, JSON.stringify(user));
+  await queue.add('login', { user });
+  events.emit('login', user);
+  await mailer.send(user.email, 'New login');
+  req.session.user = user;
+  const token = jwt.sign({ sub: user.id, role: user.role }, process.env.SECRET);
+  return res.json({ token, id: user.id, name: user.name });
+}
+=== a page rendered on the server uses some fields of the row
+--- prisma/schema.prisma < user.prisma
+--- src/pages.ts
+import { prisma } from './db';
+export async function profile(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  res.render('profile', { user });
+}
+--- app/profile/page.tsx
+import { prisma } from '@/lib/prisma';
+import { Avatar } from './avatar';
+import { Card } from './card';
+export default async function Page() {
+  const user = await prisma.user.findFirst();
+  return (
+    <Card user={user}>
+      <Avatar name={user.name} />
+    </Card>
+  );
+}
+--- app/profile/card.tsx
+export const Card = ({ user, children }) => <section title={user.name}>{children}</section>;
+--- app/profile/avatar.tsx
+'use client';
+export const Avatar = ({ name }) => <button onClick={() => alert(name)}>{name}</button>;
+=== NextAuth keeps what authorize returns
+--- prisma/schema.prisma < user.prisma
+--- auth.ts
+import NextAuth from 'next-auth';
+import Credentials from 'next-auth/providers/credentials';
+import { prisma } from './prisma';
+export const { handlers, auth } = NextAuth({
+  providers: [
+    Credentials({ authorize: ({ email }) => prisma.user.findUnique({ where: { email } }) }),
+  ],
+  callbacks: {
+    jwt({ token, user }) {
+      if (user) token.user = user;
+      return token;
+    },
+    session({ session, token }) {
+      session.user.id = token.user.id;
+      return session;
+    },
+  },
+});
+=== a session that is stored encrypted
+--- prisma/schema.prisma < user.prisma
+--- src/session.ts
+import { getIronSession } from 'iron-session';
+import { EncryptJWT } from 'jose';
+import { prisma } from './db';
+export async function remember(req, res, key) {
+  const user = await prisma.user.findUnique({ where: { id: req.body.id } });
+  const session = await getIronSession(req, res, { password: process.env.SECRET, cookieName: 'session' });
+  session.user = user;
+  await session.save();
+  const sealed = await new EncryptJWT({ user }).setProtectedHeader({ alg: 'dir', enc: 'A256GCM' }).encrypt(key);
+  res.json({ sealed });
+}
+=== a service method that no route answers with
+--- prisma/schema.prisma < user.prisma
+--- src/users.service.ts
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from './prisma.service';
+@Injectable()
+export class UsersService {
+  constructor(private readonly prisma: PrismaService) {}
+  byEmail(email: string) {
+    return this.prisma.user.findUnique({ where: { email } });
+  }
+}
+--- src/users.controller.ts
+import { Controller, Get, Param } from '@nestjs/common';
+import { UsersService } from './users.service';
+@Controller('users')
+export class UsersController {
+  constructor(private readonly users: UsersService) {}
+  @Get(':email/exists')
+  async exists(@Param('email') email: string) {
+    return { exists: (await this.users.byEmail(email)) !== null };
+  }
+}
+=== a message between servers
+--- prisma/schema.prisma < user.prisma
+--- src/users.controller.ts
+import { Controller } from '@nestjs/common';
+import { MessagePattern } from '@nestjs/microservices';
+import { PrismaService } from './prisma.service';
+@Controller()
+export class UsersController {
+  constructor(private readonly prisma: PrismaService) {}
+  @MessagePattern('user.by-email')
+  byEmail(email: string) {
+    return this.prisma.user.findUnique({ where: { email } });
+  }
+}
+=== a route for other servers
+--- prisma/schema.prisma < user.prisma
+--- app/api/internal/users/route.ts
+import { prisma } from '@/lib/prisma';
+export async function GET() {
+  return Response.json(await prisma.user.findMany());
+}
+=== tests, stories and mock servers
+--- prisma/schema.prisma < user.prisma
+--- src/users.test.ts
+import express from 'express';
+import { prisma } from './db';
+const app = express();
+app.get('/users', async (_req, res) => res.json(await prisma.user.findMany()));
+--- test/server.ts
+import express from 'express';
+import { prisma } from '../src/db';
+const app = express();
+app.get('/users', async (_req, res) => res.json(await prisma.user.findMany()));

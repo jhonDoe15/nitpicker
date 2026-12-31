@@ -117,6 +117,12 @@ const CHECKS = [
     reads: SCRIPTS,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.storedSecretInResponse,
+    label: 'the check for stored secrets that are sent to the client',
+    unchecked: 'Password hashes and other stored secrets that are sent to the client',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.rowChangeWithoutEffect,
     label: 'the check for changes to stored rows that have no effect',
     unchecked: 'Changes to Mongoose documents and Sequelize instances that are dropped',
