@@ -176,7 +176,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'SCALA_SQL_INJECTION_SLICK',
     'SCALA_SQL_INJECTION_ANORM',
   ],
-  SSRFDetector: ['SCALA_PLAY_SSRF', 'URLCONNECTION_SSRF_FD'],
+  SSRFDetector: ['URLCONNECTION_SSRF_FD'],
   ScriptInjectionDetector: [
     'SCRIPT_ENGINE_INJECTION',
     'SPEL_INJECTION',

@@ -1325,3 +1325,5 @@ java.util.Collections	indexOfSubList	java.util.List,java.util.List	unknown	spoil
 java.util.Collections	lastIndexOfSubList	java.util.List,java.util.List	unknown	spoils-new
 java.util.Collections	frequency	java.util.Collection,java.lang.Object	unknown	spoils-new
 java.util.Collections	disjoint	java.util.Collection,java.util.Collection	unknown	spoils-new
+play.api.mvc.Results.Status	apply	java.lang.Object,play.api.http.Writeable	arg0	
+play.api.mvc.Result	as	java.lang.String	this	
