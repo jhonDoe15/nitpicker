@@ -128,8 +128,7 @@ pub fn int_constant(context: &Context, node: Node) -> Option<i32> {
             {
                 return None;
             }
-            let (_, declarator) =
-                super::lookup::field_declarator(context, context.file.tree.root_node(), &declaring.name, &field.name)?;
+            let (_, declarator) = super::lookup::field_declarator(context, &declaring.name, &field.name)?;
             if declarator.start_byte() == node.start_byte() {
                 return None;
             }

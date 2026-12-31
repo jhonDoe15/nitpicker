@@ -1,5 +1,7 @@
 //! Which declaration a simple name inside a method body stands for: a local variable, a parameter, a pattern
 //! variable, or a field.
+mod fields;
+
 use crate::engine::source::{SourceFile, children, parent};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::expr::Binding;
@@ -34,6 +36,8 @@ pub struct Scopes<'t> {
     methods: HashMap<String, Vec<Node<'t>>>,
     constructors: Vec<Node<'t>>,
     field_declarations: Vec<Node<'t>>,
+    /// Every field and constant of each name, with its declaration, in the order of the tree.
+    named_fields: HashMap<String, Vec<(Node<'t>, Node<'t>)>>,
     /// The first field of each name written directly in a body.
     fields: HashMap<usize, HashMap<String, Node<'t>>>,
 }
@@ -101,17 +105,6 @@ impl<'t> Scopes<'t> {
         }
     }
 
-    fn list_fields(&mut self, file: &SourceFile, declaration: Node<'t>) {
-        self.field_declarations.push(declaration);
-        let Some(body) = parent(declaration) else { return };
-        let fields = self.fields.entry(body.id()).or_default();
-        for declarator in declarators(declaration) {
-            if let Some(name) = declarator.child_by_field_name("name") {
-                fields.entry(file.text_of(name).to_string()).or_insert(declarator);
-            }
-        }
-    }
-
     pub fn uses(&self, name: &str) -> &[Node<'t>] {
         self.uses.get(name).map_or(&[], Vec::as_slice)
     }
@@ -130,10 +123,6 @@ impl<'t> Scopes<'t> {
 
     pub fn field_declarations(&self) -> &[Node<'t>] {
         &self.field_declarations
-    }
-
-    pub fn field(&self, body: Node, name: &str) -> Option<Node<'t>> {
-        self.fields.get(&body.id())?.get(name).copied()
     }
 
     /// The declarator of `name` among the statements of `block` that come before `inner`.
