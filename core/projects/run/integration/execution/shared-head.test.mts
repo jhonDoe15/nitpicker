@@ -66,4 +66,17 @@ describe('one head worktree for the projects of a monorepo run', () => {
     expect(shared.exitCode).toBe(1);
     expect(shared.json('web/new-findings.json')).toEqual(alone.json('web/new-findings.json'));
   });
+  it('reuses cached head findings for every project on a repeated --all --quick run', async () => {
+    const root = services();
+    writeFiles(root, { 'web/src/a.ts': violation('web-finding') });
+    const options = {
+      command: ['--all', '--quick', '--jobs', '1'],
+      environment: { NITPICKER_CACHE_DIR: temporaryRoot('nitpicker-shared-head-cache-') },
+    };
+    const first = await run(root, [], options);
+    const second = await run(root, [], options);
+
+    expect([first.exitCode, second.exitCode]).toEqual([1, 1]);
+    expect(second.err.match(/head 1 analyzer cached/gu)).toHaveLength(2);
+  });
 });
