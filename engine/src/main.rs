@@ -12,6 +12,7 @@ mod fitted_report;
 mod git_commands;
 mod helpers;
 mod java;
+mod listing;
 mod members;
 mod migrations;
 mod mirrored;
@@ -60,6 +61,7 @@ const SESSION_KINDS: engine::session::Kinds = &[
     &java::module::unit::UNITS,
     &java::effects::SESSION_UNITS,
     &java::index::SESSION_UNITS,
+    &pass::SESSION_UNITS,
 ];
 
 fn main() -> std::process::ExitCode {
@@ -125,6 +127,7 @@ fn run(command: &str, rest: &[String]) {
         "cpd" => java::cpd::run(rest),
         "java-structure" => java::structure::run(rest),
         "java-reuse" => cli::java::reuse(rest),
+        "java-reuse-ahead" => java::reuse::ahead::run(rest),
         "java-reuse-rules" => java::reuse::whole::run(rest),
         "java-review" => java::review::run(rest),
         "java-suppressions" => java::suppressions::run(rest),

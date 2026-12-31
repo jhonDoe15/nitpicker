@@ -19,8 +19,10 @@ import {
 import { jdkHome } from '../programs/jdk-home.mts';
 import { type CompilerSettings, compilerOf } from '../compile-sets/compiler-types.mts';
 import type { GuardRun } from '../typed/module-run.mts';
+import { mainClassFolders } from '../compile-sets/answered-sets.mts';
 import { answeredLint } from './answered-lint.mts';
 import { walkedRoots } from '../generated/walked-roots.mts';
+import { reportsFrom } from '../paths/module-paths.mts';
 
 type LintRun = Pick<GuardRun, 'module' | 'classpaths' | 'tools' | 'project' | 'spawn'>;
 
@@ -28,18 +30,18 @@ const FORBIDDEN_APIS = 'forbiddenapis';
 
 function runForbiddenApis(run: GuardRun): void {
   const { module, reportDir, environment } = run;
-  const { outputDirectory } = module;
   const report = path.join(reportDir, 'forbidden-apis.txt');
   rmSync(report, { force: true });
   rmSync(path.join(reportDir, FORBIDDEN_ENGINE_LOG), { force: true });
-  if (classFiles(outputDirectory).length === 0) {
+  const classDirectories = mainClassFolders(module).filter((folder) => existsSync(folder));
+  if (classDirectories.every((folder) => classFiles(folder).length === 0)) {
     return;
   }
   const libraries = run.classpaths.mainCompile.filter((entry) => existsSync(entry));
   const signatures = path.join(GRADLE_DIRECTORY, 'rules/forbidden-apis.txt');
   const plan = {
     report,
-    classDirectories: [outputDirectory],
+    classDirectories,
     libraries,
     signatures,
     javaHome: jdkHome(environment),
@@ -48,7 +50,7 @@ function runForbiddenApis(run: GuardRun): void {
     return;
   }
   const command = toolCommand(FORBIDDEN_APIS, {
-    classDirectories: [outputDirectory],
+    classDirectories,
     libraries,
     signatures,
   });
@@ -73,7 +75,7 @@ export function lintPlan(run: LintRun): Readonly<Record<string, unknown>> {
   return {
     root: run.project.projectRoot,
     basedir: module.basedir,
-    reportRoot: module.basedir,
+    reportRoot: reportsFrom(module),
     sources: javaFiles(walkedRoots(module, module.sourceRoots)),
     generatedSources: [path.join(module.buildDirectory, 'generated-sources/annotations')],
     classDirectory: module.outputDirectory,
@@ -125,5 +127,5 @@ export function runGuards(run: GuardRun): void {
     resolved: classpaths.dependencies,
     reactor: project.reactor,
   });
-  runPermits({ classDirectories: [module.outputDirectory], reportDir });
+  runPermits({ classDirectories: mainClassFolders(module), reportDir });
 }

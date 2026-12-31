@@ -7,7 +7,7 @@ import {
   noJdkReason,
 } from '../../../../../shared/engine/notices/engine-notices.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
-import { ENGINE_SARIF } from './pmd-engine.mts';
+import { ENGINE_REPORT, ENGINE_SARIF } from './report/engine-reports.mts';
 import { engineWriting } from '../../test-support/engine-writing.mts';
 import {
   engineSetup,
@@ -88,11 +88,11 @@ describe('pmdRulesets without a working engine', () => {
     const { plan, environment } = setup();
     const silent = () => ({ status: 0, stdout: '', stderr: '' });
     const garbled = () => {
-      writeFileSync(path.join(plan.reportDir, 'pmd-engine-report.json'), '{"findings": [');
+      writeFileSync(path.join(plan.reportDir, ENGINE_REPORT), '{"findings": [');
       return silent();
     };
     const coded = [path.join(plan.reportDir, 'pmd-0-coded.xml'), ...plan.project];
-    const report = path.join(plan.reportDir, 'pmd-engine-report.json');
+    const report = path.join(plan.reportDir, ENGINE_REPORT);
     writeFileSync(report, '{"findings": []}');
 
     expect(pmdRulesets(plan, environment, { run: silent, loadCheck: loadsFine })).toEqual(coded);

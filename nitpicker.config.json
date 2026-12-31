@@ -22,6 +22,7 @@
       "scripts/test-coverage/coverage-provider.mts",
       "scripts/test-engine/global-setup.mts",
       "scripts/issues/score-cli.mts",
+      "scripts/java-runner-compare/cli.mts",
       "scripts/platforms/native-tools.mts",
       "scripts/platforms/probes/config-load.mts",
       "scripts/process-log/summarize-cli.mts",
@@ -513,6 +514,11 @@
       "rule": "nitpicker/no-node-process-per-test",
       "paths": ["scripts/ci/affected-suite.test.mts"],
       "reason": "The test runs the job script under a real node process inside a copy of the sparse checkout the path-only workflows use; an in-process import would resolve files that checkout does not contain and prove nothing."
+    },
+    {
+      "rule": "stability-direction",
+      "paths": ["shared/processes"],
+      "reason": "shared/engine gained the caller of a run's engine session, which starts and reaches a process through the helpers of shared/processes; the rise in its instability (0.001) comes from edges to that stable folder, not to code that changes often."
     },
     {
       "rule": "stability-direction",

@@ -108,5 +108,21 @@
       "source": "^[*\\s]*(?:note!?: )?(?:this (?:file )?is an? |this file (?:is|was|has been) )?auto[- ]?generated(?: file)?\\b[^\\n]{1,40}?\\bdo not (?:edit|modify)\\b",
       "anyCase": true
     }
-  ]
+  ],
+  "annotationOwners": [
+    "org\\.mapstruct\\.ap\\.",
+    "dagger\\.",
+    "com\\.google\\.auto\\.",
+    "org\\.immutables\\.",
+    "com\\.querydsl\\.",
+    "by gRPC proto compiler",
+    "org\\.hibernate\\.jpamodelgen\\.",
+    "org\\.openapitools\\.codegen\\.",
+    "io\\.swagger\\.codegen",
+    "org\\.jooq\\.codegen\\.",
+    "com\\.squareup\\.",
+    "io\\.micronaut\\.",
+    "androidx\\.room\\."
+  ],
+  "foreignOrigins": ["^Copyright \\(C\\) \\d{4}(?:[-,] ?\\d{4})* The Android Open Source Project$"]
 }

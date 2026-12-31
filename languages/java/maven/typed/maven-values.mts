@@ -29,12 +29,36 @@ export type AnsweredDependency = {
   readonly name: string;
   readonly archives: readonly string[];
 };
+export type MutationRun = {
+  readonly name: string;
+  readonly tests: readonly string[];
+  readonly classpath: readonly string[];
+  readonly jvmArgs: readonly string[];
+  readonly options?: readonly string[] | undefined;
+  readonly launcher: readonly string[];
+  readonly java?: string | undefined;
+};
+export type FailureReports = {
+  readonly folders: readonly string[];
+  readonly since: number;
+};
 /** What Gradle answered about a module, which a Maven module reads from its POM instead. */
 export type AnsweredParts = {
+  /** The checked folder, from which the reports of an answered module name its files. */
+  readonly projectRoot: string;
+  /** The build folders of every project inside the checked folder. */
+  readonly buildFolders: readonly string[];
   readonly sets: readonly AnsweredSet[];
   readonly otherSets: readonly SourceFolders[];
   readonly writtenFolders: readonly string[];
   readonly dependencies: readonly AnsweredDependency[];
+  /** What PIT needs of each test task, in place of the module's one test class path. */
+  readonly mutationRuns?: readonly MutationRun[] | undefined;
+  /** The test source sets no test task runs. */
+  readonly unrunTestSets?: readonly {
+    readonly name: string;
+    readonly sourceRoots: readonly string[];
+  }[];
 };
 export type MavenModule = ModuleLayout &
   JacocoSettings & {
@@ -47,6 +71,8 @@ export type MavenModule = ModuleLayout &
     readonly buildDirectory: string;
     readonly surefireReports: string;
     readonly failsafeReports: string;
+    readonly testReportFolders?: readonly (readonly [string, string])[] | undefined;
+    readonly failureReports?: FailureReports | undefined;
     readonly runsFailsafe: boolean;
     readonly testJvmArgs: string[];
     readonly integrationTestJvmArgs: string[];

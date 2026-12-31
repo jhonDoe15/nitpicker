@@ -17,7 +17,8 @@ import {
   customRulesSteps,
   type CustomRulesPlan,
 } from '../../builds/custom-rules/custom-rules-engine.mts';
-import { pmdSteps, withoutEngineReports } from '../../builds/rulesets/engine/pmd-engine.mts';
+import { pmdSteps } from '../../builds/rulesets/engine/pmd-engine.mts';
+import { withoutEngineReports } from '../../builds/rulesets/engine/report/engine-reports.mts';
 import type { PmdEnginePlan } from '../../builds/rulesets/engine/pmd-engine.mts';
 import { pmdSafeRulesets } from '../../builds/rulesets/engine/safe/pmd-safe.mts';
 import { writeGuardRulesets } from '../../builds/rulesets/pmd-rulesets.mts';
@@ -30,6 +31,7 @@ import { type SourceModule, compilerOf } from '../compile-sets/compiler-types.mt
 import { jdkHome } from '../programs/jdk-home.mts';
 import { runJava } from '../programs/java-command.mts';
 import type { ToolClasspaths } from '../typed/kotlin-types.mts';
+import { mainClassFolders, testClassFolders } from '../compile-sets/answered-sets.mts';
 import type { Classpaths } from '../typed/maven-values.mts';
 
 type PmdOptions = {
@@ -80,8 +82,8 @@ function writeAuxClasspath({
   const entries = new Set([
     ...classpaths.mainCompile,
     ...classpaths.testCompile,
-    module.outputDirectory,
-    module.testOutputDirectory,
+    ...mainClassFolders(module),
+    ...testClassFolders(module),
   ]);
   writeFileSync(file, '');
   let separator = '';

@@ -66,6 +66,7 @@ export function answerFiles(
 ): Files {
   return {
     'other-projects.json': JSON.stringify(others),
+    'unread-projects.json': JSON.stringify([{ path: ':phone', requires: [':app'] }]),
     'tools.json': JSON.stringify(tools),
     ...Object.fromEntries(
       Object.entries(modules).map(([key, module]) => [

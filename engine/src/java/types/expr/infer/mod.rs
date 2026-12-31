@@ -104,7 +104,55 @@ impl Resolver<'_> {
             self.infer_from_context(&mut inference);
             self.busy.borrow_mut().remove(&call.id());
         }
-        inference.finish()
+        let mut filled = inference.finish();
+        self.chain_self_type(resolved, call, &mut filled);
+        filled
+    }
+
+    /// `<T extends B> T` in a class `C<B extends C<B>>`, called on a `C<?>` and only to call on what it returns: `T` is
+    /// then some `C<?>`. The index reads that bound as `Object`, and any other receiver or use can tell javac more.
+    fn chain_self_type(&self, resolved: &Call, call: Node, filled: &mut Bindings) {
+        let method = &resolved.method;
+        let Type::Variable(name) = &method.generic_returns else {
+            return;
+        };
+        let chained = call
+            .parent()
+            .is_some_and(|holder| holder.kind() == "method_invocation" && holder.field("object") == Some(call));
+        let own_class = matches!(&method.returns, Type::Class(erased, _) if *erased == resolved.declaring);
+        if method.detail.linked_bounds
+            && chained
+            && own_class
+            && filled.get(name).is_some_and(is_object)
+            && self.self_typed(&resolved.declaring)
+            && self.written_wild(call, &resolved.declaring)
+        {
+            filled.insert(name.clone(), resolved.receiver.clone());
+        }
+    }
+
+    /// Whether the class has one type parameter, and its only bound is the class itself.
+    fn self_typed(&self, class: &str) -> bool {
+        self.index.get(class).is_some_and(
+            |info| matches!(info.type_parameters.as_slice(), [(_, Type::Class(bound, _))] if bound == class),
+        )
+    }
+
+    /// Whether the chain a call is made on starts at a method declared to return `C<?>`, and only goes on through
+    /// members of `C` that return the same type. A `?` filled in from a bound tells javac more than the engine keeps.
+    fn written_wild(&self, call: Node, class: &str) -> bool {
+        let mut object = call.field("object");
+        while let Some(inner) = object.filter(|inner| inner.kind() == "method_invocation") {
+            let Some(made) = self.resolve_call(inner) else {
+                return false;
+            };
+            match &made.method.generic_returns {
+                Type::Class(name, given) => return name == class && given.as_slice() == [Type::Wildcard],
+                Type::Variable(_) if made.declaring == class => object = inner.field("object"),
+                _ => return false,
+            }
+        }
+        false
     }
 
     fn given_types(&self, method: &Method, call: Node) -> Bindings {

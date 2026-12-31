@@ -274,11 +274,22 @@ describe('startMavenIndex', () => {
     );
     const otherSets = [{ sourceRoots: [path.join(at, 'src/jmh/java')], resourceRoots: [] }];
     const app = moduleIn(root, 'app', {
-      answered: { sets, otherSets, writtenFolders: [], dependencies: [] },
+      answered: {
+        sets,
+        otherSets,
+        writtenFolders: [],
+        dependencies: [],
+        projectRoot: at,
+        buildFolders: [],
+      },
     });
 
     startMavenIndex(
-      { mavenRoot: root, reactor: [app], built: [app], checked: [app] },
+      {
+        mavenRoot: root,
+        ...{ reactor: [app], built: [app], checked: [app] },
+        unread: [{ coordinates: ':phone', requires: ['demo:app'] }],
+      },
       environmentIn(root),
       engine,
     ).awaitBuildIndex();
@@ -304,7 +315,10 @@ describe('startMavenIndex', () => {
     ]);
     expect(sentPlans()).toEqual([
       {
-        modules: [{ id: 'app', needs: [] }],
+        modules: [
+          { id: 'app', needs: [] },
+          { id: 'unread::phone', needs: ['app'] },
+        ],
         report: path.join(root, 'target/nitpicker', INDEX_REPORT),
       },
     ]);
