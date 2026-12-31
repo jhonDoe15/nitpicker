@@ -41,6 +41,7 @@ const HANDED_BACK: &[(&str, &str)] = &[
     ("inferred/v/Linked.java", "cast"),
     ("inferred/v/Linked.java", "unchecked"),
     ("inferred/v/Made.java", "unchecked"),
+    ("inferred/v/Overrides.java", "unchecked"),
     ("inferred/v/Printed.java", "deprecation"),
     ("inferred/v/Printed.java", "removal"),
     ("inferred/v/PrintedInside.java", "deprecation"),

@@ -295,6 +295,11 @@ Solving gives no answer for anything it does not model, and the simpler inferenc
 - a variable that a captured wildcard fills, or a captured type argument of the receiver that a parameter names;
 - the choice of an overload, which is made before solving.
 
+A method without type parameters of its own may override a generic one, which javac can report as unchecked. Each
+method of that name and arity in any supertype is compared, also one that a nearer supertype declares again; only a
+parameter whose written type is not a type variable and whose erasure differs rules the override out. A method
+reference on a type variable with one bound is read as one on the bound.
+
 A type read from a class file drops the arguments written on a class around a member class
 (`Outer<String>.Inner` is read as `Outer.Inner`). The lint leaves a lambda parameter of such a type to javac, which
 checks those arguments for deprecated classes, unless the lambda is an argument of a method whose class file writes the
