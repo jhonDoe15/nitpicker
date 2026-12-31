@@ -1,5 +1,6 @@
 mod behaviours;
 mod branches;
+mod checkouts;
 mod cli;
 mod conditions;
 mod container_images;
@@ -119,6 +120,7 @@ fn run(command: &str, rest: &[String]) {
         "token-copies" => token_copies::run(rest),
         "files-with-words" => file_words::run(rest),
         "git-changes" => git_changes::run(rest),
+        "git-checkout" => checkouts::run(rest),
         "typescript-convention-evidence" => typescript::rules::convention_evidence::run(rest),
         "typescript-imports" => cli::typescript::imports(rest),
         "typescript-import-graph" => typescript::import_graph::run(rest),

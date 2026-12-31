@@ -5,7 +5,7 @@
 mod base;
 mod changes;
 mod lines;
-mod run;
+pub mod run;
 mod skipping;
 mod snapshot;
 #[cfg(test)]
