@@ -13,6 +13,7 @@ mod visit;
 pub use command::run;
 use doc::Output;
 use input::{Input, newlines};
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
@@ -56,8 +57,11 @@ impl Options {
 /// The laid out text of a file; nothing when the formatter does not read it.
 fn laid_out(text: &str, options: Options) -> Option<String> {
     let input = Input::read(text, options.is_palantir)?;
-    if let Some(ordered) = modifiers::ordered(&input, options.is_palantir) {
+    if let Cow::Owned(ordered) = modifiers::ordered(&input, options.is_palantir)? {
         return laid_out(&ordered, options);
+    }
+    if !input.is_plain_end(options.is_palantir) {
+        return None;
     }
     if options.has_markdown && (0..input.toks.len()).any(|tok| input.of(tok).starts_with("///")) {
         return None;
@@ -75,13 +79,13 @@ fn laid_out(text: &str, options: Options) -> Option<String> {
     }
     let ops = builder.finished();
     let mut layout = doc::Layout::new(&input, options, &ops, builder.tags)?;
-    layout.lay_out();
+    layout.lay_out()?;
     let mut output = Output::new(&input, &builder.blanks, &layout.taken, options.is_palantir);
     layout.write(&mut output);
     Some(output.finished(newlines::guess_separator(text)))
 }
 
-/// The text of a file as google-java-format writes it.
+/// The text of a file as the original writes it.
 fn formatted(text: &str, options: Options) -> Option<String> {
     if text.trim_matches([' ', '\t', '\n', '\r', '\u{c}']).is_empty() {
         return Some(text.to_string());

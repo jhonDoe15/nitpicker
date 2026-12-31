@@ -1,5 +1,5 @@
-//! palantir-java-format's choice of breaks. A level that does not fit on its line can be laid out in several ways; each
-//! is tried from the same state and the one with fewer lines stays.
+//! palantir-java-format's choice of breaks. A level that does not fit on its line can be laid out in several ways; they
+//! are tried from the same state, and mostly the one with fewer lines stays.
 mod inline;
 mod levels;
 mod opening;
@@ -45,12 +45,17 @@ enum Start {
     Text,
 }
 
+/// The levels that are laid out for a file, tries included, before it is given up: each level that has two ways doubles
+/// the work for the levels in it. No real file seen needs a tenth of it.
+const MOST_LEVELS: usize = 3_000_000;
+
 struct Explorer<'l, 'i, 't> {
     layout: &'l Layout<'i, 't>,
     starts: Vec<Start>,
     /// The most levels with a break that lie in each other.
     depths: Vec<usize>,
     slots: Slots,
+    levels_left: usize,
 }
 
 impl<'l, 'i, 't> Explorer<'l, 'i, 't> {
@@ -61,6 +66,7 @@ impl<'l, 'i, 't> Explorer<'l, 'i, 't> {
             starts: vec![Start::Text; count],
             depths: vec![0; count],
             slots: Slots::new(count, layout.taken.len()),
+            levels_left: MOST_LEVELS,
         };
         for at in (0..count).rev() {
             match &layout.docs[at] {
@@ -101,7 +107,8 @@ impl<'l, 'i, 't> Explorer<'l, 'i, 't> {
 }
 
 impl Layout<'_, '_> {
-    pub fn explore(&mut self) {
+    /// Nothing when the levels of the file lie too deep in each other to try all ways.
+    pub fn explore(&mut self) -> Option<()> {
         let mut explorer = Explorer::new(self);
         explorer.compute(
             0,
@@ -113,6 +120,9 @@ impl Layout<'_, '_> {
                 lines: 0,
             },
         );
+        if explorer.levels_left == 0 {
+            return None;
+        }
         let Slots {
             one_line,
             broken,
@@ -124,5 +134,6 @@ impl Layout<'_, '_> {
         for (at, text) in texts.into_iter().enumerate() {
             self.settle(at, one_line[at], broken[at], text);
         }
+        Some(())
     }
 }

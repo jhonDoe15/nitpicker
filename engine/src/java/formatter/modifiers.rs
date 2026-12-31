@@ -1,5 +1,6 @@
 //! The order of modifiers.
 use super::input::{Input, Kind};
+use std::borrow::Cow;
 
 const ORDER: [&str; 14] = [
     "public",
@@ -73,8 +74,9 @@ fn replacement(input: &Input, modifiers: &[Modifier]) -> String {
     text
 }
 
-/// The text with its modifiers in order; nothing when they are.
-pub fn ordered(input: &Input, is_palantir: bool) -> Option<String> {
+/// The text with its modifiers in order. Nothing when they lose a line break that belongs to no token: the original
+/// then looks behind the end of the text.
+pub fn ordered<'t>(input: &Input<'t>, is_palantir: bool) -> Option<Cow<'t, str>> {
     let mut text = String::new();
     let mut taken = 0;
     let mut at = 0;
@@ -90,10 +92,18 @@ pub fn ordered(input: &Input, is_palantir: bool) -> Option<String> {
             continue;
         }
         let start = input.toks[input.tokens[modifiers[0].first].tok].start;
+        let end = input.toks[input.tokens[modifiers[modifiers.len() - 1].last].tok].end;
+        let replacement = replacement(input, &modifiers);
+        if replacement.len() < end - start {
+            return None;
+        }
         text.push_str(&input.text[taken..start]);
-        text.push_str(&replacement(input, &modifiers));
-        taken = input.toks[input.tokens[modifiers[modifiers.len() - 1].last].tok].end;
+        text.push_str(&replacement);
+        taken = end;
+    }
+    if taken == 0 {
+        return Some(Cow::Borrowed(input.text));
     }
     text.push_str(&input.text[taken..]);
-    (taken > 0).then_some(text)
+    Some(Cow::Owned(text))
 }

@@ -142,6 +142,8 @@ does, with javac's message. Left are:
 - a file that is not UTF-8;
 - Javadoc with something the port cannot tell for certain (`javadoc::is_ambiguous`);
 - a file with more nesting than the parser follows;
+- a modifier list out of order with a line break behind a `/* name= */` comment in it, where the original fails;
+- a comment behind a last `};`, where the original adds a line;
 - a long string where the original fails on its own result. Known upstream bugs: it takes the `\t` in `\\t` for a tab and
   may break the line between the two backslashes, and it splits a literal that is an operand of another operator
   (`(Object) "long"`), sees that this changes the code, and gives up.
@@ -162,8 +164,10 @@ where they differ:
 - **Text.** The width is 120 columns and Javadoc is not formatted, a `/***` comment counts as Javadoc, `$NON-NLS-1$`
   comments stay behind their line, and long strings are wrapped only when one is too long; the file is then laid out again.
 - **Left.** Besides the files above: a class without a declaration around it, a `_` pattern, a `;` alone in a class body or
-  right behind an import, and a sign in front of a negative literal. The original fails on most of these, and
-  writes the others in a way the port does not follow.
+  right behind an import, a sign in front of a negative literal, a tab or form feed behind the last token, and a rewritten
+  string in the label of a `case … : { … }`. The original fails on most of these, and writes the others in a way the port
+  does not follow. A file whose levels lie so deep in each other that trying all ways takes too long (`MOST_LEVELS`) is
+  left too: about ten lambdas in each other's calls, where the original needs seconds as well.
 
 `engine/tests/java_format.rs` compares the command with files that the original wrote. To renew them, run google-java-format
 1.35.0 and palantir-java-format 2.90.0 on copies of `engine/tests/fixtures/java-format/cases` with `--replace` and the

@@ -24,8 +24,10 @@ impl<'t> Visitor<'_, 't> {
         self.token("@");
         self.scan(name);
         if arguments.is_empty() {
-            self.builder.guess("(");
-            self.builder.guess(")");
+            if self.builder.peek() == "(" {
+                self.token("(");
+                self.token(")");
+            }
             self.builder.close();
             return;
         }

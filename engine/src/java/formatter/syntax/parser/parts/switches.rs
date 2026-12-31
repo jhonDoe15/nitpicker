@@ -76,13 +76,32 @@ impl<'t> Parser<'_, 't> {
         }
     }
 
+    /// Whether a name, a bracket or another type follows all type arguments since a place. javac takes the label for an
+    /// expression when something else does.
+    fn has_plain_generics(&self, start: usize) -> bool {
+        let mut depth = 0;
+        (start..self.at).all(|at| {
+            match self.text_at(at) {
+                "<" => depth += 1,
+                ">" => depth -= 1,
+                _ => {}
+            }
+            let is_end = self.text_at(at) == ">" && depth == 0;
+            !(is_end && matches!(self.text_at(at + 1), "." | "[" | "@"))
+        })
+    }
+
     pub fn label(&mut self) -> Option<Node<'t>> {
         let start = self.start();
         if self.takes("default") {
             return Some(self.node(start, NodeKind::DefaultLabel));
         }
         let pattern = self.attempt(|parser| {
+            let start = parser.at;
             let pattern = parser.pattern()?;
+            if !parser.has_plain_generics(start) {
+                return None;
+            }
             let is_ended = parser.is("->") || matches!(parser.text(), ":" | "," | "when");
             is_ended.then_some(pattern)
         });

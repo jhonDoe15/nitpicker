@@ -1,8 +1,8 @@
 //! `java-format` against google-java-format 1.35.0 and palantir-java-format 2.90.0. The files of `expected/java-format`
 //! are what the original's `--replace` writes for `fixtures/java-format/cases`: google-java-format in its own style,
 //! with `--aosp`, and with `--skip-javadoc-formatting --skip-reflowing-long-strings` (`plain`), and
-//! palantir-java-format with `--palantir`. The files of `fixtures/java-format/left` are for the original to judge, and
-//! so are those of `left-palantir` with `--palantir`.
+//! palantir-java-format with `--palantir`, and with `--skip-reflowing-long-strings` as well (`palantir-plain`). The files
+//! of `fixtures/java-format/left` are for the original to judge, and so are those of `left-palantir` with `--palantir`.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -108,6 +108,11 @@ fn writes_the_style_of_palantir() {
 }
 
 #[test]
+fn keeps_long_strings_in_the_style_of_palantir_when_told_to() {
+    assert_written_like("palantir-plain", &["--palantir", "--skip-reflowing-long-strings"]);
+}
+
+#[test]
 fn keeps_javadoc_and_long_strings_when_told_to() {
     assert_written_like("plain", &["--skip-javadoc-formatting", "--skip-reflowing-long-strings"]);
 }
@@ -146,17 +151,21 @@ fn leaves_what_javac_does_not_parse_to_the_original() {
     let given: BTreeMap<String, Vec<u8>> = snippets
         .map(|(at, line)| (format!("{}.java", at + 1), format!("{line}\n").into_bytes()))
         .collect();
-    let run = run_on("refused", given.clone(), &[]);
-    let answered: Vec<&String> = given.keys().filter(|name| !run.left.contains(name)).collect();
-    assert_eq!(answered, Vec::<&String>::new());
+    for (test, arguments) in [("refused", &[][..]), ("refused-palantir", &["--palantir"])] {
+        let run = run_on(test, given.clone(), arguments);
+        let answered: Vec<&String> = given.keys().filter(|name| !run.left.contains(name)).collect();
+        assert_eq!(answered, Vec::<&String>::new(), "{test}");
+    }
 }
 
 #[test]
 fn reads_markdown_comments_as_the_jdk_of_the_original_does() {
-    let is_left = |test: &str, jdk: &str| {
-        let run = run(test, "left", &["--formatter-jdk", jdk]);
+    let is_left = |test: &str, arguments: &[&str]| {
+        let run = run(test, "left", arguments);
         run.left.contains(&"Markdown.java".to_owned())
     };
-    assert!(!is_left("jdk-21", "21"));
-    assert!(is_left("jdk-23", "23"));
+    assert!(!is_left("jdk-21", &["--formatter-jdk", "21"]));
+    assert!(is_left("jdk-23", &["--formatter-jdk", "23"]));
+    assert!(!is_left("palantir-21", &["--palantir", "--formatter-jdk", "21"]));
+    assert!(is_left("palantir-23", &["--formatter-jdk", "23", "--palantir"]));
 }

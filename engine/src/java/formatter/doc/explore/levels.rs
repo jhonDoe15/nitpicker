@@ -32,6 +32,10 @@ impl Explorer<'_, '_, '_> {
             self.slots.set(Slot::OneLine(level, true));
             return State { column, ..state };
         }
+        self.levels_left = self.levels_left.saturating_sub(1);
+        if self.levels_left == 0 {
+            return state;
+        }
         let inner = match opening.manner {
             Manner::Break => self.broken(level, state),
             Manner::BreakLast { .. } => self.break_last(level, state),

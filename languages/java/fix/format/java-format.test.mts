@@ -2,7 +2,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { FixInvocation } from '../../../../core/fix/typed/fix-types.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
-import { fakeFormatEngine } from '../../builds/format/test-support/fake-format-engine.mts';
+import {
+  engineArguments,
+  fakeFormatEngine,
+} from '../../builds/format/test-support/fake-format-engine.mts';
 import { readWorkspaceFile, withWorkspace, writeWorkspaceFile } from './formatter-run.mts';
 import { javaFormat, unlessRefuted } from './java-format.mts';
 
@@ -35,14 +38,16 @@ describe('javaFormat', () => {
     expect(() => javaFormat({ ...request, style: 'tabs' })).toThrow('tabs is not a Java formatter');
   });
 
-  function formatWithEngine(names: readonly string[], status = 0) {
+  const google = { style: 'google', version: '1.35.0' };
+
+  function formatWithEngine(names: readonly string[], status = 0, style = google) {
     const passed: string[] = [];
+    const root = projectWith({});
     const format = javaFormat({
-      style: 'google',
-      classpath: ['google.jar'],
+      ...style,
+      classpath: ['formatter.jar'],
       java: 'java',
-      version: '1.35.0',
-      environment: fakeFormatEngine(projectWith({})),
+      environment: fakeFormatEngine(root),
       executeFixCommand: ({ args }: FixInvocation) => {
         const list = args.find((argument) => argument.startsWith('@'))?.slice(1);
         const words = list === undefined ? args : readFileSync(list, 'utf8').split(/["\n]+/u);
@@ -56,7 +61,7 @@ describe('javaFormat', () => {
       },
     });
     const result = format(new Map(names.map((name) => [name, `source of ${name}\n`])));
-    return { ...result, passed };
+    return { ...result, passed, root };
   }
 
   it('gives the formatter only the files that the engine left, as they were', () => {
@@ -77,6 +82,14 @@ describe('javaFormat', () => {
 
     expect(formatted).toEqual(new Map([['A.java', 'engine\n']]));
     expect(passed).toEqual([]);
+  });
+
+  it('asks the engine for the style of palantir', () => {
+    const palantir = { style: 'palantir', version: '2.90.0' };
+    const { formatted, root } = formatWithEngine(['A.java'], 0, palantir);
+
+    expect(formatted).toEqual(new Map([['A.java', 'engine\n']]));
+    expect(engineArguments(root)).toContain('--palantir');
   });
 
   it('names a file that neither can format', () => {

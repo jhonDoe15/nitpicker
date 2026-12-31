@@ -1,8 +1,9 @@
-import { chmodSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const EXECUTABLE_MODE = 0o755;
 const SCRIPT = `#!/bin/sh
+echo "$*" > "$0.arguments"
 while [ $# -gt 0 ]; do
   case "$1" in
     --files) files="$2" ;;
@@ -22,6 +23,12 @@ while IFS= read -r file; do
   esac
 done < "$files"
 `;
+
+/** The arguments of the last call of the engine that stands in this folder. */
+export function engineArguments(directory: string): string[] {
+  const file = path.join(directory, 'fake-format-engine.arguments');
+  return readFileSync(file, 'utf8').trim().split(' ');
+}
 
 /** An engine that answers for each file but the ones named `…Left.java`, which it has begun to write. */
 export function fakeFormatEngine(directory: string): { readonly NITPICKER_ENGINE: string } {

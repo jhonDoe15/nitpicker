@@ -193,6 +193,17 @@ impl<'t> Input<'t> {
         tokens
     }
 
+    /// Whether the original writes what follows the last token as it writes other places: it adds a line before a comment
+    /// behind a last `};`, and palantir-java-format loses count of its lines there when they hold a tab.
+    pub fn is_plain_end(&self, is_palantir: bool) -> bool {
+        let last = self.tokens.iter().rev().filter(|token| self.of(token.tok) != "");
+        let last: Vec<usize> = last.map(|token| token.tok).take(2).collect();
+        let end = last.first().map_or(0, |tok| self.toks[*tok].end);
+        let has_comment = self.toks.iter().any(|tok| tok.start >= end && tok.is_comment());
+        let is_stray = last.len() == 2 && self.of(last[0]) == ";" && self.of(last[1]) == "}";
+        !(is_stray && has_comment || is_palantir && self.text[end..].contains(['\t', '\u{c}']))
+    }
+
     /// The first and last numbered tok of a token, its comments included.
     pub fn ends(&self, token: &Token) -> (usize, usize) {
         let is_numbered = |tok: &&usize| self.toks[**tok].index.is_some();

@@ -145,7 +145,7 @@ impl<'i, 't> Layout<'i, 't> {
         docs.iter().map(|doc| self.widths[*doc]).sum::<usize>().min(UNFIT)
     }
 
-    pub fn lay_out(&mut self) {
+    pub fn lay_out(&mut self) -> Option<()> {
         if self.options.is_palantir {
             return self.explore();
         }
@@ -156,6 +156,7 @@ impl<'i, 't> Layout<'i, 't> {
             must_break: false,
         };
         self.compute(0, start);
+        Some(())
     }
 
     fn compute(&mut self, doc: usize, state: State) -> State {

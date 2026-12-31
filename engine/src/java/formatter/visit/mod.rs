@@ -1,4 +1,5 @@
-//! Turns the syntax into the operations of the document, with google-java-format's rules on where a line may break.
+//! Turns the syntax into the operations of the document, with the rules of both formatters on where a line may
+//! break.
 mod annotations;
 mod branches;
 mod declare;
