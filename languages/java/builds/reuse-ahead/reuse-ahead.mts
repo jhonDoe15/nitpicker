@@ -151,14 +151,12 @@ export function takeAhead(request: string, waitMs = WAIT_LIMIT_MS): unknown {
 }
 
 export function takeReuseAhead(request: string): ReusePart | undefined {
-  if (started.get(request)?.kind !== 'engine') {
+  const run = started.get(request);
+  if (run?.kind !== 'engine') {
     return reusePartOf(takeAhead(request));
   }
-  const run = started.take(request);
+  started.take(request);
   stopReuseAhead(REUSE_PART);
-  if (run === undefined) {
-    return undefined;
-  }
   try {
     const part = attempt(() =>
       awaitStatus(run, WAIT_LIMIT_MS) ? engineReusePart(run, request) : undefined,

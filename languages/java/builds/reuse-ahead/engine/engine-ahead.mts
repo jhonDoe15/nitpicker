@@ -56,8 +56,8 @@ function launch(folder: string, { binary, environment }: Engine, request: unknow
     windowsHide: true,
   });
   child.on('error', () => undefined);
-  if (child.stdin instanceof Socket) {
-    child.stdin.unref();
+  for (const pipe of [child.stdin].filter((stream) => stream instanceof Socket)) {
+    pipe.unref();
   }
   return child;
 }
@@ -114,17 +114,18 @@ function selectedIn(folder: string): ListedSource[] {
   });
 }
 
+function isStillCurrent(folder: string, request: string): boolean {
+  const { kotlin, policy } = requestOf(request);
+  const engine = engineFor(kotlin, policy);
+  return engine !== undefined && isCurrent(folder, request, engine);
+}
+
 /** Whether the run has read its sources and they are no longer the ones of `request`. */
 export function isEngineRunOutdated({ folder }: Started, request: string): boolean {
   if (!existsSync(path.join(folder, STAMPS_FILE))) {
     return false;
   }
-  const { kotlin, policy } = requestOf(request);
-  const engine = engineFor(kotlin, policy);
-  if (engine === undefined) {
-    return true;
-  }
-  const current = attempt(() => isCurrent(folder, request, engine));
+  const current = attempt(() => isStillCurrent(folder, request));
   return !(current.ok && current.value);
 }
 
@@ -133,11 +134,10 @@ export function isEngineRunOutdated({ folder }: Started, request: string): boole
  * longer the ones of the request.
  */
 export function engineReusePart({ folder }: Started, request: string): ReusePart | undefined {
-  const options = requestOf(request);
-  const engine = engineFor(options.kotlin, options.policy);
-  if (engine === undefined || !isCurrent(folder, request, engine)) {
+  if (!isStillCurrent(folder, request)) {
     return undefined;
   }
+  const options = requestOf(request);
   const sources = selectedIn(folder);
   const answer = path.join(folder, 'reuse.jsonl');
   return reusePartFrom(options.projectRoot, options, {
