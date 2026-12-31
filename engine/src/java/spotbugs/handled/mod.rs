@@ -63,7 +63,11 @@ fn report(context: &Context, method: &Compiled, found: Vec<Found>) {
         if found[..at].iter().any(|earlier| earlier.same(one)) {
             continue;
         }
-        let priority = if one.pattern == calls::FILENAMEUTILS { 3 } else { 2 };
+        let priority = match one.pattern {
+            calls::INCLUDE => 1,
+            calls::FILENAMEUTILS => 3,
+            _ => 2,
+        };
         let place = super::place::function(&method.label);
         context.report_listed(
             one.pattern,
