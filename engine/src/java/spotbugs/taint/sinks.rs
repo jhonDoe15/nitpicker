@@ -224,6 +224,7 @@ fn check<'a>(
     let context = shared.context;
     let mut found = sinks(context, own, body);
     found.retain(|(_, sink)| sink.pattern != "XSS_SERVLET" || answers());
+    found.retain(|(_, sink)| sink.pattern != "XSS_JSP_PRINT" || servlet::page(context, own));
     found.retain(|(node, sink)| !sink.markup || (shared.tagged() && !markup::harmless(context, *node, sink)));
     found.retain(|(node, sink)| sink.pattern != injection::CORS || !origins::allowed(context, *node));
     let writes_calls = context.resolver.index.source_level < 9 && context.wants(&[markup::PATTERN]) && shared.tagged();
