@@ -1,14 +1,13 @@
 //! A value of a raw type passed where no unchecked conversion is needed: the parameter takes the raw type as it is,
 //! as `Class<T>` takes `List.class` with `T` the raw `List`.
-use super::super::super::casts::line_at;
-use super::super::super::{UNCHECKED, Unchecked};
+use super::super::super::Unchecked;
 use super::super::super::varargs::{arguments, in_scope, variables};
 use super::super::{Use, use_of};
 use crate::java::types::expr::{Call, unwrap};
 use crate::java::types::model::{Method, OBJECT, Type};
+use tree_sitter::Node;
 
 const CLASS: &str = "java.lang.Class";
-use tree_sitter::Node;
 
 /// Whether a value of `kind` reaches `formal` only through an unchecked conversion, or the engine cannot tell. A type
 /// variable in `inferred` takes whatever it meets.
@@ -163,7 +162,7 @@ fn result_fine(unchecked: &Unchecked, call: Node, carries: bool, token: bool) ->
         Use::Fine => true,
         Use::Converted(at) if token && !matches!(result, Type::Array(_)) => {
             for at in at {
-                unchecked.lint.report(line_at(at), UNCHECKED, "unchecked conversion".to_string());
+                unchecked.conversion(at);
             }
             true
         }
