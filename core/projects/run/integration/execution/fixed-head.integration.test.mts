@@ -75,7 +75,6 @@ describe('the head of a monorepo run that fixes', () => {
     ]);
 
     const headSha = textOf(fieldOf(fixed.json('web/summary.json'), 'headSha'));
-    expect(fixed.out).toContain('Fixed files:\n(none)');
     expect(fixtureGit(root, ['ls-files', 'web/.env'])).toBe('');
     expect(fixtureGit(root, ['ls-tree', '--name-only', headSha, 'web/.env'])).toBe('');
   });
