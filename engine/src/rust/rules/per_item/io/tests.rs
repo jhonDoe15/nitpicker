@@ -24,7 +24,6 @@ fn read_as_queries(name: &str, body: &str) -> usize {
     found
 }
 
-const TEXT: &str = "\"DELETE FROM lines WHERE id = $1\"";
 const QUERY: &str = "sqlx::query(\"DELETE FROM lines WHERE id = $1\").bind(id).execute(pool)";
 
 #[test]
@@ -35,7 +34,8 @@ fn a_function_is_read_once_however_many_queries_it_has() {
 #[test]
 fn a_function_with_work_beside_every_query_is_left() {
     let awaited = format!("{QUERY}.await?; {QUERY}.await?; notify().await;");
-    let blocking = format!("{QUERY}.await?; {QUERY}.await?; log({TEXT});");
+    let shared = QUERY.replace("(pool)", "(&POOL)");
+    let blocking = format!("{shared}.await?; {shared}.await?; crate::notify(&POOL);");
     assert_eq!(read_as_queries("awaited", &awaited), 0);
     assert_eq!(read_as_queries("blocking", &blocking), 0);
 }
